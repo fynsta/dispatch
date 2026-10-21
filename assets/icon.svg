@@ -1,15 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!-- The macOS app icon: logo.svg on Apple's grid, an 824 px tile centred on the 1024 px canvas with a soft shadow below it. -->
   <defs>
-    <path id="d" d="M 296 272 H 536 A 240 240 0 0 1 536 752 H 296 Q 248 752 248 704 V 320 Q 248 272 296 272 Z"/>
-    <clipPath id="inside"><use href="#d"/></clipPath>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.28"/>
     </filter>
   </defs>
   <g transform="translate(100 100) scale(0.8046875)">
     <rect width="1024" height="1024" rx="228" fill="#245acb" filter="url(#shadow)"/>
-    <use href="#d" fill="#ffffff"/>
-    <polyline clip-path="url(#inside)" points="252,276 552,512 252,748" fill="none" stroke="#245acb" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="#ffffff" d="M273.07 273.07H537.6A238.93 238.93 0 0 1 537.6 750.93H273.07A25.6 25.6 0 0 1 247.47 725.33V699.73L563.2 512L247.47 324.27V298.67A25.6 25.6 0 0 1 273.07 273.07ZM247.47 384L462.74 512L247.47 640Z"/>
   </g>
 </svg>
