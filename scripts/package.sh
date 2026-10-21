@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
+# --icon also finds assets/Dispatch.icon beside the .icns, the Liquid Glass icon macOS 26 draws; the .icns stays
+# for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 npx electron-packager . Dispatch \
   --platform=darwin --arch="$(uname -m)" --out=dist/app --overwrite \
