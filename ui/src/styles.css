@@ -868,7 +868,8 @@ a.file:hover {
   backdrop-filter: none;
 }
 
-.scrim.top {
+/* Not `.top`: that is the header, and its height and drag region would cut the scrim short. */
+.scrim.high {
   align-items: start;
   padding-top: 14vh;
 }

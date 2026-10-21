@@ -34,7 +34,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
   }
 
   return (
-    <div className="scrim top" onMouseDown={onClose}>
+    <div className="scrim high" onMouseDown={onClose}>
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Clock size={16} />

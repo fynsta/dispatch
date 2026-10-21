@@ -45,7 +45,7 @@ export function Palette({
   }
 
   return (
-    <div className="scrim top" onMouseDown={onClose}>
+    <div className="scrim high" onMouseDown={onClose}>
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Search size={16} />
