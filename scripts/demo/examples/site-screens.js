@@ -64,6 +64,14 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   await shot('newsletter')
   await back()
 
+  key(',', { metaKey: true })
+  await sleep(600)
+  $('#settings-appearance').click()
+  await sleep(500)
+  seen.push(`settings: ${$('[role=tab][aria-selected=true]')?.textContent.trim()}`)
+  await shot('settings')
+  await back()
+
   key('c')
   await sleep(600)
   await typeIn(field('To'), 'jonas', 10)

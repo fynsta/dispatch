@@ -1,6 +1,7 @@
 import { ExternalLink, Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
+import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { darken } from './dark'
 import type { ReplyKind } from './drafts'
@@ -164,8 +165,8 @@ function MessageBody({
   const [error, setError] = useState<string | null>(null)
   const [showImages, setShowImages] = useState(false)
   const dark = useDarkScheme()
-  // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted.
-  const [original, setOriginal] = useState(false)
+  // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
+  const [original, setOriginal] = useState(useAppearance().darkMail === false)
 
   useEffect(() => {
     let current = true
@@ -283,32 +284,22 @@ export function Avatar({ person, small, large }: { person: Person; small?: boole
 const hasRemoteContent = (html: string) =>
   /\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|<link\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html)
 
-/** Whether the app shows in the dark scheme, which follows the system's as it changes. */
-export function useDarkScheme() {
-  const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'))
-  const [dark, setDark] = useState(scheme.matches)
-  useEffect(() => {
-    const change = () => setDark(scheme.matches)
-    scheme.addEventListener('change', change)
-    return () => scheme.removeEventListener('change', change)
-  }, [scheme])
-  return dark
-}
-
 // Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
 // The frame cannot read the app's tokens, so its colours repeat those of styles.css, light and dark.
-const frameStyle = (dark: boolean) => {
+const frameStyle = (dark: boolean, size: number) => {
   const [scheme, ink, page, link, line, muted] = dark
     ? ['dark', '#e6ebee', '#12171b', '#8cadf8', '#283038', '#a3aeb5']
     : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
   return `<base target="_blank"><style>
   :root { color-scheme: ${scheme}; }
-  body { margin: 0; padding: 28px 32px; font: 14px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: anywhere; }
+  body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: anywhere; }
   img { max-width: 100%; height: auto; }
   a { color: ${link}; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
 </style>`
 }
+// The size of mail's text, with the app's.
+const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
 const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
@@ -316,6 +307,7 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
+  const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
 
   /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box. */
   function measure() {
@@ -340,7 +332,7 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
       className="mail"
       title="Message"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={(remote ? '' : NOTHING_REMOTE) + frameStyle(dark) + page}
+      srcDoc={(remote ? '' : NOTHING_REMOTE) + frameStyle(dark, size) + page}
       style={{ height }}
       onLoad={fit}
     />

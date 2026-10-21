@@ -73,8 +73,9 @@
   color-scheme: light;
 }
 
+/* The dark scheme: the system's, unless Settings → Appearance sets light; or always, when it sets dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #12171b;
     --raised: #192025;
     --hover: #20282e;
@@ -99,6 +100,59 @@
     --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
     color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  --bg: #12171b;
+  --raised: #192025;
+  --hover: #20282e;
+  --chip: #232b32;
+  --selected: #1d2c45;
+  --line: #283038;
+  --sidebar: #0e1215;
+  --sidebar-hover: #1c2329;
+  --scrim: rgba(5, 8, 10, 0.55);
+  --paper: #12171b;
+  --fg: #e6ebee;
+  --muted: #a3aeb5;
+  --faint: #8e99a0;
+  --danger: #ff9b8f;
+  --accent: #8cadf8;
+  --accent-fg: #0d1520;
+  --accent-ring: rgba(140, 173, 248, 0.28);
+  --star: #f2c14e;
+  --avatar-saturation: 28%;
+  --avatar-lightness: 30%;
+  --avatar-fg: #e6ebee;
+  --shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+
+/* Text size and density, from Settings → Appearance. */
+:root[data-text='small'] {
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --row: 36px;
+}
+
+:root[data-text='large'] {
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --row: 44px;
+}
+
+:root[data-density='compact'] {
+  --row: 32px;
+}
+
+:root[data-density='compact'][data-text='large'] {
+  --row: 36px;
 }
 
 * {
@@ -559,10 +613,6 @@ kbd {
 }
 
 /* Managing feeds: each one a row, to rename in place. */
-.sheet.feeds {
-  width: min(600px, 92vw);
-}
-
 .feed-row {
   display: flex;
   align-items: center;
@@ -1642,6 +1692,135 @@ a.file:hover {
   right: 14px;
 }
 
+/* Settings: its sections down the side, the one picked beside them, the window the same size whichever it is. */
+.sheet.settings {
+  width: min(860px, 94vw);
+  height: min(640px, 88vh);
+  padding: 0;
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  /* The row as tall as the window, not its content, so the section scrolls rather than being cut off. */
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s6) var(--s3);
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+.settings-title {
+  padding: 0 var(--s2) var(--s3);
+  font: 800 var(--text-lg)/1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+}
+
+.settings-nav [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px var(--s2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  text-align: left;
+}
+
+.settings-nav [role='tab']:hover {
+  background: var(--sidebar-hover);
+}
+
+.settings-nav [role='tab'][aria-selected='true'] {
+  background: var(--selected);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.settings-body {
+  position: relative;
+  overflow: auto;
+  padding: var(--s8) var(--s8) var(--s7);
+}
+
+/* A few values to pick from, side by side. */
+.choice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius);
+  background: var(--chip);
+}
+
+.choice [role='radio'] {
+  padding: 5px var(--s3);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.choice [role='radio'][aria-checked='true'] {
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(25, 33, 39, 0.12);
+}
+
+/* On or off, its label beside it. */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-top: var(--s5);
+}
+
+.switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--pill);
+  background: var(--line);
+  transition: background var(--fast) ease;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.switch input:checked {
+  background: var(--accent);
+}
+
+.switch input:checked::after {
+  transform: translateX(14px);
+}
+
+.switch input:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.setting-status {
+  margin: 0;
+}
+
 .account-row {
   width: 100%;
   display: flex;
@@ -2016,10 +2195,6 @@ summary {
 }
 
 /* Signatures and snippets. */
-.sheet.writing {
-  width: min(620px, 94vw);
-}
-
 .writing h3 {
   margin: var(--s6) 0 var(--s1);
   font-size: var(--text-xs);

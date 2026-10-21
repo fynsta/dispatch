@@ -1115,12 +1115,15 @@ describe('the Mac app', () => {
   })
 
   describe('with it', () => {
-    const desktop = { quickLook: vi.fn(async () => {}), mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() } }
+    const desktop = { quickLook: vi.fn(async () => {}), mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() }, theme: vi.fn() }
     let app
+    // What the theme was set to as the server started, before each test's mocks are reset.
+    let themeAtStart
 
     beforeAll(async () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
+      themeAtStart = [...desktop.theme.mock.calls]
       app = { server: listen.mock.contexts[0], base: new URL(started.url).origin }
       listen.mockRestore()
     })
@@ -1145,6 +1148,15 @@ describe('the Mac app', () => {
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('shows the window in the theme set, from the start and as it changes', async () => {
+      expect(themeAtStart).toEqual([[undefined]])
+      await call('settings', { appearance: { theme: 'dark', textSize: 'large' } })
+      expect(desktop.theme).toHaveBeenCalledWith('dark')
+      desktop.theme.mockClear()
+      await call('settings', { undoSend: 10 })
+      expect(desktop.theme).not.toHaveBeenCalled()
     })
 
     it('shows an attachment in Quick Look, named, or by its place for one without a name', async () => {

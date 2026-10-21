@@ -128,7 +128,8 @@ function setMenu() {
         submenu: [
           { role: 'about' },
           separator,
-          command('Settings…', 'accounts', 'CmdOrCtrl+,'),
+          command('Settings…', 'settings', 'CmdOrCtrl+,'),
+          command('Appearance…', 'appearance'),
           command('Signatures and Snippets…', 'writing'),
           command('Send-as Addresses…', 'identities'),
           separator,
@@ -212,7 +213,8 @@ app.whenReady().then(async () => {
     onNewMail: headless ? undefined : notify,
     onAlert: headless ? undefined : alert,
     // Making the default needs the app's own bundle: run from the repository it would be Electron's.
-    desktop: headless ? undefined : { quickLook, mailApp: app.isPackaged ? mailApp : undefined },
+    // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow.
+    desktop: headless ? undefined : { quickLook, mailApp: app.isPackaged ? mailApp : undefined, theme: (theme) => (nativeTheme.themeSource = theme ?? 'system') },
     keepLog: true,
     keepCache: true,
   })

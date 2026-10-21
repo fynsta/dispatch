@@ -26,6 +26,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
+import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
 import {
   accountName,
@@ -71,6 +72,7 @@ import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, type ReaderControl } from './Reader'
+import { AppearanceSettings, GeneralSettings, SettingsWindow, type Section } from './Settings'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
@@ -88,15 +90,12 @@ type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
-  | { name: 'accounts'; start?: { name: 'email' } | { name: 'settings'; id: string } }
-  | { name: 'writing' }
-  | { name: 'identities' }
+  | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'autoreply'; accountIds: string[] }
   | { name: 'filters'; accountIds?: string[] }
   | { name: 'new-filter'; accountIds: string[] }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
-  | { name: 'feeds' }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
@@ -121,8 +120,6 @@ type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
-// Sending waits this long, in which Z takes the message back to the composer.
-const SEND_DELAY = 5000
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
@@ -157,6 +154,7 @@ export function App() {
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
   const accountOrder = settings.sidebar?.accounts
+  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
@@ -948,8 +946,9 @@ export function App() {
     }
   }
 
-  /** Sends after a few seconds, in which Z brings the message back to the composer. */
+  /** Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer. */
   function send(draft: Draft) {
+    const delay = (settings.undoSend ?? 5) * 1000
     setComposing(null)
     const undo: Undo = {
       run: () => {
@@ -970,9 +969,9 @@ export function App() {
       } catch (e) {
         setComposing({ draft, error: (e as Error).message })
       }
-    }, SEND_DELAY)
+    }, delay)
     remember(undo)
-    notify('Sending…', true, SEND_DELAY)
+    notify('Sending…', true, delay)
   }
 
   /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
@@ -1005,9 +1004,16 @@ export function App() {
       .finally(refreshScheduled)
   }
 
-  function saveWriting(changes: Pick<Settings, 'signatures' | 'snippets'>) {
+  function saveSettings(changes: Partial<Settings>) {
     setSettings((s) => ({ ...s, ...changes }))
     api('settings', changes).catch((e) => notify(e.message))
+  }
+
+  const saveWriting = (changes: Pick<Settings, 'signatures' | 'snippets'>) => saveSettings(changes)
+
+  /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
+  function openSettings(section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) {
+    setOverlay({ name: 'settings', section, start })
   }
 
   function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
@@ -1387,7 +1393,7 @@ export function App() {
       if (composing || !accounts?.length) return
       if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault()
-        setOverlay({ name: 'accounts' })
+        setOverlay((o) => (o?.name === 'settings' ? null : { name: 'settings', section: 'general' }))
         return
       }
       if (overlay) {
@@ -1445,7 +1451,16 @@ export function App() {
   })
 
   if (!accounts) return <div className="app"><div className="empty"><span className="spinner" /></div></div>
-  if (!accounts.length) return <div className="app"><Accounts accounts={[]} onChanged={refreshAccounts} /></div>
+  if (!accounts.length)
+    return (
+      <div className="app">
+        <div className="scrim welcome">
+          <div className="sheet">
+            <Accounts accounts={[]} onChanged={refreshAccounts} />
+          </div>
+        </div>
+      </div>
+    )
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
   const title = search ? `Search` : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
@@ -1484,7 +1499,7 @@ export function App() {
       : []),
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },
     { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
-    { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => setOverlay({ name: 'feeds' }) },
+    { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('feeds') },
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
     ...(!inFeeds
       ? [
@@ -1503,17 +1518,19 @@ export function App() {
           { id: 'person-mail', label: `All mail with ${personInfo?.name || displayName(shownPerson)}`, group: 'Search', keys: `with:${shownAddress}`, run: () => (setView({}), searchFor(`with:${shownAddress}`)) },
         ]
       : []),
+    { id: 'settings', label: 'Settings', group: 'Settings', keys: '⌘,', run: () => openSettings('general') },
+    { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     {
       id: 'account-settings',
       label: 'Account settings',
       group: 'Settings',
-      run: () => chooseAccounts('Settings for…', ([a]) => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } })),
+      run: () => chooseAccounts('Settings for…', ([a]) => openSettings('accounts', { name: 'settings', id: a.id })),
     },
-    { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
-    { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
-    { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
-    { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => setOverlay({ name: 'identities' }) },
+    { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => openSettings('accounts') },
+    { id: 'add-account', label: 'Add account', group: 'Settings', run: () => openSettings('accounts', { name: 'email' }) },
+    { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => openSettings('writing') },
+    { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => openSettings('identities') },
     {
       id: 'autoreply',
       label: 'Auto-reply',
@@ -1575,10 +1592,10 @@ export function App() {
           onCollapse={collapse}
           onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
           onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
-          onSettings={(id) => setOverlay({ name: 'accounts', start: { name: 'settings', id } })}
-          onAdd={() => setOverlay({ name: 'accounts', start: { name: 'email' } })}
+          onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
+          onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onManageFeeds={() => setOverlay({ name: 'feeds' })}
+          onManageFeeds={() => openSettings('feeds')}
           onHide={toggleSidebar}
         />
       )}
@@ -1776,13 +1793,6 @@ export function App() {
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'feeds' && (
-        <FeedSettings
-          onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
-          onClose={() => setOverlay(null)}
-        />
-      )}
       {overlay?.name === 'zero' && (
         <Palette
           commands={ZERO.map((z, i) => ({
@@ -1794,10 +1804,6 @@ export function App() {
           placeholder={`Mark done in ${overlay.where}…`}
           onClose={() => setOverlay(null)}
         />
-      )}
-      {overlay?.name === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'identities' && (
-        <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} onClose={() => setOverlay(null)} />
       )}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
@@ -1824,16 +1830,29 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'accounts' && (
-        <Accounts
-          accounts={accounts}
-          start={overlay.start}
-          signatures={settings.signatures ?? {}}
-          onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
-          onSave={saveAccount}
-          onChanged={refreshAccounts}
-          onClose={() => setOverlay(null)}
-        />
+      {overlay?.name === 'settings' && (
+        <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
+          {overlay.section === 'general' && <GeneralSettings settings={settings} mailApp={desktop.mailApp} onMakeDefault={makeDefaultMailApp} onSave={saveSettings} />}
+          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} onChange={(appearance) => saveSettings({ appearance })} />}
+          {overlay.section === 'accounts' && (
+            <Accounts
+              accounts={accounts}
+              start={overlay.start}
+              signatures={settings.signatures ?? {}}
+              onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
+              onSave={saveAccount}
+              onChanged={refreshAccounts}
+            />
+          )}
+          {overlay.section === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} />}
+          {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
+          {overlay.section === 'feeds' && (
+            <FeedSettings
+              onSubscribe={() => setOverlay({ name: 'subscribe' })}
+              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
+            />
+          )}
+        </SettingsWindow>
       )}
       {composing && (
         <Composer

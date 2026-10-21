@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import { App } from './App'
+import { applyAppearance } from './appearance'
 import { describe as describeTime, parse } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -280,10 +281,13 @@ describe('sidebar', () => {
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
-  it('opens the settings with ⌘,', async () => {
+  it('opens the settings with ⌘, and closes them with it again', async () => {
     await start(twoAccounts())
     press(',', { metaKey: true })
-    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveFocus()
+    press(',', { metaKey: true })
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
   })
 
   it('hides with ⌃⌘S, and the toolbar then says where the list is', async () => {
@@ -330,7 +334,7 @@ describe('account settings', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Green' }))
     fireEvent.change(screen.getByLabelText('Signature'), { target: { value: 'Me\nWork Inc.' } })
     const pages = server.requests('GET messages').length
-    fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    fireEvent.click(sheet().getByTitle('Close Esc'))
 
     expect(screen.queryByLabelText('Name in Dispatch')).toBeNull()
     expect(server.requests('PATCH accounts/a2').map((r) => r.body)).toEqual([{ label: 'Work', color: 145 }])
@@ -371,7 +375,7 @@ describe('account settings', () => {
     })
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@work.org' }))
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: 'Work' } })
-    fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    fireEvent.click(sheet().getByTitle('Close Esc'))
     await toasted('That account no longer exists.')
     await waitFor(() => expect(folderItems('me@work.org')).not.toEqual([]))
   })
@@ -1197,6 +1201,96 @@ describe('writing', () => {
     await toasted('Saved to Drafts')
     expect(server.requests('POST drafts')[0].body).toMatchObject({ accountId: 'a1', subject: 'Hello' })
     expect(screen.queryByText('Hello')).toBeNull()
+  })
+})
+
+describe('settings', () => {
+  afterEach(() => applyAppearance())
+  const root = () => document.documentElement.dataset
+
+  it('goes through its sections with ↑ and ↓, saving one as it is left', async () => {
+    const server = await start(twoAccounts())
+    press(',', { metaKey: true })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowDown' })
+    expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Appearance' }), { key: 'ArrowUp' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
+    expect(screen.getByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Signatures and snippets' }))
+    fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })
+    expect(server.requests('POST settings')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ signatures: { a2: 'Me at work' }, snippets: [] })
+    expect(within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', { name: /me@work\.org/ })).toBeInTheDocument()
+  })
+
+  it('closes on a click beside it, not in it', async () => {
+    await start()
+    press(',', { metaKey: true })
+    fireEvent.mouseDown(screen.getByRole('dialog', { name: 'Settings' }))
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
+    fireEvent.mouseDown(document.querySelector('.scrim')!)
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
+  })
+
+  it('opens on the section a command, the menu or the sidebar names', async () => {
+    await start(twoAccounts())
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
+    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
+    press('Escape')
+    emit({ type: 'command', id: 'appearance' })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument())
+  })
+
+  it('shows the theme, text size and rows as they are picked, and keeps them', async () => {
+    const server = await start()
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(root().theme).toBe('dark')
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'dark' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }))
+    expect(root()).toMatchObject({ theme: 'dark', text: 'large', density: 'compact' })
+    fireEvent.click(screen.getByRole('switch', { name: 'Turn HTML mail dark in the dark theme' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'System' }))
+    expect(root().theme).toBeUndefined()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'system', textSize: 'large', density: 'compact', darkMail: false } })
+  })
+
+  it('starts in the theme kept', async () => {
+    const server = inbox()
+    server.settings = { appearance: { theme: 'light', textSize: 'small' } }
+    await start(server)
+    await waitFor(() => expect(root()).toMatchObject({ theme: 'light', text: 'small' }))
+  })
+
+  it('turns the split into Important and Other off', async () => {
+    const server = await start()
+    press(',', { metaKey: true })
+    const split = screen.getByRole('switch', { name: 'Sort the inbox into Important and Other' })
+    expect(split).toBeChecked()
+    fireEvent.click(split)
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ split: false })
+    expect(split).not.toBeChecked()
+  })
+
+  it('gives Undo as long for a send as set', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    press(',', { metaKey: true })
+    expect(screen.getByRole('radio', { name: '5 seconds' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: '20 seconds' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ undoSend: 20 })
+    press('Escape')
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await act(() => vi.advanceTimersByTimeAsync(15000))
+    expect(server.requests('POST send')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')).toHaveLength(1)
   })
 })
 

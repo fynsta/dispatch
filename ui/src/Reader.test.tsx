@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend'
 import type { Message, Summary } from './api'
+import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
 import { Reader } from './Reader'
 import { threadsOf } from './threads'
@@ -50,6 +51,7 @@ function conversation() {
 }
 
 afterEach(() => {
+  applyAppearance()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -333,6 +335,36 @@ describe('HTML mail', () => {
     expect(frame().getAttribute('srcdoc')).toContain('background: white')
     act(() => scheme.set(true))
     expect(frame().getAttribute('srcdoc')).toContain('background: #12171b')
+  })
+
+  it('shows mail dark in the dark theme set in Dispatch, whatever the system shows', async () => {
+    const scheme = prefersDark(true)
+    act(() => applyAppearance({ theme: 'light' }))
+    const { message, bodies } = html('<p style="background: white">Sale</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('background: white')
+    act(() => (scheme.set(false), applyAppearance({ theme: 'dark' })))
+    expect(frame().getAttribute('srcdoc')).toContain('background: #12171b')
+  })
+
+  it('shows mail as sent in the dark scheme when set to, with the moon to turn it dark', async () => {
+    prefersDark(true)
+    applyAppearance({ darkMail: false })
+    const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td>Sale</td></tr></table>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
+    fireEvent.click(screen.getByRole('button', { name: 'Dark colors' }))
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
+  })
+
+  it("sizes mail's text with the app's", async () => {
+    applyAppearance({ textSize: 'large' })
+    const { message, bodies } = html('<p>Sale</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('font: 16px/1.6')
   })
 
   it('shows the images of a trusted sender at once', async () => {

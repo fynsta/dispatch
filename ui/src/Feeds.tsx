@@ -1,4 +1,4 @@
-import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload, X } from 'lucide-react'
+import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api, feedIconUrl, opmlUrl, type Feed, type Imported } from './api'
 import { shortDate } from './MessageList'
@@ -12,9 +12,9 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 
 /**
  * The feeds followed: each to rename, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
- * and to bring others from another reader's OPML file, or take these to one. `onChanged` hears of every change.
+ * and to bring others from another reader's OPML file, or take these to one; in Settings. `onChanged` hears of every change.
  */
-export function FeedSettings({ onSubscribe, onChanged, onClose }: { onSubscribe: () => void; onChanged: () => void; onClose: () => void }) {
+export function FeedSettings({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const [feeds, setFeeds] = useState<Feed[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -59,92 +59,87 @@ export function FeedSettings({ onSubscribe, onChanged, onClose }: { onSubscribe:
   }
 
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet feeds" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title="Close  Esc">
-          <X size={16} />
-        </button>
-        <h2>Feeds</h2>
-        <p className="muted small">Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</p>
+    <div className="feeds">
+      <h2>Feeds</h2>
+      <p className="muted small">Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</p>
 
-        {feeds === null && !error && <span className="spinner" />}
-        {feeds?.length === 0 && <p className="muted">You follow no feeds yet.</p>}
-        {feeds?.map((feed) => (
-          <div key={feed.id} className="feed-row" aria-busy={busy === feed.id || undefined}>
-            <FeedIcon id={feed.id} icon={feed.icon} size={18} />
-            <div className="feed-about">
-              <input
-                key={feed.title}
-                defaultValue={feed.title}
-                aria-label={`Name of ${feed.title}`}
-                onBlur={(e) => rename(feed, e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              />
-              <span className="muted small feed-url" title={feed.url}>
-                {feed.url}
+      {feeds === null && !error && <span className="spinner" />}
+      {feeds?.length === 0 && <p className="muted">You follow no feeds yet.</p>}
+      {feeds?.map((feed) => (
+        <div key={feed.id} className="feed-row" aria-busy={busy === feed.id || undefined}>
+          <FeedIcon id={feed.id} icon={feed.icon} size={18} />
+          <div className="feed-about">
+            <input
+              key={feed.title}
+              defaultValue={feed.title}
+              aria-label={`Name of ${feed.title}`}
+              onBlur={(e) => rename(feed, e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+            />
+            <span className="muted small feed-url" title={feed.url}>
+              {feed.url}
+            </span>
+            {feed.error ? (
+              <span className="small feed-error">
+                <CircleAlert size={12} /> {feed.error}
               </span>
-              {feed.error ? (
-                <span className="small feed-error">
-                  <CircleAlert size={12} /> {feed.error}
-                </span>
-              ) : (
-                feed.checked && <span className="muted small">Fetched {shortDate(feed.checked)}</span>
-              )}
-            </div>
-            <button className="icon" title="Fetch now" aria-label={`Fetch ${feed.title} now`} disabled={busy !== null} onClick={() => run(feed.id, () => api('feeds/refresh', { id: feed.id }))}>
-              <RotateCw size={15} />
-            </button>
-            {confirming === feed.id ? (
-              <button className="ghost danger" onClick={() => (setConfirming(null), run(feed.id, () => api(`feeds/${feed.id}`, undefined, 'DELETE')))}>
-                Unsubscribe and forget its items
-              </button>
             ) : (
-              <button className="icon" title="Unsubscribe" aria-label={`Unsubscribe from ${feed.title}`} disabled={busy !== null} onClick={() => setConfirming(feed.id)}>
-                <Trash2 size={15} />
-              </button>
+              feed.checked && <span className="muted small">Fetched {shortDate(feed.checked)}</span>
             )}
           </div>
-        ))}
-
-        {error && <div className="error">{error}</div>}
-        {busy === 'import' && (
-          <p className="muted small">
-            <span className="spinner inline" /> Following the feeds in the file…
-          </p>
-        )}
-        {imported && (
-          <div className="imported" role="status">
-            {imported.added ? `Subscribed to ${imported.added} feed${imported.added === 1 ? '' : 's'}.` : 'No new feeds.'}
-            {imported.known > 0 && ` ${imported.known} you follow already.`}
-            {imported.failed.length > 0 && (
-              <>
-                {` ${imported.failed.length} could not be fetched:`}
-                <ul>
-                  {imported.failed.map((f) => (
-                    <li key={f.url}>
-                      {f.title || f.url} <span className="muted">({f.error})</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        )}
-
-        <div className="feed-actions">
-          <button className="ghost" onClick={() => (onClose(), onSubscribe())}>
-            <Plus size={15} /> Subscribe
+          <button className="icon" title="Fetch now" aria-label={`Fetch ${feed.title} now`} disabled={busy !== null} onClick={() => run(feed.id, () => api('feeds/refresh', { id: feed.id }))}>
+            <RotateCw size={15} />
           </button>
-          <button className="ghost" disabled={busy !== null} onClick={() => file.current?.click()}>
-            <Upload size={15} /> Import OPML
-          </button>
-          <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label="OPML file" onChange={importFile} />
-          {Boolean(feeds?.length) && (
-            <a className="ghost" href={opmlUrl()} download="Dispatch feeds.opml">
-              <Download size={15} /> Export OPML
-            </a>
+          {confirming === feed.id ? (
+            <button className="ghost danger" onClick={() => (setConfirming(null), run(feed.id, () => api(`feeds/${feed.id}`, undefined, 'DELETE')))}>
+              Unsubscribe and forget its items
+            </button>
+          ) : (
+            <button className="icon" title="Unsubscribe" aria-label={`Unsubscribe from ${feed.title}`} disabled={busy !== null} onClick={() => setConfirming(feed.id)}>
+              <Trash2 size={15} />
+            </button>
           )}
         </div>
+      ))}
+
+      {error && <div className="error">{error}</div>}
+      {busy === 'import' && (
+        <p className="muted small">
+          <span className="spinner inline" /> Following the feeds in the file…
+        </p>
+      )}
+      {imported && (
+        <div className="imported" role="status">
+          {imported.added ? `Subscribed to ${imported.added} feed${imported.added === 1 ? '' : 's'}.` : 'No new feeds.'}
+          {imported.known > 0 && ` ${imported.known} you follow already.`}
+          {imported.failed.length > 0 && (
+            <>
+              {` ${imported.failed.length} could not be fetched:`}
+              <ul>
+                {imported.failed.map((f) => (
+                  <li key={f.url}>
+                    {f.title || f.url} <span className="muted">({f.error})</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="feed-actions">
+        <button className="ghost" onClick={onSubscribe}>
+          <Plus size={15} /> Subscribe
+        </button>
+        <button className="ghost" disabled={busy !== null} onClick={() => file.current?.click()}>
+          <Upload size={15} /> Import OPML
+        </button>
+        <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label="OPML file" onChange={importFile} />
+        {Boolean(feeds?.length) && (
+          <a className="ghost" href={opmlUrl()} download="Dispatch feeds.opml">
+            <Download size={15} /> Export OPML
+          </a>
+        )}
       </div>
     </div>
   )

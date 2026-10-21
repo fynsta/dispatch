@@ -1,3 +1,5 @@
+import type { Appearance } from './appearance'
+
 export type Person = { name?: string; address?: string }
 /** `label` and `color` are what the user set in Dispatch: what to call the account, and its hue. */
 export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
@@ -119,6 +121,9 @@ export type Settings = {
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
   /** Whether the person panel is hidden where there is room for it. */
   person?: { hidden?: boolean }
+  /** How many seconds Z can take a message back after Send; 5 unless set. */
+  undoSend?: number
+  appearance?: Appearance
 }
 /** A file someone and you sent each other, with the message it came with. */
 export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }

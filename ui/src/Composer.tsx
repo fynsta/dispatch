@@ -2,10 +2,11 @@ import { BellRing, Clock, Paperclip, Quote, TextCursorInput, X } from 'lucide-re
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
+import { useDarkScheme } from './appearance'
 import { signatureBlock, signatureOf, swapSignature } from './drafts'
 import { mentionsAttachment } from './forgotten'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
-import { MailFrame, useDarkScheme } from './Reader'
+import { MailFrame } from './Reader'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
 

@@ -1,0 +1,189 @@
+import { AtSign, Palette, PenLine, Rss, Send, SlidersHorizontal, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import type { Settings } from './api'
+import type { Appearance } from './appearance'
+
+export type Section = 'general' | 'appearance' | 'accounts' | 'writing' | 'identities' | 'feeds'
+
+const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
+  { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'accounts', label: 'Accounts', icon: AtSign },
+  { id: 'writing', label: 'Signatures and snippets', icon: PenLine },
+  { id: 'identities', label: 'Send-as addresses', icon: Send },
+  { id: 'feeds', label: 'Feeds', icon: Rss },
+]
+
+/**
+ * Settings, a window of sections: the sections down the side, ↑ and ↓ going through them, and the one picked, `children`,
+ * beside them. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
+ */
+export function SettingsWindow({ section, onSection, onClose, children }: { section: Section; onSection: (section: Section) => void; onClose: () => void; children: ReactNode }) {
+  const tabs = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  // The keys go to the sections first, unless the section opened on a field of its own.
+  useEffect(() => {
+    if (!panel.current?.contains(document.activeElement)) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+  }, [])
+
+  function onKeyDown(e: KeyboardEvent) {
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const here = SECTIONS.findIndex((s) => s.id === section)
+    const next = SECTIONS[(here + step + SECTIONS.length) % SECTIONS.length].id
+    onSection(next)
+    requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`#settings-${next}`)?.focus())
+  }
+
+  return (
+    <div className="scrim" onMouseDown={onClose}>
+      <div className="sheet settings" role="dialog" aria-label="Settings" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label="Settings" onKeyDown={onKeyDown}>
+          <div className="settings-title">Settings</div>
+          {SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              id={`settings-${id}`}
+              role="tab"
+              aria-selected={id === section}
+              aria-controls="settings-panel"
+              tabIndex={id === section ? 0 : -1}
+              onClick={() => onSection(id)}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </div>
+        <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
+          <button className="icon close" onClick={onClose} title="Close  Esc">
+            <X size={16} />
+          </button>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** One of a few values, as a row of buttons. */
+function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  const id = useId()
+  return (
+    <div className="stacked">
+      <span id={id}>{label}</span>
+      <div className="choice" role="radiogroup" aria-labelledby={id}>
+        {options.map(([option, text]) => (
+          <button key={option} type="button" role="radio" aria-checked={option === value} onClick={() => onChange(option)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="switch">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  )
+}
+
+const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
+
+/** How Dispatch works for every account: mail links, how long Undo has for a send, and the split inbox. Saved as each changes. */
+export function GeneralSettings({
+  settings,
+  mailApp,
+  onMakeDefault,
+  onSave,
+}: {
+  settings: Settings
+  /** Whether Dispatch opens mail links on this Mac; null where it cannot, outside the Mac app. */
+  mailApp: 'default' | 'other' | null
+  onMakeDefault: () => void
+  onSave: (changes: Partial<Settings>) => void
+}) {
+  return (
+    <div className="general">
+      <h2>General</h2>
+
+      {mailApp && (
+        <div className="stacked">
+          <span>Mail links</span>
+          {mailApp === 'default' ? (
+            <p className="setting-status">Dispatch opens mailto: links on this Mac.</p>
+          ) : (
+            <button className="ghost" onClick={onMakeDefault}>
+              Make Dispatch the default mail app
+            </button>
+          )}
+        </div>
+      )}
+
+      <Choice
+        label="Undo send"
+        value={settings.undoSend ?? 5}
+        options={[5, 10, 20, 30].map((s) => [s, `${s} seconds`])}
+        onChange={(undoSend) => onSave({ undoSend })}
+      />
+      <Hint>
+        How long <kbd>Z</kbd> can take a message back after you send it, also a reply from a notification.
+      </Hint>
+
+      <Switch label="Sort the inbox into Important and Other" checked={settings.split !== false} onChange={(split) => onSave({ split })} />
+      <Hint>Mail from lists, newsletters and machines is Other, and only Important mail notifies. Off, all mail is Important.</Hint>
+    </div>
+  )
+}
+
+/** The theme, HTML mail in the dark, the size of text and how close the list's rows are. Shown and saved as each changes. */
+export function AppearanceSettings({ appearance, onChange }: { appearance: Appearance; onChange: (appearance: Appearance) => void }) {
+  const set = (change: Appearance) => onChange({ ...appearance, ...change })
+  return (
+    <div className="appearance">
+      <h2>Appearance</h2>
+
+      <Choice
+        label="Theme"
+        value={appearance.theme ?? 'system'}
+        options={[
+          ['system', 'System'],
+          ['light', 'Light'],
+          ['dark', 'Dark'],
+        ]}
+        onChange={(theme) => set({ theme })}
+      />
+      <Hint>System follows macOS as it changes between light and dark.</Hint>
+
+      <Switch label="Turn HTML mail dark in the dark theme" checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
+      <Hint>Either way, the sun or moon at a message's top right switches it between its own colors and dark ones.</Hint>
+
+      <Choice
+        label="Text size"
+        value={appearance.textSize ?? 'medium'}
+        options={[
+          ['small', 'Small'],
+          ['medium', 'Medium'],
+          ['large', 'Large'],
+        ]}
+        onChange={(textSize) => set({ textSize })}
+      />
+      <Hint>In the lists, the sidebar and the mail you read.</Hint>
+
+      <Choice
+        label="Rows in the list"
+        value={appearance.density ?? 'comfortable'}
+        options={[
+          ['comfortable', 'Comfortable'],
+          ['compact', 'Compact'],
+        ]}
+        onChange={(density) => set({ density })}
+      />
+    </div>
+  )
+}

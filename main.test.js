@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -61,7 +61,7 @@ vi.mock('electron', () => {
       this.shown = true
     }
   }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: { shouldUseDarkColors: false }, shell: fake.shell }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: fake.nativeTheme, shell: fake.shell }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
 
@@ -350,6 +350,14 @@ describe('mail links', () => {
     expect(fake.app.setAsDefaultProtocolClient).toHaveBeenCalledWith('mailto')
   })
 
+  it('shows the window in the theme Dispatch is set to, or as the system is', async () => {
+    await launch()
+    fake.options.desktop.theme('dark')
+    expect(fake.nativeTheme.themeSource).toBe('dark')
+    fake.options.desktop.theme(undefined)
+    expect(fake.nativeTheme.themeSource).toBe('system')
+  })
+
   it('cannot become it when run from the repository, which would make Electron the default', async () => {
     fake.app.isPackaged = false
     await launch()
@@ -372,10 +380,11 @@ describe('the menu bar', () => {
     await launch()
     expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
-      ['about', 'separator', 'Settings…', 'Signatures and Snippets…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
+      ['about', 'separator', 'Settings…', 'Appearance…', 'Signatures and Snippets…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
     )
     expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
       'Settings…': 'CmdOrCtrl+,',
+      'Appearance…': undefined,
       'Signatures and Snippets…': undefined,
       'Send-as Addresses…': undefined,
       Compose: 'C',
@@ -397,10 +406,10 @@ describe('the menu bar', () => {
     })
   })
 
-  it('opens Settings from the app menu, as the palette’s Accounts does', async () => {
+  it('opens Settings from the app menu, as the palette’s Settings does', async () => {
     await launch()
     items()['Settings…'].click(null, fake.windows[0], { triggeredByAccelerator: false })
-    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'accounts' })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'settings' })
   })
 
   it('runs a command clicked in the window, as the palette would', async () => {

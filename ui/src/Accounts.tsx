@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Plus, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { accountName, api, type Account } from './api'
@@ -18,23 +18,21 @@ const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 type Props = {
   accounts: Account[]
-  /** Where the sheet opens: adding an account, or one account's settings; else the list of them. */
+  /** Where it opens: adding an account, or one account's settings; else the list of them. */
   start?: Extract<Step, { name: 'email' | 'settings' }>
   signatures?: Record<string, string>
   onSave?: (accountId: string, changes: AccountChanges) => void
   /** Opens the account's auto-reply or filters. */
   onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
-  onClose?: () => void
 }
 
 /**
- * The accounts and each one's settings. Adds an account from just its address: Google and Microsoft sign in in the browser,
- * other hosts take a password; its settings follow, to name it.
+ * The accounts and each one's settings, in Settings, and the first account before there is any. Adds an account from
+ * just its address: Google and Microsoft sign in in the browser, other hosts take a password; its settings follow, to name it.
  */
-export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onClose }: Props) {
-  const [home] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
-  const [step, setStep] = useState<Step>(home)
+export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged }: Props) {
+  const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -69,114 +67,103 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   }
 
   const back = accounts.length ? () => setStep({ name: 'list' }) : undefined
-  // Leaving an account's settings goes back to the list, if the sheet opened on it.
-  const leave = home.name === 'list' || !onClose ? () => setStep({ name: 'list' }) : onClose
+  const leave = () => setStep({ name: 'list' })
   const editing = step.name === 'settings' ? accounts.find((a) => a.id === step.id) : undefined
 
   return (
-    <div className={onClose ? 'scrim' : 'scrim welcome'}>
-      <div className="sheet accounts">
-        {onClose && accounts.length > 0 && (
-          <button className="icon close" onClick={onClose} title="Close  Esc">
-            <X size={16} />
-          </button>
-        )}
-        {step.name === 'list' && (
-          <>
-            <h2>Accounts</h2>
-            {accounts.map((a) => (
-              <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
-                <AccountBadge account={a} />
-                <div>
-                  <div>{accountName(a)}</div>
-                  <div className="muted small">
-                    {a.label ? `${a.email} · ` : ''}
-                    {KIND[a.kind]}
-                    {a.name && ` · ${a.name}`}
-                  </div>
+    <div className="accounts">
+      {step.name === 'list' && (
+        <>
+          <h2>Accounts</h2>
+          {accounts.map((a) => (
+            <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
+              <AccountBadge account={a} />
+              <div>
+                <div>{accountName(a)}</div>
+                <div className="muted small">
+                  {a.label ? `${a.email} · ` : ''}
+                  {KIND[a.kind]}
+                  {a.name && ` · ${a.name}`}
                 </div>
-                <ChevronRight size={16} className="muted" />
-              </button>
-            ))}
-            <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
-              <Plus size={15} /> Add account
+              </div>
+              <ChevronRight size={16} className="muted" />
             </button>
-          </>
-        )}
+          ))}
+          <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
+            <Plus size={15} /> Add account
+          </button>
+        </>
+      )}
 
-        {step.name === 'email' && (
-          <EmailStep
-            welcome={!accounts.length}
-            busy={busy}
-            onBack={back}
-            onSubmit={(email) =>
-              run(async () => {
-                const discovery = await api<Discovery>('discover', { email })
-                setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
-              })
-            }
-          />
-        )}
+      {step.name === 'email' && (
+        <EmailStep
+          welcome={!accounts.length}
+          busy={busy}
+          onBack={back}
+          onSubmit={(email) =>
+            run(async () => {
+              const discovery = await api<Discovery>('discover', { email })
+              setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
+            })
+          }
+        />
+      )}
 
-        {step.name === 'oauth' && (
-          <>
-            <Back onClick={() => setStep({ name: 'email' })} />
-            <h2>{step.email}</h2>
-            {step.state ? (
-              <p className="muted">
-                <span className="spinner inline" /> Finish signing in with {PROVIDER[step.provider]} in your browser, then come back here.
-              </p>
-            ) : (
-              <>
-                <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Dispatch never sees your password.</p>
-                {step.error && <div className="error">{step.error}</div>}
-                <button
-                  className="primary wide"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const { state } = await api<{ state: string }>('oauth', { provider: step.provider, email: step.email })
-                      setStep({ ...step, state, error: undefined })
-                    })
-                  }
-                >
-                  Continue with {PROVIDER[step.provider]}
-                </button>
-              </>
-            )}
-          </>
-        )}
-
-        {step.name === 'password' && (
-          <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
-        )}
-
-        {step.name === 'settings' &&
-          (editing ? (
+      {step.name === 'oauth' && (
+        <>
+          <Back onClick={() => setStep({ name: 'email' })} />
+          <h2>{step.email}</h2>
+          {step.state ? (
+            <p className="muted">
+              <span className="spinner inline" /> Finish signing in with {PROVIDER[step.provider]} in your browser, then come back here.
+            </p>
+          ) : (
             <>
-              {home.name === 'list' && <Back onClick={leave} />}
-              <AccountSettings
-                key={editing.id}
-                account={editing}
-                accounts={accounts}
-                signature={signatures[editing.id] ?? ''}
-                onSave={(changes) => onSave(editing.id, changes)}
-                onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
-                onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
-              />
-              <button className="primary wide" onClick={leave}>
-                Done
+              <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Dispatch never sees your password.</p>
+              {step.error && <div className="error">{step.error}</div>}
+              <button
+                className="primary wide"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const { state } = await api<{ state: string }>('oauth', { provider: step.provider, email: step.email })
+                    setStep({ ...step, state, error: undefined })
+                  })
+                }
+              >
+                Continue with {PROVIDER[step.provider]}
               </button>
             </>
-          ) : (
-            // A new account shows once the list of them has been asked for again.
-            <div className="empty small-empty">
-              <span className="spinner" />
-            </div>
-          ))}
+          )}
+        </>
+      )}
 
-        {error && <div className="error">{error}</div>}
-      </div>
+      {step.name === 'password' && (
+        <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
+      )}
+
+      {step.name === 'settings' &&
+        (editing ? (
+          <>
+            <Back onClick={leave} />
+            <AccountSettings
+              key={editing.id}
+              account={editing}
+              accounts={accounts}
+              signature={signatures[editing.id] ?? ''}
+              onSave={(changes) => onSave(editing.id, changes)}
+              onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
+              onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
+            />
+          </>
+        ) : (
+          // A new account shows once the list of them has been asked for again.
+          <div className="empty small-empty">
+            <span className="spinner" />
+          </div>
+        ))}
+
+      {error && <div className="error">{error}</div>}
     </div>
   )
 }

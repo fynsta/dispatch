@@ -47,12 +47,10 @@ afterEach(() => {
 const settle = () => act(async () => {})
 
 describe('adding the first account', () => {
-  it('welcomes you, with nothing to close', () => {
-    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+  it('welcomes you, with nowhere to go back to', () => {
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
-    expect(screen.queryByTitle('Close Esc')).toBeNull()
     expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
-    expect(container.querySelector('.scrim')).toHaveClass('welcome')
   })
 
   it('continues only with an address', async () => {
@@ -237,14 +235,14 @@ describe('signing in with Google or Microsoft', () => {
 describe('the account list', () => {
   it('lists the accounts by the name set for them, address, kind and sender name', () => {
     const labelled = [{ ...accounts[0], label: 'Personal' }, accounts[1]]
-    const { container } = render(<Accounts accounts={labelled} onChanged={() => {}} onClose={() => {}} />)
+    const { container } = render(<Accounts accounts={labelled} onChanged={() => {}} />)
     expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['PPersonalme@gmail.com · Google · Me', 'Hx@host.comIMAP'])
   })
 
   it("opens an account's settings, and goes back to the list, saving what changed", async () => {
     const onSave = vi.fn()
     const user = userEvent.setup()
-    render(<Accounts accounts={accounts} signatures={{ 2: 'X' }} onSave={onSave} onChanged={() => {}} onClose={() => {}} />)
+    render(<Accounts accounts={accounts} signatures={{ 2: 'X' }} onSave={onSave} onChanged={() => {}} />)
     await user.click(screen.getByRole('button', { name: /x@host\.com/ }))
     expect(screen.getByRole('heading', { name: 'x@host.com' })).toBeInTheDocument()
     expect(screen.getByLabelText('Signature')).toHaveValue('X')
@@ -252,24 +250,18 @@ describe('the account list', () => {
     await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     expect(onSave).toHaveBeenCalledWith('2', { account: { label: 'Host' }, signature: undefined })
+  })
 
-    await user.click(screen.getByRole('button', { name: /x@host\.com/ }))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+  it("opens on one account's settings when asked, with the way to the others", async () => {
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} start={{ name: 'settings', id: '1' }} onChanged={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
   })
 
-  it("opens on one account's settings when asked, and closes when done", async () => {
-    const onClose = vi.fn()
-    const user = userEvent.setup()
-    render(<Accounts accounts={accounts} start={{ name: 'settings', id: '1' }} onChanged={() => {}} onClose={onClose} />)
-    expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(onClose).toHaveBeenCalledOnce()
-  })
-
   it('opens on adding an account when asked', () => {
-    render(<Accounts accounts={accounts} start={{ name: 'email' }} onChanged={() => {}} onClose={() => {}} />)
+    render(<Accounts accounts={accounts} start={{ name: 'email' }} onChanged={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
   })
 
@@ -303,16 +295,5 @@ describe('the account list', () => {
     expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Back/ }))
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
-  })
-
-  it('closes with its close button when it can be closed', async () => {
-    const onClose = vi.fn()
-    const user = userEvent.setup()
-    const { container, rerender } = render(<Accounts accounts={accounts} onChanged={() => {}} onClose={onClose} />)
-    expect(container.querySelector('.scrim')).not.toHaveClass('welcome')
-    await user.click(screen.getByTitle('Close Esc'))
-    expect(onClose).toHaveBeenCalledOnce()
-    rerender(<Accounts accounts={accounts} onChanged={() => {}} />)
-    expect(screen.queryByTitle('Close Esc')).toBeNull()
   })
 })

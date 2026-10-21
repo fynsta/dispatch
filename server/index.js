@@ -31,7 +31,8 @@ import * as zero from './zero.js'
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
- * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links.
+ * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, and `theme(theme)`
+ * shows the window light, dark or as the system is, as Settings → Appearance says.
  */
 export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
@@ -40,6 +41,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   if (keepCache) cache.open()
   // Later lines name accounts by ID; these say which servers each one is.
   listAccounts().forEach((account) => log.info('account', servers(account)))
+  desktop?.theme?.(settings().appearance?.theme)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, and { type: 'notice', text } to show.
@@ -557,6 +559,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/settings', (req, res) => {
     const before = settings().signatures
     updateSettings(req.body)
+    if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
     res.json(settings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {

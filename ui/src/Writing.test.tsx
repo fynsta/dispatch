@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account, Settings } from './api'
 import { WritingSettings } from './Writing'
@@ -10,16 +9,11 @@ const accounts: Account[] = [
   { id: 'b', kind: 'google', name: '', email: 'b@gmail.com' },
 ]
 
-/** The sheet as the app shows it: open until it asks to close. */
+/** The section as Settings shows it: there until Settings closes or goes to another section. */
 function setup(settings: Settings = {}) {
   const onSave = vi.fn()
-  function Host() {
-    const [open, setOpen] = useState(true)
-    return open ? <WritingSettings accounts={accounts} settings={settings} onSave={onSave} onClose={() => setOpen(false)} /> : null
-  }
-  const view = render(<Host />)
-  const isOpen = () => view.container.querySelector('.writing') !== null
-  return { onSave, view, isOpen, user: userEvent.setup() }
+  const view = render(<WritingSettings accounts={accounts} settings={settings} onSave={onSave} />)
+  return { onSave, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
 describe('WritingSettings', () => {
@@ -34,7 +28,7 @@ describe('WritingSettings', () => {
   })
 
   it('saves the changes once as it closes, with snippet names cleaned and empty snippets left out', async () => {
-    const { onSave, isOpen, view, user } = setup({ snippets: [{ name: 'thanks', text: 'Thanks!' }] })
+    const { onSave, close, view, user } = setup({ snippets: [{ name: 'thanks', text: 'Thanks!' }] })
     await user.type(screen.getByLabelText('anna@example.com'), 'Best, Anna')
     await user.click(screen.getByRole('button', { name: /Add snippet/ }))
     await user.click(screen.getByRole('button', { name: /Add snippet/ }))
@@ -44,8 +38,7 @@ describe('WritingSettings', () => {
     await user.type(texts[1], 'See you soon')
     await user.type(names[2], 'blank')
     expect(onSave).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(isOpen()).toBe(false)
+    close()
     expect(onSave).toHaveBeenCalledOnce()
     expect(onSave).toHaveBeenCalledWith({
       signatures: { a: 'Best, Anna' },
@@ -57,42 +50,23 @@ describe('WritingSettings', () => {
   })
 
   it('saves nothing when nothing changed', async () => {
-    const { onSave, isOpen, user } = setup({ signatures: { a: 'Best' }, snippets: [{ name: 'hi', text: 'Hello' }] })
-    await user.click(screen.getByRole('button', { name: 'Done' }))
-    expect(isOpen()).toBe(false)
+    const { onSave, close } = setup({ signatures: { a: 'Best' }, snippets: [{ name: 'hi', text: 'Hello' }] })
+    close()
     expect(onSave).not.toHaveBeenCalled()
   })
 
   it('saves nothing for an empty snippet added and left', async () => {
-    const { onSave, user } = setup()
+    const { onSave, close, user } = setup()
     await user.click(screen.getByRole('button', { name: /Add snippet/ }))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    close()
     expect(onSave).not.toHaveBeenCalled()
   })
 
   it('removes a snippet', async () => {
-    const { onSave, user } = setup({ snippets: [{ name: 'hi', text: 'Hello' }, { name: 'bye', text: 'Bye' }] })
+    const { onSave, close, user } = setup({ snippets: [{ name: 'hi', text: 'Hello' }, { name: 'bye', text: 'Bye' }] })
     await user.click(screen.getAllByRole('button', { name: 'Remove snippet' })[0])
     expect(screen.getAllByPlaceholderText('name').map((input) => (input as HTMLInputElement).value)).toEqual(['bye'])
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    close()
     expect(onSave).toHaveBeenCalledWith({ signatures: {}, snippets: [{ name: 'bye', text: 'Bye' }] })
-  })
-
-  it('saves when closed with its close button too', async () => {
-    const { onSave, isOpen, user } = setup()
-    await user.type(screen.getByLabelText('b@gmail.com'), 'B')
-    await user.click(screen.getByTitle('Close Esc'))
-    expect(isOpen()).toBe(false)
-    expect(onSave).toHaveBeenCalledWith({ signatures: { b: 'B' }, snippets: [] })
-  })
-
-  it('closes on a click beside it, not in it, and saves then', async () => {
-    const { onSave, isOpen, view, user } = setup()
-    await user.type(screen.getByLabelText('b@gmail.com'), 'B')
-    fireEvent.mouseDown(view.container.querySelector('.writing')!)
-    expect(isOpen()).toBe(true)
-    fireEvent.mouseDown(view.container.querySelector('.scrim')!)
-    expect(isOpen()).toBe(false)
-    expect(onSave).toHaveBeenCalledOnce()
   })
 })
