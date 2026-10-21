@@ -109,20 +109,46 @@ function alert(text) {
 /**
  * The menu bar: the standard App, Edit and Window menus, and Dispatch's own commands, which the window runs as its
  * palette would. The window sees every key first and handles its own, so a shortcut that reaches the menu is one it
- * left alone, such as C typed into the composer: only a click on the item runs the command.
+ * left alone, such as C typed into the composer: only a click on the item runs the command. The menu's own keys, such
+ * as ⌘R for Refresh, are ones the window never handles, and run it either way.
  */
 function setMenu() {
-  const command = (label, id, accelerator) => ({
+  const command = (label, id, accelerator, own = false) => ({
     label,
     accelerator,
-    click: (item, window, event) => event?.triggeredByAccelerator || show({ type: 'command', id }),
+    click: (item, window, event) => (event?.triggeredByAccelerator && !own) || show({ type: 'command', id }),
   })
+  const separator = { type: 'separator' }
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'appMenu' },
+      {
+        role: 'appMenu',
+        submenu: [
+          { role: 'about' },
+          separator,
+          command('Settings…', 'accounts', 'CmdOrCtrl+,'),
+          command('Signatures and Snippets…', 'writing'),
+          command('Send-as Addresses…', 'identities'),
+          separator,
+          { role: 'services' },
+          separator,
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          separator,
+          { role: 'quit' },
+        ],
+      },
       {
         label: 'File',
-        submenu: [command('Compose', 'compose', 'C'), command('Search', 'search', '/'), { type: 'separator' }, { role: 'close' }],
+        submenu: [
+          command('Compose', 'compose', 'C'),
+          command('Search', 'search', '/'),
+          separator,
+          command('Add Account…', 'add-account'),
+          separator,
+          { role: 'close' },
+        ],
       },
       { role: 'editMenu' },
       {
@@ -130,8 +156,26 @@ function setMenu() {
         submenu: [
           command('Command Palette', 'palette', 'CmdOrCtrl+K'),
           command('Show or Hide Sidebar', 'sidebar', 'Ctrl+Cmd+S'),
-          { type: 'separator' },
+          separator,
+          command('Important Mail', 'search-important'),
+          command('Other Mail', 'search-other'),
+          separator,
+          command('Refresh', 'refresh', 'Cmd+R', true),
+          separator,
           { role: 'togglefullscreen' },
+        ],
+      },
+      {
+        label: 'Message',
+        submenu: [
+          command('Move to Folder…', 'move', 'V'),
+          command('Snooze…', 'snooze', 'H'),
+          command('Mute or Unmute', 'mute', 'Shift+M'),
+          separator,
+          command('Unsubscribe', 'unsubscribe', 'Cmd+U'),
+          command('Mark as Spam', 'spam', '!'),
+          separator,
+          command('Show Original', 'source'),
         ],
       },
       { role: 'windowMenu' },

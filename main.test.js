@@ -361,14 +361,36 @@ describe('the menu bar', () => {
 
   it('keeps the standard menus, and lists Dispatch’s commands with their keys', async () => {
     await launch()
-    expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'windowMenu', 'help'])
+    expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
+    expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
+      ['about', 'separator', 'Settings…', 'Signatures and Snippets…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
+    )
     expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
+      'Settings…': 'CmdOrCtrl+,',
+      'Signatures and Snippets…': undefined,
+      'Send-as Addresses…': undefined,
       Compose: 'C',
       Search: '/',
+      'Add Account…': undefined,
       'Command Palette': 'CmdOrCtrl+K',
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',
+      'Important Mail': undefined,
+      'Other Mail': undefined,
+      Refresh: 'Cmd+R',
+      'Move to Folder…': 'V',
+      'Snooze…': 'H',
+      'Mute or Unmute': 'Shift+M',
+      Unsubscribe: 'Cmd+U',
+      'Mark as Spam': '!',
+      'Show Original': undefined,
       'Keyboard Shortcuts': '?',
     })
+  })
+
+  it('opens Settings from the app menu, as the palette’s Accounts does', async () => {
+    await launch()
+    items()['Settings…'].click(null, fake.windows[0], { triggeredByAccelerator: false })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'accounts' })
   })
 
   it('runs a command clicked in the window, as the palette would', async () => {
@@ -382,8 +404,14 @@ describe('the menu bar', () => {
 
   it('leaves its keys to the window, which saw them first: C typed in the composer stays a letter', async () => {
     await launch()
-    for (const item of Object.values(items())) item.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    for (const [label, item] of Object.entries(items())) if (label !== 'Refresh') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).not.toHaveBeenCalled()
+  })
+
+  it('runs its own keys, which the window leaves alone: ⌘R refreshes', async () => {
+    await launch()
+    items().Refresh.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'refresh' })
   })
 })
 

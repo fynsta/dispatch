@@ -1060,6 +1060,11 @@ export function App() {
       }
       // The composer and dialogs handle their own keys.
       if (composing || !accounts?.length) return
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault()
+        setOverlay({ name: 'accounts' })
+        return
+      }
       if (overlay) {
         if (e.key === 'Escape') setOverlay(null)
         return

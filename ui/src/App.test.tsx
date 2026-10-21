@@ -271,6 +271,12 @@ describe('sidebar', () => {
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
+  it('opens the settings with ⌘,', async () => {
+    await start(twoAccounts())
+    press(',', { metaKey: true })
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
   it('hides with ⌃⌘S, and the toolbar then says where the list is', async () => {
     const server = await start(twoAccounts())
     expect(header().getByRole('heading', { name: 'Inbox' })).toHaveClass('visually-hidden')

@@ -12,6 +12,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['/', 'Search'],
       ['⌘K', 'Commands and folders'],
       ['⌃⌘S', 'Show / hide the sidebar'],
+      ['⌘,', 'Settings'],
     ],
   ],
   [
