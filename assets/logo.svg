@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Dispatch: a "D" that is also an envelope, its flap pointing forward. Cobalt #245acb and white, from the app's design tokens.
+       The tile fills the square, for the favicon and Google's consent screen; a macOS icon insets it to 824 px. -->
+  <defs>
+    <path id="d" d="M 296 272 H 536 A 240 240 0 0 1 536 752 H 296 Q 248 752 248 704 V 320 Q 248 272 296 272 Z"/>
+    <clipPath id="inside"><use href="#d"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#245acb"/>
+  <use href="#d" fill="#ffffff"/>
+  <polyline clip-path="url(#inside)" points="252,276 552,512 252,748" fill="none" stroke="#245acb" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
