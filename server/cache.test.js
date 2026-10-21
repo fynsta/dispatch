@@ -159,6 +159,25 @@ describe('the copy of mail', () => {
   })
 })
 
+describe('folders renamed', () => {
+  it('moves the messages and the sync state of a folder and those in it, and no other', () => {
+    cache.put('a', 'Clients', [record({ uid: 1, subject: 'One' })])
+    cache.put('a', 'Clients/Acme', [record({ uid: 1, subject: 'Two' })])
+    cache.put('a', 'Clientele', [record({ uid: 1, subject: 'Three' })])
+    cache.put('b', 'Clients', [record({ uid: 1, subject: 'Other account' })])
+    cache.saveFolder('a', 'Clients/Acme', { uidvalidity: '7', complete: true })
+    cache.renameFolder('a', 'Clients', 'Customers', '/')
+    expect(subjects(cache.page('a', 'Customers', 0, 50))).toEqual(['One'])
+    expect(subjects(cache.page('a', 'Customers/Acme', 0, 50))).toEqual(['Two'])
+    expect(cache.page('a', 'Clients', 0, 50)).toEqual([])
+    expect(subjects(cache.page('a', 'Clientele', 0, 50))).toEqual(['Three'])
+    expect(subjects(cache.page('b', 'Clients', 0, 50))).toEqual(['Other account'])
+    expect(cache.folder('a', 'Customers/Acme')).toMatchObject({ uidvalidity: '7', complete: true })
+    expect(cache.folder('a', 'Clients/Acme')).toBeNull()
+    expect(search('Two', [{ path: 'Customers/Acme' }])).toEqual(['Two'])
+  })
+})
+
 describe('conversations in the copy', () => {
   beforeEach(() => {
     cache.put('a', 'INBOX', [

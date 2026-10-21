@@ -238,6 +238,39 @@ export class FakeServer {
       return this.accounts.find((a) => a.id === account.id)
     },
     'GET folders': () => [...this.accounts.map((a) => a.id), ...(this.feedsOn() && this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id) })),
+    // Folders of the user's own, nested with '/', as an IMAP host would make, rename and delete them.
+    'POST folders': ({ body }) => {
+      const path = [body.parent, body.name].filter(Boolean).join('/')
+      if (this.foldersOf(body.accountId).some((f) => f.path === path)) throw new Refusal(`There is a folder “${path}” already.`)
+      this.folders[body.accountId] = [...this.foldersOf(body.accountId), { path, name: body.name, role: null, parent: body.parent ?? null }]
+      return { path }
+    },
+    'POST folders/rename': ({ body }) => {
+      const list = this.foldersOf(body.accountId)
+      const folder = list.find((f) => f.path === body.path)!
+      const parent = body.parent === undefined ? (folder.parent ?? null) : body.parent
+      const to = [parent, body.name ?? folder.name].filter(Boolean).join('/')
+      const within = (p: string) => p === body.path || p.startsWith(`${body.path}/`)
+      const moved = list.filter((f) => within(f.path)).map((f) => ({ from: f.path, to: to + f.path.slice(body.path.length) }))
+      const after = (p: string) => moved.find((m) => m.from === p)?.to ?? p
+      this.folders[body.accountId] = list.map((f) =>
+        within(f.path) ? { ...f, path: after(f.path), name: f.path === body.path ? (body.name ?? f.name) : f.name, parent: f.path === body.path ? parent : after(f.parent ?? '') } : f,
+      )
+      this.mail = this.mail.map((m) => (m.accountId === body.accountId && within(m.folder) ? { ...m, folder: after(m.folder), id: `${m.accountId}:${after(m.folder)}:${m.uid}` } : m))
+      return { path: to, moved }
+    },
+    'GET folders/size': ({ params }) => {
+      const path = params.get('path')!
+      const inside = (p: string) => p === path || p.startsWith(`${path}/`)
+      return { folders: this.foldersOf(params.get('account')!).filter((f) => inside(f.path)).length, messages: this.mail.filter((m) => m.accountId === params.get('account') && inside(m.folder)).length }
+    },
+    'POST folders/delete': ({ body }) => {
+      const inside = (p: string) => p === body.path || p.startsWith(`${body.path}/`)
+      const deleted = this.foldersOf(body.accountId).filter((f) => inside(f.path)).map((f) => f.path)
+      this.folders[body.accountId] = this.foldersOf(body.accountId).filter((f) => !inside(f.path))
+      this.mail = this.mail.filter((m) => m.accountId !== body.accountId || !inside(m.folder))
+      return { deleted }
+    },
     'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),

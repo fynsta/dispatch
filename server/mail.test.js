@@ -215,6 +215,90 @@ describe('folders', () => {
   })
 })
 
+describe('folders of the user’s own', () => {
+  const paths = async (account) => (await mail.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
+
+  it('makes one at the top, or in another, with the server’s delimiter', async () => {
+    const account = imapAccount()
+    expect(await mail.makeFolder(account, '  Clients ')).toBe('Clients')
+    expect(await mail.makeFolder(account, 'Acme', 'Clients')).toBe('Clients/Acme')
+    expect(await mail.makeFolder(account, 'Receipts', 'INBOX')).toBe('INBOX/Receipts')
+    expect(await paths(account)).toEqual(['Clients', 'Clients/Acme', 'INBOX/Receipts'])
+    expect((await mail.folders(account)).find((f) => f.path === 'Clients/Acme')).toMatchObject({ name: 'Acme', parent: 'Clients', role: null })
+  })
+
+  it('refuses a name that is empty, has the delimiter in it or is taken, and a folder in Sent', async () => {
+    const account = imapAccount()
+    await mail.makeFolder(account, 'Clients')
+    await expect(mail.makeFolder(account, ' ')).rejects.toThrow('A folder needs a name.')
+    await expect(mail.makeFolder(account, 'a/b')).rejects.toThrow('A folder’s name can’t have “/” in it.')
+    await expect(mail.makeFolder(account, 'clients')).rejects.toThrow('There is a folder “clients” already.')
+    await expect(mail.makeFolder(account, 'Old', 'Sent')).rejects.toThrow('Folders can’t go in Sent.')
+    await expect(mail.makeFolder(account, 'Old', 'Nowhere')).rejects.toThrow('me@example.com has no folder “Nowhere”.')
+  })
+
+  it('renames one with the folders in it, and the copy’s messages follow', async () => {
+    const account = imapAccount()
+    host.addFolder({ path: 'Clients' })
+    host.addFolder({ path: 'Clients/Acme' })
+    host.add('Clients/Acme', { subject: 'Quote' })
+    expect(await mail.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
+      path: 'Customers',
+      moved: [
+        { from: 'Clients', to: 'Customers' },
+        { from: 'Clients/Acme', to: 'Customers/Acme' },
+      ],
+    })
+    expect(await paths(account)).toEqual(['Customers', 'Customers/Acme'])
+    expect(host.messages('Customers/Acme')).toHaveLength(1)
+  })
+
+  it('moves one into another, or to the top, keeping its name unless given one', async () => {
+    const account = imapAccount()
+    host.addFolder({ path: 'Clients' })
+    host.addFolder({ path: 'Acme' })
+    expect((await mail.renameFolder(account, 'Acme', { parent: 'Clients' })).path).toBe('Clients/Acme')
+    expect((await mail.renameFolder(account, 'Clients/Acme', { parent: null, name: 'Acme Inc' })).path).toBe('Acme Inc')
+    expect(await paths(account)).toEqual(['Clients', 'Acme Inc'])
+  })
+
+  it('refuses to rename the folders mail goes to by itself, or to put a folder inside itself', async () => {
+    const account = imapAccount()
+    host.addFolder({ path: 'Clients' })
+    host.addFolder({ path: 'Clients/Acme' })
+    host.addFolder({ path: 'Snoozed' })
+    await expect(mail.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
+    await expect(mail.renameFolder(account, 'INBOX', { name: 'In' })).rejects.toThrow('is one of the folders mail goes to by itself')
+    await expect(mail.renameFolder(account, 'Snoozed', { name: 'Later' })).rejects.toThrow('Snoozed is one of the folders')
+    await expect(mail.renameFolder(account, 'Clients', { parent: 'Clients/Acme' })).rejects.toThrow('A folder can’t go inside itself.')
+    expect(host.called('mailboxRename')).toHaveLength(0)
+  })
+
+  it('counts what deleting a folder takes, and deletes it with those in it, the deepest first', async () => {
+    const account = imapAccount()
+    host.addFolder({ path: 'Clients' })
+    host.addFolder({ path: 'Clients/Acme' })
+    host.addFolder({ path: 'Clientele' })
+    host.add('Clients', [{ subject: 'One' }, { subject: 'Two' }])
+    host.add('Clients/Acme', { subject: 'Three' })
+    expect(await mail.folderSize(account, 'Clients')).toEqual({ folders: 2, messages: 3 })
+    expect(await mail.deleteFolder(account, 'Clients')).toEqual(['Clients/Acme', 'Clients'])
+    expect(await paths(account)).toEqual(['Clientele'])
+    await expect(mail.deleteFolder(account, 'Trash')).rejects.toThrow('Trash is one of the folders')
+  })
+
+  it('renames and deletes Gmail labels, nested ones too', async () => {
+    const account = gmailAccount()
+    gmail.addFolder({ path: 'Work' })
+    gmail.addFolder({ path: 'Work/Projects' })
+    expect((await mail.renameFolder(account, 'Work', { name: 'Job' })).path).toBe('Job')
+    expect(gmail.mailboxes.has('Job/Projects')).toBe(true)
+    await expect(mail.renameFolder(account, '[Gmail]/All Mail', { name: 'Everything' })).rejects.toThrow('is one of the folders')
+    await expect(mail.makeFolder(account, 'Receipts', 'INBOX')).rejects.toThrow('Folders can’t go in the inbox here.')
+    expect(await mail.deleteFolder(account, 'Job')).toEqual(['Job/Projects', 'Job'])
+  })
+})
+
 describe('page', () => {
   it('is empty for an empty folder', async () => {
     expect(await mail.page(imapAccount(), 'INBOX')).toEqual({ messages: [], next: null })

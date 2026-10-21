@@ -47,7 +47,7 @@ When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as
 
 ## Actions
 
-Flags, moves, deletes, snoozes, mutes and undo go to IMAP as before. Once the server has done it, the copy changes too, before any sync: flags at once, moved messages out of their folder and, with UIDPLUS, into the other one under their new UIDs; without UIDPLUS that folder's next sync brings them. A deleted draft leaves the copy with it. If the server refuses, the copy stays as it was.
+Flags, moves, deletes, snoozes, mutes and undo go to IMAP as before. Once the server has done it, the copy changes too, before any sync: flags at once, moved messages out of their folder and, with UIDPLUS, into the other one under their new UIDs; without UIDPLUS that folder's next sync brings them. A deleted draft leaves the copy with it. A folder renamed or moved takes the copy of its messages, and of the folders in it, to their new paths with their sync state, so nothing is fetched again; a folder deleted leaves the copy with its messages. If the server refuses, the copy stays as it was.
 
 ## Security
 

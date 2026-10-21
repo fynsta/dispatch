@@ -1,8 +1,9 @@
 import { Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
-import { isValidElement, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
+import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, FEEDS, hueOf, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
 import { folderName, moved, sidebarFolders } from './folders'
+import type { Command } from './Palette'
 
 /** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
 export type View = { account?: string; folder?: string }
@@ -58,6 +59,8 @@ type Props = {
   onOrderAccounts: (ids: string[]) => void
   onOrderFolders: (accountId: string, paths: string[]) => void
   onSettings: (accountId: string) => void
+  /** What a right-click on an account's folder, or with no path on the account, offers. */
+  folderMenu?: (accountId: string, path?: string) => Command[]
   onAdd: () => void
   onSubscribe: () => void
   onManageFeeds: () => void
@@ -83,11 +86,20 @@ export function Sidebar({
   onOrderAccounts,
   onOrderFolders,
   onSettings,
+  folderMenu,
   onAdd,
   onSubscribe,
   onManageFeeds,
   onHide,
 }: Props) {
+  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  const openMenu = (e: MouseEvent, accountId: string, path?: string) => {
+    const items = folderMenu?.(accountId, path) ?? []
+    if (!items.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    setMenu({ x: e.clientX, y: e.clientY, items })
+  }
   // Shown from state, but read from the ref: the events of a drag can come before it renders again.
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragging = useRef<Drag | null>(null)
@@ -151,6 +163,7 @@ export function Sidebar({
         style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
         title={title}
         onClick={() => onView(to)}
+        onContextMenu={dragged && ((e) => openMenu(e, dragged.account, dragged.folder))}
       >
         {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
         <span className="name">{label}</span>
@@ -174,7 +187,7 @@ export function Sidebar({
           const name = accountName(a)
           return (
             <section key={a.id} className={marked({ account: a.id }, 'sidebar-account')} {...target({ account: a.id })}>
-              <div className="account-head" draggable onDragStart={(e) => start(e, { account: a.id })} onDragEnd={end}>
+              <div className="account-head" draggable onDragStart={(e) => start(e, { account: a.id })} onDragEnd={end} onContextMenu={(e) => openMenu(e, a.id)}>
                 <button className="toggle" aria-expanded={open} title={a.label ? a.email : undefined} onClick={() => onCollapse(a.id)}>
                   <ChevronRight size={13} className="chevron" />
                   <AccountBadge account={a} />
@@ -210,7 +223,56 @@ export function Sidebar({
       <button className="sidebar-add" onClick={onAdd}>
         <Plus size={15} /> Add account
       </button>
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
+  )
+}
+
+/** A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. */
+function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: Command[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.querySelector('button')?.focus()
+    const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose()
+    document.addEventListener('mousedown', away)
+    window.addEventListener('blur', onClose)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('blur', onClose)
+    }
+  }, [onClose])
+  const step = (by: number) => {
+    const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
+    buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
+  }
+  return (
+    <div
+      ref={ref}
+      className="context-menu"
+      role="menu"
+      style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - items.length * 32 - 12) }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose()
+        else if (e.key === 'ArrowDown') step(1)
+        else if (e.key === 'ArrowUp') step(-1)
+        // Other keys are the menu's, not the app's shortcuts; ↵ presses the focused item.
+        else return e.stopPropagation()
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
+      {items.map((item) => (
+        <button
+          key={item.id}
+          role="menuitem"
+          className={item.id.endsWith('delete') ? 'danger' : undefined}
+          onMouseEnter={(e) => e.currentTarget.focus()}
+          onClick={() => (onClose(), item.run())}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

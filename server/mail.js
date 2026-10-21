@@ -163,6 +163,116 @@ export async function snoozeFolder(account) {
   throw new Error(`${account.email} would not let Dispatch make a Snoozed folder.`)
 }
 
+/** Whether `path` is the folder `folder` or one inside it, folders being separated by `delimiter`. */
+const within = (path, folder, delimiter) => path === folder || path.startsWith(folder + delimiter)
+
+/** The account's folders, as listed now, and the character the server puts between a folder and the one it is in. */
+async function folderTree(account) {
+  const client = await imap(account)
+  const list = await folders(account)
+  return { list, delimiter: client.namespace?.delimiter ?? (await client.list()).find((f) => f.delimiter)?.delimiter ?? '/' }
+}
+
+/** A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. */
+function nameOf(name, delimiter) {
+  const clean = String(name ?? '').trim()
+  if (!clean) throw new Error('A folder needs a name.')
+  if (clean.includes(delimiter)) throw new Error(`A folder’s name can’t have “${delimiter}” in it.`)
+  return clean
+}
+
+/**
+ * A folder of the user's own, which may be renamed, moved and deleted: not Inbox, Sent, Drafts, Trash, Spam, Archive,
+ * All Mail or Snoozed, nor a folder that holds one of them.
+ */
+function ownFolder(account, { list, delimiter }, path) {
+  const folder = list.find((f) => f.path === path)
+  if (!folder) throw new Error(`${account.email} has no folder “${path}”.`)
+  if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(`${folder.name} is one of the folders mail goes to by itself, so it stays as it is.`)
+  return folder
+}
+
+/** Where a folder can be made or moved to: at the top (null), in the inbox, except on Gmail, or in a folder of the user's own. */
+function parentOf(account, { list }, parent) {
+  if (parent == null || parent === '') return null
+  const folder = list.find((f) => f.path === parent)
+  if (!folder) throw new Error(`${account.email} has no folder “${parent}”.`)
+  if (folder.role && (folder.role !== 'inbox' || account.kind === 'google')) throw new Error(`Folders can’t go in ${folder.role === 'inbox' ? 'the inbox here' : folder.name}.`)
+  return folder.path
+}
+
+/** Makes a folder named `name`, in the folder `parent` or at the top; returns its path. */
+export async function makeFolder(account, name, parent = null) {
+  const tree = await folderTree(account)
+  const path = [parentOf(account, tree, parent), nameOf(name, tree.delimiter)].filter(Boolean).join(tree.delimiter)
+  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(`There is a folder “${path}” already.`)
+  const made = await (await imap(account)).mailboxCreate(path)
+  await folders(account)
+  log.info('imap: made a folder', about(account))
+  return made?.path ?? path
+}
+
+/**
+ * Renames a folder of the user's own to `name`, and with `parent` moves it into that folder, or with `parent` null to the
+ * top; the folders in it go along, as IMAP renames them too. The copy on this Mac moves their messages with them.
+ * Returns the folder's new path, and the folders' paths before and after, [{ from, to }].
+ */
+export async function renameFolder(account, path, { name, parent } = {}) {
+  const tree = await folderTree(account)
+  const { list, delimiter } = tree
+  const folder = ownFolder(account, tree, path)
+  const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
+  if (inside && within(inside, path, delimiter)) throw new Error('A folder can’t go inside itself.')
+  const to = [inside, nameOf(name ?? folder.name, delimiter)].filter(Boolean).join(delimiter)
+  if (to === path) return { path, moved: [] }
+  // Only the case may change, as when “clients” becomes “Clients”.
+  if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(`There is a folder “${to}” already.`)
+  const moved = list.filter((f) => within(f.path, path, delimiter)).map((f) => ({ from: f.path, to: to + f.path.slice(path.length) }))
+  // With the inbox open, no request has the folder open on this connection while it goes.
+  await inMailbox(account, 'INBOX', (client) => client.mailboxRename(path, to))
+  cache.renameFolder(account.id, path, to, delimiter)
+  await folders(account)
+  log.info('imap: renamed a folder', { ...about(account), folders: moved.length })
+  return { path: to, moved }
+}
+
+/** The folders in `path`, itself first, deepest last. */
+const subtree = ({ list, delimiter }, path) =>
+  list
+    .filter((f) => within(f.path, path, delimiter))
+    .map((f) => f.path)
+    .sort((a, b) => a.split(delimiter).length - b.split(delimiter).length)
+
+/** The folder and those in it: how many there are, and how many messages they hold. */
+export async function folderSize(account, path) {
+  const tree = await folderTree(account)
+  ownFolder(account, tree, path)
+  const client = await imap(account)
+  const inside = subtree(tree, path)
+  let messages = 0
+  for (const p of inside) messages += (await client.status(p, { messages: true }))?.messages ?? 0
+  return { folders: inside.length, messages }
+}
+
+/**
+ * Deletes a folder of the user's own and those in it, the deepest first, as some hosts won't delete a folder that has others
+ * in it. Their messages go with them, but on Gmail, where a folder is a label, they stay in All Mail. Returns the paths deleted.
+ */
+export async function deleteFolder(account, path) {
+  const tree = await folderTree(account)
+  ownFolder(account, tree, path)
+  const doomed = subtree(tree, path).reverse()
+  await inMailbox(account, 'INBOX', async (client) => {
+    for (const p of doomed) {
+      await client.mailboxDelete(p)
+      cache.dropFolder(account.id, p)
+    }
+  })
+  await folders(account)
+  log.info('imap: deleted a folder', { ...about(account), folders: doomed.length })
+  return doomed
+}
+
 async function roleOf(account, path) {
   const list = folderCache.get(account.id) ?? (await folders(account))
   return list.find((f) => f.path === path)?.role ?? null

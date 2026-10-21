@@ -62,8 +62,16 @@ window.demo = (() => {
     }
   }
 
-  /** Moves the pointer onto `el`. */
+  /** Scrolls `el` into view where a list (the sidebar, say) has it below the fold of the window filmed. */
+  async function reveal(el) {
+    const before = el.getBoundingClientRect().top
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (el.getBoundingClientRect().top !== before || before < 0 || before > innerHeight) await sleep(500)
+  }
+
+  /** Moves the pointer onto `el`, scrolled into view. */
   async function pointAt(el) {
+    await reveal(el)
     const r = el.getBoundingClientRect()
     pointer.style.opacity = 1
     pointer.style.left = `${r.left + r.width / 2 - 4}px`
@@ -120,5 +128,5 @@ window.demo = (() => {
     await sleep(300)
   }
 
-  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, pointAt, click, button, row, field, body, top, pickFiles }
+  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles }
 })()

@@ -87,7 +87,8 @@ import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
 
 type Overlay =
-  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string }
+  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
+  | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
@@ -116,6 +117,8 @@ type ServerEvent =
   | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
   | { type: 'command'; id: string }
 /** What the Mac app offers beyond the browser; see /api/desktop. */
+/** What deleting a folder takes with it: it and the folders in it, and their messages. */
+type FolderSize = { folders: number; messages: number }
 type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
@@ -125,6 +128,11 @@ const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 /** "Marked done", or "3 marked done" for several. */
 const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].toUpperCase() + text.slice(1))
+/** "1 message", "3 messages". */
+const counting = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+/** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
+const whatGoes = (account: Account, { messages }: FolderSize) =>
+  !messages ? 'It holds no messages' : account.kind === 'google' ? `Its ${counting(messages, 'message')} stay in All mail` : `${counting(messages, 'message')} will be deleted`
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
 // How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
@@ -820,6 +828,124 @@ export function App() {
     })
   }
 
+  // ——— Folders of the user's own: made, renamed, moved into another and deleted, from ⌘K and the sidebar's menu. ———
+
+  /** The step after a folder command: which folder of the user's own, in any account. */
+  function chooseOwnFolder(placeholder: string, onPick: (account: Account, folder: Folder) => void) {
+    const commands = (accounts ?? []).flatMap((a) =>
+      (folders[a.id] ?? []).filter((f) => !f.role).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
+    )
+    if (!commands.length) return notify('There are no folders of your own yet; ⌘K → New folder makes one.')
+    setOverlay({ name: 'palette', commands, placeholder })
+  }
+
+  /** Asks for a folder's name in the palette: what is typed is the name, ↵ takes it. */
+  function askFolderName(placeholder: string, initial: string, label: (name: string) => string, onName: (name: string) => void) {
+    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', label: label(name), group: 'Folder', run: () => onName(name) }) })
+  }
+
+  /**
+   * ⌘K → New folder: in which account, then its name; it goes among the account's own folders. From the sidebar the account
+   * is known, and the folder it goes in.
+   */
+  function newFolder(account?: Account, parent: Folder | null = null) {
+    if (!account) return chooseAccounts('New folder in…', ([a]) => newFolder(a))
+    const where = parent ? `in ${folderName(parent)}` : `in ${accountName(account)}`
+    askFolderName(`Name of the new folder ${where}…`, '', (name) => `New folder “${name}” ${where}`, async (name) => {
+      try {
+        const { path } = await api<{ path: string }>('folders', { accountId: account.id, name, parent: parent?.path ?? null })
+        await refreshFolders()
+        notify(`Made the folder ${name}`)
+        show({ account: account.id, folder: path })
+      } catch (e) {
+        notify((e as Error).message)
+      }
+    })
+  }
+
+  /** Renames a folder, or with `parent` moves it there (null: out of any); the view follows it, and the sidebar keeps its place. */
+  async function changeFolder(account: Account, folder: Folder, change: { name?: string; parent?: string | null }, done: string) {
+    try {
+      const { moved } = await api<{ path: string; moved: { from: string; to: string }[] }>('folders/rename', { accountId: account.id, path: folder.path, ...change })
+      await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      const shown = view.account === account.id && moved.find((m) => m.from === view.folder)
+      if (shown) setView({ account: account.id, folder: shown.to })
+      notify(done)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** ⌘K → Rename folder. */
+  function renameFolder(account?: Account, folder?: Folder) {
+    if (!account || !folder) return chooseOwnFolder('Rename folder…', (a, f) => renameFolder(a, f))
+    askFolderName(`New name for ${folder.name}…`, folder.name, (name) => `Rename ${folder.name} to “${name}”`, (name) =>
+      changeFolder(account, folder, { name }, `Renamed ${folder.name} to ${name}`),
+    )
+  }
+
+  /**
+   * ⌘K → Move folder: into the inbox (not on Gmail, whose labels can't be in it) or another folder of the same account, or
+   * out of the one it is in. Not into itself, nor into a folder in it.
+   */
+  function moveFolder(account?: Account, folder?: Folder) {
+    if (!account || !folder) return chooseOwnFolder('Move folder…', (a, f) => moveFolder(a, f))
+    const list = folders[account.id] ?? []
+    // A folder's path goes on from its parent's with the server's delimiter.
+    const inIt = (f: Folder) => f.path === folder.path || (f.parent && f.path.startsWith(folder.path + f.path.charAt(f.parent.length)))
+    const places = list.filter((f) => (!f.role || (f.role === 'inbox' && account.kind !== 'google')) && !inIt(f) && f.path !== folder.parent)
+    const parent = list.find((f) => f.path === folder.parent)
+    const move = (to: Folder | null) =>
+      changeFolder(account, folder, { parent: to?.path ?? null }, to ? `Moved ${folder.name} into ${folderName(to)}` : `Moved ${folder.name} out of ${parent ? folderName(parent) : folder.parent}`)
+    setOverlay({
+      name: 'palette',
+      commands: [
+        ...(folder.parent ? [{ id: 'parent:none', label: `Out of ${parent ? folderName(parent) : folder.parent}`, group: accountName(account), run: () => move(null) }] : []),
+        ...places.map((f) => ({ id: `parent:${f.path}`, label: f.role ? folderName(f) : f.path, group: accountName(account), run: () => move(f) })),
+      ],
+      placeholder: `Move ${folder.name} into…`,
+    })
+  }
+
+  /** ⌘K → Delete folder: asks first, in the palette, saying how many folders and messages go with it. */
+  function deleteFolder(account?: Account, folder?: Folder) {
+    if (!account || !folder) return chooseOwnFolder('Delete folder…', (a, f) => deleteFolder(a, f))
+    setOverlay({ name: 'delete-folder', account, folder })
+    api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
+      .then((size) => setOverlay((o) => (o?.name === 'delete-folder' && o.folder === folder ? { ...o, size } : o)))
+      .catch((e) => (setOverlay(null), notify(e.message)))
+  }
+
+  async function confirmDeleteFolder(account: Account, folder: Folder) {
+    try {
+      const { deleted } = await api<{ deleted: string[] }>('folders/delete', { accountId: account.id, path: folder.path })
+      if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
+      await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
+      notify(`Deleted ${folder.name}`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** A folder's right-click menu in the sidebar, or the account's: what can be done with it there. */
+  function folderMenu(accountId: string, path?: string): Command[] {
+    const account = accounts?.find((a) => a.id === accountId)
+    if (!account) return []
+    const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
+    const canHold = !folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')
+    return [
+      ...(canHold ? [{ id: 'menu:new', label: folder ? 'New folder inside…' : 'New folder…', group: '', run: () => newFolder(account, folder ?? null) }] : []),
+      ...(folder && !folder.role
+        ? [
+            { id: 'menu:rename', label: 'Rename…', group: '', run: () => renameFolder(account, folder) },
+            { id: 'menu:move', label: 'Move to…', group: '', run: () => moveFolder(account, folder) },
+            { id: 'menu:color', label: 'Color…', group: '', run: () => chooseColorOf(account, folder) },
+            { id: 'menu:delete', label: 'Delete…', group: '', run: () => deleteFolder(account, folder) },
+          ]
+        : []),
+    ]
+  }
+
   /**
    * The step after a command that acts on accounts: which one, or with `all` all of them too. With one account to pick
    * from there is no step.
@@ -847,7 +973,25 @@ export function App() {
     const commands = (folders[accountId] ?? [])
       .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed')
       .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, counted(list.length, `moved to ${folderName(f)}`)) }))
-    setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…' })
+    // A name no folder has yet makes that folder, among the account's own, and moves them there.
+    const typed = (name: string) =>
+      (folders[accountId] ?? []).some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))
+        ? null
+        : {
+            id: 'new-folder',
+            label: `New folder “${name}”`,
+            group: nameOf(accountId),
+            run: async () => {
+              try {
+                const { path } = await api<{ path: string }>('folders', { accountId, name, parent: null })
+                await refreshFolders()
+                move(list, { path }, counted(list.length, `moved to the new folder ${name}`))
+              } catch (e) {
+                notify((e as Error).message)
+              }
+            },
+          }
+    setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…', typed })
   }
 
   async function reply(kind: ReplyKind) {
@@ -1562,6 +1706,10 @@ export function App() {
       run: () => chooseAccounts('New filter for…', (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
     },
     { id: 'folder-color', label: 'Folder color', group: 'Settings', run: chooseFolderColor },
+    { id: 'new-folder', label: 'New folder', group: 'Folders', run: () => newFolder() },
+    { id: 'rename-folder', label: 'Rename folder', group: 'Folders', run: () => renameFolder() },
+    { id: 'move-folder', label: 'Move folder', group: 'Folders', run: () => moveFolder() },
+    { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run: () => deleteFolder() },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
@@ -1611,6 +1759,7 @@ export function App() {
           onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
           onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
           onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
+          folderMenu={folderMenu}
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('feeds')}
@@ -1805,12 +1954,36 @@ export function App() {
 
       {overlay?.name === 'palette' && (
         // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
-        <Palette key={overlay.placeholder ?? ''} commands={overlay.commands ?? commands} initial={overlay.text} placeholder={overlay.placeholder} onClose={() => setOverlay(null)} />
+        <Palette
+          key={overlay.placeholder ?? ''}
+          commands={overlay.commands ?? commands}
+          initial={overlay.text}
+          placeholder={overlay.placeholder}
+          typed={overlay.typed}
+          onClose={() => setOverlay(null)}
+        />
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'delete-folder' && (
+        // Asked here rather than in a dialog: Keep it comes first, so ↵ on its own deletes nothing.
+        <Palette
+          key={`delete:${overlay.folder.path}`}
+          commands={[
+            { id: 'delete:keep', label: `Keep ${overlay.folder.name}`, group: '', run: () => {} },
+            {
+              id: 'delete:go',
+              label: `Delete ${overlay.folder.name}${overlay.size && overlay.size.folders > 1 ? ` and the ${counting(overlay.size.folders - 1, 'folder')} in it` : ''}`,
+              group: overlay.size ? whatGoes(overlay.account, overlay.size) : 'Counting…',
+              run: () => confirmDeleteFolder(overlay.account, overlay.folder),
+            },
+          ]}
+          placeholder={`Delete ${overlay.folder.name}?`}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'zero' && (
         <Palette
           commands={ZERO.map((z, i) => ({

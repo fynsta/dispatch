@@ -118,6 +118,22 @@ npm run package</code></pre>
               none, so Dispatch keeps it.
             </p>
 
+            <h3>Folders of your own</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> make,
+              rename, nest and delete your folders on the server, Gmail labels too. A right-click on a folder in the sidebar offers the same, and Color; on an
+              account it makes a new folder among the account's own, and on its inbox (not on Gmail) or a folder of yours, one inside it. Its name is typed in
+              the palette. <strong>Move folder</strong> puts a folder into another, or takes it out of the one it is in.
+            </p>
+            <p>
+              A folder renamed or moved takes the folders in it along, and keeps its color, its place in the sidebar and the filters that file mail into it.
+              Deleting one asks first, in the palette, with how many messages go with it: on Gmail they stay in All mail, elsewhere they are deleted. Keep comes
+              first, so <kbd>↵</kbd> alone deletes nothing. Inbox, Sent, Drafts, Done, Spam, Trash and Snoozed stay as they are.
+            </p>
+            <p>
+              <kbd>V</kbd> makes a folder too: type a name no folder has, and <kbd>↵</kbd> on <strong>New folder</strong> makes it and moves the conversation there.
+            </p>
+
             <h3>Toolbar</h3>
             <p>
               Above the list, a box picks all and the buttons act on what is picked, or else on the selected conversation. Reading, they act on the conversation,
@@ -252,7 +268,7 @@ npm run package</code></pre>
                 <tr><td><kbd>#</kbd></td><td><strong>Delete</strong>, to Trash.</td></tr>
                 <tr><td><kbd>S</kbd></td><td><strong>Star</strong> or unstar.</td></tr>
                 <tr><td><kbd>⇧U</kbd></td><td><strong>Mark read or unread.</strong></td></tr>
-                <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name.</td></tr>
+                <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name; a name no folder has makes that folder.</td></tr>
                 <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
                 <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.</td></tr>
                 <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.</td></tr>
@@ -525,6 +541,10 @@ npm run package</code></pre>
                 </ul>
                 <h3>Folders</h3>
                 <ul class="plain">
+                  <li>New folder</li>
+                  <li>Rename folder</li>
+                  <li>Move folder</li>
+                  <li>Delete folder</li>
                   <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
                   <li>Every folder of every account, by name</li>
                 </ul>

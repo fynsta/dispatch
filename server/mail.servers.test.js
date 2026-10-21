@@ -257,3 +257,32 @@ describe('mail against Dovecot', () => {
     }
   })
 })
+
+describe('folders against Dovecot', () => {
+  const own = async () => (await mail.folders(account)).filter((f) => !f.role).map((f) => ({ path: f.path, name: f.name, parent: f.parent }))
+
+  it('makes, nests, renames, moves and deletes folders with Dovecot’s delimiter', async () => {
+    const projects = await mail.makeFolder(account, 'Projects')
+    const apollo = await mail.makeFolder(account, 'Apollo', projects)
+    const delimiter = apollo.slice(projects.length, -'Apollo'.length)
+    expect(delimiter).toMatch(/^[./]$/)
+    expect(await own()).toEqual(expect.arrayContaining([{ path: apollo, name: 'Apollo', parent: projects }]))
+    await put(apollo, { subject: 'Launch window' })
+    const { path: work } = await mail.renameFolder(account, projects, { name: 'Work' })
+    const moved = `${work}${delimiter}Apollo`
+    expect(subjects(await listed(moved).then((p) => p.messages))).toEqual(['Launch window'])
+    // Out of Work to the top, and back in under another name.
+    expect((await mail.renameFolder(account, moved, { parent: null })).path).toBe('Apollo')
+    expect((await mail.renameFolder(account, 'Apollo', { parent: work, name: 'Gemini' })).path).toBe(`${work}${delimiter}Gemini`)
+    expect(await mail.folderSize(account, work)).toEqual({ folders: 2, messages: 1 })
+    expect(await mail.deleteFolder(account, work)).toEqual([`${work}${delimiter}Gemini`, work])
+    expect((await own()).map((f) => f.path)).not.toContain(work)
+  })
+
+  it('leaves the folders mail goes to by itself alone', async () => {
+    await expect(mail.renameFolder(account, 'Sent', { name: 'Outbox' })).rejects.toThrow('Sent is one of the folders mail goes to by itself')
+    await expect(mail.deleteFolder(account, 'INBOX')).rejects.toThrow('one of the folders mail goes to by itself')
+    await expect(mail.makeFolder(account, 'Old', 'Trash')).rejects.toThrow('Folders can’t go in Trash.')
+    expect((await mail.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining(['INBOX', 'Sent', 'Trash']))
+  })
+})

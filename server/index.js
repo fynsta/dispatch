@@ -217,6 +217,27 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
+  // Folders of the user's own: made in a folder or at the top, renamed or moved into another, deleted with those in them.
+  // Each answers with the folders' paths; what names folders by path, such as colors and filters, follows.
+  app.post('/api/folders', async (req, res) => res.json({ path: await mail.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
+
+  app.post('/api/folders/rename', async (req, res) => {
+    const account = getAccount(req.body.accountId)
+    const { path, moved } = await mail.renameFolder(account, req.body.path, { name: req.body.name, parent: req.body.parent })
+    await mailbox.foldersChanged(account, moved)
+    res.json({ path, moved })
+  })
+
+  // How many folders and messages deleting a folder takes with it, which the UI asks before it does.
+  app.get('/api/folders/size', async (req, res) => res.json(await mail.folderSize(getAccount(req.query.account), req.query.path)))
+
+  app.post('/api/folders/delete', async (req, res) => {
+    const account = getAccount(req.body.accountId)
+    const deleted = await mail.deleteFolder(account, req.body.path)
+    await mailbox.foldersChanged(account, deleted.map((from) => ({ from, to: null })))
+    res.json({ deleted })
+  })
+
   // The account's auto-reply, kept with its mail (see mailbox.js), or null where its host takes none.
   app.get('/api/autoreply', async (req, res) => res.json(await mailbox.autoReply(getAccount(req.query.account))))
 

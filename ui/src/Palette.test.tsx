@@ -35,6 +35,28 @@ describe('Palette', () => {
     expect(items()).toEqual(['Inboxb@example.com', 'Sentb@example.com'])
   })
 
+  it('puts a command whose name starts with what is typed first', async () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'move', label: 'Move to folder', group: 'Actions', run },
+      { id: 'move-folder', label: 'Move folder', group: 'Folders', run },
+    ]
+    const view = render(<Palette commands={commands} onClose={vi.fn()} />)
+    await userEvent.setup().keyboard('move folder')
+    expect([...view.container.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)).toEqual(['Move folder', 'Move to folder'])
+  })
+
+  it('offers what is typed as a command of its own, after those it matches, with the name it starts with picked', async () => {
+    const typed = (text: string) => ({ id: 'new', label: `New folder “${text}”`, group: 'Folder', run: vi.fn() })
+    const view = render(<Palette commands={[]} initial="Legal" typed={typed} onClose={vi.fn()} />)
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5])
+    await userEvent.setup().keyboard('Contracts')
+    expect(view.container.querySelector('.palette-item')?.textContent).toBe('New folder “Contracts”Folder')
+    fireEvent.change(input, { target: { value: '' } })
+    expect(view.container.querySelector('.palette-item')?.textContent).toBe('Type a name')
+  })
+
   it('says when nothing matches', async () => {
     const { items, user } = setup()
     await user.keyboard('zzz')

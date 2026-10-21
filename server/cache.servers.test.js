@@ -271,6 +271,30 @@ describe('the copy of mail against Dovecot', () => {
     expect(subjects((await api(`messages?${query({ q: 'with:ben@example.com' })}`)).messages)).toEqual(['Lunch!', 'Lunch?'])
   })
 
+  it('moves the copy of a folder that is renamed with those in it, and drops a deleted one’s', async () => {
+    const clients = await api('folders', { accountId: account.id, name: 'Clients' })
+    const acme = await api('folders', { accountId: account.id, name: 'Acme', parent: clients.path })
+    await put(clients.path, { subject: 'Retainer' })
+    await put(acme.path, { subject: 'Acme quote', body: 'Twelve widgets.' })
+    await sync.soon(account, clients.path)
+    await sync.soon(account, acme.path)
+    expect(kept(acme.path)).toEqual(['Acme quote'])
+    const renamed = await api('folders/rename', { accountId: account.id, path: clients.path, name: 'Customers' })
+    const inside = renamed.path + acme.path.slice(clients.path.length)
+    expect(kept(renamed.path)).toEqual(['Retainer'])
+    expect(kept(inside)).toEqual(['Acme quote'])
+    expect(kept(acme.path)).toEqual([])
+    // The next sync finds the copy as the server has it, under the new paths.
+    expect(await sync.soon(account, inside)).toBe(0)
+    expect(cache.search(account.id, [{ path: inside }], 'widgets').map((m) => m.subject)).toEqual(['Acme quote'])
+    expect(await api(`folders/size?${query({ account: account.id, path: renamed.path })}`)).toEqual({ folders: 2, messages: 2 })
+    expect((await api('folders/delete', { accountId: account.id, path: renamed.path })).deleted).toEqual([inside, renamed.path])
+    expect(kept(renamed.path)).toEqual([])
+    expect(kept(inside)).toEqual([])
+    expect(cache.folder(account.id, inside)).toBeNull()
+    expect((await mail.folders(account)).map((f) => f.path)).not.toContain(renamed.path)
+  })
+
   it('forgets an account’s mail with the account', async () => {
     const other = testAccount('Other')
     await sync.everything(other)

@@ -80,6 +80,14 @@ const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorrow)/, 't
 const header = () => within(document.querySelector('header') as HTMLElement)
 const searchField = () => screen.queryByRole('textbox', { name: 'Search' }) as HTMLInputElement | null
 const palette = () => within(document.querySelector('.palette') as HTMLElement)
+/** Runs a command from ⌘K by its name. */
+const command = (name: string) => {
+  press('k', { metaKey: true })
+  fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: name } })
+  fireEvent.click(palette().getByText(name))
+}
+const typeInPalette = (placeholder: string, text: string) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: text } })
+const sidebarRow = (name: string | RegExp) => within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name })
 const sheet = () => within(document.querySelector('.sheet') as HTMLElement)
 const sidebar = () => document.querySelector<HTMLElement>('nav.sidebar')
 /** The folders the sidebar lists under an account, by its name there. */
@@ -797,6 +805,106 @@ describe('folders', () => {
     expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
     await toasted('Moved to Projects')
     expect(subjects()).not.toContain('Quarterly numbers')
+  })
+
+  it('makes a folder with ⌘K → New folder, among the account’s own, and shows it', async () => {
+    const server = await start()
+    command('New folder')
+    typeInPalette('Name of the new folder in me@example.com…', 'Receipts')
+    expect(paletteItems()).toEqual(['New folder “Receipts” in me@example.com'])
+    fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder in me@example.com…'), { key: 'Enter' })
+    await toasted('Made the folder Receipts')
+    expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
+    expect(sidebarRow('Receipts')).toHaveAttribute('aria-current')
+  })
+
+  it('makes a folder inside another from its menu in the sidebar', async () => {
+    const server = await start()
+    fireEvent.contextMenu(sidebarRow('Projects'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New folder inside…' }))
+    typeInPalette('Name of the new folder in Projects…', 'Acme')
+    fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder in Projects…'), { key: 'Enter' })
+    await toasted('Made the folder Acme')
+    expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Acme', parent: 'Projects' })
+  })
+
+  it('renames a folder from its menu in the sidebar, and the view follows it', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Projects', subject: 'Plan', date: day(9) }))
+    await start(server)
+    fireEvent.click(sidebarRow('Projects'))
+    await waitFor(() => expect(subjects()).toEqual(['Plan']))
+    fireEvent.contextMenu(sidebarRow('Projects'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Rename…', 'Move to…', 'Color…', 'Delete…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    expect(screen.getByPlaceholderText('New name for Projects…')).toHaveValue('Projects')
+    typeInPalette('New name for Projects…', 'Clients')
+    fireEvent.keyDown(screen.getByPlaceholderText('New name for Projects…'), { key: 'Enter' })
+    await toasted('Renamed Projects to Clients')
+    expect(server.requests('POST folders/rename')[0].body).toEqual({ accountId: 'a1', path: 'Projects', name: 'Clients' })
+    expect(sidebarRow('Clients')).toHaveAttribute('aria-current')
+    await waitFor(() => expect(subjects()).toEqual(['Plan']))
+  })
+
+  it('offers no menu but a new folder for the inbox, and none for Sent', async () => {
+    await start()
+    fireEvent.contextMenu(sidebarRow('Sent'))
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.contextMenu(sidebarRow(/^Inbox/))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…'])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('moves a folder into another with ⌘K → Move folder, and out of it again', async () => {
+    const server = inbox()
+    server.folders.a1 = [...FOLDERS, { path: 'Clients', name: 'Clients', role: null }]
+    await start(server)
+    command('Move folder')
+    fireEvent.click(palette().getByText('Projects'))
+    expect(paletteItems()).toEqual(['Inbox', 'Clients'])
+    fireEvent.click(palette().getByText('Clients'))
+    await toasted('Moved Projects into Clients')
+    expect(server.requests('POST folders/rename')[0].body).toEqual({ accountId: 'a1', path: 'Projects', parent: 'Clients' })
+    command('Move folder')
+    fireEvent.click(palette().getByText('Clients/Projects'))
+    expect(paletteItems()).toEqual(['Out of Clients', 'Inbox'])
+    fireEvent.click(palette().getByText('Out of Clients'))
+    await toasted('Moved Projects out of Clients')
+    expect(server.requests('POST folders/rename')[1].body).toEqual({ accountId: 'a1', path: 'Clients/Projects', parent: null })
+  })
+
+  it('asks before deleting a folder, saying how many messages go, and keeps it on ↵', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Projects', subject: 'Plan' }), mail({ folder: 'Projects', subject: 'Budget' }))
+    await start(server)
+    command('Delete folder')
+    fireEvent.click(palette().getByText('Projects'))
+    await waitFor(() => expect(palette().getByText('2 messages will be deleted')).toBeInTheDocument())
+    expect(paletteItems()).toEqual(['Keep Projects', 'Delete Projects'])
+    fireEvent.keyDown(screen.getByPlaceholderText('Delete Projects?'), { key: 'Enter' })
+    expect(server.requests('POST folders/delete')).toHaveLength(0)
+    command('Delete folder')
+    fireEvent.click(palette().getByText('Projects'))
+    fireEvent.click(palette().getByText('Delete Projects'))
+    await toasted('Deleted Projects')
+    expect(server.requests('POST folders/delete')[0].body).toEqual({ accountId: 'a1', path: 'Projects' })
+    expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull()
+  })
+
+  it('makes the folder a name typed after V names, and moves the conversation there', async () => {
+    const server = await start()
+    press('v')
+    typeInPalette('Move to folder…', 'Receipts')
+    expect(paletteItems()).toEqual(['New folder “Receipts”'])
+    fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
+    await toasted('Moved to the new folder Receipts')
+    expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
+    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Receipts' })
+    // A name a folder has already is that folder.
+    press('v')
+    typeInPalette('Move to folder…', 'projects')
+    expect(paletteItems()).toEqual(['Projects'])
   })
 
   it('lists the folders afresh when ⌘K → Move to folder opens them', async () => {

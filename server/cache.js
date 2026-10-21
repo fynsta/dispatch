@@ -129,6 +129,23 @@ export function dropFolder(accountId, path) {
   })
 }
 
+/**
+ * Moves the copy of a folder, and of the folders in it, to the path it was renamed to, as IMAP renames them all; what was
+ * kept under the new paths before goes.
+ */
+export function renameFolder(accountId, from, to, delimiter) {
+  if (!db) return
+  const under = (column) => `(${column} = ? OR substr(${column}, 1, ?) = ?)`
+  const args = [from, from.length + delimiter.length, from + delimiter]
+  const target = [to, to.length + delimiter.length, to + delimiter]
+  inTransaction(() => {
+    db.prepare(`DELETE FROM messages WHERE account = ? AND ${under('folder')}`).run(accountId, ...target)
+    db.prepare(`DELETE FROM folders WHERE account = ? AND ${under('path')}`).run(accountId, ...target)
+    db.prepare(`UPDATE messages SET folder = ? || substr(folder, ?) WHERE account = ? AND ${under('folder')}`).run(to, from.length + 1, accountId, ...args)
+    db.prepare(`UPDATE folders SET path = ? || substr(path, ?) WHERE account = ? AND ${under('path')}`).run(to, from.length + 1, accountId, ...args)
+  })
+}
+
 /** Everything kept of an account, removed with it. */
 export function forget(accountId) {
   if (!db) return

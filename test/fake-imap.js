@@ -256,7 +256,8 @@ export class FakeImapFlow extends EventEmitter {
 
   async status(path, query) {
     this.record('status', path, query)
-    return { path, unseen: this.host.messages(path).filter((m) => !m.flags.has('\\Seen')).length }
+    const messages = this.host.messages(path)
+    return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length }
   }
 
   /** The messages a sequence set names, by UID or by sequence number. */
@@ -366,6 +367,29 @@ export class FakeImapFlow extends EventEmitter {
     if (this.host.refuseCreate.has(path) || this.host.mailboxes.has(path)) throw new Error(`Mailbox can't be created: ${path}`)
     this.host.addFolder({ path })
     return { path, created: true }
+  }
+
+  /** Renames a folder and those in it, as IMAP does; their messages go along. */
+  async mailboxRename(path, newPath) {
+    this.record('mailboxRename', path, newPath)
+    this.host.box(path)
+    if (this.host.mailboxes.has(newPath)) throw new Error(`Mailbox already exists: ${newPath}`)
+    for (const [p, box] of [...this.host.mailboxes]) {
+      if (p !== path && !p.startsWith(`${path}/`)) continue
+      this.host.mailboxes.delete(p)
+      const to = newPath + p.slice(path.length)
+      this.host.mailboxes.set(to, { ...box, path: to, name: to.split('/').at(-1) })
+    }
+    return { path, newPath }
+  }
+
+  /** Deletes a folder; like Dovecot, not one with others in it. */
+  async mailboxDelete(path) {
+    this.record('mailboxDelete', path)
+    this.host.box(path)
+    if ([...this.host.mailboxes.keys()].some((p) => p.startsWith(`${path}/`))) throw new Error(`Mailbox has children, delete them first: ${path}`)
+    this.host.mailboxes.delete(path)
+    return { path }
   }
 
   async append(path, content, flags = [], idate) {

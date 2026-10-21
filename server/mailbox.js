@@ -597,6 +597,36 @@ export async function setFolderColor(account, path, color) {
   log.info('mailbox: set a folder color', { account: account.id })
 }
 
+/**
+ * Keeps what names folders by their paths in step after folders were renamed or deleted, `moved` being [{ from, to }],
+ * `to` null for one deleted: the colors Dispatch keeps, the order the sidebar has them in, and the filters that move mail
+ * to them where Dispatch or a Sieve script keeps those. Gmail and Outlook know labels and folders by IDs, which a rename keeps,
+ * so a Gmail label keeps its color.
+ */
+export async function foldersChanged(account, moved) {
+  labelCache.delete(account.id)
+  graphFolderCache.delete(account.id)
+  const changed = new Map(moved.map((m) => [m.from, m.to]))
+  const after = (path) => (changed.has(path) ? changed.get(path) : path)
+  const { folderColors = {}, sidebar = {} } = settings()
+  const colors = Object.entries(folderColors[account.id] ?? {}).flatMap(([path, color]) => (after(path) ? [[after(path), color]] : []))
+  const order = sidebar.folders?.[account.id]?.map(after).filter(Boolean)
+  updateSettings({
+    ...(account.kind !== 'google' && folderColors[account.id] && { folderColors: { ...folderColors, [account.id]: Object.fromEntries(colors) } }),
+    ...(order && { sidebar: { ...sidebar, folders: { ...sidebar.folders, [account.id]: order } } }),
+  })
+  if (!moved.some((m) => m.to) || account.kind !== 'password') return
+  try {
+    const { where, rules } = await filters(account)
+    if (where !== 'sieve' && where !== 'dispatch') return
+    for (const rule of rules.filter((r) => r.then.folder && after(r.then.folder) && after(r.then.folder) !== r.then.folder)) {
+      await saveFilter(account, { ...rule, then: { ...rule.then, folder: after(rule.then.folder) } }, rule.id)
+    }
+  } catch (error) {
+    log.warn('mailbox: could not point filters at a renamed folder', { account: account.id, error })
+  }
+}
+
 /** Forgets what was read of an account's labels and folders, as when it signs in again or goes. */
 export function forget(accountId) {
   labelCache.delete(accountId)

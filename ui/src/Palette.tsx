@@ -3,27 +3,42 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 export type Command = { id: string; label: string; group: string; keys?: string; run: () => void }
 
-/** ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to. */
+/**
+ * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.
+ * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches.
+ */
 export function Palette({
   commands,
   initial = '',
   placeholder = 'Type a command or folder…',
+  typed,
   onClose,
 }: {
   commands: Command[]
   initial?: string
   placeholder?: string
+  typed?: (text: string) => Command | null
   onClose: () => void
 }) {
   const [text, setText] = useState(initial)
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const terms = text.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = commands.filter((c) => terms.every((t) => `${c.label} ${c.group}`.toLowerCase().includes(t)))
+  const own = typed && text.trim() ? typed(text.trim()) : null
+  // A command whose name starts with what is typed comes first: “move folder” is Move folder before Move to folder.
+  const typedText = terms.join(' ')
+  const starts = (c: Command) => (typedText && c.label.toLowerCase().startsWith(typedText) ? 0 : 1)
+  const found = commands.filter((c) => terms.every((t) => `${c.label} ${c.group}`.toLowerCase().includes(t)))
+  const matches = [...found.toSorted((a, b) => starts(a) - starts(b)), ...(own ? [own] : [])]
 
   useEffect(() => {
     setIndex(0)
   }, [text])
+  // A name asked for starts as it was, picked, so typing replaces it.
+  useEffect(() => {
+    if (typed) input.current?.select()
+  }, [])
   useEffect(() => {
     list.current?.querySelector('[data-selected]')?.scrollIntoView({ block: 'nearest' })
   }, [index])
@@ -49,7 +64,7 @@ export function Palette({
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Search size={16} />
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
+          <input ref={input} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
         </label>
         <div className="palette-list" ref={list}>
           {matches.map((c, i) => (
@@ -59,7 +74,7 @@ export function Palette({
               {c.keys && <kbd>{c.keys}</kbd>}
             </div>
           ))}
-          {!matches.length && <div className="palette-item muted">No match</div>}
+          {!matches.length && <div className="palette-item muted">{typed ? 'Type a name' : 'No match'}</div>}
         </div>
       </div>
     </div>
