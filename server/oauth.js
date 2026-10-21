@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, microsoftServers } from './discover.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
+import * as log from './log.js'
 
 const PROVIDERS = {
   google: {
@@ -82,8 +83,10 @@ export async function finishSignIn({ state, code, error, error_description }) {
     setSecret(account.id, tokens.refresh_token)
     accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
     Object.assign(signIn, { status: 'done', accountId: account.id })
+    log.info('oauth: signed in', { account: account.id, provider: signIn.provider })
   } catch (e) {
     Object.assign(signIn, { status: 'failed', error: e.message })
+    log.warn('oauth: sign-in failed', { provider: signIn.provider, error: e })
     throw e
   }
 }
@@ -92,10 +95,14 @@ export async function finishSignIn({ state, code, error, error_description }) {
 export async function accessToken(account, scope) {
   const cached = accessTokens.get(tokenKey(account, scope))
   if (cached && cached.expires > Date.now() + 60_000) return cached.token
-  const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id), ...(scope && { scope }) })
+  const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id), ...(scope && { scope }) }).catch((error) => {
+    log.warn('oauth: could not refresh an access token', { account: account.id, provider: account.kind, for: scope ?? 'mail', error })
+    throw error
+  })
   // Microsoft rotates refresh tokens; the newest replaces the stored one.
   if (tokens.refresh_token) setSecret(account.id, tokens.refresh_token)
   accessTokens.set(tokenKey(account, scope), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
+  log.info('oauth: refreshed an access token', { account: account.id, for: scope ?? 'mail', rotated: Boolean(tokens.refresh_token) })
   return tokens.access_token
 }
 

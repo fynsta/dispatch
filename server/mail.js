@@ -1,6 +1,7 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
 import { getSecret, woken } from './accounts.js'
+import * as log from './log.js'
 import { accessToken } from './oauth.js'
 
 const PAGE = 50
@@ -31,6 +32,9 @@ const SUMMARY = {
 /** Plain text is allowed only to this Mac, where a local bridge or test server listens. */
 export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host)
 
+/** How log lines name an account: by ID and server, not by address. */
+const about = (account) => ({ account: account.id, host: account.imap.host })
+
 async function credentials(account) {
   return account.kind === 'password'
     ? { user: account.username || account.email, pass: getSecret(account.id) }
@@ -46,11 +50,11 @@ async function connect(account, auth, options) {
     // Any other port must upgrade with STARTTLS, never fall back to plain text.
     doSTARTTLS: port === 993 ? undefined : !isLocal(host),
     auth: auth ?? (await credentials(account)),
-    logger: false,
+    ...log.imapTrace(account),
     ...options,
   })
   // A dropped connection emits 'error'; unhandled, that would end the process. The next request reconnects.
-  client.on('error', () => {})
+  client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
   await client.connect()
   return client
 }
@@ -73,7 +77,16 @@ async function imap(account) {
   }
   const next = connect(account)
   clients.set(account.id, next)
-  next.catch(() => clients.get(account.id) === next && clients.delete(account.id))
+  next.then(
+    () => {
+      log.recovered(`imap ${account.id}`)
+      log.info('imap: connected', about(account))
+    },
+    (error) => {
+      if (clients.get(account.id) === next) clients.delete(account.id)
+      log.failing(`imap ${account.id}`, 'imap: could not connect', { ...about(account), error })
+    },
+  )
   return next
 }
 
@@ -122,7 +135,7 @@ export async function snoozeFolder(account) {
   if (known) return known
   const client = await imap(account)
   for (const name of SNOOZED) {
-    const made = await client.mailboxCreate(name).catch(() => null)
+    const made = await client.mailboxCreate(name).catch((error) => (log.warn('imap: could not make a folder', { ...about(account), name, error }), null))
     if (made) {
       await folders(account)
       return made.path
@@ -329,7 +342,7 @@ export async function saveDraft(account, raw, previous) {
   const folder = await folderFor(account, 'drafts')
   if (!folder) throw new Error(`${account.email} has no Drafts folder.`)
   const { uid } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
-  if (previous) await discardDraft(account, previous).catch(() => {})
+  if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
   return { folder, uid: uid ?? null }
 }
 
@@ -381,11 +394,14 @@ export function watch(account, onNew) {
   const watcher = { client: null, timer: null, failures: 0 }
   watchers.set(account.id, watcher)
   // A connection that fails again waits longer before the next try, up to ten minutes.
-  const retry = () => {
+  const retry = (error) => {
     if (watchers.get(account.id) !== watcher) return
     watcher.client = null
     clearTimeout(watcher.timer)
-    watcher.timer = setTimeout(start, Math.min(30_000 * 2 ** watcher.failures++, 10 * 60_000))
+    const wait = Math.min(30_000 * 2 ** watcher.failures++, 10 * 60_000)
+    watcher.timer = setTimeout(start, wait)
+    if (error) log.warn('watcher: could not connect', { ...about(account), retry: `${wait / 1000}s`, error })
+    else log.info('watcher: connection closed', { ...about(account), retry: `${wait / 1000}s` })
   }
   // New messages are fetched one batch at a time, in the order the server announced them.
   let queue = Promise.resolve()
@@ -396,19 +412,21 @@ export function watch(account, onNew) {
       if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
       watcher.client = client
       watcher.failures = 0
-      client.on('close', retry)
+      client.on('close', () => retry())
       client.on('exists', ({ count, prevCount }) => {
         if (count <= prevCount) return
         queue = queue
           .then(async () => {
             const fresh = (await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY))).filter((m) => !m.seen)
+            log.info('watcher: new mail', { ...about(account), arrived: count - prevCount, unread: fresh.length })
             if (fresh.length) onNew(account, fresh)
           })
-          .catch(() => {})
+          .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })
       await client.mailboxOpen('INBOX')
-    } catch {
-      retry()
+      log.info('watcher: watching the inbox', about(account))
+    } catch (error) {
+      retry(error)
     }
   }
   start()

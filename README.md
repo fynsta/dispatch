@@ -42,6 +42,18 @@ Google and Microsoft sign-in need the app registered with them once. Their IDs g
 
 Passwords and sign-in tokens are encrypted with a key macOS keeps in the Keychain. The window talks to a server on `127.0.0.1` that answers only requests carrying the token it was opened with. Mail is shown in a frame without scripts; links open in the browser. The frame loads nothing from the web, so tracking pixels learn nothing, until you show a message's images or allow them for its sender. A one-click unsubscribe is never sent to this Mac or its network.
 
+## Logs
+
+Dispatch logs what it does in the background, and what goes wrong there, to `~/Library/Application Support/Dispatch/logs/dispatch.log`, keeping the previous 5 MB in `dispatch.old.log`; started from a terminal, it prints the same lines there. The log names accounts by ID and server, never by address, and never says what mail says; it starts by listing each account's servers.
+
+To log the conversation with the mail servers too, start Dispatch with `DISPATCH_DEBUG` naming `imap`, `smtp` or both:
+
+```bash
+DISPATCH_DEBUG=imap,smtp ~/Applications/Dispatch.app/Contents/MacOS/Dispatch
+```
+
+That names folders, addresses and search terms, but still leaves out passwords, tokens and the messages themselves.
+
 ## Development
 
 ```bash

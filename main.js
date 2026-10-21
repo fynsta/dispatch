@@ -71,6 +71,7 @@ app.whenReady().then(async () => {
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : (account, messages) => notify(account, messages, broadcast),
     onAlert: headless ? undefined : alert,
+    keepLog: true,
   })
   origin = url
   if (headless) {

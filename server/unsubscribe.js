@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns'
 import { request } from 'node:https'
 import { BlockList, isIP } from 'node:net'
+import * as log from './log.js'
 import * as smtp from './send.js'
 
 /** The ways a message's List-Unsubscribe header offers, from its raw headers. */
@@ -30,6 +31,7 @@ export async function unsubscribe(account, headers) {
       (e) => e,
     )
     if (!refused) return { how: 'one-click' }
+    log.warn('unsubscribe: one-click failed', { account: account.id, error: refused })
   }
   if (mailto) {
     const address = new URL(mailto)

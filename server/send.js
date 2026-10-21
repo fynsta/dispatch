@@ -3,6 +3,7 @@ import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret } from './accounts.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
+import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
 
@@ -18,6 +19,7 @@ function transport(account, auth) {
     requireTLS: port !== 465 && !isLocal(host),
     ignoreTLS: isLocal(host),
     auth,
+    ...log.smtpTrace(account),
   })
 }
 
@@ -51,9 +53,13 @@ export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error('Add at least one recipient.')
   // Microsoft takes mail through Graph, which reads the recipients, Bcc included, from the message itself.
-  if (account.kind === 'microsoft') return sendMime(await accessToken(account, GRAPH_SEND_SCOPE), await compose(account, draft, { keepBcc: true }))
+  if (account.kind === 'microsoft') {
+    await sendMime(await accessToken(account, GRAPH_SEND_SCOPE), await compose(account, draft, { keepBcc: true }))
+    return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
+  }
   const raw = await compose(account, draft)
   await transport(account, await auth(account)).sendMail({ envelope: { from: account.email, to: recipients }, raw })
+  log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
   // Gmail files what SMTP sends into Sent itself; other hosts need the copy appended.
   if (account.kind === 'password') await saveToSent(account, raw)
 }

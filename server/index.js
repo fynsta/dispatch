@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, setSecret, settings, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
+import * as log from './log.js'
 import * as mail from './mail.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import * as schedule from './schedule.js'
@@ -13,10 +14,14 @@ import { unsubscribe } from './unsubscribe.js'
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
  * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
+ * With `keepLog` it writes what it does to the log in the app data folder (see log.js); tests leave it off.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, keepLog }) {
   const app = express()
   let listeningPort
+  if (keepLog) log.openLog()
+  // Later lines name accounts by ID; these say which servers each one is.
+  listAccounts().forEach((account) => log.info('account', servers(account)))
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, and { type: 'notice', text } to show.
@@ -24,7 +29,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
 
   async function unreadCounts() {
-    const counts = await perAccount(listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
+    const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
     const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
     onUnread?.(total)
     return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) }
@@ -36,7 +41,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       mail.watch(account, (account, messages) => {
         broadcast({ type: 'mail', accountId: account.id })
         onNewMail?.(account, messages)
-        unreadCounts().catch(() => {})
+        unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
         schedule.answered(account, messages)
       }),
     )
@@ -44,7 +49,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   schedule.start((event) => {
     broadcast(event)
-    if (event.type === 'mail') unreadCounts().catch(() => {})
+    if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     if (event.alert) onAlert?.(event.text)
   })
 
@@ -85,12 +90,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const saved = saveAccount(account)
     setSecret(saved.id, password)
     await mail.forget(saved.id)
+    log.info('accounts: added', servers(saved))
     res.json(saved)
   })
 
   app.delete('/api/accounts/:id', async (req, res) => {
     await mail.forget(req.params.id)
     removeAccount(req.params.id)
+    log.info('accounts: removed', { account: req.params.id })
     res.json({})
   })
 
@@ -106,7 +113,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.get('/api/folders', async (req, res) => {
-    res.json(await perAccount(listAccounts(), async (account) => ({ accountId: account.id, folders: await mail.folders(account) })))
+    res.json(await perAccount('folders', listAccounts(), async (account) => ({ accountId: account.id, folders: await mail.folders(account) })))
   })
 
   // A view is an account's folder, or with no folder the inboxes of one account or of all of them.
@@ -115,7 +122,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
     const accounts = account ? [getAccount(account)] : listAccounts()
     const sources = accounts.filter((a) => !cursor || cursor[a.id])
-    const results = await perAccount(sources, async (a) => {
+    const results = await perAccount(q ? 'search' : 'messages', sources, async (a) => {
       const path = folder ?? 'INBOX'
       if (q) return { accountId: a.id, messages: await mail.search(a, path, q), next: null }
       return { accountId: a.id, ...(await mail.page(a, path, cursor?.[a.id])) }
@@ -185,7 +192,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const account = getAccount(draft.accountId)
     const raw = await smtp.compose(account, draft, { keepBcc: true })
     // A draft moved to another account by its From line leaves the old account's Drafts.
-    if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
+    if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
     res.json({ accountId: account.id, ...location })
   })
@@ -241,7 +248,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { saved, ...message } = draft
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
-    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
+    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     res.json({ id })
   })
 
@@ -267,7 +274,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { accountId, saved, ...draft } = req.body
     await smtp.send(getAccount(accountId), draft)
     // Once sent, the draft it was saved as goes.
-    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
+    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     res.json({})
   })
 
@@ -278,7 +285,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const accounts = listAccounts()
     const own = new Set(accounts.map((a) => a.email))
     const people = new Map()
-    for (const result of await perAccount(accounts, async (account) => ({ people: await mail.contacts(account) }))) {
+    for (const result of await perAccount('contacts', accounts, async (account) => ({ people: await mail.contacts(account) }))) {
       for (const person of result.people ?? []) {
         if (own.has(person.address)) continue
         const known = people.get(person.address)
@@ -300,7 +307,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.use((req, res, next) => (res.set('Content-Security-Policy', policy), next()))
   app.use(express.static(staticDir))
 
-  app.use((error, req, res, next) => res.status(500).json({ error: error.message }))
+  app.use((error, req, res, next) => {
+    // The path alone: the query has the token, and what was searched for.
+    log.warn(`${req.method} ${req.path} failed`, { error })
+    res.status(500).json({ error: error.message })
+  })
 
   const listener = app.listen(port, '127.0.0.1')
   await once(listener, 'listening')
@@ -311,10 +322,30 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 /** A job's time, which must be one Date can read, or it would never come due. */
 const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
-/** Runs `work` for every account at once; an account that fails reports its error and leaves the others' results. */
-function perAccount(accounts, work) {
-  return Promise.all(accounts.map((account) => work(account).catch((e) => ({ accountId: account.id, email: account.email, error: e.message }))))
+/**
+ * Runs `work` for every account at once; an account that fails reports its error and leaves the others' results.
+ * The UI asks again every minute, so an account that keeps failing the same way is logged when it starts and when it stops.
+ */
+function perAccount(what, accounts, work) {
+  return Promise.all(
+    accounts.map(async (account) => {
+      const key = `${what} ${account.id}`
+      try {
+        const result = await work(account)
+        if (log.recovered(key)) log.info(`${what}: working again`, { account: account.id })
+        return result
+      } catch (e) {
+        log.failing(key, `${what}: failed`, { account: account.id, error: e })
+        return { accountId: account.id, email: account.email, error: e.message }
+      }
+    }),
+  )
 }
+
+/** Logs a saved draft that could not be deleted, which leaves a stale copy in Drafts. */
+const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
+
+const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 
 /** Runs `work` once per account and folder for the messages `items` names, and returns what each run returned. */
 async function byFolder(items, work) {
