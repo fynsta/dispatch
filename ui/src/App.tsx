@@ -8,6 +8,7 @@ import {
   itemOf,
   query,
   type Account,
+  type Attachment,
   type Cursor,
   type Draft,
   type Folder,
@@ -633,10 +634,16 @@ export function App() {
     // The newest message answers for the conversation, as in Gmail.
     const list = openConversation ?? thread.messages
     const target = list.findLast((m) => !m.draft) ?? thread.latest
+    const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
     try {
-      const message =
-        loaded.current.get(target.id) ?? (await api<Message>(`message?${query({ account: target.accountId, folder: target.folder, uid: target.uid })}`))
-      setComposing({ draft: replyDraft(kind, message, account, settings.signatures?.[account.id]) })
+      const message = loaded.current.get(target.id) ?? (await api<Message>(`message?${where}`))
+      const draft = replyDraft(kind, message, account, settings.signatures?.[account.id])
+      if (kind !== 'forward' || !message.attachments.length) return setComposing({ draft })
+      // A forward carries the message's files; if they cannot be had, it opens without them and says so.
+      await api<Attachment[]>(`attachments?${where}`).then(
+        (attachments) => setComposing({ draft: { ...draft, attachments } }),
+        (e: Error) => setComposing({ draft, error: `The attachments could not be added: ${e.message}` }),
+      )
     } catch (e) {
       notify((e as Error).message)
     }

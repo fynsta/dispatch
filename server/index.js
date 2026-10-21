@@ -174,12 +174,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
       ...(invite && { invite }),
-      // An invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
-      attachments: parsed.attachments
-        .map((a, index) => ({ index, filename: a.filename, contentType: a.contentType, size: a.size, related: a.related }))
-        .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
-        .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` })),
+      attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
     })
+  })
+
+  // The files a message lists, with their content, for a forward of it to carry.
+  app.get('/api/attachments', async (req, res) => {
+    const { account, folder, uid } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid)
+    const files = filesOf(parsed, inviteOf(getAccount(account), parsed))
+    res.json(files.map((a) => ({ filename: a.filename, contentType: a.contentType, size: a.size, content: a.content.toString('base64') })))
   })
 
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar reads.
@@ -425,6 +429,17 @@ function inviteOf(account, parsed) {
   if (!invite) return null
   const own = invite.attendees.find((a) => a.address === account.email)?.status
   return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
+}
+
+/**
+ * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
+ * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
+ */
+function filesOf(parsed, invite) {
+  return parsed.attachments
+    .map((a, index) => ({ ...a, index }))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
+    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
 }
 
 /** A job's time, which must be one Date can read, or it would never come due. */

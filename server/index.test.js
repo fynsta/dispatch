@@ -505,6 +505,22 @@ describe('a message', () => {
     expect(body).toEqual({ error: 'No such attachment.' })
   })
 
+  it('gives a forward the files the reader lists, with their content', async () => {
+    mail.message.mockResolvedValue(await simpleParser(report))
+    const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=7`)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(body).toEqual([
+      { filename: 'report.pdf', contentType: 'application/pdf', size: 8, content: Buffer.from('%PDF-1.4').toString('base64') },
+      { filename: 'attachment-2', contentType: 'application/octet-stream', size: 3, content: Buffer.from([0, 1, 2]).toString('base64') },
+    ])
+  })
+
+  it('leaves the images HTML shows inline out of a forward', async () => {
+    mail.message.mockResolvedValue(await simpleParser(newsletter))
+    const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=1`)
+    expect(body).toEqual([{ filename: 'prices.csv', contentType: 'text/csv', size: 10, content: Buffer.from('item,price').toString('base64') }])
+  })
+
   it('unsubscribes with the message’s list headers', async () => {
     mail.listHeaders.mockResolvedValue('List-Unsubscribe: <https://example.com/u>')
     mocks.unsubscribe.unsubscribe.mockResolvedValue({ how: 'one-click' })

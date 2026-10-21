@@ -25,6 +25,12 @@ function inbox() {
   })
 }
 
+/** The files Ben's quarterly numbers come with, as the reader lists them. */
+const files = [
+  { index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 12 },
+  { index: 2, filename: 'notes.txt', contentType: 'text/plain', size: 18 },
+]
+
 /** Two accounts with a message each, and one unread more in the first. */
 function twoAccounts(second = account('a2', 'me@work.org', 'Me at work')) {
   return new FakeServer({
@@ -65,6 +71,7 @@ const paletteItems = () => [...document.querySelectorAll('.palette-item > span:f
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
 const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file')]
 const itemsOf = (server: FakeServer, subject: string) =>
   server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
 /** How a time reads in the middle of a sentence, as the app's toasts say it. */
@@ -685,11 +692,52 @@ describe('writing', () => {
   })
 
   it('forwards with F', async () => {
-    await start()
+    const server = await start()
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
     expect(field('To')).toHaveValue('')
     expect(body().value).toContain('---------- Forwarded message ----------\nFrom: Ben Okafor <ben@example.com>')
+    expect(server.requests('GET attachments')).toHaveLength(0)
+  })
+
+  it('forwards the attachments, and saves them to Drafts with the rest', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(chips().map((c) => c.textContent?.trim())).toEqual(['q3.pdf', 'notes.txt']))
+    const numbers = itemsOf(server, 'Quarterly numbers')[0]
+    expect(server.requests('GET attachments')[0].params.toString()).toBe(`account=a1&folder=INBOX&uid=${numbers.uid}`)
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await toasted('Saved to Drafts')
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual([
+      { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') },
+      { filename: 'notes.txt', contentType: 'text/plain', size: 18, content: btoa('Content of notes.txt') },
+    ])
+  })
+
+  it('forwards without the attachments when they cannot be had, and says so', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    server.on('GET attachments', () => {
+      throw new Refusal('This message is gone; it may have been moved.')
+    })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
+    expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(chips()).toHaveLength(0)
+  })
+
+  it('leaves the attachments out of a reply', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    expect(chips()).toHaveLength(0)
+    expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
   it('replies to the newest message of the open conversation, found in Sent too', async () => {
@@ -780,6 +828,25 @@ describe('sending', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await waitFor(() => expect(screen.getByText('Mailbox full')).toBeInTheDocument())
     expect(field('Subject')).toHaveValue('Re: Quarterly numbers')
+  })
+
+  it('sends a forward with the attachments left on it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(chips()).toHaveLength(2))
+    fireEvent.click(within(chips()[1]).getByRole('button'))
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({
+      to: 'carla@example.com',
+      subject: 'Fwd: Quarterly numbers',
+      attachments: [{ filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }],
+    })
   })
 
   it('sends later, and Z takes it off the schedule into the composer', async () => {
