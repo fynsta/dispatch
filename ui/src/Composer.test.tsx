@@ -409,6 +409,139 @@ describe('snippets', () => {
   })
 })
 
+describe('templates', () => {
+  const pdf: Attachment = { filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }
+  const prices = { id: 't1', name: 'prices', to: 'Anna Schmidt <anna@example.com>', cc: 'boss@example.com', bcc: '', subject: 'Our prices', text: 'Hi {first_name},\n\nhere are our prices.', attachments: [pdf] }
+  const listed = { ...prices, attachments: [{ filename: 'prices.pdf', contentType: 'application/pdf', size: 4 }] }
+
+  function withTemplate(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof Composer>> = {}) {
+    const opened = open(draft, { templates: [listed], snippets: [{ name: 'pr', text: 'PR' }], ...props })
+    opened.server.templates = [prices]
+    return opened
+  }
+
+  it('offers them after the snippets, with their subject and files', async () => {
+    withTemplate()
+    await userEvent.type(body(), ';pr')
+    expect(offered()).toEqual([';pr', ';prices'])
+    expect(screen.getAllByRole('option')[1]).toHaveTextContent('Template')
+    expect(screen.getAllByRole('option')[1]).toHaveTextContent('Our prices · Hi {first_name}, here are our prices.')
+  })
+
+  it('puts one in where ; was typed, with its files, recipients and subject, the first name filled in', async () => {
+    const { onSend } = withTemplate({ text: '\n\n-- \nMe' })
+    await userEvent.click(body())
+    await userEvent.keyboard(';pri{Enter}')
+    await waitFor(() => expect(body()).toHaveValue('Hi Anna,\n\nhere are our prices.\n\n-- \nMe'))
+    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(field('Cc')).toHaveValue('boss@example.com')
+    expect(field('Subject')).toHaveValue('Our prices')
+    expect(document.querySelector('.composer .files')).toHaveTextContent('prices.pdf')
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0][0].attachments).toEqual([pdf])
+  })
+
+  it('keeps the recipients and subject already written', async () => {
+    withTemplate({ to: 'max.weber@example.com', subject: 'Prices for Max' })
+    await userEvent.click(body())
+    await userEvent.keyboard(';pri{Enter}')
+    await waitFor(() => expect(body()).toHaveValue('Hi Max,\n\nhere are our prices.'))
+    expect(field('To')).toHaveValue('max.weber@example.com')
+    expect(field('Subject')).toHaveValue('Prices for Max')
+  })
+
+  it('leaves {first_name} for a recipient still to come, and fills it in as the message goes', async () => {
+    const { server, onSend } = withTemplate()
+    server.templates = [{ ...prices, to: '' }]
+    await userEvent.click(body())
+    await userEvent.keyboard(';pri{Enter}')
+    await waitFor(() => expect(body()).toHaveValue('Hi {first_name},\n\nhere are our prices.'))
+    type(field('To')!, 'lena.berg@example.com')
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    expect(onSend.mock.calls[0][0].text).toBe('Hi Lena,\n\nhere are our prices.')
+  })
+
+  it('says so when the template is gone', async () => {
+    const { server } = withTemplate()
+    server.templates = []
+    await userEvent.click(body())
+    await userEvent.keyboard(';pri{Enter}')
+    expect(await screen.findByText('That template no longer exists.')).toBeInTheDocument()
+  })
+
+  it('saves what is written as a template, without the signature, named as typed', async () => {
+    const onSaveTemplate = vi.fn(async () => {})
+    open({ to: 'anna@example.com', subject: 'Prices', text: 'Here they are.\n\n-- \nMe', attachments: [pdf], quote: '<p>old</p>' }, { signatures: { a1: 'Me' }, onSaveTemplate })
+    await userEvent.click(screen.getByRole('button', { name: /Template/ }))
+    expect(screen.getByLabelText('Template name')).toHaveFocus()
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled()
+    await userEvent.keyboard('price list{Enter}')
+    expect(onSaveTemplate).toHaveBeenCalledWith('price list', { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Prices', text: 'Here they are.', attachments: [pdf] })
+    await waitFor(() => expect(status()).toBe('Saved as the template ;price-list'))
+    expect(screen.queryByLabelText('Template name')).toBeNull()
+    expect(body()).toHaveFocus()
+  })
+
+  it('goes back to writing on Escape, without saving one', async () => {
+    const onSaveTemplate = vi.fn(async () => {})
+    const { onClose } = open({}, { onSaveTemplate })
+    await userEvent.click(screen.getByRole('button', { name: /Template/ }))
+    await userEvent.keyboard('x{Escape}')
+    expect(screen.queryByLabelText('Template name')).toBeNull()
+    expect(onSaveTemplate).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('has no Template button without a way to save one', () => {
+    open()
+    expect(screen.queryByRole('button', { name: /Template/ })).toBeNull()
+  })
+})
+
+describe('a window of its own', () => {
+  it('opens the draft in one with ⌘⇧O and with the button, saved first', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const onPopOut = vi.fn()
+    const { server } = open({}, { onPopOut })
+    type(field('Subject')!, 'Hello')
+    fireEvent.keyDown(body(), { key: 'O', metaKey: true, shiftKey: true })
+    await waitFor(() => expect(onPopOut).toHaveBeenCalledWith({ ...blank, subject: 'Hello', saved: server.requests('POST drafts')[0].result }))
+    cleanup()
+    const again = vi.fn()
+    open({}, { onPopOut: again })
+    await userEvent.click(screen.getByRole('button', { name: 'Open in its own window' }))
+    await waitFor(() => expect(again).toHaveBeenCalledWith(blank))
+  })
+
+  it('offers none where there are none', () => {
+    open()
+    expect(screen.queryByRole('button', { name: 'Open in its own window' })).toBeNull()
+    fireEvent.keyDown(body(), { key: 'O', metaKey: true, shiftKey: true })
+  })
+
+  it('in one, is all the window shows, named by its subject, and closes as Esc would when the window is asked to', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    const onClose = vi.fn()
+    const composer = (closeRequest: number) => (
+      <Composer draft={{ ...blank, subject: 'Lunch?' }} accounts={[me]} signatures={{}} snippets={[]} windowed closeRequest={closeRequest} onSend={vi.fn()} onSendLater={vi.fn()} onClose={onClose} />
+    )
+    const { rerender } = render(composer(0))
+    expect(document.querySelector('.scrim')).toBeNull()
+    expect(document.querySelector('.composer.windowed')).toBeInTheDocument()
+    expect(document.querySelector('.composer-head')).toBeNull()
+    expect(document.title).toBe('Lunch?')
+    type(field('Subject')!, '')
+    expect(document.title).toBe('New message')
+    type(body(), 'See you at noon')
+    expect(onClose).not.toHaveBeenCalled()
+    rerender(composer(1))
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0]?.result))
+    expect(server.requests('POST drafts')[0].body).toEqual({ ...blank, text: 'See you at noon' })
+  })
+})
+
 describe('attachments', () => {
   const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement
 

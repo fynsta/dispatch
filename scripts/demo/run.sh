@@ -12,6 +12,7 @@
 # Filming takes a third of the video's length (SPEED=1 films in real time), and waits where nothing moves are cut
 # (CUTS=0 keeps them): see record.cjs.
 # Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
+# A draft opened in a window of its own shows over the app, in the page filmed (DISPATCH_WINDOWS=page; see helpers.js).
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
 # GMAIL=1 films a Gmail account instead, which Dovecot can't be: the backend runs with an IMAP host in memory and Google's
 # APIs answered on this Mac (scripts/demo/gmail/), seeded from the driver's .seed.json; nothing is sent.
@@ -61,7 +62,7 @@ if [[ ${GMAIL:-} == 1 ]]; then
   TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_SEED=${seed:?GMAIL=1 needs the driver’s .seed.json} \
     node --import ./scripts/demo/gmail/hooks.mjs scripts/demo/gmail/backend.mjs >"$work/backend.log" 2>&1 &
 else
-DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
 fi
 backend=$!
 for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done

@@ -71,11 +71,13 @@ import {
   type Scheduled,
   type Settings,
   type Summary,
+  type Template,
+  type TemplateInfo,
 } from './api'
 import { Composer, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
-import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
+import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
@@ -130,6 +132,9 @@ type ServerEvent =
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
   | { type: 'calendar' }
+  // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
+  | { type: 'send'; draft: Draft; at?: string }
+  | { type: 'drafts' }
   // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
   | { type: 'mailto'; url: string }
   | { type: 'link'; url: string }
@@ -138,7 +143,7 @@ type ServerEvent =
 /** What the Mac app offers beyond the browser; see /api/desktop. */
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 type FolderSize = { folders: number; messages: number }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean; windows: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -199,7 +204,8 @@ export function App() {
   const accountOrder = settings.sidebar?.accounts
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false })
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
+  const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
@@ -429,6 +435,7 @@ export function App() {
     api<Desktop>('desktop')
       .then(setDesktop)
       .catch(() => {})
+    refreshTemplates()
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
   // Which accounts there are: a label or color changed leaves the list as it is.
@@ -504,7 +511,7 @@ export function App() {
   const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   onEvent.current = (event) => {
-    if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command') && !ready) {
+    if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command' || event.type === 'send') && !ready) {
       waiting.current.push(event)
     } else if (event.type === 'mailto') {
       writeTo(event.url)
@@ -514,6 +521,12 @@ export function App() {
       replyFromNotification(event.item, event.text)
     } else if (event.type === 'command') {
       runCommand(event.id)
+    } else if (event.type === 'send') {
+      // Undone, or not sent, it goes back to a window of its own.
+      if (event.at) sendLater(event.draft, new Date(event.at), openWindow)
+      else send(event.draft, openWindow)
+    } else if (event.type === 'drafts') {
+      if (viewRole === 'drafts') load()
     } else if (event.type === 'mail') {
       refreshUnread()
       if (!reading && !search) load('merge')
@@ -1199,16 +1212,59 @@ export function App() {
     if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
+  /** A new message in a window of its own, where the Mac app has them; else in the composer here. */
+  function composeInWindow() {
+    const id = writingAccount()
+    if (!id) return
+    if (desktop.windows) openWindow(blankDraft(id, settings.signatures?.[id]))
+    else compose()
+  }
+
+  /** A draft in a window of its own, beside this one, with what went wrong sending it; here, if it cannot have one. */
+  function openWindow(draft: Draft, error?: string) {
+    api('windows', { draft, ...(error && { error }) }).catch(() => setComposing({ draft, error }))
+  }
+
+  const refreshTemplates = useCallback(() => {
+    api<TemplateInfo[]>('templates')
+      .then(setTemplates)
+      .catch(() => {})
+  }, [])
+
+  async function saveTemplate(name: string, draft: Draft) {
+    await api('templates', { name, draft })
+    refreshTemplates()
+  }
+
+  /** A new message from a template: from its account and address, if they are still there, with its signature after its text. */
+  async function startFrom(template: TemplateInfo) {
+    try {
+      const { id, name, accountId: kept, from: keptFrom, ...fields } = await api<Template>(`templates/${encodeURIComponent(template.id)}`)
+      const accountId = kept && accounts?.some((a) => a.id === kept) ? kept : writingAccount()
+      if (!accountId) return
+      const from = accountId === kept ? keptFrom : undefined
+      const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+      const text = fields.to ? fields.text.replace(/\{first_name\}/g, firstName(fields.to)) : fields.text
+      const started = { ...draft, ...fields, text: text + draft.text }
+      if (composing) openWindow(started)
+      else setComposing({ draft: started })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
   function writeTo(url: string) {
     const id = writingAccount()
     if (id) writeLink(id, undefined, parseMailto(url))
   }
 
+  /** Written in a window of its own while a message is being written here, where the Mac app has them. */
   function writeLink(accountId: string, from: string | undefined, { body, ...fields }: MailLink) {
-    if (composing) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
-    setOverlay(null)
+    if (composing && !desktop.windows) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
     const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+    if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
+    setOverlay(null)
     setComposing({ draft: { ...draft, ...fields, text: body + draft.text } })
   }
 
@@ -1292,14 +1348,16 @@ export function App() {
     }
   }
 
-  /** Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer. */
-  function send(draft: Draft) {
+  /**
+   * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
+   * `back`, as to the window of its own it was sent from; one that was not sent goes back there too.
+   */
+  function send(draft: Draft, back = (draft: Draft, error?: string) => setComposing({ draft, error })) {
     const delay = (settings.undoSend ?? 5) * 1000
-    setComposing(null)
     const undo: Undo = {
       run: () => {
         clearTimeout(timer)
-        setComposing({ draft })
+        back(draft)
         notify('Sending undone')
       },
     }
@@ -1315,7 +1373,7 @@ export function App() {
         if (draft.remind || queued) refreshScheduled()
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
       } catch (e) {
-        setComposing({ draft, error: (e as Error).message })
+        back(draft, (e as Error).message)
       }
     }, delay)
     remember(undo)
@@ -1323,15 +1381,14 @@ export function App() {
   }
 
   /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
-  async function sendLater(draft: Draft, at: Date) {
-    setComposing(null)
+  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => setComposing({ draft, error })) {
     try {
       const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
       notify(`Scheduled for ${timeOf(at)}`, true)
       if (draft.saved && viewRole === 'drafts') latestLoad.current()
     } catch (e) {
-      setComposing({ draft, error: (e as Error).message })
+      back(draft, (e as Error).message)
     }
   }
 
@@ -1907,6 +1964,9 @@ export function App() {
       case 'compose':
         compose()
         return true
+      case 'compose-window':
+        composeInWindow()
+        return true
       case 'search':
         openSearch()
         return true
@@ -2087,6 +2147,8 @@ export function App() {
 
   const commands: Command[] = [
     { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
+    ...(desktop.windows ? [{ id: 'compose-window', label: 'Compose in its own window', group: 'Actions', keys: k('compose-window'), run: composeInWindow }] : []),
+    ...templates.map((t) => ({ id: `template ${t.id}`, label: `New message from ;${t.name}`, group: 'Templates', run: () => startFrom(t) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: 'Turn on the calendar', group: 'Calendar', run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: 'Turn on People', group: 'People', run: () => openSettings('views') }]),
     { id: 'search', label: 'Search', group: 'Actions', keys: k('search'), run: openSearch },
@@ -2151,7 +2213,7 @@ export function App() {
     },
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => openSettings('accounts') },
     { id: 'add-account', label: 'Add account', group: 'Settings', run: () => openSettings('accounts', { name: 'email' }) },
-    { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => openSettings('writing') },
+    { id: 'writing', label: 'Signatures, snippets and templates', group: 'Settings', run: () => openSettings('writing') },
     { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => openSettings('identities') },
     {
       id: 'autoreply',
@@ -2585,7 +2647,9 @@ export function App() {
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
-          {overlay.section === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} />}
+          {overlay.section === 'writing' && (
+            <WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={saveWriting} onTemplates={setTemplates} />
+          )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
             <ViewSettings settings={settings} onSave={saveSettings} onManageCalendars={() => setOverlay({ name: 'calendars' })} onUnblock={(address) => unblockPerson(address)} />
@@ -2612,9 +2676,12 @@ export function App() {
           signatures={settings.signatures ?? {}}
           snippets={settings.snippets ?? []}
           ai={settings.ai?.ready === true}
-          onSend={send}
-          onSendLater={sendLater}
+          templates={templates}
+          onSaveTemplate={saveTemplate}
+          onSend={(draft) => (setComposing(null), send(draft))}
+          onSendLater={(draft, at) => (setComposing(null), sendLater(draft, at))}
           onClose={closeComposer}
+          onPopOut={desktop.windows ? (draft) => (setComposing(null), openWindow(draft)) : undefined}
         />
       )}
       {toast && (

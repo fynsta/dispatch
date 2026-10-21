@@ -214,7 +214,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Appearance, Shortcuts, Accounts, Signatures and snippets, Send-as addresses, Calendar and People, Feeds and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Appearance, Shortcuts, Accounts, Signatures, snippets and templates, Send-as addresses, Calendar and People, Feeds and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -224,7 +224,7 @@ npm run package</code></pre>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Calendar and People</strong> turns each of them on or off; both are on at first. Off, it leaves the sidebar, the palette and its keys, and calendars aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock.</li>
-              <li><strong>Signatures and snippets</strong>, <strong>Send-as addresses</strong>, <strong>Feeds</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
+              <li><strong>Signatures, snippets and templates</strong>, <strong>Send-as addresses</strong>, <strong>Feeds</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
         </section>
@@ -400,15 +400,36 @@ npm run package</code></pre>
               as you go, and opening a draft carries on with it.
             </p>
 
+            <h3>Drafts in windows of their own</h3>
+            <p>
+              <kbd>⌘⇧O</kbd>, or the arrow beside the composer's ✕, moves the message you are writing to a window of its own, and <kbd>⇧C</kbd> (<kbd>⌘K</kbd> →
+              <strong>Compose in its own window</strong>) writes a new one in one. The main window stays free to read in, and several drafts sit side by side, each a
+              little below the one before. A window's title is its subject. <kbd>⌘↵</kbd> sends it from the main window, after the same seconds in which <kbd>Z</kbd>
+              takes it back, to a window of its own again; closing it, with <kbd>Esc</kbd> or <kbd>⌘W</kbd>, keeps the draft in Drafts. A mail link that comes while
+              you are writing opens in a window of its own too.
+            </p>
+
             <h3>Signatures and snippets</h3>
             <p>
               Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type <kbd>;</kbd> and
-              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Signatures and snippets (<kbd>⌘K</kbd> → <strong>Signatures and snippets</strong>); a
-              signature also in its account's settings.
+              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Signatures, snippets and templates (<kbd>⌘K</kbd> →
+              <strong>Signatures, snippets and templates</strong>); a signature also in its account's settings.
             </p>
             <p>
               Gmail's signatures and Dispatch's stay the same: one changed in Gmail comes to Dispatch, and one changed in Dispatch goes to Gmail. Outlook keeps its
               signatures where apps can't reach them, and other hosts have none, so theirs are Dispatch's alone.
+            </p>
+
+            <h3>Templates</h3>
+            <p>
+              A template is a whole message to start others from. <strong>Template</strong> in the composer saves what you have written as one, by a name, with its
+              recipients, subject, text and files, and the address it goes from, but not your signature. Type <kbd>;</kbd> and its name in a message, where the snippets
+              are offered too, and its text goes in there, its files are added, and its recipients and subject fill in where the message has none yet.
+              <kbd>⌘K</kbd> → <strong>New message from ;<em>name</em></strong> starts a new message from it. <code>{first_name}</code> is filled in from the first
+              recipient as soon as there is one.
+            </p>
+            <p>
+              Saving one under a name a template has replaces it. Settings → Signatures, snippets and templates lists them, to rename or remove.
             </p>
 
             <h3>Send-as addresses</h3>
@@ -639,6 +660,8 @@ npm run package</code></pre>
                 <h3>Actions</h3>
                 <ul class="plain">
                   <li>Compose <kbd>C</kbd></li>
+                  <li>Compose in its own window <kbd>⇧C</kbd></li>
+                  <li>New message from ;<em>template</em></li>
                   <li>Search <kbd>/</kbd></li>
                   <li>Undo <kbd>Z</kbd></li>
                   <li>Select all <kbd>⌘A</kbd></li>
@@ -698,7 +721,7 @@ npm run package</code></pre>
                   <li>Accounts</li>
                   <li>Add account</li>
                   <li>Account settings</li>
-                  <li>Signatures and snippets</li>
+                  <li>Signatures, snippets and templates</li>
                   <li>Send-as addresses</li>
                   <li>Auto-reply</li>
                   <li>Filters</li>
@@ -796,6 +819,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
                     <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
                     <tr><td><kbd>C</kbd></td><td>Compose</td></tr>
+                    <tr><td><kbd>⇧C</kbd></td><td>Compose in its own window</td></tr>
                     <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
                     <tr><td><kbd>⌥⌘U</kbd></td><td>Show original</td></tr>
                     <tr><td><kbd>⌘R</kbd></td><td>Refresh</td></tr>
@@ -818,11 +842,12 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘⇧↵</kbd></td><td>Send later</td></tr>
                     <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
                     <tr><td><kbd>⌘⇧S</kbd></td><td>Send signed / unsigned</td></tr>
+                    <tr><td><kbd>⌘⇧O</kbd></td><td>Open the draft in its own window</td></tr>
                     <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
                     <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
                     <tr><td><kbd>⌘⇧9</kbd></td><td>Quote</td></tr>
-                    <tr><td><kbd>;</kbd></td><td>Snippet</td></tr>
+                    <tr><td><kbd>;</kbd></td><td>Snippet or template</td></tr>
                     <tr><td><kbd>⌘J</kbd></td><td>Write with AI, once on</td></tr>
                   </tbody>
                 </table>

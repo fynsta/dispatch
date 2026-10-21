@@ -1,10 +1,10 @@
-import { BellRing, Clock, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, TextCursorInput, X } from 'lucide-react'
+import { BellRing, Clock, LayoutTemplate, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
-import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
+import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
 import { useDarkScheme } from './appearance'
-import { signatureBlock, signatureOf, swapSignature } from './drafts'
+import { firstName, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { mentionsAttachment } from './forgotten'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame } from './Reader'
@@ -24,6 +24,9 @@ type Props = {
   snippets: Snippet[]
   /** Whether Write with AI can be asked, on ⌘J: Settings → AI has it on and ready. */
   ai?: boolean
+  /** Offered with the snippets for `;`; Save as template adds to them, with `onSaveTemplate`. */
+  templates?: TemplateInfo[]
+  onSaveTemplate?: (name: string, draft: Draft) => Promise<void>
   error?: string
   /** Sending is the app's: it waits a few seconds, in which it can be undone. */
   onSend: (draft: Draft) => void
@@ -31,10 +34,16 @@ type Props = {
   onSendLater: (draft: Draft, at: Date) => void
   /** Closed with the draft saved where `saved` says, or discarded with nothing saved. */
   onClose: (saved?: Saved) => void
+  /** Where drafts can have windows of their own: closed here, saved, to go on in one. */
+  onPopOut?: (draft: Draft) => void
+  /** In a window of its own, it is all the window shows, and the window's title is its subject. */
+  windowed?: boolean
+  /** Changes when the window it is in is asked to close: it closes as Esc would, keeping the draft. */
+  closeRequest?: number
 }
 
 /** What was asked for while a forward's files were on their way, to do once they are in. */
-type Queued = { then: 'send' | 'close' } | { then: 'later'; at: Date }
+type Queued = { then: 'send' | 'close' | 'window' } | { then: 'later'; at: Date }
 
 /** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
 type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
@@ -42,12 +51,16 @@ type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number }
 
-/** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
+/** A `;` and the start of a snippet's or template's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
+type Offer = { snippet: Snippet } | { template: TemplateInfo }
+const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offer.template.name)
 
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
-export function Composer({ draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, error: initialError = '', onSend, onSendLater, onClose }: Props) {
+export function Composer(props: Props) {
+  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
+  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0 } = props
   const [draft, setDraft] = useState(initial)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
@@ -58,6 +71,8 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
+  // The name being typed for Save as template, while it is.
+  const [naming, setNaming] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [writing, setWriting] = useState<Writing | null>(null)
   const [running, setRunning] = useState(false)
@@ -116,8 +131,17 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     setQueued(null)
     if (queued.then === 'send') send()
     else if (queued.then === 'later') sendLater(queued.at)
+    else if (queued.then === 'window') popOut()
     else close()
   }, [arriving, queued])
+
+  useEffect(() => {
+    if (closeRequest) close()
+  }, [closeRequest])
+
+  useEffect(() => {
+    if (windowed) document.title = draft.subject || 'New message'
+  }, [windowed, draft.subject])
 
   // After a snippet or formatting goes in, the caret goes where it says.
   useLayoutEffect(() => {
@@ -287,32 +311,86 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
-    onSend({ ...draft, ...(canSign && { sign: signing }), saved: saved.current })
+    onSend(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }))
   }
 
   async function sendLater(at: Date) {
     if (arriving.length) return setQueued({ then: 'later', at })
     await save(draft)
     done.current = true
-    onSendLater({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }, at)
+    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }), at)
   }
 
-  // Snippets: `;` and the start of a name, at the start of a word, offers the snippets with that name.
-  const offered = typing ? snippets.filter((s) => s.name.toLowerCase().startsWith(typing.name.toLowerCase())).slice(0, 6) : []
+  /** Saved, and on in a window of its own. */
+  async function popOut() {
+    if (!onPopOut) return
+    if (arriving.length) return setQueued({ then: 'window' })
+    await save(draft)
+    done.current = true
+    onPopOut({ ...draft, saved: saved.current })
+  }
+
+  // Snippets and templates: `;` and the start of a name, at the start of a word, offers those with that name.
+  const startsWith = (name: string) => typing && name.toLowerCase().startsWith(typing.name.toLowerCase())
+  const offered: Offer[] = typing
+    ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((t) => startsWith(t.name)).map((template) => ({ template }))].slice(0, 6)
+    : []
 
   function notice(area: HTMLTextAreaElement) {
     const at = area.selectionStart
-    const typed = at === area.selectionEnd && snippets.length ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
+    const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
     setTyping(typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null)
     if (typed?.[1] !== typing?.name) setChoice(0)
   }
 
-  function insert(snippet: Snippet) {
+  function insert(offer: Offer) {
     if (!typing) return
-    const text = snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
+    if ('template' in offer) return applyTemplate(offer.template.id, typing)
+    const text = offer.snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
     setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
     caret.current = [typing.start + text.length, typing.start + text.length]
     setTyping(null)
+  }
+
+  /**
+   * A template in place of the `;` typed: its text there, its files added, and its recipients and subject where the
+   * draft has none yet. {first_name} waits for a recipient, if there is none yet.
+   */
+  async function applyTemplate(id: string, at: Typing) {
+    setTyping(null)
+    let template: Template
+    try {
+      template = await api<Template>(`templates/${encodeURIComponent(id)}`)
+    } catch (e) {
+      return setError((e as Error).message)
+    }
+    const to = latest.current.to || template.to
+    const text = to ? template.text.replace(/\{first_name\}/g, firstName(to)) : template.text
+    if (template.cc || template.bcc) setCopies(true)
+    setDraft((d) => ({
+      ...d,
+      to: d.to || template.to,
+      cc: d.cc || template.cc,
+      bcc: d.bcc || template.bcc,
+      subject: d.subject || template.subject,
+      text: d.text.slice(0, at.start) + text + d.text.slice(at.end),
+      attachments: [...d.attachments, ...template.attachments],
+    }))
+    caret.current = [at.start + text.length, at.start + text.length]
+  }
+
+  /** Saves what is written as a template, without the signature, which a message from it gets as any other does. */
+  async function saveTemplate(name: string) {
+    if (!onSaveTemplate || !name.trim()) return
+    setNaming(null)
+    body.current?.focus()
+    const { quote, inReplyTo, references, saved, remind, ...rest } = draft
+    try {
+      await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
+      setStatus(`Saved as the template ;${name.trim().replace(/^;+/, '').replace(/\s+/g, '-')}`)
+    } catch (e) {
+      setError((e as Error).message)
+    }
   }
 
   /** Makes an edit as typing would, so ⌘Z takes it back; where the browser cannot, it changes the text itself. */
@@ -402,6 +480,8 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
+    else if (naming !== null && e.key === 'Escape') (setNaming(null), body.current?.focus())
+    else if (e.key.toLowerCase() === 'o' && (e.metaKey || e.ctrlKey) && e.shiftKey && onPopOut) popOut()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
     else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
@@ -419,14 +499,23 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   }
 
   return (
-    <div className="scrim">
-      <div className="composer" onKeyDown={onKeyDown} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-        <div className="composer-head">
-          <span>{draft.subject || 'New message'}</span>
-          <button className="icon" onClick={close} title="Close and keep the draft  Esc">
-            <X size={16} />
-          </button>
-        </div>
+    <div className={windowed ? 'window-scrim' : 'scrim'}>
+      <div className={windowed ? 'composer windowed' : 'composer'} onKeyDown={onKeyDown} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+        {!windowed && (
+          <div className="composer-head">
+            <span>{draft.subject || 'New message'}</span>
+            <span className="composer-head-actions">
+              {onPopOut && (
+                <button className="icon" onClick={popOut} title="Open in its own window  ⌘⇧O" aria-label="Open in its own window">
+                  <SquareArrowOutUpRight size={15} />
+                </button>
+              )}
+              <button className="icon" onClick={close} title="Close and keep the draft  Esc">
+                <X size={16} />
+              </button>
+            </span>
+          </div>
+        )}
         {senders.length > 1 && (
           <label className="field">
             <span>From</span>
@@ -499,7 +588,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
             placed.current = true
             e.currentTarget.setSelectionRange(0, 0)
           }}
-          placeholder={['Write your message…', snippets.length && 'Type ; for a snippet.', ai && '⌘J writes it with AI.'].filter(Boolean).join(' ')}
+          placeholder={['Write your message…', (snippets.length || templates.length) && `Type ; for a ${templates.length ? 'snippet or template' : 'snippet'}.`, ai && '⌘J writes it with AI.'].filter(Boolean).join(' ')}
         />
         {draft.quote && (
           <div className="quoted">
@@ -514,18 +603,32 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
         )}
         {offered.length > 0 && (
           <div className="snippets" role="listbox">
-            {offered.map((s, i) => (
+            {offered.map((offer, i) => (
               <div
-                key={s.name}
+                key={`${'template' in offer ? 'template' : 'snippet'} ${nameOf(offer)}`}
                 role="option"
                 aria-selected={i === choice}
                 className="snippet-choice"
                 data-selected={i === choice || undefined}
-                onMouseDown={(e) => (e.preventDefault(), insert(s))}
+                onMouseDown={(e) => (e.preventDefault(), insert(offer))}
                 onMouseEnter={() => setChoice(i)}
               >
-                <strong>;{s.name}</strong>
-                <span className="muted">{s.text.replace(/\s+/g, ' ')}</span>
+                <strong>;{nameOf(offer)}</strong>
+                {'template' in offer ? (
+                  <>
+                    <span className="tag">
+                      <LayoutTemplate size={12} /> Template
+                    </span>
+                    <span className="muted">{[offer.template.subject, offer.template.text.replace(/\s+/g, ' ')].filter(Boolean).join(' · ')}</span>
+                    {offer.template.attachments.some((a) => !a.cid) && (
+                      <span className="muted small nowrap">
+                        <Paperclip size={12} /> {offer.template.attachments.filter((a) => !a.cid).length}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="muted">{offer.snippet.text.replace(/\s+/g, ' ')}</span>
+                )}
               </div>
             ))}
           </div>
@@ -548,6 +651,23 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
           </div>
         )}
         {error && <div className="error">{error}</div>}
+        {naming !== null && (
+          <form className="ask" aria-label="Save as template" onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
+            <LayoutTemplate size={15} />
+            <label className="template-name">
+              <span>Save as the template ;</span>
+              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="name" spellCheck={false} aria-label="Template name" />
+            </label>
+            <span className="ask-actions">
+              <span className="muted small">
+                <kbd>Esc</kbd> to keep writing
+              </span>
+              <button className="primary" type="submit" disabled={!naming.trim()}>
+                Save <kbd>↵</kbd>
+              </button>
+            </span>
+          </form>
+        )}
         {asking && (
           <div
             key={asking.about}
@@ -601,6 +721,11 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
             <Paperclip size={15} /> Attach
           </button>
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
+          {onSaveTemplate && (
+            <button className="ghost" onClick={() => (setAsking(null), setNaming(''))} title="Save as template, to start other messages from with ;">
+              <LayoutTemplate size={15} /> Template
+            </button>
+          )}
           {ai && (
             <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title="Write with AI  ⌘J">
               <Sparkles size={15} /> Write with AI
@@ -630,13 +755,8 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   )
 }
 
-/** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
-function firstName(to: string) {
-  const first = to.split(',')[0].trim()
-  const name = first.match(/^"?([^"<]+?)"?\s*</)?.[1] ?? first.split('@')[0].split(/[._-]/)[0]
-  const word = name.trim().split(/\s+/)[0] ?? ''
-  return word && word[0].toUpperCase() + word.slice(1)
-}
+/** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
+const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: d.text.replace(/\{first_name\}/g, firstName(d.to)) } : d)
 
 function read(file: File): Promise<Attachment> {
   return new Promise((resolve, reject) => {

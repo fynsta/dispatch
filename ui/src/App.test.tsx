@@ -1120,7 +1120,7 @@ describe('search and the palette', () => {
   it.each([
     ['compose', () => screen.getByText('New message')],
     ['accounts', () => screen.getByRole('heading', { name: 'Accounts' })],
-    ['signatures', () => screen.getByRole('heading', { name: 'Signatures and snippets' })],
+    ['signatures', () => screen.getByRole('heading', { name: 'Signatures, snippets and templates' })],
     ['send-as', () => screen.getByRole('heading', { name: 'Send-as addresses' })],
     ['keyboard', () => screen.getByRole('heading', { name: 'Keyboard shortcuts' })],
   ])('runs %s from the palette', async (text, shown) => {
@@ -1336,7 +1336,7 @@ describe('settings', () => {
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
     expect(screen.getByRole('heading', { name: 'AI' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Signatures and snippets' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Signatures, snippets and templates' }))
     fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })
     expect(server.requests('POST settings')).toHaveLength(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }))
@@ -1918,6 +1918,144 @@ describe('offline', () => {
   })
 })
 
+describe('drafts in windows of their own', () => {
+  const windowed = () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, windows: true }
+    server.settings = { signatures: { a1: 'Me' } }
+    return server
+  }
+
+  it('opens a new message in one with ⇧C, and from the palette', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('C', { shiftKey: true })
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body).toEqual({ draft: { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '\n\n-- \nMe', attachments: [] } })
+    expect(document.querySelector('.composer')).toBeNull()
+    command('Compose in its own window')
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(2))
+  })
+
+  it('writes here with ⇧C where there are none, and offers none in the palette', async () => {
+    await start()
+    press('C', { shiftKey: true })
+    await waitFor(() => expect(field('To')).toHaveFocus())
+    press('Escape')
+    press('k', { metaKey: true })
+    typeInPalette('Type a command or folder…', 'own window')
+    expect(paletteItems()).toEqual([])
+  })
+
+  it('moves the draft being written to one, which leaves the main window free', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Open in its own window' }))
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body.draft).toMatchObject({ subject: 'Plans', saved: { accountId: 'a1', folder: 'Drafts' } })
+    expect(document.querySelector('.composer')).toBeNull()
+    press('c')
+    await waitFor(() => expect(field('To')).toHaveFocus())
+  })
+
+  it('sends what one sends, with time to undo it, which takes it back to a window of its own', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start(windowed())
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Still writing here' } })
+    const draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'From a window', text: 'Hi', attachments: [] }
+    emit({ type: 'send', draft })
+    await toasted('Sending…')
+    expect(field('Subject')).toHaveValue('Still writing here')
+    // The composer here keeps the keys, so Undo is the toast's.
+    fireEvent.click(within(toast()).getByRole('button', { name: /Undo/ }))
+    await toasted('Sending undone')
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body).toEqual({ draft })
+    expect(field('Subject')).toHaveValue('Still writing here')
+    emit({ type: 'send', draft })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toEqual(draft)
+    await toasted('Sent')
+  })
+
+  it('takes a message one could not send back to a window of its own, with the error', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start(windowed())
+    server.on('POST send', () => {
+      throw new Refusal('Mailbox full')
+    })
+    const draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hi', attachments: [] }
+    emit({ type: 'send', draft })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body).toEqual({ draft, error: 'Mailbox full' })
+  })
+
+  it('sends later what one sends later', async () => {
+    const server = await start(windowed())
+    const draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hi', attachments: [] }
+    emit({ type: 'send', draft, at: '2026-10-23T08:00:00.000Z' })
+    await waitFor(() => expect(server.requests('POST schedule')).toHaveLength(1))
+    expect(server.requests('POST schedule')[0].body).toEqual({ draft, at: '2026-10-23T08:00:00.000Z' })
+  })
+})
+
+describe('templates', () => {
+  const prices = {
+    id: 't1',
+    name: 'prices',
+    accountId: 'a2',
+    from: 'sales@work.org',
+    to: 'Anna Schmidt <anna@example.com>',
+    cc: '',
+    bcc: '',
+    subject: 'Our prices',
+    text: 'Hi {first_name},\n\nhere they are.',
+    attachments: [{ filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }],
+  }
+
+  it('starts a new message from one in the palette, from its account and address, with its files and the signature', async () => {
+    const server = twoAccounts()
+    server.sendAs = { a2: [{ name: 'Sales', email: 'sales@work.org', source: 'google' }] }
+    server.settings = { signatures: { a1: 'Me', 'a2 sales@work.org': 'Sales team' } }
+    server.templates = [prices]
+    await start(server)
+    await waitFor(() => expect(server.requests('GET templates')[0]?.result).toBeDefined())
+    command('New message from ;prices')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Our prices'))
+    expect(field('From')).toHaveValue('a2 sales@work.org')
+    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(body()).toHaveValue('Hi Anna,\n\nhere they are.\n\n-- \nSales team')
+    expect(chips().map((c) => c.textContent?.trim())).toEqual(['prices.pdf'])
+  })
+
+  it('starts it from the account being looked at when its own is gone', async () => {
+    const server = inbox()
+    server.templates = [{ ...prices, to: '' }]
+    await start(server)
+    await waitFor(() => expect(server.requests('GET templates')[0]?.result).toBeDefined())
+    command('New message from ;prices')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Our prices'))
+    expect(body()).toHaveValue('Hi {first_name},\n\nhere they are.')
+  })
+
+  it('saves one from the composer, which the palette and ; then offer', async () => {
+    const server = await start()
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Welcome' } })
+    fireEvent.click(screen.getByRole('button', { name: /Template/ }))
+    fireEvent.change(screen.getByLabelText('Template name'), { target: { value: 'welcome' } })
+    fireEvent.submit(screen.getByLabelText('Template name').closest('form')!)
+    await waitFor(() => expect(server.requests('GET templates')).toHaveLength(2))
+    expect(server.templates).toMatchObject([{ name: 'welcome', subject: 'Welcome' }])
+    await userEvent.type(body(), ';wel')
+    expect(screen.getByRole('option')).toHaveTextContent(/^;welcome\s*Template/)
+  })
+})
+
 describe('from the Mac app', () => {
   it('writes to a mail link in the composer, the body above the signature', async () => {
     const server = inbox()
@@ -1944,6 +2082,18 @@ describe('from the Mac app', () => {
     fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
     emit({ type: 'mailto', url: 'mailto:anna@example.com' })
     await toasted('Send or close this message to write to anna@example.com.')
+    expect(field('Subject')).toHaveValue('Plans')
+  })
+
+  it('writes to a mail link in a window of its own while a message is being written, where drafts can have one', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, windows: true }
+    await start(server)
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    emit({ type: 'mailto', url: 'mailto:anna@example.com?subject=Lunch%3F' })
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body.draft).toMatchObject({ to: 'anna@example.com', subject: 'Lunch?' })
     expect(field('Subject')).toHaveValue('Plans')
   })
 

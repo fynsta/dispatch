@@ -27,9 +27,15 @@ app.on('open-url', (event, url) => {
   else launchedBy = { type, url }
 })
 
+// Drafts in windows of their own, by the ID the server gave each; every other window but a page being printed is a main one.
+const drafts = new Map()
+const mainWindows = () => BrowserWindow.getAllWindows().filter((w) => ![...drafts.values()].includes(w))
+let quitting = false
+app.on('before-quit', () => (quitting = true))
+
 /** Brings a window forward, opening one if none is, and hands the UI `event`, which waits for it to have loaded. */
 function show(event) {
-  const window = BrowserWindow.getAllWindows()[0] ?? openWindow()
+  const window = mainWindows()[0] ?? openWindow()
   window.show()
   window.focus()
   if (event) server.tell(event)
@@ -45,7 +51,13 @@ function openWindow() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
   })
-  // Links in mail open in the browser, never inside the app.
+  keepLinksOut(window)
+  window.loadURL(origin)
+  return window
+}
+
+/** Links in mail open in the browser, never inside the app. */
+function keepLinksOut(window) {
   window.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
     return { action: 'deny' }
@@ -55,8 +67,42 @@ function openWindow() {
     event.preventDefault()
     shell.openExternal(url)
   })
-  window.loadURL(origin)
-  return window
+}
+
+/**
+ * A draft in a window of its own, beside the main window and the other drafts, each a little lower and to the right of
+ * the one before. Its title is the draft's subject. Closing it asks the draft to close as Esc does, which saves it to
+ * Drafts first; a window that does not answer goes anyway.
+ */
+function openDraft(id) {
+  const before = [...drafts.values()].at(-1) ?? BrowserWindow.getFocusedWindow()
+  const [x, y] = before ? before.getPosition().map((n) => n + 28) : []
+  const window = new BrowserWindow({
+    width: 680,
+    height: 640,
+    minWidth: 440,
+    minHeight: 360,
+    ...(before && { x, y }),
+    title: 'New message',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
+    webPreferences: { sandbox: true, contextIsolation: true },
+  })
+  keepLinksOut(window)
+  window.on('close', (event) => {
+    if (quitting || !drafts.has(id)) return
+    event.preventDefault()
+    server.toWindow(id, { type: 'close' })
+    setTimeout(() => drafts.get(id) === window && closeDraft(id), 3000)
+  })
+  window.on('closed', () => drafts.get(id) === window && drafts.delete(id))
+  drafts.set(id, window)
+  window.loadURL(`${origin}&window=${id}`)
+}
+
+function closeDraft(id) {
+  const window = drafts.get(id)
+  drafts.delete(id)
+  if (window && !window.isDestroyed()) window.destroy()
 }
 
 /**
@@ -144,7 +190,7 @@ function setMenu() {
           separator,
           command('Settings…', 'settings', 'CmdOrCtrl+,'),
           command('Appearance…', 'appearance'),
-          command('Signatures and Snippets…', 'writing'),
+          command('Signatures, Snippets and Templates…', 'writing'),
           command('Send-as Addresses…', 'identities'),
           separator,
           { role: 'services' },
@@ -279,6 +325,12 @@ async function printToFolder(html, allowed, title) {
   writeFileSync(name(n), await pdf(html, allowed))
 }
 
+/** For demos, where no window may show: a draft's window opens and closes in the page filmed, which the server tells. */
+const windowsInPage = {
+  open: (id) => server.broadcast({ type: 'demo-window', id, open: true }),
+  close: (id) => server.broadcast({ type: 'demo-window', id, open: false }),
+}
+
 app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
 
 app.whenReady().then(async () => {
@@ -295,9 +347,10 @@ app.whenReady().then(async () => {
     onAlert: headless ? undefined : alert,
     // Making the default needs the app's own bundle: run from the repository it would be Electron's.
     // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.
-    // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so.
+    // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so; a
+    // draft's window opens in the page filmed where DISPATCH_WINDOWS says so.
     desktop: headless
-      ? { pdf, print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined }
+      ? { pdf, print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined, windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined }
       : {
           quickLook,
           mailApp: app.isPackaged ? mailApp : undefined,
@@ -305,6 +358,7 @@ app.whenReady().then(async () => {
           keys: (changed) => ((keys = changed ?? {}), setMenu()),
           print,
           pdf,
+          windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow() },
         },
     keepLog: true,
     keepCache: true,
@@ -317,7 +371,7 @@ app.whenReady().then(async () => {
   setMenu()
   show(launchedBy)
   launchedBy = null
-  app.on('activate', () => BrowserWindow.getAllWindows().length || openWindow())
+  app.on('activate', () => mainWindows().length || openWindow())
 })
 
 const mailApp = {

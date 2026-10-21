@@ -1,6 +1,8 @@
 // What a driver acts with, put in the page as window.demo before it runs: captions and the keys pressed drawn over
 // the app, a pointer that moves to what it clicks, typing a character at a time, and the composer's fields.
 // Keys are dispatched as KeyboardEvents; ↵ on a focused button is a click, as synthetic keys don't press buttons.
+// A draft's window of its own shows over the app as the Mac would show it (nextWindow, showWindow); inWindow(win) gives
+// the same helpers for the page in it.
 // While a helper acts, record.cjs films every frame; in the driver's other waits, a picture that stays still for long is cut.
 window.demo = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -52,15 +54,16 @@ window.demo = (() => {
     await sleep(250)
   }
 
+  /** The window, this one or a draft's, that `node` is in, for its own kinds of event. */
+  const realm = (node) => (node.ownerDocument ?? node).defaultView ?? window
   /** A keydown on `target`, as typed: keydown(document.body, 'c'), keydown(el, 'Enter', { metaKey: true }). */
-  const keydown = (target, k, modifiers = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...modifiers }))
-  /** A keydown where focus is. */
-  const keyHere = (k, modifiers) => keydown(document.activeElement ?? document.body, k, modifiers)
+  const keydown = (target, k, modifiers = {}) => target.dispatchEvent(new (realm(target).KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true, ...modifiers }))
 
-  /** Sets an input's value so React sees the change. */
-  function setValue(el, value) {
+  /** Sets an input's value so React sees the change, with the caret at `caret` by then, as typing leaves it. */
+  function setValue(el, value, caret) {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true }))
+    if (caret !== undefined) el.setSelectionRange?.(caret, caret)
+    el.dispatchEvent(new (realm(el).Event)('input', { bubbles: true }))
   }
 
   /** Types `text` into an input or text area at its caret, a character at a time. */
@@ -70,8 +73,7 @@ window.demo = (() => {
     const before = el.value.slice(0, start)
     const after = el.value.slice(el.selectionEnd ?? start)
     for (let i = 1; i <= text.length; i++) {
-      setValue(el, before + text.slice(0, i) + after)
-      el.setSelectionRange?.(before.length + i, before.length + i)
+      setValue(el, before + text.slice(0, i) + after, before.length + i)
       await sleep(text[i - 1] === '\n' ? 180 : speed)
     }
   }
@@ -83,10 +85,19 @@ window.demo = (() => {
     if (el.getBoundingClientRect().top !== before || before < 0 || before > innerHeight) await sleep(500)
   }
 
+  /** Where `el` is in this page, also in a draft's window over it. */
+  function rectOf(el) {
+    const r = el.getBoundingClientRect()
+    const frame = realm(el).frameElement
+    if (!frame) return r
+    const f = frame.getBoundingClientRect()
+    return { left: r.left + f.left, top: r.top + f.top, width: r.width, height: r.height }
+  }
+
   /** Moves the pointer onto `el`, scrolled into view. */
   async function pointAt(el) {
     await reveal(el)
-    const r = el.getBoundingClientRect()
+    const r = rectOf(el)
     pointer.style.opacity = 1
     pointer.style.left = `${r.left + r.width / 2 - 4}px`
     pointer.style.top = `${r.top + r.height / 2 - 2}px`
@@ -105,35 +116,107 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
-  /** The first button whose text matches. */
-  const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent))
-  /** The conversation row whose text matches. */
-  const row = (re) => [...document.querySelectorAll('.row')].find((r) => re.test(r.textContent))
-  /** A composer field by its label: To, Cc, Bcc, Subject. */
-  const field = (label) => [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
-  /** The composer's text. */
-  const body = () => $('.composer textarea')
-  /** Puts the caret at the top of the composer's text, above the signature and any quote. */
-  function top() {
-    const b = body()
-    b.focus()
-    b.setSelectionRange(0, 0)
-    return b
+  /** The helpers that look for things in a page, for this one or the page in a draft's window. */
+  function scoped(doc) {
+    const view = doc.defaultView
+    const $ = (selector) => doc.querySelector(selector)
+    /** The first button whose text matches. */
+    const button = (re) => [...doc.querySelectorAll('button')].find((b) => re.test(b.textContent))
+    /** The conversation row whose text matches. */
+    const row = (re) => [...doc.querySelectorAll('.row')].find((r) => re.test(r.textContent))
+    /** A composer field by its label: To, Cc, Bcc, Subject. */
+    const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
+    /** The composer's text. */
+    const body = () => $('.composer textarea')
+    /** Puts the caret at the top of the composer's text, above the signature and any quote. */
+    function top() {
+      const b = body()
+      b.focus()
+      b.setSelectionRange(0, 0)
+      return b
+    }
+    /** A keydown where focus is. */
+    const keyHere = (k, modifiers) => keydown(doc.activeElement ?? doc.body, k, modifiers)
+
+    /**
+     * The file picker can't open offscreen (and a native dialog would land on the user's screen): from now on, a click
+     * that opens the composer's picker chooses these files instead, as picking them would.
+     */
+    function pickFiles(...names) {
+      const input = $('.composer input[type=file]')
+      input.click = () => {
+        const files = new view.DataTransfer()
+        for (const n of names) files.items.add(new view.File([`Contents of ${n}`], n, { type: n.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream' }))
+        input.files = files.files
+        input.dispatchEvent(new view.Event('change', { bubbles: true }))
+      }
+    }
+    return { $, button, row, field, body, top, keyHere, pickFiles }
+  }
+  const { button, row, field, body, top, keyHere, pickFiles } = scoped(document)
+
+  // Drafts' windows of their own, as the backend opens and closes them in a demo (DISPATCH_WINDOWS=page): each shows
+  // over the app as the Mac would show it, with its title bar, and the page in it is the window's.
+  const token = sessionStorage.getItem('token') ?? ''
+  const opened = []
+  let given = 0
+  const shown = new Map()
+  const desk = document.createElement('div')
+  desk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99990;font-family:-apple-system,sans-serif'
+  document.documentElement.append(desk)
+  new EventSource(`/api/events?token=${encodeURIComponent(token)}`).onmessage = (e) => {
+    const event = JSON.parse(e.data)
+    if (event.type !== 'demo-window') return
+    if (event.open) opened.push(event.id)
+    else hideWindow(event.id)
   }
 
-  /**
-   * The file picker can't open offscreen (and a native dialog would land on the user's screen): from now on, a click
-   * that opens the composer's picker chooses these files instead, as picking them would.
-   */
-  function pickFiles(...names) {
-    const input = $('.composer input[type=file]')
-    input.click = () => {
-      const files = new DataTransfer()
-      for (const n of names) files.items.add(new File([`Contents of ${n}`], n, { type: n.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream' }))
-      input.files = files.files
-      input.dispatchEvent(new Event('change', { bubbles: true }))
+  /** The ID of the next draft window opened that this has not returned yet, once it is. */
+  async function nextWindow(timeout = 10000) {
+    for (let waited = 0; opened.length === given; waited += 100) {
+      if (waited > timeout) throw new Error('No window opened')
+      await sleep(100)
     }
+    return opened[given++]
   }
+
+  /** Shows the draft window `id` at `place` ({ left, top, width, height }, in pixels), and returns its page's window once its composer shows. */
+  async function showWindow(id, { left, top, width, height }) {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches
+    const frame = document.createElement('div')
+    frame.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;display:flex;flex-direction:column;border-radius:11px;overflow:hidden;pointer-events:auto;box-shadow:0 0 0 1px ${dark ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.18)'},0 22px 70px rgba(0,0,0,.45);opacity:0;transform:scale(.96);transition:opacity .25s,transform .25s`
+    const bar = document.createElement('div')
+    bar.style.cssText = `flex:none;height:28px;display:flex;align-items:center;justify-content:center;position:relative;background:${dark ? '#2b2f33' : '#ececec'};color:${dark ? '#d8dde2' : '#333'};font-size:13px;font-weight:600`
+    bar.innerHTML = ['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<span style="position:absolute;left:${10 + i * 20}px;width:12px;height:12px;border-radius:50%;background:${c}"></span>`).join('') + '<span class="title">New message</span>'
+    const page = document.createElement('iframe')
+    page.style.cssText = `flex:1;border:0;width:100%;background:${dark ? '#12171b' : '#fff'}`
+    page.src = `/?token=${encodeURIComponent(token)}&window=${encodeURIComponent(id)}`
+    frame.append(bar, page)
+    desk.append(frame)
+    const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || 'New message'), 100)
+    shown.set(id, { frame, title })
+    for (let waited = 0; !page.contentDocument?.querySelector('.composer textarea'); waited += 100) {
+      if (waited > 10000) throw new Error('The window shows no composer')
+      await sleep(100)
+    }
+    requestAnimationFrame(() => ((frame.style.opacity = 1), (frame.style.transform = 'none')))
+    await sleep(400)
+    return page.contentWindow
+  }
+
+  function hideWindow(id) {
+    const entry = shown.get(id)
+    if (!entry) return
+    shown.delete(id)
+    clearInterval(entry.title)
+    entry.frame.style.opacity = 0
+    entry.frame.style.transform = 'scale(.96)'
+    setTimeout(() => entry.frame.remove(), 300)
+  }
+  /** Whether the draft window `id` still shows. */
+  const showing = (id) => shown.has(id)
+  /** The helpers for the page in a draft's window, as showWindow returns it. */
+  const inWindow = (win) => scoped(win.document)
 
   /** Saves what shows now as <name>.png, when run.sh is given DEMO_SHOTS, after letting it settle. */
   async function shot(name) {
@@ -179,7 +262,7 @@ window.demo = (() => {
   const networked = () => switched?.()
 
   return {
-    ...{ sleep, $, shot, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, showPage }).map(([name, fn]) => [name, act(fn)])),
+    ...{ sleep, $, shot, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, showPage, showWindow }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

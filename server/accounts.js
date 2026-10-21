@@ -164,3 +164,7 @@ export const saveMuted = (list) => write('muted.json', list)
 // What the user did to mail while its server could not be reached, as outbox.js keeps it until it is done.
 export const outbox = () => read('outbox.json', [])
 export const saveOutbox = (list) => write('outbox.json', list)
+
+// Messages to start from, with their files, as templates.js keeps them.
+export const templates = () => read('templates.json', [])
+export const saveTemplates = (list) => write('templates.json', list)

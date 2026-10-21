@@ -1,7 +1,12 @@
 import '@fontsource-variable/dm-sans/opsz.css'
 import '@fontsource-variable/manrope'
 import { createRoot } from 'react-dom/client'
+import { draftWindow } from './api'
 import { App } from './App'
+import { ComposeWindow } from './ComposeWindow'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(<App />)
+// A draft's window shows its composer at once, without the main window's splash.
+if (draftWindow) document.getElementById('splash')?.remove()
+
+createRoot(document.getElementById('root')!).render(draftWindow ? <ComposeWindow id={draftWindow} /> : <App />)

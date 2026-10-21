@@ -64,6 +64,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('unsubscribe', 'Unsubscribe', '⌘U'),
   shortcut('Act', ANYWHERE)('undo', 'Undo', 'Z', '⌘Z'),
   shortcut('Act', ANYWHERE)('compose', 'Compose', 'C'),
+  shortcut('Act', ANYWHERE)('compose-window', 'Compose in its own window', '⇧C'),
   act('reply', 'Reply', 'R'),
   act('reply-all', 'Reply all', 'A'),
   act('forward', 'Forward', 'F'),

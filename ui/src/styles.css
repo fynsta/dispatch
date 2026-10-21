@@ -2217,6 +2217,33 @@ summary {
   letter-spacing: -0.02em;
 }
 
+.composer-head-actions {
+  display: flex;
+  gap: 2px;
+}
+
+/* A draft in a window of its own: the composer is the window, under the Mac's own title bar, which has its subject. */
+.window-scrim {
+  height: 100%;
+  background: var(--raised);
+}
+
+.composer.windowed {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.composer.windowed > .field:first-child {
+  margin-top: var(--s2);
+}
+
+.window-note {
+  padding: var(--s6);
+}
+
 .field {
   display: flex;
   align-items: center;
@@ -2312,6 +2339,30 @@ summary {
   color: var(--accent);
 }
 
+/* The name a template is saved as, typed after its `;`. */
+.template-name {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 180px;
+  font-weight: 600;
+}
+
+.template-name span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.template-name input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s1) 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-weight: 600;
+}
+
 .ask-actions {
   display: flex;
   align-items: center;
@@ -2378,7 +2429,24 @@ summary {
   text-overflow: ellipsis;
 }
 
-/* Signatures and snippets. */
+.snippet-choice .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  align-self: center;
+}
+
+.nowrap {
+  flex: none;
+  white-space: nowrap;
+}
+
+.nowrap svg {
+  vertical-align: -2px;
+}
+
+/* Signatures, snippets and templates. */
 .writing h3 {
   margin: var(--s6) 0 var(--s1);
   font-size: var(--text-xs);
@@ -2468,6 +2536,11 @@ summary {
   outline: 0;
   background: none;
   font-weight: 600;
+}
+
+.template-summary {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .snippet-edit textarea:focus {

@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { Account, Settings } from './api'
+import { FakeServer } from '../../test/fake-backend'
+import type { Account, Settings, TemplateInfo } from './api'
 import { WritingSettings } from './Writing'
 
 const accounts: Account[] = [
@@ -10,10 +11,11 @@ const accounts: Account[] = [
 ]
 
 /** The section as Settings shows it: there until Settings closes or goes to another section. */
-function setup(settings: Settings = {}) {
+function setup(settings: Settings = {}, templates: TemplateInfo[] = []) {
   const onSave = vi.fn()
-  const view = render(<WritingSettings accounts={accounts} settings={settings} onSave={onSave} />)
-  return { onSave, view, close: () => view.unmount(), user: userEvent.setup() }
+  const onTemplates = vi.fn()
+  const view = render(<WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={onSave} onTemplates={onTemplates} />)
+  return { onSave, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
 describe('WritingSettings', () => {
@@ -68,5 +70,32 @@ describe('WritingSettings', () => {
     expect(screen.getAllByPlaceholderText('name').map((input) => (input as HTMLInputElement).value)).toEqual(['bye'])
     close()
     expect(onSave).toHaveBeenCalledWith({ signatures: {}, snippets: [{ name: 'bye', text: 'Bye' }] })
+  })
+
+  describe('templates', () => {
+    const pdf = { filename: 'prices.pdf', contentType: 'application/pdf', size: 4 }
+    const template = (fields: Partial<TemplateInfo> = {}): TemplateInfo => ({ id: 't1', name: 'prices', to: '', cc: '', bcc: '', subject: 'Our prices', text: 'Attached.', attachments: [pdf], ...fields })
+
+    it('lists them, with their subject and files, or says there are none', () => {
+      setup({}, [template({ to: 'Anna <anna@example.com>' })])
+      expect(screen.getByLabelText('Template name')).toHaveValue('prices')
+      expect(screen.getByText(/To Anna <anna@example.com> · Our prices/)).toHaveTextContent('prices.pdf')
+      setup()
+      expect(screen.getByText('No templates yet.')).toBeInTheDocument()
+    })
+
+    it('renames one as its name is left, and removes one at once', async () => {
+      const server = new FakeServer({ accounts }).install()
+      server.templates = [{ ...template(), attachments: [{ ...pdf, content: 'JVBE' }] }]
+      const { onTemplates, user } = setup({}, [template()])
+      await user.clear(screen.getByLabelText('Template name'))
+      await user.type(screen.getByLabelText('Template name'), 'price list')
+      await user.tab()
+      expect(server.requests('PATCH templates/t1')[0].body).toEqual({ name: 'price list' })
+      expect(onTemplates).toHaveBeenLastCalledWith([template({ name: 'price-list' })])
+      await user.click(screen.getByRole('button', { name: 'Remove template' }))
+      expect(server.requests('DELETE templates/t1')).toHaveLength(1)
+      expect(onTemplates).toHaveBeenLastCalledWith([])
+    })
   })
 })

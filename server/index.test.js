@@ -1261,13 +1261,31 @@ describe('calendars', () => {
   })
 })
 
+describe('templates', () => {
+  it('saves a draft as a template, lists it without its files’ content, renames and removes it', async () => {
+    const file = { filename: 'prices.pdf', contentType: 'application/pdf', size: 4, content: 'JVBE' }
+    const saved = (await api('templates', { name: 'prices', draft: { accountId: 'a1', to: '', cc: '', bcc: '', subject: 'Prices', text: 'Attached.', attachments: [file] } })).body
+    expect(saved).toMatchObject({ name: 'prices', subject: 'Prices', attachments: [{ filename: 'prices.pdf', size: 4 }] })
+    expect((await api('templates')).body).toEqual([saved])
+    expect((await api(`templates/${saved.id}`)).body.attachments).toEqual([file])
+    expect((await api(`templates/${saved.id}`, { name: 'price list' }, 'PATCH')).body).toEqual([{ ...saved, name: 'price-list' }])
+    expect((await api(`templates/${saved.id}`, undefined, 'DELETE')).body).toEqual([])
+    expect(await api(`templates/${saved.id}`)).toEqual({ status: 404, body: { error: 'That template no longer exists.' } })
+  })
+
+  it('refuses a template without a name', async () => {
+    expect(await api('templates', { name: ' ', draft: {} })).toMatchObject({ status: 500, body: { error: 'A template needs a name.' } })
+  })
+})
+
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, print: false, pdf: false })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
+    expect(await api('windows', { draft: { to: '' } })).toEqual({ status: 404, body: { error: 'Drafts open in windows of their own only in the Mac app.' } })
   })
 
   it('moves messages for the caller as /api/move does', async () => {
@@ -1286,6 +1304,7 @@ describe('the Mac app', () => {
       theme: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
+      windows: { open: vi.fn(), close: vi.fn(), main: vi.fn() },
     }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
@@ -1295,7 +1314,7 @@ describe('the Mac app', () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
       themeAtStart = [...desktop.theme.mock.calls]
-      app = { server: listen.mock.contexts[0], base: new URL(started.url).origin }
+      app = { server: listen.mock.contexts[0], base: new URL(started.url).origin, toWindow: started.toWindow }
       listen.mockRestore()
     })
 
@@ -1315,10 +1334,56 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', print: true, pdf: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', print: true, pdf: true, windows: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    /** The app's event stream, of the main window or, with `window`, of a draft's own. */
+    async function stream(window) {
+      const response = await fetch(`${app.base}/api/events?token=${token}${window ? `&window=${window}` : ''}`)
+      const reader = response.body.getReader()
+      let buffer = ''
+      return {
+        async next() {
+          while (!buffer.includes('\n\n')) buffer += new TextDecoder().decode((await reader.read()).value)
+          const [event, ...rest] = buffer.split('\n\n')
+          buffer = rest.join('\n\n')
+          return JSON.parse(event.replace(/^data: /, ''))
+        },
+        close: () => reader.cancel(),
+      }
+    }
+
+    it('opens a draft in a window of its own, which hands what it sends to the main window', async () => {
+      const draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hello', attachments: [] }
+      const { id } = (await call('windows', { draft })).body
+      expect(desktop.windows.open).toHaveBeenCalledWith(id)
+      expect((await call(`windows/${id}`)).body).toEqual({ draft })
+      const main = await stream()
+      const own = await stream(id)
+      await call(`windows/${id}/close`, { draft: { ...draft, text: 'Hello again' }, at: '2026-10-23T08:00:00.000Z' })
+      expect(await main.next()).toEqual({ type: 'send', draft: { ...draft, text: 'Hello again' }, at: '2026-10-23T08:00:00.000Z' })
+      expect(desktop.windows.close).toHaveBeenCalledWith(id)
+      expect(desktop.windows.main).toHaveBeenCalled()
+      expect((await call(`windows/${id}`)).status).toBe(404)
+      main.close()
+      own.close()
+    })
+
+    it('tells a draft’s window, and only it, when it is to close; closed with the draft kept, the main window hears so', async () => {
+      const { id } = (await call('windows', { draft: { to: '' }, error: 'Not sent' })).body
+      expect((await call(`windows/${id}`)).body).toEqual({ draft: { to: '' }, error: 'Not sent' })
+      const main = await stream()
+      const own = await stream(id)
+      app.toWindow(id, { type: 'close' })
+      expect(await own.next()).toEqual({ type: 'close' })
+      await call(`windows/${id}/close`, {})
+      expect(await main.next()).toEqual({ type: 'drafts' })
+      expect(desktop.windows.main).not.toHaveBeenCalled()
+      main.close()
+      own.close()
     })
 
     it('prints a page, and makes a PDF of one, loading only what is allowed', async () => {

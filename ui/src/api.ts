@@ -151,6 +151,12 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
 export type Snippet = { name: string; text: string }
+/**
+ * A message saved to start others from, typed as `;` and its name, as a snippet is: its recipients, subject, text and
+ * files, and the account and address it was from. Listed without what its files hold, which /api/templates/:id has.
+ */
+export type Template = Pick<Draft, 'from' | 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'attachments'> & { id: string; name: string; accountId?: string }
+export type TemplateInfo = Omit<Template, 'attachments'> & { attachments: Omit<Attachment, 'content'>[] }
 export type Settings = {
   imagesFrom?: string[]
   /** By account ID, or by account ID and an identity's address, as `${accountId} ${email}`, for one that differs. */
@@ -259,7 +265,9 @@ export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email
 // The window that opens the UI passes the server's token once in the URL; it is kept for the session and dropped from the address.
 const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''
 sessionStorage.setItem('token', token)
-history.replaceState(null, '', location.pathname)
+/** In a draft's window of its own, the ID the server knows the window by; it stays in the address. See ComposeWindow. */
+export const draftWindow = new URLSearchParams(location.search).get('window')
+history.replaceState(null, '', draftWindow ? `${location.pathname}?window=${encodeURIComponent(draftWindow)}` : location.pathname)
 
 export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
@@ -349,7 +357,7 @@ export const feedIconUrl = (id: string, version: string) => `/api/feeds/${encode
 export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
-export const events = () => new EventSource(`/api/events?${query({ token })}`)
+export const events = (window?: string) => new EventSource(`/api/events?${query({ token, ...(window && { window }) })}`)
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 

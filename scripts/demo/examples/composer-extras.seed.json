@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause\nFieldwork",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Sponsoring for the Spring Cohort?",
+      "text": "Hi Mila,\n\nwe'd like to sponsor the Spring Cohort. Could you send us your packages?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Partner packages",
+      "text": "Hi Mila,\n\nwhat does a partnership with you cost? A one-pager would be great.\n\nJonas",
+      "minutesAgo": 60
+    }
+  ]
+}

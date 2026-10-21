@@ -1,4 +1,4 @@
-// Settings is one window of sections: General and Appearance, then Accounts, Signatures and snippets, Send-as and Feeds.
+// Settings is one window of sections: General and Appearance, then Accounts, Signatures, snippets and templates, Send-as and Feeds.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, click }) => {

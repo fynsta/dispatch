@@ -1,5 +1,5 @@
 import express from 'express'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, removeSmime, saveAccount, saveAnswer, saveSmime, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
@@ -30,6 +30,7 @@ import * as smtp from './send.js'
 import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
+import * as templates from './templates.js'
 import { unsubscribe } from './unsubscribe.js'
 import { keyOf, summarizing, textOf } from './summary.js'
 import { writing } from './write.js'
@@ -46,7 +47,8 @@ import { writing } from './write.js'
  * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
  * bar the keys Settings → Shortcuts gave its commands. `print(html, allowed, title)` shows
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
- * the addresses in `allowed`.
+ * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
+ * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
  */
 export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
@@ -60,8 +62,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change, and
-  // { type: 'notice', text } to show.
+  // { type: 'notice', text } to show. A draft's own window listens apart, for { type: 'close' } when it is asked to close.
   const listeners = new Set()
+  const windowListeners = new Map()
+  const toWindow = (id, event) => windowListeners.get(id)?.write(`data: ${JSON.stringify(event)}\n\n`)
   const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
   // What the caller tells the UI, such as a mail link to write to, waits for a window that is still loading, or about to open.
   const held = []
@@ -180,6 +184,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
+    if (req.query.window) {
+      const id = String(req.query.window)
+      windowListeners.set(id, res)
+      return req.on('close', () => windowListeners.get(id) === res && windowListeners.delete(id))
+    }
     listeners.add(res)
     held.splice(0).forEach((event) => res.write(`data: ${JSON.stringify(event)}\n\n`))
     req.on('close', () => listeners.delete(res))
@@ -435,6 +444,44 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.post('/api/drafts/discard', async (req, res) => {
     await outbox.discard(getAccount(req.body.accountId), req.body)
+    res.json({})
+  })
+
+  // Messages to start from, with their files; see templates.js. The list leaves out what the files hold.
+  app.get('/api/templates', (req, res) => res.json(templates.list()))
+  app.get('/api/templates/:id', (req, res) => {
+    const template = templates.get(req.params.id)
+    if (!template) return res.status(404).json({ error: 'That template no longer exists.' })
+    res.json(template)
+  })
+  app.post('/api/templates', (req, res) => res.json(templates.save(req.body.name, req.body.draft ?? {})))
+  app.patch('/api/templates/:id', (req, res) => (templates.rename(req.params.id, req.body.name), res.json(templates.list())))
+  app.delete('/api/templates/:id', (req, res) => (templates.remove(req.params.id), res.json(templates.list())))
+
+  // Drafts in windows of their own, by the ID each window has, while it is open: the window reads its draft here, and
+  // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
+  const windows = new Map()
+  app.post('/api/windows', (req, res) => {
+    if (!desktop?.windows) return res.status(404).json({ error: 'Drafts open in windows of their own only in the Mac app.' })
+    const id = randomUUID()
+    windows.set(id, { draft: req.body.draft, error: req.body.error })
+    desktop.windows.open(id)
+    res.json({ id })
+  })
+  app.get('/api/windows/:id', (req, res) => {
+    const opened = windows.get(req.params.id)
+    if (!opened) return res.status(404).json({ error: 'This draft is no longer open here.' })
+    res.json(opened)
+  })
+  // Closed, with the draft kept in Drafts, sent, or to be sent at `at`.
+  app.post('/api/windows/:id/close', (req, res) => {
+    windows.delete(req.params.id)
+    desktop?.windows?.close(req.params.id)
+    const { draft, at } = req.body
+    if (draft) {
+      desktop?.windows?.main?.()
+      tell({ type: 'send', draft, ...(at && { at }) })
+    } else broadcast({ type: 'drafts' })
     res.json({})
   })
 
@@ -742,10 +789,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
-  // cannot (null), printing and PDFs.
+  // cannot (null), printing, PDFs and drafts in windows of their own.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
-    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf) }),
+    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf), windows: Boolean(desktop?.windows) }),
   )
 
   app.post('/api/desktop/mail-app', (req, res) => {
@@ -924,7 +971,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const listener = app.listen(port, '127.0.0.1')
   await once(listener, 'listening')
   listeningPort = listener.address().port
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, move }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move }
 }
 
 let written = { at: 0, addresses: new Set() }

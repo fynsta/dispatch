@@ -24,6 +24,7 @@ import {
   type Scheduled,
   type Settings,
   type Summary,
+  type Template,
 } from '../ui/src/api'
 
 /** A request the UI made, and what it was answered. */
@@ -114,7 +115,12 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean } = { quickLook: false, mailApp: null }
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean; windows?: boolean } = { quickLook: false, mailApp: null }
+  /** Templates, with what their files hold; GET templates lists them without it. */
+  templates: Template[] = []
+  /** Drafts opened in windows of their own, by the window's ID, and what each was closed with. */
+  windows = new Map<string, { draft: Draft; error?: string }>()
+  closed = new Map<string, { draft?: Draft; at?: string }>()
   /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
   sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
@@ -151,6 +157,10 @@ export class FakeServer {
   /** The requests made to `route`, as "POST move". */
   requests(route: string) {
     return this.calls.filter((c) => `${c.method} ${c.path}` === route)
+  }
+
+  private templateList() {
+    return this.templates.map(({ attachments, ...t }) => ({ ...t, attachments: attachments.map(({ content, ...file }) => file) }))
   }
 
   private filtersOf(accountId: string) {
@@ -197,7 +207,8 @@ export class FakeServer {
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
     // A route may end in :id, for any ID.
-    const handler = this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')]
+    const handler =
+      this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')] ?? this.routes[route.replace(/\/[^/]+(\/[^/]+)$/, '/:id$1')]
     if (!handler) return answer(404, { error: `No route for ${route}` })
     try {
       call.result = (await handler(call)) ?? {}
@@ -352,6 +363,43 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
     },
     'POST feeds/refresh': () => ({ new: 0 }),
+    'GET templates': () => this.templateList(),
+    'GET templates/:id': ({ path }) => {
+      const template = this.templates.find((t) => t.id === path.split('/')[1])
+      if (!template) throw new Refusal('That template no longer exists.', 404)
+      return template
+    },
+    'POST templates': ({ body }) => {
+      const name = body.name.trim().replace(/^;+/, '').replace(/\s+/g, '-')
+      const before = this.templates.find((t) => t.name.toLowerCase() === name.toLowerCase())
+      const { quote, inReplyTo, references, saved, remind, ...draft } = body.draft
+      const template = { ...draft, id: before?.id ?? `t${this.nextUid++}`, name }
+      this.templates = before ? this.templates.map((t) => (t === before ? template : t)) : [...this.templates, template]
+      return this.templateList().find((t) => t.id === template.id)
+    },
+    'PATCH templates/:id': ({ path, body }) => {
+      this.templates = this.templates.map((t) => (t.id === path.split('/')[1] ? { ...t, name: body.name.trim().replace(/\s+/g, '-') } : t))
+      return this.templateList()
+    },
+    'DELETE templates/:id': ({ path }) => {
+      this.templates = this.templates.filter((t) => t.id !== path.split('/')[1])
+      return this.templateList()
+    },
+    'POST windows': ({ body }) => {
+      const id = `w${this.windows.size + this.closed.size + 1}`
+      this.windows.set(id, body)
+      return { id }
+    },
+    'GET windows/:id': ({ path }) => {
+      const opened = this.windows.get(path.split('/')[1])
+      if (!opened) throw new Refusal('This draft is no longer open here.', 404)
+      return opened
+    },
+    'POST windows/:id/close': ({ path, body }) => {
+      const id = path.split('/')[1]
+      this.windows.delete(id)
+      this.closed.set(id, body)
+    },
     'GET calendars': () => this.calendars,
     'PATCH calendars/:id': ({ path, body }) => {
       const id = path.split('/')[1]

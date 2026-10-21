@@ -44,11 +44,13 @@ const GROUPS: [string, Line[]][] = [
       [['undo'], 'Undo'],
       [['print'], 'Print, reading'],
       [['compose'], 'Compose'],
+      [['compose-window'], 'Compose in its own window, in the Mac app'],
       [['reply', 'reply-all', 'forward'], 'Reply / reply all / forward'],
       ['⌘↵', 'Send'],
       ['⌘⇧↵', 'Send later'],
       ['⌘⇧H', 'Remind me if nobody answers'],
       ['⌘⇧S', 'Send signed / unsigned'],
+      ['⌘⇧O', 'Open the draft in its own window, in the Mac app'],
     ],
   ],
   [
@@ -59,7 +61,7 @@ const GROUPS: [string, Line[]][] = [
       ['⌘⇧8 / ⌘⇧7', 'Bullets / numbers'],
       ['⌘⇧9', 'Quote'],
       ['Paste an image', 'In the text'],
-      [';', 'Snippet'],
+      [';', 'Snippet or template'],
     ],
   ],
   [

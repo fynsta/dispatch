@@ -10,7 +10,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
   { id: 'accounts', label: 'Accounts', icon: AtSign },
-  { id: 'writing', label: 'Signatures and snippets', icon: PenLine },
+  { id: 'writing', label: 'Signatures, snippets and templates', icon: PenLine },
   { id: 'identities', label: 'Send-as addresses', icon: Send },
   { id: 'views', label: 'Calendar and People', icon: LayoutGrid },
   { id: 'feeds', label: 'Feeds', icon: Rss },

@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import { api, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from './api'
+import { applyAppearance } from './appearance'
+import { Composer } from './Composer'
+
+/**
+ * A draft in a window of its own, from the Mac app: only the composer, beside the main window and other drafts. What it
+ * sends, now or later, it hands to the main window, which sends it as its own composer does, with the time to undo it;
+ * closed, the draft stays in Drafts. The Mac app asks it to close, when its window is, through the server's events.
+ */
+export function ComposeWindow({ id }: { id: string }) {
+  const [opened, setOpened] = useState<{ draft: Draft; error?: string } | null>(null)
+  const [failed, setFailed] = useState('')
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
+  const [settings, setSettings] = useState<Settings>({})
+  const [templates, setTemplates] = useState<TemplateInfo[]>([])
+  const [closeRequest, setCloseRequest] = useState(0)
+
+  useEffect(() => {
+    Promise.all([api<{ draft: Draft; error?: string }>(`windows/${encodeURIComponent(id)}`), api<Account[]>('accounts'), api<Settings>('settings')])
+      .then(([opened, accounts, settings]) => {
+        setAccounts(accounts)
+        setSettings(settings)
+        setOpened(opened)
+      })
+      .catch((e) => setFailed((e as Error).message))
+    api<Record<string, Identity[]>>('identities')
+      .then(setIdentities)
+      .catch(() => {})
+    api<TemplateInfo[]>('templates')
+      .then(setTemplates)
+      .catch(() => {})
+    const source = events(id)
+    source.onmessage = (e) => JSON.parse(e.data).type === 'close' && setCloseRequest((n) => n + 1)
+    return () => source.close()
+  }, [id])
+
+  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
+
+  const done = (body: { draft?: Draft; at?: string }) => api(`windows/${encodeURIComponent(id)}/close`, body).catch((e) => setFailed((e as Error).message))
+
+  async function saveTemplate(name: string, draft: Draft) {
+    const saved = await api<TemplateInfo>('templates', { name, draft })
+    setTemplates((list) => [...list.filter((t) => t.id !== saved.id), saved])
+  }
+
+  if (failed || !opened)
+    return (
+      <div className="window-scrim">
+        <p className="muted window-note">{failed || 'Opening the draft…'}</p>
+      </div>
+    )
+  return (
+    <Composer
+      windowed
+      closeRequest={closeRequest}
+      draft={opened.draft}
+      error={opened.error}
+      accounts={accounts}
+      identities={identities}
+      signatures={settings.signatures ?? {}}
+      snippets={settings.snippets ?? []}
+      ai={settings.ai?.ready === true}
+      templates={templates}
+      onSaveTemplate={saveTemplate}
+      onSend={(draft) => done({ draft })}
+      onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
+      onClose={() => done({})}
+    />
+  )
+}

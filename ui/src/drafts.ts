@@ -26,6 +26,14 @@ export function identityFor(message: Message, account: Account, identities: Iden
   return found && found.email !== account.email.toLowerCase() ? found.email : undefined
 }
 
+/** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
+export function firstName(to: string) {
+  const first = to.split(',')[0].trim()
+  const name = first.match(/^"?([^"<]+?)"?\s*</)?.[1] ?? first.split('@')[0].split(/[._-]/)[0]
+  const word = name.trim().split(/\s+/)[0] ?? ''
+  return word && word[0].toUpperCase() + word.slice(1)
+}
+
 export const blankDraft = (accountId: string, signature?: string): Draft => ({
   accountId,
   to: '',

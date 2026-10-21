@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -31,12 +31,12 @@ const fake = vi.hoisted(() => {
     Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null })
     fake.newPrinting()
     fake.app.isPackaged = true
-    const { broadcast, tell, move, shell, app, Menu } = fake
-    for (const fn of [broadcast, tell, move, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
+    const { broadcast, tell, toWindow, move, shell, app, Menu } = fake
+    for (const fn of [broadcast, tell, toWindow, move, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, move: fake.move }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, toWindow: fake.toWindow, move: fake.move }
   })
   return fake
 })
@@ -56,8 +56,19 @@ vi.mock('electron', () => {
         printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
         print: vi.fn((options, done) => (this.printed = done)),
       }
+      // Its own events, such as close, with a way to stop them as Electron's do.
+      this.events = {}
+      this.on = (event, handler) => (this.events[event] = handler)
+      this.emit = (event) => {
+        const e = { prevented: false, preventDefault: () => (e.prevented = true) }
+        this.events[event]?.(e)
+        return e
+      }
+      this.getPosition = () => [options?.x ?? 100, options?.y ?? 80]
       this.loadURL = vi.fn(async () => {})
-      this.destroy = vi.fn()
+      this.destroyed = false
+      this.isDestroyed = () => this.destroyed
+      this.destroy = vi.fn(() => ((this.destroyed = true), this.events.closed?.()))
       this.show = vi.fn()
       this.focus = vi.fn()
       this.previewFile = vi.fn()
@@ -385,7 +396,7 @@ describe('mail links', () => {
 
   it('offers only PDFs headless, and printing to a folder where a demo says so', async () => {
     await launch({ headless: true })
-    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined })
+    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined, windows: undefined })
     expect(fake.menu).toBeNull()
   })
 })
@@ -452,12 +463,12 @@ describe('the menu bar', () => {
     await launch()
     expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
-      ['about', 'separator', 'Settings…', 'Appearance…', 'Signatures and Snippets…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
+      ['about', 'separator', 'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'services', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit'],
     )
     expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
       'Settings…': 'CmdOrCtrl+,',
       'Appearance…': undefined,
-      'Signatures and Snippets…': undefined,
+      'Signatures, Snippets and Templates…': undefined,
       'Send-as Addresses…': undefined,
       Compose: 'C',
       Search: '/',
@@ -545,6 +556,84 @@ describe('Quick Look', () => {
     const [path] = fake.windows[0].previewFile.mock.calls[0]
     fake.appHandlers['will-quit']()
     expect(existsSync(path)).toBe(false)
+  })
+})
+
+describe('drafts in windows of their own', () => {
+  it('opens one beside the main window, the next a little lower, each with the draft the server keeps', async () => {
+    await launch()
+    const [main] = fake.windows
+    fake.focused = main
+    fake.options.desktop.windows.open('d1')
+    fake.options.desktop.windows.open('d2')
+    const [, one, two] = fake.windows
+    expect(one.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&window=d1')
+    expect(one.options).toMatchObject({ x: 128, y: 108, title: 'New message' })
+    expect(two.options).toMatchObject({ x: 156, y: 136 })
+    expect(two.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&window=d2')
+  })
+
+  it('asks the draft to close, which saves it, and closes the window once it has', async () => {
+    await launch()
+    vi.useFakeTimers()
+    try {
+      fake.options.desktop.windows.open('d1')
+      const draft = fake.windows[1]
+      expect(draft.emit('close').prevented).toBe(true)
+      expect(fake.toWindow).toHaveBeenCalledWith('d1', { type: 'close' })
+      fake.options.desktop.windows.close('d1')
+      expect(draft.destroy).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(3000)
+      expect(draft.destroy).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('closes a window whose draft does not answer, and every one when Dispatch quits', async () => {
+    await launch()
+    vi.useFakeTimers()
+    try {
+      fake.options.desktop.windows.open('d1')
+      fake.options.desktop.windows.open('d2')
+      const [, one, two] = fake.windows
+      one.emit('close')
+      vi.advanceTimersByTime(3000)
+      expect(one.destroy).toHaveBeenCalled()
+      fake.appHandlers['before-quit']()
+      expect(two.emit('close').prevented).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('brings links, the Dock icon and the menu to the main window, opening one for what a draft sends', async () => {
+    await launch()
+    fake.options.desktop.windows.open('d1')
+    const [main, draft] = fake.windows
+    draft.openHandler({ url: 'https://example.com/' })
+    expect(fake.shell.openExternal).toHaveBeenCalledWith('https://example.com/')
+    fake.windows.splice(0, 1)
+    fake.appHandlers.activate()
+    expect(fake.windows).toHaveLength(2)
+    expect(fake.windows[1]).not.toBe(main)
+    fake.windows.splice(1, 1)
+    fake.options.desktop.windows.main()
+    expect(fake.windows).toHaveLength(2)
+    expect(fake.windows[0]).toBe(draft)
+  })
+
+  it('opens them in the page filmed, for demos', async () => {
+    process.env.DISPATCH_WINDOWS = 'page'
+    try {
+      await launch({ headless: true })
+      fake.options.desktop.windows.open('d1')
+      fake.options.desktop.windows.close('d1')
+      expect(fake.broadcast.mock.calls).toEqual([[{ type: 'demo-window', id: 'd1', open: true }], [{ type: 'demo-window', id: 'd1', open: false }]])
+      expect(fake.windows).toEqual([])
+    } finally {
+      delete process.env.DISPATCH_WINDOWS
+    }
   })
 })
 
