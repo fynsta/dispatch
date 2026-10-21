@@ -136,7 +136,8 @@ describe('sidebar', () => {
     const all = within(sidebar()!).getByRole('button', { name: /^All inboxes/ })
     expect(all).toHaveAttribute('aria-current')
     await waitFor(() => expect(all).toHaveTextContent('All inboxes3'))
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
+    // The feeds come last, to subscribe to one from.
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org', 'Feeds'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
     expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
@@ -240,7 +241,7 @@ describe('sidebar', () => {
     dragTo('dragover', home, 0)
     expect(home).toHaveClass('drop-before')
     dragTo('drop', home, 0)
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com', 'Feeds'])
     expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
     press('Tab')
@@ -267,7 +268,7 @@ describe('sidebar', () => {
     const server = twoAccounts()
     server.settings = { sidebar: { accounts: ['a2'], folders: { a1: ['Trash', 'INBOX'] } } }
     await start(server)
-    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
+    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com', 'Feeds']))
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
@@ -1369,6 +1370,165 @@ describe('unsubscribing', () => {
     // The conversation's newest message from someone else stands for it.
     expect(server.requests('POST unsubscribe').map((c) => c.body.messageId)).toEqual(['<numbers@test>', '<lunch-3@test>', '<sale@test>'])
     expect(subjects()).toEqual(['Quarterly numbers'])
+  })
+})
+
+describe('feeds', () => {
+  const blog = { name: 'A Blog', address: 'https://blog.example/feed.xml' }
+
+  /** The inbox, and a feed with two posts, one read. */
+  function withFeed() {
+    const server = inbox()
+    server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
+    server.mail.push(
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', date: day(15) }),
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'Old post', from: blog, to: [], feed: 'f1', seen: true, date: day(9) }),
+    )
+    server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The post</p>', link: 'https://blog.example/new' })
+    return server
+  }
+  const feedItems = () => folderItems('Feeds').map((item) => item.textContent)
+
+  it('lists the feeds below the accounts, each with its unread items, apart from all inboxes', async () => {
+    await start(withFeed())
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'Feeds'])
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Done']))
+    expect(subjects()).not.toContain('New post')
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    expect(subjects()).toEqual(['New post', 'Old post'])
+    openFolder('Feeds', 'All feeds')
+    await waitFor(() => expect(title()).toBe('All feeds'))
+    openFolder('Feeds', 'Unread')
+    await waitFor(() => expect(title()).toBe('Unread'))
+    expect(subjects()).toEqual(['New post'])
+  })
+
+  it('subscribes to a feed from the sidebar, and shows it', async () => {
+    const server = await start()
+    expect(feedItems()).toEqual([])
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Subscribe to a feed' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Feed or site address' }), 'https://news.example/{Enter}')
+    await toasted('Subscribed to news.example')
+    expect(server.requests('POST feeds')[0].body).toEqual({ url: 'https://news.example/' })
+    await waitFor(() => expect(title()).toBe('news.example'))
+    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'news.example', 'Done'])
+  })
+
+  it('says why a feed could not be subscribed to, and lets the address be changed', async () => {
+    await start()
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'subscribe to a feed{Enter}')
+    const field = screen.getByRole('textbox', { name: 'Feed or site address' })
+    await userEvent.type(field, 'nothing.example{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no feed at nothing.example.')
+    expect(field).toHaveValue('nothing.example')
+  })
+
+  it('reads an item with a link to its page, and offers only what feeds can do', async () => {
+    await start(withFeed())
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    expect(header().queryByRole('button', { name: 'Snooze' })).toBeNull()
+    expect(header().queryByRole('button', { name: 'Move to folder' })).toBeNull()
+    press('Enter')
+    const link = await screen.findByRole('link', { name: /Read on blog\.example/ })
+    expect(link).toHaveAttribute('href', 'https://blog.example/new')
+    for (const name of ['Snooze', 'Move to folder', 'Mute', 'Spam', 'Reply']) expect(header().queryByRole('button', { name })).toBeNull()
+    expect(header().getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Reply to/)).toBeNull()
+    expect(screen.queryByText(/undisclosed recipients/)).toBeNull()
+    // A feed is nobody to show beside it.
+    expect(document.querySelector('aside.person')).toBeNull()
+    press('r')
+    await toasted('Feed items can’t be answered.')
+    press('h')
+    await toasted('Feed items can’t be snoozed.')
+  })
+
+  it('marks an item done, and Z brings it back to its feed', async () => {
+    const server = await start(withFeed())
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('e')
+    await toasted('Marked done')
+    expect(server.requests('POST move')[0].body).toMatchObject({ items: [{ accountId: 'feeds', folder: 'f1' }], to: 'archive' })
+    expect(subjects()).toEqual(['Old post'])
+    press('z')
+    await toasted('Moved back')
+    expect(subjects()).toEqual(['New post', 'Old post'])
+  })
+
+  it('unsubscribes from the feed shown, from the palette', async () => {
+    const server = await start(withFeed())
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'unsubscribe from a blog{Enter}')
+    await toasted('Unsubscribed from A Blog')
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(feedItems()).toEqual([])
+  })
+
+  it('shows a feed’s site’s icon, and the feeds’ own where it has none', async () => {
+    const server = withFeed()
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
+    server.feeds[0].icon = '2026-10-21T10:00:00.000Z'
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Plain', 'Done']))
+    const [, , , blogRow, plainRow] = folderItems('Feeds')
+    expect(blogRow.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
+    expect(plainRow.querySelector('img')).toBeNull()
+  })
+
+  it('manages the feeds: renames one, and unsubscribes after asking again', async () => {
+    const server = withFeed()
+    server.feeds[0] = { ...server.feeds[0], checked: day(21), error: null }
+    server.feeds.push({ id: 'f2', url: 'https://down.example/rss', title: 'Down', error: 'down.example answered 503.' })
+    await start(server)
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
+    const name = await sheet().findByRole('textbox', { name: 'Name of A Blog' })
+    expect(sheet().getByText('down.example answered 503.')).toBeInTheDocument()
+    expect(sheet().getByText(/^Fetched (?!every)/)).toBeInTheDocument()
+
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Blog{Enter}')
+    await waitFor(() => expect(server.requests('PATCH feeds/f1')[0]?.body).toEqual({ title: 'Blog' }))
+    await waitFor(() => expect(feedItems()).toContain('Blog1'))
+
+    fireEvent.click(sheet().getByRole('button', { name: 'Unsubscribe from Blog' }))
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
+    fireEvent.click(sheet().getByRole('button', { name: 'Unsubscribe and forget its items' }))
+    await waitFor(() => expect(server.requests('DELETE feeds/f1')).toHaveLength(1))
+    // The feed shown has gone; all feeds show in its place.
+    await waitFor(() => expect(title()).toBe('All feeds'))
+    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Down', 'Done'])
+  })
+
+  it('follows the feeds of an OPML file, and says what it could not', async () => {
+    const server = await start()
+    server.imported = { added: 2, known: 1, failed: [{ url: 'https://gone.example/rss', title: 'Gone', error: 'gone.example answered 404 Not Found.' }] }
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'manage feeds{Enter}')
+    expect(await sheet().findByText('You follow no feeds yet.')).toBeInTheDocument()
+    const opml = new File(['Reader'], 'subscriptions.opml', { type: 'text/x-opml' })
+    await userEvent.upload(sheet().getByLabelText('OPML file'), opml)
+    expect(await sheet().findByRole('status')).toHaveTextContent('Subscribed to 2 feeds. 1 you follow already. 1 could not be fetched:Gone (gone.example answered 404 Not Found.)')
+    expect(server.requests('POST feeds/opml')[0].body).toEqual({ text: 'Reader' })
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Reader 1', 'Reader 2', 'Done']))
+    expect(sheet().getByRole('link', { name: 'Export OPML' })).toHaveAttribute('href', expect.stringMatching(/^\/api\/feeds\/opml\?/))
+  })
+
+  it('fetches the feeds again on Refresh', async () => {
+    const server = await start(withFeed())
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'refresh{Enter}')
+    await waitFor(() => expect(server.requests('POST feeds/refresh')[0]?.body).toEqual({ id: 'f1' }))
   })
 })
 

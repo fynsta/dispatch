@@ -3,8 +3,16 @@ export type Person = { name?: string; address?: string }
 export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
 /** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
 export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
-/** `parent` is the path of the folder it is in, which need not be listed. */
-export type Folder = { path: string; name: string; role: string | null; parent?: string | null }
+/**
+ * `parent` is the path of the folder it is in, which need not be listed. A feed, as a folder of the feeds, has its `url`,
+ * the `error` its last fetch ended in, and `icon`, the version of its site's icon, when it has one.
+ */
+export type Folder = { path: string; name: string; role: string | null; parent?: string | null; url?: string; error?: string | null; icon?: string | null }
+/** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
+export const FEEDS = 'feeds'
+export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null }
+/** What following the feeds of an OPML file did. */
+export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
 export type Summary = {
   id: string
   accountId: string
@@ -25,6 +33,8 @@ export type Summary = {
   /** Whether it came through a list or a machine sent it, which puts it under Other in the split inbox. */
   bulk?: boolean
   snippet: string
+  /** For a feed's item, the ID of its feed. */
+  feed?: string
 }
 export type Message = {
   subject: string
@@ -44,6 +54,8 @@ export type Message = {
   invite?: Invite | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
+  /** For a feed's item, the page it is about. */
+  link?: string | null
 }
 export type Invite = {
   /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */
@@ -171,6 +183,10 @@ export const attachmentUrl = (m: Summary, index: number) =>
 
 /** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
 export const pictureUrl = (address: string) => `/api/picture?${query({ address, token })}`
+/** A feed's site's icon, by the version `list` gives, so that a new one is fetched anew. */
+export const feedIconUrl = (id: string, version: string) => `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version, token })}`
+/** The feeds as an OPML file to save. */
+export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
 export const events = () => new EventSource(`/api/events?${query({ token })}`)

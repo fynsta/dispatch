@@ -1,0 +1,589 @@
+import { app } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { chmodSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import * as log from './log.js'
+import { ago, day, tokens } from './query.js'
+import { feedLinks, iconLinks, readFeed, readOpml, toOpml } from './rss.js'
+
+/*
+ * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
+ * the only copy there is: an item a feed has dropped cannot be fetched again, nor can what the user did with it. So the
+ * database is kept in backups, and a new version of it changes the tables it has rather than starting again.
+ *
+ * To the rest of Dispatch the feeds are one more source of messages (see sources.js), with folders of their own:
+ * all feeds (INBOX), Unread, Starred, each feed (by its ID), and Done. An item is in one feed and, until it is done, in INBOX.
+ */
+
+export const ID = 'feeds'
+const VERSION = 2
+const SCHEMA = `
+  CREATE TABLE feeds (
+    id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
+    etag TEXT, last_modified TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT, added TEXT NOT NULL,
+    -- The site's icon, as an image of a type that only shows (never SVG), and when it was last looked for.
+    icon BLOB, icon_type TEXT, icon_checked TEXT
+  );
+  CREATE TABLE items (
+    -- Unique across the feeds, so that every view finds an item by it.
+    uid INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed TEXT NOT NULL,
+    -- The item's ID in its feed, by which it is known when the feed lists it again.
+    key TEXT NOT NULL,
+    title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0,
+    -- Deleted, or never shown: kept only so that the feed does not bring it again.
+    gone INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (feed, key)
+  );
+  CREATE INDEX items_by_date ON items (gone, done, date DESC, uid DESC);
+  CREATE INDEX items_by_feed ON items (feed, gone, done, date DESC, uid DESC);
+  CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
+  CREATE TRIGGER items_added AFTER INSERT ON items BEGIN
+    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
+  END;
+  CREATE TRIGGER items_removed AFTER DELETE ON items BEGIN
+    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, old.title, old.author, old.text);
+  END;
+  CREATE TRIGGER items_changed AFTER UPDATE OF title, author, text ON items BEGIN
+    INSERT INTO item_text (item_text, rowid, title, author, text) VALUES ('delete', old.uid, old.title, old.author, old.text);
+    INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
+  END;
+`
+// The changes from each version to the next, run in order on a database of an older one: [`SQL that makes version 2`, …].
+const MIGRATIONS = [
+  // 2: the sites' icons.
+  'ALTER TABLE feeds ADD COLUMN icon BLOB; ALTER TABLE feeds ADD COLUMN icon_type TEXT; ALTER TABLE feeds ADD COLUMN icon_checked TEXT;',
+]
+
+// A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
+const EVERY = 30 * 60_000
+const LONGEST = 24 * 3600_000
+// A new feed shows this many of its newest items; the older ones it lists are only remembered, so they never come.
+const FIRST = 10
+// Feeds brought in from another reader's OPML show fewer, so that a hundred of them do not bury the rest.
+const FIRST_IMPORTED = 3
+// An icon is looked for again after a week, and may be this large.
+const ICON_AGAIN = 7 * 24 * 3600_000
+const ICON_LARGEST = 256 * 1024// Done and read items go after this long, unless they are starred.
+const KEEP = 30 * 24 * 3600_000
+const PAGE = 50
+const FOUND = 200
+const TIMEOUT = 20_000
+const LARGEST = 5 * 1024 * 1024
+const AGENT = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
+const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
+
+let db = null
+
+/** Opens feeds.db, in `dir` or the app data folder, making it the first time and bringing an older one up to date. */
+export function open(dir = app.getPath('userData')) {
+  if (db) return db
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'feeds.db')
+  db = new DatabaseSync(file)
+  chmodSync(file, 0o600)
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
+  const version = db.prepare('PRAGMA user_version').get().user_version
+  if (version > VERSION) {
+    close()
+    throw new Error('The feeds were saved by a newer Dispatch.')
+  }
+  if (version < VERSION) {
+    inTransaction(() => {
+      if (version === 0) db.exec(SCHEMA)
+      else MIGRATIONS.slice(version - 1, VERSION - 1).forEach((sql) => db.exec(sql))
+      db.exec(`PRAGMA user_version = ${VERSION}`)
+    })
+  }
+  return db
+}
+
+export function close() {
+  db?.close()
+  db = null
+}
+
+const data = () => db ?? open()
+
+function inTransaction(work) {
+  db.exec('BEGIN')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}
+
+// --- The feeds followed
+
+/**
+ * The feeds followed, by title: { id, url, title, siteUrl, checked, error, icon }; `icon` is when the site's icon was saved,
+ * which names that version of it, or null without one.
+ */
+export const list = () =>
+  data()
+    .prepare('SELECT id, url, title, site_url AS siteUrl, checked, error, CASE WHEN icon IS NULL THEN NULL ELSE icon_checked END AS icon FROM feeds ORDER BY title COLLATE NOCASE, added')
+    .all()
+    .map((f) => ({ ...f }))
+
+const feedOf = (id) => data().prepare('SELECT * FROM feeds WHERE id = ?').get(id)
+
+/**
+ * Follows the feed at `address`: a feed's own address, or a web page that names its feed, or a site with one at a usual place.
+ * Its newest items show at once, `first` of them; the ones before are remembered, so they never come. `title` names it in
+ * place of the name it gives itself. Returns the feed as `list` shows it.
+ */
+export async function subscribe(address, { title, first = FIRST } = {}) {
+  const urls = addressesOf(address)
+  // Of the addresses tried, the first one's failure says what went wrong.
+  let found
+  let failure
+  for (const url of urls) {
+    found = await findFeed(url).catch((error) => ((failure ??= error), null))
+    if (found) break
+  }
+  if (!found) throw failure
+  const { feed, fetched } = found
+  const known = data().prepare('SELECT title FROM feeds WHERE url = ?').get(fetched.url)
+  if (known) throw new Error(`You already follow ${known.title}.`)
+  const id = randomUUID()
+  inTransaction(() => {
+    db.prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+      id,
+      fetched.url,
+      title || feed.title,
+      feed.siteUrl,
+      fetched.etag,
+      fetched.lastModified,
+      new Date().toISOString(),
+      new Date().toISOString(),
+    )
+    const newest = new Set(byDate(feed.items).slice(0, first))
+    save(id, feed.items, (item) => !newest.has(item))
+  })
+  log.info('feeds: followed', { feed: id, items: feed.items.length })
+  await findIcon(id, feed.icon)
+  return list().find((f) => f.id === id)
+}
+
+/** The feeds followed, as OPML, which other feed readers import. */
+export const exportOpml = () => toOpml(list())
+
+/**
+ * Follows the feeds an OPML file lists, a few at a time, by the names it gives them; those followed already stay as they are.
+ * Returns { added, known, failed: [{ url, title, error }] }.
+ */
+export async function importOpml(text) {
+  const listed = readOpml(text)
+  const followed = new Set(list().map((f) => f.url))
+  const waiting = listed.filter((f) => !followed.has(f.url))
+  const result = { added: 0, known: listed.length - waiting.length, failed: [] }
+  const work = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      try {
+        await subscribe(next.url, { title: next.title, first: FIRST_IMPORTED })
+        result.added++
+      } catch (error) {
+        // A feed that moved may turn out to be one followed under its new address.
+        if (/^You already follow/.test(error.message)) result.known++
+        else result.failed.push({ url: next.url, title: next.title, error: error.message })
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, work))
+  log.info('feeds: imported', { added: result.added, known: result.known, failed: result.failed.length })
+  return result
+}
+
+/** A feed's site's icon, as { type, data }, or null. */
+export function icon(id) {
+  const row = data().prepare('SELECT icon, icon_type FROM feeds WHERE id = ?').get(id)
+  return row?.icon ? { type: row.icon_type, data: Buffer.from(row.icon) } : null
+}
+
+/**
+ * Looks for a feed's icon: the one the feed names, else the ones its site's page names, else /favicon.ico; and keeps the
+ * first that is an image. Not finding one is no failure: the feed shows the feeds' own icon.
+ */
+async function findIcon(id, named) {
+  const feed = feedOf(id)
+  if (!feed) return
+  try {
+    const site = feed.site_url ?? feed.url
+    const page = feed.site_url ? await get(feed.site_url).catch(() => null) : null
+    const candidates = [...(named ? [named] : []), ...iconLinks(page?.body ?? '', page?.url ?? site)]
+    for (const url of new Set(candidates)) {
+      const image = await getImage(url).catch(() => null)
+      if (!image) continue
+      data().prepare('UPDATE feeds SET icon = ?, icon_type = ?, icon_checked = ? WHERE id = ?').run(image.data, image.type, new Date().toISOString(), id)
+      return
+    }
+  } catch (error) {
+    log.warn('feeds: could not look for an icon', { feed: id, error })
+  }
+  data().prepare('UPDATE feeds SET icon_checked = ? WHERE id = ?').run(new Date().toISOString(), id)
+}
+
+/** Stops following a feed, and forgets what it brought, starred or not. */
+export function unsubscribe(id) {
+  inTransaction(() => {
+    db.prepare('DELETE FROM items WHERE feed = ?').run(id)
+    db.prepare('DELETE FROM feeds WHERE id = ?').run(id)
+  })
+  log.info('feeds: no longer followed', { feed: id })
+}
+
+export function rename(id, title) {
+  const name = String(title ?? '').trim()
+  if (!name) throw new Error('A feed needs a name.')
+  data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
+}
+
+/** A web page, or a feed: what was typed; where it says no scheme, with https:// and then http://, which some sites still are. */
+function addressesOf(address) {
+  const text = String(address ?? '').trim().replace(/^feed:(\/\/)?/i, 'https://')
+  const bare = !/^[a-z][a-z\d+.-]*:\/\//i.test(text)
+  let urls
+  try {
+    urls = bare ? [new URL(`https://${text}`), new URL(`http://${text}`)] : [new URL(text)]
+  } catch {
+    throw new Error('That is not a web address.')
+  }
+  if (urls.some((url) => url.protocol !== 'http:' && url.protocol !== 'https:')) throw new Error('Feeds come from http and https addresses only.')
+  if (bare && !urls[0].hostname.includes('.') && urls[0].hostname !== 'localhost') throw new Error('That is not a web address.')
+  return urls.map((url) => url.href)
+}
+
+/** The feed at `url`, or the one a page there names, or else one at a place sites often keep it. */
+async function findFeed(url) {
+  const page = await get(url)
+  const feed = readFeed(page.body, page.url)
+  if (feed) return { feed, fetched: page }
+  const named = feedLinks(page.body, page.url).map((f) => f.url)
+  const usual = ['/feed', '/rss', '/feed.xml', '/rss.xml', '/atom.xml', '/index.xml'].map((path) => new URL(path, page.url).href)
+  for (const candidate of [...named, ...usual.filter((u) => !named.includes(u))]) {
+    const fetched = await get(candidate).catch(() => null)
+    const found = fetched && readFeed(fetched.body, fetched.url)
+    if (found) return { feed: found, fetched }
+  }
+  throw new Error(`There is no feed at ${hostOf(url)}.`)
+}
+
+// --- Fetching
+
+/** Fetches a feed or page, as text in the charset it says it has; with what was last fetched, `unchanged` when it has not changed. */
+async function get(url, { etag, lastModified } = {}) {
+  const res = await fetch(url, {
+    headers: { 'user-agent': AGENT, accept: ACCEPT, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch((error) => {
+    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
+  })
+  if (res.status === 304) return { unchanged: true, url: res.url || url, etag, lastModified }
+  if (!res.ok) throw new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`)
+  const bytes = await capped(res)
+  return { body: decode(bytes, res.headers.get('content-type')), url: res.url || url, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
+}
+
+async function capped(res, largest = LARGEST) {
+  if (Number(res.headers.get('content-length')) > largest) throw new Error('The feed is too large.')
+  const chunks = []
+  let size = 0
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length
+    if (size > largest) throw new Error('The feed is too large.')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+// Images an icon may be, known by how their files begin, whatever type the server says they are: none of them runs anything.
+const IMAGES = [
+  { type: 'image/png', is: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  { type: 'image/x-icon', is: (b) => b.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0])) },
+  { type: 'image/gif', is: (b) => b.subarray(0, 4).toString('latin1') === 'GIF8' },
+  { type: 'image/jpeg', is: (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) },
+  { type: 'image/webp', is: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' },
+]
+
+/** An image small enough for an icon, as { type, data }, or null for anything else. */
+async function getImage(url) {
+  const res = await fetch(url, { headers: { 'user-agent': AGENT, accept: 'image/*' }, redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT) })
+  if (!res.ok) return null
+  const data = await capped(res, ICON_LARGEST)
+  const type = IMAGES.find((image) => image.is(data))?.type
+  return type ? { type, data } : null
+}
+
+/** Text in the charset its Content-Type names, or its XML declaration, else UTF-8. */
+function decode(bytes, type) {
+  const head = bytes.subarray(0, 200).toString('latin1')
+  const charset = type?.match(/charset\s*=\s*"?([\w-]+)/i)?.[1] ?? head.match(/^<\?xml[^>]*encoding\s*=\s*["']([\w-]+)/i)?.[1] ?? 'utf-8'
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder().decode(bytes)
+  }
+}
+
+/** Saves the items a feed listed that are not yet kept; `hidden` ones only as known. Returns how many new ones show. */
+function save(feedId, items, hidden = () => false) {
+  const insert = db.prepare(
+    `INSERT INTO items (feed, key, title, author, date, link, html, text, seen, done, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (feed, key) DO NOTHING`,
+  )
+  const now = Date.now()
+  let shown = 0
+  // Oldest first, so that items of the same time are numbered, and listed, in the order the feed has them.
+  byDate(items).reverse().forEach((item, i) => {
+    const hide = hidden(item)
+    const date = item.date ?? new Date(now + i).toISOString()
+    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0, hide ? 1 : 0)
+    if (changes && !hide) shown++
+  })
+  return shown
+}
+
+/** Newest first; items without a date keep their place in the feed, which lists the newest first. */
+const byDate = (items) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((x) => x.item)
+
+/** Fetches a feed again and saves what is new in it; returns how many new items show. */
+export async function refresh(id) {
+  const feed = feedOf(id)
+  if (!feed) return 0
+  const key = `feeds ${id}`
+  try {
+    const fetched = await get(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
+    const read = fetched.unchanged ? null : readFeed(fetched.body, fetched.url)
+    if (!fetched.unchanged && !read) throw new Error(`${hostOf(feed.url)} no longer sends a feed.`)
+    const shown = read ? inTransaction(() => save(id, read.items)) : 0
+    data()
+      .prepare('UPDATE feeds SET etag = ?, last_modified = ?, checked = ?, failures = 0, error = NULL, site_url = coalesce(?, site_url) WHERE id = ?')
+      .run(fetched.etag ?? null, fetched.lastModified ?? null, new Date().toISOString(), read?.siteUrl ?? null, id)
+    if (log.recovered(key)) log.info('feeds: working again', { feed: id })
+    if (shown) log.info('feeds: new items', { feed: id, count: shown })
+    if (!feed.icon_checked || Date.parse(feed.icon_checked) + ICON_AGAIN <= Date.now()) await findIcon(id, read?.icon)
+    return shown
+  } catch (error) {
+    data().prepare('UPDATE feeds SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), error.message, id)
+    log.failing(key, 'feeds: could not fetch', { feed: id, error })
+    return 0
+  }
+}
+
+let timer = null
+
+/** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought something. */
+export function start(onNew) {
+  if (timer) return
+  let busy = false
+  const round = async () => {
+    if (busy) return
+    busy = true
+    try {
+      forgetOld()
+      let shown = 0
+      for (const feed of data().prepare('SELECT id, checked, failures FROM feeds').all()) {
+        const wait = Math.min(EVERY * 2 ** feed.failures, LONGEST)
+        if (!feed.checked || Date.parse(feed.checked) + wait <= Date.now()) shown += await refresh(feed.id)
+      }
+      if (shown) onNew()
+    } catch (error) {
+      log.warn('feeds: could not check', { error })
+    } finally {
+      busy = false
+    }
+  }
+  timer = setInterval(round, 60_000)
+  timer.unref?.()
+  setTimeout(round, 5_000).unref?.()
+}
+
+export function stop() {
+  clearInterval(timer)
+  timer = null
+}
+
+/** Done and read items older than KEEP go, but for their key, so that their feed does not bring them again. */
+export function forgetOld(now = Date.now()) {
+  data()
+    .prepare("UPDATE items SET gone = 1, html = NULL, text = '' WHERE gone = 0 AND done = 1 AND seen = 1 AND starred = 0 AND date < ?")
+    .run(new Date(now - KEEP).toISOString())
+}
+
+// --- The feeds as a source of messages (see sources.js)
+
+/** The folders: all feeds as the inbox, what is unread and what is starred in them, then each feed, and Done. */
+export function folders() {
+  return [
+    { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+    { path: 'unread', name: 'Unread', role: 'unread' },
+    { path: 'starred', name: 'Starred', role: 'starred' },
+    ...list().map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error, icon: f.icon })),
+    { path: 'done', name: 'Done', role: 'archive' },
+  ]
+}
+
+/** What a folder shows, as SQL over `items`. */
+function inFolder(path) {
+  if (path === 'starred') return { sql: 'gone = 0 AND starred = 1', params: [] }
+  if (path === 'unread') return { sql: 'gone = 0 AND done = 0 AND seen = 0', params: [] }
+  if (path === 'done') return { sql: 'gone = 0 AND done = 1', params: [] }
+  if (path === 'INBOX') return { sql: 'gone = 0 AND done = 0', params: [] }
+  return { sql: 'gone = 0 AND done = 0 AND feed = ?', params: [path] }
+}
+
+const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url FROM items JOIN feeds ON feeds.id = items.feed'
+
+/** A page of a folder, newest first, from `at` items in; and where the next page starts. */
+export function page(path, at) {
+  const offset = Number(at) || 0
+  const where = inFolder(path)
+  const rows = data().prepare(`${SELECT} WHERE ${where.sql} ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?`).all(...where.params, PAGE, offset)
+  return { messages: rows.map((row) => summary(row, path)), next: rows.length === PAGE ? offset + PAGE : null }
+}
+
+/**
+ * Searches a feed, or with any other folder every item not deleted, for words and the terms of query.js that items have:
+ * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
+ */
+export function search(path, text, now = new Date()) {
+  const where = [['INBOX', 'unread', 'starred', 'done'].includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
+  for (const token of tokens(text).filter((t) => t.key !== 'in')) {
+    const condition = term(token, now)
+    if (condition) where.push(token.negated ? { sql: `NOT (${condition.sql})`, params: condition.params } : condition)
+  }
+  const rows = data()
+    .prepare(`${SELECT} WHERE ${where.map((w) => `(${w.sql})`).join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`)
+    .all(...where.flatMap((w) => w.params), FOUND)
+  return rows.map((row) => summary(row, path))
+}
+
+const like = (value) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+
+function term({ key, value, raw }, now) {
+  if (!value) return null
+  switch (key) {
+    case null: {
+      const list = value.match(/[\p{L}\p{N}]+/gu) ?? []
+      if (!list.length) return null
+      const prefix = !raw.replace(/^-/, '').startsWith('"')
+      return { sql: 'uid IN (SELECT rowid FROM item_text WHERE item_text MATCH ?)', params: [prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`] }
+    }
+    case 'from':
+      return { sql: "(feeds.title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\' OR feeds.url LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
+    case 'subject':
+      return { sql: "items.title LIKE ? ESCAPE '\\'", params: [like(value)] }
+    case 'is': {
+      const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
+      return flag ? { sql: flag, params: [] } : null
+    }
+    case 'before':
+    case 'after':
+    case 'since': {
+      const date = day(value)
+      return date && { sql: key === 'before' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
+    }
+    case 'older_than':
+    case 'newer_than': {
+      const date = ago(value, now)
+      return date && { sql: key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
+    }
+    default:
+      return null
+  }
+}
+
+/** An item as the list shows a message: from its feed, to nobody, in the folder it was listed in. */
+function summary(row, path) {
+  return {
+    id: `${ID}:${path}:${row.uid}`,
+    accountId: ID,
+    folder: path,
+    uid: row.uid,
+    messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
+    parents: [],
+    threadId: null,
+    from: { name: row.feed_title, address: row.feed_url },
+    to: [],
+    subject: row.title,
+    date: row.date,
+    woke: null,
+    seen: Boolean(row.seen),
+    starred: Boolean(row.starred),
+    draft: false,
+    bulk: true,
+    snippet: row.text.replace(/\s+/g, ' ').slice(0, 240),
+    feed: row.feed,
+  }
+}
+
+/** An item as the reader shows a message, with the page it links to; opening it marks it read, unless `peek`. */
+export function message(uid, { peek = false } = {}) {
+  const row = data().prepare(`${SELECT} WHERE uid = ? AND gone = 0`).get(Number(uid))
+  if (!row) throw new Error('This item is gone.')
+  if (!peek && !row.seen) db.prepare('UPDATE items SET seen = 1 WHERE uid = ?').run(row.uid)
+  return {
+    subject: row.title,
+    from: { name: row.author ? `${row.author} (${row.feed_title})` : row.feed_title, address: row.feed_url },
+    replyTo: [],
+    to: [],
+    cc: [],
+    date: row.date,
+    messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
+    references: [],
+    html: row.html,
+    text: row.text,
+    unsubscribe: false,
+    attachments: [],
+    link: row.link,
+  }
+}
+
+/** Sets `seen` or `starred` on items. */
+export function setFlag(uids, flag, value) {
+  const column = { seen: 'seen', starred: 'starred' }[flag]
+  if (!column) throw new Error('Feeds have no such flag.')
+  const update = data().prepare(`UPDATE items SET ${column} = ? WHERE uid = ?`)
+  inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, Number(uid))))
+}
+
+// Where items go: Done, back to their feed (the inbox), or away for good. Starred is a view, and the feeds have no other folders.
+const MOVES = { archive: 'done', inbox: 'INBOX', trash: 'trash' }
+
+/** Moves items from `path` to a folder by role, and returns how to undo it, as mail.move does; their UIDs stay as they are. */
+export function move(path, items, to) {
+  const destination = (to.path === 'INBOX' ? 'INBOX' : to.path === 'done' ? 'done' : null) ?? MOVES[to.role]
+  if (!destination) throw new Error('Feed items can only be marked done, moved back or deleted.')
+  if (destination === path) return null
+  const update = data().prepare(destination === 'trash' ? 'UPDATE items SET gone = 1 WHERE uid = ?' : 'UPDATE items SET done = ? WHERE uid = ?')
+  inTransaction(() => items.forEach((item) => (destination === 'trash' ? update.run(Number(item.uid)) : update.run(destination === 'done' ? 1 : 0, Number(item.uid)))))
+  return { accountId: ID, from: destination, to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
+}
+
+/** Undoes a move: the items are as they were in the folder `to` they were moved from. */
+export function restore({ to, messages }) {
+  const update = data().prepare('UPDATE items SET gone = 0, done = ? WHERE uid = ?')
+  inTransaction(() => messages.forEach((m) => update.run(to === 'done' ? 1 : 0, Number(m.was))))
+  return messages.map((m) => ({ was: m.was, uid: m.was }))
+}
+
+/** How many items are unread, in all feeds (INBOX) and in each, by its ID. */
+export function unread() {
+  const rows = data().prepare('SELECT feed, count(*) AS n FROM items WHERE gone = 0 AND done = 0 AND seen = 0 GROUP BY feed').all()
+  return { INBOX: rows.reduce((sum, r) => sum + r.n, 0), ...Object.fromEntries(rows.map((r) => [r.feed, r.n])) }
+}
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}

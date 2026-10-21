@@ -1,0 +1,138 @@
+import { answers, getAccount, listAccounts } from './accounts.js'
+import * as cache from './cache.js'
+import * as feeds from './feeds.js'
+import { readInvite, inviteText } from './invite.js'
+import * as mail from './mail.js'
+import { hintsOf } from './phishing.js'
+import { tokens } from './query.js'
+import * as sync from './sync.js'
+
+/*
+ * Where messages come from: each mail account, through mail.js and the copy of its mail in cache.js, and the feeds,
+ * through feeds.js. The routes that list, read, flag and move messages ask a source, whichever kind it is; what only
+ * mail has, such as replying, drafts, snoozing and muting, stays with mail.js and the accounts.
+ *
+ * A source: { id, email (what errors name it by), kind, folders(), page(path, at), search(path, q, deep), message(path, uid, { peek, writtenTo }),
+ * conversation(path, { threadId, ids }), setFlag(path, uids, 'seen' | 'starred', value), move(path, items, to), restore(move), unread() }.
+ */
+
+export const FEEDS = feeds.ID
+
+/** Every source: the mail accounts, then the feeds once one is followed. */
+export const all = () => [...listAccounts().map(mailSource), ...(feeds.list().length ? [feedSource] : [])]
+
+/** The source with this ID; an account that no longer exists throws. */
+export const sourceOf = (id) => (id === FEEDS ? feedSource : mailSource(getAccount(id)))
+
+const PAGE = 50
+const FLAGS = { seen: '\\Seen', starred: '\\Flagged' }
+
+function mailSource(account) {
+  return {
+    id: account.id,
+    email: account.email,
+    kind: 'mail',
+    account,
+    folders: () => mail.folders(account),
+    // A folder whose copy is complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded.
+    page(path, at) {
+      if (at == null) sync.soon(account, path)
+      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at)
+      return mail.page(account, path, at)
+    },
+    search: (path, q, deep) => find(account, path, q, deep),
+    // `writtenTo()` gives whom the user has written to, which tells mail that may not be from whom it says.
+    async message(path, uid, { peek, writtenTo = () => new Set() } = {}) {
+      const parsed = await mail.message(account, path, uid, { peek })
+      const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
+      const invite = inviteOf(account, parsed)
+      const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
+      return {
+        subject: parsed.subject ?? '',
+        from: people(parsed.from)[0] ?? {},
+        replyTo: people(parsed.replyTo),
+        to: people(parsed.to),
+        cc: people(parsed.cc),
+        date: parsed.date,
+        messageId: parsed.messageId,
+        references: [parsed.references].flat().filter(Boolean),
+        // mailparser has already turned cid: images into data: URIs.
+        html: parsed.html || null,
+        text: parsed.text ?? '',
+        // mailparser gathers the List-* headers under 'list'.
+        unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
+        ...(invite && { invite }),
+        // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
+        ...(hints.length && { hints }),
+        attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
+      }
+    },
+    async conversation(path, { threadId, ids }) {
+      const folders = cache.isOpen() ? await mail.conversationFolders(account, path) : []
+      if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete)) return cache.conversation(account.id, folders, { threadId, ids })
+      return mail.conversation(account, path, { threadId, ids })
+    },
+    setFlag: (path, uids, flag, value) => mail.setFlag(account, path, uids, FLAGS[flag], value),
+    move: (path, items, to) => mail.move(account, path, items, to),
+    restore: (move) => mail.restore(account, move),
+    unread: () => mail.unread(account),
+  }
+}
+
+const feedSource = {
+  id: FEEDS,
+  email: 'Feeds',
+  kind: 'feeds',
+  folders: async () => feeds.folders(),
+  page: async (path, at) => feeds.page(path, at),
+  search: async (path, q) => ({ messages: feeds.search(path, q) }),
+  message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
+  // An item is a conversation of its own.
+  conversation: async () => [],
+  setFlag: async (path, uids, flag, value) => feeds.setFlag(uids, flag, value),
+  move: async (path, items, to) => feeds.move(path, items, to),
+  restore: async (move) => feeds.restore(move),
+  unread: async () => feeds.unread().INBOX,
+}
+
+/** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */
+function kept(account, path, at) {
+  const offset = at ? Number(String(at).slice('cache:'.length)) : 0
+  const messages = cache.page(account.id, path, offset, PAGE)
+  return { messages, next: messages.length === PAGE ? `cache:${offset + PAGE}` : null }
+}
+
+/**
+ * Searches an account's mail: in the copy, once its inbox is complete there, in every folder but Spam and Trash unless
+ * `in:` says otherwise; else on the server. The copy keeps the plain text of recent mail only, so a search for words is
+ * `deeper`: the server can find them in older mail, which with `deep` it is asked for.
+ */
+async function find(account, path, q, deep) {
+  if (!cache.folder(account.id, 'INBOX')?.complete) return { messages: await mail.search(account, path, q) }
+  const places = await mail.searchFolders(account, path, q, { wide: true })
+  const known = places.filter((p) => cache.folder(account.id, p.path))
+  // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
+  const everywhere = known.length < places.length
+  if (deep) return { messages: await mail.search(account, path, everywhere ? q : `${q} before:${sync.textSince()}`) }
+  return { messages: cache.search(account.id, known, q), deeper: everywhere || tokens(q).some((t) => !t.key) }
+}
+
+/** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */
+export function inviteOf(account, parsed) {
+  const ics = inviteText(parsed.attachments)
+  const invite = ics && readInvite(ics)
+  if (!invite) return null
+  const own = invite.attendees.find((a) => a.address === account.email)?.status
+  return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
+}
+
+/**
+ * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
+ * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
+ */
+export function filesOf(parsed, invite) {
+  return parsed.attachments
+    .map((a, index) => ({ ...a, index }))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
+    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
+}

@@ -1,6 +1,6 @@
-import { Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
+import { ExternalLink, Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { attachmentUrl, displayName, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
+import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
 import type { Bodies } from './bodies'
 import { darken } from './dark'
 import type { ReplyKind } from './drafts'
@@ -111,10 +111,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   )}
                   <div className="who">
                     <div>
-                      <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong> <span className="muted">{m.from.address}</span>
+                      <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>{' '}
+                      <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
                       {m.draft && <span className="draft-tag">Draft</span>}
                     </div>
-                    <div className="muted small">to {m.to.map(displayName).join(', ') || 'undisclosed recipients'}</div>
+                    {m.accountId !== FEEDS && <div className="muted small">to {m.to.map(displayName).join(', ') || 'undisclosed recipients'}</div>}
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
@@ -130,9 +131,12 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             )
           })}
         </div>
-        <button className="reply-hint" onClick={() => onReply('reply')}>
-          Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>
-        </button>
+        {/* A feed's item is no account's mail, and has nobody to answer. */}
+        {thread.accountId !== FEEDS && (
+          <button className="reply-hint" onClick={() => onReply('reply')}>
+            Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>
+          </button>
+        )}
       </article>
     </div>
   )
@@ -183,8 +187,15 @@ function MessageBody({
     )
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = showImages || imagesFrom.includes(sender)
+  // A feed is known by its address, which is long; its site's name says which it is.
+  const senderName = /^https?:/.test(sender) ? hostOf(sender) : sender
   return (
     <>
+      {message.link && (
+        <a className="item-link" href={message.link} target="_blank" rel="noopener noreferrer">
+          <ExternalLink size={14} /> Read on {hostOf(message.link)}
+        </a>
+      )}
       {message.hints && message.hints.length > 0 && (
         <div className="caution" role="note" aria-label="Reasons to be careful">
           <ShieldAlert size={15} className="caution-icon" />
@@ -206,7 +217,7 @@ function MessageBody({
           </button>
           {sender && (
             <button className="link" onClick={() => onTrust(sender)}>
-              Always from {sender}
+              Always from {senderName}
             </button>
           )}
         </div>
@@ -345,6 +356,15 @@ function linkify(text: string) {
       part
     ),
   )
+}
+
+/** A web address's site, without www. */
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
 }
 
 export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`)

@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { request, Server } from 'node:http'
+import { createServer, request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
+import * as feeds from './feeds.js'
 import { startServer } from './index.js'
 
 const mocks = vi.hoisted(() => {
@@ -866,7 +867,8 @@ describe('counts, people and settings', () => {
       if (a.id === three.id) throw new Error('offline')
       return a.id === one.id ? 3 : 4
     })
-    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 } })
+    // The feeds count apart, and not in the Dock.
+    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, feeds: { INBOX: 0 } })
     expect(caller.onUnread).toHaveBeenCalledWith(7)
   })
 
@@ -1005,6 +1007,95 @@ describe('events', () => {
     stream.close()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(() => broadcast({ type: 'scheduled' })).not.toThrow()
+  })
+})
+
+describe('feeds', () => {
+  // A site with a feed of two posts.
+  const site = createServer((req, res) => {
+    if (req.url !== '/feed.xml') return res.writeHead(404).end()
+    res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(
+      `<rss><channel><title>Site</title>
+        <item><title>Older</title><guid>1</guid><link>https://site.example/1</link><pubDate>Mon, 19 Oct 2026 08:00:00 GMT</pubDate><description>One</description></item>
+        <item><title>Newer</title><guid>2</guid><link>https://site.example/2</link><pubDate>Tue, 20 Oct 2026 08:00:00 GMT</pubDate><description>Two</description></item>
+      </channel></rss>`,
+    )
+  })
+  let feedUrl
+  beforeAll(async () => {
+    await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
+    feedUrl = `http://127.0.0.1:${site.address().port}/feed.xml`
+  })
+  afterAll(() => site.close())
+  // The app data folder is emptied before each test; the feeds' database opens again in it.
+  beforeEach(() => feeds.close())
+
+  it('follows a feed, which then has folders of its own beside the accounts', async () => {
+    const one = account('one@example.com')
+    mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    expect(feed).toMatchObject({ url: feedUrl, title: 'Site' })
+    expect((await api('feeds')).body).toEqual([feed])
+    expect((await api('folders')).body).toEqual([
+      { accountId: one.id, folders: [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }] },
+      {
+        accountId: 'feeds',
+        folders: [
+          { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+          { path: 'unread', name: 'Unread', role: 'unread' },
+          { path: 'starred', name: 'Starred', role: 'starred' },
+          { path: feed.id, name: 'Site', role: null, url: feedUrl, error: null, icon: null },
+          { path: 'done', name: 'Done', role: 'archive' },
+        ],
+      },
+    ])
+    expect((await api('feeds', { url: feedUrl })).body).toEqual({ error: 'You already follow Site.' })
+  })
+
+  it('lists, reads, flags and moves feed items through the same routes as mail, but leaves them out of all inboxes', async () => {
+    account('one@example.com')
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    const { body: page } = await api(`messages?account=feeds&folder=${feed.id}`)
+    expect(page.messages.map((m) => m.subject)).toEqual(['Newer', 'Older'])
+    expect((await api('messages')).body.messages).toEqual([])
+    expect(mail.page).toHaveBeenCalledTimes(1)
+
+    const [newer] = page.messages
+    expect((await api(`message?account=feeds&folder=${feed.id}&uid=${newer.uid}`)).body).toMatchObject({ subject: 'Newer', text: 'Two', link: 'https://site.example/2' })
+    expect((await api('unread')).body.feeds).toEqual({ INBOX: 1, [feed.id]: 1 })
+
+    const item = { accountId: 'feeds', folder: feed.id, uid: newer.uid, messageId: newer.messageId }
+    await api('flag', { items: [item], flag: 'starred', value: true })
+    expect((await api('messages?account=feeds&folder=starred')).body.messages.map((m) => m.subject)).toEqual(['Newer'])
+
+    const { body: moved } = await api('move', { items: [item], to: 'archive' })
+    expect((await api(`messages?account=feeds&folder=${feed.id}`)).body.messages.map((m) => m.subject)).toEqual(['Older'])
+    expect((await api('restore', { moves: moved.undo })).body).toEqual({ restored: [{ accountId: 'feeds', folder: feed.id, was: newer.uid, uid: newer.uid }] })
+    expect((await api(`messages?account=feeds&folder=${feed.id}&q=newer`)).body.messages.map((m) => m.subject)).toEqual(['Newer'])
+    expect(mail.move).not.toHaveBeenCalled()
+
+    expect((await api(`feeds/${feed.id}`, undefined, 'DELETE')).status).toBe(200)
+    expect((await api('feeds')).body).toEqual([])
+  })
+
+  it('gives the feeds as OPML to save, and follows those of another reader’s', async () => {
+    const response = await fetch(`${base}/api/feeds/opml`, { headers: { 'x-dispatch-token': token } })
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="Dispatch feeds.opml"')
+    expect(await response.text()).toContain('<opml version="2.0">')
+    const opml = `<opml><body><outline type="rss" text="Mine" xmlUrl="${feedUrl}"/></body></opml>`
+    expect((await api('feeds/opml', { text: opml })).body).toEqual({ added: 1, known: 0, failed: [] })
+    expect((await api('feeds')).body.map((f) => f.title)).toEqual(['Mine'])
+    expect((await api('feeds/opml', { text: 'nonsense' })).body).toEqual({ error: 'That is not an OPML file.' })
+  })
+
+  it('has no icon for a site without one', async () => {
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    expect((await api(`feeds/${feed.id}/icon`)).status).toBe(404)
+  })
+
+  it('renames a feed', async () => {
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    expect((await api(`feeds/${feed.id}`, { title: 'My site' }, 'PATCH')).body).toMatchObject({ id: feed.id, title: 'My site' })
   })
 })
 

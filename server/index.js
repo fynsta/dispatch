@@ -1,22 +1,22 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import * as cache from './cache.js'
 import { discover } from './discover.js'
+import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
 import * as identities from './identities.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mute from './mute.js'
-import { hintsOf } from './phishing.js'
-import { tokens } from './query.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import { personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
+import { all as allSources, FEEDS, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
 import * as zero from './zero.js'
@@ -51,8 +51,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
     const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
     onUnread?.(total)
-    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) }
+    // The feeds count apart, in all of them and in each: the Dock's count is mail's.
+    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])), feeds: feeds.unread() }
   }
+
+  // Feeds are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
+  feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS }))
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
   // It may have brought mail the user sent, so whom they have written to is worked out again.
@@ -175,25 +179,23 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ status, error, accountId })
   })
 
+  // The folders of every source: each account's, and the feeds' once one is followed (see sources.js).
   app.get('/api/folders', async (req, res) => {
-    res.json(await perAccount('folders', listAccounts(), async (account) => ({ accountId: account.id, folders: await mail.folders(account) })))
+    res.json(await perAccount('folders', allSources(), async (source) => ({ accountId: source.id, folders: await source.folders() })))
   })
 
-  // A view is an account's folder, or with no folder the inboxes of one account or of all of them. A folder whose copy is
+  // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
   // copy too, with `deeper` when the server may find more, in mail older than the plain text kept, which `deep` asks it for.
   app.get('/api/messages', async (req, res) => {
     const { account, folder, q, deep } = req.query
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
-    const accounts = account ? [getAccount(account)] : listAccounts()
-    const sources = accounts.filter((a) => !cursor || cursor[a.id])
-    const results = await perAccount(q ? 'search' : 'messages', sources, async (a) => {
+    const all = account ? [sourceOf(account)] : listAccounts().map((a) => sourceOf(a.id))
+    const sources = all.filter((s) => !cursor || cursor[s.id])
+    const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const path = folder ?? 'INBOX'
-      if (q) return { accountId: a.id, ...(await find(a, path, q, Boolean(deep))), next: null }
-      const at = cursor?.[a.id]
-      if (at == null) sync.soon(a, path)
-      if (cache.folder(a.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return { accountId: a.id, ...kept(a, path, at) }
-      return { accountId: a.id, ...(await mail.page(a, path, at)) }
+      if (q) return { accountId: source.id, ...(await source.search(path, q, Boolean(deep))), next: null }
+      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id])) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
     res.json({
@@ -207,29 +209,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
   app.get('/api/message', async (req, res) => {
     const { account, folder, uid, peek } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid, { peek: peek === '1' })
-    const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
-    const invite = inviteOf(getAccount(account), parsed)
-    const hints = hintsOf(parsed, { account: getAccount(account), known: writtenTo(), own: listAccounts().map((a) => a.email) })
-    res.json({
-      subject: parsed.subject ?? '',
-      from: people(parsed.from)[0] ?? {},
-      replyTo: people(parsed.replyTo),
-      to: people(parsed.to),
-      cc: people(parsed.cc),
-      date: parsed.date,
-      messageId: parsed.messageId,
-      references: [parsed.references].flat().filter(Boolean),
-      // mailparser has already turned cid: images into data: URIs.
-      html: parsed.html || null,
-      text: parsed.text ?? '',
-      // mailparser gathers the List-* headers under 'list'.
-      unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
-      ...(invite && { invite }),
-      // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
-      ...(hints.length && { hints }),
-      attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
-    })
+    // Whom the user has written to tells mail that may not be from whom it says; see phishing.js.
+    res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', writtenTo }))
   })
 
   // The files a message lists, with their content, for a forward of it to carry.
@@ -266,10 +247,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
   app.post('/api/conversation', async (req, res) => {
     const { accountId, folder, threadId, ids } = req.body
-    const account = getAccount(accountId)
-    const folders = cache.isOpen() ? await mail.conversationFolders(account, folder) : []
-    if (folders.length && folders.every((path) => cache.folder(account.id, path)?.complete)) return res.json(cache.conversation(account.id, folders, { threadId, ids: ids ?? [] }))
-    res.json(await mail.conversation(account, folder, { threadId, ids: ids ?? [] }))
+    res.json(await sourceOf(accountId).conversation(folder, { threadId, ids: ids ?? [] }))
   })
 
   // A saved draft, to carry on writing it.
@@ -341,17 +319,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/flag', async (req, res) => {
-    const flag = { seen: '\\Seen', starred: '\\Flagged' }[req.body.flag]
-    await byFolder(req.body.items, (account, folder, items) => mail.setFlag(account, folder, items.map((item) => item.uid), flag, req.body.value))
+    await byFolder(req.body.items, (source, folder, items) => source.setFlag(folder, items.map((item) => item.uid), req.body.flag, req.body.value))
     res.json({})
   })
 
   // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }, and returns how to undo it.
   async function move(items, to) {
     to = typeof to === 'string' ? { role: to } : to
-    const moves = await byFolder(items, async (account, folder, items) => {
-      const moved = await mail.move(account, folder, items, to)
-      schedule.forget(account.id, folder, items)
+    const moves = await byFolder(items, async (source, folder, items) => {
+      const moved = await source.move(folder, items, to)
+      schedule.forget(source.id, folder, items)
       return moved
     })
     if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(items)
@@ -410,7 +387,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/restore', async (req, res) => {
     const restored = []
     for (const move of req.body.moves) {
-      const messages = await mail.restore(getAccount(move.accountId), move)
+      const messages = await sourceOf(move.accountId).restore(move)
       schedule.forget(move.accountId, move.from, move.messages)
       restored.push(...messages.map((m) => ({ accountId: move.accountId, folder: move.to, ...m })))
     }
@@ -436,6 +413,52 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
+
+  // The feeds followed (see feeds.js), and following one by the address of the feed or of a page that names it.
+  app.get('/api/feeds', (req, res) => res.json(feeds.list()))
+
+  app.post('/api/feeds', async (req, res) => {
+    const feed = await feeds.subscribe(req.body.url)
+    broadcast({ type: 'mail', accountId: FEEDS })
+    res.json(feed)
+  })
+
+  app.patch('/api/feeds/:id', (req, res) => {
+    feeds.rename(req.params.id, req.body.title)
+    res.json(feeds.list().find((f) => f.id === req.params.id) ?? {})
+  })
+
+  app.delete('/api/feeds/:id', (req, res) => {
+    feeds.unsubscribe(req.params.id)
+    res.json({})
+  })
+
+  // The feeds as OPML, to take to another reader, and following the feeds of another reader's OPML, given as { text }.
+  app.get('/api/feeds/opml', (req, res) => {
+    res.attachment('Dispatch feeds.opml').type('text/x-opml').send(feeds.exportOpml())
+  })
+
+  app.post('/api/feeds/opml', async (req, res) => {
+    const result = await feeds.importOpml(String(req.body.text ?? ''))
+    if (result.added) broadcast({ type: 'mail', accountId: FEEDS })
+    res.json(result)
+  })
+
+  // A feed's site's icon. It is only ever one of the images feeds.js knows, and is sent so that nothing reads it as more.
+  app.get('/api/feeds/:id/icon', (req, res) => {
+    const icon = feeds.icon(req.params.id)
+    if (!icon) return res.status(404).end()
+    res.set({ 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" })
+    res.type(icon.type).send(icon.data)
+  })
+
+  // Fetches every feed now, or one, as Refresh asks.
+  app.post('/api/feeds/refresh', async (req, res) => {
+    const ids = req.body.id ? [req.body.id] : feeds.list().map((f) => f.id)
+    let shown = 0
+    for (const id of ids) shown += await feeds.refresh(id)
+    res.json({ new: shown })
+  })
 
   // People to suggest as recipients, the most written to first.
   app.get('/api/contacts', async (req, res) => {
@@ -512,30 +535,6 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, move }
 }
 
-const PAGE = 50
-
-/** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */
-function kept(account, path, at) {
-  const offset = at ? Number(String(at).slice('cache:'.length)) : 0
-  const messages = cache.page(account.id, path, offset, PAGE)
-  return { messages, next: messages.length === PAGE ? `cache:${offset + PAGE}` : null }
-}
-
-/**
- * Searches an account's mail: in the copy, once its inbox is complete there, in every folder but Spam and Trash unless
- * `in:` says otherwise; else on the server. The copy keeps the plain text of recent mail only, so a search for words is
- * `deeper`: the server can find them in older mail, which with `deep` it is asked for.
- */
-async function find(account, path, q, deep) {
-  if (!cache.folder(account.id, 'INBOX')?.complete) return { messages: await mail.search(account, path, q) }
-  const places = await mail.searchFolders(account, path, q, { wide: true })
-  const known = places.filter((p) => cache.folder(account.id, p.path))
-  // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
-  const all = known.length < places.length
-  if (deep) return { messages: await mail.search(account, path, all ? q : `${q} before:${sync.textSince()}`) }
-  return { messages: cache.search(account.id, known, q), deeper: all || tokens(q).some((t) => !t.key) }
-}
-
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
 function isOther(m, { split, senders = {} } = settings()) {
   return split !== false && (senders[m.from?.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
@@ -552,31 +551,11 @@ function writtenTo() {
   return written.addresses
 }
 
-/** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */
-function inviteOf(account, parsed) {
-  const ics = inviteText(parsed.attachments)
-  const invite = ics && readInvite(ics)
-  if (!invite) return null
-  const own = invite.attendees.find((a) => a.address === account.email)?.status
-  return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
-}
-
-/**
- * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
- * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
- */
-function filesOf(parsed, invite) {
-  return parsed.attachments
-    .map((a, index) => ({ ...a, index }))
-    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
-    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
-}
-
 /** A job's time, which must be one Date can read, or it would never come due. */
 const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
 /**
- * Runs `work` for every account at once; an account that fails reports its error and leaves the others' results.
+ * Runs `work` for every account, or source, at once; one that fails reports its error and leaves the others' results.
  * The UI asks again every minute, so an account that keeps failing the same way is logged when it starts and when it stops.
  */
 function perAccount(what, accounts, work) {
@@ -603,11 +582,11 @@ const shown = ({ id, kind, name, email, label, color }) => ({ id, kind, name, em
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 
-/** Runs `work` once per account and folder for the messages `items` names, and returns what each run returned. */
+/** Runs `work` once per source and folder for the messages `items` names, and returns what each run returned. */
 async function byFolder(items, work) {
   const results = []
   for (const group of Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()) {
-    results.push(await work(getAccount(group[0].accountId), group[0].folder, group))
+    results.push(await work(sourceOf(group[0].accountId), group[0].folder, group))
   }
   return results
 }

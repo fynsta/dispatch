@@ -1,6 +1,7 @@
-import { Check, ChevronRight, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
-import { useRef, useState, type CSSProperties, type DragEvent } from 'react'
-import { accountName, hueOf, type Account, type Folder } from './api'
+import { Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { isValidElement, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
+import { accountName, FEEDS, hueOf, type Account, type Folder } from './api'
+import { FeedIcon } from './Feeds'
 import { folderName, moved, sidebarFolders } from './folders'
 
 /** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
@@ -41,6 +42,10 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
+  /** The feeds' folders, once one is followed: all feeds, Unread, Starred, each feed, and Done. */
+  feedFolders?: Folder[]
+  /** Unread items in all feeds (INBOX) and in each, by its ID. */
+  feedUnread: Record<string, number>
   view: View
   /** The accounts whose folders are folded away. */
   collapsed: string[]
@@ -52,11 +57,34 @@ type Props = {
   onOrderFolders: (accountId: string, paths: string[]) => void
   onSettings: (accountId: string) => void
   onAdd: () => void
+  onSubscribe: () => void
+  onManageFeeds: () => void
   onHide: () => void
 }
 
-/** The accounts on the left, as in Outlook: all inboxes together, then each account with its folders, both in the order they are dragged into. */
-export function Sidebar({ accounts, folders, unread, view, collapsed, folderOrder, onView, onCollapse, onOrderAccounts, onOrderFolders, onSettings, onAdd, onHide }: Props) {
+/**
+ * The accounts on the left, as in Outlook: all inboxes together, then each account with its folders, both in the order
+ * they are dragged into; then the feeds.
+ */
+export function Sidebar({
+  accounts,
+  folders,
+  unread,
+  feedFolders,
+  feedUnread,
+  view,
+  collapsed,
+  folderOrder,
+  onView,
+  onCollapse,
+  onOrderAccounts,
+  onOrderFolders,
+  onSettings,
+  onAdd,
+  onSubscribe,
+  onManageFeeds,
+  onHide,
+}: Props) {
   // Shown from state, but read from the ref: the events of a drag can come before it renders again.
   const [drag, setDrag] = useState<Drag | null>(null)
   const dragging = useRef<Drag | null>(null)
@@ -104,7 +132,8 @@ export function Sidebar({ accounts, folders, unread, view, collapsed, folderOrde
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
   // With one account, the inbox of all of them is its inbox.
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
-  const item = (to: View, label: string, Icon: LucideIcon, count = 0, depth = 0, title?: string, dragged?: Drag) => {
+  // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
+  const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean) => {
     const on = to.account === here.account && to.folder === here.folder
     const base = on ? 'item on' : 'item'
     return (
@@ -120,8 +149,9 @@ export function Sidebar({ accounts, folders, unread, view, collapsed, folderOrde
         title={title}
         onClick={() => onView(to)}
       >
-        <Icon size={15} />
+        {isValidElement(Icon) ? Icon : <Icon size={15} />}
         <span className="name">{label}</span>
+        {alert && <CircleAlert size={13} className="alert" aria-label="Could not be fetched" />}
         {count > 0 && <span className="count">{count}</span>}
       </button>
     )
@@ -162,11 +192,81 @@ export function Sidebar({ accounts, folders, unread, view, collapsed, folderOrde
             </section>
           )
         })}
+        <FeedsSection
+          folders={feedFolders}
+          unread={feedUnread}
+          open={!collapsed.includes(FEEDS)}
+          item={item}
+          onCollapse={() => onCollapse(FEEDS)}
+          onSubscribe={onSubscribe}
+          onManage={onManageFeeds}
+        />
       </div>
       <button className="sidebar-add" onClick={onAdd}>
         <Plus size={15} /> Add account
       </button>
     </nav>
+  )
+}
+
+const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, unread: CircleDot, starred: Star, archive: Check }
+
+/**
+ * The feeds, below the accounts and set apart from them: all feeds, Unread and Starred, each feed, and Done. Its head
+ * subscribes to another and manages them, where an account's opens its settings. A feed whose last fetch failed says so,
+ * and why on hover. How many are unread shows by Unread, which is what the number counts, and by each feed.
+ */
+function FeedsSection({
+  folders,
+  unread,
+  open,
+  item,
+  onCollapse,
+  onSubscribe,
+  onManage,
+}: {
+  folders?: Folder[]
+  unread: Record<string, number>
+  open: boolean
+  item: (to: View, label: string, Icon: LucideIcon | ReactElement, count?: number, depth?: number, title?: string, dragged?: Drag, alert?: boolean) => ReactElement
+  onCollapse: () => void
+  onSubscribe: () => void
+  onManage: () => void
+}) {
+  return (
+    <section className="sidebar-account sidebar-feeds">
+      <div className="account-head">
+        <button className="toggle" aria-expanded={open} onClick={onCollapse}>
+          <ChevronRight size={13} className="chevron" />
+          <span className="badge feeds" aria-hidden>
+            <Rss size={11} strokeWidth={2.75} />
+          </span>
+          <span className="name">Feeds</span>
+          {!open && unread.INBOX > 0 && <span className="count">{unread.INBOX}</span>}
+        </button>
+        <button className="icon small" title="Subscribe to a feed" aria-label="Subscribe to a feed" onClick={onSubscribe}>
+          <Plus size={13} />
+        </button>
+        <button className="icon small" title="Manage feeds" aria-label="Manage feeds" onClick={onManage}>
+          <Settings2 size={13} />
+        </button>
+      </div>
+      {open &&
+        (folders ?? []).map((f) =>
+          f.role === 'inbox'
+            ? item({ account: FEEDS }, f.name, Rss)
+            : item(
+                { account: FEEDS, folder: f.path },
+                f.name,
+                f.role ? FEED_ICONS[f.role] || Rss : <FeedIcon id={f.path} icon={f.icon} />,
+                f.role === 'unread' ? unread.INBOX : f.role ? 0 : unread[f.path],
+                0,
+                f.error ? `${f.url}\n${f.error}` : f.url,
+                undefined,
+                Boolean(f.error),
+              ),
+        )}
+    </section>
   )
 }
 

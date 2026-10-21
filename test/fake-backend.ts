@@ -3,12 +3,14 @@
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
 import {
+  FEEDS,
   formatPerson,
   type Account,
   type Contact,
   type Draft,
   type Folder,
   type Identity,
+  type Imported,
   type Message,
   type Moved,
   type Muted,
@@ -106,6 +108,10 @@ export class FakeServer {
   errors: { email: string; error: string }[] = []
   /** How unsubscribing from the list a message came through goes. */
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
+  /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, or in 'done' once done. */
+  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null }[] = []
+  /** What importing an OPML file does; the feeds it adds are named after the file's text. */
+  imported: Imported = { added: 0, known: 0, failed: [] }
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
   private nextUid = 10_000
@@ -134,7 +140,15 @@ export class FakeServer {
     return this
   }
 
-  foldersOf(accountId: string) {
+  foldersOf(accountId: string): Folder[] {
+    if (accountId === FEEDS)
+      return [
+        { path: 'INBOX', name: 'All feeds', role: 'inbox' },
+        { path: 'unread', name: 'Unread', role: 'unread' },
+        { path: 'starred', name: 'Starred', role: 'starred' },
+        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
+        { path: 'done', name: 'Done', role: 'archive' },
+      ]
     return this.folders[accountId] ?? FOLDERS
   }
 
@@ -205,7 +219,7 @@ export class FakeServer {
       this.accounts = this.accounts.map((a) => (a === account ? { ...a, ...body } : a))
       return this.accounts.find((a) => a.id === account.id)
     },
-    'GET folders': () => this.accounts.map((a) => ({ accountId: a.id, folders: this.foldersOf(a.id) })),
+    'GET folders': () => [...this.accounts.map((a) => a.id), ...(this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id) })),
     'GET settings': () => this.settings,
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
@@ -226,14 +240,41 @@ export class FakeServer {
     'GET contacts': () => this.contacts,
     'GET unread': () => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts }
+      const items = this.mail.filter((m) => m.accountId === FEEDS && m.folder !== 'done' && !m.seen)
+      const feeds = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, feeds }
     },
+    'POST feeds': ({ body }) => {
+      if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
+      const feed = { id: `f${this.nextUid++}`, url: body.url, title: new URL(body.url).hostname, siteUrl: null, checked: null, error: null }
+      this.feeds.push(feed)
+      return feed
+    },
+    'GET feeds': () => this.feeds.map((f) => ({ siteUrl: null, checked: null, error: null, icon: null, ...f })),
+    'PATCH feeds/:id': ({ path, body }) => {
+      const id = path.split('/')[1]
+      this.feeds = this.feeds.map((f) => (f.id === id ? { ...f, title: body.title } : f))
+      return this.feeds.find((f) => f.id === id)
+    },
+    'POST feeds/opml': ({ body }) => {
+      for (let i = 0; i < this.imported.added; i++) this.feeds.push({ id: `f${this.nextUid++}`, url: `https://imported.example/${i}`, title: `${body.text.trim()} ${i + 1}` })
+      return this.imported
+    },
+    'DELETE feeds/:id': ({ path }) => {
+      const id = path.split('/')[1]
+      this.feeds = this.feeds.filter((f) => f.id !== id)
+      this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
+    },
+    'POST feeds/refresh': () => ({ new: 0 }),
     'GET messages': ({ params }) => {
       const account = params.get('account')
       const folder = params.get('folder') ?? 'INBOX'
       const q = params.get('q')?.toLowerCase()
+      // All feeds is every feed's items not yet done; Unread and Starred are views of them.
+      const feedView: Record<string, (m: Summary) => boolean> = { INBOX: (m) => m.folder !== 'done', unread: (m) => m.folder !== 'done' && !m.seen, starred: (m) => m.starred }
+      const inView = (m: Summary) => (account === FEEDS && feedView[folder] ? feedView[folder](m) : m.folder === folder)
       const messages = this.mail
-        .filter((m) => (!account || m.accountId === account) && m.folder === folder && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
+        .filter((m) => (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
         .sort(newestFirst)
       return { messages, cursor: null, errors: this.errors }
     },

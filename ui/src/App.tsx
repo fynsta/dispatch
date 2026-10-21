@@ -32,6 +32,7 @@ import {
   api,
   displayName,
   events,
+  FEEDS,
   formatPerson,
   hueOf,
   itemOf,
@@ -41,6 +42,7 @@ import {
   type Attachment,
   type Cursor,
   type Draft,
+  type Feed,
   type Folder,
   type Identity,
   type Message,
@@ -59,6 +61,7 @@ import {
 } from './api'
 import { Composer, type Attaching } from './Composer'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
+import { FeedSettings } from './Feeds'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
@@ -69,6 +72,7 @@ import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
+import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, splitTerm, threadsOf, type Thread } from './threads'
@@ -86,6 +90,8 @@ type Overlay =
   | { name: 'writing' }
   | { name: 'identities' }
   | { name: 'source'; summary: Summary }
+  | { name: 'subscribe' }
+  | { name: 'feeds' }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
 /** Where "get me to zero" marks done: the inbox of an account or of all of them. */
@@ -139,6 +145,8 @@ export function App() {
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [foldersLoaded, setFoldersLoaded] = useState(false)
   const [unread, setUnread] = useState<Record<string, number>>({})
+  // Unread feed items, in all feeds (INBOX) and in each, by its ID.
+  const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
@@ -216,6 +224,11 @@ export function App() {
     return folder ? folderName(folder) : path
   }
   const viewRole = view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox'
+  // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
+  const inFeeds = view.account === FEEDS
+  const isFeed = (t: Thread) => t.accountId === FEEDS
+  /** The account a message would be written from: the one shown, or the first. */
+  const writingAccount = () => (view.account && !inFeeds ? view.account : accounts?.[0]?.id)
 
   const notify = useCallback((text: string, undo = false, duration = 3500) => {
     setToast({ text, undo })
@@ -265,8 +278,8 @@ export function App() {
   }, [])
 
   const refreshUnread = useCallback(() => {
-    api<{ accounts: Record<string, number> }>('unread')
-      .then((r) => setUnread(r.accounts))
+    api<{ accounts: Record<string, number>; feeds?: Record<string, number> }>('unread')
+      .then((r) => (setUnread(r.accounts), setFeedUnread(r.feeds ?? {})))
       .catch(() => {})
   }, [])
 
@@ -357,10 +370,18 @@ export function App() {
     load().then(hideSplash)
   }, [accountIds, view, search, load])
 
-  // An account removed takes its view with it.
+  // An account removed takes its view with it; the feeds are no account.
   useEffect(() => {
-    if (view.account && accounts && !accounts.some((a) => a.id === view.account)) setView({})
+    if (view.account && view.account !== FEEDS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
   }, [accounts, view.account])
+
+  // A feed unsubscribed from takes its view with it, to all feeds, or after the last one to the inbox.
+  useEffect(() => {
+    if (view.account !== FEEDS || !accounts) return
+    const list = folders[FEEDS]
+    if (!list) setView({})
+    else if (view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
+  }, [folders, view, accounts])
 
   // New mail every minute, without moving the list under the reader; the server's events bring it sooner where the host allows.
   useEffect(() => {
@@ -632,7 +653,7 @@ export function App() {
 
   /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
   function toggleMute(list: Thread[]) {
-    if (!list.length) return
+    if (!list.length || feedsCannot(list, 'muted')) return
     if (!list.every(isMuted)) return move(list, { mute: true }, counted(list.length, 'muted and marked done'))
     setChecked(new Set())
     api('unmute', { threads: list.map(conversationOf) })
@@ -680,13 +701,21 @@ export function App() {
   }
 
   function spam(list: Thread[]) {
+    if (feedsCannot(list, 'marked spam')) return
     if (viewRole === 'spam') move(list, 'inbox', counted(list.length, 'moved to Inbox'))
     else move(list, 'spam', counted(list.length, 'marked spam'))
   }
 
+  /** Whether `list` has feed items, which cannot `what`; it says so. */
+  function feedsCannot(list: Thread[], what: string) {
+    if (!list.some(isFeed)) return false
+    notify(`Feed items can’t be ${what}.`)
+    return true
+  }
+
   /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
-    if (!list.length) return
+    if (!list.length || feedsCannot(list, 'snoozed')) return
     const pick = (at: Date) => {
       if (viewRole !== 'snoozed') return move(list, { until: at }, counted(list.length, `snoozed until ${timeOf(at)}`))
       setChecked(new Set())
@@ -707,6 +736,8 @@ export function App() {
   /** ⌘U: unsubscribes from the lists the conversations came through, the best way each sender offers, and marks them done. */
   async function unsubscribe(list: Thread[]) {
     if (!list.length) return
+    // A feed's items unsubscribe from the feed.
+    if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
     notify('Unsubscribing…', false, 15_000)
     const results = await Promise.all(
       list.map(async (thread): Promise<Unsubscribed> => {
@@ -740,7 +771,7 @@ export function App() {
 
   /** V: the palette, listing the folders of the conversations' account to move them to. */
   function chooseFolder(list: Thread[]) {
-    if (!list.length) return
+    if (!list.length || feedsCannot(list, 'moved to a folder')) return
     const accountIds = new Set(list.map((t) => t.accountId))
     if (accountIds.size > 1) return notify('Pick conversations from one account to move them to a folder.')
     const [accountId] = accountIds
@@ -754,6 +785,7 @@ export function App() {
 
   async function reply(kind: ReplyKind) {
     const thread = current
+    if (thread && feedsCannot([thread], kind === 'forward' ? 'forwarded' : 'answered')) return
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     // The newest message answers for the conversation, as in Gmail.
@@ -775,13 +807,13 @@ export function App() {
   }
 
   function compose() {
-    const id = view.account ?? accounts?.[0]?.id
+    const id = writingAccount()
     if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
   /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
   function writeTo(url: string) {
-    const id = view.account ?? accounts?.[0]?.id
+    const id = writingAccount()
     if (id) writeLink(id, undefined, parseMailto(url))
   }
 
@@ -796,7 +828,7 @@ export function App() {
   function openLink(url: string) {
     const link = parseLink(url)
     if (!link) return notify(`Dispatch does not know the link ${url}.`, false, 6000)
-    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: view.account })
+    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
     if ('error' in target) return notify(target.error, false, 6000)
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify('Send or close this message first.', false, 6000)
@@ -937,6 +969,38 @@ export function App() {
     }
   }
 
+  /** A feed just followed: its folder is listed, and shown. */
+  async function followed(feed: Feed) {
+    await refreshFolders().catch(() => {})
+    refreshUnread()
+    show({ account: FEEDS, folder: feed.id })
+    notify(`Subscribed to ${feed.title}`)
+  }
+
+  /** Stops following feeds, which forgets what they brought; the view of one goes back to all feeds, or to the inbox after the last. */
+  async function unfollow(ids: string[]) {
+    if (!ids.length) return
+    const names = ids.map((id) => folders[FEEDS]?.find((f) => f.path === id)?.name ?? 'the feed')
+    try {
+      for (const id of ids) await api(`feeds/${id}`, undefined, 'DELETE')
+    } catch (e) {
+      return notify((e as Error).message)
+    }
+    // Its view, if it is shown, goes as the folders are listed without it.
+    if (!inFeeds) load()
+    await refreshFolders().catch(() => {})
+    refreshUnread()
+    notify(ids.length > 1 ? `Unsubscribed from ${ids.length} feeds` : `Unsubscribed from ${names[0]}`)
+  }
+
+  /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
+  async function refresh() {
+    if (inFeeds) await api('feeds/refresh', view.folder && !roleOf(FEEDS, view.folder) ? { id: view.folder } : {}).catch((e) => notify(e.message))
+    load()
+    refreshUnread()
+    if (inFeeds) refreshFolders().catch(() => {})
+  }
+
   const sidebar = settings.sidebar ?? {}
   function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
     const next = { ...settings.sidebar, ...changes }
@@ -953,7 +1017,8 @@ export function App() {
   const personSettings = settings.person ?? {}
   const ownAddresses = new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)])
   const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
-  const readList = openThread ? (openConversation ?? openThread.messages) : []
+  // A feed's item has nobody to show.
+  const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : []
   /** Whose a message is: its sender, or for one of yours, the first person it went to. */
   const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
   const peopleHere = [
@@ -1115,8 +1180,8 @@ export function App() {
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'inbox') return setView(view.account ? { account: view.account } : {})
-    const candidates = (accounts ?? []).filter((a) => !view.account || a.id === view.account)
-    const found = candidates.flatMap((a) => (folders[a.id] ?? []).filter((f) => f.role === role).map((f) => ({ account: a.id, folder: f.path })))
+    const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || a.id === view.account).map((a) => a.id)
+    const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
     if (found.length === 1) setView(found[0])
     else if (found.length > 1) setOverlay({ name: 'palette', text: ROLE_NAMES[role] })
     else notify(`There is no ${ROLE_NAMES[role]} folder.`)
@@ -1314,7 +1379,7 @@ export function App() {
   if (!accounts.length) return <div className="app"><Accounts accounts={[]} onChanged={refreshAccounts} /></div>
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  const title = search ? `Search` : folderOfView ? folderName(folderOfView) : 'Inbox'
+  const title = search ? `Search` : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
@@ -1325,26 +1390,41 @@ export function App() {
   const marksRead = listed.some((t) => !t.seen)
   const fromList = Boolean(openThread && (openConversation ?? openThread.messages).some((m) => listMail.has(m.id)))
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
+  // What only mail can do leaves the toolbar and the palette among feed items.
+  const mailOnly = openThread ? !isFeed(openThread) : !inFeeds
+  const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   const commands: Command[] = [
     { id: 'compose', label: 'Compose', group: 'Actions', keys: 'C', run: compose },
     { id: 'search', label: 'Search', group: 'Actions', keys: '/', run: openSearch },
     { id: 'undo', label: 'Undo', group: 'Actions', keys: 'Z', run: undoLast },
     { id: 'select-all', label: 'Select all', group: 'Actions', keys: '⌘A', run: () => setChecked(new Set(threads.map((t) => t.id))) },
-    { id: 'move', label: 'Move to folder', group: 'Actions', keys: 'V', run: () => chooseFolder(targets()) },
-    { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: 'H', run: () => snooze(targets()) },
-    ...(viewRole === 'snoozed'
-      ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
+    ...(mailOnly
+      ? [
+          { id: 'move', label: 'Move to folder', group: 'Actions', keys: 'V', run: () => chooseFolder(targets()) },
+          { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: 'H', run: () => snooze(targets()) },
+          ...(viewRole === 'snoozed'
+            ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
+            : []),
+          { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
+          { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: '⇧M', run: () => toggleMute(targets()) },
+          ...(viewRole === 'inbox' && !search ? [{ id: 'zero', label: 'Get me to zero', group: 'Actions', run: getToZero }] : []),
+          ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
+          { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
+        ]
       : []),
-    { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
-    { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: '⇧M', run: () => toggleMute(targets()) },
-    ...(viewRole === 'inbox' && !search ? [{ id: 'zero', label: 'Get me to zero', group: 'Actions', run: getToZero }] : []),
-    ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
-    { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
-    { id: 'refresh', label: 'Refresh', group: 'Actions', run: () => (load(), refreshUnread()) },
-    { id: 'search-important', label: 'Important mail', group: 'Search', keys: 'is:important', run: () => searchFor('is:important') },
-    { id: 'search-other', label: 'Other mail', group: 'Search', keys: 'is:other', run: () => searchFor('is:other') },
-    ...(sender
+    ...(viewRole === 'archive' && inFeeds ? [{ id: 'undone', label: 'Move back to its feed', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved back')) }] : []),
+    { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },
+    { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
+    { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => setOverlay({ name: 'feeds' }) },
+    ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
+    ...(!inFeeds
+      ? [
+          { id: 'search-important', label: 'Important mail', group: 'Search', keys: 'is:important', run: () => searchFor('is:important') },
+          { id: 'search-other', label: 'Other mail', group: 'Search', keys: 'is:other', run: () => searchFor('is:other') },
+        ]
+      : []),
+    ...(sender && mailOnly
       ? [{ id: 'sort-sender', label: `Count mail from ${sender} as ${otherSide === 'important' ? 'Important' : 'Other'}`, group: 'Actions', run: () => sortSender(sender, otherSide) }]
       : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
@@ -1388,6 +1468,12 @@ export function App() {
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
       })),
     ),
+    ...(folders[FEEDS] ?? []).map((f) => ({
+      id: `${FEEDS}:${f.path}`,
+      label: f.name,
+      group: 'Feeds',
+      run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
+    })),
   ]
   commandsRef.current = commands
 
@@ -1398,6 +1484,8 @@ export function App() {
           accounts={accounts}
           folders={folders}
           unread={unread}
+          feedFolders={folders[FEEDS]}
+          feedUnread={feedUnread}
           view={view}
           collapsed={sidebar.collapsed ?? []}
           folderOrder={sidebar.folders ?? {}}
@@ -1407,6 +1495,8 @@ export function App() {
           onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
           onSettings={(id) => setOverlay({ name: 'accounts', start: { name: 'settings', id } })}
           onAdd={() => setOverlay({ name: 'accounts', start: { name: 'email' } })}
+          onSubscribe={() => setOverlay({ name: 'subscribe' })}
+          onManageFeeds={() => setOverlay({ name: 'feeds' })}
           onHide={toggleSidebar}
         />
       )}
@@ -1421,26 +1511,32 @@ export function App() {
               <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys="U" onClick={() => setReading(false)} />
               <span className="divider" />
               <Action icon={<Check size={16} />} label="Done" keys="E" onClick={() => move([openThread], 'archive', 'Marked done')} />
-              <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={() => snooze([openThread])} />
+              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={() => star([openThread])} />
               <Action icon={<Mail size={16} />} label="Mark unread" keys="⇧U" onClick={() => toggleRead([{ ...openThread, seen: true }])} />
-              <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={() => chooseFolder([openThread])} />
-              <Action
-                icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
-                label={isMuted(openThread) ? 'Unmute' : 'Mute'}
-                keys="⇧M"
-                onClick={() => toggleMute([openThread])}
-              />
+              {mailOnly && (
+                <>
+                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={() => chooseFolder([openThread])} />
+                  <Action
+                    icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
+                    label={isMuted(openThread) ? 'Unmute' : 'Mute'}
+                    keys="⇧M"
+                    onClick={() => toggleMute([openThread])}
+                  />
+                </>
+              )}
               {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={() => unsubscribe([openThread])} />}
-              <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={() => spam([openThread])} />
+              {mailOnly && <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={() => spam([openThread])} />}
               <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={() => move([openThread], 'trash', 'Deleted')} />
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
-              <span className="group optional">
-                <span className="divider" />
-                <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => reply('reply')} />
-                <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => reply('all')} />
-                <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => reply('forward')} />
-              </span>
+              {mailOnly && (
+                <span className="group optional">
+                  <span className="divider" />
+                  <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => reply('reply')} />
+                  <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => reply('all')} />
+                  <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => reply('forward')} />
+                </span>
+              )}
             </div>
           ) : (
             <div className="actions">
@@ -1448,7 +1544,7 @@ export function App() {
               {picked > 0 && <span className="picked">{picked} selected</span>}
               <span className="divider" />
               <Action icon={<Check size={16} />} label="Done" keys="E" disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />
-              <Action icon={<Clock size={16} />} label="Snooze" keys="H" disabled={!current} onClick={() => snooze(listed)} />
+              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" disabled={!current} onClick={() => snooze(listed)} />}
               <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys="S" disabled={!current} onClick={() => star(listed)} />
               <Action
                 icon={marksRead ? <MailOpen size={16} /> : <Mail size={16} />}
@@ -1457,8 +1553,12 @@ export function App() {
                 disabled={!current}
                 onClick={() => toggleRead(listed)}
               />
-              <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" disabled={!current} onClick={() => chooseFolder(listed)} />
-              <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" disabled={!current} onClick={() => spam(listed)} />
+              {mailOnly && (
+                <>
+                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" disabled={!current} onClick={() => chooseFolder(listed)} />
+                  <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" disabled={!current} onClick={() => spam(listed)} />
+                </>
+              )}
               <Action icon={<Trash2 size={16} />} label="Delete" keys="#" disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
             </div>
           )}
@@ -1578,7 +1678,7 @@ export function App() {
           <span><kbd>⌘K</kbd> Commands</span>
           <span><kbd>C</kbd> Compose</span>
           <span><kbd>E</kbd> Done</span>
-          <span><kbd>H</kbd> Snooze</span>
+          {mailOnly && <span><kbd>H</kbd> Snooze</span>}
           <span><kbd>X</kbd> Select</span>
           <span><kbd>Z</kbd> Undo</span>
           <span><kbd>/</kbd> Search</span>
@@ -1592,6 +1692,14 @@ export function App() {
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'feeds' && (
+        <FeedSettings
+          onSubscribe={() => setOverlay({ name: 'subscribe' })}
+          onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'zero' && (
         <Palette
           commands={ZERO.map((z, i) => ({
