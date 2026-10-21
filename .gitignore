@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Videos scripts/demo records, to show what a change does.
+demos/

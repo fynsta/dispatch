@@ -1,8 +1,59 @@
 # Working on Dispatch
 
+Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local server (`server/`, ImapFlow, Nodemailer,
+mailparser) and a React UI (`ui/`). The README describes every feature in plain prose about what the user sees; a
+new feature gets a bullet there in the same voice.
+
 ## Git
 
 - No merge commits. Bring a branch up to date by rebasing it onto `main`, and land it on `main` as a fast-forward, so history stays one straight line.
+
+## Testing
+
+- `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types, `npm run test:servers` the tests
+  against Dovecot and Mailpit in Docker.
+- Never use the user's real mail accounts or their running Dispatch. The headless backend shares the installed app's
+  data unless it gets a folder of its own: `--user-data-dir=<scratch folder>`. Test mail goes to Dovecot and Mailpit.
+- Don't launch, focus or drive windows on the user's screen (no `open -a`, visible test windows, Quick Look or
+  notifications): they work on this Mac while agents run. Verify headlessly.
+- Other agents may work in parallel: use your own git worktree and your own ports.
+
+## Prove your work with a video
+
+When a change shows in the app, record it doing what it should and hand the video over with your report:
+
+```bash
+scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js
+```
+
+`run.sh` starts Dovecot and Mailpit in Docker on free ports, a headless backend with a throwaway data folder, seeds a
+test account with mail, films the app in an offscreen window (nothing shows on screen) while a driver script acts in
+it, and cleans everything up. It writes `demos/<driver>.mp4` (ignored by git) and `demos/<driver>-sheet.jpg`, a
+contact sheet with a still every 3 seconds, and prints what the driver returned and the mail that reached Mailpit.
+
+To show your change:
+
+1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
+   the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
+   `click` with a visible pointer, `field`, `top`, `row`, `pickFiles` in place of the file picker). Return what you
+   saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
+2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
+   `forgotten-attachment.seed.json`: the account, its signature, inbox messages); otherwise `seed.mjs` seeds two.
+3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
+   look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or
+   captions out of step. Fix and run again until it is right.
+4. Send the user the `.mp4` and say in a line what it shows.
+
+Things that trip drivers up:
+
+- Keys are dispatched as `KeyboardEvent`s: global keys on `document.body`, composer keys where focus is
+  (`keyHere`). A synthetic ↵ doesn't press a button; click the focused one instead.
+- Never let a native dialog open (the file picker, `confirm`): it would land on the user's screen. Use `pickFiles`,
+  and avoid paths that call `confirm` (Discard on a non-empty draft).
+- Sending waits five seconds for Undo: wait about 6.5 s at the end, or the last message never goes.
+- Pick an address suggestion (↵ in the field) rather than leaving the list open over the next field.
+- `KEEP=1` keeps the work folder with the frames and `backend.log`; `scripts/demo/encode.sh <frames> <out.mp4>`
+  re-encodes. Without ffmpeg installed, encoding runs ffmpeg in Docker.
 
 ## Testing the packaged app's links
 
@@ -12,7 +63,6 @@ To check that macOS hands `mailto:` or `dispatch:` links to a packaged build wit
 - Put it in a folder that isn't temporary, such as the ignored `dist/`. Launch Services marks apps under `/private/tmp` as launch-disabled, and they never get links.
 - In the copy's `main.js` only (`npx asar extract` its `app.asar` into `app/`, then re-sign ad hoc):
   - change `app.setName` to the copy's name, so it gets a keychain item of its own instead of asking for Dispatch's;
-  - change the headless port 4517, which other sessions use;
   - make `show()` only `server.tell(event)` when headless.
-- Register the copy with `lsregister -f`. Launch it with `open -g -n --env DISPATCH_HEADLESS=1 --env DISPATCH_TOKEN=… <app> --args --user-data-dir=<scratch>`. Open its UI in the browser pane and send links with `open -g '<link>'`, which keeps them in the background.
+- Register the copy with `lsregister -f`. Launch it with `open -g -n --env DISPATCH_HEADLESS=1 --env DISPATCH_PORT=<free port> --env DISPATCH_TOKEN=… <app> --args --user-data-dir=<scratch>`. Open its UI in the browser pane and send links with `open -g '<link>'`, which keeps them in the background.
 - Afterwards: quit the copy, `lsregister -u` it, delete it and its data, and `security delete-generic-password -s "<Name> Safe Storage"`.

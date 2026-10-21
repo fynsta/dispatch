@@ -202,7 +202,8 @@ app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force:
 app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
   server = await startServer({
-    port: headless ? 4517 : 0,
+    // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
+    port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
     token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),

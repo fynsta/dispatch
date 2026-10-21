@@ -1,0 +1,63 @@
+#!/bin/zsh
+# Records a video of Dispatch doing what a driver script says, to show a change working.
+#
+#   scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js [demos/forgotten-attachment.mp4]
+#
+# Everything is throwaway and nothing shows on screen: Dovecot and Mailpit in Docker on free ports, a headless
+# backend with a data folder of its own (never the real accounts), seeded with seed.mjs, and an offscreen window
+# that record.cjs films. Writes the .mp4, a contact sheet of stills beside it (-sheet.jpg) for checking the video
+# without watching it, and prints what the driver returned and what reached Mailpit. KEEP=1 keeps the work folder.
+set -euo pipefail
+cd "${0:A:h}/../.."
+driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
+driver=${driver:A}
+out=${2:-demos/${driver:t:r}.mp4}
+mkdir -p "${out:h}"
+out=${out:A}
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
+name=dispatch-demo-$$
+free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
+imap=$(free) smtp=$(free) web=$(free) port=$(free)
+token=demo-$RANDOM$RANDOM
+backend=
+
+cleanup() {
+  [[ -n $backend ]] && kill $backend 2>/dev/null || true
+  docker rm -f $name-dovecot $name-mailpit >/dev/null 2>&1 || true
+  [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
+}
+trap cleanup EXIT INT TERM
+
+echo "Starting Dovecot (IMAP $imap) and Mailpit (SMTP $smtp, web $web)…"
+docker run -d --name $name-dovecot -p 127.0.0.1:$imap:31143 -e USER_PASSWORD=pass \
+  -v "$PWD/test/dovecot.conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
+docker run -d --name $name-mailpit -p 127.0.0.1:$smtp:1025 -p 127.0.0.1:$web:8025 \
+  -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 "${MAILPIT_IMAGE:-axllent/mailpit}" >/dev/null
+
+echo "Building the UI…"
+npx vite build --logLevel error
+
+echo "Starting a headless backend on $port…"
+DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+backend=$!
+for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done
+
+seed=${driver:r}.seed.json
+[[ -f $seed ]] || seed=
+DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_SEED=$seed node scripts/demo/seed.mjs
+
+echo "Recording ${driver:t}…"
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" \
+  npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
+
+scripts/demo/encode.sh "$work/frames" "$out"
+
+echo "Mail that reached Mailpit:"
+curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
+  let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+    for (const m of JSON.parse(s).messages.reverse())
+      console.log(`  to ${m.To.map((t) => t.Address).join(", ")}: "${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
+  })'
+echo "Video: $out"
+echo "Stills: ${out:r}-sheet.jpg"
