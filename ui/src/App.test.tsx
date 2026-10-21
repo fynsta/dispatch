@@ -876,7 +876,7 @@ describe('search and the palette', () => {
       return { messages: server.mail.filter((m) => m.subject === 'Lunch on Friday?'), cursor: null, errors: [], deeper: true }
     })
     press('/')
-    await userEvent.type(screen.getByPlaceholderText('Search'), 'lunch{Enter}')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
     // A message both found shows once.
     await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Lunch in 2024']))
     expect(server.requests('GET messages').at(-1)!.params.get('deep')).toBe('1')

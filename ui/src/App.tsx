@@ -261,7 +261,7 @@ export function App() {
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
         if (page.deeper && mode === 'replace') {
-          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, q: search, deep: 1 })}`)
+          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, q: serverQuery, deep: 1 })}`)
           if (id !== loadId.current) return
           setMessages((list) =>
             [...list, ...deeper.messages.filter((m) => !list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId)))].sort(newestFirst),
