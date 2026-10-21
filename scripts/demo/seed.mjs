@@ -44,7 +44,8 @@ if (seed.signature) await api('settings', { signatures: { [account.id]: seed.sig
 const client = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: email, pass: 'pass' }, logger: false })
 await client.connect()
 // A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) as
-// parts beside its text, `seen` and `starred`, and an `id` that a later message's `replyTo` names to join its conversation.
+// parts beside its text, `attachments` (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a
+// later message's `replyTo` names to join its conversation.
 const ids = {}
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
@@ -59,10 +60,19 @@ for (const m of seed.messages ?? []) {
   const parts = [['text/plain; charset=utf-8', m.text]]
   if (m.html) parts.push(['text/html; charset=utf-8', m.html])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
-  const body =
+  const alternative =
     parts.length === 1
       ? [`Content-Type: ${parts[0][0]}`, '', crlf(m.text), '']
       : ['Content-Type: multipart/alternative; boundary="seed"', '', ...parts.flatMap(([type, text]) => ['--seed', `Content-Type: ${type}`, '', crlf(text)]), '--seed--', '']
+  const files = (m.attachments ?? []).flatMap((a) => [
+    '--files',
+    `Content-Type: application/octet-stream; name="${a.filename}"`,
+    `Content-Disposition: attachment; filename="${a.filename}"`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(a.text ?? '').toString('base64'),
+  ])
+  const body = files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
   const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : [])]
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }

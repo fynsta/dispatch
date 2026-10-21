@@ -31,6 +31,7 @@ import { bodyStore } from './bodies'
 import {
   accountName,
   api,
+  apiFile,
   displayName,
   events,
   FEEDS,
@@ -78,6 +79,7 @@ import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
+import { pdfName, printDocument } from './print'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, splitTerm, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
@@ -119,7 +121,7 @@ type ServerEvent =
 /** What the Mac app offers beyond the browser; see /api/desktop. */
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 type FolderSize = { folders: number; messages: number }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
@@ -164,7 +166,7 @@ export function App() {
   const accountOrder = settings.sidebar?.accounts
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null })
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
@@ -1090,6 +1092,31 @@ export function App() {
     }
   }
 
+  /**
+   * ⌘P prints the conversation being read, and Save as PDF saves it, as a page of its own: every message, folded or
+   * not, or with `one` only the one N and P are on. The Mac app renders it out of sight and shows the print dialog, or
+   * makes the PDF, which is downloaded as attachments are, and so saved where the save dialog says.
+   */
+  async function print(as: 'print' | 'pdf', one = false) {
+    const printable = openThread && reader.current?.printable(one)
+    if (!openThread || !printable?.messages.length) return
+    const subject = openThread.subject || '(no subject)'
+    if (as === 'pdf') notify('Making the PDF…')
+    try {
+      const messages = await Promise.all(printable.messages.map((m) => bodies.get(m)))
+      const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: printable.images(summary, messages[i]) })))
+      if (as === 'print') return void (await api('print', { ...page, title: subject }))
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(await apiFile('pdf', page))
+      link.download = pdfName(subject)
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+      setToast(null)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer. */
   function send(draft: Draft) {
     const delay = (settings.undoSend ?? 5) * 1000
@@ -1567,6 +1594,7 @@ export function App() {
         if (shortcut === 'a' && !openThread) setChecked(new Set(threads.map((t) => t.id)))
         else if (shortcut === 'z') undoLast()
         else if (shortcut === 'u') unsubscribe(targets())
+        else if (shortcut === 'p' && openThread && desktop.print) print('print')
         else return
         e.preventDefault()
         return
@@ -1632,6 +1660,7 @@ export function App() {
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
   // What only mail can do leaves the toolbar and the palette among feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds
+  const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   const commands: Command[] = [
@@ -1651,6 +1680,18 @@ export function App() {
           ...(viewRole === 'inbox' && !search ? [{ id: 'zero', label: 'Get me to zero', group: 'Actions', run: getToZero }] : []),
           ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
           { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
+        ]
+      : []),
+    ...(openThread && desktop.print
+      ? [
+          { id: 'print', label: 'Print', group: 'Actions', keys: '⌘P', run: () => print('print') },
+          ...(openConversationLength > 1 ? [{ id: 'print-message', label: 'Print this message', group: 'Actions', run: () => print('print', true) }] : []),
+        ]
+      : []),
+    ...(openThread && desktop.pdf
+      ? [
+          { id: 'save-pdf', label: 'Save as PDF', group: 'Actions', run: () => print('pdf') },
+          ...(openConversationLength > 1 ? [{ id: 'save-pdf-message', label: 'Save this message as PDF', group: 'Actions', run: () => print('pdf', true) }] : []),
         ]
       : []),
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },

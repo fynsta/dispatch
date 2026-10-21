@@ -189,6 +189,13 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   return data as T
 }
 
+/** A file the server makes, such as a PDF, from what is posted. */
+export async function apiFile(path: string, body: unknown): Promise<Blob> {
+  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
+  return response.blob()
+}
+
 /** Where a mailbox's auto-reply or filters are kept: with Gmail, Outlook, the mail server's Sieve, or in Dispatch. */
 export type Keeper = 'google' | 'microsoft' | 'sieve' | 'dispatch'
 export type Audience = 'all' | 'contacts' | 'organisation'

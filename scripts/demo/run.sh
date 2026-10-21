@@ -8,6 +8,7 @@
 # that record.cjs films. Writes the .mp4, a contact sheet of stills beside it (-sheet.jpg) for checking the video
 # without watching it, and prints what the driver returned and what reached Mailpit. KEEP=1 keeps the work folder.
 # SHOTS=<folder> saves each shot(name) the driver takes there as <name>.png; THEME=dark and SCALE=2 set the look.
+# Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -40,7 +41,7 @@ echo "Building the UI…"
 npx vite build --logLevel error
 
 echo "Starting a headless backend on $port…"
-DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
 backend=$!
 for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done
 
@@ -49,7 +50,7 @@ seed=${driver:r}.seed.json
 DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"

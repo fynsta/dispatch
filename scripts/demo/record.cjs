@@ -3,11 +3,15 @@
 // Frames go to DEMO_FRAMES as numbered JPEGs, 25 a second; what the driver returns is printed, so a run can check
 // the state it showed. A driver that throws fails the run. With DEMO_SHOTS, each shot(name) the driver takes is saved
 // there as <name>.png; DEMO_THEME (light or dark) and DEMO_SCALE (2 for Retina) set how the app looks.
-const { app, BrowserWindow, nativeTheme } = require('electron')
+// Downloads, such as Save as PDF, go to DEMO_SAVES without a save dialog, and so do the PDFs the backend writes there in
+// place of printing (DISPATCH_PRINT_TO); each PDF that lands there is handed to the page, its first page as an image.
+const { app, BrowserWindow, nativeImage, nativeTheme } = require('electron')
 const fs = require('fs')
 const path = require('path')
 
 const { DEMO_URL, DEMO_DRIVER, DEMO_FRAMES, DEMO_SHOTS, DEMO_THEME, DEMO_SCALE, DEMO_WIDTH = '1280', DEMO_HEIGHT = '800' } = process.env
+const DEMO_SAVES = process.env.DEMO_SAVES || path.join(DEMO_FRAMES, '..', 'saved')
+fs.mkdirSync(DEMO_SAVES, { recursive: true })
 fs.rmSync(DEMO_FRAMES, { recursive: true, force: true })
 fs.mkdirSync(DEMO_FRAMES, { recursive: true })
 if (DEMO_SHOTS) fs.mkdirSync(DEMO_SHOTS, { recursive: true })
@@ -27,6 +31,29 @@ app.whenReady().then(async () => {
     const shot = /^demo-shot:([\w-]+)$/.exec(event.message ?? '')
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
   })
+  // Never a save dialog: it would open on the user's screen.
+  win.webContents.session.on('will-download', (_e, item) => item.setSavePath(path.join(DEMO_SAVES, item.getFilename())))
+  const handed = new Map()
+  const watcher = setInterval(async () => {
+    for (const name of fs.readdirSync(DEMO_SAVES).filter((n) => n.endsWith('.pdf'))) {
+      const file = path.join(DEMO_SAVES, name)
+      const size = fs.statSync(file).size
+      // Handed over once it has stopped growing.
+      if (handed.get(name) === 'done' || !size || handed.get(name) !== size) {
+        if (handed.get(name) !== 'done') handed.set(name, size)
+        continue
+      }
+      handed.set(name, 'done')
+      try {
+        const page = await nativeImage.createThumbnailFromPath(file, { width: 1100, height: 1400 })
+        const pdf = { name, size, image: page.toDataURL() }
+        console.log(`PDF made: ${name}, ${size} bytes`)
+        await win.webContents.executeJavaScript(`window.demo.saved(${JSON.stringify(pdf)})`)
+      } catch (e) {
+        console.error(`Could not hand over ${name}:`, e)
+      }
+    }
+  }, 250)
   await win.loadURL(DEMO_URL)
   // The first sync and the splash take a moment.
   await new Promise((r) => setTimeout(r, 2500))
@@ -45,6 +72,7 @@ app.whenReady().then(async () => {
     console.error('Driver failed:', e)
   }
   clearInterval(timer)
+  clearInterval(watcher)
   console.log(`Recorded ${n} frames (${(n / 25).toFixed(1)} s).`)
   app.exit(failed ? 1 : 0)
 })

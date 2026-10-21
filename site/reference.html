@@ -231,6 +231,15 @@ npm run package</code></pre>
             <h3>Attachments</h3>
             <p>The eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look without saving it anywhere you'd have to clean up.</p>
 
+            <h3>Printing and PDFs</h3>
+            <p>
+              <kbd>⌘P</kbd>, reading, prints the conversation as a clean page: the subject, then each message, folded or not, with whom it is from and to, its date and
+              its text, and its files by name. It prints light even in dark mode, and HTML mail as it was sent. Images print only where the message shows them; Dispatch
+              never loads images just to print them. <kbd>⌘K</kbd> → <strong>Save as PDF</strong> saves the same page as a PDF named after the subject, and
+              <strong>Print this message</strong> and <strong>Save this message as PDF</strong> take only the message <kbd>N</kbd> and <kbd>P</kbd> are on. Both are in
+              the File menu too.
+            </p>
+
             <h3>Invitations</h3>
             <p>A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.</p>
           </div>
@@ -496,6 +505,8 @@ npm run package</code></pre>
                   <li>Mute / Unmute <kbd>⇧M</kbd></li>
                   <li>Get me to zero, in the inbox</li>
                   <li>Show original, reading</li>
+                  <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
+                  <li>Save as PDF, and Save this message as PDF, reading</li>
                   <li>Mark as spam / Not spam <kbd>!</kbd></li>
                   <li>Refresh</li>
                   <li>Count mail from <em>sender</em> as Important / Other</li>
@@ -606,6 +617,7 @@ npm run package</code></pre>
                     <tr><td><kbd>!</kbd></td><td>Spam / not spam</td></tr>
                     <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
                     <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
+                    <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
                     <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
                     <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
@@ -630,7 +642,7 @@ npm run package</code></pre>
               </div>
             </div>
             <p>
-              Compose, Search, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              Compose, Search, Print, Save as PDF, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
               the window's: <kbd>C</kbd> typed in the composer stays a letter.
             </p>
           </div>

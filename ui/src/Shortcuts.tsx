@@ -28,6 +28,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['⇧U', 'Mark read / unread'],
       ['⇧M', 'Mute / unmute'],
       ['⌘U', 'Unsubscribe'],
+      ['⌘P', 'Print, reading'],
       ['C', 'Compose'],
       ['R / A / F', 'Reply / reply all / forward'],
       ['⌘↵', 'Send'],

@@ -2026,6 +2026,56 @@ describe('from the Mac app', () => {
   })
 })
 
+describe('printing', () => {
+  async function reading(desktop: { print?: boolean; pdf?: boolean }) {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, ...desktop }
+    server.bodies.set('<numbers@test>', { text: 'The numbers are in.', attachments: [{ index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('Enter')
+    await screen.findByText('The numbers are in.')
+    return server
+  }
+
+  it('prints the conversation being read with ⌘P', async () => {
+    const server = await reading({ print: true, pdf: true })
+    press('p', { metaKey: true })
+    await waitFor(() => expect(server.requests('POST print')).toHaveLength(1))
+    const { html, allowed, title } = server.requests('POST print')[0].body as { html: string; allowed: string[]; title: string }
+    expect(title).toBe('Quarterly numbers')
+    expect(allowed).toEqual([])
+    expect(html).toContain('<h1>Quarterly numbers</h1>')
+    expect(html).toContain('The numbers are in.')
+    expect(html).toContain('q3.pdf')
+  })
+
+  it('saves it as a PDF named after its subject, from the palette', async () => {
+    const server = await reading({ print: true, pdf: true })
+    const clicked: { download: string; href: string }[] = []
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = () => 'blob:pdf'
+      static revokeObjectURL = () => {}
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ download: this.download, href: this.href })
+    })
+    press('k', { metaKey: true })
+    fireEvent.click(palette().getByText('Save as PDF'))
+    await waitFor(() => expect(clicked).toEqual([{ download: 'Quarterly numbers.pdf', href: 'blob:pdf' }]))
+    expect((server.requests('POST pdf')[0].body as { html: string }).html).toContain('The numbers are in.')
+  })
+
+  it('offers neither in a browser', async () => {
+    const server = await reading({})
+    press('p', { metaKey: true })
+    press('k', { metaKey: true })
+    expect(palette().queryByText('Print')).toBeNull()
+    expect(palette().queryByText('Save as PDF')).toBeNull()
+    expect(server.requests('POST print')).toHaveLength(0)
+  })
+})
+
 describe('mailbox settings', () => {
   it('lists every account’s filters under Filters, each under its name', async () => {
     const server = twoAccounts()

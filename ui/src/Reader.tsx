@@ -9,8 +9,16 @@ import { InviteCard } from './Invite'
 import { shortDate } from './MessageList'
 import type { Thread } from './threads'
 
-/** What the app asks of the reader: to take the keys it knows, and which message they are on. */
-export type ReaderControl = { key: (e: KeyboardEvent) => boolean; focused: () => Summary | undefined }
+/**
+ * What the app asks of the reader: to take the keys it knows, which message they are on, and what to print: the
+ * conversation's messages, every one, folded or not, but drafts, or just the one they are on, and whether each one's
+ * images show.
+ */
+export type ReaderControl = {
+  key: (e: KeyboardEvent) => boolean
+  focused: () => Summary | undefined
+  printable: (one?: boolean) => { messages: Summary[]; images: (summary: Summary, message: Message) => boolean }
+}
 
 /** A conversation to read; what can be done to it is in the app's toolbar. */
 type Props = {
@@ -46,6 +54,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const focused = found >= 0 ? found : list.length - 1
   const root = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<string | null>(null)
+  // Messages whose images Show images showed, for now.
+  const [imagesShown, setImagesShown] = useState(new Set<string>())
   const toggle = (m: Summary) => (setToggled((t) => new Map(t).set(m.id, !isOpen(m))), setFocusId(m.id))
 
   function go(delta: number) {
@@ -72,6 +82,10 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
       return true
     },
     focused: () => list[focused],
+    printable: (one) => ({
+      messages: one ? list.slice(focused, focused + 1) : list.filter((m) => !m.draft),
+      images: (summary, message) => imagesOn(summary, message, imagesFrom, imagesShown),
+    }),
   }
 
   const focusedMessage = list[focused]
@@ -120,7 +134,13 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={onLoaded} onTrust={onTrust} onQuickLook={onQuickLook} />
+                <MessageBody
+                  summary={m}
+                  bodies={bodies}
+                  imagesFrom={imagesFrom}
+                  imagesShown={imagesShown.has(m.id)}
+                  onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
+                  isOwn={own} onLoaded={onLoaded} onTrust={onTrust} onQuickLook={onQuickLook} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -148,6 +168,8 @@ function MessageBody({
   summary,
   bodies,
   imagesFrom,
+  imagesShown,
+  onShowImages,
   isOwn,
   onLoaded,
   onTrust,
@@ -156,6 +178,8 @@ function MessageBody({
   summary: Summary
   bodies: Bodies
   imagesFrom: string[]
+  imagesShown: boolean
+  onShowImages: () => void
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
@@ -163,7 +187,6 @@ function MessageBody({
 }) {
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
-  const [showImages, setShowImages] = useState(false)
   const dark = useDarkScheme()
   // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
@@ -187,8 +210,7 @@ function MessageBody({
       </div>
     )
   const sender = message.from.address?.toLowerCase() ?? ''
-  // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
-  const trusted = showImages || summary.accountId === FEEDS || imagesFrom.includes(sender)
+  const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
   // A feed is known by its address, which is long; its site's name says which it is.
   const senderName = /^https?:/.test(sender) ? hostOf(sender) : sender
   return (
@@ -214,7 +236,7 @@ function MessageBody({
           <ImageOff size={15} />
           <span>Images are off, so the sender can't see that you opened this.</span>
           <span className="spacer" />
-          <button className="link" onClick={() => setShowImages(true)}>
+          <button className="link" onClick={onShowImages}>
             Show images
           </button>
           {sender && (
@@ -260,6 +282,12 @@ function MessageBody({
       )}
     </>
   )
+}
+
+/** Whether a message's images show: once asked for, or from senders always allowed, or in a feed's items. */
+function imagesOn(summary: Summary, message: Message, imagesFrom: string[], shown = new Set<string>()) {
+  // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
+  return shown.has(summary.id) || summary.accountId === FEEDS || imagesFrom.includes(message.from.address?.toLowerCase() ?? '')
 }
 
 /** A hue of its own for a person or a domain, from its address or name. */

@@ -59,6 +59,9 @@ Things that trip drivers up:
   (`keyHere`). A synthetic ↵ doesn't press a button; click the focused one instead.
 - Never let a native dialog open (the file picker, `confirm`): it would land on the user's screen. Use `pickFiles`,
   and avoid paths that call `confirm` (Discard on a non-empty draft).
+- Printing and Save as PDF open no dialog in a demo: the backend writes what ⌘P would print as a PDF, and downloads
+  save without asking, both into the work folder's `saved/`. `nextPdf()` waits for the next one, and `showPage(pdf)`
+  shows its first page over the app (`showPage(null)` hides it).
 - Sending waits five seconds for Undo: wait about 6.5 s at the end, or the last message never goes.
 - Pick an address suggestion (↵ in the field) rather than leaving the list open over the next field.
 - `KEEP=1` keeps the work folder with the frames and `backend.log`; `scripts/demo/encode.sh <frames> <out.mp4>`

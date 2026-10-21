@@ -128,5 +128,31 @@ window.demo = (() => {
     await sleep(300)
   }
 
-  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles }
+  // The PDFs printing and Save as PDF made, as record.cjs hands them over: their name, size and first page as an image.
+  const pdfs = []
+  let taken = 0
+  const saved = (pdf) => pdfs.push(pdf)
+  /** The next PDF made that this has not returned yet, once it is. */
+  async function nextPdf(timeout = 15000) {
+    for (let waited = 0; pdfs.length === taken; waited += 100) {
+      if (waited > timeout) throw new Error('No PDF was made')
+      await sleep(100)
+    }
+    return pdfs[taken++]
+  }
+
+  const sheet = document.createElement('div')
+  sheet.style.cssText = 'position:absolute;inset:0;background:rgba(10,14,18,.72);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s'
+  const paper = document.createElement('img')
+  paper.style.cssText = 'max-height:84%;max-width:70%;background:#fff;box-shadow:0 12px 48px rgba(0,0,0,.5);border-radius:2px;margin-bottom:40px'
+  sheet.append(paper)
+  layer.prepend(sheet)
+  /** Shows a PDF's first page over the app, as on paper; `null` takes it away. */
+  async function showPage(pdf) {
+    if (pdf) paper.src = pdf.image
+    sheet.style.opacity = pdf ? 1 : 0
+    await sleep(350)
+  }
+
+  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles, saved, nextPdf, showPage }
 })()

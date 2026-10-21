@@ -13,10 +13,23 @@ const fake = vi.hoisted(() => {
     isPackaged: true,
     isDefaultProtocolClient: vi.fn(() => false),
     setAsDefaultProtocolClient: vi.fn(() => true),
+    getLocaleCountryCode: () => 'DE',
   }
+  // The session pages to print render in: what its scheme serves, and which requests it lets through.
+  fake.session = {
+    fromPartition: vi.fn(() => fake.printing),
+    printing: null,
+  }
+  fake.newPrinting = () =>
+    (fake.printing = {
+      protocol: { handle: vi.fn((scheme, handler) => (fake.printing.serve = handler)) },
+      webRequest: { onBeforeRequest: vi.fn((handler) => (fake.printing.filter = handler)) },
+      setPermissionRequestHandler: vi.fn(),
+    })
   fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
     Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null })
+    fake.newPrinting()
     fake.app.isPackaged = true
     const { broadcast, tell, move, shell, app, Menu } = fake
     for (const fn of [broadcast, tell, move, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
@@ -38,8 +51,13 @@ vi.mock('electron', () => {
       this.webContents = {
         setWindowOpenHandler: (handler) => (this.openHandler = handler),
         on: (event, handler) => (this.handlers[event] = handler),
+        id: fake.windows.length + 1,
+        // What a test does while the page is open, before the PDF is made.
+        printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
+        print: vi.fn((options, done) => (this.printed = done)),
       }
-      this.loadURL = vi.fn()
+      this.loadURL = vi.fn(async () => {})
+      this.destroy = vi.fn()
       this.show = vi.fn()
       this.focus = vi.fn()
       this.previewFile = vi.fn()
@@ -61,7 +79,7 @@ vi.mock('electron', () => {
       this.shown = true
     }
   }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: fake.nativeTheme, shell: fake.shell }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: fake.nativeTheme, session: fake.session, shell: fake.shell }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
 
@@ -365,10 +383,64 @@ describe('mail links', () => {
     expect(fake.options.desktop.quickLook).toBeTypeOf('function')
   })
 
-  it('offers nothing of the Mac app headless', async () => {
+  it('offers only PDFs headless, and printing to a folder where a demo says so', async () => {
     await launch({ headless: true })
-    expect(fake.options.desktop).toBeUndefined()
+    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined })
     expect(fake.menu).toBeNull()
+  })
+})
+
+describe('printing', () => {
+  const page = '<!doctype html><h1>Lunch?</h1>'
+
+  it('renders the page out of sight, without scripts, and makes a PDF of it', async () => {
+    await launch()
+    const made = await fake.options.desktop.pdf(page, ['https://pics.example/a.png?x=1&y=2'])
+    expect(made.toString()).toBe('%PDF')
+    const window = fake.windows.at(-1)
+    expect(window.options).toMatchObject({ show: false, webPreferences: { session: fake.printing, javascript: false, sandbox: true } })
+    expect(window.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^dispatch-print:\/\/page\d+\/$/))
+    expect(window.webContents.printToPDF).toHaveBeenCalledWith({ pageSize: 'A4', printBackground: true })
+    expect(window.destroy).toHaveBeenCalled()
+    expect(window.show).not.toHaveBeenCalled()
+  })
+
+  it('serves the page with a policy against scripts, and lets through only the addresses allowed', async () => {
+    await launch()
+    let served, filtered
+    let url
+    // What the window is served, and what its requests meet, while it is open.
+    fake.whilePrinting = async (window) => {
+      url = window.loadURL.mock.calls[0][0]
+      const response = await fake.printing.serve({ url })
+      served = { html: await response.text(), policy: response.headers.get('content-security-policy') }
+      const asks = (u) => new Promise((resolve) => fake.printing.filter({ url: u, webContentsId: window.webContents.id }, ({ cancel }) => resolve(cancel ? 'blocked' : 'loaded')))
+      filtered = {
+        allowed: await asks('https://pics.example/a.png'),
+        other: await asks('https://tracker.example/pixel.gif'),
+        data: await asks('data:image/png;base64,AAAA'),
+        file: await asks('file:///etc/passwd'),
+      }
+    }
+    await fake.options.desktop.pdf(page, ['https://pics.example/a.png'])
+    fake.whilePrinting = null
+    expect(served.html).toBe(page)
+    expect(served.policy).toMatch(/^default-src 'none';/)
+    expect(served.policy).not.toMatch(/script/)
+    expect(filtered).toEqual({ allowed: 'loaded', other: 'blocked', data: 'loaded', file: 'blocked' })
+    // Once it is done with, its page is gone.
+    expect(await (await fake.printing.serve({ url })).text()).toBe('')
+  })
+
+  it('shows the print dialog for the page, and closes its window once it is done', async () => {
+    await launch()
+    const printed = fake.options.desktop.print(page, [], 'Lunch?')
+    await vi.waitFor(() => expect(fake.windows.at(-1).printed).toBeTypeOf('function'))
+    const window = fake.windows.at(-1)
+    expect(window.destroy).not.toHaveBeenCalled()
+    window.printed(true)
+    await printed
+    expect(window.destroy).toHaveBeenCalled()
   })
 })
 
@@ -389,6 +461,8 @@ describe('the menu bar', () => {
       'Send-as Addresses…': undefined,
       Compose: 'C',
       Search: '/',
+      'Save as PDF…': undefined,
+      'Print…': 'CmdOrCtrl+P',
       'Add Account…': undefined,
       'Command Palette': 'CmdOrCtrl+K',
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',

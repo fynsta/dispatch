@@ -81,7 +81,8 @@ export function mail(fields: Partial<Summary> = {}): Summary {
   }
 }
 
-const answer = (status: number, data: unknown) => ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data }) as unknown as Response
+const answer = (status: number, data: unknown) =>
+  ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data, blob: async () => (data instanceof Blob ? data : new Blob([JSON.stringify(data)])) }) as unknown as Response
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 
@@ -102,7 +103,7 @@ export class FakeServer {
   zeroCounts: number[] = [0, 0, 0, 0]
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null } = { quickLook: false, mailApp: null }
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean } = { quickLook: false, mailApp: null }
   /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
   sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
@@ -275,6 +276,8 @@ export class FakeServer {
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
     'POST quicklook': () => ({}),
+    'POST print': () => ({}),
+    'POST pdf': () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
     'GET identities': () =>
       Object.fromEntries(
         this.accounts.map((a) => [

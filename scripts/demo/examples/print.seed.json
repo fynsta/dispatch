@@ -1,0 +1,19 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 900, "seen": true },
+    { "id": "offsite", "from": "Lena Vogel <lena@test.local>", "cc": "Jonas Weber <jonas@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite:\n\n- 5 to 7 May in the Taunus\n- 12 to 14 May in Mainz\n- 19 to 21 May at the Rheingau\n\nWhich week works for you?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "id": "offsite-reply", "replyTo": "offsite", "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena@test.local>", "folder": "Sent", "subject": "Re: Team offsite in May", "text": "Hi Lena,\n\nthe 12th works best for me. Mainz would be great.\n\nMila", "minutesAgo": 380 },
+    {
+      "replyTo": "offsite-reply",
+      "from": "Lena Vogel <lena@test.local>",
+      "cc": "Jonas Weber <jonas@test.local>",
+      "subject": "Re: Team offsite in May",
+      "text": "Perfect, Mainz it is. The agenda is attached.",
+      "html": "<div style=\"font-family:Georgia,serif;color:#222\"><p>Perfect, <b>Mainz</b> it is. I booked the rooms today.</p><table style=\"border-collapse:collapse;margin:12px 0\"><tr style=\"background:#1f4e79;color:#fff\"><th style=\"padding:6px 14px;text-align:left\">Day</th><th style=\"padding:6px 14px;text-align:left\">Plan</th></tr><tr style=\"background:#eaf1f8\"><td style=\"padding:6px 14px\">Tue 12 May</td><td style=\"padding:6px 14px\">Arrival, dinner by the Rhine</td></tr><tr><td style=\"padding:6px 14px\">Wed 13 May</td><td style=\"padding:6px 14px\">Roadmap workshop</td></tr><tr style=\"background:#eaf1f8\"><td style=\"padding:6px 14px\">Thu 14 May</td><td style=\"padding:6px 14px\">Wrap-up, back by 4 pm</td></tr></table><p>The full agenda is attached.</p><p>Lena</p></div>",
+      "attachments": [{ "filename": "Offsite agenda.pdf", "text": "Agenda" }],
+      "minutesAgo": 120
+    }
+  ]
+}

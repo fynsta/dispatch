@@ -32,7 +32,9 @@ import * as zero from './zero.js'
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
  * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, and `theme(theme)`
- * shows the window light, dark or as the system is, as Settings → Appearance says.
+ * shows the window light, dark or as the system is, as Settings → Appearance says. `print(html, allowed, title)` shows
+ * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
+ * the addresses in `allowed`.
  */
 export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
@@ -567,9 +569,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const shownSettings = () => ({ ...settings(), feeds: feedsOn() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
-  // What the Mac app offers beyond the browser: Quick Look, and whether it opens mail links ('default'), could ('other'), or cannot (null).
+  // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
+  // cannot (null), printing and PDFs.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
-  app.get('/api/desktop', (req, res) => res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp() }))
+  app.get('/api/desktop', (req, res) =>
+    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf) }),
+  )
 
   app.post('/api/desktop/mail-app', (req, res) => {
     if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the Mac app can open mail links.' })
@@ -584,6 +589,18 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
     await desktop.quickLook(attachment.filename ?? `attachment-${Number(index) + 1}`, attachment.content)
     res.json({})
+  })
+
+  // A page to print, or to save as a PDF, as print.ts in the UI makes it.
+  const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
+  app.post('/api/print', async (req, res) => {
+    if (!desktop?.print) return res.status(404).json({ error: 'Printing is only in the Mac app.' })
+    await desktop.print(...page(req.body), String(req.body.title ?? 'Message'))
+    res.json({})
+  })
+  app.post('/api/pdf', async (req, res) => {
+    if (!desktop?.pdf) return res.status(404).json({ error: 'Saving as PDF is only in the Mac app.' })
+    res.type('application/pdf').send(await desktop.pdf(...page(req.body)))
   })
 
   // Signatures that change go to Gmail as well; one it refuses stays in Dispatch, and the UI hears why.

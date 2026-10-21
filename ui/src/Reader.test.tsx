@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { Reader } from './Reader'
+import { Reader, type ReaderControl } from './Reader'
 import { threadsOf } from './threads'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
@@ -394,5 +394,44 @@ describe('the reply hint', () => {
   it('names whom I wrote to when the conversation is all mine', () => {
     open([mail({ from: self, to: [ben], seen: true })])
     expect(screen.getByRole('button', { name: /^Reply to Ben Okafor/ })).toBeInTheDocument()
+  })
+})
+
+describe('what prints', () => {
+  const control = () => ({ current: null }) as { current: ReaderControl | null }
+  const shown = (c: ReturnType<typeof control>) => c.current!.printable().messages.map((m) => m.snippet)
+
+  it('is every message, folded or not, but drafts', () => {
+    const messages = conversation()
+    const draft = mail({ folder: 'Drafts', subject: 'Re: Lunch?', parents: ['<3@test>'], from: self, draft: true, seen: true, date: day(4), snippet: 'Unsent' })
+    const c = control()
+    open(messages, { conversation: [...messages, draft], control: c })
+    expect(folded()).not.toHaveLength(0)
+    expect(shown(c)).toEqual(['Do you have time?', 'Count me in', 'See you there'])
+  })
+
+  it('is just the message N and P are on, when one is asked for', () => {
+    const c = control()
+    open(conversation(), { control: c })
+    expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Count me in'])
+    act(() => void c.current!.key(new KeyboardEvent('keydown', { key: 'p' })))
+    expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Do you have time?'])
+  })
+
+  it('has images where the reader shows them: once asked for, or from a trusted sender', async () => {
+    const message = mail({ from: shop, messageId: '<html@test>' })
+    const c = control()
+    open([message], { control: c }, { '<html@test>': { html: '<img src="https://images.example.com/a.png">' } })
+    const body = { from: shop } as Message
+    expect(c.current!.printable().images(message, body)).toBe(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show images' }))
+    expect(c.current!.printable().images(message, body)).toBe(true)
+  })
+
+  it('has the images of senders always allowed', () => {
+    const message = mail({ from: shop })
+    const c = control()
+    open([message], { control: c, imagesFrom: ['news@shop.example'] })
+    expect(c.current!.printable().images(message, { from: shop } as Message)).toBe(true)
   })
 })

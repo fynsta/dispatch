@@ -1189,7 +1189,9 @@ describe('feeds', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, print: false, pdf: false })
+    expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
+    expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
   })
@@ -1204,7 +1206,13 @@ describe('the Mac app', () => {
   })
 
   describe('with it', () => {
-    const desktop = { quickLook: vi.fn(async () => {}), mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() }, theme: vi.fn() }
+    const desktop = {
+      quickLook: vi.fn(async () => {}),
+      mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() },
+      theme: vi.fn(),
+      print: vi.fn(async () => {}),
+      pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
+    }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
     let themeAtStart
@@ -1233,10 +1241,23 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other' })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', print: true, pdf: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('prints a page, and makes a PDF of one, loading only what is allowed', async () => {
+      expect((await call('print', { html: '<h1>Lunch?</h1>', allowed: ['https://pics.example/a.png'], title: 'Lunch?' })).body).toEqual({})
+      expect(desktop.print).toHaveBeenCalledWith('<h1>Lunch?</h1>', ['https://pics.example/a.png'], 'Lunch?')
+      const response = await fetch(`${app.base}/api/pdf`, {
+        method: 'POST',
+        headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
+        body: JSON.stringify({ html: '<h1>Lunch?</h1>' }),
+      })
+      expect(response.headers.get('content-type')).toBe('application/pdf')
+      expect(await response.text()).toBe('%PDF-1.4 page')
+      expect(desktop.pdf).toHaveBeenCalledWith('<h1>Lunch?</h1>', [])
     })
 
     it('shows the window in the theme set, from the start and as it changes', async () => {
