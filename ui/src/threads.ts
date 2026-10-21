@@ -1,4 +1,4 @@
-import type { Summary } from './api'
+import type { Person, Split, Summary } from './api'
 
 /** A conversation as the list shows it: the messages of one folder that belong together, oldest first. */
 export type Thread = {
@@ -56,4 +56,21 @@ export function threadsOf(messages: Summary[]): Thread[] {
       }
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.latest.uid - a.latest.uid)
+}
+
+/**
+ * Which split of the inbox a conversation goes under: Other when everyone else who wrote in it is a list or a machine,
+ * Important when a person did or when it came back from snoozing. A sender put under one split takes their mail there.
+ */
+export function splitOf(thread: Thread, senders: Record<string, Split> = {}, isOwn: (p: Person) => boolean = () => false): Split {
+  const theirs = thread.messages.filter((m) => !m.draft && !isOwn(m.from))
+  const sender = senderOf(thread, isOwn)
+  if (sender && senders[sender]) return senders[sender]
+  if (thread.messages.some((m) => m.woke)) return 'important'
+  return theirs.length && theirs.every((m) => m.bulk) ? 'other' : 'important'
+}
+
+/** The address of whoever else wrote in a conversation last. */
+export function senderOf(thread: Thread, isOwn: (p: Person) => boolean = () => false) {
+  return thread.messages.findLast((m) => !m.draft && !isOwn(m.from))?.from.address?.toLowerCase()
 }

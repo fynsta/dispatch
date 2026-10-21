@@ -18,17 +18,19 @@ const ROLES = {
 }
 // The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
-// Envelope and flags, the headers that tie a message into its conversation, and the first 2 KB of the body for the preview line.
-// Gmail, and hosts with OBJECTID, also say which thread a message is in.
+// Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
+// and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in.
 const SUMMARY = {
   uid: true,
   flags: true,
   envelope: true,
   internalDate: true,
   threadId: true,
-  headers: ['content-type', 'content-transfer-encoding', 'references'],
+  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
+// Mail that came through a list or that a machine sent, which the split inbox puts under Other.
+const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b|^auto-submitted:\s*(?!no\b)\S/im
 
 /** Plain text is allowed only to this Mac, where a local bridge or test server listens. */
 export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host)
@@ -253,9 +255,15 @@ function summaries(account, folder, fetched) {
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
       draft: m.flags?.has('\\Draft') ?? false,
+      bulk: isBulk(account, m),
       snippet: await snippet(m),
     })),
   )
+}
+
+function isBulk(account, m) {
+  const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
+  return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || ROBOT.test(from))
 }
 
 function references(m) {

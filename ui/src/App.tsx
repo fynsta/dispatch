@@ -18,6 +18,7 @@ import {
   type Saved,
   type Scheduled,
   type Settings,
+  type Split,
   type Summary,
 } from './api'
 import { Composer } from './Composer'
@@ -27,7 +28,7 @@ import { Palette, type Command } from './Palette'
 import { Reader } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { hideSplash } from './splash'
-import { threadsOf, type Thread } from './threads'
+import { senderOf, splitOf, threadsOf, type Thread } from './threads'
 import { Tooltip } from './Tooltip'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
@@ -82,6 +83,8 @@ export function App() {
   const [settings, setSettings] = useState<Settings>({})
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [view, setView] = useState<View>({})
+  // Which split of the inbox shows, in the inbox of all accounts.
+  const [split, setSplit] = useState<Split>('important')
   const [searchText, setSearchText] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [messages, setMessages] = useState<Summary[]>([])
@@ -105,7 +108,14 @@ export function App() {
   const anchor = useRef<number | null>(null)
   const pendingOpen = useRef<string | null>(null)
 
-  const threads = useMemo(() => threadsOf(messages), [messages])
+  const allThreads = useMemo(() => threadsOf(messages), [messages])
+  const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
+  const splitting = settings.split !== false && !view.folder && !view.account && !search
+  const splitOfThread = (t: Thread, senders = settings.senders) => splitOf(t, senders, isOwn)
+  const threads = useMemo(
+    () => (splitting ? allThreads.filter((t) => splitOfThread(t) === split) : allThreads),
+    [allThreads, splitting, split, settings.senders, accounts],
+  )
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   const index = Math.max(0, found)
   const openThread = reading && found >= 0 ? threads[found] : null
@@ -122,7 +132,6 @@ export function App() {
     return folder ? folderName(folder) : path
   }
   const viewRole = view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox'
-  const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
 
   const notify = useCallback((text: string, undo = false, duration = 3500) => {
     setToast({ text, undo })
@@ -259,11 +268,18 @@ export function App() {
 
   useEffect(() => {
     const id = pendingOpen.current
-    if (!id || !threads.some((t) => t.messages.some((m) => m.id === id))) return
+    const thread = id && allThreads.find((t) => t.messages.some((m) => m.id === id))
+    if (!thread) return
     pendingOpen.current = null
+    if (splitting) setSplit(splitOfThread(thread))
     setSelectedId(id)
     setReading(true)
-  }, [threads])
+  }, [allThreads])
+
+  // Another split shows other conversations; none of them is picked.
+  useEffect(() => {
+    setChecked(new Set())
+  }, [split])
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {
@@ -360,14 +376,17 @@ export function App() {
     check(i, e.shiftKey)
   }
 
+  /** The conversation that takes the place of those leaving the list, in the list and in the reader: the next below, or else above. */
+  function nextAfter(leaving: Set<Thread>) {
+    const at = index
+    return leaving.has(threads[at]) ? (threads.slice(at + 1).find((t) => !leaving.has(t)) ?? threads.slice(0, at).findLast((t) => !leaving.has(t))) : threads[at]
+  }
+
   async function move(list: Thread[], to: Destination, done: string) {
     if (!list.length) return
-    const moving = new Set(list)
     const gone = list.flatMap((t) => t.messages)
     const ids = new Set(gone.map((m) => m.id))
-    // The conversation below takes the moved one's place, in the list and in the reader.
-    const at = index
-    const next = moving.has(threads[at]) ? (threads.slice(at + 1).find((t) => !moving.has(t)) ?? threads.slice(0, at).findLast((t) => !moving.has(t))) : threads[at]
+    const next = nextAfter(new Set(list))
     setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
     setSelectedId(next?.latest.id ?? null)
     setChecked(new Set())
@@ -607,6 +626,29 @@ export function App() {
     notify(`Images from ${address} will show`)
   }
 
+  function saveSenders(senders: Record<string, Split>) {
+    setSettings((s) => ({ ...s, senders }))
+    api('settings', { senders }).catch((e) => notify(e.message))
+  }
+
+  /** Puts a sender's mail under one split from now on; their conversations leave the other one, and Z takes it back. */
+  function sortSender(address: string, to: Split) {
+    const before = settings.senders ?? {}
+    const after = { ...before, [address]: to }
+    setSelectedId(nextAfter(new Set(threads.filter((t) => splitOfThread(t, after) !== split)))?.latest.id ?? null)
+    saveSenders(after)
+    remember({ run: () => (saveSenders(before), notify('Undone')) })
+    notify(`Mail from ${address} goes under ${to === 'important' ? 'Important' : 'Other'}`, true)
+  }
+
+  function toggleSplit() {
+    const on = settings.split === false
+    setSettings((s) => ({ ...s, split: on }))
+    setSplit('important')
+    api('settings', { split: on }).catch((e) => notify(e.message))
+    notify(on ? 'The inbox is split into Important and Other' : 'The inbox is no longer split')
+  }
+
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'inbox') return setView(view.account ? { account: view.account } : {})
@@ -624,6 +666,39 @@ export function App() {
   function closeSearch() {
     setSearchText(null)
     setSearch('')
+  }
+
+  /** A short name for an account: its domain, or its address where another account has the same domain. */
+  const label = (a: Account) => {
+    const domain = a.email.split('@')[1]
+    return (accounts ?? []).filter((b) => b.email.endsWith(`@${domain}`)).length > 1 ? a.email : domain
+  }
+
+  /** The splits above the inbox: Important and Other across accounts, or else all of it, and each account's inbox. */
+  function splitTabs() {
+    const inAll = !view.account && !view.folder && !search
+    const unreadIn = (s: Split) => allThreads.filter((t) => !t.seen && splitOfThread(t) === s).length
+    const whole =
+      settings.split === false
+        ? [{ key: 'all', label: 'All', count: Object.values(unread).reduce((sum, n) => sum + n, 0), on: !view.account, go: () => setView({}) }]
+        : (['important', 'other'] as const).map((s) => ({
+            key: s,
+            label: s === 'important' ? 'Important' : 'Other',
+            // Only what is loaded is counted, so the counts show in the inbox of all accounts, which loads both.
+            count: inAll ? unreadIn(s) : 0,
+            on: inAll && split === s,
+            go: () => (setSplit(s), view.account && setView({})),
+          }))
+    const each = (accounts ?? []).length > 1 ? accounts!.map((a) => ({ key: a.id, label: label(a), count: unread[a.id] ?? 0, on: view.account === a.id, go: () => setView({ account: a.id }) })) : []
+    return [...whole, ...each]
+  }
+
+  /** Tab and ⇧Tab: the next or the previous split. */
+  function cycleSplit(delta: number) {
+    const tabs = splitTabs()
+    if (view.folder || search || tabs.length < 2) return
+    const at = tabs.findIndex((t) => t.on)
+    tabs[(at + delta + tabs.length) % tabs.length].go()
   }
 
   function onKey(key: string): boolean {
@@ -731,6 +806,11 @@ export function App() {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        if (!openThread) cycleSplit(e.shiftKey ? -1 : 1)
+        return
+      }
       if (awaitingGo.current) {
         awaitingGo.current = false
         if (GO_KEYS[e.key]) goTo(GO_KEYS[e.key])
@@ -750,11 +830,9 @@ export function App() {
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
   const title = search ? `Search` : folderOfView ? folderName(folderOfView) : 'Inbox'
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? emailOf(view.account) : ''
-  const label = (a: Account) => {
-    const domain = a.email.split('@')[1]
-    return accounts.filter((b) => b.email.endsWith(`@${domain}`)).length > 1 ? a.email : domain
-  }
-  const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
+  const tabs = splitTabs()
+  const sender = splitting && current ? senderOf(current, isOwn) : undefined
+  const otherSplit: Split = split === 'important' ? 'other' : 'important'
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
 
@@ -771,8 +849,12 @@ export function App() {
     { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
     { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: () => (load(), refreshUnread()) },
+    ...(sender
+      ? [{ id: 'sort-sender', label: `Put mail from ${sender} under ${otherSplit === 'important' ? 'Important' : 'Other'}`, group: 'Split inbox', run: () => sortSender(sender, otherSplit) }]
+      : []),
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
+    { id: 'split', label: settings.split === false ? 'Split the inbox into Important and Other' : 'Stop splitting the inbox', group: 'Settings', run: toggleSplit },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
@@ -780,7 +862,8 @@ export function App() {
       group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
       run: () => editScheduled(s.id),
     })),
-    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => setView({}) },
+    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => (setSplit('important'), setView({})) },
+    ...(settings.split === false ? [] : [{ id: 'other', label: 'Other', group: 'All accounts', keys: 'Tab', run: () => (setSplit('other'), setView({})) }]),
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -826,16 +909,13 @@ export function App() {
             </button>
           </div>
         ) : (
-          accounts.length > 1 &&
+          tabs.length > 1 &&
           !view.folder &&
           !search && (
             <nav className="splits">
-              <button className={view.account ? '' : 'on'} onClick={() => setView({})}>
-                All {total > 0 && <span className="count">{total}</span>}
-              </button>
-              {accounts.map((a) => (
-                <button key={a.id} className={view.account === a.id ? 'on' : ''} onClick={() => setView({ account: a.id })}>
-                  {label(a)} {unread[a.id] > 0 && <span className="count">{unread[a.id]}</span>}
+              {tabs.map((t) => (
+                <button key={t.key} className={t.on ? 'on' : ''} onClick={t.go}>
+                  {t.label} {t.count > 0 && <span className="count">{t.count}</span>}
                 </button>
               ))}
             </nav>
@@ -918,7 +998,7 @@ export function App() {
             wake={viewRole === 'snoozed' ? wakeOf : undefined}
             loading={loading}
             hasMore={hasMore}
-            empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
+            empty={search ? 'Nothing matches.' : splitting ? (split === 'important' ? 'All done. Nothing important is waiting.' : 'Nothing in Other.') : `All done. ${title} is empty.`}
             onOpen={open}
             onCheck={onCheck}
             onMore={loadMore}

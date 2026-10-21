@@ -41,7 +41,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     listAccounts().forEach((account) =>
       mail.watch(account, (account, messages) => {
         broadcast({ type: 'mail', accountId: account.id })
-        onNewMail?.(account, messages)
+        // Only mail that goes under Important in the split inbox notifies.
+        const important = messages.filter((m) => !isOther(m))
+        if (important.length) onNewMail?.(account, important)
         unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
         schedule.answered(account, messages)
       }),
@@ -331,6 +333,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   await once(listener, 'listening')
   listeningPort = listener.address().port
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast }
+}
+
+/** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
+function isOther(m, { split, senders = {} } = settings()) {
+  return split !== false && (senders[m.from.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
 }
 
 /** A job's time, which must be one Date can read, or it would never come due. */

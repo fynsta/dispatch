@@ -5,6 +5,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['J / K', 'Next / previous'],
       ['Enter', 'Open'],
       ['U / Esc', 'Back to the list'],
+      ['Tab / ⇧Tab', 'Next / previous split'],
       ['/', 'Search'],
       ['⌘K', 'Commands and folders'],
     ],

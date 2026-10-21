@@ -18,6 +18,8 @@ export type Summary = {
   seen: boolean
   starred: boolean
   draft: boolean
+  /** Whether it came through a list or a machine sent it, which puts it under Other in the split inbox. */
+  bulk?: boolean
   snippet: string
 }
 export type Message = {
@@ -54,7 +56,16 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
 export type Snippet = { name: string; text: string }
-export type Settings = { imagesFrom?: string[]; signatures?: Record<string, string>; snippets?: Snippet[] }
+export type Split = 'important' | 'other'
+export type Settings = {
+  imagesFrom?: string[]
+  signatures?: Record<string, string>
+  snippets?: Snippet[]
+  /** False when the inbox is not split into Important and Other. */
+  split?: boolean
+  /** Senders whose mail always goes under one split, by address. */
+  senders?: Record<string, Split>
+}
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {
   snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[] }[]
