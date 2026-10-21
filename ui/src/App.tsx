@@ -27,6 +27,7 @@ import { Palette, type Command } from './Palette'
 import { Reader } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { threadsOf, type Thread } from './threads'
+import { Tooltip } from './Tooltip'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
@@ -955,6 +956,7 @@ export function App() {
           )}
         </div>
       )}
+      <Tooltip />
     </div>
   )
 }

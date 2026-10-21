@@ -1369,3 +1369,28 @@ summary {
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: inherit;
 }
+
+/* Tips for icon buttons and other titled controls, drawn by Tooltip.tsx instead of the browser. */
+.tooltip {
+  position: fixed;
+  z-index: 30;
+  max-width: 320px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius-sm);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  animation: fade var(--fast) var(--ease-out);
+}
+
+.tooltip kbd {
+  background: transparent;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  color: inherit;
+}
