@@ -220,3 +220,126 @@ footer a:hover {
     flex-wrap: wrap;
   }
 }
+
+/* The reference: subheadings, keys, code blocks, tables and screenshots. */
+.prose.wide {
+  max-width: none;
+}
+.prose h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+  margin: 28px 0 8px;
+}
+.prose h3:first-child {
+  margin-top: 0;
+}
+.prose em {
+  color: var(--ink);
+}
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.82em;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+pre {
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  background: var(--tint);
+  border-radius: 8px;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+pre code {
+  padding: 0;
+  background: none;
+  overflow-wrap: normal;
+  color: var(--ink);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0 18px;
+  font-size: 0.95rem;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+th,
+td {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+td:first-child {
+  white-space: nowrap;
+}
+table.keys td:first-child {
+  width: 9.5em;
+}
+figure {
+  margin: 8px 0 34px;
+}
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(25, 33, 39, 0.08);
+}
+figcaption {
+  margin-top: 10px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 40px;
+}
+.toc {
+  columns: 2;
+  column-gap: 40px;
+  margin: 0;
+  padding-left: 1.4rem;
+}
+ul.plain {
+  list-style: none;
+  padding: 0;
+}
+section[id] {
+  scroll-margin-top: 24px;
+}
+@media (max-width: 700px) {
+  .pair,
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .toc {
+    columns: 1;
+  }
+  td:first-child {
+    white-space: normal;
+  }
+}

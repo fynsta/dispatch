@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How Dispatch, a keyboard-first mail client for the Mac, works: every feature, shortcut, command and link." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Dispatch Reference</title>
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css?v=4" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href="./"><img src="logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="reference.html" aria-current="page">Reference</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow">DISPATCH</p>
+          <h1>Reference<span>.</span></h1>
+          <p class="bio">
+            How Dispatch works, from adding an account to the last shortcut: what each part of the window does, every key, every command in the palette, the
+            search operators and the links other apps can open.
+          </p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide">
+            <ol class="toc">
+              <li><a href="#start">Getting started</a></li>
+              <li><a href="#window">The window</a></li>
+              <li><a href="#reading">Reading</a></li>
+              <li><a href="#triage">Triage</a></li>
+              <li><a href="#writing">Writing</a></li>
+              <li><a href="#search">Search</a></li>
+              <li><a href="#feeds">Feeds</a></li>
+              <li><a href="#palette">The command palette</a></li>
+              <li><a href="#keys">Keyboard shortcuts</a></li>
+              <li><a href="#links">Mail links and dispatch: links</a></li>
+              <li><a href="#data">Your data</a></li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="start">
+          <div class="section-heading"><h2>Getting started</h2></div>
+          <div class="prose">
+            <h3>Install</h3>
+            <p>Dispatch is built from its source on your Mac. With Node.js installed:</p>
+            <pre><code>npm install
+npm run package</code></pre>
+            <p>This installs Dispatch in <code>~/Applications</code>, ready to open.</p>
+
+            <h3>Add an account</h3>
+            <p>Type your address and Dispatch works out the rest:</p>
+            <ul>
+              <li><strong>Gmail and Google Workspace</strong> sign in with Google.</li>
+              <li><strong>Microsoft 365 and Outlook.com</strong> sign in with Microsoft. Many organisations let users approve only the mail apps Microsoft lists, so their admin approves Dispatch once.</li>
+              <li><strong>Any other host</strong> asks for a password, with its servers looked up in Thunderbird's provider database.</li>
+            </ul>
+            <p>
+              Every connection uses TLS. More accounts are added from <strong>Add account</strong> at the bottom of the sidebar, or ⌘K → Add account; ⌘, opens the
+              accounts.
+            </p>
+
+            <h3>Make it your mail app</h3>
+            <p>⌘K → Make Dispatch the default mail app makes it the app macOS opens <code>mailto:</code> links in.</p>
+          </div>
+        </section>
+
+        <section id="window">
+          <div class="section-heading"><h2>The window</h2></div>
+          <div class="prose">
+            <p>
+              The sidebar on the left, the list of conversations in the middle and, when a conversation is open, the person you're writing with on the right. Along
+              the bottom, a line of the keys worth knowing.
+            </p>
+          </div>
+          <figure>
+            <img src="images/inbox.webp" alt="The inbox: the sidebar with the account's folders, a toolbar, and a list of conversations, one of them starred." width="2000" height="1250" loading="lazy" />
+            <figcaption>The inbox, with the toolbar above the list and the keys worth knowing along the bottom.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3>Sidebar</h3>
+            <p>
+              The sidebar lists all inboxes together, then each account with its folders, your own nested as they are on the server. <kbd>Tab</kbd> and
+              <kbd>⇧Tab</kbd> go from the inbox of all accounts to each account's and back. <kbd>⌃⌘S</kbd> hides it.
+            </p>
+            <p>
+              Each account has a name in Dispatch and a color, which tag its mail in All inboxes, besides the name recipients see and its signature. They're set
+              from the gear beside the account, or ⌘K → Settings for….
+            </p>
+
+            <h3>Toolbar</h3>
+            <p>
+              Above the list, a box picks all and the buttons act on what is picked, or else on the selected conversation. Reading, they act on the conversation,
+              with Reply, "2 of 30" and the way up and down the list beside them. Each button's tooltip names its key.
+            </p>
+
+            <h3>Important and Other</h3>
+            <p>
+              Mail from people is Important; mail from lists, newsletters and machines (noreply addresses, automatic messages) is Other, unless someone writes back in
+              it. The inbox shows both; search for <code>is:important</code> or <code>is:other</code> to see one. ⌘K counts a sender's mail as the other for good.
+              Only Important mail notifies.
+            </p>
+
+            <h3>The person panel</h3>
+            <p>
+              Beside a conversation, a panel shows the person you'd answer: their picture, name and organisation, how much mail you've exchanged and when each of you
+              last wrote, your last conversations and the files you've sent each other, all from the copy on this Mac.
+            </p>
+            <ul>
+              <li><kbd>I</kbd> hides or shows it; in a narrow window it opens over the conversation.</li>
+              <li><kbd>[</kbd> and <kbd>]</kbd> go through the others in the conversation.</li>
+              <li><kbd>⇧I</kbd> goes into it, where <kbd>J</kbd>/<kbd>K</kbd>, <kbd>Enter</kbd>, <kbd>C</kbd> and <kbd>/</kbd> open, write and search. <kbd>⇧I</kbd> again comes back out.</li>
+              <li>Write and All mail start a message to them, or search for everything with them.</li>
+            </ul>
+            <p>
+              People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
+              Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it. A picture one account knows shows in every account's
+              mail; everyone else keeps their initials.
+            </p>
+          </div>
+        </section>
+
+        <section id="reading">
+          <div class="section-heading"><h2>Reading</h2></div>
+          <figure>
+            <img src="images/conversation.webp" alt="A conversation with Lena Vogel: two earlier messages folded to a line, the latest one open, a reply box below and the person panel on the right." width="2000" height="1250" loading="lazy" />
+            <figcaption>A conversation: your reply from Sent sits between Lena's messages, the read ones folded to a line.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3>Conversations</h3>
+            <p>
+              Replies group into one row and read as one thread, with your answers from Sent (or Gmail's All Mail) in between. Read messages fold to a line.
+            </p>
+            <ul>
+              <li><kbd>Enter</kbd> or <kbd>O</kbd> opens the selected conversation; <kbd>U</kbd> or <kbd>Esc</kbd> goes back to the list.</li>
+              <li><kbd>N</kbd> and <kbd>P</kbd> go from message to message, <kbd>Space</kbd> and <kbd>⇧Space</kbd> page down and up.</li>
+              <li><kbd>O</kbd>, reading, opens or folds all the messages.</li>
+              <li>⌘K → Show original shows a message as it came, headers and all.</li>
+            </ul>
+            <p>
+              What you are likely to open next loads ahead, so it shows at once: the conversation selected or under the pointer, those beside it and the top of the
+              list. Loading it ahead doesn't mark it read; opening it does.
+            </p>
+
+            <h3>HTML mail and dark mode</h3>
+            <p>
+              Mail is shown in a frame without scripts, and links open in your browser. The frame loads nothing from the web, so tracking pixels learn nothing, until
+              you show a message's images or allow them for its sender. In dark mode, HTML mail turns dark with its colors' hues kept; the sun at its top right shows
+              it as it was sent.
+            </p>
+          </div>
+          <div class="pair">
+            <figure>
+              <img src="images/newsletter.webp" alt="A newsletter in light mode, with an orange headline and a pale orange box." width="2000" height="1250" loading="lazy" />
+              <figcaption>A newsletter as it was sent…</figcaption>
+            </figure>
+            <figure>
+              <img src="images/dark/newsletter.webp" alt="The same newsletter in dark mode: dark background, the headline still orange, the box dark brown." width="2000" height="1250" loading="lazy" />
+              <figcaption>…and in dark mode, its hues kept.</figcaption>
+            </figure>
+          </div>
+          <div class="prose">
+            <h3>Attachments</h3>
+            <p>The eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look without saving it anywhere you'd have to clean up.</p>
+
+            <h3>Invitations</h3>
+            <p>A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.</p>
+          </div>
+          <figure>
+            <img src="images/invitation.webp" alt="An invitation to a design review on Thursday, 29 October, 3 to 4 PM in Room 3.14, with Yes, Maybe and No buttons." width="2000" height="1250" loading="lazy" />
+            <figcaption>An invitation, answered from the message.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3>Phishing hints</h3>
+            <p>Above a message that gives a reason to doubt it, a short note says what:</p>
+            <ul>
+              <li>that your mail provider could not confirm where it came from;</li>
+              <li>that its sender's name claims PayPal, or an address, that its mail does not come from;</li>
+              <li>that it comes from a domain that only looks like one you write to ("paypa1.com"), and then where replies would go.</li>
+            </ul>
+            <p>
+              Mail from people you've written to is taken at its name, and most mail shows nothing. The hints are worked out on this Mac, from the message's headers
+              and what you've sent, and ask nothing of anyone else.
+            </p>
+          </div>
+          <figure>
+            <img src="images/phishing.webp" alt="A message from “PayPal Support” at paypa1-billing.test, with a red note above it: This says it's from PayPal, but it was sent from paypa1-billing.test." width="2000" height="1250" loading="lazy" />
+            <figcaption>A sender whose name claims PayPal.</figcaption>
+          </figure>
+        </section>
+
+        <section id="triage">
+          <div class="section-heading"><h2>Triage</h2></div>
+          <div class="prose">
+            <p>Each key acts on the selected conversation, the open one, or all the picked ones.</p>
+            <table>
+              <tbody>
+                <tr><td><kbd>E</kbd></td><td><strong>Done.</strong> Archives it: out of the inbox, into Done (Archive, or Gmail's All Mail).</td></tr>
+                <tr><td><kbd>H</kbd></td><td><strong>Snooze</strong> until later. See below.</td></tr>
+                <tr><td><kbd>#</kbd></td><td><strong>Delete</strong>, to Trash.</td></tr>
+                <tr><td><kbd>S</kbd></td><td><strong>Star</strong> or unstar.</td></tr>
+                <tr><td><kbd>⇧U</kbd></td><td><strong>Mark read or unread.</strong></td></tr>
+                <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name.</td></tr>
+                <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
+                <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.</td></tr>
+                <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.</td></tr>
+                <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, star or read change, and a send for five seconds after it. <kbd>⌘Z</kbd> does the same.</td></tr>
+              </tbody>
+            </table>
+
+            <h3>Many at once</h3>
+            <p>
+              <kbd>X</kbd> picks a conversation, <kbd>⇧J</kbd> and <kbd>⇧K</kbd> extend the pick down and up, <kbd>⌘A</kbd> picks all. <kbd>E</kbd>, <kbd>#</kbd>,
+              <kbd>S</kbd>, <kbd>⇧U</kbd>, <kbd>V</kbd> and <kbd>!</kbd> then act on all of them.
+            </p>
+
+            <h3>Snooze</h3>
+            <p>
+              <kbd>H</kbd> puts a conversation away until later today, tomorrow, the weekend, next week or a time you type ("fri 3pm", "in 2 hours", "3.11."). It waits
+              in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. <kbd>G</kbd> <kbd>H</kbd>
+              shows what is snoozed and when it comes back.
+            </p>
+          </div>
+          <figure>
+            <img src="images/snooze.webp" alt="The snooze picker over the inbox: Tomorrow, This weekend, Next week and Next month, each with its time, and a field to type one." width="2000" height="1250" loading="lazy" />
+            <figcaption>Snooze, with a field that reads times as you'd say them.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3>Get me to zero</h3>
+            <p>
+              ⌘K → Get me to zero marks done everything in the inbox from before a day, a week or a month, or all of it, with how much each would take. <kbd>Z</kbd>
+              brings it all back.
+            </p>
+          </div>
+        </section>
+
+        <section id="writing">
+          <div class="section-heading"><h2>Writing</h2></div>
+          <div class="prose">
+            <p>
+              <kbd>C</kbd> writes a new message; <kbd>R</kbd>, <kbd>A</kbd> and <kbd>F</kbd> reply, reply to all and forward. <kbd>⌘↵</kbd> sends, after five seconds in
+              which <kbd>Z</kbd> takes it back.
+            </p>
+          </div>
+          <figure>
+            <img src="images/composer.webp" alt="The composer, with To, Subject, a message in Markdown with bold, italics and a list, the signature, and Send, Later, Remind and Attach buttons." width="2000" height="1250" loading="lazy" />
+            <figcaption>The composer. Markdown goes out as formatted HTML beside plain text.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3>Formatting</h3>
+            <p>
+              Messages are written in Markdown, with shortcuts that write it for you. A formatted message goes out as HTML beside plain text; one without formatting,
+              as plain text alone. A reply or forward of formatted mail quotes it with its formatting.
+            </p>
+            <table>
+              <tbody>
+                <tr><td><kbd>⌘B</kbd></td><td>Bold</td></tr>
+                <tr><td><kbd>⌘I</kbd></td><td>Italic</td></tr>
+                <tr><td><kbd>⌘K</kbd></td><td>A link</td></tr>
+                <tr><td><kbd>⌘⇧8</kbd></td><td>A bulleted list</td></tr>
+                <tr><td><kbd>⌘⇧7</kbd></td><td>A numbered list</td></tr>
+                <tr><td><kbd>⌘⇧9</kbd></td><td>A quote</td></tr>
+                <tr><td>Paste or drop an image</td><td>It goes in where the caret is.</td></tr>
+              </tbody>
+            </table>
+
+            <h3>Recipients and drafts</h3>
+            <p>
+              To, Cc and Bcc suggest the people you write to and hear from; <kbd>↵</kbd> takes the suggestion. What you write is saved to the account's Drafts folder
+              as you go, and opening a draft carries on with it.
+            </p>
+
+            <h3>Signatures and snippets</h3>
+            <p>
+              Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type <kbd>;</kbd> and
+              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set under ⌘K → Signatures and snippets; a signature also in its
+              account's settings.
+            </p>
+
+            <h3>Send-as addresses</h3>
+            <p>
+              An account can send from more than its own address. Gmail's <em>Send mail as</em> addresses show up by themselves; others, such as a Microsoft shared
+              mailbox or an alias on an IMAP host, are added under ⌘K → Send-as addresses, each with a signature of its own if you like. Pick one in the From line; a
+              reply goes from the address the message was sent to. A Microsoft mailbox needs Send As or Send on Behalf rights to the other address, which an Exchange
+              admin grants.
+            </p>
+
+            <h3>Send later</h3>
+            <p>
+              <kbd>⌘⇧↵</kbd>, or Later, sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next
+              starts; ⌘K lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
+            </p>
+
+            <h3>Remind me</h3>
+            <p>
+              <kbd>⌘⇧H</kbd>, or Remind, picks when a message comes back if nobody has answered it by then. A reply from someone ends the reminder; otherwise the
+              message returns from Sent to the top of the inbox, unread, with a notification. ⌘K lists what waits for a reply, and stops waiting for one.
+            </p>
+
+            <h3>Forgotten attachments and subjects</h3>
+            <p>
+              If what you wrote says something is attached ("see attached", "anbei", "im Anhang" and the like) but nothing is, sending asks first, above the Send
+              button: <kbd>↵</kbd> sends anyway, Add attachment opens the file picker, <kbd>Esc</kbd> goes back to writing. The quoted message and your signature don't
+              count, and neither do images in the text. A message without a subject is asked about the same way.
+            </p>
+          </div>
+          <figure>
+            <img src="images/attachment-check.webp" alt="Above the Send button: The message mentions an attachment, but nothing is attached. With Add attachment and Send anyway." width="2000" height="1250" loading="lazy" />
+            <figcaption>The text says the deck is attached, but nothing is.</figcaption>
+          </figure>
+        </section>
+
+        <section id="search">
+          <div class="section-heading"><h2>Search</h2></div>
+          <div class="prose">
+            <p>
+              <kbd>/</kbd> searches every folder but Spam and Trash in every account. It reads the copy on this Mac, and asks the servers for words in mail older than
+              a year. Gmail's operators work on every host, and can be combined.
+            </p>
+          </div>
+          <figure>
+            <img src="images/search.webp" alt="A search for with:anna, listing three conversations with Anna, one of them marked Sent." width="2000" height="1250" loading="lazy" />
+            <figcaption><code>with:anna</code> finds mail from, to or copied to Anna, your own included.</figcaption>
+          </figure>
+          <div class="prose">
+            <table>
+              <thead>
+                <tr><th>Type</th><th>To find</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>from:anna</code></td><td>Mail from Anna. Also <code>to:</code>, <code>cc:</code> and <code>subject:</code>.</td></tr>
+                <tr><td><code>with:anna</code></td><td>Mail from, to or copied to Anna.</td></tr>
+                <tr><td><code>"two words"</code></td><td>Exactly that phrase.</td></tr>
+                <tr><td><code>has:attachment</code></td><td>Mail with files.</td></tr>
+                <tr><td><code>is:unread</code></td><td>Unread mail. Also <code>is:read</code> and <code>is:starred</code>.</td></tr>
+                <tr><td><code>is:important</code></td><td>Mail from people.</td></tr>
+                <tr><td><code>is:other</code></td><td>Mail from lists, newsletters and machines.</td></tr>
+                <tr><td><code>before:2026-10-01</code></td><td>Mail from before a date. Also <code>after:</code>, and dates like <code>1.10.2026</code>.</td></tr>
+                <tr><td><code>older_than:2w</code></td><td>Mail older than two weeks. Also <code>newer_than:</code>, with <code>3d</code>, <code>6m</code>, <code>1y</code>.</td></tr>
+                <tr><td><code>in:sent</code></td><td>Only that folder. <code>in:anywhere</code> includes Spam and Trash.</td></tr>
+                <tr><td><code>-from:anna</code></td><td>Leaves those out. A <code>-</code> works before any term.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="feeds">
+          <div class="section-heading"><h2>Feeds</h2></div>
+          <div class="prose">
+            <p>
+              Dispatch also follows RSS, Atom and JSON feeds. The <strong>+</strong> beside Feeds in the sidebar, or ⌘K → Subscribe to a feed, follows one by its
+              address or its site's.
+            </p>
+            <ul>
+              <li>Feeds are listed below the accounts: All feeds, Unread and Starred, then each feed with its site's icon, and Done.</li>
+              <li>Their items read, star, mark done, delete and undo as mail does, with the same keys, but without notifications and out of All inboxes.</li>
+              <li>They are fetched every half hour while Dispatch runs, and kept on this Mac, the only copy there is; done and read items go after a month.</li>
+              <li>
+                The gear beside Feeds, or ⌘K → Manage feeds, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
+                OPML to move feeds from or to another reader.
+              </li>
+              <li><kbd>⌘U</kbd>, or ⌘K on a feed, unsubscribes from it.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="palette">
+          <div class="section-heading"><h2>The command palette</h2></div>
+          <div class="prose">
+            <p>
+              <kbd>⌘K</kbd> opens every action and folder by name: type a few letters, <kbd>↵</kbd> runs it. Each command shows its key, where it has one, so the
+              palette also teaches the shortcuts.
+            </p>
+          </div>
+          <figure>
+            <img src="images/palette.webp" alt="The command palette over the inbox, listing Compose, Search, Undo, Select all, Move to folder, Snooze, Unsubscribe, Mute and Get me to zero, each with its key." width="2000" height="1250" loading="lazy" />
+            <figcaption>The command palette.</figcaption>
+          </figure>
+          <div class="prose wide">
+            <div class="columns">
+              <div>
+                <h3>Actions</h3>
+                <ul class="plain">
+                  <li>Compose <kbd>C</kbd></li>
+                  <li>Search <kbd>/</kbd></li>
+                  <li>Undo <kbd>Z</kbd></li>
+                  <li>Select all <kbd>⌘A</kbd></li>
+                  <li>Move to folder <kbd>V</kbd></li>
+                  <li>Snooze, or Snooze until another time <kbd>H</kbd></li>
+                  <li>Unsnooze, in Snoozed</li>
+                  <li>Unsubscribe <kbd>⌘U</kbd></li>
+                  <li>Mute / Unmute <kbd>⇧M</kbd></li>
+                  <li>Get me to zero, in the inbox</li>
+                  <li>Show original, reading</li>
+                  <li>Mark as spam / Not spam <kbd>!</kbd></li>
+                  <li>Refresh</li>
+                  <li>Count mail from <em>sender</em> as Important / Other</li>
+                  <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
+                  <li>Show / Hide person panel <kbd>I</kbd></li>
+                  <li>Write to <em>person</em></li>
+                  <li>Edit a message waiting to be sent later</li>
+                  <li>Stop waiting for a reply to a message</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Search</h3>
+                <ul class="plain">
+                  <li>Important mail <code>is:important</code></li>
+                  <li>Other mail <code>is:other</code></li>
+                  <li>All mail with <em>person</em> <code>with:</code></li>
+                </ul>
+                <h3>Feeds</h3>
+                <ul class="plain">
+                  <li>Subscribe to a feed</li>
+                  <li>Manage feeds</li>
+                  <li>Unsubscribe from <em>feed</em></li>
+                  <li>Move back to its feed, in Done</li>
+                </ul>
+                <h3>Settings</h3>
+                <ul class="plain">
+                  <li>Accounts <kbd>⌘,</kbd></li>
+                  <li>Add account</li>
+                  <li>Settings for <em>account</em></li>
+                  <li>Signatures and snippets</li>
+                  <li>Send-as addresses</li>
+                  <li>Make Dispatch the default mail app</li>
+                </ul>
+                <h3>Help</h3>
+                <ul class="plain">
+                  <li>Keyboard shortcuts <kbd>?</kbd></li>
+                </ul>
+                <h3>Folders</h3>
+                <ul class="plain">
+                  <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
+                  <li>Every folder of every account, by name</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="keys">
+          <div class="section-heading"><h2>Keyboard shortcuts</h2></div>
+          <div class="prose wide">
+            <p><kbd>?</kbd> shows these in the app. Single letters work in the list and the reader; in the composer they stay letters.</p>
+            <div class="columns">
+              <div>
+                <h3>Move around</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous conversation</td></tr>
+                    <tr><td><kbd>Enter</kbd></td><td>Open</td></tr>
+                    <tr><td><kbd>U</kbd> <kbd>Esc</kbd></td><td>Back to the list</td></tr>
+                    <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Next / previous inbox</td></tr>
+                    <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Next / previous message, reading</td></tr>
+                    <tr><td><kbd>Space</kbd> <kbd>⇧Space</kbd></td><td>Page down / up, reading</td></tr>
+                    <tr><td><kbd>O</kbd></td><td>Open or fold all, reading</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+                    <tr><td><kbd>⌘K</kbd></td><td>Commands and folders</td></tr>
+                    <tr><td><kbd>⌃⌘S</kbd></td><td>Show / hide the sidebar</td></tr>
+                    <tr><td><kbd>I</kbd></td><td>Show / hide the person panel</td></tr>
+                    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next person</td></tr>
+                    <tr><td><kbd>⇧I</kbd></td><td>Into the person panel, and out</td></tr>
+                    <tr><td><kbd>⌘,</kbd></td><td>Accounts</td></tr>
+                    <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
+                  </tbody>
+                </table>
+                <h3>Go to</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>G</kbd> <kbd>I</kbd></td><td>Inbox</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Starred</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>T</kbd></td><td>Sent</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>D</kbd></td><td>Drafts</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>H</kbd></td><td>Snoozed</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>E</kbd></td><td>Done</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>!</kbd></td><td>Spam</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>#</kbd></td><td>Trash</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <h3>Act</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>E</kbd></td><td>Done (archive)</td></tr>
+                    <tr><td><kbd>H</kbd></td><td>Snooze</td></tr>
+                    <tr><td><kbd>#</kbd></td><td>Delete</td></tr>
+                    <tr><td><kbd>S</kbd></td><td>Star</td></tr>
+                    <tr><td><kbd>⇧U</kbd></td><td>Mark read / unread</td></tr>
+                    <tr><td><kbd>V</kbd></td><td>Move to folder</td></tr>
+                    <tr><td><kbd>!</kbd></td><td>Spam / not spam</td></tr>
+                    <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
+                    <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
+                    <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
+                    <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
+                    <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
+                    <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>Compose</td></tr>
+                    <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
+                  </tbody>
+                </table>
+                <h3>In the composer</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>⌘↵</kbd></td><td>Send</td></tr>
+                    <tr><td><kbd>⌘⇧↵</kbd></td><td>Send later</td></tr>
+                    <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
+                    <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
+                    <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
+                    <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
+                    <tr><td><kbd>⌘⇧9</kbd></td><td>Quote</td></tr>
+                    <tr><td><kbd>;</kbd></td><td>Snippet</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p>
+              Compose, Search, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              the window's: <kbd>C</kbd> typed in the composer stays a letter.
+            </p>
+          </div>
+        </section>
+
+        <section id="links">
+          <div class="section-heading"><h2>Mail links and dispatch: links</h2></div>
+          <div class="prose">
+            <h3>mailto:</h3>
+            <p>
+              Dispatch opens <code>mailto:</code> links in the composer, with To, Cc, Bcc, Subject and the body filled in, also when the link starts it. ⌘K → Make
+              Dispatch the default mail app makes it the app macOS opens them in.
+            </p>
+
+            <h3>dispatch:</h3>
+            <p>
+              <code>dispatch:</code> links open the composer, a search or a folder, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
+              them. A link only ever opens something; what to send stays yours to send.
+            </p>
+            <table>
+              <thead>
+                <tr><th>Link</th><th>Opens</th><th>Takes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>dispatch://compose</code></td><td>The composer</td><td><code>to</code>, <code>cc</code>, <code>bcc</code>, <code>subject</code>, <code>body</code>, <code>from</code></td></tr>
+                <tr><td><code>dispatch://search</code></td><td>A search</td><td><code>q</code>, <code>account</code></td></tr>
+                <tr><td><code>dispatch://open</code></td><td>A folder, or without one the inbox</td><td><code>account</code>, <code>folder</code></td></tr>
+              </tbody>
+            </table>
+            <p>
+              <code>account</code> and <code>from</code> take an address, or an account's name in Dispatch; <code>folder</code> takes a folder's name, path or role,
+              such as <code>sent</code> or <code>done</code>. Without <code>account</code>, <code>open</code> shows the inbox of all accounts. For example:
+            </p>
+            <pre><code>open 'dispatch://compose?to=anna@example.com&amp;subject=Lunch%3F&amp;from=me@work.com'
+open 'dispatch://search?q=from%3Aanna+has%3Aattachment&amp;account=me@work.com'
+open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pre>
+
+            <h3>Notifications</h3>
+            <p>
+              Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification for Important mail while Dispatch is in the background. The
+              notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same five seconds in which
+              <kbd>Z</kbd> in the window takes it back.
+            </p>
+          </div>
+        </section>
+
+        <section id="data">
+          <div class="section-heading"><h2>Your data</h2></div>
+          <div class="prose">
+            <p>
+              Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
+              through anyone else. Your passwords are kept safe in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
+              can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
+            </p>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="reference.html">Reference</a>
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>
