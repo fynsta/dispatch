@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
 import * as cache from './cache.js'
-import { personOf } from './person.js'
+import { contactsOf, personOf } from './person.js'
 
 // Who people are comes from pictures.js, and what the user sends from from identities.js; both ask Google and Microsoft.
-const pictures = vi.hoisted(() => ({ profileOf: vi.fn() }))
+const pictures = vi.hoisted(() => ({ profileOf: vi.fn(), savedContacts: vi.fn() }))
 vi.mock('./pictures.js', () => pictures)
 vi.mock('./identities.js', () => ({ identities: async (account) => [{ email: account.email }, { email: `alias@${account.email.split('@')[1]}` }] }))
 
@@ -31,6 +31,7 @@ beforeEach(() => {
     cache.saveFolder(a.id, 'INBOX', { complete: true })
   }
   pictures.profileOf.mockResolvedValue(undefined)
+  pictures.savedContacts.mockResolvedValue(new Map())
 })
 
 afterEach(() => {
@@ -114,5 +115,41 @@ describe('a person, as the panel shows them', () => {
     pictures.profileOf.mockRejectedValue(new Error('offline'))
     cache.put(work.id, 'INBOX', [record()])
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', organization: null, count: 1 })
+  })
+})
+
+describe('contacts', () => {
+  it('lists whoever you have written to, in every account, with how much mail you have exchanged, the last first', async () => {
+    cache.put(work.id, 'INBOX', [
+      record({ date: '2026-10-20T10:00:00.000Z' }),
+      record({ date: '2026-10-21T10:00:00.000Z', from: { name: 'Newsletter', address: 'news@shop.example' }, bulk: true }),
+      record({ date: '2026-10-18T10:00:00.000Z', from: { name: 'Stranger', address: 'who@else.example' } }),
+    ])
+    cache.put(work.id, 'Sent', [
+      record({ date: '2026-10-15T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ name: 'Anna', address: 'Anna@acme.de' }], cc: [{ name: 'Ben', address: 'ben@gmail.com' }] }),
+    ])
+    cache.put(home.id, 'Sent', [record({ date: '2026-10-19T10:00:00.000Z', from: { address: 'alias@home.example' }, to: [{ address: 'ben@gmail.com' }, { address: 'me@work.example' }] })])
+    cache.put(work.id, 'Drafts', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'draft@acme.de' }], draft: true })])
+    cache.put(work.id, 'Trash', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'gone@acme.de' }] })])
+    const list = await contactsOf()
+    expect(list.map((c) => c.address)).toEqual(['anna@acme.de', 'ben@gmail.com'])
+    expect(list[0]).toMatchObject({ name: 'Anna Weber', domain: 'acme.de', count: 2, fromYou: 1, fromThem: 1, last: '2026-10-20T10:00:00.000Z', saved: false })
+    expect(list[1]).toMatchObject({ name: 'Ben', domain: null, count: 2, fromYou: 2, fromThem: 0, last: '2026-10-19T10:00:00.000Z' })
+  })
+
+  it('adds the contacts saved in Google, with what they say of them, after those you have mail with', async () => {
+    cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }] })])
+    pictures.savedContacts.mockResolvedValue(
+      new Map([
+        ['anna@acme.de', { name: 'Anna Weber', organization: 'Acme GmbH', title: 'Product Lead', saved: true }],
+        ['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }],
+        ['me@home.example', { name: 'Me', saved: true }],
+      ]),
+    )
+    const list = await contactsOf()
+    expect(list.map((c) => [c.address, c.name, c.organization, c.saved, c.count])).toEqual([
+      ['anna@acme.de', 'Anna Weber', 'Acme GmbH', true, 1],
+      ['zoe@quiet.example', 'Zoë Quiet', null, true, 0],
+    ])
   })
 })

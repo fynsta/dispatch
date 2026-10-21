@@ -1,5 +1,5 @@
-import { Copy, Eye, Mails, Paperclip, SquarePen } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { Copy, Ellipsis, Eye, Mails, Paperclip, SquarePen } from 'lucide-react'
+import type { CSSProperties, MouseEvent } from 'react'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from './api'
 import { shortDate } from './MessageList'
 import { Avatar, hueFor, size } from './Reader'
@@ -39,16 +39,20 @@ type Props = {
   selected: number | null
   /** Shown over the conversation, in a window too narrow for both. */
   over: boolean
+  /** Shown whatever the window's width, beside Contacts. */
+  always?: boolean
   onPerson: (p: Person) => void
   onWrite: () => void
   onSearch: (query: string) => void
   onOpen: (row: PersonRow) => void
   onCopy: (address: string) => void
   onQuickLook?: (file: PersonFile) => void
+  /** A click on their picture or name, a right-click on them, or …: what can be done with them, at `at`. */
+  onMenu?: (at: { x: number; y: number }) => void
 }
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
-export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook }: Props) {
+export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu }: Props) {
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
   const firstName = name.split(/\s+/)[0]
@@ -58,9 +62,16 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const files = rows.filter((r) => r.kind === 'file')
   const shown = people.slice(0, PEOPLE)
   const marks = (row: PersonRow) => ({ 'data-selected': (selected !== null && rows[selected] === row) || undefined })
+  // A click opens the menu under what was clicked, a right-click at the pointer.
+  const menu = (e: MouseEvent<HTMLElement>) => {
+    if (!onMenu) return
+    e.preventDefault()
+    const box = e.currentTarget.getBoundingClientRect()
+    onMenu(e.type === 'contextmenu' ? { x: e.clientX, y: e.clientY } : { x: box.left, y: box.bottom + 4 })
+  }
 
   return (
-    <aside className={over ? 'person over' : 'person'} aria-label={name}>
+    <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
       {people.length > 1 && (
         <div className="people" aria-label="People in this conversation">
           {shown.map((p) => (
@@ -79,8 +90,17 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         </div>
       )}
 
-      <Avatar person={{ name, address }} large />
-      <h2>{name}</h2>
+      {onMenu ? (
+        <button className="profile" title={`What to do with ${firstName}  .`} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
+          <Avatar person={{ name, address }} large />
+          <h2>{name}</h2>
+        </button>
+      ) : (
+        <>
+          <Avatar person={{ name, address }} large />
+          <h2>{name}</h2>
+        </>
+      )}
       <button className="address" title="Copy address" onClick={() => onCopy(address)}>
         <span>{address}</span>
         <Copy size={13} />
@@ -103,6 +123,11 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         <button title={`All mail with ${firstName}  /`} onClick={() => onSearch(`with:${address}`)}>
           <Mails size={14} /> All mail
         </button>
+        {onMenu && (
+          <button className="more" title="More  ." aria-label={`More for ${firstName}`} aria-haspopup="menu" onClick={menu}>
+            <Ellipsis size={14} />
+          </button>
+        )}
       </div>
 
       {info && info.count > 0 && (

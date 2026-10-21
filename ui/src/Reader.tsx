@@ -40,9 +40,11 @@ type Props = {
   onFocused?: (summary: Summary) => void
   /** Someone's picture clicked, to show them in the person panel. */
   onPerson?: (person: Person) => void
+  /** Someone's picture or name right-clicked: what can be done with them, at the pointer. */
+  onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -116,7 +118,19 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined }
             return isOpen(m) ? (
               <section key={m.id} className="message" {...marks}>
-                <div className="meta" onClick={list.length > 1 ? () => toggle(m) : undefined} data-toggles={list.length > 1 || undefined}>
+                <div
+                  className="meta"
+                  onClick={list.length > 1 ? () => toggle(m) : undefined}
+                  data-toggles={list.length > 1 || undefined}
+                  onContextMenu={
+                    onPersonMenu &&
+                    ((e) => {
+                      if (!(e.target as HTMLElement).closest('.avatar-button, strong')) return
+                      e.preventDefault()
+                      onPersonMenu(m.from, { x: e.clientX, y: e.clientY })
+                    })
+                  }
+                >
                   {onPerson ? (
                     <button className="avatar-button" title={`About ${displayName(m.from)}  I`} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
                       <Avatar person={m.from} />

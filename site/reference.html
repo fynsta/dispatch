@@ -100,7 +100,7 @@ npm run package</code></pre>
           <div class="prose">
             <h3>Sidebar</h3>
             <p>
-              The sidebar lists all inboxes together, then each account with its folders, your own nested as they are on the server. <kbd>Tab</kbd> and
+              The sidebar lists all inboxes together, Calendar and People, then each account with its folders, your own nested as they are on the server. <kbd>Tab</kbd> and
               <kbd>⇧Tab</kbd> go from the inbox of all accounts to each account's and back. <kbd>⌃⌘S</kbd> hides it.
             </p>
             <p>
@@ -151,7 +151,32 @@ npm run package</code></pre>
               <li><kbd>[</kbd> and <kbd>]</kbd> go through the others in the conversation.</li>
               <li><kbd>⇧I</kbd> goes into it, where <kbd>J</kbd>/<kbd>K</kbd>, <kbd>Enter</kbd>, <kbd>C</kbd> and <kbd>/</kbd> open, write and search. <kbd>⇧I</kbd> again comes back out.</li>
               <li>Write and All mail start a message to them, or search for everything with them.</li>
+              <li>A click on their picture or name, the <strong>…</strong> beside All mail, or <kbd>.</kbd> shows everything that can be done with them, as below.</li>
             </ul>
+
+            <h3>People</h3>
+          </div>
+          <figure>
+            <img src="images/people.webp" alt="People: Anna Schmidt, Mara Köhler, Jonas Weber, Lena Vogel and Tom Becker, one line each, with Anna picked and shown in the person panel beside." width="2000" height="1250" loading="lazy" />
+            <figcaption>People, with the one picked in the person panel.</figcaption>
+          </figure>
+          <div class="prose">
+            <p>
+              <strong>People</strong> at the top of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, the one you last
+              had mail with first, and the contacts saved in your Google accounts. Each line has their name, address and organisation, how many messages you've
+              exchanged and when the last one went. The one picked shows in the person panel beside the list, whatever the window's width.
+            </p>
+            <ul>
+              <li><kbd>J</kbd>/<kbd>K</kbd> go through them; <kbd>/</kbd> finds someone by name, address or organisation as you type.</li>
+              <li><kbd>Enter</kbd> or a double click shows all mail with them, and <kbd>C</kbd> writes to them.</li>
+              <li><kbd>.</kbd>, a right-click or the <strong>…</strong> at the end of the line shows what can be done with them.</li>
+            </ul>
+            <p>
+              What can be done with someone is the same wherever you ask: on a contact, on their picture or name in the person panel, or with a right-click on
+              someone's picture or name in a conversation. <strong>Write to</strong> them, <strong>All mail with</strong> them, <strong>Files with</strong> them
+              (<code>with:</code> and <code>has:attachment</code>), <strong>Copy</strong> their address, and <strong>Always show images</strong> from them. <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>↵</kbd> pick, <kbd>Esc</kbd> closes.
+              The list comes from the copy of your mail on this Mac and your Google contacts, read only; nothing is changed in them.
+            </p>
             <p>
               People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
               Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it. A picture one account knows shows in every account's
@@ -542,15 +567,19 @@ npm run package</code></pre>
                   <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
                   <li>Show / Hide person panel <kbd>I</kbd></li>
                   <li>Show / Hide the day <kbd>0</kbd></li>
-                  <li>Write to <em>person</em></li>
                   <li>Edit a message waiting to be sent later</li>
                   <li>Stop waiting for a reply to a message</li>
                 </ul>
               </div>
               <div>
-                <h3>Search</h3>
+                <h3>People</h3>
+                <p>For the person in the panel, reading or in People:</p>
                 <ul class="plain">
+                  <li>Write to <em>person</em> <kbd>C</kbd></li>
                   <li>All mail with <em>person</em> <code>with:</code></li>
+                  <li>Files with <em>person</em></li>
+                  <li>Copy <em>address</em></li>
+                  <li>Always show images from <em>person</em></li>
                 </ul>
                 <h3>Calendar</h3>
                 <ul class="plain">
@@ -593,6 +622,7 @@ npm run package</code></pre>
                   <li>Move folder</li>
                   <li>Delete folder</li>
                   <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
+                  <li>People <kbd>G</kbd> <kbd>P</kbd></li>
                   <li>Every folder of every account, by name</li>
                 </ul>
               </div>
@@ -623,6 +653,7 @@ npm run package</code></pre>
                     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next person</td></tr>
                     <tr><td><kbd>⇧I</kbd></td><td>Into the person panel, and out</td></tr>
                     <tr><td><kbd>0</kbd></td><td>Show / hide the day</td></tr>
+                    <tr><td><kbd>.</kbd></td><td>What to do with the person shown, reading or in People</td></tr>
                     <tr><td><kbd>⌘,</kbd></td><td>Settings, and closes them</td></tr>
                     <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
                   </tbody>
@@ -639,6 +670,7 @@ npm run package</code></pre>
                     <tr><td><kbd>G</kbd> <kbd>E</kbd></td><td>Done</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>!</kbd></td><td>Spam</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>#</kbd></td><td>Trash</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>P</kbd></td><td>People</td></tr>
                   </tbody>
                 </table>
               </div>

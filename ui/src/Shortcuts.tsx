@@ -16,6 +16,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['[ / ]', 'Previous / next person, reading'],
       ['⇧I', 'Into the person panel, and out'],
       ['0', 'Show / hide the day'],
+      ['.', 'What to do with the person shown, reading or in People'],
       ['⌘,', 'Settings'],
     ],
   ],
@@ -70,6 +71,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['G then E', 'Done'],
       ['G then !', 'Spam'],
       ['G then #', 'Trash'],
+      ['G then P', 'People'],
     ],
   ],
   [

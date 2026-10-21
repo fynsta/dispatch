@@ -361,6 +361,29 @@ export function recipients(places) {
   return found
 }
 
+/**
+ * Who each message of an account is from and went to, To and Cc, leaving out the folders `skip` and drafts, newest first:
+ * [{ from, to: [{ name, address }], date }], `from` as the message names its sender. A message in two folders shows once.
+ */
+export function correspondence(accountId, skip = []) {
+  if (!db) return []
+  const rows = db
+    .prepare(
+      `SELECT message_id, sender, to_text, cc_text, date FROM messages
+       WHERE account = ? AND draft = 0 AND folder NOT IN (${skip.map(() => '?').join(', ')}) ORDER BY date DESC`,
+    )
+    .all(accountId, ...skip)
+  const seen = new Set()
+  return rows
+    .filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id)))
+    .map((row) => ({
+      from: JSON.parse(row.sender),
+      // As people() wrote them: "Name <address>", joined by commas.
+      to: [...`${row.to_text}, ${row.cc_text}`.matchAll(/([^<>,]*)<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name.trim(), address: address.toLowerCase() })),
+      date: row.date,
+    }))
+}
+
 /** The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them. */
 export function page(accountId, path, offset, limit) {
   if (!db) return []

@@ -5,11 +5,14 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Ellipsis,
   Clock,
   Command as CommandIcon,
   FolderInput,
   Forward,
   Mail,
+  Mails,
   MailOpen,
   MailX,
   PanelLeftOpen,
@@ -35,6 +38,7 @@ import {
   accountName,
   api,
   apiFile,
+  CONTACTS,
   displayName,
   events,
   FEEDS,
@@ -47,6 +51,7 @@ import {
   type Account,
   type Attachment,
   type CalendarInfo,
+  type Correspondent,
   type Cursor,
   type Draft,
   type Feed,
@@ -67,6 +72,7 @@ import {
 } from './api'
 import { Composer, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
+import { Contacts, filterContacts } from './Contacts'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
@@ -79,7 +85,7 @@ import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, SettingsWindow, type Section } from './Settings'
 import { Shortcuts } from './Shortcuts'
-import { Sidebar, type View } from './Sidebar'
+import { ContextMenu, Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
@@ -215,6 +221,13 @@ export function App() {
   const calendarView = useRef<CalendarHandle | null>(null)
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
+  // People (Contacts in the code): everyone there is, once /api/people answers, what they are filtered by, and the one picked, shown in the panel.
+  const [contacts, setContacts] = useState<Correspondent[] | null>(null)
+  const [contactFilter, setContactFilter] = useState('')
+  const [contactIndex, setContactIndex] = useState(0)
+  const contactField = useRef<HTMLInputElement>(null)
+  // What can be done with someone, as a click on their profile or a right-click on them opens it.
+  const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person } | null>(null)
 
   const threads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
@@ -241,8 +254,9 @@ export function App() {
   // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const isFeed = (t: Thread) => t.accountId === FEEDS
+  const inContacts = view.account === CONTACTS
   /** The account a message would be written from: the one shown, or the first. */
-  const writingAccount = () => (view.account && !inFeeds ? view.account : accounts?.[0]?.id)
+  const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
   const notify = useCallback((text: string, undo = false, duration = 3500) => {
     setToast({ text, undo })
@@ -309,6 +323,8 @@ export function App() {
   const load = useCallback(
     async (mode: 'replace' | 'more' | 'merge' = 'replace') => {
       const id = ++loadId.current
+      // Contacts lists people, not mail.
+      if (view.account === CONTACTS) return
       setLoading(true)
       try {
         const page = await api<Page>(
@@ -394,8 +410,22 @@ export function App() {
 
   // An account removed takes its view with it; the feeds are no account.
   useEffect(() => {
-    if (view.account && view.account !== FEEDS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
+    if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
   }, [accounts, view.account])
+
+  // Contacts are looked up each time they are shown, as mail with someone new may have come since, and start unfiltered.
+  useEffect(() => {
+    if (!inContacts || !accountIds) return
+    setContactFilter('')
+    setContactIndex(0)
+    let current = true
+    api<Correspondent[]>('people')
+      .then((list) => current && setContacts(list))
+      .catch((e) => notify((e as Error).message))
+    return () => {
+      current = false
+    }
+  }, [inContacts, accountIds, notify])
 
   // A feed unsubscribed from takes its view with it, to all feeds, or after the last one to the inbox.
   useEffect(() => {
@@ -1267,14 +1297,19 @@ export function App() {
     ).values(),
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
-  const shownPerson =
-    peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
-    personOfMessage(focusedHere) ??
-    personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1))
+  // In Contacts, the panel shows the contact picked, always.
+  const shownContacts = useMemo(() => filterContacts(contacts ?? [], contactFilter), [contacts, contactFilter])
+  const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
+  const pickedContact = inContacts && !calendarOpen ? shownContacts[contactAt] : undefined
+  const shownPerson: Person | undefined = pickedContact
+    ? { name: pickedContact.name, address: pickedContact.address }
+    : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
+      personOfMessage(focusedHere) ??
+      personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1)))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
-  // The day, with 0, takes the person panel's place.
-  const personVisible = Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver))
+  // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always.
+  const personVisible = Boolean(pickedContact && !dayShown) || Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver))
   const personRows = rowsOf(personInfo, { threadId: openThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
   // Each conversation starts with the person it names, and the keys in it.
@@ -1317,10 +1352,77 @@ export function App() {
     setPersonRow(null)
   }
 
-  function writeToPerson() {
-    if (!shownPerson || !openThread) return
-    const id = openThread.accountId
-    setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: personInfo?.name || shownPerson.name, address: shownAddress! }) } })
+  /** A new message to someone, from the account the open conversation is in, else the one a new message would be from. */
+  function writeToPerson(person = shownPerson) {
+    const id = openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
+    if (!person?.address || !id) return
+    const address = person.address.toLowerCase()
+    setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
+  }
+
+  /** Searches all accounts for mail with someone, from wherever this is, the panel going with it. */
+  function searchWith(query: string) {
+    setPersonOver(false)
+    setPersonRow(null)
+    setView({})
+    searchFor(query)
+  }
+
+  /** What can be done with someone: what a click on their profile, a right-click on them, . and ⌘K offer. */
+  function personCommands(person: Person): Command[] {
+    const address = person.address?.toLowerCase()
+    if (!address) return []
+    const name = people[address]?.name || displayName(person)
+    const first = name.split(/\s+/)[0]
+    return [
+      { id: 'person-write', label: `Write to ${name}`, group: 'People', keys: 'C', run: () => writeToPerson(person) },
+      { id: 'person-mail', label: `All mail with ${name}`, group: 'People', keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
+      { id: 'person-files', label: `Files with ${name}`, group: 'People', run: () => searchWith(`with:${address} has:attachment`) },
+      { id: 'person-copy', label: `Copy ${address}`, group: 'People', run: () => copyAddress(address) },
+      ...(!(settings.imagesFrom ?? []).includes(address)
+        ? [{ id: 'person-images', label: `Always show images from ${first}`, group: 'People', run: () => trust(address) }]
+        : []),
+    ]
+  }
+
+  /** The menu of what can be done with someone, at `at`, or with . under their name in the panel, else the contact picked. */
+  function openPersonMenu(person: Person | undefined, at?: { x: number; y: number }) {
+    if (!person?.address) return
+    const under = document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2')
+    const box = under?.getBoundingClientRect()
+    setPersonMenu({ person, ...(at ?? (box ? { x: box.left, y: box.bottom + 4 } : { x: 200, y: 120 })) })
+  }
+
+  /** Keys in Contacts: up and down the list, and what to do with the one picked. */
+  function onContactsKey(key: string): boolean {
+    switch (key) {
+      case 'j':
+      case 'ArrowDown':
+        setContactIndex(Math.min(contactAt + 1, Math.max(shownContacts.length - 1, 0)))
+        return true
+      case 'k':
+      case 'ArrowUp':
+        setContactIndex(Math.max(contactAt - 1, 0))
+        return true
+      case 'Enter':
+      case 'o':
+        if (pickedContact) searchWith(`with:${pickedContact.address}`)
+        return true
+      case 'c':
+        if (pickedContact) writeToPerson(shownPerson)
+        return true
+      case '.':
+        openPersonMenu(shownPerson)
+        return true
+      case '/':
+        contactField.current?.focus()
+        return true
+      case 'Escape':
+        if (!contactFilter) return false
+        setContactFilter('')
+        return true
+    }
+    return false
   }
 
   /** A conversation or file in the panel: its conversation, found among all mail with them, so U goes back to that. */
@@ -1373,6 +1475,9 @@ export function App() {
       case 'c':
         writeToPerson()
         return true
+      case '.':
+        openPersonMenu(shownPerson)
+        return true
       case '/':
         setPersonRow(null)
         searchFor(`with:${shownAddress}`)
@@ -1400,6 +1505,8 @@ export function App() {
 
   /** A view picked in the sidebar, which ends a search. */
   function show(next: View) {
+    // The view picked may be the one under the calendar already, which then shows again.
+    setCalendarOpen(false)
     setSearchText(null)
     setSearch('')
     setView(next)
@@ -1415,8 +1522,8 @@ export function App() {
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return openCalendar()
-    if (role === 'inbox') return setView(view.account ? { account: view.account } : {})
-    const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || a.id === view.account).map((a) => a.id)
+    if (role === 'inbox') return setView(view.account && !inContacts ? { account: view.account } : {})
+    const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
     if (found.length === 1) setView(found[0])
     else if (found.length > 1) setOverlay({ name: 'palette', text: ROLE_NAMES[role] })
@@ -1441,7 +1548,7 @@ export function App() {
 
   /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
   function cycleInbox(delta: number) {
-    if (view.folder || search || !accounts || accounts.length < 2) return
+    if (view.folder || search || inContacts || !accounts || accounts.length < 2) return
     const inboxes: View[] = [{}, ...accounts.map((a) => ({ account: a.id }))]
     const at = inboxes.findIndex((v) => v.account === view.account)
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
@@ -1537,6 +1644,9 @@ export function App() {
       case ']':
         stepPerson(key === ']' ? 1 : -1)
         return Boolean(openThread)
+      case '.':
+        if (openThread && !isFeed(openThread)) openPersonMenu(shownPerson)
+        return Boolean(openThread)
       case 'g':
         awaitingGo.current = true
         setTimeout(() => (awaitingGo.current = false), 1500)
@@ -1595,7 +1705,8 @@ export function App() {
       }
       if (awaitingGo.current) {
         awaitingGo.current = false
-        if (GO_KEYS[e.key]) goTo(GO_KEYS[e.key])
+        if (e.key === 'p') show({ account: CONTACTS })
+        else if (GO_KEYS[e.key]) goTo(GO_KEYS[e.key])
         e.preventDefault()
         return
       }
@@ -1612,6 +1723,10 @@ export function App() {
       if (openThread && personOver && key === 'Escape') {
         e.preventDefault()
         setPersonOver(false)
+        return
+      }
+      if (inContacts && !openThread && onContactsKey(key)) {
+        e.preventDefault()
         return
       }
       // N, P, O and Space move about the conversation being read.
@@ -1639,7 +1754,7 @@ export function App() {
     )
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  const title = search ? `Search` : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
+  const title = search ? `Search` : inContacts ? 'People' : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
@@ -1650,7 +1765,7 @@ export function App() {
   const fromList = Boolean(openThread && (openConversation ?? openThread.messages).some((m) => listMail.has(m.id)))
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
   // What only mail can do leaves the toolbar and the palette among feed items.
-  const mailOnly = openThread ? !isFeed(openThread) : !inFeeds
+  const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
@@ -1706,12 +1821,7 @@ export function App() {
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
     ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: 'I', run: togglePerson }] : []),
-    ...(openThread && shownPerson
-      ? [
-          { id: 'person-write', label: `Write to ${personInfo?.name || displayName(shownPerson)}`, group: 'Actions', run: writeToPerson },
-          { id: 'person-mail', label: `All mail with ${personInfo?.name || displayName(shownPerson)}`, group: 'Search', keys: `with:${shownAddress}`, run: () => (setView({}), searchFor(`with:${shownAddress}`)) },
-        ]
-      : []),
+    ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: 'Settings', group: 'Settings', keys: '⌘,', run: () => openSettings('general') },
     { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
@@ -1757,6 +1867,7 @@ export function App() {
       run: () => cancelReminder(r.id),
     })),
     { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => setView({}) },
+    { id: 'contacts', label: 'People', group: 'All accounts', keys: 'G P', run: () => show({ account: CONTACTS }) },
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -1838,6 +1949,17 @@ export function App() {
                   <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => reply('all')} />
                   <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => reply('forward')} />
                 </span>
+              )}
+            </div>
+          ) : inContacts ? (
+            <div className="actions">
+              {shownPerson && (
+                <>
+                  <Action icon={<SquarePen size={16} />} label="Write" keys="C" onClick={() => writeToPerson()} />
+                  <Action icon={<Mails size={16} />} label="All mail" keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
+                  <Action icon={<Copy size={16} />} label="Copy address" onClick={() => copyAddress(shownAddress!)} />
+                  <Action icon={<Ellipsis size={16} />} label="More" keys="." onClick={() => openPersonMenu(shownPerson)} />
+                </>
               )}
             </div>
           ) : (
@@ -1940,6 +2062,19 @@ export function App() {
                 if (p.address && !isMe(p)) setPersonPicked(p.address.toLowerCase())
                 if (!personVisible) setPersonOver(true)
               }}
+              onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
+            />
+          ) : inContacts ? (
+            <Contacts
+              contacts={contacts && shownContacts}
+              total={contacts?.length ?? 0}
+              filter={contactFilter}
+              index={contactAt}
+              field={contactField}
+              onFilter={(text) => (setContactFilter(text), setContactIndex(0))}
+              onSelect={setContactIndex}
+              onOpen={(c) => searchWith(`with:${c.address}`)}
+              onMenu={(c, at) => openPersonMenu({ name: c.name, address: c.address }, at)}
             />
           ) : (
             <MessageList
@@ -1973,9 +2108,11 @@ export function App() {
             isOwn={isMe}
             selected={personRow}
             over={personOver}
+            always={inContacts}
             onPerson={(p) => (setPersonPicked(p.address!.toLowerCase()), setPersonRow(null))}
-            onWrite={writeToPerson}
-            onSearch={(q) => (setPersonOver(false), setView({}), searchFor(q))}
+            onWrite={() => writeToPerson()}
+            onSearch={searchWith}
+            onMenu={(at) => openPersonMenu(shownPerson, at)}
             onOpen={openPersonRow}
             onCopy={copyAddress}
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
@@ -2003,17 +2140,26 @@ export function App() {
             <span><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> Day, week, agenda</span>
             <span><kbd>?</kbd> Shortcuts</span>
           </footer>
+        ) : inContacts && !openThread ? (
+          <footer className="hints">
+            <span><kbd>⌘K</kbd> Commands</span>
+            <span><kbd>C</kbd> Write</span>
+            <span><kbd>↵</kbd> All mail</span>
+            <span><kbd>.</kbd> Actions</span>
+            <span><kbd>/</kbd> Find</span>
+            <span><kbd>?</kbd> Shortcuts</span>
+          </footer>
         ) : (
-        <footer className="hints">
-          <span><kbd>⌘K</kbd> Commands</span>
-          <span><kbd>C</kbd> Compose</span>
-          <span><kbd>E</kbd> Done</span>
-          {mailOnly && <span><kbd>H</kbd> Snooze</span>}
-          <span><kbd>X</kbd> Select</span>
-          <span><kbd>Z</kbd> Undo</span>
-          <span><kbd>/</kbd> Search</span>
-          <span><kbd>?</kbd> Shortcuts</span>
-        </footer>
+          <footer className="hints">
+            <span><kbd>⌘K</kbd> Commands</span>
+            <span><kbd>C</kbd> Compose</span>
+            <span><kbd>E</kbd> Done</span>
+            {mailOnly && <span><kbd>H</kbd> Snooze</span>}
+            <span><kbd>X</kbd> Select</span>
+            <span><kbd>Z</kbd> Undo</span>
+            <span><kbd>/</kbd> Search</span>
+            <span><kbd>?</kbd> Shortcuts</span>
+          </footer>
         )}
       </div>
 
@@ -2134,6 +2280,7 @@ export function App() {
           )}
         </div>
       )}
+      {personMenu && <ContextMenu x={personMenu.x} y={personMenu.y} items={personCommands(personMenu.person)} onClose={() => setPersonMenu(null)} />}
       <Tooltip />
     </div>
   )

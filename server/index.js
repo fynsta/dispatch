@@ -17,7 +17,7 @@ import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
-import { personOf } from './person.js'
+import { contactsOf, personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as rules from './rules.js'
 import * as schedule from './schedule.js'
@@ -630,6 +630,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (!address.includes('@')) return res.status(400).json({ error: 'That is no address.' })
     res.json(await personOf(address))
   })
+
+  // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
+  app.get('/api/people', async (req, res) => res.json(await contactsOf()))
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
   const shownSettings = () => ({ ...settings(), feeds: feedsOn() })

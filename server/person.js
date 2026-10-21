@@ -1,7 +1,7 @@
 import { listAccounts } from './accounts.js'
 import * as cache from './cache.js'
 import { identities } from './identities.js'
-import { profileOf } from './pictures.js'
+import { profileOf, savedContacts } from './pictures.js'
 
 // What the person panel shows of someone (see PERSON.md): who they are, from the contacts pictures.js reads, and what you
 // have to do with each other, from the copy of mail on this Mac, in every account, without asking a server.
@@ -65,6 +65,70 @@ export async function personOf(address) {
     files,
     // Until every account's inbox is in the copy, there may be more than it knows.
     syncing: accounts.some((a) => !cache.folder(a.id, 'INBOX')?.complete),
+  }
+}
+
+/**
+ * Everyone you have mail with, for Contacts: whoever you have written to, in any account, and the contacts saved in Google
+ * accounts, whose mail with you is often none yet. Each with the name they go by, how much mail you have exchanged and when
+ * the last went, newest first; saved contacts without mail follow by name.
+ */
+export async function contactsOf() {
+  const accounts = listAccounts()
+  const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email))
+  const saved = await savedContacts().catch(() => new Map())
+  const people = new Map()
+  const of = (address) => {
+    let person = people.get(address)
+    if (!person) people.set(address, (person = { address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null }))
+    return person
+  }
+  for (const account of accounts) {
+    const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
+    for (const m of cache.correspondence(account.id, skip)) {
+      const sender = m.from?.address?.toLowerCase()
+      if (own.has(sender)) {
+        for (const [address, name] of new Map(m.to.map((p) => [p.address, p.name]))) {
+          if (own.has(address)) continue
+          const person = of(address)
+          if (name) person.toNames.push(name)
+          person.count++
+          person.fromYou++
+          if (!person.last || m.date > person.last) person.last = m.date
+        }
+      } else if (sender) {
+        const person = of(sender)
+        person.count++
+        person.fromThem++
+        if (m.from.name?.trim()) person.names.push(m.from.name)
+        if (!person.last || m.date > person.last) person.last = m.date
+      }
+    }
+  }
+  const contacts = []
+  for (const person of people.values()) {
+    const profile = saved.get(person.address)
+    // Who never had a line from you is a contact only if saved: the rest is mostly lists, receipts and strangers.
+    if (!person.fromYou && !profile) continue
+    contacts.push(contact(person, profile))
+  }
+  for (const [address, profile] of saved) if (!people.has(address) && !own.has(address)) contacts.push(contact({ address, names: [], toNames: [], count: 0, fromYou: 0, fromThem: 0, last: null }, profile))
+  return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
+}
+
+function contact(person, profile) {
+  const domain = person.address.split('@')[1]
+  return {
+    address: person.address,
+    name: mostOften(person.names) || mostOften(person.toNames) || profile?.name || '',
+    organization: profile?.organization ?? null,
+    title: profile?.title ?? null,
+    domain: domain && !FREE_MAIL.has(domain) ? domain : null,
+    saved: Boolean(profile),
+    count: person.count,
+    fromYou: person.fromYou,
+    fromThem: person.fromThem,
+    last: person.last,
   }
 }
 

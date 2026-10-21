@@ -1,6 +1,6 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { accountName, FEEDS, hueOf, type Account, type Folder } from './api'
+import { accountName, CONTACTS, FEEDS, hueOf, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
 import { folderName, moved, sidebarFolders } from './folders'
 import type { Command } from './Palette'
@@ -160,7 +160,7 @@ export function Sidebar({
     const base = on ? 'item on' : 'item'
     return (
       <button
-        key={to.folder ?? 'inbox'}
+        key={to.folder ?? to.account ?? 'inbox'}
         className={dragged ? marked(dragged, base) : base}
         draggable={!!dragged}
         onDragStart={dragged && ((e) => start(e, dragged))}
@@ -189,6 +189,17 @@ export function Sidebar({
       </div>
       <div className="sidebar-list">
         {accounts.length > 1 && item({}, 'All inboxes', Inbox, total)}
+        {/* Calendar and People, beside the mail rather than in an account. */}
+        <div className="sidebar-calendar">
+          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title="Calendar  G C" onClick={onCalendar}>
+            <CalendarDays size={15} />
+            <span className="name">Calendar</span>
+          </button>
+          <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
+            <Settings2 size={13} />
+          </button>
+        </div>
+        {item({ account: CONTACTS }, 'People', Users, 0, 0, 'People  G P')}
         {accounts.map((a) => {
           const open = !collapsed.includes(a.id)
           const name = accountName(a)
@@ -226,15 +237,6 @@ export function Sidebar({
             onManage={onManageFeeds}
           />
         )}
-        <div className="sidebar-calendar">
-          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title="Calendar  G C" onClick={onCalendar}>
-            <CalendarDays size={15} />
-            <span className="name">Calendar</span>
-          </button>
-          <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
-            <Settings2 size={13} />
-          </button>
-        </div>
       </div>
       <button className="sidebar-add" onClick={onAdd}>
         <Plus size={15} /> Add account
@@ -245,7 +247,7 @@ export function Sidebar({
 }
 
 /** A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. */
-function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: Command[]; onClose: () => void }) {
+export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: Command[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     ref.current?.querySelector('button')?.focus()

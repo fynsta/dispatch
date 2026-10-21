@@ -1380,8 +1380,12 @@ a.file:hover {
     display: none;
   }
 
-  .person.over {
+  .person.over,
+  .person.always {
     display: block;
+  }
+
+  .person.over {
     position: absolute;
     top: 0;
     right: 0;
@@ -1389,6 +1393,13 @@ a.file:hover {
     z-index: 2;
     border-left: 0;
     box-shadow: var(--shadow);
+  }
+}
+
+/* Beside Contacts, the panel gives way to the list only where the list would have too little room left. */
+@container (max-width: 599px) {
+  .person.always {
+    display: none;
   }
 }
 
@@ -1419,6 +1430,18 @@ a.file:hover {
   width: 64px;
   height: 64px;
   font-size: var(--title);
+}
+
+/* Their picture and name, which open what can be done with them. */
+.person .profile {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  border-radius: var(--radius);
+}
+
+.person .profile:hover h2 {
+  color: var(--accent);
 }
 
 .person h2 {
@@ -1491,6 +1514,11 @@ a.file:hover {
   font-size: var(--text-sm);
   font-weight: 600;
   transition: border-color var(--fast) ease, color var(--fast) ease;
+}
+
+.person-actions .more {
+  flex: none;
+  width: 34px;
 }
 
 .person-actions button:hover {
@@ -1617,6 +1645,103 @@ a.file:hover {
 
 .entry.attached:hover .icon,
 .entry.attached[data-selected] .icon {
+  opacity: 1;
+}
+
+/* Contacts: a field to find someone, then one line each, the one picked shown in the panel beside. */
+.contacts {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.contacts-filter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) var(--s3) 0;
+  padding: 0 var(--s3);
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--faint);
+}
+
+.contacts-filter:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.contacts-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.contacts .empty {
+  flex: 1;
+}
+
+.row.contact {
+  grid-template-columns: auto minmax(160px, 1.2fr) minmax(0, 1fr) auto 26px;
+}
+
+.row.contact .who {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.row.contact .who strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.row.contact .who span,
+.row.contact .place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row.contact .date {
+  white-space: nowrap;
+}
+
+/* Narrow, a contact's line keeps their name, address and numbers. */
+@container (max-width: 759px) {
+  .row.contact {
+    grid-template-columns: auto minmax(0, 1fr) auto 26px;
+  }
+
+  .row.contact .place {
+    display: none;
+  }
+}
+
+/* A contact's numbers stay on hover: it has no quick actions to make room for. */
+.row.contact:hover .date {
+  visibility: visible;
+}
+
+.row.contact .more {
+  opacity: 0;
+}
+
+.row.contact:hover .more,
+.row.contact[data-selected] .more {
   opacity: 1;
 }
 
@@ -3215,14 +3340,11 @@ summary {
   color: var(--danger);
 }
 
-/* The sidebar's Calendar, below the feeds, its settings showing on hover as an account's do. */
+/* The sidebar's Calendar, at the top beside People, its settings showing on hover as an account's do. */
 .sidebar-calendar {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-top: var(--s4);
-  padding-top: var(--s3);
-  border-top: 1px solid var(--line);
 }
 
 .sidebar-calendar .icon {

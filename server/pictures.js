@@ -42,12 +42,24 @@ export async function profileOf(address) {
   if (!address.includes('@')) return
   const accounts = listAccounts()
   const found = []
-  for (const { profiles } of await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))) found.push(profiles.get(address))
+  for (const { profiles } of await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))) {
+    const { saved, ...profile } = profiles.get(address) ?? {}
+    if (saved !== undefined) found.push(profile)
+  }
   found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftProfile(a, address)))))
   const known = found.filter(Boolean)
   if (!known.length) return
   // What the first knows wins, and what it doesn't know the next may.
   return Object.assign({}, ...known.toReversed().map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v && v.length !== 0))))
+}
+
+/** The contacts saved in Google accounts, by address, as profileOf gives each; the people only mailed are not among them. */
+export async function savedContacts() {
+  const saved = new Map()
+  for (const { profiles } of await Promise.all(listAccounts().filter((a) => a.kind === 'google').map(googlePeople))) {
+    for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
+  }
+  return saved
 }
 
 const kept = new Map() // `${what} ${account id}…` → { value: Promise, until }, `until` set once the value is in
@@ -106,7 +118,7 @@ async function contacts(account) {
   // The first picture and profile each address has win: the account's own, then a contact's, then another contact's.
   const pictures = new Map()
   const profiles = new Map()
-  const add = (person) => {
+  const add = (person, saved = false) => {
     const addresses = (person.emailAddresses ?? []).map((e) => e.value?.toLowerCase()).filter(Boolean)
     // A default photo is Google's letter on a colour, which the initials Dispatch shows already are.
     const photo = person.photos?.find((p) => !p.default)
@@ -120,6 +132,7 @@ async function contacts(account) {
         organization: organization?.name,
         title: organization?.title,
         department: organization?.department,
+        saved,
       })
     }
   }
@@ -127,7 +140,7 @@ async function contacts(account) {
   const fields = 'names,emailAddresses,photos,organizations'
   add(await get('people/me', [['personFields', fields]]))
   try {
-    for (const person of await all('people/me/connections', [['personFields', fields]], 'connections')) add(person)
+    for (const person of await all('people/me/connections', [['personFields', fields]], 'connections')) add(person, true)
     // With the profile as a source too, other contacts carry the picture of the person's Google profile.
     const sources = [['sources', 'READ_SOURCE_TYPE_CONTACT'], ['sources', 'READ_SOURCE_TYPE_PROFILE']]
     for (const person of await all('otherContacts', [['readMask', 'names,emailAddresses,photos'], ...sources], 'otherContacts')) add(person)

@@ -58,9 +58,20 @@ Sections without anything in them are left out. While the copy of an account is 
 | `Space` | On a file | Quick Look, as in the reader |
 | `C` | In the panel | Writes to them |
 | `/` | In the panel | Searches all mail with them |
+| `.` | Reading, or in the panel | What can be done with them |
 | `Esc` or `⇧I` | In the panel | Back to the conversation |
 
 None of `I`, `⇧I`, `[` and `]` does anything today. In the panel the row the keys are on is marked as the list's is, with the accent bar. A conversation opened from the panel opens as one found by searching `with:` them, so `U` goes back to all mail with them. ⌘K also has *Write to Anna Weber* and *All mail with Anna Weber* while a conversation is open, panel or not.
+
+## What can be done with someone
+
+A click on their picture or name in the panel, the *…* beside *All mail*, `.`, or a right-click on someone's picture or name in a message opens a menu of what can be done with them, the sidebar's right-click menu: *Write to*, *All mail with*, *Files with* (`with:` and `has:attachment`), *Copy* the address, and *Always show images from them* while they aren't trusted. ⌘K lists the same under People.
+
+## People
+
+*People*, at the top of the sidebar beside Calendar, or `G P`, is a view of its own: everyone you have written to, in any account, and the contacts saved in Google accounts, one line each with their picture, name, address, organisation (or domain), how many messages you've exchanged and the date of the last. The one picked shows in the panel beside the list, which stays there however narrow the window. `J`/`K` go through them, `/` filters by every word typed in the name, address and organisation, `Enter` searches `with:` them, `C` writes to them, and `.`, a right-click or the *…* opens the menu above.
+
+`GET /api/people` answers for it from the copy: who each of your accounts' messages (not in Spam, Trash or Drafts) is from and to, To and Cc, counted once per account by Message-ID. Someone is a contact once you have written to them, or if a Google account has them among its saved contacts; people who only ever wrote to you are left out, as they are mostly lists, receipts and strangers. Their name is the one their own From lines give most often, else the one you wrote to them under, else the contact's.
 
 ## Where it comes from
 

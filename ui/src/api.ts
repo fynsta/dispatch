@@ -21,6 +21,8 @@ export type Identity = { name: string; email: string; source: 'account' | 'googl
 export type Folder = { path: string; name: string; role: string | null; parent?: string | null; color?: string; url?: string; error?: string | null; icon?: string | null }
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
+/** Contacts, which the sidebar shows as a view of its own, beside the accounts and feeds. */
+export const CONTACTS = 'contacts'
 export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null }
 /**
  * A calendar shown: an account's (its `source` is the account's ID) or a subscription, whose `url` is its address. `color` is
@@ -162,6 +164,22 @@ export type PersonInfo = {
   files: PersonFile[]
   /** Until every account's inbox is in the copy on this Mac, there may be more. */
   syncing: boolean
+}
+/** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
+export type Correspondent = {
+  address: string
+  name: string
+  organization: string | null
+  title: string | null
+  /** Their address's domain, unless it is free mail. */
+  domain: string | null
+  /** Whether a Google account has them among its saved contacts. */
+  saved: boolean
+  count: number
+  fromYou: number
+  fromThem: number
+  /** When the last mail went either way; null for a saved contact without any. */
+  last: string | null
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {

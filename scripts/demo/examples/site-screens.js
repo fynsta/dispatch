@@ -20,6 +20,13 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
 
   seen.push(`rows: ${[...document.querySelectorAll('.row')].length}`)
   await shot('inbox')
+  key('g')
+  key('p')
+  await sleep(1500)
+  await shot('people')
+  key('g')
+  key('i')
+  await sleep(1500)
 
   await open(/Team offsite/)
   seen.push(`conversation: ${document.querySelectorAll('.message').length} messages`)
