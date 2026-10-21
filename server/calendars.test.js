@@ -1,0 +1,213 @@
+import { mkdtempSync, statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { calendarChoices, saveAccount, saveCalendarChoices } from './accounts.js'
+import * as calendars from './calendars.js'
+
+// A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
+let pages
+let asked
+let base
+const server = createServer((req, res) => {
+  asked.push({ path: req.url, etag: req.headers['if-none-match'] })
+  const page = pages[req.url]
+  if (!page) return res.writeHead(404).end()
+  if (page.etag && req.headers['if-none-match'] === page.etag) return res.writeHead(304).end()
+  res.writeHead(200, { 'content-type': 'text/calendar', ...(page.etag && { etag: page.etag }) })
+  res.end(page.body)
+})
+
+beforeAll(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  base = `http://127.0.0.1:${server.address().port}`
+})
+afterAll(() => server.close())
+
+let dir
+beforeEach(() => {
+  pages = {}
+  asked = []
+  dir = mkdtempSync(join(tmpdir(), 'dispatch-calendars-'))
+  saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
+  calendars.open(dir)
+})
+afterEach(() => calendars.close())
+
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+const ics = (events, head = ['X-WR-CALNAME:Team', 'X-APPLE-CALENDAR-COLOR:#1BADF8']) =>
+  crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', ...head, ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'])
+const now = Date.now()
+const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const HOUR = 3600_000
+// Tomorrow at a round hour, so the events below are always within the kept span.
+const soon = Math.ceil(now / HOUR) * HOUR + 24 * HOUR
+const standup = ['UID:standup', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=DAILY;COUNT=3', 'SUMMARY:Standup']
+const lunch = ['UID:lunch', `DTSTART:${stamp(soon + 3 * HOUR)}`, `DTEND:${stamp(soon + 4 * HOUR)}`, 'SUMMARY:Lunch', 'LOCATION:Café Rosa']
+const summaries = (list) => list.map((o) => o.summary)
+
+describe('subscriptions', () => {
+  it('follows a calendar by its address, with the name and color it gives itself, and keeps it in the user’s own file', async () => {
+    pages['/team.ics'] = { body: ics([standup, lunch]), etag: '"1"' }
+    const calendar = await calendars.subscribe(`${base}/team.ics`)
+    expect(calendar).toMatchObject({ source: 'subscription', name: 'Team', color: '#1BADF8', writable: false, hidden: false, error: null, url: `${base}/team.ics` })
+    expect(calendars.list()).toEqual([calendar])
+    expect(calendarChoices().subscriptions).toEqual([expect.objectContaining({ id: calendar.id, url: `${base}/team.ics` })])
+    expect(summaries(calendars.between(soon, soon + 3 * 24 * HOUR))).toEqual(['Standup', 'Lunch', 'Standup', 'Standup'])
+    expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
+  })
+
+  it('takes webcal:// as https://, and refuses what is not a calendar or is followed already', async () => {
+    await expect(calendars.subscribe('webcal://')).rejects.toThrow('That is not a web address.')
+    await expect(calendars.subscribe('ftp://example.com/x.ics')).rejects.toThrow('Calendars come from https, http and webcal addresses only.')
+    pages['/page'] = { body: '<html>Not a calendar</html>' }
+    await expect(calendars.subscribe(`${base}/page`)).rejects.toThrow('There is no calendar at 127.0.0.1.')
+    pages['/team.ics'] = { body: ics([lunch]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    await expect(calendars.subscribe(`${base}/team.ics`)).rejects.toThrow('You already follow Team.')
+    expect(calendars.list()).toHaveLength(1)
+  })
+
+  it('names one as asked, in place of the name it gives itself', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    expect(await calendars.subscribe(`${base}/team.ics`, { name: 'Work' })).toMatchObject({ name: 'Work' })
+  })
+
+  it('fetches it again with its ETag, and takes in what changed', async () => {
+    pages['/team.ics'] = { body: ics([standup, lunch]), etag: '"1"' }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    expect(await calendars.refresh(id)).toBe(false)
+    expect(asked.at(-1)).toEqual({ path: '/team.ics', etag: '"1"' })
+    pages['/team.ics'] = { body: ics([lunch]), etag: '"2"' }
+    expect(await calendars.refresh(id)).toBe(true)
+    expect(summaries(calendars.between(soon, soon + 3 * 24 * HOUR))).toEqual(['Lunch'])
+  })
+
+  it('says why it could not be fetched, and keeps what it had', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    delete pages['/team.ics']
+    expect(await calendars.refresh(id)).toBe(false)
+    expect(calendars.list()[0].error).toBe('127.0.0.1 answered 404 Not Found.')
+    expect(summaries(calendars.between(soon, soon + 24 * HOUR))).toEqual(['Lunch'])
+  })
+
+  it('forgets a calendar unfollowed, with its events and what was chosen for it', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    calendars.update(id, { name: 'Work', hidden: true })
+    calendars.unsubscribe(id)
+    expect(calendars.list()).toEqual([])
+    expect(calendars.between(soon, soon + 24 * HOUR, { hidden: true })).toEqual([])
+    expect(calendarChoices()).toMatchObject({ subscriptions: [], names: {}, hidden: [] })
+  })
+})
+
+describe('choices', () => {
+  it('names, colors and hides a calendar in Dispatch, and gives back what the server says', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const { id } = await calendars.subscribe(`${base}/team.ics`)
+    expect(calendars.update(id, { name: ' Work ', color: '#ff0000', hidden: true })).toMatchObject({ name: 'Work', color: '#ff0000', hidden: true })
+    expect(calendars.between(soon, soon + 24 * HOUR)).toEqual([])
+    expect(summaries(calendars.between(soon, soon + 24 * HOUR, { hidden: true }))).toEqual(['Lunch'])
+    expect(calendars.update(id, { name: '', color: null, hidden: false })).toMatchObject({ name: 'Team', color: '#1BADF8', hidden: false })
+    // A color that is not one is left as it is.
+    expect(calendars.update(id, { color: 'red' })).toMatchObject({ color: '#1BADF8' })
+  })
+
+  it('refuses a calendar that does not exist', () => {
+    expect(() => calendars.update('nope', { name: 'x' })).toThrow('That calendar no longer exists.')
+  })
+})
+
+describe('occurrences', () => {
+  it('works out those beyond the kept span from the events themselves', async () => {
+    const later = soon + 3 * 365 * 24 * HOUR
+    pages['/team.ics'] = { body: ics([['UID:far', `DTSTART:${stamp(later)}`, `DTEND:${stamp(later + HOUR)}`, 'SUMMARY:Far ahead'], lunch]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    expect(summaries(calendars.between(later - HOUR, later + HOUR))).toEqual(['Far ahead'])
+  })
+
+  it('lists all-day events first on their day', async () => {
+    const date = new Date(soon)
+    const day = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
+    const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+    const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).getTime()
+    const meeting = ['UID:lunch', `DTSTART:${stamp(noon)}`, `DTEND:${stamp(noon + HOUR)}`, 'SUMMARY:Lunch']
+    pages['/team.ics'] = { body: ics([meeting, ['UID:holiday', `DTSTART;VALUE=DATE:${day(date)}`, `DTEND;VALUE=DATE:${day(next)}`, 'SUMMARY:Holiday', 'TRANSP:TRANSPARENT']]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    const found = calendars.between(midnight, next.getTime())
+    expect(found.map((o) => [o.summary, o.allDay, o.busy])).toEqual([
+      ['Holiday', true, false],
+      ['Lunch', false, true],
+    ])
+  })
+
+  it('says what clashes with a time: busy, timed events, but the one asked about', async () => {
+    pages['/team.ics'] = { body: ics([standup, lunch, ['UID:free', `DTSTART:${stamp(soon + 3 * HOUR)}`, `DTEND:${stamp(soon + 4 * HOUR)}`, 'SUMMARY:Maybe', 'TRANSP:TRANSPARENT']]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    const at = (ms) => new Date(ms).toISOString()
+    expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR)))).toEqual(['Lunch'])
+    expect(summaries(calendars.clashes(at(soon + 2.5 * HOUR), at(soon + 3.5 * HOUR), { uid: 'lunch' }))).toEqual([])
+    // Touching is no clash.
+    expect(summaries(calendars.clashes(at(soon + 4 * HOUR), at(soon + 5 * HOUR)))).toEqual([])
+  })
+
+  it('reads one occurrence in full, with the link to join it', async () => {
+    const meeting = [...lunch.slice(0, -2), 'SUMMARY:Planning', 'DESCRIPTION:Join: https://meet.google.com/abc-defg-hij\\nAgenda follows.', 'ORGANIZER;CN=Anna:mailto:anna@example.com']
+    pages['/team.ics'] = { body: ics([standup, meeting]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    const [, second] = calendars.between(soon, soon + 48 * HOUR)
+    const read = calendars.event(second.id)
+    expect(read).toMatchObject({
+      summary: 'Planning',
+      calendarName: 'Team',
+      start: new Date(soon + 3 * HOUR).toISOString(),
+      meeting: 'https://meet.google.com/abc-defg-hij',
+      organizer: { name: 'Anna', address: 'anna@example.com' },
+    })
+    const third = calendars.between(soon + 24 * HOUR, soon + 25 * HOUR)[0]
+    expect(calendars.event(third.id)).toMatchObject({ summary: 'Standup', start: new Date(soon + 24 * HOUR).toISOString(), repeats: true })
+    expect(calendars.event('nonsense')).toBeNull()
+  })
+})
+
+describe('accounts’ calendars', () => {
+  const account = { id: 'acc', kind: 'password', email: 'me@example.com', name: 'Me', imap: {}, smtp: {} }
+  let listed
+  let changes
+  beforeAll(() => {
+    calendars.addSource('test', (a) => a?.id === 'acc', {
+      calendars: async () => listed,
+      changes: async (owner, calendar) => changes(calendar),
+    })
+  })
+
+  it('shows the calendars an account has, and how its owner answered what they are invited to', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', color: '#00ff00', writable: true }]
+    const invite = [...lunch, 'ATTENDEE;PARTSTAT=DECLINED:mailto:Me@Example.com']
+    changes = () => ({ cursor: 'token-1', all: [{ href: '/cal/work/lunch.ics', etag: '"a"', ics: ics([invite], []) }] })
+    expect(await calendars.refreshNow()).toBe(true)
+    expect(calendars.list()).toEqual([expect.objectContaining({ source: 'acc', name: 'Work', color: '#00ff00', writable: true })])
+    expect(calendars.between(soon, soon + 24 * HOUR).map((o) => [o.summary, o.answer, o.busy])).toEqual([['Lunch', 'declined', false]])
+  })
+
+  it('takes in changes and removals since its cursor, and drops calendars the account no longer has', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    changes = () => ({ cursor: '1', all: [{ href: '/a.ics', ics: ics([lunch], []) }, { href: '/b.ics', ics: ics([standup], []) }] })
+    await calendars.refreshNow()
+    const seen = []
+    changes = (calendar) => (seen.push(calendar.cursor), { cursor: '2', removed: ['/b.ics'] })
+    await calendars.refreshNow('acc')
+    expect(seen).toEqual(['1'])
+    expect(summaries(calendars.between(soon, soon + 24 * HOUR))).toEqual(['Lunch'])
+    listed = []
+    await calendars.refreshNow()
+    expect(calendars.list()).toEqual([])
+    expect(calendars.between(soon, soon + 24 * HOUR, { hidden: true })).toEqual([])
+  })
+})

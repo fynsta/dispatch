@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import * as cache from './cache.js'
+import * as calendars from './calendars.js'
 import { discover } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
@@ -46,7 +47,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   desktop?.theme?.(settings().appearance?.theme)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
-  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, and { type: 'notice', text } to show.
+  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change, and
+  // { type: 'notice', text } to show.
   const listeners = new Set()
   const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
   // What the caller tells the UI, such as a mail link to write to, waits for a window that is still loading, or about to open.
@@ -64,6 +66,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
   const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
   fetchFeeds()
+
+  // Calendars are fetched while Dispatch runs too; an account's again as soon as mail comes, which may be an invitation.
+  calendars.start(() => broadcast({ type: 'calendar' }))
+  const calendarNews = (accountId) =>
+    calendars
+      .refreshNow(accountId)
+      .then((changed) => changed && broadcast({ type: 'calendar' }))
+      .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
   // It may have brought mail the user sent, so whom they have written to is worked out again.
@@ -85,6 +95,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
         if (!messages.length) return
         broadcast({ type: 'mail', accountId: account.id })
+        calendarNews(account.id)
         // Only mail that goes under Important in the split inbox notifies.
         const important = messages.filter((m) => !isOther(m))
         if (important.length) onNewMail?.(account, important)
@@ -186,6 +197,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     pictures.forget(req.params.id)
     identities.forget(req.params.id)
     mailbox.forget(req.params.id)
+    calendars.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
@@ -532,6 +544,48 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     for (const id of ids) shown += await feeds.refresh(id)
     res.json({ new: shown })
   })
+
+  // The calendars shown (see calendars.js), following one by its address, and naming, coloring and hiding them.
+  app.get('/api/calendars', (req, res) => res.json(calendars.list()))
+
+  app.post('/api/calendars', async (req, res) => {
+    const calendar = await calendars.subscribe(req.body.url, { name: req.body.name })
+    broadcast({ type: 'calendar' })
+    res.json(calendar)
+  })
+
+  app.patch('/api/calendars/:id', (req, res) => {
+    const calendar = calendars.update(req.params.id, req.body)
+    broadcast({ type: 'calendar' })
+    res.json(calendar)
+  })
+
+  app.delete('/api/calendars/:id', (req, res) => {
+    calendars.unsubscribe(req.params.id)
+    broadcast({ type: 'calendar' })
+    res.json({})
+  })
+
+  app.post('/api/calendars/refresh', async (req, res) => {
+    const changed = req.body.id ? await calendars.refresh(req.body.id) : await calendars.refreshNow()
+    if (changed) broadcast({ type: 'calendar' })
+    res.json({ changed })
+  })
+
+  // What happens from `from` to `to` (ISO instants) in the calendars shown, one occurrence in full, and what clashes with a time.
+  app.get('/api/occurrences', (req, res) => {
+    const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
+    if (!(from < to)) return res.status(400).json({ error: 'That is not a span of time.' })
+    res.json(calendars.between(from, to))
+  })
+
+  app.get('/api/event', (req, res) => {
+    const event = calendars.event(req.query.id)
+    if (!event) return res.status(404).json({ error: 'That event is no longer in the calendar.' })
+    res.json(event)
+  })
+
+  app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
   // People to suggest as recipients, the most written to first.
   app.get('/api/contacts', async (req, res) => {

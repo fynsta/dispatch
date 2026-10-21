@@ -91,6 +91,11 @@ export function addWoken(entry) {
 export const answers = () => read('answers.json', {})
 export const saveAnswer = (key, answer) => write('answers.json', { ...answers(), [key]: answer })
 
+// Calendars as the user keeps them: { subscriptions: [{ id, url, added }] that Dispatch follows itself, and for every
+// calendar, by its ID in calendars.js: names: { [id]: name } and colors: { [id]: '#rrggbb' } set in Dispatch, hidden: [ids] }.
+export const calendarChoices = () => ({ subscriptions: [], names: {}, colors: {}, hidden: [], ...read('calendars.json', {}) })
+export const saveCalendarChoices = (changes) => write('calendars.json', { ...calendarChoices(), ...changes })
+
 // Filters Dispatch runs itself, for hosts that keep none: { [account id]: [filter] }, as mailbox.js describes them; and how far
 // into each account's inbox rules.js has run them: { [account id]: { uidvalidity, uid } }.
 export const localRules = () => read('rules.json', {})

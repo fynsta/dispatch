@@ -6,6 +6,7 @@ import { simpleParser } from 'mailparser'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
+import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import { startServer } from './index.js'
 
@@ -1184,6 +1185,48 @@ describe('feeds', () => {
   it('renames a feed', async () => {
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect((await api(`feeds/${feed.id}`, { title: 'My site' }, 'PATCH')).body).toMatchObject({ id: feed.id, title: 'My site' })
+  })
+})
+
+describe('calendars', () => {
+  // A site with a calendar of one meeting, tomorrow at ten.
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  tomorrow.setHours(10, 0, 0, 0)
+  const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const site = createServer((req, res) => {
+    if (req.url !== '/team.ics') return res.writeHead(404).end()
+    res.writeHead(200, { 'content-type': 'text/calendar' }).end(
+      ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Team', 'BEGIN:VEVENT', 'UID:planning', `DTSTART:${stamp(tomorrow)}`, `DTEND:${stamp(new Date(+tomorrow + 3600_000))}`, 'SUMMARY:Planning', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+    )
+  })
+  let url
+  beforeAll(async () => {
+    await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
+    url = `http://127.0.0.1:${site.address().port}/team.ics`
+  })
+  afterAll(() => site.close())
+  // The app data folder is emptied before each test; the calendars' database opens again in it.
+  beforeEach(() => calendars.close())
+
+  it('follows a calendar, lists what happens in it, reads an event and says what clashes', async () => {
+    const { body: calendar } = await api('calendars', { url })
+    expect(calendar).toMatchObject({ name: 'Team', source: 'subscription' })
+    const span = new URLSearchParams({ from: new Date(+tomorrow - 3600_000).toISOString(), to: new Date(+tomorrow + 86_400_000).toISOString() })
+    const { body: found } = await api(`occurrences?${span}`)
+    expect(found).toEqual([expect.objectContaining({ summary: 'Planning', start: tomorrow.toISOString(), calendar: calendar.id })])
+    expect((await api(`event?id=${found[0].id}`)).body).toMatchObject({ summary: 'Planning', calendarName: 'Team' })
+    const clash = new URLSearchParams({ start: new Date(+tomorrow + 1800_000).toISOString(), end: new Date(+tomorrow + 5400_000).toISOString() })
+    expect((await api(`clashes?${clash}`)).body.map((o) => o.summary)).toEqual(['Planning'])
+    expect((await api(`calendars/${calendar.id}`, { hidden: true }, 'PATCH')).body).toMatchObject({ hidden: true })
+    expect((await api(`occurrences?${span}`)).body).toEqual([])
+    expect((await api(`calendars/${calendar.id}`, undefined, 'DELETE')).status).toBe(200)
+    expect((await api('calendars')).body).toEqual([])
+  })
+
+  it('refuses a span that is not one, and an event that has gone', async () => {
+    expect((await api('occurrences?from=tomorrow&to=later')).body).toEqual({ error: 'That is not a span of time.' })
+    expect((await api('event?id=gone')).status).toBe(404)
   })
 })
 
