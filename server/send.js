@@ -5,6 +5,7 @@ import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret } from './accounts.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
+import { sender } from './identities.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
@@ -59,7 +60,7 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   // An image deleted from the text goes from the message too.
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
   const message = new MailComposer({
-    from: { name: account.name, address: account.email },
+    from: await sender(account, draft.from),
     to: draft.to,
     cc: draft.cc,
     bcc: draft.bcc,
@@ -99,7 +100,9 @@ export async function send(account, draft) {
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
   }
   const raw = await compose(account, draft)
-  await transport(account, await auth(account)).sendMail({ envelope: { from: account.email, to: recipients }, raw })
+  // Bounces go to the address it is from, as other mail clients do.
+  const { address } = await sender(account, draft.from)
+  await transport(account, await auth(account)).sendMail({ envelope: { from: address, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
   // Gmail files what SMTP sends into Sent itself; other hosts need the copy appended.
   if (account.kind !== 'password') return

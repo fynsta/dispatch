@@ -1,7 +1,7 @@
 import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { saveAccount, setSecret } from './accounts.js'
+import { saveAccount, setSecret, updateSettings } from './accounts.js'
 
 const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
   const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
@@ -129,6 +129,17 @@ describe('compose', () => {
     expect(parsed.attachments[0].content.equals(png)).toBe(true)
   })
 
+  it('writes the message from another of the account’s identities', async () => {
+    const a = account()
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'Help@example.com' }] } })
+    const parsed = await simpleParser(await compose(a, draft({ from: 'help@example.com' })))
+    expect(parsed.from.value).toEqual([{ name: 'Support', address: 'help@example.com' }])
+  })
+
+  it('will not write a message from an address the account does not have', async () => {
+    await expect(compose(account(), draft({ from: 'someone@else.com' }))).rejects.toThrow('someone@else.com is not an address me@example.com can send from.')
+  })
+
   it('writes a message without attachments when the draft has none listed', async () => {
     const { attachments, ...bare } = draft()
     expect((await simpleParser(await compose(account(), bare))).attachments).toEqual([])
@@ -156,6 +167,17 @@ describe('send', () => {
     const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
     expect(envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com', 'ben@example.com', 'cleo@example.com', 'dan@example.com'] })
     expect(raw.toString()).not.toContain('dan@example.com')
+    expect(saveToSent).toHaveBeenCalledWith(a, raw)
+  })
+
+  it('sends from an identity with its address as the envelope sender, and files that copy in Sent', async () => {
+    const a = account()
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
+    await send(a, draft({ from: 'help@example.com' }))
+    const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
+    expect(envelope.from).toBe('help@example.com')
+    expect(createTransport.mock.calls[0][0].auth).toEqual({ user: 'login-name', pass: 'pass' })
+    expect((await simpleParser(raw)).from.value).toEqual([{ name: 'Support', address: 'help@example.com' }])
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
   })
 
@@ -192,6 +214,13 @@ describe('send', () => {
     expect((await simpleParser(raw)).bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
     expect(createTransport).not.toHaveBeenCalled()
     expect(saveToSent).not.toHaveBeenCalled()
+  })
+
+  it('sends from a shared Microsoft mailbox through Graph, with that mailbox in From', async () => {
+    const a = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    updateSettings({ identities: { [a.id]: [{ name: 'Sales', email: 'sales@company.com' }] } })
+    await send(a, draft({ from: 'sales@company.com' }))
+    expect((await simpleParser(sendMime.mock.calls[0][1])).from.value).toEqual([{ name: 'Sales', address: 'sales@company.com' }])
   })
 
   it('fails when the server refuses the message', async () => {

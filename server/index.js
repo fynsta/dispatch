@@ -5,6 +5,7 @@ import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnsw
 import * as cache from './cache.js'
 import { discover } from './discover.js'
 import { quoteOf } from './format.js'
+import * as identities from './identities.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
@@ -95,6 +96,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       await finishSignIn(req.query)
       // Signing in again may allow what the last sign-in didn't, such as reading contacts for their pictures.
       pictures.forget(signInStatus(req.query.state).accountId)
+      identities.forget(signInStatus(req.query.state).accountId)
       res.send(notice('You are signed in. Close this tab and go back to Dispatch.'))
     } catch (e) {
       res.status(400).send(notice(e.message))
@@ -115,6 +117,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/accounts', (req, res) => {
     watchAll()
     res.json(listAccounts().map(shown))
+  })
+
+  // The names and addresses each account can send from, by account ID; see identities.js.
+  app.get('/api/identities', async (req, res) => {
+    const accounts = listAccounts()
+    res.json(Object.fromEntries(await Promise.all(accounts.map(async (account) => [account.id, await identities.identities(account)]))))
   })
 
   app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
@@ -147,6 +155,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     // Its mail goes from this Mac with it.
     cache.forget(req.params.id)
     pictures.forget(req.params.id)
+    identities.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
@@ -262,8 +271,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
     const list = (field) => [field].flat().filter(Boolean).map((a) => a.text).join(', ')
+    const from = parsed.from?.value[0]?.address?.toLowerCase()
     res.json({
       accountId: account,
+      // Written from another of the account's identities, it stays from that one.
+      ...(from && from !== getAccount(account).email && { from }),
       to: list(parsed.to),
       cc: list(parsed.cc),
       bcc: list(parsed.bcc),

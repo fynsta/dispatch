@@ -1,7 +1,11 @@
 // Microsoft accounts send through Microsoft Graph, which unlike SMTP works without SMTP AUTH turned on for the mailbox.
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 
-/** Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy in Sent Items. */
+/**
+ * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy
+ * in Sent Items. A From of another mailbox, such as a shared one, goes out as that mailbox where Exchange gives the user
+ * Send As or Send on Behalf rights to it; the copy still goes to the user's own Sent Items.
+ */
 export async function sendMime(token, raw) {
   const response = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', {
     method: 'POST',
@@ -10,5 +14,6 @@ export async function sendMime(token, raw) {
   })
   if (response.ok) return
   const { error } = await response.json().catch(() => ({}))
+  if (error?.code === 'ErrorSendAsDenied') throw new Error('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.')
   throw new Error(error?.message ?? `Microsoft refused the message (${response.status}).`)
 }

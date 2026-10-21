@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => {
     },
     discover: { discover: fn(async () => ({ kind: 'password' })) },
     pictures: { pictureOf: fn(async () => undefined), forget: fn() },
+    identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn() },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onUnread: fn(), onNewMail: fn(), onAlert: fn() },
   }
@@ -57,9 +58,10 @@ vi.mock('./schedule.js', () => mocks.schedule)
 vi.mock('./oauth.js', () => mocks.oauth)
 vi.mock('./discover.js', () => mocks.discover)
 vi.mock('./pictures.js', () => mocks.pictures)
+vi.mock('./identities.js', () => mocks.identities)
 vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
 
-const { mail, smtp, schedule, oauth, pictures, caller } = mocks
+const { mail, smtp, schedule, oauth, pictures, identities, caller } = mocks
 const token = 'secret-token'
 const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-static-'))
 let base
@@ -296,8 +298,21 @@ describe('accounts', () => {
     expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
     expect(mail.forget).toHaveBeenCalledWith(one.id)
     expect(pictures.forget).toHaveBeenCalledWith(one.id)
+    expect(identities.forget).toHaveBeenCalledWith(one.id)
     expect(listAccounts()).toEqual([two])
     expect(() => getSecret(one.id)).toThrow()
+  })
+})
+
+describe('identities', () => {
+  it('lists what each account can send from, by account', async () => {
+    const one = account('one@example.com')
+    const two = account('two@example.com')
+    identities.identities.mockImplementation(async (a) => [{ name: '', email: a.email, source: 'account' }])
+    expect((await api('identities')).body).toEqual({
+      [one.id]: [{ name: '', email: 'one@example.com', source: 'account' }],
+      [two.id]: [{ name: '', email: 'two@example.com', source: 'account' }],
+    })
   })
 })
 
@@ -618,6 +633,11 @@ describe('drafts', () => {
     expect(body.attachments).toEqual([image])
     // mailparser gives the quote's image back as the data: URI it was.
     expect(body.quote).toBe(quote)
+  })
+
+  it('opens a draft written from another identity as from that one', async () => {
+    mail.message.mockResolvedValue(await simpleParser('From: Team <Team@example.com>\r\nTo: a@example.com\r\nSubject: Hi\r\n\r\nHello\r\n'))
+    expect((await api(`draft?account=${one.id}&folder=Drafts&uid=12`)).body.from).toBe('team@example.com')
   })
 
   it('saves a draft with its Bcc, in place of the version before', async () => {
