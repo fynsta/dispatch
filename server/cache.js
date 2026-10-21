@@ -344,6 +344,28 @@ export function copy(accountId, from, to, pairs, { keep = false } = {}) {
   })
 }
 
+/** What the copy has of messages of a folder, by UID: their Message-IDs and subjects, to say what waits to be done to them. */
+export function described(accountId, path, uids) {
+  if (!db || !uids.length) return []
+  const get = db.prepare('SELECT uid, message_id, subject FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  return uids.flatMap((uid) => {
+    const row = get.get(accountId, path, uid)
+    return row ? [{ uid: row.uid, messageId: row.message_id, subject: row.subject }] : []
+  })
+}
+
+/** The UID the message with `messageId` has in a folder's copy, as on Gmail, where a message is in each of its labels. */
+export function uidWith(accountId, path, messageId) {
+  if (!db || !messageId) return null
+  return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId)?.uid ?? null
+}
+
+/** A message as the copy has it, to read without its server: what the list shows, its Cc, and its plain text if kept. */
+export function kept(accountId, path, uid) {
+  const row = db?.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
+  return row ? { ...summary(row), cc: row.cc_text, body: row.body } : null
+}
+
 /** How many messages a folder's copy has. */
 export function count(accountId, path) {
   if (!db) return 0

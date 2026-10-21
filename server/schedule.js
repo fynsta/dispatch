@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { addWoken, getAccount, jobs, listAccounts, saveJobs } from './accounts.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
+import * as reach from './reach.js'
 import * as smtp from './send.js'
 
 /*
@@ -9,8 +10,9 @@ import * as smtp from './send.js'
  *   { id, kind: 'snooze', at, accountId, from, to, messages: [{ was, uid, messageId }], ids, threadId }
  *     a conversation waiting in the Snoozed folder `from`, which goes to the inbox `to` at `at`. It is like the record
  *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognise replies to it.
- *   { id, kind: 'send', at, draft }
- *     a message to send at `at`; with `draft.remind`, a reminder follows once it is sent.
+ *   { id, kind: 'send', at, draft, soon }
+ *     a message to send at `at`; with `draft.remind`, a reminder follows once it is sent. With `soon`, one sent while its
+ *     server could not be reached, which goes as soon as it can, and waits for that rather than going back to Drafts.
  *   { id, kind: 'remind', at, accountId, messageId, subject, to }
  *     a message sent with "remind me if no reply", which comes back to the inbox at `at` unless someone has answered it.
  * A job that fails is tried again a minute later.
@@ -41,7 +43,7 @@ export function list() {
       .map((j) => ({ id: j.id, at: j.at, accountId: j.accountId, folder: j.from, messages: j.messages.map(({ uid, messageId }) => ({ uid, messageId })) })),
     sends: all
       .filter((j) => j.kind === 'send')
-      .map((j) => ({ id: j.id, at: j.at, accountId: j.draft.accountId, to: j.draft.to, subject: j.draft.subject, error: j.error ?? null })),
+      .map((j) => ({ id: j.id, at: j.at, accountId: j.draft.accountId, to: j.draft.to, subject: j.draft.subject, error: j.error ?? null, soon: Boolean(j.soon) })),
   }
 }
 
@@ -135,11 +137,11 @@ export function answered(account, messages) {
   if (woken) run()
 }
 
-/** Keeps `draft` to be sent at `at`, and returns the job's ID. */
-export function sendLater(draft, at) {
+/** Keeps `draft` to be sent at `at`, or with `soon` as soon as its server can be reached, and returns the job's ID. */
+export function sendLater(draft, at, { soon = false } = {}) {
   const id = randomUUID()
-  update((list) => [...list, { id, kind: 'send', at, draft }])
-  log.info('schedule: to send later', { job: id, account: draft.accountId, at })
+  update((list) => [...list, { id, kind: 'send', at, draft, ...(soon && { soon }) }])
+  log.info(soon ? 'schedule: to send once the server can be reached' : 'schedule: to send later', { job: id, account: draft.accountId, at })
   changed()
   return id
 }
@@ -156,13 +158,22 @@ export function unschedule(id) {
 
 let running = false
 
+/** Sends at once what waited for an account that was offline and answers again. */
+export function resume(accountId) {
+  const waiting = (j) => j.soon && j.draft.accountId === accountId
+  if (!jobs().some(waiting)) return
+  update((list) => list.map((j) => (waiting(j) ? { ...j, retry: undefined } : j)))
+  run()
+}
+
 async function run() {
   if (running) return
   running = true
   try {
     for (;;) {
       const now = Date.now()
-      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now)
+      // What waits for an offline account goes once it answers, which runs this again.
+      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !(j.soon && reach.isDown(j.draft.accountId)))
       if (!job) break
       await { send, snooze: wake, remind: followUp }[job.kind](job)
     }
@@ -248,6 +259,12 @@ async function send(job) {
     if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
     else emit({ type: 'notice', text: `Sent ${name}` })
   } catch (e) {
+    // Sent offline, it waits for the server rather than going back to Drafts, which are on the server too.
+    if (job.soon && reach.unreachable(e)) {
+      update((list) => [...list, { ...job, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) }])
+      log.warn('schedule: not sent yet, the server cannot be reached', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+      return changed()
+    }
     try {
       await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
       log.warn('schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })

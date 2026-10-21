@@ -89,7 +89,7 @@ describe('list', () => {
           ],
         },
       ],
-      sends: [{ id: 'send-1', at: iso(MINUTE * 30), accountId: account.id, to: 'anna@example.com', subject: 'Hi', error: null }],
+      sends: [{ id: 'send-1', at: iso(MINUTE * 30), accountId: account.id, to: 'anna@example.com', subject: 'Hi', error: null, soon: false }],
     })
   })
 
@@ -316,6 +316,21 @@ describe('sending what is due', () => {
     await vi.advanceTimersByTimeAsync(40_000)
     expect(smtp.send).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(20_000)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(2)
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
+  })
+
+  it('keeps a message sent offline to send once the server answers, not in Drafts', async () => {
+    smtp.send.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND smtp.example.com'), { code: 'ENOTFOUND' }))
+    await begin([sendJob({ soon: true })])
+    expect(mail.saveDraft).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([{ ...sendJob({ soon: true }), retry: iso(MINUTE), error: 'getaddrinfo ENOTFOUND smtp.example.com' }])
+    expect(schedule.list().sends[0]).toMatchObject({ soon: true })
+
+    // Its account answering again sends it at once, not a minute on.
+    schedule.resume(account.id)
     await settle()
     expect(smtp.send).toHaveBeenCalledTimes(2)
     expect(jobs()).toEqual([])

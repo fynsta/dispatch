@@ -49,6 +49,16 @@ When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as
 
 Flags, moves, deletes, snoozes, mutes and undo go to IMAP as before. Once the server has done it, the copy changes too, before any sync: flags at once, moved messages out of their folder and, with UIDPLUS, into the other one under their new UIDs; without UIDPLUS that folder's next sync brings them. A deleted draft leaves the copy with it. A folder renamed or moved takes the copy of its messages, and of the folders in it, to their new paths with their sync state, so nothing is fetched again; a folder deleted leaves the copy with its messages. If the server refuses, the copy stays as it was.
 
+### Offline
+
+A server that cannot be reached (no network, the host not answering: `reach.js` tells that from a server that refuses) marks its account offline until a connection succeeds again. Flags, moves, deletes, undo and deleted drafts then go to `outbox.js`, which changes the copy at once and keeps what to do in `outbox.json`; so does everything after them while anything waits, so that the server hears of them in the order they were done. A moved message waits in its new folder's copy under a stand-in, a negative UID of its own, or under the UID the copy has for it there already, as Gmail's All Mail has the inbox. Undoing a move that waits calls it off, and the copy goes back as it was.
+
+Every half minute, and once a connection to the account succeeds, what waits is done in order. Each moved message's stand-in takes the UID the server gives it, found by Message-ID without UIDPLUS, in the copy and in what waits after it. What the server refuses is dropped and told of; a connection that fails again stops there. Each sync of an account first does what waits for it, or the sync would bring back the server's state from before.
+
+ImapFlow answers a command whose connection dropped with `false`, as one the server refused; `mail.js` throws for it when the connection is gone, so that what it was to do waits rather than passing for done.
+
+Opening a message whose server cannot be reached shows it from the copy: its plain text, or its snippet for older mail, without HTML or attachments. Mail sent offline waits with what is sent later (`schedule.js`), and goes as soon as its account answers rather than back to Drafts.
+
 ## Security
 
 Mail never leaves the Mac: the copy is fetched from the user's servers over the connections Dispatch already has, and nothing but Dispatch reads it.
@@ -61,6 +71,7 @@ The log says what a sync did by account ID, folder and counts, and never names a
 
 - QRESYNC, where hosts have it, in place of `UID SEARCH ALL` on every sync: SELECT with the last HIGHESTMODSEQ says what changed and what went (VANISHED).
 - Flags of older messages on hosts without CONDSTORE, caught up once a day.
-- The HTML of recent mail, so it reads offline as it shows online, and the UI saying when it is offline.
+- The HTML of recent mail, so it reads offline as it shows online.
+- Snoozing, muting and folder changes while offline.
 - Unread counts and recipient suggestions from the copy.
 - Asking questions about the inbox, from the plain text and index kept here.

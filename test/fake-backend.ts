@@ -19,6 +19,7 @@ import {
   type Moved,
   type Muted,
   type Occurrence,
+  type Outbox,
   type Reminder,
   type Scheduled,
   type Settings,
@@ -109,6 +110,8 @@ export class FakeServer {
   /** Sent messages that come back if nobody answers them. */
   reminders: Reminder[] = []
   muted: Muted[] = []
+  /** Accounts that can't be reached, and what waits for them; with `offline` holding the sender's account, sending waits too. */
+  outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
   desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean } = { quickLook: false, mailApp: null }
@@ -459,7 +462,18 @@ export class FakeServer {
       this.scheduled.sends = this.scheduled.sends.filter((s) => s.id !== body.id)
       return draft
     },
-    'POST send': () => ({}),
+    'POST send': ({ body }) => {
+      if (!this.outbox.offline.includes(body.accountId)) return {}
+      this.scheduled.sends.push({ id: `s${this.nextUid++}`, at: new Date().toISOString(), accountId: body.accountId, to: body.to, subject: body.subject, error: null, soon: true })
+      return { queued: true }
+    },
+    'GET outbox': () => this.outbox,
+    'POST outbox/cancel': ({ body }) => {
+      if (!this.outbox.waiting.some((w) => w.id === body.id)) throw new Refusal('That is done already.', 404)
+      this.outbox.waiting = this.outbox.waiting.filter((w) => w.id !== body.id)
+      return {}
+    },
+    'POST outbox/retry': () => ({ offline: this.outbox.offline }),
     'POST unsubscribe': ({ body }) => this.unsubscribe(body),
     'GET reminders': () => this.reminders,
     'POST unremind': ({ body }) => {

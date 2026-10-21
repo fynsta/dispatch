@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => {
       renameFolder: fn(),
       folderSize: fn(),
       deleteFolder: fn(),
+      reconnect: fn(async () => {}),
     },
     smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },
     schedule: {
@@ -44,6 +45,9 @@ const mocks = vi.hoisted(() => {
       snooze: fn(async () => []),
       sendLater: fn(() => 'job-1'),
       unschedule: fn(() => null),
+      resume: fn(),
+      messageIdFor: fn(() => '<chosen@example.com>'),
+      remind: fn(),
     },
     oauth: {
       finishSignIn: fn(async () => ({})),
@@ -792,6 +796,20 @@ describe('sending', () => {
     mail.discardDraft.mockRejectedValue(new Error('gone'))
     const { status } = await api('send', { accountId: one.id, saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com' })
     expect(status).toBe(200)
+  })
+
+  it('keeps a message to send as soon as its server can be reached, and discards the draft', async () => {
+    smtp.send.mockRejectedValue(Object.assign(new Error('getaddrinfo ENOTFOUND smtp.example.com'), { code: 'ENOTFOUND' }))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' })
+    expect(body).toEqual({ queued: true })
+    expect(schedule.sendLater).toHaveBeenCalledWith({ accountId: one.id, to: 'a@example.com', subject: 'Hi', remind: '2026-10-25T08:00:00.000Z' }, expect.any(String), { soon: true })
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+  })
+
+  it('says what waits for servers that cannot be reached', async () => {
+    expect((await api('outbox')).body).toEqual({ offline: [], waiting: [] })
+    expect(await api('outbox/cancel', { id: 'nothing' })).toEqual({ status: 404, body: { error: 'That is done already.' } })
   })
 
   it('schedules a message, leaving the saved draft', async () => {

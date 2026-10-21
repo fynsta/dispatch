@@ -3,6 +3,7 @@ import { simpleParser } from 'mailparser'
 import { getSecret, woken } from './accounts.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
+import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
 
@@ -50,19 +51,27 @@ export const connection = (account, options) => connect(account, undefined, opti
 
 async function connect(account, auth, options) {
   const { host, port } = account.imap
-  const client = new ImapFlow({
-    host,
-    port,
-    secure: port === 993,
-    // Any other port must upgrade with STARTTLS, never fall back to plain text.
-    doSTARTTLS: port === 993 ? undefined : !isLocal(host),
-    auth: auth ?? (await credentials(account)),
-    ...log.imapTrace(account),
-    ...options,
-  })
-  // A dropped connection emits 'error'; unhandled, that would end the process. The next request reconnects.
-  client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
-  await client.connect()
+  let client
+  // A connection that cannot reach the server, or a token that cannot be renewed without one, marks the account offline.
+  try {
+    client = new ImapFlow({
+      host,
+      port,
+      secure: port === 993,
+      // Any other port must upgrade with STARTTLS, never fall back to plain text.
+      doSTARTTLS: port === 993 ? undefined : !isLocal(host),
+      auth: auth ?? (await credentials(account)),
+      ...log.imapTrace(account),
+      ...options,
+    })
+    // A dropped connection emits 'error'; unhandled, that would end the process. The next request reconnects.
+    client.on('error', (error) => log.warn('imap: connection failed', { ...about(account), error }))
+    await client.connect()
+  } catch (error) {
+    if (reach.unreachable(error)) reach.wentDown(account.id)
+    throw error
+  }
+  reach.cameBack(account.id)
   return client
 }
 
@@ -95,6 +104,19 @@ async function imap(account) {
     },
   )
   return next
+}
+
+/** Finds out whether the account's server answers, over the shared connection, which connects again if it has to. */
+export async function reconnect(account) {
+  try {
+    // NOOP succeeds whatever the server says; STATUS answers false when it cannot be asked.
+    const client = await imap(account)
+    answered(client, await client.status('INBOX', { messages: true }))
+  } catch (error) {
+    if (reach.unreachable(error)) reach.wentDown(account.id)
+    throw error
+  }
+  reach.cameBack(account.id)
 }
 
 export async function forget(id) {
@@ -512,8 +534,8 @@ export function listHeaders(account, path, uid) {
 export const refresh = (account, path) => inMailbox(account, path, (client) => client.noop())
 
 export async function setFlag(account, path, uids, flag, value) {
-  await inMailbox(account, path, (client) =>
-    value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true }),
+  await inMailbox(account, path, async (client) =>
+    answered(client, await (value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true }))),
   )
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
 }
@@ -530,12 +552,12 @@ export async function move(account, path, messages, to) {
   return inMailbox(account, path, async (client) => {
     if (destination === path) {
       if (to.role === 'trash') {
-        await client.messageDelete(uids, { uid: true })
+        answered(client, await client.messageDelete(uids, { uid: true }))
         cache.remove(account.id, path, messages.map((m) => m.uid))
       }
       return null
     }
-    const { uidMap } = moveResult(await client.messageMove(uids, destination, { uid: true }))
+    const { uidMap } = moveResult(client, await client.messageMove(uids, destination, { uid: true }))
     // Hosts without UIDPLUS do not say where the messages went; restore then finds them by Message-ID.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
     cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
@@ -554,10 +576,10 @@ export async function restore(account, { from, to, messages }) {
     if (!present.length) return []
     const uids = pack(present.map((m) => m.uid))
     if (label) {
-      await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true })
+      answered(client, await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true }))
       return present.map((m) => ({ was: m.was, from: m.uid, messageId: m.messageId }))
     }
-    const { uidMap } = moveResult(await client.messageMove(uids, to, { uid: true }))
+    const { uidMap } = moveResult(client, await client.messageMove(uids, to, { uid: true }))
     return present.map((m) => ({ was: m.was, from: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
@@ -571,10 +593,22 @@ export async function restore(account, { from, to, messages }) {
 }
 
 /** ImapFlow answers a refused move with false. */
-function moveResult(result) {
-  if (result === false) throw new Error('The server would not move the messages.')
+function moveResult(client, result) {
+  if (answered(client, result) === false) throw new Error('The server would not move the messages.')
   return result ?? {}
 }
+
+/**
+ * ImapFlow answers a command that failed with false, also one whose connection dropped: that one throws, as the server
+ * could not be reached, so that what it was to do waits rather than passing for done (see outbox.js).
+ */
+function answered(client, result) {
+  if (result === false && !client.usable) throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
+  return result
+}
+
+/** The UID of the message with `messageId` in `path`, if it is there. */
+export const uidFor = (account, path, messageId) => inMailbox(account, path, (client) => uidOf(client, messageId))
 
 async function uidOf(client, messageId) {
   if (!messageId) return undefined
@@ -641,8 +675,8 @@ export async function saveDraft(account, raw, previous) {
 export async function discardDraft(account, { folder, uid }) {
   if (!uid) return
   const trash = account.kind === 'google' ? await folderFor(account, 'trash') : null
-  const moved = await inMailbox(account, folder, (client) =>
-    trash ? client.messageMove(String(uid), trash, { uid: true }) : client.messageDelete(String(uid), { uid: true }),
+  const moved = await inMailbox(account, folder, async (client) =>
+    answered(client, await (trash ? client.messageMove(String(uid), trash, { uid: true }) : client.messageDelete(String(uid), { uid: true }))),
   )
   cache.remove(account.id, folder, [Number(uid)])
   const inTrash = trash && moved ? moved.uidMap?.get(uid) : undefined

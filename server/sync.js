@@ -2,6 +2,7 @@ import { listAccounts } from './accounts.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 
 /*
  * Keeps the copy of mail on this Mac (cache.js) in step with the servers, one folder at a time per account, over a
@@ -80,6 +81,8 @@ export function soon(account, path) {
     syncer.waiting.delete(path)
     if (syncers.get(account.id) !== syncer) return 0
     try {
+      // What the user did offline goes to the server first, or the sync would bring back what was there before.
+      await outbox.ready(account.id)
       const changes = await sync(account, syncer, path)
       log.recovered(`sync ${account.id} ${path}`)
       return changes

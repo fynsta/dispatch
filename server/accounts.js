@@ -107,3 +107,7 @@ export const saveRulesRun = (marks) => write('rules-run.json', marks)
 // Muted conversations, as mute.js keeps them.
 export const muted = () => read('muted.json', [])
 export const saveMuted = (list) => write('muted.json', list)
+
+// What the user did to mail while its server could not be reached, as outbox.js keeps it until it is done.
+export const outbox = () => read('outbox.json', [])
+export const saveOutbox = (list) => write('outbox.json', list)

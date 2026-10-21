@@ -40,6 +40,8 @@ app.whenReady().then(async () => {
   win.webContents.on('console-message', (event) => {
     const shot = /^demo-shot:([\w-]+)$/.exec(event.message ?? '')
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
+    const network = /^demo-network:(on|off)$/.exec(event.message ?? '')
+    if (network) switchNetwork(network[1] === 'on').then(() => win.webContents.executeJavaScript('window.demo.networked()'))
   })
   // Never a save dialog: it would open on the user's screen.
   win.webContents.session.on('will-download', (_e, item) => item.setSavePath(path.join(DEMO_SAVES, item.getFilename())))
@@ -87,3 +89,15 @@ app.whenReady().then(async () => {
   console.log(`Recorded ${n} frames (${(n / 25).toFixed(1)} s).`)
   app.exit(failed ? 1 : 0)
 })
+
+/**
+ * Takes the demo's Dovecot and Mailpit away, as a lost connection would: stopped, their ports refuse connections. Started
+ * again, they keep the mail they had; Dovecot takes a moment before it answers.
+ */
+function switchNetwork(on) {
+  const { execFile } = require('child_process')
+  const names = ['dovecot', 'mailpit'].map((s) => `${process.env.DEMO_DOCKER}-${s}`)
+  return new Promise((resolve, reject) =>
+    execFile('docker', on ? ['start', ...names] : ['stop', '-t', '0', ...names], (error) => (error ? reject(error) : setTimeout(resolve, on ? 3000 : 500))),
+  )
+}

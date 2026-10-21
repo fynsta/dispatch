@@ -35,6 +35,8 @@ export function bodyStore(limit = LIMIT): Bodies {
     kept.set(m.id, fresh)
     loading.then(
       (message) => {
+        // Read from the copy while offline, it is fetched in full once its server answers.
+        if (message.offline) return void (kept.get(m.id) === fresh && kept.delete(m.id))
         fresh.message = message
         fresh.size = (message.html?.length ?? 0) + message.text.length
         used += fresh.size

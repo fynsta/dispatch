@@ -528,6 +528,26 @@ kbd {
   opacity: 1;
 }
 
+/* An account that can't be reached: always there, unlike its settings. */
+.offline-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--sidebar-hover);
+  color: var(--muted);
+}
+
+.offline-sign:hover {
+  color: var(--fg);
+}
+
+.offline-sign.catching-up svg {
+  animation: spin 1.2s linear infinite;
+}
+
 /* Dragging an account or a folder: a line shows where it goes, and it fades where it was. */
 .sidebar .dragged {
   opacity: 0.4;

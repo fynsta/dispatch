@@ -154,5 +154,15 @@ window.demo = (() => {
     await sleep(350)
   }
 
-  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles, saved, nextPdf, showPage }
+  // The mail servers going away and coming back, as record.cjs does it and says when it is done.
+  let switched = null
+  /** Cuts the mail servers off, as a lost connection would (`false`), or brings them back (`true`), and waits until it is so. */
+  async function network(on) {
+    const done = new Promise((resolve) => (switched = resolve))
+    console.log(`demo-network:${on ? 'on' : 'off'}`)
+    await done
+  }
+  const networked = () => switched?.()
+
+  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles, saved, nextPdf, showPage, network, networked }
 })()

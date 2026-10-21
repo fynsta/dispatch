@@ -48,6 +48,7 @@
               <li><a href="#palette">The command palette</a></li>
               <li><a href="#keys">Keyboard shortcuts</a></li>
               <li><a href="#links">Mail links and dispatch: links</a></li>
+              <li><a href="#offline">Offline</a></li>
               <li><a href="#data">Your data</a></li>
             </ol>
           </div>
@@ -568,7 +569,9 @@ npm run package</code></pre>
                   <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
                   <li>Show / Hide person panel <kbd>I</kbd></li>
                   <li>Show / Hide the day <kbd>D</kbd></li>
-                  <li>Edit a message waiting to be sent later</li>
+                  <li>Edit a message waiting to be sent later, or for a connection</li>
+                  <li>Call off a change waiting for a connection</li>
+                  <li>Try again now, offline</li>
                   <li>Stop waiting for a reply to a message</li>
                 </ul>
               </div>
@@ -781,6 +784,25 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
               Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The
               notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same seconds in which
               <kbd>Z</kbd> in the window takes it back.
+            </p>
+          </div>
+        </section>
+
+        <section id="offline">
+          <div class="section-heading"><h2>Offline</h2></div>
+          <div class="prose">
+            <p>
+              Without a connection, or with a server that doesn't answer, the mail already on your Mac still lists, searches and opens: the text of the last year's
+              mail, and the first lines of older mail, without formatting or attachments.
+            </p>
+            <p>
+              What you do meanwhile shows done at once and waits on your Mac: Done, Delete, moves, stars, read and unread, <kbd>Z</kbd>, and sending, which goes once
+              the server answers. A cloud beside the account in the sidebar says it is offline; clicking it lists each change that waits,
+              to call it off, and Try again now asks the server at once. <kbd>⌘K</kbd> lists them too, with mail waiting to be sent, to edit.
+            </p>
+            <p>
+              Dispatch asks again every half minute. Once the server answers, it does what waited in the order you did it, then says so, or what the server would not
+              do. Snoozing, muting and changes to folders still need the server.
             </p>
           </div>
         </section>

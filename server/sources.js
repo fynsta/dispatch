@@ -3,8 +3,10 @@ import * as cache from './cache.js'
 import * as feeds from './feeds.js'
 import { readInvite, inviteText } from './invite.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 import { hintsOf } from './phishing.js'
 import { tokens } from './query.js'
+import * as reach from './reach.js'
 import * as sync from './sync.js'
 
 /*
@@ -49,7 +51,16 @@ function mailSource(account) {
     search: (path, q, deep) => find(account, path, q, deep),
     // `writtenTo()` gives whom the user has written to, which tells mail that may not be from whom it says.
     async message(path, uid, { peek, writtenTo = () => new Set() } = {}) {
-      const parsed = await mail.message(account, path, uid, { peek })
+      let parsed
+      try {
+        // A stand-in for a message moved offline has no UID on the server yet.
+        if (reach.isDown(account.id) || Number(uid) < 0) throw Object.assign(new Error(`${account.email} can’t be reached.`), { code: 'ENOTFOUND' })
+        parsed = await mail.message(account, path, uid, { peek })
+      } catch (error) {
+        const copy = reach.unreachable(error) && fromCopy(account, path, uid, peek)
+        if (!copy) throw error
+        return copy
+      }
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
@@ -78,9 +89,10 @@ function mailSource(account) {
       if (folders.length && folders.every((p) => cache.folder(account.id, p)?.complete)) return cache.conversation(account.id, folders, { threadId, ids })
       return mail.conversation(account, path, { threadId, ids })
     },
-    setFlag: (path, uids, flag, value) => mail.setFlag(account, path, uids, FLAGS[flag], value),
-    move: (path, items, to) => mail.move(account, path, items, to),
-    restore: (move) => mail.restore(account, move),
+    // What the server cannot be told now waits in the outbox, and shows done in the copy.
+    setFlag: (path, uids, flag, value) => outbox.flag(account, path, uids, FLAGS[flag], value),
+    move: (path, items, to) => outbox.move(account, path, items, to),
+    restore: (move) => outbox.restore(account, move),
     unread: () => mail.unread(account),
   }
 }
@@ -103,6 +115,33 @@ const feedSource = {
   move: async (path, items, to) => feeds.move(path, items, to),
   restore: async (move) => feeds.restore(move),
   unread: async () => feeds.unread().INBOX,
+}
+
+/**
+ * A message as the copy has it, for reading while its server cannot be reached: its plain text, if it is recent enough to
+ * be kept, else its first lines, without formatting or attachments. Opening it marks it read, as online, once the server answers.
+ */
+function fromCopy(account, path, uid, peek) {
+  const m = cache.kept(account.id, path, Number(uid))
+  if (!m) return null
+  if (!peek && !m.seen) outbox.flag(account, path, [m.uid], '\\Seen', true).catch(() => {})
+  const cc = [...(m.cc ?? '').matchAll(/(?:"?([^",<]*?)"?\s*)?<([^<>\s]+@[^<>\s]+)>/g)].map(([, name, address]) => ({ name: name?.trim() || undefined, address }))
+  return {
+    subject: m.subject,
+    from: m.from,
+    replyTo: [],
+    to: m.to,
+    cc,
+    date: m.date,
+    messageId: m.messageId,
+    references: m.parents,
+    html: null,
+    text: m.body ?? m.snippet,
+    unsubscribe: false,
+    attachments: [],
+    // Not to be kept in place of the message as the server has it, which opening it again fetches once it can.
+    offline: true,
+  }
 }
 
 /** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */

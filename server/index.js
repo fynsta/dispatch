@@ -16,9 +16,11 @@ import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
+import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
 import { contactsOf, personOf } from './person.js'
 import * as pictures from './pictures.js'
+import * as reach from './reach.js'
 import * as rules from './rules.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
@@ -122,6 +124,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (event.alert) onAlert?.(event.text)
   })
 
+  // What the user does to mail while its server cannot be reached waits in the outbox until it can; see outbox.js.
+  // An account that answers again sends what waited for it too.
+  outbox.start((event) => {
+    broadcast(event)
+    if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    if (event.alert) onAlert?.(event.text)
+  })
+  reach.onChange((accountId, up) => up && schedule.resume(accountId))
+
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   app.use((req, res, next) => (/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
 
@@ -200,6 +211,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     identities.forget(req.params.id)
     mailbox.forget(req.params.id)
     calendars.forget(req.params.id)
+    outbox.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
@@ -381,7 +393,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/drafts/discard', async (req, res) => {
-    await mail.discardDraft(getAccount(req.body.accountId), req.body)
+    await outbox.discard(getAccount(req.body.accountId), req.body)
     res.json({})
   })
 
@@ -450,7 +462,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { saved, ...message } = draft
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
-    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    if (saved) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     res.json({ id })
   })
 
@@ -476,13 +488,43 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { accountId, saved, remind, ...draft } = req.body
     if (remind && !isTime(remind)) return res.status(400).json({ error: 'That is not a time.' })
     const account = getAccount(accountId)
+    // Once sent, or kept to send, the draft it was saved as goes, even when its copy is missing from Sent.
+    const discard = () => saved && outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    // Without its server, it waits with what is sent later, and goes as soon as the server answers.
+    const later = async () => {
+      schedule.sendLater({ accountId, ...draft, ...(remind && { remind }) }, new Date().toISOString(), { soon: true })
+      await discard()
+      res.json({ queued: true })
+    }
+    if (reach.isDown(account.id)) return later()
     // A message to be reminded of goes with a Message-ID chosen here, by which replies to it are known.
     const messageId = remind ? schedule.messageIdFor(account) : undefined
-    const unsaved = await smtp.send(account, { ...draft, messageId })
+    let unsaved
+    try {
+      unsaved = await smtp.send(account, { ...draft, messageId })
+    } catch (error) {
+      if (reach.unreachable(error)) return later()
+      throw error
+    }
     if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
-    // Once sent, the draft it was saved as goes, even when its copy is missing from Sent.
-    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    await discard()
     res.json(unsaved ? { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` } : {})
+  })
+
+  // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
+  app.get('/api/outbox', (req, res) => res.json(outbox.list()))
+
+  // Calls off something that waits; the copy goes back to how it was before it.
+  app.post('/api/outbox/cancel', (req, res) => {
+    if (!outbox.cancel(req.body.id)) return res.status(404).json({ error: 'That is done already.' })
+    res.json({})
+  })
+
+  // Tries the offline accounts again now, rather than within half a minute.
+  app.post('/api/outbox/retry', async (req, res) => {
+    const accounts = listAccounts().filter((a) => outbox.holding(a.id))
+    const results = await Promise.allSettled(accounts.map((a) => (outbox.waits(a.id) ? outbox.flush(a.id) : mail.reconnect(a))))
+    res.json({ offline: accounts.filter((a, i) => results[i].status === 'rejected').map((a) => a.id) })
   })
 
   app.post('/api/unremind', (req, res) => {

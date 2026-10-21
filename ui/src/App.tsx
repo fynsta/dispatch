@@ -60,6 +60,7 @@ import {
   type Message,
   type Moved,
   type Muted,
+  type Outbox,
   type Page,
   type Reminder,
   type Person,
@@ -123,6 +124,7 @@ type ServerEvent =
   | { type: 'mail'; accountId: string }
   | { type: 'open'; id: string }
   | { type: 'scheduled' }
+  | { type: 'outbox' }
   | { type: 'notice'; text: string }
   | { type: 'calendar' }
   // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
@@ -192,6 +194,7 @@ export function App() {
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
+  const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
@@ -328,6 +331,12 @@ export function App() {
       .catch(() => {})
   }, [])
 
+  const refreshOutbox = useCallback(() => {
+    api<Outbox>('outbox')
+      .then(setOutbox)
+      .catch(() => {})
+  }, [])
+
   const refreshMuted = useCallback(() => {
     api<Muted[]>('muted')
       .then(setMuted)
@@ -397,6 +406,7 @@ export function App() {
     refreshUnread()
     refreshScheduled()
     refreshMuted()
+    refreshOutbox()
     api<Settings>('settings')
       .then(setSettings)
       .catch(() => {})
@@ -404,7 +414,7 @@ export function App() {
     api<Desktop>('desktop')
       .then(setDesktop)
       .catch(() => {})
-  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted])
+  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted, refreshOutbox])
 
   // Which accounts there are: a label or color changed leaves the list as it is.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
@@ -497,6 +507,8 @@ export function App() {
       refreshCalendars()
     } else if (event.type === 'scheduled') {
       refreshScheduled()
+    } else if (event.type === 'outbox') {
+      refreshOutbox()
     } else if (event.type === 'notice') {
       notify(event.text, false, 6000)
     }
@@ -1162,10 +1174,12 @@ export function App() {
       undos.current = undos.current.filter((u) => u !== undo)
       try {
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
-        const { warning } = await api<{ warning?: string }>('send', draft)
-        if (warning) notify(warning, false, 6000)
+        const { warning, queued } = await api<{ warning?: string; queued?: boolean }>('send', draft)
+        // Without its server, it waits with what is sent later, and goes once the server answers.
+        if (queued) notify(`Not sent yet: ${accounts?.find((a) => a.id === draft.accountId)?.email ?? 'its account'} can’t be reached. It goes once it can.`, false, 6000)
+        else if (warning) notify(warning, false, 6000)
         else notify(draft.remind ? `Sent. It comes back ${timeOf(new Date(draft.remind))} if nobody answers.` : 'Sent')
-        if (draft.remind) refreshScheduled()
+        if (draft.remind || queued) refreshScheduled()
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
       } catch (e) {
         setComposing({ draft, error: (e as Error).message })
@@ -1196,6 +1210,31 @@ export function App() {
     } catch (e) {
       notify((e as Error).message)
     }
+  }
+
+  /** Calls off something done offline that waits for its server; the list shows it as it was before. */
+  function callOff(id: string) {
+    api('outbox/cancel', { id })
+      .then(() => (notify('Called off'), load('merge')))
+      .catch((e) => notify(e.message))
+      .finally(refreshOutbox)
+  }
+
+  /** Tries the accounts that can't be reached again now, rather than within half a minute. */
+  function tryAgain() {
+    notify('Trying again…', false)
+    // What waited, once done, the server tells of itself.
+    const waited = outbox.waiting.length > 0
+    api<{ offline: string[] }>('outbox/retry', {})
+      .then(({ offline }) => (offline.length ? notify(`${offline.map(emailOf).join(', ')} still can’t be reached.`) : !waited && notify('Back online')))
+      .catch((e) => notify(e.message))
+      .finally(() => (refreshOutbox(), refreshScheduled()))
+  }
+
+  /** What waits for an offline account's server, in the palette, each to call off; and trying again. */
+  function showWaiting(accountId?: string) {
+    const commands = waitingCommands.filter((c) => !accountId || !c.accountId || c.accountId === accountId)
+    setOverlay({ name: 'palette', commands, placeholder: 'Waiting for a connection…' })
   }
 
   function cancelReminder(id: string) {
@@ -1791,6 +1830,22 @@ export function App() {
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
+  // What waits for servers that can't be reached: what was done offline, to call off, and mail sent offline, to edit.
+  const emailOf = (id: string) => accounts?.find((a) => a.id === id)?.email ?? id
+  const waitingCommands: (Command & { accountId?: string })[] = [
+    ...outbox.waiting.map((w) => ({ id: `outbox:${w.id}`, label: `Call off: ${w.what}`, group: `Waiting for ${emailOf(w.accountId)}`, accountId: w.accountId, run: () => callOff(w.id) })),
+    ...scheduled.sends
+      .filter((s) => s.soon)
+      .map((s) => ({
+        id: `send:${s.id}`,
+        label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
+        group: `Waiting for ${emailOf(s.accountId)} to send`,
+        accountId: s.accountId,
+        run: () => editScheduled(s.id),
+      })),
+    ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: 'Try again now', group: 'Offline', run: tryAgain }] : []),
+  ]
+
   const commands: Command[] = [
     { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
     { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: k('calendar'), run: openCalendar },
@@ -1877,12 +1932,15 @@ export function App() {
     { id: 'move-folder', label: 'Move folder', group: 'Folders', run: () => moveFolder() },
     { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run: () => deleteFolder() },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
-    ...scheduled.sends.map((s) => ({
-      id: `send:${s.id}`,
-      label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
-      group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
-      run: () => editScheduled(s.id),
-    })),
+    ...waitingCommands,
+    ...scheduled.sends
+      .filter((s) => !s.soon)
+      .map((s) => ({
+        id: `send:${s.id}`,
+        label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
+        group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
+        run: () => editScheduled(s.id),
+      })),
     ...reminders.map((r) => ({
       id: `remind:${r.id}`,
       label: `Stop waiting for a reply to “${r.subject || '(no subject)'}”`,
@@ -1916,6 +1974,9 @@ export function App() {
           accounts={accounts}
           folders={folders}
           unread={unread}
+          offline={outbox.offline}
+          waiting={waitingCommands.flatMap((c) => (c.accountId ? [c.accountId] : []))}
+          onOffline={showWaiting}
           feeds={settings.feeds === true}
           feedFolders={folders[FEEDS]}
           feedUnread={feedUnread}

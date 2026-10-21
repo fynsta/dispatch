@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
@@ -44,6 +44,11 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
+  /** The accounts whose servers can't be reached, and those with something done offline still waiting to be done. */
+  offline: string[]
+  waiting: string[]
+  /** Lists what waits for an account, to call it off, or tries it again. */
+  onOffline: (accountId: string) => void
   /** Whether feeds are on, in Settings → Feeds; off, they are not in the sidebar at all. */
   feeds: boolean
   /** The feeds' folders, once one is followed: all feeds, Unread, Starred, then each feed. */
@@ -80,6 +85,9 @@ export function Sidebar({
   accounts,
   folders,
   unread,
+  offline,
+  waiting,
+  onOffline,
   feeds,
   feedFolders,
   feedUnread,
@@ -214,6 +222,7 @@ export function Sidebar({
                   <span className="name">{name}</span>
                   {!open && unread[a.id] > 0 && <span className="count">{unread[a.id]}</span>}
                 </button>
+                {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
                 <button className="icon small" title="Account settings" aria-label={`Settings for ${name}`} onClick={() => onSettings(a.id)}>
                   <Settings2 size={13} />
                 </button>
@@ -245,6 +254,19 @@ export function Sidebar({
       </button>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
+  )
+}
+
+/**
+ * By an account whose server can't be reached, or that is still doing what was done offline, with on hover what that
+ * means. Clicking it lists what waits, to call off, and tries again.
+ */
+function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
+  const title = offline ? 'Offline: Dispatch can’t reach this account’s server. What you do waits until it can.' : 'Catching up on what you did offline.'
+  return (
+    <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
+      {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
+    </button>
   )
 }
 

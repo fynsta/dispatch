@@ -1,0 +1,14 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is ready. The changes we talked about are in section 4: the notice period is now three months, and the liability cap follows the annual fee.\n\nLet me know if anything needs to change before we sign.\n\nBest,\nTom", "minutesAgo": 4000, "seen": true },
+    { "from": "Mara Klein <mara@test.local>", "subject": "Photos from Saturday", "text": "Hi Mila,\n\nhere are the photos from Saturday, finally!\n\nMara", "minutesAgo": 3000, "seen": true },
+    { "from": "Paul Richter <paul@test.local>", "subject": "Bike for sale", "text": "Hi Mila,\n\nare you still looking for a bike? Mine is up for sale.\n\nPaul", "minutesAgo": 2400, "seen": true },
+    { "from": "Sofia Lang <sofia@test.local>", "subject": "Book club: next pick", "text": "Hi Mila,\n\nwe're voting on the next book. Ideas welcome!\n\nSofia", "minutesAgo": 1800, "seen": true },
+    { "from": "Office <office@test.local>", "subject": "Kitchen cleanup on Friday", "text": "Hi all,\n\nplease take your things out of the fridge by Friday noon.\n\nThe office", "minutesAgo": 1200, "seen": true },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240 },
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday. I'll bring the brief.\n\nAnna", "minutesAgo": 90 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60 }
+  ]
+}

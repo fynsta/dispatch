@@ -1,0 +1,260 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { saveAccount } from './accounts.js'
+import * as cache from './cache.js'
+
+const { mail } = vi.hoisted(() => ({
+  mail: { setFlag: vi.fn(), move: vi.fn(), restore: vi.fn(), discardDraft: vi.fn(), folderFor: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
+}))
+vi.mock('./mail.js', () => mail)
+
+import * as outbox from './outbox.js'
+import * as reach from './reach.js'
+
+let account
+let events
+// A connection that never came, as Node reports one to a host that is not there.
+const offline = () => Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' })
+const record = (uid, subject, rest = {}) => ({
+  uid,
+  messageId: `<m${uid}@example.com>`,
+  parents: [],
+  threadId: null,
+  from: { name: 'Anna', address: 'anna@example.com' },
+  to: [],
+  cc: [],
+  bcc: [],
+  subject,
+  date: '2026-10-01T10:00:00.000Z',
+  seen: false,
+  starred: false,
+  draft: false,
+  bulk: false,
+  attachment: false,
+  snippet: '',
+  ...rest,
+})
+const inFolder = (path) => cache.page(account.id, path, 0, 50).map((m) => ({ uid: m.uid, subject: m.subject, seen: m.seen }))
+const notices = () => events.filter((e) => e.type === 'notice').map((e) => e.text)
+const moved = (was, uid) => ({ accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was, uid, messageId: `<m${was}@example.com>` }] })
+
+/** Takes the account offline: the next thing done to its mail finds its server gone. */
+function goOffline() {
+  mail.setFlag.mockRejectedValueOnce(offline())
+  return outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  resetData()
+  reach.reset()
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-outbox-')))
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
+  cache.put(account.id, 'INBOX', [record(1, 'Lunch on Friday'), record(2, 'Invoice')])
+  mail.folderFor.mockImplementation(async (a, role) => ({ archive: 'Archive', trash: 'Trash', all: null })[role])
+  mail.reconnect.mockRejectedValue(offline())
+  events = []
+  outbox.start((event) => events.push(event))
+})
+
+afterEach(() => cache.close())
+
+describe('while the server answers', () => {
+  it('does it at once, and keeps nothing', async () => {
+    mail.move.mockResolvedValue(moved(2, 20))
+    await outbox.flag(account, 'INBOX', [1], '\\Seen', true)
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
+    expect(mail.setFlag).toHaveBeenCalledWith(account, 'INBOX', [1], '\\Seen', true)
+    expect(mail.move).toHaveBeenCalled()
+    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+  })
+
+  it('passes on what the server refuses, and keeps nothing', async () => {
+    mail.setFlag.mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
+    await expect(outbox.flag(account, 'INBOX', [1], '\\Seen', true)).rejects.toThrow('READ-ONLY')
+    expect(outbox.list().waiting).toEqual([])
+    expect(reach.isDown(account.id)).toBe(false)
+  })
+})
+
+describe('while it cannot be reached', () => {
+  it('keeps what is done, shows it done in the copy, and says once that the account is offline', async () => {
+    await goOffline()
+    await outbox.flag(account, 'INBOX', [2], '\\Flagged', true)
+    expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(true)
+    expect(outbox.list()).toEqual({
+      offline: [account.id],
+      waiting: [
+        { id: expect.any(String), accountId: account.id, at: expect.any(String), what: 'Mark “Lunch on Friday” read' },
+        { id: expect.any(String), accountId: account.id, at: expect.any(String), what: 'Star “Invoice”' },
+      ],
+    })
+    // Once offline, the server is not asked again until it answers.
+    expect(mail.setFlag).toHaveBeenCalledTimes(1)
+    expect(notices()).toEqual(['me@example.com can’t be reached. Dispatch does what you do once it can.'])
+  })
+
+  it('moves messages in the copy under stand-in UIDs, and says how to undo it', async () => {
+    await goOffline()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    const [archived] = inFolder('Archive')
+    expect(inFolder('INBOX').map((m) => m.subject)).toEqual(['Invoice'])
+    expect(archived).toMatchObject({ subject: 'Lunch on Friday' })
+    expect(archived.uid).toBeLessThan(0)
+    expect(undo).toEqual({ ...moved(1, archived.uid), queued: expect.any(String) })
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read', 'Archive “Lunch on Friday”'])
+  })
+
+  it('undoes a move that waits by calling it off, without the server', async () => {
+    await goOffline()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    expect(await outbox.restore(account, undo)).toEqual([{ was: 1, uid: 1 }])
+    expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 2])
+    expect(inFolder('Archive')).toEqual([])
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Lunch on Friday” read'])
+    expect(mail.restore).not.toHaveBeenCalled()
+  })
+
+  it('uses the UID a folder’s copy has for the message already, as Gmail’s All Mail has the inbox', async () => {
+    cache.put(account.id, 'All Mail', [record(500, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
+    mail.folderFor.mockImplementation(async (a, role) => (role === 'all' ? 'All Mail' : null))
+    await goOffline()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    expect(inFolder('All Mail').map((m) => m.uid)).toEqual([500])
+    expect(undo.messages).toEqual([{ was: 1, uid: 500, messageId: '<m1@example.com>' }])
+    // Called off, it is in both again.
+    await outbox.restore(account, undo)
+    expect(inFolder('All Mail').map((m) => m.uid)).toEqual([500])
+    expect(inFolder('INBOX').map((m) => m.uid).sort()).toEqual([1, 2])
+  })
+
+  it('deletes for good what is deleted in Trash', async () => {
+    cache.put(account.id, 'Trash', [record(9, 'Old news')])
+    await goOffline()
+    expect(await outbox.move(account, 'Trash', [{ uid: 9, messageId: '<m9@example.com>' }], { role: 'trash' })).toBeNull()
+    expect(inFolder('Trash')).toEqual([])
+    expect(outbox.list().waiting.at(-1).what).toBe('Delete “Old news” for good')
+  })
+
+  it('keeps undoing a move the server did, with the message back in the copy at once', async () => {
+    cache.put(account.id, 'Archive', [record(70, 'Done already')])
+    await goOffline()
+    const back = await outbox.restore(account, { accountId: account.id, from: 'Archive', to: 'INBOX', messages: [{ was: 3, uid: 70, messageId: '<m70@example.com>' }] })
+    expect(back).toEqual([{ was: 3, uid: expect.any(Number) }])
+    expect(back[0].uid).toBeLessThan(0)
+    expect(inFolder('INBOX').map((m) => m.subject)).toContain('Done already')
+    expect(inFolder('Archive')).toEqual([])
+    expect(outbox.list().waiting.at(-1).what).toBe('Move “Done already” back')
+  })
+
+  it('takes a saved draft out of the copy', async () => {
+    cache.put(account.id, 'Drafts', [record(4, 'Unfinished', { draft: true })])
+    await goOffline()
+    await outbox.discard(account, { folder: 'Drafts', uid: 4 })
+    expect(inFolder('Drafts')).toEqual([])
+    expect(outbox.list().waiting.at(-1).what).toBe('Delete a draft')
+  })
+
+  it('calls off a flag by setting it back', async () => {
+    await goOffline()
+    outbox.cancel(outbox.list().waiting[0].id)
+    expect(inFolder('INBOX').find((m) => m.uid === 1).seen).toBe(false)
+    expect(outbox.list().waiting).toEqual([])
+  })
+})
+
+describe('once the server answers again', () => {
+  it('does what waited, in order, with the UIDs the server gives moved messages', async () => {
+    await goOffline()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    // Starred in the Archive while still offline, under its stand-in.
+    await outbox.flag(account, 'Archive', [undo.messages[0].uid], '\\Flagged', true)
+    mail.reconnect.mockResolvedValue()
+    mail.move.mockResolvedValue(moved(1, 41))
+    await expect(outbox.flush(account.id)).resolves.toBe(3)
+    expect(mail.setFlag).toHaveBeenNthCalledWith(2, account, 'INBOX', [1], '\\Seen', true)
+    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
+    expect(mail.setFlag).toHaveBeenNthCalledWith(3, account, 'Archive', [41], '\\Flagged', true)
+    expect(inFolder('Archive').map((m) => m.uid)).toEqual([41])
+    expect(outbox.list()).toEqual({ offline: [], waiting: [] })
+    expect(notices().at(-1)).toBe('me@example.com is back. What you did offline is done.')
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('finds by Message-ID what a host without UIDPLUS moved', async () => {
+    await goOffline()
+    await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    mail.reconnect.mockResolvedValue()
+    mail.move.mockResolvedValue(moved(1, undefined))
+    mail.uidFor.mockResolvedValue(77)
+    await outbox.flush(account.id)
+    expect(mail.uidFor).toHaveBeenCalledWith(account, 'Archive', '<m1@example.com>')
+    expect(inFolder('Archive').map((m) => m.uid)).toEqual([77])
+  })
+
+  it('undoes a move that went since by its new UIDs', async () => {
+    await goOffline()
+    const undo = await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { role: 'archive' })
+    mail.reconnect.mockResolvedValue()
+    mail.move.mockResolvedValue(moved(1, 41))
+    await outbox.flush(account.id)
+    mail.restore.mockResolvedValue([{ was: 1, uid: 90 }])
+    expect(await outbox.restore(account, undo)).toEqual([{ was: 1, uid: 90 }])
+    expect(mail.restore).toHaveBeenCalledWith(account, { ...undo, messages: [{ was: 1, uid: 41, messageId: '<m1@example.com>' }] })
+  })
+
+  it('drops what the server refuses and tells of it, and does the rest', async () => {
+    await goOffline()
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'archive' })
+    mail.reconnect.mockResolvedValue()
+    mail.setFlag.mockRejectedValueOnce(new Error('Message is gone'))
+    mail.move.mockResolvedValue(moved(2, 50))
+    await expect(outbox.flush(account.id)).resolves.toBe(1)
+    expect(outbox.list().waiting).toEqual([])
+    expect(notices().at(-1)).toBe('me@example.com is back, but would not do all you did offline: Mark “Lunch on Friday” read (Message is gone).')
+  })
+
+  it('stops where the connection fails again, to go on next time', async () => {
+    await goOffline()
+    await outbox.flag(account, 'INBOX', [2], '\\Seen', true)
+    mail.reconnect.mockResolvedValue()
+    mail.setFlag.mockResolvedValueOnce().mockRejectedValueOnce(offline())
+    await expect(outbox.flush(account.id)).rejects.toThrow('ENOTFOUND')
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Mark “Invoice” read'])
+    expect(reach.isDown(account.id)).toBe(true)
+  })
+
+  it('waits while the server still cannot be reached', async () => {
+    await goOffline()
+    await expect(outbox.flush(account.id)).rejects.toThrow('ENOTFOUND')
+    expect(outbox.list().waiting).toHaveLength(1)
+  })
+
+  it('goes on by itself once the account is back', async () => {
+    await goOffline()
+    mail.reconnect.mockResolvedValue()
+    reach.cameBack(account.id)
+    await vi.waitFor(() => expect(outbox.list().waiting).toEqual([]))
+    expect(mail.setFlag).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops what waited for an account that was removed', async () => {
+    await goOffline()
+    outbox.forget(account.id)
+    expect(outbox.list().waiting).toEqual([])
+  })
+})
+
+describe('reach', () => {
+  it('tells a server that cannot be reached from one that refuses', () => {
+    expect(reach.unreachable(offline())).toBe(true)
+    expect(reach.unreachable(Object.assign(new Error(''), { errors: [{ code: 'ECONNREFUSED' }, { code: 'ETIMEDOUT' }] }))).toBe(true)
+    expect(reach.unreachable(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }))).toBe(true)
+    expect(reach.unreachable(Object.assign(new Error('Connection not available'), { code: 'NoConnection' }))).toBe(true)
+    expect(reach.unreachable(Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }))).toBe(false)
+    expect(reach.unreachable(new Error('NO [READ-ONLY]'))).toBe(false)
+  })
+})
