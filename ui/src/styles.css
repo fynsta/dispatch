@@ -1485,3 +1485,60 @@ summary {
 .reminder .ghost {
   color: var(--accent);
 }
+
+/* A calendar invitation, above the message that carries it. */
+.invite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.invite-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.invite.cancelled .invite-icon,
+.invite.cancelled strong {
+  color: var(--muted);
+}
+
+.invite.cancelled strong {
+  text-decoration: line-through;
+}
+
+.invite-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.45;
+}
+
+.invite-what .tag {
+  margin-left: var(--s2);
+}
+
+.invite-answers {
+  display: flex;
+  gap: var(--s1);
+  flex: none;
+}
+
+.invite-answers .spinner {
+  width: 12px;
+  height: 12px;
+}
+
+.invite-answers .ghost[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--chip);
+  color: var(--accent);
+  font-weight: 600;
+}

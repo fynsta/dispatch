@@ -73,6 +73,10 @@ export function addWoken(entry) {
   write('woken.json', [...woken().filter((w) => w.at > since), entry])
 }
 
+// How the user answered invitations: { [`${account id} ${event UID}`]: 'accepted' | 'tentative' | 'declined' }.
+export const answers = () => read('answers.json', {})
+export const saveAnswer = (key, answer) => write('answers.json', { ...answers(), [key]: answer })
+
 // Muted conversations, as mute.js keeps them.
 export const muted = () => read('muted.json', [])
 export const saveMuted = (list) => write('muted.json', list)

@@ -1,8 +1,9 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, saveAccount, setSecret, settings, updateSettings } from './accounts.js'
+import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
+import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mute from './mute.js'
@@ -157,6 +158,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
     const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
+    const invite = inviteOf(getAccount(account), parsed)
     res.json({
       subject: parsed.subject ?? '',
       from: people(parsed.from)[0] ?? {},
@@ -171,10 +173,36 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       text: parsed.text ?? '',
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
+      invite,
+      // An invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
       attachments: parsed.attachments
-        .map((a, index) => ({ index, filename: a.filename ?? `attachment-${index + 1}`, contentType: a.contentType, size: a.size, related: a.related }))
-        .filter((a) => !a.related),
+        .map((a, index) => ({ index, filename: a.filename, contentType: a.contentType, size: a.size, related: a.related }))
+        .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
+        .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` })),
     })
+  })
+
+  // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar reads.
+  app.post('/api/rsvp', async (req, res) => {
+    const { accountId, folder, uid, answer } = req.body
+    const account = getAccount(accountId)
+    const parsed = await mail.message(account, folder, uid)
+    const ics = inviteText(parsed.attachments)
+    const invite = ics && readInvite(ics)
+    if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: 'There is no invitation to answer here.' })
+    const content = replyTo(ics, { name: account.name, address: account.email }, answer)
+    const words = ANSWER_WORDS[answer]
+    const unsaved = await smtp.send(account, {
+      to: invite.organizer.name ? `"${invite.organizer.name.replace(/"/g, "'")}" <${invite.organizer.address}>` : invite.organizer.address,
+      subject: `${words}: ${invite.summary || parsed.subject || 'Invitation'}`,
+      text: `${account.name || account.email} has ${words.toLowerCase()} this invitation.`,
+      inReplyTo: parsed.messageId,
+      references: [parsed.references, parsed.messageId].flat().filter(Boolean),
+      icalEvent: { method: 'REPLY', content },
+    })
+    saveAnswer(`${account.id} ${invite.uid}`, answer)
+    log.info('rsvp: answered', { account: account.id, answer })
+    res.json(unsaved ? { answer, warning: `Answered, but the answer could not be saved to Sent (${unsaved.message}).` } : { answer })
   })
 
   // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
@@ -386,6 +414,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
 function isOther(m, { split, senders = {} } = settings()) {
   return split !== false && (senders[m.from.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
+}
+
+/** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */
+function inviteOf(account, parsed) {
+  const ics = inviteText(parsed.attachments)
+  const invite = ics && readInvite(ics)
+  if (!invite) return null
+  const own = invite.attendees.find((a) => a.address === account.email)?.status
+  return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
 }
 
 /** A job's time, which must be one Date can read, or it would never come due. */

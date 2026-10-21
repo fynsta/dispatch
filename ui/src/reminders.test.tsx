@@ -46,7 +46,7 @@ describe('reminding in the composer', () => {
     fireEvent.keyDown(body(), { key: 'H', metaKey: true, shiftKey: true })
     await userEvent.click(screen.getByText('In 3 days'))
     const at = remindChoices().find((c) => c.label === 'In 3 days')!.at
-    expect(screen.getByRole('button', { name: new RegExp(describeTime(at)) })).toBeInTheDocument()
+    screen.getByRole('button', { name: new RegExp(describeTime(at)) })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].remind).toBe(at.toISOString())
@@ -55,7 +55,7 @@ describe('reminding in the composer', () => {
   it('takes the reminder off again', async () => {
     const { onSend } = open({ remind: new Date(2026, 11, 1, 8).toISOString() })
     await userEvent.click(screen.getByRole('button', { name: 'No reminder' }))
-    expect(screen.getByRole('button', { name: /Remind/ })).toBeInTheDocument()
+    screen.getByRole('button', { name: /Remind/ })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0]).not.toHaveProperty('remind')

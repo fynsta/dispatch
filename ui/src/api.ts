@@ -36,6 +36,26 @@ export type Message = {
   attachments: { index: number; filename: string; contentType: string; size: number }[]
   /** Whether it came through a list that says how to unsubscribe. */
   unsubscribe: boolean
+  /** The calendar invitation it carries, or an answer to one. */
+  invite?: Invite | null
+}
+export type Invite = {
+  /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */
+  method: string
+  uid: string
+  summary: string
+  location: string
+  description: string
+  /** An ISO time, or for an all-day event a YYYY-MM-DD, whose end is the day after its last. */
+  start: string
+  end: string | null
+  allDay: boolean
+  repeats: boolean
+  cancelled: boolean
+  organizer: Person | null
+  attendees: (Person & { status: string })[]
+  /** How the user answered it, from Dispatch or as the invitation says. */
+  answer: 'accepted' | 'tentative' | 'declined' | null
 }
 export type Attachment = { filename: string; contentType: string; content: string; size: number }
 export type Draft = {

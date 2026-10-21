@@ -46,6 +46,8 @@ export async function compose(account, draft, { keepBcc = false } = {}) {
     // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.
     messageId: draft.messageId,
     attachments: (draft.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
+    // The answer to an invitation goes as a calendar part beside the text, which calendars read.
+    icalEvent: draft.icalEvent,
   }).compile()
   message.keepBcc = keepBcc
   return message.build()

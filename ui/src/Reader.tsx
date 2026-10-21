@@ -2,6 +2,7 @@ import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff,
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { api, attachmentUrl, displayName, pictureUrl, query, type Account, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
+import { InviteCard } from './Invite'
 import { shortDate } from './MessageList'
 import type { Thread } from './threads'
 
@@ -138,7 +139,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} imagesFrom={imagesFrom} onLoaded={loaded} onTrust={onTrust} />
+                <MessageBody summary={m} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -159,7 +160,19 @@ export function Reader({ thread, conversation, account, position, total, title, 
 }
 
 /** One message's body and attachments, fetched when it opens; fetching it marks it read. */
-function MessageBody({ summary, imagesFrom, onLoaded, onTrust }: { summary: Summary; imagesFrom: string[]; onLoaded: Props['onLoaded']; onTrust: Props['onTrust'] }) {
+function MessageBody({
+  summary,
+  imagesFrom,
+  isOwn,
+  onLoaded,
+  onTrust,
+}: {
+  summary: Summary
+  imagesFrom: string[]
+  isOwn: (p: Person) => boolean
+  onLoaded: Props['onLoaded']
+  onTrust: Props['onTrust']
+}) {
   const [message, setMessage] = useState<Message | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showImages, setShowImages] = useState(false)
@@ -185,6 +198,7 @@ function MessageBody({ summary, imagesFrom, onLoaded, onTrust }: { summary: Summ
   const trusted = showImages || imagesFrom.includes(sender)
   return (
     <>
+      {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} />}
       {message.html && !trusted && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />
