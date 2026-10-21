@@ -321,6 +321,8 @@ const frameStyle = (dark: boolean, size: number) => {
   return `<base target="_blank"><style>
   :root { color-scheme: ${scheme}; }
   body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: anywhere; }
+  /* Mail sized to its frame would grow the frame it is measured by, without end. */
+  html, body { height: auto !important; min-height: 0 !important; }
   img { max-width: 100%; height: auto; }
   a { color: ${link}; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
@@ -337,21 +339,24 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
   const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
 
-  /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box. */
+  /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box,
+   * rounded up, as a fraction of a pixel short would scroll. */
   function measure() {
     const doc = frame.current?.contentDocument
     if (!doc) return
-    const own = doc.documentElement.offsetHeight
-    setHeight(own < frame.current!.clientHeight ? own : doc.documentElement.scrollHeight)
+    const own = Math.ceil(doc.documentElement.getBoundingClientRect().height)
+    setHeight(own < frame.current!.clientHeight ? own : Math.max(own, doc.documentElement.scrollHeight))
   }
 
   function fit() {
     const doc = frame.current?.contentDocument
     if (!doc) return
-    measure()
+    // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
+    const view = doc.defaultView as (Window & typeof globalThis) | null
+    if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
+    else measure()
     // Keys typed while the mail has focus still reach the app's shortcuts.
     doc.onkeydown = (e) => window.dispatchEvent(new KeyboardEvent('keydown', e))
-    for (const image of doc.images) image.onload = measure
   }
 
   return (
