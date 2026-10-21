@@ -1,0 +1,206 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe as describeTime, parse, sendChoices, snoozeChoices } from './times'
+
+// Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
+const now = new Date(2026, 9, 21, 10, 15)
+const at = (month: number, day: number, hour: number, minute = 0, year = 2026) => new Date(year, month - 1, day, hour, minute)
+const read = (text: string) => parse(text, now)?.getTime() ?? null
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('parse', () => {
+  it('reads times from now', () => {
+    expect(read('in 2 hours')).toBe(at(10, 21, 12, 15).getTime())
+    expect(read('3h')).toBe(at(10, 21, 13, 15).getTime())
+    expect(read('an hour')).toBe(at(10, 21, 11, 15).getTime())
+    expect(read('in 1.5 hours')).toBe(at(10, 21, 11, 45).getTime())
+    expect(read('in 30 min')).toBe(at(10, 21, 10, 45).getTime())
+    expect(read('2 days')).toBe(at(10, 23, 10, 15).getTime())
+    expect(read('1 week')).toBe(at(10, 28, 10, 15).getTime())
+  })
+
+  it('keeps the time of day for whole days across the end of summer time', () => {
+    expect(read('5 days')).toBe(at(10, 26, 10, 15).getTime())
+    expect(read('in 1 week')).toBe(at(10, 28, 10, 15).getTime())
+  })
+
+  it('reads named days, in the morning unless a time is given', () => {
+    expect(read('today 3pm')).toBe(at(10, 21, 15).getTime())
+    expect(read('tomorrow')).toBe(at(10, 22, 8).getTime())
+    expect(read('tmrw 9')).toBe(at(10, 22, 9).getTime())
+    expect(read('tomorrow at 9')).toBe(at(10, 22, 9).getTime())
+    expect(read('next week')).toBe(at(10, 26, 8).getTime())
+    expect(read('weekend')).toBe(at(10, 24, 8).getTime())
+    expect(read('this weekend')).toBe(at(10, 24, 8).getTime())
+    expect(read('next month')).toBe(at(11, 21, 8).getTime())
+  })
+
+  it('reads weekdays as the next one to come, today’s as next week’s', () => {
+    expect(read('fri')).toBe(at(10, 23, 8).getTime())
+    expect(read('friday 3pm')).toBe(at(10, 23, 15).getTime())
+    expect(read('on fri at 3pm')).toBe(at(10, 23, 15).getTime())
+    expect(read('on mon')).toBe(at(10, 26, 8).getTime())
+    expect(read('next mon')).toBe(at(10, 26, 8).getTime())
+    expect(read('wed')).toBe(at(10, 28, 8).getTime())
+  })
+
+  it('reads a time alone as the next time it comes round', () => {
+    expect(read('15:30')).toBe(at(10, 21, 15, 30).getTime())
+    expect(read('9:00')).toBe(at(10, 22, 9).getTime())
+    expect(read('9am')).toBe(at(10, 22, 9).getTime())
+    expect(read('at 11')).toBe(at(10, 21, 11).getTime())
+  })
+
+  it('reads 12 am as midnight and 12 pm as noon', () => {
+    expect(read('12am')).toBe(at(10, 22, 0).getTime())
+    expect(read('12pm')).toBe(at(10, 21, 12).getTime())
+    expect(read('13pm')).toBeNull()
+  })
+
+  it('reads German dates, with or without a year and a time', () => {
+    expect(read('3.11.')).toBe(at(11, 3, 8).getTime())
+    expect(read('3.11. 9:00')).toBe(at(11, 3, 9).getTime())
+    expect(read('3.11.27')).toBe(at(11, 3, 8, 0, 2027).getTime())
+    expect(read('3.11.2027')).toBe(at(11, 3, 8, 0, 2027).getTime())
+    expect(read('21.10. 15:00')).toBe(at(10, 21, 15).getTime())
+  })
+
+  it('takes a date without a year that has passed as next year’s', () => {
+    expect(read('1.3.')).toBe(at(3, 1, 8, 0, 2027).getTime())
+    expect(read('mar 1')).toBe(at(3, 1, 8, 0, 2027).getTime())
+  })
+
+  it('reads slashed dates month first only in American English', () => {
+    expect(navigator.language).toBe('en-US')
+    expect(read('11/3')).toBe(at(11, 3, 8).getTime())
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+    expect(read('11/3')).toBe(at(3, 11, 8, 0, 2027).getTime())
+    expect(read('3/11/2026')).toBe(at(11, 3, 8).getTime())
+  })
+
+  it('reads dates with month names and ISO dates', () => {
+    expect(read('nov 3')).toBe(at(11, 3, 8).getTime())
+    expect(read('3rd nov')).toBe(at(11, 3, 8).getTime())
+    expect(read('3 November')).toBe(at(11, 3, 8).getTime())
+    expect(read('november 3 9am')).toBe(at(11, 3, 9).getTime())
+    expect(read('nov 3 2027')).toBe(at(11, 3, 8, 0, 2027).getTime())
+    expect(read('2026-11-03')).toBe(at(11, 3, 8).getTime())
+  })
+
+  it('reads parts of the day', () => {
+    expect(read('tonight')).toBe(at(10, 21, 20).getTime())
+    expect(read('this evening')).toBe(at(10, 21, 18).getTime())
+    expect(read('tomorrow evening')).toBe(at(10, 22, 18).getTime())
+    expect(read('fri morning')).toBe(at(10, 23, 8).getTime())
+    expect(read('tomorrow afternoon')).toBe(at(10, 22, 13).getTime())
+    expect(read('noon')).toBe(at(10, 21, 12).getTime())
+    expect(read('in the morning')).toBe(at(10, 22, 8).getTime())
+  })
+
+  it('lets a time given win over the part of the day', () => {
+    expect(read('tomorrow evening 7pm')).toBe(at(10, 22, 19).getTime())
+  })
+
+  it('ignores case, commas and extra spaces', () => {
+    expect(read('  Fri,   3PM ')).toBe(at(10, 23, 15).getTime())
+  })
+
+  it('gives nothing for times past', () => {
+    expect(read('today 9am')).toBeNull()
+    expect(read('2026-10-01')).toBeNull()
+    expect(read('21.10.')).toBeNull()
+  })
+
+  it('gives nothing for what is not a time', () => {
+    expect(read('')).toBeNull()
+    expect(read('banana')).toBeNull()
+    expect(read('tomorrow banana')).toBeNull()
+    expect(read('yesterday')).toBeNull()
+    expect(read('10:75')).toBeNull()
+    expect(read('25:00')).toBeNull()
+    expect(read('32.10.')).toBeNull()
+    expect(read('3.13.')).toBeNull()
+  })
+})
+
+describe('describe', () => {
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+  it('says today and tomorrow by name', () => {
+    expect(describeTime(at(10, 21, 15), now)).toBe(`Today, ${time(at(10, 21, 15))}`)
+    expect(describeTime(at(10, 22, 8), now)).toBe(`Tomorrow, ${time(at(10, 22, 8))}`)
+  })
+
+  it('says the weekday within the week, across the end of summer time too', () => {
+    const friday = at(10, 23, 8)
+    expect(describeTime(friday, now)).toBe(`${friday.toLocaleDateString(undefined, { weekday: 'short' })}, ${time(friday)}`)
+    const monday = at(10, 26, 8)
+    expect(describeTime(monday, now)).toBe(`${monday.toLocaleDateString(undefined, { weekday: 'short' })}, ${time(monday)}`)
+  })
+
+  it('gives the date from a week on, with the year only when it is another', () => {
+    const later = at(10, 28, 8)
+    expect(describeTime(later, now)).toBe(`${later.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${time(later)}`)
+    expect(describeTime(later, now)).not.toContain('2026')
+    const nextYear = at(1, 5, 8, 0, 2027)
+    expect(describeTime(nextYear, now)).toContain('2027')
+  })
+})
+
+describe('snoozeChoices', () => {
+  const labels = (date: Date) => snoozeChoices(date).map((c) => c.label)
+
+  it('offers everything on a weekday morning, at the right times', () => {
+    expect(snoozeChoices(now).map((c) => [c.label, c.at.getTime()])).toEqual([
+      ['Later today', at(10, 21, 13).getTime()],
+      ['This evening', at(10, 21, 18).getTime()],
+      ['Tomorrow', at(10, 22, 8).getTime()],
+      ['This weekend', at(10, 24, 8).getTime()],
+      ['Next week', at(10, 26, 8).getTime()],
+      ['Next month', at(11, 21, 8).getTime()],
+    ])
+  })
+
+  it('leaves out this evening from four o’clock', () => {
+    expect(labels(at(10, 21, 15, 59))).toContain('This evening')
+    expect(labels(at(10, 21, 16))).toEqual(['Later today', 'Tomorrow', 'This weekend', 'Next week', 'Next month'])
+    expect(snoozeChoices(at(10, 21, 17))[0].at.getTime()).toBe(at(10, 21, 20).getTime())
+  })
+
+  it('leaves out later today once three hours on is after nine', () => {
+    expect(labels(at(10, 21, 18, 59))).toContain('Later today')
+    expect(labels(at(10, 21, 19, 30))).not.toContain('Later today')
+    expect(labels(at(10, 21, 22, 30))).not.toContain('Later today')
+  })
+
+  it('offers the weekend from Monday to Thursday only', () => {
+    expect(labels(at(10, 26, 9))).toContain('This weekend')
+    expect(snoozeChoices(at(10, 26, 9)).find((c) => c.label === 'This weekend')?.at.getTime()).toBe(at(10, 31, 8).getTime())
+    expect(labels(at(10, 22, 9))).toContain('This weekend')
+    expect(labels(at(10, 23, 9))).not.toContain('This weekend')
+    expect(labels(at(10, 24, 9))).not.toContain('This weekend')
+    expect(labels(at(10, 25, 9))).not.toContain('This weekend')
+  })
+
+  it('takes next week to be the coming Monday', () => {
+    expect(snoozeChoices(at(10, 25, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(10, 26, 8).getTime())
+    expect(snoozeChoices(at(10, 26, 9)).find((c) => c.label === 'Next week')?.at.getTime()).toBe(at(11, 2, 8).getTime())
+  })
+})
+
+describe('sendChoices', () => {
+  it('offers an hour on, tomorrow and Monday', () => {
+    expect(sendChoices(now).map((c) => [c.label, c.at.getTime()])).toEqual([
+      ['In an hour', at(10, 21, 11, 15).getTime()],
+      ['Tomorrow morning', at(10, 22, 8).getTime()],
+      ['Tomorrow afternoon', at(10, 22, 13).getTime()],
+      ['Monday morning', at(10, 26, 8).getTime()],
+    ])
+  })
+
+  it('leaves out Monday morning on a Sunday, when it is tomorrow morning', () => {
+    expect(sendChoices(at(10, 25, 10)).map((c) => c.label)).toEqual(['In an hour', 'Tomorrow morning', 'Tomorrow afternoon'])
+  })
+})

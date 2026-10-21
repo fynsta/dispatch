@@ -241,8 +241,8 @@ async function snippet(m) {
   // Some servers leave out the blank line that ends them, without which the body would read as more headers.
   const headers = (m.headers?.toString() ?? '').trimEnd()
   const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text])).catch(() => null)
-  // HTML mail's text names its images and links in brackets, which say nothing in a preview.
-  return (parsed?.text ?? '').replace(/\[(?:https?|mailto|cid):[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240)
+  // HTML mail's text names its images and links in brackets, which say nothing in a preview; a mailto link's is the bare address.
+  return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 
 /** The full message, parsed, which opening marks as read. */
@@ -329,7 +329,11 @@ async function uidOf(client, messageId) {
 }
 
 export async function unread(account) {
-  return (await (await imap(account)).status('INBOX', { unseen: true }))?.unseen ?? 0
+  const client = await imap(account)
+  // With the inbox open, the server answers STATUS from what this connection has seen of it, and the connection
+  // only hears of new mail at its next command or once it idles again, 15 seconds after its last one. NOOP is that command.
+  if (client.mailbox?.path === 'INBOX') await client.noop()
+  return (await client.status('INBOX', { unseen: true }))?.unseen ?? 0
 }
 
 export async function saveToSent(account, raw) {
@@ -408,7 +412,9 @@ export function watch(account, onNew) {
   async function start() {
     try {
       // Some hosts drop a connection that idles for long; breaking IDLE every few minutes keeps it open.
-      const client = await connect(account, undefined, { maxIdleTime: 4 * 60_000 })
+      // The server only announces mail during IDLE, which ImapFlow otherwise starts 15 seconds after the last command:
+      // this connection goes back to it at once, after opening the inbox and after fetching what arrived.
+      const client = await connect(account, undefined, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
       if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
       watcher.client = client
       watcher.failures = 0

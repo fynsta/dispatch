@@ -60,3 +60,12 @@ That names folders, addresses and search terms, but still leaves out passwords, 
 npm run backend   # the server alone, no window: prints the URL with its token
 npm run dev       # the UI with hot reload on http://localhost:5173/?token=…
 ```
+
+### Tests
+
+```bash
+npm test               # the server and the UI, against stand-ins for Electron, the mail servers and the backend
+npm run test:servers   # the backend against real mail servers in Docker, which it starts and removes
+```
+
+`npm run test:servers` runs Dovecot (IMAP on `localhost:31143`, any address with the password `pass`) and Mailpit (SMTP on `localhost:31025`, its inbox on [localhost:31080](http://localhost:31080)). `test/servers.sh start` leaves them running to try the app against; add an account with those servers and stop them with `test/servers.sh stop`. Gmail's labels and thread IDs exist only in the stand-in, not in Dovecot.

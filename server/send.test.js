@@ -1,0 +1,156 @@
+import { simpleParser } from 'mailparser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { saveAccount, setSecret } from './accounts.js'
+
+const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
+  const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
+  return { transport, createTransport: vi.fn(() => transport), saveToSent: vi.fn(async () => {}), accessToken: vi.fn(async () => 'access-token'), sendMime: vi.fn(async () => {}) }
+})
+vi.mock('nodemailer', () => ({ default: { createTransport } }))
+vi.mock('./mail.js', async (importOriginal) => ({ ...(await importOriginal()), saveToSent }))
+vi.mock('./oauth.js', () => ({ accessToken }))
+vi.mock('./graph.js', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
+
+import { compose, send, verify } from './send.js'
+
+const draft = (fields = {}) => ({ to: 'Anna <anna@example.com>', cc: '', bcc: '', subject: 'Hello', text: 'Hi Anna', attachments: [], ...fields })
+
+function account(fields = {}) {
+  const saved = saveAccount({
+    kind: 'password',
+    name: 'Me Myself',
+    email: 'me@example.com',
+    username: 'login-name',
+    imap: { host: 'imap.example.com', port: 993 },
+    smtp: { host: 'smtp.example.com', port: 465 },
+    ...fields,
+  })
+  setSecret(saved.id, 'pass')
+  return saved
+}
+
+beforeEach(() => vi.clearAllMocks())
+afterEach(() => resetData())
+
+describe('compose', () => {
+  it('writes the message from the account', async () => {
+    const parsed = await simpleParser(await compose(account(), draft({ cc: 'Ben <ben@example.com>' })))
+    expect(parsed.from.value).toEqual([{ name: 'Me Myself', address: 'me@example.com' }])
+    expect(parsed.to.value).toEqual([{ name: 'Anna', address: 'anna@example.com' }])
+    expect(parsed.cc.value).toEqual([{ name: 'Ben', address: 'ben@example.com' }])
+    expect(parsed.subject).toBe('Hello')
+    expect(parsed.text.trim()).toBe('Hi Anna')
+  })
+
+  it('leaves out the Bcc line, unless asked to keep it for a draft', async () => {
+    const a = account()
+    const sent = (await compose(a, draft({ bcc: 'secret@example.com' }))).toString()
+    expect(sent).not.toMatch(/^bcc:/im)
+    expect(sent).not.toContain('secret@example.com')
+    const kept = await simpleParser(await compose(a, draft({ bcc: 'secret@example.com' }), { keepBcc: true }))
+    expect(kept.bcc.value).toEqual([{ name: '', address: 'secret@example.com' }])
+  })
+
+  it('attaches files sent as base64', async () => {
+    const content = Buffer.from('month,revenue\nJul,10\n')
+    const parsed = await simpleParser(
+      await compose(account(), draft({ attachments: [{ filename: 'q3.csv', contentType: 'text/csv', content: content.toString('base64'), size: content.length }] })),
+    )
+    expect(parsed.attachments).toHaveLength(1)
+    expect(parsed.attachments[0]).toMatchObject({ filename: 'q3.csv', contentType: 'text/csv' })
+    expect(parsed.attachments[0].content.equals(content)).toBe(true)
+  })
+
+  it('ties a reply to the messages it answers', async () => {
+    const parsed = await simpleParser(await compose(account(), draft({ inReplyTo: '<2@x>', references: ['<1@x>', '<2@x>'] })))
+    expect(parsed.inReplyTo).toBe('<2@x>')
+    expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
+  })
+
+  it('writes a message without attachments when the draft has none listed', async () => {
+    const { attachments, ...bare } = draft()
+    expect((await simpleParser(await compose(account(), bare))).attachments).toEqual([])
+  })
+})
+
+describe('send', () => {
+  it('needs a recipient', async () => {
+    await expect(send(account(), draft({ to: '', cc: '', bcc: '' }))).rejects.toThrow('Add at least one recipient.')
+    await expect(send(account(), draft({ to: undefined, cc: undefined, bcc: undefined }))).rejects.toThrow('Add at least one recipient.')
+    expect(createTransport).not.toHaveBeenCalled()
+  })
+
+  it('sends over SMTP with the password to every recipient, Bcc included but not shown, and files a copy in Sent', async () => {
+    const a = account()
+    await send(a, draft({ to: 'Anna <anna@example.com>, ben@example.com', cc: 'Cleo <cleo@example.com>', bcc: 'dan@example.com' }))
+    expect(createTransport).toHaveBeenCalledWith({
+      host: 'smtp.example.com',
+      port: 465,
+      secure: true,
+      requireTLS: false,
+      ignoreTLS: false,
+      auth: { user: 'login-name', pass: 'pass' },
+    })
+    const [{ envelope, raw }] = transport.sendMail.mock.calls[0]
+    expect(envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com', 'ben@example.com', 'cleo@example.com', 'dan@example.com'] })
+    expect(raw.toString()).not.toContain('dan@example.com')
+    expect(saveToSent).toHaveBeenCalledWith(a, raw)
+  })
+
+  it('logs in with the address when there is no username', async () => {
+    await send(account({ username: '' }), draft())
+    expect(createTransport.mock.calls[0][0].auth).toEqual({ user: 'me@example.com', pass: 'pass' })
+  })
+
+  it('requires STARTTLS on any port but 465', async () => {
+    await send(account({ smtp: { host: 'smtp.example.com', port: 587 } }), draft())
+    expect(createTransport.mock.calls[0][0]).toMatchObject({ secure: false, requireTLS: true, ignoreTLS: false })
+  })
+
+  it('allows plain text to a server on this Mac', async () => {
+    await send(account({ smtp: { host: 'localhost', port: 31025 } }), draft())
+    expect(createTransport.mock.calls[0][0]).toMatchObject({ secure: false, requireTLS: false, ignoreTLS: true })
+  })
+
+  it('sends Gmail with an OAuth token and leaves the Sent copy to Gmail', async () => {
+    const a = account({ kind: 'google', email: 'me@gmail.com', smtp: { host: 'smtp.gmail.com', port: 465 } })
+    await send(a, draft())
+    expect(accessToken).toHaveBeenCalledWith(a)
+    expect(createTransport.mock.calls[0][0].auth).toEqual({ type: 'OAuth2', user: 'me@gmail.com', accessToken: 'access-token' })
+    expect(transport.sendMail).toHaveBeenCalled()
+    expect(saveToSent).not.toHaveBeenCalled()
+  })
+
+  it('sends Microsoft mail through Graph with a Mail.Send token, the Bcc line kept for Graph to read', async () => {
+    const a = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    await send(a, draft({ bcc: 'dan@example.com' }))
+    expect(accessToken).toHaveBeenCalledWith(a, 'https://graph.microsoft.com/Mail.Send')
+    const [token, raw] = sendMime.mock.calls[0]
+    expect(token).toBe('access-token')
+    expect((await simpleParser(raw)).bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
+    expect(createTransport).not.toHaveBeenCalled()
+    expect(saveToSent).not.toHaveBeenCalled()
+  })
+
+  it('fails when the server refuses the message', async () => {
+    transport.sendMail.mockRejectedValueOnce(new Error('550 Mailbox unavailable'))
+    await expect(send(account(), draft())).rejects.toThrow('550 Mailbox unavailable')
+    expect(saveToSent).not.toHaveBeenCalled()
+  })
+})
+
+describe('verify', () => {
+  it('logs in to the SMTP server with the password given', async () => {
+    const a = { ...account(), username: '' }
+    await expect(verify(a, 'typed')).resolves.toBe(true)
+    expect(createTransport.mock.calls[0][0].auth).toEqual({ user: 'me@example.com', pass: 'typed' })
+    expect(transport.verify).toHaveBeenCalled()
+    expect(transport.sendMail).not.toHaveBeenCalled()
+  })
+
+  it('fails when the login is refused', async () => {
+    transport.verify.mockRejectedValueOnce(new Error('535 Authentication failed'))
+    await expect(verify(account(), 'wrong')).rejects.toThrow('535 Authentication failed')
+  })
+})

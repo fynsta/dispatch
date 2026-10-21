@@ -1,0 +1,325 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend'
+import type { Message, Summary } from './api'
+import { Reader } from './Reader'
+import { threadsOf } from './threads'
+
+// The window that opens the UI hands it the server's token, which links to attachments carry.
+vi.hoisted(() => sessionStorage.setItem('token', 'secret'))
+
+const me = account('a1', 'me@example.com', 'Me')
+const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
+const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
+const shop = { name: 'Shop News', address: 'news@shop.example' }
+const self = { name: 'Me', address: 'me@example.com' }
+
+function open(messages: Summary[], props: Partial<ComponentProps<typeof Reader>> = {}, bodies: Record<string, Partial<Message>> = {}, prepare = (_: FakeServer) => {}) {
+  const server = new FakeServer({ accounts: [me], mail: messages }).install()
+  for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
+  prepare(server)
+  const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
+  const actions = {
+    onBack: vi.fn(),
+    onLoaded: vi.fn(),
+    onTrust: vi.fn(),
+    onDone: vi.fn(),
+    onSnooze: vi.fn(),
+    onUnsubscribe: vi.fn(),
+    onTrash: vi.fn(),
+    onStar: vi.fn(),
+    onUnread: vi.fn(),
+    onSpam: vi.fn(),
+    onMove: vi.fn(),
+    onReply: vi.fn(),
+  }
+  render(<Reader thread={thread} conversation={null} account={me} position={2} total={5} title="Inbox" imagesFrom={[]} spamLabel="Spam" {...actions} {...props} />)
+  return { server, thread, ...actions }
+}
+
+const opened = () => [...document.querySelectorAll('.message:not(.folded)')]
+const folded = () => [...document.querySelectorAll<HTMLElement>('.message.folded')]
+const fetched = (server: FakeServer) => server.requests('GET message').map((c) => Number(c.params.get('uid')))
+const frame = () => screen.getByTitle('Message') as HTMLIFrameElement
+const NO_REMOTE = "default-src 'none'"
+
+/** A conversation of three: an old one read, an unread reply, and my answer, newest. */
+function conversation() {
+  return [
+    mail({ subject: 'Lunch?', messageId: '<1@test>', from: anna, seen: true, date: day(1), snippet: 'Do you have time?' }),
+    mail({ subject: 'Re: Lunch?', messageId: '<2@test>', parents: ['<1@test>'], from: ben, date: day(2), snippet: 'Count me in' }),
+    mail({ subject: 'Re: Lunch?', messageId: '<3@test>', parents: ['<2@test>'], from: anna, seen: true, date: day(3), snippet: 'See you there' }),
+  ]
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('the bar', () => {
+  it('goes back and says where in the list the conversation is', () => {
+    const { onBack } = open([mail()])
+    expect(screen.getByText('2 of 5')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Inbox/ }))
+    expect(onBack).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Reply', 'onReply', 'reply'],
+    ['Reply all', 'onReply', 'all'],
+    ['Forward', 'onReply', 'forward'],
+    ['Done', 'onDone', undefined],
+    ['Snooze', 'onSnooze', undefined],
+    ['Star', 'onStar', undefined],
+    ['Mark unread', 'onUnread', undefined],
+    ['Move to folder', 'onMove', undefined],
+    ['Spam', 'onSpam', undefined],
+    ['Delete', 'onTrash', undefined],
+  ] as const)('%s acts', (label, action, kind) => {
+    const actions = open([mail()])
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(actions[action]).toHaveBeenCalledTimes(1)
+    if (kind) expect(actions.onReply).toHaveBeenCalledWith(kind)
+  })
+
+  it('names the spam action as the app says', () => {
+    open([mail()], { spamLabel: 'Not spam' })
+    expect(screen.getByRole('button', { name: 'Not spam' })).toBeInTheDocument()
+  })
+
+  it('fills the star of a starred conversation', () => {
+    open([mail({ starred: true })])
+    expect(screen.getByRole('button', { name: 'Star' }).querySelector('.star')).toBeInTheDocument()
+  })
+
+  it('offers to unsubscribe once a message from a list has loaded', async () => {
+    const list = mail({ from: shop, messageId: '<news@test>' })
+    const { onUnsubscribe } = open([list], {}, { '<news@test>': { unsubscribe: true } })
+    expect(screen.queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Unsubscribe' }))
+    expect(onUnsubscribe).toHaveBeenCalled()
+  })
+
+  it('does not offer to unsubscribe from mail that came through no list', async () => {
+    open([mail({ subject: 'Personal' })])
+    await screen.findByText('Text of Personal')
+    expect(screen.queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
+  })
+})
+
+describe('the conversation', () => {
+  it('opens the unread messages and the newest, and folds the others to a line', async () => {
+    const messages = conversation()
+    const { server } = open(messages)
+    expect(screen.getByRole('heading', { name: 'Lunch?' })).toBeInTheDocument()
+    expect(opened()).toHaveLength(2)
+    expect(folded()).toHaveLength(1)
+    expect(folded()[0]).toHaveTextContent('Anna Schmidt')
+    expect(folded()[0]).toHaveTextContent('Do you have time?')
+    await waitFor(() => expect(fetched(server).sort()).toEqual([messages[1].uid, messages[2].uid]))
+  })
+
+  it('opens a folded message with a click, and folds it again', async () => {
+    const messages = conversation()
+    const { server } = open(messages)
+    fireEvent.click(folded()[0])
+    expect(await screen.findByText('Text of Lunch?')).toBeInTheDocument()
+    expect(fetched(server)).toContain(messages[0].uid)
+    expect(folded()).toHaveLength(0)
+    fireEvent.click(opened()[2].querySelector('.meta')!)
+    expect(folded()).toHaveLength(1)
+    expect(folded()[0]).toHaveTextContent('See you there')
+  })
+
+  it('keeps the only message open', () => {
+    open([mail({ seen: true })])
+    const meta = opened()[0].querySelector('.meta')!
+    expect(meta).not.toHaveAttribute('data-toggles')
+    fireEvent.click(meta)
+    expect(opened()).toHaveLength(1)
+    expect(folded()).toHaveLength(0)
+  })
+
+  it('shows the whole conversation once it is looked up, my replies as Me', async () => {
+    const messages = conversation()
+    const mine = mail({ folder: 'Sent', subject: 'Re: Lunch?', messageId: '<4@test>', parents: ['<3@test>'], from: self, to: [anna], seen: true, date: day(4) })
+    open([...messages, mine], { conversation: [...messages, mine] })
+    expect(opened()).toHaveLength(2)
+    expect(within(opened()[1] as HTMLElement).getByText('Me')).toBeInTheDocument()
+    expect(opened()[1]).toHaveTextContent('to Anna Schmidt')
+    expect(folded().map((f) => f.querySelector('strong')!.textContent)).toEqual(['Anna Schmidt', 'Anna Schmidt'])
+  })
+
+  it('tells a draft apart', () => {
+    const first = mail({ seen: true, date: day(1) })
+    const draft = mail({ draft: true, seen: true, from: self, date: day(2) })
+    open([first], { conversation: [first, draft] })
+    expect(opened()[0].querySelector('.draft-tag')).toHaveTextContent('Draft')
+  })
+
+  it('shows a folded draft as Draft', () => {
+    const first = mail({ seen: true, date: day(1) })
+    const draft = mail({ draft: true, seen: true, from: self, date: day(2), snippet: 'half a thought' })
+    const last = mail({ seen: true, date: day(3) })
+    open([first], { conversation: [first, draft, last] })
+    expect(folded()[1]).toHaveTextContent('Draft')
+    expect(folded()[1]).not.toHaveTextContent('half a thought')
+  })
+
+  it('says who a message went to', () => {
+    open([mail({ to: [anna, { address: 'ben@example.com' }] })])
+    expect(screen.getByText('to Anna Schmidt, ben@example.com')).toBeInTheDocument()
+  })
+
+  it('says when a message went to undisclosed recipients', () => {
+    open([mail({ to: [] })])
+    expect(screen.getByText('to undisclosed recipients')).toBeInTheDocument()
+  })
+
+  it('names the subject of a conversation without one', () => {
+    open([mail({ subject: '' })])
+    expect(screen.getByRole('heading', { name: '(no subject)' })).toBeInTheDocument()
+  })
+
+
+})
+
+describe('a message', () => {
+  it('tells the app what it loaded', async () => {
+    const message = mail({ subject: 'Hello' })
+    const { onLoaded } = open([message])
+    await waitFor(() => expect(onLoaded).toHaveBeenCalledTimes(1))
+    expect(onLoaded).toHaveBeenCalledWith(message, expect.objectContaining({ subject: 'Hello', text: 'Text of Hello' }))
+  })
+
+  it('turns links in plain text into links, without the punctuation after them', async () => {
+    const message = mail({ messageId: '<links@test>' })
+    open([message], {}, { '<links@test>': { text: 'Read https://example.com/page. Or (http://example.org/a?b=1), not ftp://example.net.' } })
+    const link = await screen.findByRole('link', { name: 'https://example.com/page' })
+    expect(link).toHaveAttribute('href', 'https://example.com/page')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(screen.getByRole('link', { name: 'http://example.org/a?b=1' })).toHaveAttribute('href', 'http://example.org/a?b=1')
+    expect(screen.getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('shows the error when a message cannot be loaded', async () => {
+    open([mail()], {}, {}, (server) =>
+      server.on('GET message', () => {
+        throw new Refusal('This message is gone; it may have been moved.')
+      }),
+    )
+    expect(await screen.findByText('This message is gone; it may have been moved.')).toBeInTheDocument()
+  })
+
+  it('links to its attachments with their sizes', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    open([message], {}, {
+      '<files@test>': {
+        attachments: [
+          { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
+          { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 20_480 },
+          { index: 3, filename: 'video.mov', contentType: 'video/quicktime', size: 3.5 * 1048576 },
+        ],
+      },
+    })
+    const csv = await screen.findByRole('link', { name: /q3\.csv/ })
+    expect(csv).toHaveAttribute('href', `/api/attachment?account=a1&folder=INBOX&uid=${message.uid}&index=0&token=secret`)
+    expect(csv).toHaveAttribute('download', 'q3.csv')
+    expect(csv).toHaveTextContent('512 B')
+    expect(screen.getByRole('link', { name: /report\.pdf/ })).toHaveTextContent('20 KB')
+    expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveAttribute('href', expect.stringContaining('index=3'))
+    expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.5 MB')
+  })
+})
+
+describe('HTML mail', () => {
+  const html = (body: string) => {
+    const message = mail({ from: shop, messageId: '<html@test>' })
+    return { message, bodies: { '<html@test>': { html: `<html><body>${body}</body></html>` } } }
+  }
+
+  it('shows it in a frame without scripts, loading nothing from the web', async () => {
+    const { message, bodies } = html('<h1>Sale</h1><img src="https://images.example.com/banner.jpg">')
+    open([message], {}, bodies)
+    await screen.findByText(/Images are off/)
+    expect(frame()).toHaveAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox')
+    const doc = frame().getAttribute('srcdoc')!
+    expect(doc).toContain(NO_REMOTE)
+    expect(doc).toContain('<base target="_blank">')
+    expect(doc).toContain('<h1>Sale</h1>')
+  })
+
+  it.each([
+    ['an image', '<img src="https://images.example.com/a.png">'],
+    ['an image without a scheme', "<img src='//images.example.com/a.png'>"],
+    ['a srcset', '<img srcset="https://images.example.com/a.png 2x">'],
+    ['a table background', '<td background="http://images.example.com/bg.png">'],
+    ['a video poster', '<video poster="https://images.example.com/p.png"></video>'],
+    ['a CSS background', '<div style="background: url(https://images.example.com/bg.png)">x</div>'],
+    ['a quoted CSS url', "<div style=\"background-image: url( '//images.example.com/bg.png')\">x</div>"],
+    ['a stylesheet', '<link rel="stylesheet" href="https://fonts.example.com/a.css">'],
+  ])('says images are off when it would load %s', async (_, body) => {
+    const { message, bodies } = html(body)
+    open([message], {}, bodies)
+    expect(await screen.findByText("Images are off, so the sender can't see that you opened this.")).toBeInTheDocument()
+  })
+
+  it.each([
+    ['an image it carries itself', '<img src="data:image/png;base64,iVBORw0KGgo=">'],
+    ['a link', '<a href="https://example.com/sale">Shop now</a>'],
+    ['text alone', '<p>Plain words about https://example.com</p>'],
+  ])('says nothing about images for %s', async (_, body) => {
+    const { message, bodies } = html(body)
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame().getAttribute('srcdoc')).toContain(NO_REMOTE)
+  })
+
+  it('shows the images when asked', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    const { onTrust } = open([message], {}, bodies)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show images' }))
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+    expect(onTrust).not.toHaveBeenCalled()
+  })
+
+  it('trusts the sender for good when asked', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    const { onTrust } = open([message], {}, bodies)
+    fireEvent.click(await screen.findByRole('button', { name: 'Always from news@shop.example' }))
+    expect(onTrust).toHaveBeenCalledWith('news@shop.example')
+  })
+
+  it('shows the images of a trusted sender at once', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    open([message], { imagesFrom: ['news@shop.example'] }, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+  })
+})
+
+describe('the reply hint', () => {
+  it('names whom R answers', () => {
+    const { onReply } = open([mail({ from: anna })])
+    const hint = screen.getByRole('button', { name: /^Reply to Anna Schmidt/ })
+    fireEvent.click(hint)
+    expect(onReply).toHaveBeenCalledWith('reply')
+  })
+
+  it('names the other side when the newest message is mine', () => {
+    const messages = conversation()
+    const mine = mail({ folder: 'Sent', subject: 'Re: Lunch?', parents: ['<3@test>'], from: self, to: [ben], seen: true, date: day(4) })
+    open(messages, { conversation: [...messages, mine] })
+    expect(screen.getByRole('button', { name: /^Reply to Anna Schmidt/ })).toBeInTheDocument()
+  })
+
+  it('names whom I wrote to when the conversation is all mine', () => {
+    open([mail({ from: self, to: [ben], seen: true })])
+    expect(screen.getByRole('button', { name: /^Reply to Ben Okafor/ })).toBeInTheDocument()
+  })
+})

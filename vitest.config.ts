@@ -1,0 +1,44 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+// Times are read and shown in local time; tests fix the zone, one with summer time, so they agree on every machine.
+process.env.TZ = 'Europe/Berlin'
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        test: {
+          name: 'server',
+          include: ['main.test.js', 'server/**/*.test.js'],
+          exclude: ['server/**/*.servers.test.js'],
+          environment: 'node',
+          setupFiles: ['test/server-setup.js'],
+        },
+      },
+      {
+        plugins: [react()],
+        test: {
+          name: 'ui',
+          include: ['ui/src/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          setupFiles: ['test/ui-setup.ts'],
+          // React renders through setImmediate here; faked, every render would wait for the fake clock to move.
+          fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] },
+        },
+      },
+      // Against real mail servers in Docker, which test/servers.sh starts: npm run test:servers.
+      {
+        test: {
+          name: 'servers',
+          include: ['server/**/*.servers.test.js'],
+          environment: 'node',
+          setupFiles: ['test/server-setup.js'],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+          fileParallelism: false,
+        },
+      },
+    ],
+  },
+})

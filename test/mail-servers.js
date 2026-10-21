@@ -1,0 +1,86 @@
+// The mail servers test/servers.sh starts in Docker, and test accounts on them: every test file signs in as an address
+// of its own, which Dovecot gives an empty mailbox, so files and runs never see each other's mail.
+import { ImapFlow } from 'imapflow'
+import { randomUUID } from 'node:crypto'
+import { saveAccount, setSecret } from '../server/accounts.js'
+
+export const IMAP = { host: 'localhost', port: 31143 }
+export const SMTP = { host: 'localhost', port: 31025 }
+export const MAILPIT = 'http://localhost:31080'
+export const PASSWORD = 'pass'
+
+/** A new password account on the test servers, saved with its password. */
+export function testAccount(name = 'Me Test') {
+  const email = `t-${randomUUID().slice(0, 8)}@test.local`
+  const account = saveAccount({ kind: 'password', name, email, username: email, imap: IMAP, smtp: SMTP })
+  setSecret(account.id, PASSWORD)
+  return account
+}
+
+/** A connection of the test's own, beside Dispatch's, to put mail in place and look at what Dispatch did. */
+export async function seeder(account) {
+  const client = new ImapFlow({ ...IMAP, secure: false, doSTARTTLS: false, auth: { user: account.email, pass: PASSWORD }, logger: false })
+  client.on('error', () => {})
+  await client.connect()
+  return client
+}
+
+/** Waits for Dovecot and Mailpit to take connections; Docker starts them in a few seconds. */
+export async function serversReady(timeout = 45_000) {
+  const until = Date.now() + timeout
+  for (;;) {
+    try {
+      const client = new ImapFlow({ ...IMAP, secure: false, doSTARTTLS: false, auth: { user: 'ready@test.local', pass: PASSWORD }, logger: false })
+      client.on('error', () => {})
+      await client.connect()
+      await client.logout()
+      const response = await fetch(`${MAILPIT}/api/v1/info`)
+      if (response.ok) return
+    } catch (e) {
+      if (Date.now() > until) throw new Error(`The test mail servers are not running; start them with test/servers.sh start (${e.message})`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+}
+
+let counter = 0
+
+/** A plain message as raw MIME. */
+export function raw({ from = 'Anna Schmidt <anna@example.com>', to, subject = 'Hello', id = `<m${++counter}-${randomUUID()}@test.local>`, parents = [], date = new Date(), body = 'Hi there.', headers = [] }) {
+  return [
+    `From: ${from}`,
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    `Date: ${date.toUTCString()}`,
+    `Message-ID: ${id}`,
+    ...(parents.length ? [`In-Reply-To: ${parents.at(-1)}`, `References: ${parents.join(' ')}`] : []),
+    ...headers,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    body,
+    '',
+  ].join('\r\n')
+}
+
+/** Mailpit's messages, newest first, with their envelope recipients. */
+export async function delivered(query) {
+  const response = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(query)}`)
+  return (await response.json()).messages ?? []
+}
+
+/** One message as Mailpit received it, headers and all. */
+export async function deliveredRaw(id) {
+  return (await fetch(`${MAILPIT}/api/v1/message/${id}/raw`)).text()
+}
+
+/** Polls until `check` returns something truthy. */
+export async function eventually(check, timeout = 10_000) {
+  const until = Date.now() + timeout
+  for (;;) {
+    const result = await check()
+    if (result) return result
+    if (Date.now() > until) throw new Error('Timed out waiting')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+}

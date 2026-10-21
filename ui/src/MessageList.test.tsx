@@ -1,0 +1,238 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Person, Summary } from './api'
+import { MessageList, shortDate } from './MessageList'
+import { threadsOf, type Thread } from './threads'
+
+const me = { name: 'Me', address: 'me@example.com' }
+const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
+const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
+const carla = { name: '', address: 'carla@example.com' }
+
+let uid = 0
+const message = (fields: Partial<Summary> = {}): Summary => {
+  uid += 1
+  return {
+    id: `a:INBOX:${uid}`,
+    accountId: 'a',
+    folder: 'INBOX',
+    uid,
+    messageId: `<m${uid}@x>`,
+    parents: [],
+    threadId: null,
+    from: anna,
+    to: [me],
+    subject: 'Hello',
+    date: new Date(2026, 9, 1, 10, uid).toISOString(),
+    woke: null,
+    seen: true,
+    starred: false,
+    draft: false,
+    snippet: `Snippet ${uid}`,
+    ...fields,
+  }
+}
+/** A conversation of messages from these people, oldest first. */
+const conversation = (...from: Person[]) => {
+  const first = message({ from: from[0] })
+  return [first, ...from.slice(1).map((person) => message({ from: person, parents: [first.messageId!] }))]
+}
+
+type Props = Parameters<typeof MessageList>[0]
+
+function setup(threads: Thread[], props: Partial<Props> = {}) {
+  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onDone: vi.fn(), onStar: vi.fn() }
+  const view = render(
+    <MessageList
+      threads={threads}
+      index={0}
+      checked={() => false}
+      selecting={false}
+      isOwn={(p) => p.address === me.address}
+      loading={false}
+      hasMore={false}
+      empty="All done. Inbox is empty."
+      {...handlers}
+      {...props}
+    />,
+  )
+  const rows = () => [...view.container.querySelectorAll<HTMLElement>('.row')]
+  return { ...handlers, view, rows, user: userEvent.setup() }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('MessageList', () => {
+  it('shows a message by its sender’s full name, its subject and snippet', () => {
+    const { rows } = setup(threadsOf([message({ subject: 'Lunch?', snippet: 'Are you free?' })]))
+    const row = within(rows()[0])
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna Schmidt')
+    expect(row.getByText('Lunch?')).toHaveClass('subject')
+    expect(row.getByText('Are you free?')).toHaveClass('snippet')
+  })
+
+  it('shows a conversation by first names, you as me, with how many messages', () => {
+    const { rows } = setup(threadsOf(conversation(anna, me, anna)))
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna, me3')
+    expect(rows()[0].querySelector('.number')?.textContent).toBe('3')
+  })
+
+  it('shows the first and the last of more than two people', () => {
+    const { rows } = setup(threadsOf(conversation(anna, ben, carla)))
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna … carla3')
+  })
+
+  it('shows the snippet of the newest message and the subject of the first', () => {
+    const list = conversation(anna, ben)
+    list[1].subject = 'Re: Hello'
+    const { rows } = setup(threadsOf(list))
+    expect(within(rows()[0]).getByText(list[1].snippet)).toBeInTheDocument()
+    expect(within(rows()[0]).getByText('Hello')).toBeInTheDocument()
+  })
+
+  it('stands in for a missing subject', () => {
+    const { rows } = setup(threadsOf([message({ subject: '' })]))
+    expect(within(rows()[0]).getByText('(no subject)')).toBeInTheDocument()
+  })
+
+  it('marks unread, selected and checked conversations', () => {
+    // Newest first: the unread message is the newer one.
+    const threads = threadsOf([message(), message({ seen: false })])
+    const { rows } = setup(threads, { index: 1, checked: (t) => t === threads[0], selecting: true })
+    const [first, second] = rows()
+    expect(first).toHaveClass('unread')
+    expect(second).not.toHaveClass('unread')
+    expect(first).not.toHaveAttribute('data-selected')
+    expect(second).toHaveAttribute('data-selected')
+    expect(first).toHaveAttribute('data-checked')
+    expect(second).not.toHaveAttribute('data-checked')
+    expect(first.querySelector('.box svg')).not.toBeNull()
+    expect(document.querySelector('.list')).toHaveClass('selecting')
+  })
+
+  it('tags conversations with their account where several show together', () => {
+    const { rows } = setup(threadsOf([message()]), { accountLabel: (id) => `label ${id}` })
+    expect(rows()[0].querySelector('.tag')?.textContent).toBe('label a')
+  })
+
+  it('stars starred conversations', () => {
+    const { rows } = setup(threadsOf([message(), message({ starred: true })]))
+    expect(rows().map((row) => row.querySelectorAll('svg.star').length)).toEqual([2, 0])
+  })
+
+  it('shows when a snoozed conversation comes back in place of its date', () => {
+    const threads = threadsOf([message(), message()])
+    const { rows } = setup(threads, { wake: (t) => (t === threads[0] ? 'Tomorrow, 08:00' : undefined) })
+    const wakes = rows()[0].querySelector('.date.wakes')
+    expect(wakes?.textContent?.trim()).toBe('Tomorrow, 08:00')
+    expect(wakes).toHaveAttribute('title', 'Comes back Tomorrow, 08:00')
+    expect(rows()[1].querySelector('.date')?.textContent).toBe(shortDate(threads[1].date))
+  })
+
+  it('shows a draft by whom it is to', () => {
+    const { rows } = setup(threadsOf([message({ draft: true, from: me, to: [ben, carla] })]))
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Draft Ben Okafor, carla@example.com')
+    expect(within(rows()[0]).getByText('Draft')).toHaveClass('draft-tag')
+  })
+
+  it('opens a conversation clicked', async () => {
+    const { rows, onOpen, onCheck, user } = setup(threadsOf([message(), message()]))
+    await user.click(rows()[1])
+    expect(onOpen).toHaveBeenCalledWith(1)
+    expect(onCheck).not.toHaveBeenCalled()
+  })
+
+  it('picks a conversation ⌘-clicked or ⇧-clicked instead of opening it', () => {
+    const { rows, onOpen, onCheck } = setup(threadsOf([message(), message()]))
+    fireEvent.click(rows()[1], { metaKey: true })
+    fireEvent.click(rows()[0], { shiftKey: true })
+    expect(onCheck.mock.calls.map(([index, event]) => [index, event.metaKey, event.shiftKey])).toEqual([
+      [1, true, false],
+      [0, false, true],
+    ])
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('picks a conversation with its box without opening it', async () => {
+    const { rows, onOpen, onCheck, user } = setup(threadsOf([message(), message()]))
+    await user.click(within(rows()[1]).getByRole('button', { name: 'Select' }))
+    expect(onCheck).toHaveBeenCalledWith(1, expect.anything())
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('stars and marks done from the row without opening it', async () => {
+    const threads = threadsOf([message(), message()])
+    const { rows, onOpen, onStar, onDone, user } = setup(threads)
+    await user.click(within(rows()[0]).getByTitle('Star S'))
+    await user.click(within(rows()[1]).getByTitle('Done E'))
+    expect(onStar).toHaveBeenCalledWith(threads[0])
+    expect(onDone).toHaveBeenCalledWith(threads[1])
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('says the list is empty, or spins while it loads', () => {
+    const { view } = setup([])
+    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    view.rerender(
+      <MessageList
+        threads={[]}
+        index={0}
+        checked={() => false}
+        selecting={false}
+        isOwn={() => false}
+        loading
+        hasMore={false}
+        empty="All done. Inbox is empty."
+        onOpen={() => {}}
+        onCheck={() => {}}
+        onMore={() => {}}
+        onDone={() => {}}
+        onStar={() => {}}
+      />,
+    )
+    expect(screen.queryByText('All done. Inbox is empty.')).toBeNull()
+    expect(document.querySelector('.empty .spinner')).not.toBeNull()
+  })
+
+  it('spins at the end while there is more, and loads it as the end comes into view', () => {
+    const observed: Element[] = []
+    const original = globalThis.IntersectionObserver
+    globalThis.IntersectionObserver = class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(element: Element) {
+        observed.push(element)
+        this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+      }
+      disconnect() {}
+    } as unknown as typeof IntersectionObserver
+    try {
+      const { view, onMore } = setup(threadsOf([message()]), { hasMore: true })
+      expect(view.container.querySelector('.end .spinner')).not.toBeNull()
+      expect(observed).toEqual([view.container.querySelector('.end')])
+      expect(onMore).toHaveBeenCalledOnce()
+    } finally {
+      globalThis.IntersectionObserver = original
+    }
+  })
+
+  it('has no spinner at the end when everything is loaded', () => {
+    const { view } = setup(threadsOf([message()]))
+    expect(view.container.querySelector('.end .spinner')).toBeNull()
+  })
+})
+
+describe('shortDate', () => {
+  it('gives the time for today, the day and month for this year, and the full date before', () => {
+    vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
+    const today = new Date(2026, 9, 21, 9, 30)
+    expect(shortDate(today.toISOString())).toBe(today.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))
+    const march = new Date(2026, 2, 5, 9)
+    expect(shortDate(march.toISOString())).toBe(march.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
+    const old = new Date(2025, 11, 31, 9)
+    expect(shortDate(old.toISOString())).toBe(old.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' }))
+    expect(shortDate(old.toISOString())).toContain('25')
+  })
+})

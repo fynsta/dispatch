@@ -1,0 +1,270 @@
+import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData, userData } from '../test/electron.js'
+import { getSecret, listAccounts, saveAccount, setSecret } from './accounts.js'
+import { GRAPH_SEND_SCOPE } from './graph.js'
+import { accessToken, finishSignIn, signInStatus, startSignIn } from './oauth.js'
+
+const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
+const idToken = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
+
+let replies
+let requests
+const fetch = vi.fn(async (url, init) => {
+  requests.push({ url, body: Object.fromEntries(init.body) })
+  const { status = 200, body } = replies.shift()
+  return { ok: status < 400, status, json: async () => body }
+})
+const reply = (body, status = 200) => replies.push({ status, body })
+
+function register(clients = { google: { clientId: 'google-id', clientSecret: 'google-secret' }, microsoft: { clientId: 'microsoft-id' } }) {
+  writeFileSync(join(userData, 'oauth.json'), JSON.stringify(clients))
+}
+
+const paramsOf = (url) => Object.fromEntries(new URL(url).searchParams)
+
+beforeEach(() => {
+  replies = []
+  requests = []
+  register()
+  vi.stubGlobal('fetch', fetch)
+})
+
+afterEach(() => {
+  resetData()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  fetch.mockClear()
+})
+
+describe('startSignIn', () => {
+  it('needs the app registered with the provider', () => {
+    resetData()
+    expect(() => startSignIn('google', '', 4517)).toThrow('Google sign-in is not set up yet; the README says how.')
+    register({ google: { clientId: 'g' } })
+    expect(() => startSignIn('microsoft', '', 4517)).toThrow('Microsoft sign-in is not set up yet; the README says how.')
+  })
+
+  it('opens Google’s sign-in, which comes back to the loopback IP', () => {
+    const { state, url } = startSignIn('google', 'me@gmail.com', 4517)
+    expect(url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')).toBe(true)
+    expect(paramsOf(url)).toEqual({
+      client_id: 'google-id',
+      response_type: 'code',
+      redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
+      scope: 'openid email profile https://mail.google.com/',
+      state,
+      code_challenge: expect.stringMatching(/^[\w-]{43}$/),
+      code_challenge_method: 'S256',
+      login_hint: 'me@gmail.com',
+      access_type: 'offline',
+      prompt: 'consent',
+    })
+  })
+
+  it('opens Microsoft’s sign-in, which comes back to localhost and consents to sending through Graph too', () => {
+    const { url } = startSignIn('microsoft', 'me@company.com', 5000)
+    expect(url.startsWith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?')).toBe(true)
+    const params = paramsOf(url)
+    expect(params.redirect_uri).toBe('http://localhost:5000/oauth/callback')
+    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE}`)
+    expect(params.prompt).toBe('select_account')
+    expect(params.login_hint).toBe('me@company.com')
+    expect(params.client_id).toBe('microsoft-id')
+  })
+
+  it('leaves out the login hint without an address', () => {
+    expect(paramsOf(startSignIn('google', '', 4517).url)).not.toHaveProperty('login_hint')
+  })
+
+  it('makes a new state for every sign-in', () => {
+    expect(startSignIn('google', '', 4517).state).not.toBe(startSignIn('google', '', 4517).state)
+  })
+})
+
+describe('signInStatus', () => {
+  it('knows nothing of a state it did not make', () => {
+    expect(signInStatus('nope')).toEqual({ status: 'unknown' })
+  })
+
+  it('waits until the provider comes back', () => {
+    const { state } = startSignIn('google', '', 4517)
+    expect(signInStatus(state).status).toBe('waiting')
+  })
+})
+
+describe('finishSignIn', () => {
+  it('redeems the code with the PKCE verifier and saves the Google account', async () => {
+    const { state, url } = startSignIn('google', '', 4517)
+    reply({ id_token: idToken({ email: 'Me@Gmail.com', name: 'Me Myself' }), refresh_token: 'refresh-1', access_token: 'access-1', expires_in: 3600 })
+    await finishSignIn({ state, code: 'the-code' })
+
+    expect(fetch.mock.calls[0][0]).toBe('https://oauth2.googleapis.com/token')
+    const [{ body }] = requests
+    expect(body).toEqual({
+      client_id: 'google-id',
+      client_secret: 'google-secret',
+      grant_type: 'authorization_code',
+      code: 'the-code',
+      redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
+      code_verifier: expect.any(String),
+    })
+    expect(createHash('sha256').update(body.code_verifier).digest('base64url')).toBe(paramsOf(url).code_challenge)
+
+    const [account] = listAccounts()
+    expect(account).toMatchObject({
+      kind: 'google',
+      name: 'Me Myself',
+      email: 'me@gmail.com',
+      username: 'me@gmail.com',
+      imap: { host: 'imap.gmail.com', port: 993 },
+      smtp: { host: 'smtp.gmail.com', port: 465 },
+    })
+    expect(getSecret(account.id)).toBe('refresh-1')
+    expect(signInStatus(state)).toMatchObject({ status: 'done', accountId: account.id })
+  })
+
+  it('keeps the access token it got, so the first connection needs no refresh', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    reply({ id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'fresh', expires_in: 3600 })
+    await finishSignIn({ state, code: 'c' })
+    expect(await accessToken(listAccounts()[0])).toBe('fresh')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves a personal Microsoft account by its preferred username, with the personal SMTP server', async () => {
+    const { state } = startSignIn('microsoft', '', 4517)
+    reply({ id_token: idToken({ preferred_username: 'Me@Outlook.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state, code: 'c' })
+    expect(fetch.mock.calls[0][0]).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token')
+    // Microsoft's public client has no secret; its token requests name the scope.
+    expect(requests[0].body).not.toHaveProperty('client_secret')
+    expect(requests[0].body.scope).toBe(MICROSOFT_SCOPE)
+    expect(listAccounts()[0]).toMatchObject({ kind: 'microsoft', name: '', email: 'me@outlook.com', smtp: { host: 'smtp-mail.outlook.com', port: 587 } })
+  })
+
+  it('saves a work Microsoft account with Microsoft 365’s servers', async () => {
+    const { state } = startSignIn('microsoft', '', 4517)
+    reply({ id_token: idToken({ email: 'me@company.com', name: 'Me' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state, code: 'c' })
+    expect(listAccounts()[0]).toMatchObject({ imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+  })
+
+  it('says plainly that no access was given when the user cancelled or an admin has not approved yet', async () => {
+    const { state } = startSignIn('microsoft', '', 4517)
+    const plain = "Microsoft hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved."
+    await expect(finishSignIn({ state, error: 'access_denied', error_description: 'AADSTS65004: User declined to consent to access the app.' })).rejects.toThrow(plain)
+    expect(signInStatus(state)).toMatchObject({ status: 'failed', error: plain })
+    expect(fetch).not.toHaveBeenCalled()
+    expect(listAccounts()).toEqual([])
+
+    const google = startSignIn('google', '', 4517)
+    await expect(finishSignIn({ state: google.state, error: 'access_denied' })).rejects.toThrow("Google hasn't given Dispatch access.")
+  })
+
+  it('fails with the provider’s reason for other errors', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    await expect(finishSignIn({ state, error: 'invalid_scope', error_description: 'Some requested scopes were invalid.' })).rejects.toThrow('Some requested scopes were invalid.')
+    expect(signInStatus(state)).toMatchObject({ status: 'failed', error: 'Some requested scopes were invalid.' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('fails with the error code when there is no description', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    await expect(finishSignIn({ state, error: 'server_error' })).rejects.toThrow('server_error')
+  })
+
+  it('fails when the code is refused', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    reply({ error: 'invalid_grant', error_description: 'Bad code.' }, 400)
+    await expect(finishSignIn({ state, code: 'c' })).rejects.toThrow('Bad code.')
+    expect(signInStatus(state)).toMatchObject({ status: 'failed', error: 'Bad code.' })
+
+    const second = startSignIn('google', '', 4517)
+    reply({ error: 'invalid_grant' }, 400)
+    await expect(finishSignIn({ state: second.state, code: 'c' })).rejects.toThrow('invalid_grant')
+
+    const third = startSignIn('google', '', 4517)
+    reply({}, 500)
+    await expect(finishSignIn({ state: third.state, code: 'c' })).rejects.toThrow('The sign-in was refused.')
+  })
+
+  it('does not know a sign-in it did not start', async () => {
+    await expect(finishSignIn({ state: 'made-up', code: 'c' })).rejects.toThrow('This sign-in has expired. Start it again in Dispatch.')
+  })
+})
+
+describe('accessToken', () => {
+  let n = 0
+  function account(kind = 'google') {
+    n += 1
+    const saved = saveAccount({ kind, name: '', email: `user${n}@example.com`, username: `user${n}@example.com`, imap: {}, smtp: {} })
+    setSecret(saved.id, 'refresh-1')
+    return saved
+  }
+
+  it('redeems the stored refresh token and keeps the access token until a minute before it expires', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-21T10:00:00Z'), toFake: ['Date'] })
+    const a = account()
+    reply({ access_token: 'one', expires_in: 3600 })
+    expect(await accessToken(a)).toBe('one')
+    expect(requests[0].body).toEqual({ client_id: 'google-id', client_secret: 'google-secret', grant_type: 'refresh_token', refresh_token: 'refresh-1' })
+
+    vi.setSystemTime(new Date('2026-10-21T10:58:00Z'))
+    expect(await accessToken(a)).toBe('one')
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(new Date('2026-10-21T10:59:30Z'))
+    reply({ access_token: 'two', expires_in: 3600 })
+    expect(await accessToken(a)).toBe('two')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('stores a rotated refresh token in place of the old one', async () => {
+    const a = account('microsoft')
+    reply({ access_token: 'one', refresh_token: 'refresh-2', expires_in: 3600 })
+    await accessToken(a)
+    expect(getSecret(a.id)).toBe('refresh-2')
+  })
+
+  it('keeps the refresh token when none comes back', async () => {
+    const a = account()
+    reply({ access_token: 'one', expires_in: 3600 })
+    await accessToken(a)
+    expect(getSecret(a.id)).toBe('refresh-1')
+  })
+
+  it('asks for another scope apart, and keeps a token per scope', async () => {
+    const a = account('microsoft')
+    reply({ access_token: 'imap', expires_in: 3600 })
+    reply({ access_token: 'graph', expires_in: 3600 })
+    expect(await accessToken(a)).toBe('imap')
+    expect(await accessToken(a, GRAPH_SEND_SCOPE)).toBe('graph')
+    expect(requests[0].body.scope).toBe(MICROSOFT_SCOPE)
+    expect(requests[1].body.scope).toBe(GRAPH_SEND_SCOPE)
+    expect(await accessToken(a)).toBe('imap')
+    expect(await accessToken(a, GRAPH_SEND_SCOPE)).toBe('graph')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps tokens apart per account', async () => {
+    const [a, b] = [account(), account()]
+    reply({ access_token: 'for-a', expires_in: 3600 })
+    reply({ access_token: 'for-b', expires_in: 3600 })
+    expect(await accessToken(a)).toBe('for-a')
+    expect(await accessToken(b)).toBe('for-b')
+  })
+
+  it('fails with the provider’s reason when the refresh token is refused', async () => {
+    const a = account()
+    reply({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400)
+    await expect(accessToken(a)).rejects.toThrow('Token has been expired or revoked.')
+  })
+
+  it('fails without a stored refresh token', async () => {
+    const a = saveAccount({ kind: 'google', name: '', email: 'nosecret@example.com', username: '', imap: {}, smtp: {} })
+    await expect(accessToken(a)).rejects.toThrow('No password or sign-in is saved for this account.')
+  })
+})

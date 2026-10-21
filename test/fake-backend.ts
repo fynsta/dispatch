@@ -1,0 +1,286 @@
+// The Dispatch server as the UI's tests see it: /api/* answered from mail kept in memory, every request recorded,
+// and /api/events as a stand-in that tests push events into.
+import { act } from '@testing-library/react'
+import { vi } from 'vitest'
+import { formatPerson, type Account, type Contact, type Draft, type Folder, type Message, type Moved, type Scheduled, type Settings, type Summary } from '../ui/src/api'
+
+/** A request the UI made, and what it was answered. */
+export type Call = { method: string; path: string; params: URLSearchParams; body: any; result?: any }
+type Handler = (call: Call) => unknown
+type Item = { accountId: string; folder: string; uid: number; messageId: string | null }
+
+/** Thrown by a handler, it answers with `status` and { error }. */
+export class Refusal extends Error {
+  constructor(
+    message: string,
+    readonly status = 500,
+  ) {
+    super(message)
+  }
+}
+
+/** The folders an IMAP host usually has, with Snoozed made and a folder of the user's own. */
+export const FOLDERS: Folder[] = [
+  { path: 'INBOX', name: 'INBOX', role: 'inbox' },
+  { path: 'Sent', name: 'Sent', role: 'sent' },
+  { path: 'Drafts', name: 'Drafts', role: 'drafts' },
+  { path: 'Archive', name: 'Archive', role: 'archive' },
+  { path: 'Junk', name: 'Junk', role: 'spam' },
+  { path: 'Trash', name: 'Trash', role: 'trash' },
+  { path: 'Snoozed', name: 'Snoozed', role: 'snoozed' },
+  { path: 'Projects', name: 'Projects', role: null },
+]
+
+export const account = (id: string, email: string, name = ''): Account => ({ id, kind: 'password', name, email })
+
+/** A day in October 2026, at nine in the morning UTC. */
+export const day = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour)).toISOString()
+
+let uids = 1
+/** A message summary; without a date, each one made is newer than the one before. */
+export function mail(fields: Partial<Summary> = {}): Summary {
+  const accountId = fields.accountId ?? 'a1'
+  const folder = fields.folder ?? 'INBOX'
+  const uid = fields.uid ?? uids++
+  return {
+    accountId,
+    folder,
+    uid,
+    messageId: `<m${uid}@test>`,
+    parents: [],
+    threadId: null,
+    from: { name: 'Anna Schmidt', address: 'anna@example.com' },
+    to: [{ name: 'Me', address: 'me@example.com' }],
+    subject: `Message ${uid}`,
+    date: new Date(Date.UTC(2026, 8, 1) + uid * 60_000).toISOString(),
+    woke: null,
+    seen: false,
+    starred: false,
+    draft: false,
+    snippet: `About message ${uid}`,
+    ...fields,
+    id: `${accountId}:${folder}:${uid}`,
+  }
+}
+
+const answer = (status: number, data: unknown) => ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => data }) as unknown as Response
+const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
+
+export class FakeServer {
+  accounts: Account[]
+  folders: Record<string, Folder[]> = {}
+  mail: Summary[]
+  /** What GET /api/message answers beyond the summary, by Message-ID. */
+  bodies = new Map<string, Partial<Message>>()
+  /** What GET /api/draft answers, by Message-ID. */
+  drafts = new Map<string, Draft>()
+  scheduled: Scheduled = { snoozed: [], sends: [] }
+  scheduledDrafts = new Map<string, Draft>()
+  settings: Settings = {}
+  contacts: Contact[] = []
+  /** Accounts that fail to list their messages. */
+  errors: { email: string; error: string }[] = []
+  /** How unsubscribing from the list a message came through goes. */
+  unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
+  calls: Call[] = []
+  private overrides = new Map<string, Handler>()
+  private nextUid = 10_000
+
+  constructor({ accounts, mail = [] }: { accounts: Account[]; mail?: Summary[] }) {
+    this.accounts = accounts
+    this.mail = mail
+  }
+
+  /** Answers `route`, as "POST send", with `handler` instead. */
+  on(route: string, handler: Handler) {
+    this.overrides.set(route, handler)
+  }
+
+  /** The requests made to `route`, as "POST move". */
+  requests(route: string) {
+    return this.calls.filter((c) => `${c.method} ${c.path}` === route)
+  }
+
+  install() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string, init?: RequestInit) => this.fetch(String(input), init)),
+    )
+    vi.stubGlobal('EventSource', FakeEvents)
+    return this
+  }
+
+  foldersOf(accountId: string) {
+    return this.folders[accountId] ?? FOLDERS
+  }
+
+  in(folder: string, accountId = 'a1') {
+    return this.mail.filter((m) => m.accountId === accountId && m.folder === folder)
+  }
+
+  async fetch(input: string, init: RequestInit = {}) {
+    const url = new URL(input, 'http://localhost')
+    const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: init.body ? JSON.parse(String(init.body)) : undefined }
+    this.calls.push(call)
+    const route = `${call.method} ${call.path}`
+    const handler = this.overrides.get(route) ?? this.routes[route]
+    if (!handler) return answer(404, { error: `No route for ${route}` })
+    try {
+      call.result = (await handler(call)) ?? {}
+      return answer(200, call.result)
+    } catch (e) {
+      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message })
+    }
+  }
+
+  private find(params: URLSearchParams) {
+    return this.mail.find((m) => m.accountId === params.get('account') && m.folder === params.get('folder') && m.uid === Number(params.get('uid')))
+  }
+
+  private messageOf(m: Summary): Message {
+    return {
+      subject: m.subject,
+      from: m.from,
+      replyTo: [],
+      to: m.to,
+      cc: [],
+      date: m.date,
+      messageId: m.messageId ?? undefined,
+      references: m.parents,
+      html: null,
+      text: `Text of ${m.subject}`,
+      attachments: [],
+      unsubscribe: false,
+      ...this.bodies.get(m.messageId ?? ''),
+    }
+  }
+
+  private relocate(accountId: string, folder: string, uid: number, to: string) {
+    const next = this.nextUid++
+    this.mail = this.mail.map((m) => (m.accountId === accountId && m.folder === folder && m.uid === uid ? { ...m, folder: to, uid: next, id: `${accountId}:${to}:${next}` } : m))
+    return next
+  }
+
+  /** Moves messages as the server does, and returns how to move them back. */
+  private move(items: Item[], destination: (accountId: string) => string | undefined): Moved[] {
+    return [...Map.groupBy(items, (i) => `${i.accountId}\n${i.folder}`).values()].map((group) => {
+      const { accountId, folder } = group[0]
+      const to = destination(accountId)
+      if (!to) throw new Refusal('There is no such folder.')
+      const messages = group.map((item) => ({ was: item.uid, uid: this.relocate(accountId, folder, item.uid, to), messageId: item.messageId }))
+      return { accountId, from: to, to: folder, messages }
+    })
+  }
+
+  private routes: Record<string, Handler> = {
+    'GET accounts': () => this.accounts,
+    'GET folders': () => this.accounts.map((a) => ({ accountId: a.id, folders: this.foldersOf(a.id) })),
+    'GET settings': () => this.settings,
+    'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
+    'GET scheduled': () => this.scheduled,
+    'GET contacts': () => this.contacts,
+    'GET unread': () => {
+      const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts }
+    },
+    'GET messages': ({ params }) => {
+      const account = params.get('account')
+      const folder = params.get('folder') ?? 'INBOX'
+      const q = params.get('q')?.toLowerCase()
+      const messages = this.mail
+        .filter((m) => (!account || m.accountId === account) && m.folder === folder && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
+        .sort(newestFirst)
+      return { messages, cursor: null, errors: this.errors }
+    },
+    'GET message': ({ params }) => {
+      const m = this.find(params)
+      if (!m) throw new Refusal('This message is gone; it may have been moved.')
+      this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
+      return this.messageOf(m)
+    },
+    'POST conversation': ({ body }) => {
+      const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }
+      return this.mail
+        .filter((m) => m.accountId === accountId && [folder, 'Sent', 'Archive'].includes(m.folder))
+        .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))
+        .sort(oldestFirst)
+    },
+    'GET draft': ({ params }) => {
+      const m = this.find(params)
+      if (!m) throw new Refusal('This message is gone; it may have been moved.')
+      return (
+        this.drafts.get(m.messageId ?? '') ?? {
+          accountId: m.accountId,
+          to: m.to.map(formatPerson).join(', '),
+          cc: '',
+          bcc: '',
+          subject: m.subject,
+          text: `Text of ${m.subject}`,
+          attachments: [],
+          saved: { accountId: m.accountId, folder: m.folder, uid: m.uid },
+        }
+      )
+    },
+    'POST drafts': ({ body }) => ({ accountId: body.accountId, folder: 'Drafts', uid: this.nextUid++ }),
+    'POST drafts/discard': () => ({}),
+    'POST flag': ({ body }) => {
+      const name = body.flag as 'seen' | 'starred'
+      const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && i.folder === m.folder && i.uid === m.uid)
+      this.mail = this.mail.map((m) => (flagged(m) ? { ...m, [name]: body.value } : m))
+    },
+    'POST move': ({ body }) => {
+      const to = typeof body.to === 'string' ? { role: body.to } : body.to
+      return { undo: this.move(body.items, (accountId) => to.path ?? this.foldersOf(accountId).find((f) => f.role === to.role)?.path) }
+    },
+    'POST restore': ({ body }) => ({
+      restored: (body.moves as Moved[]).flatMap((move) =>
+        move.messages.map((m) => ({ accountId: move.accountId, folder: move.to, was: m.was, uid: this.relocate(move.accountId, move.from, m.uid!, move.to) })),
+      ),
+    }),
+    'POST snooze': ({ body }) => {
+      const undo: Moved[] = []
+      for (const { items } of body.threads as { items: Item[] }[]) {
+        const snoozed = this.foldersOf(items[0].accountId).find((f) => f.role === 'snoozed')?.path ?? 'Snoozed'
+        if (items[0].folder !== snoozed) undo.push(...this.move(items, () => snoozed))
+      }
+      return { undo }
+    },
+    'POST schedule': ({ body }) => {
+      const id = `s${this.nextUid++}`
+      const { saved: _, ...draft } = body.draft as Draft
+      this.scheduledDrafts.set(id, draft)
+      this.scheduled.sends.push({ id, at: body.at, accountId: draft.accountId, to: draft.to, subject: draft.subject, error: null })
+      return { id }
+    },
+    'POST unschedule': ({ body }) => {
+      const draft = this.scheduledDrafts.get(body.id)
+      if (!draft) throw new Refusal('That message has been sent already.', 404)
+      this.scheduledDrafts.delete(body.id)
+      this.scheduled.sends = this.scheduled.sends.filter((s) => s.id !== body.id)
+      return draft
+    },
+    'POST send': () => ({}),
+    'POST unsubscribe': ({ body }) => this.unsubscribe(body),
+  }
+}
+
+/** /api/events: the UI's EventSource, which tests send events through with `emit`. */
+export class FakeEvents {
+  static current: FakeEvents | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  closed = false
+
+  constructor(readonly url: string) {
+    FakeEvents.current = this
+  }
+
+  close() {
+    this.closed = true
+  }
+}
+
+/** Sends the UI an event, as the server does when mail arrives or a notification is clicked. */
+export function emit(event: object) {
+  act(() => FakeEvents.current?.onmessage?.({ data: JSON.stringify(event) }))
+}

@@ -1,0 +1,438 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataFile, resetData } from '../test/electron.js'
+import { jobs, saveAccount, saveJobs } from './accounts.js'
+
+const { mail, smtp } = vi.hoisted(() => ({
+  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn() },
+  smtp: { send: vi.fn(), compose: vi.fn() },
+}))
+vi.mock('./mail.js', () => mail)
+vi.mock('./send.js', () => smtp)
+
+import * as schedule from './schedule.js'
+
+const NOW = new Date('2026-10-21T10:00:00Z')
+const iso = (ms) => new Date(NOW.getTime() + ms).toISOString()
+const MINUTE = 60_000
+
+let account
+let events
+// Lets the schedule's run finish: the mail mocks answer at once, and setImmediate is left real.
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+const scheduledEvents = () => events.filter((e) => e.type === 'scheduled')
+
+function snoozeJob(fields = {}) {
+  return {
+    id: 'snooze-1',
+    kind: 'snooze',
+    at: iso(60 * MINUTE),
+    accountId: account.id,
+    from: 'Snoozed',
+    to: 'INBOX',
+    messages: [
+      { was: 1, uid: 11, messageId: '<1@x>' },
+      { was: 2, uid: 12, messageId: '<2@x>' },
+    ],
+    ids: ['<root@x>'],
+    threadId: null,
+    ...fields,
+  }
+}
+
+const sendJob = (fields = {}, draft = {}) => ({
+  id: 'send-1',
+  kind: 'send',
+  at: iso(-MINUTE),
+  draft: { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hello', attachments: [], ...draft },
+  ...fields,
+})
+
+async function begin(list = []) {
+  saveJobs(list)
+  schedule.start((event) => events.push(event))
+  await settle()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  vi.clearAllMocks()
+  events = []
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
+  mail.snoozeFolder.mockResolvedValue('Snoozed')
+  mail.setFlag.mockResolvedValue()
+  mail.restore.mockResolvedValue([])
+  mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 1 })
+  smtp.send.mockResolvedValue()
+  smtp.compose.mockResolvedValue(Buffer.from('raw'))
+})
+
+afterEach(async () => {
+  await settle()
+  vi.clearAllTimers()
+  vi.useRealTimers()
+  resetData()
+})
+
+describe('list', () => {
+  it('says when snoozed conversations wake and what waits to be sent, without bodies', async () => {
+    await begin([snoozeJob(), sendJob({ at: iso(MINUTE * 30) }, { text: 'secret body', attachments: [{ filename: 'a.pdf' }] })])
+    expect(schedule.list()).toEqual({
+      snoozed: [
+        {
+          id: 'snooze-1',
+          at: iso(60 * MINUTE),
+          accountId: account.id,
+          folder: 'Snoozed',
+          messages: [
+            { uid: 11, messageId: '<1@x>' },
+            { uid: 12, messageId: '<2@x>' },
+          ],
+        },
+      ],
+      sends: [{ id: 'send-1', at: iso(MINUTE * 30), accountId: account.id, to: 'anna@example.com', subject: 'Hi', error: null }],
+    })
+  })
+
+  it('says why a message waiting to be tried again was not sent', async () => {
+    await begin([sendJob({ at: iso(-MINUTE), retry: iso(MINUTE), error: 'Connection refused' })])
+    expect(schedule.list().sends[0].error).toBe('Connection refused')
+  })
+})
+
+describe('snooze', () => {
+  const item = (fields = {}) => ({ accountId: account.id, folder: 'INBOX', uid: 1, messageId: '<1@x>', ...fields })
+
+  it('moves a conversation to the Snoozed folder and keeps when it wakes', async () => {
+    await begin()
+    const record = { accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
+    mail.move.mockResolvedValue(record)
+    const items = [item()]
+    const undo = await schedule.snooze([{ items, ids: ['<1@x>'], threadId: 't1' }], iso(60 * MINUTE))
+    expect(mail.snoozeFolder).toHaveBeenCalledWith(account)
+    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', items, { path: 'Snoozed' })
+    expect(undo).toEqual([record])
+    expect(jobs()).toEqual([{ id: expect.any(String), kind: 'snooze', at: iso(60 * MINUTE), ...record, ids: ['<1@x>'], threadId: 't1' }])
+    expect(scheduledEvents()).toHaveLength(1)
+  })
+
+  it('snoozes several conversations, each with its own record', async () => {
+    await begin()
+    mail.move.mockImplementation(async (a, folder, items) => ({ accountId: a.id, from: 'Snoozed', to: folder, messages: items.map((m) => ({ was: m.uid, uid: m.uid + 10, messageId: m.messageId })) }))
+    const undo = await schedule.snooze([{ items: [item()] }, { items: [item({ uid: 2, messageId: '<2@x>' })] }], iso(MINUTE * 5))
+    expect(undo).toHaveLength(2)
+    expect(jobs().map((j) => j.messages[0].uid)).toEqual([11, 12])
+    expect(jobs().every((j) => j.ids.length === 0 && j.threadId === null)).toBe(true)
+  })
+
+  it('brings a conversation snoozed from another folder back to the inbox, as a reminder', async () => {
+    await begin()
+    const record = { accountId: account.id, from: 'Snoozed', to: 'Archive', messages: [{ was: 1, uid: 11, messageId: '<1@x>' }] }
+    mail.move.mockResolvedValue(record)
+    const undo = await schedule.snooze([{ items: [item({ folder: 'Archive' })] }], iso(MINUTE))
+    expect(undo).toEqual([record])
+    expect(jobs()[0]).toMatchObject({ from: 'Snoozed', to: 'INBOX' })
+  })
+
+  it('only changes the time of a conversation already in Snoozed', async () => {
+    await begin([snoozeJob({ to: 'Archive' })])
+    const undo = await schedule.snooze([{ items: [item({ folder: 'Snoozed', uid: 11 }), item({ folder: 'Snoozed', uid: 12, messageId: '<2@x>' })] }], iso(120 * MINUTE))
+    expect(undo).toEqual([])
+    expect(mail.move).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([
+      {
+        id: expect.any(String),
+        kind: 'snooze',
+        at: iso(120 * MINUTE),
+        accountId: account.id,
+        from: 'Snoozed',
+        to: 'INBOX',
+        messages: [
+          { was: 11, uid: 11, messageId: '<1@x>' },
+          { was: 12, uid: 12, messageId: '<2@x>' },
+        ],
+        ids: [],
+        threadId: null,
+      },
+    ])
+  })
+
+  it('snoozes a conversation found in Snoozed without a job', async () => {
+    await begin()
+    await schedule.snooze([{ items: [item({ folder: 'Snoozed', uid: 11 })] }], iso(MINUTE))
+    expect(jobs()).toEqual([expect.objectContaining({ from: 'Snoozed', to: 'INBOX', at: iso(MINUTE), messages: [{ was: 11, uid: 11, messageId: '<1@x>' }] })])
+  })
+
+  it('fails when the move fails, keeping nothing', async () => {
+    await begin()
+    mail.move.mockRejectedValue(new Error('No room'))
+    await expect(schedule.snooze([{ items: [item()] }], iso(MINUTE))).rejects.toThrow('No room')
+    expect(jobs()).toEqual([])
+  })
+})
+
+describe('forget', () => {
+  it('takes messages that left Snoozed off their conversation’s job', async () => {
+    await begin([snoozeJob()])
+    schedule.forget(account.id, 'Snoozed', [{ uid: 11 }])
+    expect(jobs()[0].messages).toEqual([{ was: 2, uid: 12, messageId: '<2@x>' }])
+    expect(scheduledEvents()).toHaveLength(1)
+  })
+
+  it('drops the job once all its messages are gone, matched by UID or Message-ID', async () => {
+    await begin([snoozeJob(), sendJob({ at: iso(MINUTE) })])
+    schedule.forget(account.id, 'Snoozed', [{ uid: 11 }, { messageId: '<2@x>' }])
+    expect(jobs().map((j) => j.kind)).toEqual(['send'])
+  })
+
+  it('leaves the schedule as it is, and quiet, when nothing matches', async () => {
+    await begin([snoozeJob()])
+    schedule.forget(account.id, 'INBOX', [{ uid: 11 }])
+    schedule.forget('other', 'Snoozed', [{ uid: 11 }])
+    schedule.forget(account.id, 'Snoozed', [{ uid: 99, messageId: '<99@x>' }])
+    expect(jobs()).toEqual([snoozeJob()])
+    expect(scheduledEvents()).toHaveLength(0)
+  })
+
+  it('does not match a message without a UID by UID', async () => {
+    await begin([snoozeJob({ messages: [{ was: 1, uid: undefined, messageId: null }] })])
+    schedule.forget(account.id, 'Snoozed', [{ uid: undefined, messageId: null }])
+    expect(jobs()).toHaveLength(1)
+  })
+})
+
+describe('answered', () => {
+  const reply = (fields = {}) => ({ threadId: null, parents: [], ...fields })
+
+  it('wakes a snoozed conversation when a reply to one of its messages arrives', async () => {
+    await begin([snoozeJob()])
+    mail.restore.mockResolvedValue([
+      { was: 11, uid: 5 },
+      { was: 12, uid: 6 },
+    ])
+    schedule.answered(account, [reply({ parents: ['<2@x>'] })])
+    await settle()
+    expect(mail.restore).toHaveBeenCalledWith(account, expect.objectContaining({ id: 'snooze-1', at: NOW.toISOString() }))
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('wakes it by a Message-ID the conversation refers to', async () => {
+    await begin([snoozeJob()])
+    schedule.answered(account, [reply({ parents: ['<root@x>'] })])
+    await settle()
+    expect(mail.restore).toHaveBeenCalled()
+  })
+
+  it('wakes it by the host’s thread ID', async () => {
+    await begin([snoozeJob({ threadId: 'T1', ids: [] })])
+    schedule.answered(account, [reply({ threadId: 'T1' })])
+    await settle()
+    expect(mail.restore).toHaveBeenCalled()
+  })
+
+  it('leaves conversations the mail does not answer, and those of other accounts', async () => {
+    await begin([snoozeJob()])
+    schedule.answered(account, [reply({ parents: ['<other@x>'], threadId: 'T9' })])
+    schedule.answered({ ...account, id: 'other' }, [reply({ parents: ['<1@x>'] })])
+    await settle()
+    expect(mail.restore).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([snoozeJob()])
+  })
+
+  it('clears a pending retry so the conversation wakes now', async () => {
+    await begin([snoozeJob({ retry: iso(10 * MINUTE), error: 'earlier' })])
+    schedule.answered(account, [reply({ parents: ['<1@x>'] })])
+    await settle()
+    expect(mail.restore).toHaveBeenCalled()
+  })
+})
+
+describe('sending later', () => {
+  it('keeps a message to send later and gives back its ID', async () => {
+    await begin()
+    const draft = sendJob().draft
+    const id = schedule.sendLater(draft, iso(MINUTE * 30))
+    expect(jobs()).toEqual([{ id, kind: 'send', at: iso(MINUTE * 30), draft }])
+    expect(scheduledEvents()).toHaveLength(1)
+  })
+
+  it('takes a message off the schedule and gives it back', async () => {
+    await begin()
+    const draft = sendJob().draft
+    const id = schedule.sendLater(draft, iso(MINUTE * 30))
+    expect(schedule.unschedule(id)).toEqual(draft)
+    expect(jobs()).toEqual([])
+    expect(scheduledEvents()).toHaveLength(2)
+  })
+
+  it('gives nothing back for a message that is gone, or for a snooze', async () => {
+    await begin([snoozeJob()])
+    expect(schedule.unschedule('nope')).toBeNull()
+    expect(schedule.unschedule('snooze-1')).toBeNull()
+    expect(jobs()).toHaveLength(1)
+  })
+})
+
+describe('sending what is due', () => {
+  it('sends the message, after taking it off the schedule', async () => {
+    let scheduledWhileSending
+    smtp.send.mockImplementation(async () => {
+      scheduledWhileSending = jobs()
+    })
+    await begin([sendJob()])
+    expect(smtp.send).toHaveBeenCalledWith(account, sendJob().draft)
+    expect(scheduledWhileSending).toEqual([])
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
+  })
+
+  it('names a message without a subject as such', async () => {
+    await begin([sendJob({}, { subject: '' })])
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent A message without a subject' })
+  })
+
+  it('leaves a message that is not due yet', async () => {
+    await begin([sendJob({ at: iso(MINUTE) })])
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect(jobs()).toHaveLength(1)
+  })
+
+  it('puts a message that could not be sent in Drafts and says so', async () => {
+    smtp.send.mockRejectedValue(new Error('Connection refused'))
+    await begin([sendJob()])
+    expect(smtp.compose).toHaveBeenCalledWith(account, sendJob().draft, { keepBcc: true })
+    expect(mail.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Connection refused). It is in Drafts.', alert: true })
+    expect(jobs()).toEqual([])
+  })
+
+  it('tries again a minute later when it could not be put in Drafts either', async () => {
+    smtp.send.mockRejectedValueOnce(new Error('Connection refused'))
+    mail.saveDraft.mockRejectedValueOnce(new Error('Offline'))
+    await begin([sendJob()])
+    expect(jobs()).toEqual([{ ...sendJob(), retry: iso(MINUTE), error: 'Connection refused' }])
+    expect(events.filter((e) => e.type === 'notice')).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(20_000)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(2)
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
+  })
+
+  it('gives the first reason when a connection fails on every address at once', async () => {
+    smtp.send.mockRejectedValue(new AggregateError([new Error('connect ECONNREFUSED ::1:25'), new Error('connect ECONNREFUSED 127.0.0.1:25')], ''))
+    await begin([sendJob()])
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (connect ECONNREFUSED ::1:25). It is in Drafts.', alert: true })
+  })
+
+  it('falls back to the error code, or to “unknown error”', async () => {
+    smtp.send.mockRejectedValueOnce(Object.assign(new Error(''), { code: 'ETIMEDOUT' }))
+    mail.saveDraft.mockRejectedValueOnce(new Error('Offline'))
+    await begin([sendJob()])
+    expect(jobs()[0].error).toBe('ETIMEDOUT')
+
+    saveJobs([])
+    smtp.send.mockRejectedValueOnce(new Error(''))
+    await begin([sendJob()])
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (unknown error). It is in Drafts.', alert: true })
+  })
+
+  it('says a message was not sent when its account was removed', async () => {
+    await begin([sendJob({}, { accountId: 'removed' })])
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent: its account was removed from Dispatch.', alert: true })
+    expect(jobs()).toEqual([])
+  })
+
+  it('does everything that is due in one go', async () => {
+    await begin([sendJob(), sendJob({ id: 'send-2' }, { subject: 'Second' })])
+    expect(smtp.send).toHaveBeenCalledTimes(2)
+    expect(jobs()).toEqual([])
+  })
+})
+
+describe('waking', () => {
+  const due = (fields) => snoozeJob({ at: iso(-MINUTE), ...fields })
+
+  it('moves the conversation back, its newest message unread, and puts it at the top', async () => {
+    mail.restore.mockResolvedValue([
+      { was: 11, uid: 5 },
+      { was: 12, uid: 6 },
+    ])
+    await begin([due()])
+    expect(mail.setFlag).toHaveBeenCalledTimes(1)
+    expect(mail.setFlag).toHaveBeenCalledWith(account, 'Snoozed', [12], '\\Seen', false)
+    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.restore.mock.invocationCallOrder[0])
+    expect(mail.restore).toHaveBeenCalledWith(account, due())
+    expect(dataFile('woken.json')).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<2@x>', at: NOW.toISOString() }])
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('marks the newest message unread where it lands when its UID in Snoozed is unknown', async () => {
+    mail.restore.mockResolvedValue([{ was: 11, uid: 7 }])
+    await begin([due({ messages: [{ was: 11, messageId: '<1@x>' }] })])
+    expect(mail.setFlag).toHaveBeenCalledTimes(1)
+    expect(mail.setFlag).toHaveBeenCalledWith(account, 'INBOX', [7], '\\Seen', false)
+  })
+
+  it('marks nothing when the message cannot be found anywhere', async () => {
+    mail.restore.mockResolvedValue([{ was: 11, uid: null }])
+    await begin([due({ messages: [{ was: 11, uid: null, messageId: '<1@x>' }] })])
+    expect(mail.setFlag).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([])
+  })
+
+  it('remembers no wake time for a message without a Message-ID', async () => {
+    await begin([due({ messages: [{ was: 1, uid: 11, messageId: null }] })])
+    expect(dataFile('woken.json')).toBeUndefined()
+  })
+
+  it('tries again a minute later when the move back fails', async () => {
+    mail.restore.mockRejectedValueOnce(new Error('Mailbox is locked'))
+    await begin([due()])
+    expect(jobs()).toEqual([{ ...due(), retry: iso(MINUTE), error: 'Mailbox is locked' }])
+    expect(events).not.toContainEqual({ type: 'mail', accountId: account.id })
+    expect(scheduledEvents()).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await settle()
+    expect(mail.restore).toHaveBeenCalledTimes(2)
+    expect(jobs()).toEqual([])
+  })
+
+  it('drops the job of an account removed since', async () => {
+    await begin([due({ accountId: 'removed' })])
+    expect(mail.restore).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([])
+    expect(scheduledEvents()).toHaveLength(1)
+  })
+
+  it('wakes on time, checking every 20 seconds', async () => {
+    await begin([snoozeJob({ at: iso(30_000) })])
+    expect(mail.restore).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(mail.restore).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(20_000)
+    await settle()
+    expect(mail.restore).toHaveBeenCalledTimes(1)
+  })
+
+  it('does one thing at a time, even when asked again while busy', async () => {
+    let finish
+    mail.restore.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    await begin([due()])
+    expect(mail.restore).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(20_000)
+    schedule.answered(account, [{ threadId: null, parents: ['<1@x>'] }])
+    await settle()
+    expect(mail.restore).toHaveBeenCalledTimes(1)
+    finish([])
+    await settle()
+    expect(jobs()).toEqual([])
+    expect(mail.restore).toHaveBeenCalledTimes(1)
+  })
+})

@@ -1,0 +1,911 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
+import { App } from './App'
+import { describe as describeTime, parse } from './times'
+
+const me = account('a1', 'me@example.com', 'Me')
+const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
+const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
+const shop = { name: 'Shop News', address: 'news@shop.example' }
+const self = { name: 'Me', address: 'me@example.com' }
+
+/** One account's inbox: a newer message, a conversation answered from Sent, and an older newsletter. */
+function inbox() {
+  return new FakeServer({
+    accounts: [me],
+    mail: [
+      mail({ subject: 'Lunch on Friday?', messageId: '<lunch-1@test>', from: anna, seen: true, date: day(11) }),
+      mail({ folder: 'Sent', subject: 'Re: Lunch on Friday?', messageId: '<lunch-2@test>', parents: ['<lunch-1@test>'], from: self, to: [anna], seen: true, date: day(12) }),
+      mail({ subject: 'Re: Lunch on Friday?', messageId: '<lunch-3@test>', parents: ['<lunch-1@test>', '<lunch-2@test>'], from: anna, date: day(13) }),
+      mail({ subject: 'Quarterly numbers', messageId: '<numbers@test>', from: ben, date: day(14) }),
+      mail({ subject: 'Autumn sale', messageId: '<sale@test>', from: shop, seen: true, date: day(10) }),
+    ],
+  })
+}
+
+/** Two accounts with a message each, and one unread more in the first. */
+function twoAccounts(second = account('a2', 'me@work.org', 'Me at work')) {
+  return new FakeServer({
+    accounts: [me, second],
+    mail: [
+      mail({ subject: 'Home news', from: anna, date: day(10) }),
+      mail({ subject: 'Home again', from: anna, date: day(11) }),
+      mail({ accountId: 'a2', subject: 'Work news', from: ben, to: [{ address: second.email }], date: day(12) }),
+    ],
+  })
+}
+
+async function start(server = inbox()) {
+  server.install()
+  render(<App />)
+  // Loaded once the first page has been answered and shown, or with no accounts the welcome shows. A request only sent
+  // is not enough: keys pressed before its answer is in would act on an empty list.
+  await waitFor(() => {
+    if (screen.queryByText('Welcome to Dispatch')) return
+    const [first] = server.requests('GET messages')
+    expect(first?.result).toBeDefined()
+    expect(document.querySelector('.spinner')).toBeNull()
+    expect(first.result.messages.length ? document.querySelector('.row') : document.querySelector('.empty')).toBeTruthy()
+  })
+  return server
+}
+
+const rows = () => [...document.querySelectorAll<HTMLElement>('.row')]
+const subjects = () => rows().map((r) => r.querySelector('.subject')!.textContent)
+const selected = () => document.querySelector('.row[data-selected] .subject')?.textContent
+const picked = () => Number(document.querySelector('.selection strong')?.textContent ?? 0)
+const toast = () => screen.getByRole('status')
+const title = () => document.querySelector('header h1')?.textContent
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
+const go = (key: string) => (press('g'), press(key))
+const reading = () => document.querySelector('.reader')
+const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
+const field = (name: string) =>
+  [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
+const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const itemsOf = (server: FakeServer, subject: string) =>
+  server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
+/** How a time reads in the middle of a sentence, as the app's toasts say it. */
+const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorrow)/, 't$1')
+
+async function toasted(text: string | RegExp) {
+  await waitFor(() => expect(toast()).toHaveTextContent(text))
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('starting', () => {
+  it('welcomes a first run without accounts', async () => {
+    await start(new FakeServer({ accounts: [] }))
+    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+  })
+
+  it('loads the inbox, its messages grouped into conversations, newest first', async () => {
+    const server = await start()
+    expect(title()).toBe('Inbox')
+    expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
+    expect(rows()[1].querySelector('.number')).toHaveTextContent('2')
+    expect(rows()[0]).toHaveClass('unread')
+    expect(rows()[2]).not.toHaveClass('unread')
+    expect(selected()).toBe('Quarterly numbers')
+    expect(server.requests('GET messages')[0].params.get('folder')).toBeNull()
+  })
+
+  it('says when the inbox is empty', async () => {
+    await start(new FakeServer({ accounts: [me] }))
+    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+  })
+
+  it('shows an account that could not be read', async () => {
+    const server = twoAccounts()
+    server.errors = [{ email: 'me@work.org', error: 'Login failed' }]
+    await start(server)
+    await toasted('me@work.org: Login failed')
+  })
+})
+
+describe('splits', () => {
+  it('splits the inbox by account, labelled by domain, with unread counts', async () => {
+    await start(twoAccounts())
+    const splits = within(document.querySelector('nav.splits') as HTMLElement)
+    await waitFor(() => expect(splits.getByRole('button', { name: 'All 3' })).toHaveClass('on'))
+    expect(splits.getByRole('button', { name: 'example.com 2' })).toBeInTheDocument()
+    expect(splits.getByRole('button', { name: 'work.org 1' })).toBeInTheDocument()
+    expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
+  })
+
+  it('labels accounts by address when they share a domain', async () => {
+    await start(twoAccounts(account('a2', 'two@example.com')))
+    expect(screen.getByRole('button', { name: /^me@example\.com/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^two@example\.com/ })).toBeInTheDocument()
+  })
+
+  it("shows one account's inbox", async () => {
+    const server = await start(twoAccounts())
+    fireEvent.click(screen.getByRole('button', { name: /^work\.org/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
+    expect(document.querySelector('.row .tag')).toBeNull()
+    expect(screen.getByText('me@work.org')).toBeInTheDocument()
+  })
+})
+
+describe('moving around', () => {
+  it('moves the selection with J and K and the arrows', async () => {
+    await start()
+    press('j')
+    expect(selected()).toBe('Lunch on Friday?')
+    press('ArrowDown')
+    expect(selected()).toBe('Autumn sale')
+    press('j')
+    expect(selected()).toBe('Autumn sale')
+    press('k')
+    expect(selected()).toBe('Lunch on Friday?')
+    press('ArrowUp')
+    press('ArrowUp')
+    expect(selected()).toBe('Quarterly numbers')
+  })
+
+  it('opens a conversation with Enter, its replies from Sent too, and goes back with U', async () => {
+    const server = await start()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Lunch on Friday?' })).toBeInTheDocument()
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    expect(server.requests('POST conversation')[0].body).toEqual({
+      accountId: 'a1',
+      folder: 'INBOX',
+      threadId: null,
+      ids: ['<lunch-1@test>', '<lunch-3@test>', '<lunch-2@test>'],
+    })
+    // The reply from Sent sits between the two messages, folded, as mine.
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    expect(document.querySelectorAll('.conversation .message')[1]).toHaveTextContent('Me')
+    await screen.findByText('Text of Re: Lunch on Friday?')
+    press('u')
+    expect(reading()).toBeNull()
+    expect(selected()).toBe('Lunch on Friday?')
+  })
+
+  it('opens with O and goes back with Escape', async () => {
+    await start()
+    press('o')
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    await screen.findByText('Text of Quarterly numbers')
+    press('Escape')
+    expect(reading()).toBeNull()
+  })
+
+  it('reads only the next conversation after J, not again the one it left', async () => {
+    const server = await start()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    await screen.findByText('Text of Re: Lunch on Friday?')
+    const before = server.requests('GET message').length
+    press('j')
+    await screen.findByText('Text of Autumn sale')
+    const left = server.mail.filter((m) => m.subject.endsWith('Lunch on Friday?')).map((m) => `${m.folder}:${m.uid}`)
+    const fetched = server.requests('GET message').slice(before).map((r) => `${r.params.get('folder')}:${r.params.get('uid')}`)
+    expect(fetched.filter((m) => left.includes(m))).toEqual([])
+  })
+
+  it('marks what it opens as read', async () => {
+    const server = await start()
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    press('u')
+    expect(rows()[0]).not.toHaveClass('unread')
+    expect(server.requests('GET unread').length).toBeGreaterThan(1)
+  })
+})
+
+describe('triage', () => {
+  it('marks done with E, selects the next conversation, and Z undoes it', async () => {
+    const server = await start()
+    press('e')
+    expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
+    expect(selected()).toBe('Lunch on Friday?')
+    const items = server.requests('POST move')[0].body.items
+    expect(server.requests('POST move')[0].body).toEqual({ items, to: 'archive' })
+    expect(items).toEqual([expect.objectContaining({ accountId: 'a1', folder: 'INBOX', messageId: '<numbers@test>' })])
+    await toasted('Marked done')
+    expect(within(toast()).getByRole('button', { name: /Undo/ })).toBeInTheDocument()
+    await waitFor(() => expect(server.in('Archive')).toHaveLength(1))
+
+    press('z')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
+    expect(selected()).toBe('Quarterly numbers')
+    expect(server.requests('POST restore')[0].body).toEqual({ moves: server.requests('POST move')[0].result.undo })
+    await toasted('Moved back')
+  })
+
+  it('marks a whole conversation done', async () => {
+    const server = await start()
+    press('j')
+    press('e')
+    expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<lunch-1@test>', '<lunch-3@test>'])
+  })
+
+  it('undoes from the toast too', async () => {
+    const server = await start()
+    press('e')
+    await toasted('Marked done')
+    fireEvent.click(within(toast()).getByRole('button', { name: /Undo/ }))
+    await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
+  })
+
+  it('says when there is nothing to undo', async () => {
+    await start()
+    press('z')
+    await toasted('Nothing to undo')
+  })
+
+  it('deletes with #', async () => {
+    const server = await start()
+    press('#')
+    expect(server.requests('POST move')[0].body.to).toBe('trash')
+    await toasted('Deleted')
+    press('z')
+    await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
+  })
+
+  it('marks spam with !, and in Spam moves it back to the inbox', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Junk', subject: 'You won', from: shop, date: day(9) }))
+    await start(server)
+    press('!')
+    expect(server.requests('POST move')[0].body.to).toBe('spam')
+    await toasted('Marked spam')
+
+    go('!')
+    await waitFor(() => expect(title()).toBe('Spam'))
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'You won']))
+    press('Enter')
+    expect(await screen.findByRole('button', { name: 'Not spam' })).toBeInTheDocument()
+    press('!')
+    expect(server.requests('POST move')[1].body.to).toBe('inbox')
+    await toasted('Moved to Inbox')
+  })
+
+  it("stars the newest message with S, unstars every star, and Z sets them back", async () => {
+    const server = inbox()
+    server.mail = server.mail.map((m) => (m.messageId === '<lunch-1@test>' ? { ...m, starred: true } : m))
+    await start(server)
+    press('s')
+    expect(server.requests('POST flag')[0].body).toEqual({ items: itemsOf(server, 'Quarterly numbers'), flag: 'starred', value: true })
+    expect(rows()[0].querySelector('.star')).toBeInTheDocument()
+    await toasted('Starred')
+
+    press('j')
+    press('s')
+    expect(server.requests('POST flag')[1].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-1@test>' })], flag: 'starred', value: false })
+    await toasted('Unstarred')
+    press('z')
+    expect(server.requests('POST flag')[2].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-1@test>' })], flag: 'starred', value: true })
+    await toasted('Undone')
+  })
+
+  it('marks read and unread with ⇧U', async () => {
+    const server = await start()
+    press('u', { shiftKey: true })
+    expect(server.requests('POST flag')[0].body).toMatchObject({ flag: 'seen', value: true })
+    expect(rows()[0]).not.toHaveClass('unread')
+    await toasted('Marked read')
+    press('U')
+    expect(server.requests('POST flag')[1].body).toMatchObject({ flag: 'seen', value: false })
+    expect(rows()[0]).toHaveClass('unread')
+    await toasted('Marked unread')
+    press('z')
+    expect(server.requests('POST flag')[2].body).toMatchObject({ flag: 'seen', value: true })
+  })
+
+  it('marks only the newest message unread, and leaves the reader', async () => {
+    const server = await start()
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Re: Lunch on Friday?')
+    press('u', { shiftKey: true })
+    await waitFor(() => expect(reading()).toBeNull())
+    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'seen', value: false })
+  })
+
+  it('acts on the open conversation from the reader', async () => {
+    const server = await start()
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Re: Lunch on Friday?')
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(reading()).toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Autumn sale' })).toBeInTheDocument()
+    expect(server.requests('POST move')[0].body.items).toHaveLength(2)
+  })
+
+  it('reloads the list when a move fails', async () => {
+    const server = await start()
+    server.on('POST move', () => {
+      throw new Refusal('me@example.com has no archive folder.')
+    })
+    const before = server.requests('GET messages').length
+    press('e')
+    await toasted('me@example.com has no archive folder.')
+    await waitFor(() => expect(server.requests('GET messages').length).toBe(before + 1))
+    await waitFor(() => expect(subjects()).toContain('Quarterly numbers'))
+  })
+})
+
+describe('picking several', () => {
+  it('picks with X, extends with ⇧J and ⇧K, and clears with Escape', async () => {
+    await start()
+    press('x')
+    expect(picked()).toBe(1)
+    expect(rows()[0]).toHaveAttribute('data-checked')
+    press('j', { shiftKey: true })
+    expect(picked()).toBe(2)
+    expect(selected()).toBe('Lunch on Friday?')
+    press('J')
+    expect(picked()).toBe(3)
+    press('Escape')
+    expect(picked()).toBe(0)
+    press('k', { shiftKey: true })
+    expect(picked()).toBe(2)
+    expect(selected()).toBe('Lunch on Friday?')
+  })
+
+  it('picks all with ⌘A and acts on all of them from the bar', async () => {
+    const server = await start()
+    press('a', { metaKey: true })
+    expect(picked()).toBe(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(server.requests('POST move')[0].body.items).toHaveLength(4)
+    await toasted('3 marked done')
+    expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+  })
+
+  it('acts on what is picked with keys too', async () => {
+    const server = await start()
+    press('x')
+    press('j')
+    press('j')
+    press('x')
+    press('#')
+    expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<numbers@test>', '<sale@test>'])
+    await toasted('2 deleted')
+    expect(subjects()).toEqual(['Lunch on Friday?'])
+  })
+
+  it('picks with a click on the box, and a range with ⇧-click', async () => {
+    await start()
+    fireEvent.click(rows()[0].querySelector('.pick')!)
+    fireEvent.click(rows()[2].querySelector('.pick')!, { shiftKey: true })
+    expect(picked()).toBe(3)
+  })
+})
+
+describe('folders', () => {
+  it("moves to one of the account's folders with V, Snoozed left to H", async () => {
+    const server = await start()
+    press('v')
+    expect(screen.getByPlaceholderText('Move to folder…')).toBeInTheDocument()
+    expect(paletteItems()).toEqual(['Sent', 'Done', 'Spam', 'Trash', 'Projects'])
+    fireEvent.click(screen.getByText('Projects'))
+    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
+    await toasted('Moved to Projects')
+    expect(subjects()).not.toContain('Quarterly numbers')
+  })
+
+  it('moves conversations of one account only', async () => {
+    const server = await start(twoAccounts())
+    press('a', { metaKey: true })
+    press('v')
+    await toasted('Pick conversations from one account to move them to a folder.')
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
+  it('goes to each folder by its role with G and a key', async () => {
+    const server = inbox()
+    server.folders.a1 = [...FOLDERS, { path: 'Starred', name: 'Starred', role: 'starred' }, { path: 'All Mail', name: 'All Mail', role: 'all' }]
+    await start(server)
+    const keys: [string, string, string | null][] = [
+      ['s', 'Starred', 'Starred'],
+      ['t', 'Sent', 'Sent'],
+      ['d', 'Drafts', 'Drafts'],
+      ['h', 'Snoozed', 'Snoozed'],
+      ['e', 'Done', 'Archive'],
+      ['a', 'All mail', 'All Mail'],
+      ['!', 'Spam', 'Junk'],
+      ['#', 'Trash', 'Trash'],
+      ['i', 'Inbox', null],
+    ]
+    for (const [key, name, path] of keys) {
+      go(key)
+      await waitFor(() => expect(title()).toBe(name))
+      await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe(path))
+    }
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(server.requests('POST flag')).toHaveLength(0)
+  })
+
+  it('says when there is no such folder', async () => {
+    await start()
+    go('s')
+    await toasted('There is no Starred folder.')
+    expect(title()).toBe('Inbox')
+  })
+
+  it('lets the palette pick the account when several have the folder', async () => {
+    await start(twoAccounts())
+    go('t')
+    expect(screen.getByPlaceholderText('Type a command or folder…')).toHaveValue('Sent')
+    expect(screen.getAllByText('Sent')).toHaveLength(2)
+    fireEvent.click(screen.getAllByText('Sent')[1])
+    await waitFor(() => expect(title()).toBe('Sent'))
+    expect(screen.getByText('me@work.org')).toBeInTheDocument()
+  })
+
+  it("goes only to the shown account's folder", async () => {
+    const server = await start(twoAccounts())
+    fireEvent.click(screen.getByRole('button', { name: /^work\.org/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
+    go('i')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
+  })
+})
+
+describe('snoozing', () => {
+  it('snoozes until a time typed in the picker, and Z brings it back', async () => {
+    const server = await start()
+    press('j')
+    press('h')
+    const input = screen.getByPlaceholderText(/^Snooze until…/)
+    await userEvent.type(input, 'tomorrow 9am{Enter}')
+    const at = parse('tomorrow 9am')!
+    expect(server.requests('POST snooze')[0].body).toEqual({
+      threads: [{ items: expect.any(Array), ids: ['<lunch-1@test>', '<lunch-3@test>', '<lunch-2@test>'], threadId: null }],
+      at: at.toISOString(),
+    })
+    expect(server.requests('POST snooze')[0].body.threads[0].items.map((i: { messageId: string }) => i.messageId)).toEqual(['<lunch-1@test>', '<lunch-3@test>'])
+    await toasted(`Snoozed until ${inSentence(at)}`)
+    expect(subjects()).toEqual(['Quarterly numbers', 'Autumn sale'])
+    await waitFor(() => expect(server.in('Snoozed')).toHaveLength(2))
+    press('z')
+    await waitFor(() => expect(subjects()).toContain('Lunch on Friday?'))
+  })
+
+  it('picks one of the usual times', async () => {
+    const server = await start()
+    press('h')
+    fireEvent.click(screen.getByText('Next week'))
+    await waitFor(() => expect(server.requests('POST snooze')).toHaveLength(1))
+    expect(new Date(server.requests('POST snooze')[0].body.at).getDay()).toBe(1)
+  })
+
+  it('shows in Snoozed when each conversation comes back, and H there only changes the time', async () => {
+    const server = inbox()
+    const later = mail({ folder: 'Snoozed', subject: 'Call me back', from: ben, seen: true, date: day(5) })
+    server.mail.push(later)
+    const at = new Date(Date.now() + 3 * 24 * 3600_000)
+    server.scheduled.snoozed = [{ id: 'z1', at: at.toISOString(), accountId: 'a1', folder: 'Snoozed', messages: [{ uid: later.uid, messageId: later.messageId }] }]
+    await start(server)
+    go('h')
+    await waitFor(() => expect(subjects()).toEqual(['Call me back']))
+    expect(document.querySelector('.row .wakes')).toHaveTextContent(describeTime(at))
+
+    press('h')
+    await userEvent.type(screen.getByPlaceholderText(/^Snooze until…/), 'tomorrow 9am{Enter}')
+    await waitFor(() => expect(server.requests('POST snooze')).toHaveLength(1))
+    await toasted(`Snoozed until ${inSentence(parse('tomorrow 9am')!)}`)
+    expect(subjects()).toEqual(['Call me back'])
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
+  it('unsnoozes from the palette', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Snoozed', subject: 'Call me back', from: ben, seen: true, date: day(5) }))
+    await start(server)
+    go('h')
+    await waitFor(() => expect(subjects()).toEqual(['Call me back']))
+    press('k', { metaKey: true })
+    fireEvent.click(screen.getByText('Unsnooze'))
+    expect(server.requests('POST move')[0].body.to).toBe('inbox')
+    await toasted('Moved to Inbox')
+  })
+})
+
+describe('search and the palette', () => {
+  it('searches with /, and Escape ends the search', async () => {
+    const server = await start()
+    press('/')
+    const input = screen.getByPlaceholderText('Search')
+    expect(input).toHaveFocus()
+    await userEvent.type(input, 'lunch{Enter}')
+    await waitFor(() => expect(title()).toBe('Search'))
+    expect(screen.getByText('“lunch”')).toBeInTheDocument()
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lunch')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
+    press('Escape')
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(screen.queryByPlaceholderText('Search')).toBeNull()
+    await waitFor(() => expect(subjects()).toHaveLength(3))
+  })
+
+  it('says when nothing matches', async () => {
+    await start()
+    press('/')
+    await userEvent.type(screen.getByPlaceholderText('Search'), 'zebra{Enter}')
+    expect(await screen.findByText('Nothing matches.')).toBeInTheDocument()
+  })
+
+  it('suggests Gmail syntax when a Google account is set up', async () => {
+    await start(new FakeServer({ accounts: [{ ...me, kind: 'google' }], mail: [mail()] }))
+    press('/')
+    expect(screen.getByPlaceholderText('Search (Gmail syntax works)')).toBeInTheDocument()
+  })
+
+  it('ignores keys typed in a field', async () => {
+    const server = await start()
+    press('/')
+    const input = screen.getByPlaceholderText('Search')
+    await userEvent.type(input, 'ejx#')
+    fireEvent.keyDown(input, { key: 'e' })
+    expect(input).toHaveValue('ejx#')
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(selected()).toBe('Quarterly numbers')
+    expect(picked()).toBe(0)
+  })
+
+  it('toggles the palette with ⌘K', async () => {
+    await start()
+    press('k', { metaKey: true })
+    expect(screen.getByPlaceholderText('Type a command or folder…')).toBeInTheDocument()
+    press('k', { metaKey: true })
+    expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
+    press('k', { ctrlKey: true })
+    expect(screen.getByPlaceholderText('Type a command or folder…')).toBeInTheDocument()
+    press('Escape')
+    expect(screen.queryByPlaceholderText('Type a command or folder…')).toBeNull()
+  })
+
+  it.each([
+    ['compose', () => screen.getByText('New message')],
+    ['accounts', () => screen.getByRole('heading', { name: 'Accounts' })],
+    ['signatures', () => screen.getByRole('heading', { name: 'Signatures and snippets' })],
+    ['keyboard', () => screen.getByRole('heading', { name: 'Keyboard shortcuts' })],
+  ])('runs %s from the palette', async (text, shown) => {
+    await start()
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), `${text}{Enter}`)
+    await waitFor(() => expect(shown()).toBeInTheDocument())
+  })
+
+  it('goes to a folder from the palette', async () => {
+    const server = await start()
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'projects{Enter}')
+    await waitFor(() => expect(title()).toBe('Projects'))
+    expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Projects')
+  })
+
+  it('takes a scheduled message back to the composer from the palette', async () => {
+    const server = inbox()
+    server.scheduled.sends = [{ id: 's1', at: day(30), accountId: 'a1', to: 'ben@example.com, ', subject: 'Plans', error: null }]
+    server.scheduledDrafts.set('s1', { accountId: 'a1', to: 'ben@example.com, ', cc: '', bcc: '', subject: 'Plans', text: 'See you', attachments: [] })
+    await start(server)
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Edit “Plans” to ben@example.com'))
+    await waitFor(() => expect(field('Subject')).toHaveValue('Plans'))
+    expect(server.requests('POST unschedule')[0].body).toEqual({ id: 's1' })
+    await toasted('No longer scheduled')
+  })
+
+  it('says in the palette why a scheduled message has not gone yet', async () => {
+    const server = inbox()
+    server.scheduled.sends = [
+      { id: 's1', at: day(1), accountId: 'a1', to: 'ben@example.com', subject: '', error: 'Connection refused' },
+      { id: 's2', at: day(30), accountId: 'a1', to: 'anna@example.com', subject: 'Plans', error: null },
+    ]
+    await start(server)
+    press('k', { metaKey: true })
+    const late = (await screen.findByText('Edit “(no subject)” to ben@example.com')).closest('.palette-item')!
+    expect(late).toHaveTextContent('Not sent yet: Connection refused')
+    expect(screen.getByText('Edit “Plans” to anna@example.com').closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
+  })
+
+  it('shows the shortcuts with ?, and Escape closes them', async () => {
+    await start()
+    press('?')
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    press('e')
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    press('Escape')
+    expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull()
+  })
+})
+
+describe('writing', () => {
+  it('composes from the first account with its signature', async () => {
+    const server = inbox()
+    server.settings = { signatures: { a1: 'Me\nExample Inc.' } }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET settings')).toHaveLength(1))
+    press('c')
+    expect(screen.getByText('New message')).toBeInTheDocument()
+    expect(body()).toHaveValue('\n\n-- \nMe\nExample Inc.')
+  })
+
+  it("composes from the shown account in its split", async () => {
+    await start(twoAccounts())
+    fireEvent.click(screen.getByRole('button', { name: /^work\.org/ }))
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    press('c')
+    expect(field('From')).toHaveValue('a2')
+  })
+
+  it('ignores the keys while the composer is open', async () => {
+    const server = await start()
+    press('c')
+    press('e')
+    press('j')
+    press('#')
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(selected()).toBe('Quarterly numbers')
+  })
+
+  it('replies to the newest message of a conversation with R', async () => {
+    const server = await start()
+    press('j')
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    const lunch3 = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
+    expect(server.requests('GET message')[0].params.get('uid')).toBe(String(lunch3.uid))
+    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(body().value).toMatch(/wrote:\n> Text of Re: Lunch on Friday\?$/)
+  })
+
+  it('replies to all with A, leaving me out', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { to: [self, { name: 'Carla Gomez', address: 'carla@example.com' }], cc: [{ name: 'David Lee', address: 'david@example.com' }] })
+    await start(server)
+    press('a')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    expect(field('To')).toHaveValue('Ben Okafor <ben@example.com>')
+    expect(field('Cc')).toHaveValue('Carla Gomez <carla@example.com>, David Lee <david@example.com>')
+  })
+
+  it('forwards with F', async () => {
+    await start()
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
+    expect(field('To')).toHaveValue('')
+    expect(body().value).toContain('---------- Forwarded message ----------\nFrom: Ben Okafor <ben@example.com>')
+  })
+
+  it('replies to the newest message of the open conversation, found in Sent too', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Sent', subject: 'Re: Lunch on Friday?', messageId: '<lunch-4@test>', parents: ['<lunch-3@test>'], from: self, to: [anna], seen: true, date: day(15) }))
+    await start(server)
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(4))
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    expect(server.requests('GET message').at(-1)!.params.get('folder')).toBe('Sent')
+    // Answering my own message writes again to whom it went to.
+    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+  })
+
+  it('carries on with a draft from Drafts', async () => {
+    const server = inbox()
+    const draft = mail({ folder: 'Drafts', subject: 'Packing list', from: self, to: [{ name: 'Carla Gomez', address: 'carla@example.com' }], draft: true, seen: true })
+    server.mail.push(draft)
+    await start(server)
+    go('d')
+    await waitFor(() => expect(subjects()).toEqual(['Packing list']))
+    expect(rows()[0]).toHaveTextContent('Draft')
+    press('Enter')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Packing list'))
+    expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${draft.uid}`)
+    expect(field('To')).toHaveValue('Carla Gomez <carla@example.com>')
+    expect(reading()).toBeNull()
+  })
+
+  it('carries on with a draft found outside Drafts', async () => {
+    const server = inbox()
+    server.mail.push(mail({ subject: 'Half written', from: self, draft: true, seen: true, date: day(20) }))
+    await start(server)
+    press('Enter')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Half written'))
+    expect(server.requests('GET draft')[0].params.get('folder')).toBe('INBOX')
+  })
+
+  it('saves the draft as the composer closes and says so', async () => {
+    const server = await start()
+    press('c')
+    await userEvent.type(field('Subject')!, 'Hello')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await toasted('Saved to Drafts')
+    expect(server.requests('POST drafts')[0].body).toMatchObject({ accountId: 'a1', subject: 'Hello' })
+    expect(screen.queryByText('Hello')).toBeNull()
+  })
+})
+
+describe('sending', () => {
+  async function replyAndSend() {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    return server
+  }
+
+  it('sends five seconds after ⌘↵', async () => {
+    const server = await replyAndSend()
+    expect(screen.queryByText('Re: Quarterly numbers')).toBeNull()
+    expect(within(toast()).getByRole('button', { name: /Undo/ })).toBeInTheDocument()
+    expect(server.requests('POST send')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')).toHaveLength(1)
+    expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', to: 'Ben Okafor <ben@example.com>', subject: 'Re: Quarterly numbers', inReplyTo: '<numbers@test>' })
+    await toasted('Sent')
+  })
+
+  it('takes the message back to the composer with Z before it goes', async () => {
+    const server = await replyAndSend()
+    press('z')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    await toasted('Sending undone')
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(server.requests('POST send')).toHaveLength(0)
+  })
+
+  it('opens the composer again with the error when sending fails', async () => {
+    const server = await replyAndSend()
+    server.on('POST send', () => {
+      throw new Refusal('Mailbox full')
+    })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await waitFor(() => expect(screen.getByText('Mailbox full')).toBeInTheDocument())
+    expect(field('Subject')).toHaveValue('Re: Quarterly numbers')
+  })
+
+  it('sends later, and Z takes it off the schedule into the composer', async () => {
+    const server = await start()
+    press('c')
+    fireEvent.change(field('To')!, { target: { value: 'ben@example.com' } })
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
+    const at = parse('tomorrow 9am')!
+    await waitFor(() => expect(server.requests('POST schedule')).toHaveLength(1))
+    const saved = server.requests('POST schedule')[0].body.draft.saved
+    expect(saved).toEqual({ accountId: 'a1', folder: 'Drafts', uid: expect.any(Number) })
+    expect(server.requests('POST schedule')[0].body).toMatchObject({ draft: { accountId: 'a1', to: 'ben@example.com', subject: 'Plans' }, at: at.toISOString() })
+    await toasted(`Scheduled for ${inSentence(at)}`)
+    expect(screen.queryByText('Plans')).toBeNull()
+
+    press('z')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Plans'))
+    expect(server.requests('POST unschedule')[0].body).toEqual({ id: server.requests('POST schedule')[0].result.id })
+    await toasted('No longer scheduled')
+  })
+})
+
+describe('unsubscribing', () => {
+  it('unsubscribes with ⌘U and marks it done', async () => {
+    const server = await start()
+    press('j')
+    press('j')
+    press('u', { metaKey: true })
+    expect(screen.getByRole('status')).toHaveTextContent('Unsubscribing…')
+    expect(server.requests('POST unsubscribe')[0].body).toEqual(itemsOf(server, 'Autumn sale')[0])
+    await toasted('Unsubscribed from Shop News, marked done')
+    expect(server.requests('POST move')[0].body.to).toBe('archive')
+    expect(subjects()).not.toContain('Autumn sale')
+  })
+
+  it('says when it unsubscribed by mail', async () => {
+    const server = inbox()
+    server.unsubscribe = () => ({ how: 'mail' })
+    await start(server)
+    press('u', { metaKey: true })
+    await toasted('Unsubscribed from Ben Okafor by mail, marked done')
+  })
+
+  it('opens the page of a sender who offers only that', async () => {
+    const server = inbox()
+    server.unsubscribe = () => ({ how: 'page', url: 'https://shop.example/unsubscribe' })
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await start(server)
+    press('u', { metaKey: true })
+    await toasted('Opened Ben Okafor’s unsubscribe page, marked done')
+    expect(open).toHaveBeenCalledWith('https://shop.example/unsubscribe', '_blank', 'noopener')
+  })
+
+  it('keeps a conversation whose sender offers no way to unsubscribe', async () => {
+    const server = inbox()
+    server.unsubscribe = () => ({ how: 'none' })
+    await start(server)
+    press('u', { metaKey: true })
+    await toasted('Ben Okafor offers no way to unsubscribe')
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
+  it('says why it could not unsubscribe', async () => {
+    const server = inbox()
+    server.unsubscribe = () => {
+      throw new Refusal('The sender refused the unsubscribe (500).')
+    }
+    await start(server)
+    press('u', { metaKey: true })
+    await toasted('Could not unsubscribe: The sender refused the unsubscribe (500).')
+  })
+
+  it('unsubscribes from several at once, and says how many could not be', async () => {
+    const server = inbox()
+    server.unsubscribe = (item) => ({ how: item.messageId === '<numbers@test>' ? 'none' : 'one-click' })
+    await start(server)
+    press('a', { metaKey: true })
+    press('u', { metaKey: true })
+    await toasted('Unsubscribed from 2 and marked them done; 1 could not be unsubscribed from')
+    expect(server.requests('POST unsubscribe')).toHaveLength(3)
+    // The conversation's newest message from someone else stands for it.
+    expect(server.requests('POST unsubscribe').map((c) => c.body.messageId)).toEqual(['<numbers@test>', '<lunch-3@test>', '<sale@test>'])
+    expect(subjects()).toEqual(['Quarterly numbers'])
+  })
+})
+
+describe('news from the server', () => {
+  it('shows new mail as it arrives', async () => {
+    const server = await start()
+    const unread = server.requests('GET unread').length
+    server.mail.push(mail({ subject: 'Are you free tomorrow?', from: ben, date: day(20) }))
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(subjects()).toEqual(['Are you free tomorrow?', 'Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
+    expect(server.requests('GET unread').length).toBe(unread + 1)
+  })
+
+  it('opens the message of a notification that was clicked', async () => {
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    press('j')
+    press('j')
+    emit({ type: 'open', id: numbers.id })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
+    expect(reading()).toBeInTheDocument()
+  })
+
+  it('goes back to the inbox to open a notification clicked elsewhere', async () => {
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    emit({ type: 'open', id: numbers.id })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Quarterly numbers' })).toBeInTheDocument())
+  })
+
+  it('shows notices', async () => {
+    await start()
+    emit({ type: 'notice', text: 'Sent “Plans”' })
+    expect(toast()).toHaveTextContent('Sent “Plans”')
+  })
+
+  it('looks again at what is scheduled when it changes', async () => {
+    const server = await start()
+    await waitFor(() => expect(server.requests('GET scheduled')).toHaveLength(1))
+    emit({ type: 'scheduled' })
+    await waitFor(() => expect(server.requests('GET scheduled')).toHaveLength(2))
+  })
+})

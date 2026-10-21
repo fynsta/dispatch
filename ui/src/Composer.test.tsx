@@ -1,0 +1,399 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, FakeServer, Refusal } from '../../test/fake-backend'
+import type { Draft } from './api'
+import { Composer } from './Composer'
+import { parse } from './times'
+
+const me = account('a1', 'me@example.com', 'Me')
+const work = account('a2', 'me@work.org', 'Me at work')
+const blank: Draft = { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] }
+
+function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof Composer>> = {}) {
+  const server = new FakeServer({ accounts: [me, work] }).install()
+  const handlers = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
+  render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} {...handlers} {...props} />)
+  return { server, ...handlers }
+}
+
+const field = (name: string) =>
+  [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
+const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
+const status = () => document.querySelector('.composer-foot .muted')?.textContent
+const offered = () => screen.queryAllByRole('option').map((o) => o.querySelector('strong')!.textContent)
+const chosen = () => screen.queryAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')?.querySelector('strong')?.textContent
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('saving', () => {
+  it('saves to Drafts two seconds after a change, each time in place of the version before', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open()
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(1500))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(server.requests('POST drafts')).toHaveLength(1)
+    expect(server.requests('POST drafts')[0].body).toEqual({ ...blank, subject: 'Hello' })
+    await waitFor(() => expect(status()).toBe('Saved'))
+
+    type(field('Subject')!, 'Hello again')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')[1].body).toEqual({ ...blank, subject: 'Hello again', saved: server.requests('POST drafts')[0].result })
+  })
+
+  it('saves once after a burst of typing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open()
+    for (const text of ['H', 'He', 'Hel', 'Hell', 'Hello']) {
+      type(field('Subject')!, text)
+      await act(() => vi.advanceTimersByTimeAsync(500))
+    }
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts').map((c) => c.body.subject)).toEqual(['Hello'])
+  })
+
+  it('says it is saving, and when saving failed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open()
+    let fail = () => {}
+    server.on('POST drafts', () => new Promise((_, reject) => (fail = () => reject(new Refusal('me@example.com has no Drafts folder.')))))
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(status()).toBe('Saving…')
+    await act(async () => fail())
+    await waitFor(() => expect(status()).toBe('Not saved: me@example.com has no Drafts folder.'))
+  })
+
+  it('saves nothing while there is nothing but the signature', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const signature = '\n\n-- \nMe'
+    const { server } = open({ text: signature }, { signatures: { a1: 'Me' } })
+    type(body(), `  ${signature}  `)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+    expect(status()).toBeUndefined()
+  })
+
+  it('says a draft it carries on with is saved', () => {
+    open({ subject: 'Packing list', saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } })
+    expect(status()).toBe('Saved')
+  })
+})
+
+describe('sending', () => {
+  it('sends with ⌘↵, saved first so the app can remove the draft', async () => {
+    const { server, onSend } = open({ to: 'anna@example.com' })
+    type(field('Subject')!, 'Plans')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    const saved = server.requests('POST drafts')[0].result
+    expect(saved).toEqual({ accountId: 'a1', folder: 'Drafts', uid: expect.any(Number) })
+    expect(onSend).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', subject: 'Plans', saved })
+  })
+
+  it('sends with the button, and with Ctrl+Enter', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Hi' })
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }))
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(body(), { key: 'Enter', ctrlKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2))
+  })
+
+  it('needs a recipient', async () => {
+    const { onSend } = open({ to: 'Anna' })
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }))
+    expect(screen.getByText('Add at least one recipient.')).toBeInTheDocument()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('takes a recipient in Bcc alone', async () => {
+    const { onSend } = open({ bcc: 'list@example.com' })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows the error a send came back with', () => {
+    open({ to: 'anna@example.com' }, { error: 'Mailbox full' })
+    expect(screen.getByText('Mailbox full')).toBeInTheDocument()
+  })
+})
+
+describe('sending later', () => {
+  it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
+    const { server, onSendLater, onSend } = open()
+    type(field('To')!, 'anna@example.com')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
+    await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
+    expect(onSendLater).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', saved: server.requests('POST drafts')[0].result }, parse('tomorrow 9am'))
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('opens the picker with the Later button', async () => {
+    open({ to: 'anna@example.com' })
+    fireEvent.click(screen.getByRole('button', { name: /Later/ }))
+    expect(screen.getByPlaceholderText(/^Send later…/)).toBeInTheDocument()
+  })
+
+  it('needs a recipient before picking a time', () => {
+    open()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    expect(screen.queryByPlaceholderText(/^Send later…/)).toBeNull()
+    expect(screen.getByText('Add at least one recipient.')).toBeInTheDocument()
+  })
+
+  it('goes back to writing when the picker closes', async () => {
+    const { onClose, onSendLater } = open({ to: 'anna@example.com' })
+    fireEvent.click(screen.getByRole('button', { name: /Later/ }))
+    fireEvent.keyDown(screen.getByPlaceholderText(/^Send later…/), { key: 'Escape' })
+    expect(screen.queryByPlaceholderText(/^Send later…/)).toBeNull()
+    expect(body()).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onSendLater).not.toHaveBeenCalled()
+  })
+})
+
+describe('closing', () => {
+  it('keeps the draft when Escape closes', async () => {
+    const { server, onClose } = open()
+    type(field('Subject')!, 'Hello')
+    fireEvent.keyDown(field('Subject')!, { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result)
+  })
+
+  it('keeps the draft when ✕ closes', async () => {
+    const { server, onClose } = open()
+    type(body(), 'Some thoughts')
+    fireEvent.click(screen.getByTitle(/^Close and keep the draft/))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(server.requests('POST drafts')[0].body.text).toBe('Some thoughts')
+    expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result)
+  })
+
+  it('closes a draft that has not changed without saving it again', async () => {
+    const saved = { accountId: 'a1', folder: 'Drafts', uid: 7 }
+    const { server, onClose } = open({ subject: 'Packing list', saved })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(saved))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('closes an empty message without keeping anything', async () => {
+    const { server, onClose } = open()
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('discards a draft after asking, and removes it from Drafts', async () => {
+    const saved = { accountId: 'a1', folder: 'Drafts', uid: 7 }
+    const { server, onClose } = open({ subject: 'Packing list', saved })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(confirm).toHaveBeenCalledWith('Discard this draft?')
+    expect(onClose).not.toHaveBeenCalled()
+
+    confirm.mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith())
+    expect(server.requests('POST drafts/discard')[0].body).toEqual(saved)
+  })
+
+  it('discards an empty message without asking', async () => {
+    const { server, onClose } = open()
+    const confirm = vi.spyOn(window, 'confirm')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith())
+    expect(confirm).not.toHaveBeenCalled()
+    expect(server.requests('POST drafts/discard')).toHaveLength(0)
+  })
+
+  it('saves nothing more once discarded', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    type(field('Subject')!, 'Never mind')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+})
+
+describe('fields', () => {
+  it('offers the From line with several accounts, and swaps the signature', () => {
+    const signatures = { a1: 'Me', a2: 'Me\nWork Inc.' }
+    open({ text: 'Hi\n\n-- \nMe' }, { accounts: [me, work], signatures })
+    expect(field('From')).toHaveValue('a1')
+    expect(screen.getByRole('option', { name: 'Me at work <me@work.org>' })).toBeInTheDocument()
+    fireEvent.change(field('From')!, { target: { value: 'a2' } })
+    expect(body()).toHaveValue('Hi\n\n-- \nMe\nWork Inc.')
+  })
+
+  it('leaves a signature the user changed', () => {
+    open({ text: 'Hi, Me' }, { accounts: [me, work], signatures: { a1: 'Me', a2: 'Work' } })
+    fireEvent.change(field('From')!, { target: { value: 'a2' } })
+    expect(body()).toHaveValue('Hi, Me')
+  })
+
+  it('has no From line with one account', () => {
+    open()
+    expect(field('From')).toBeUndefined()
+  })
+
+  it('shows Cc and Bcc when asked', () => {
+    open()
+    expect(field('Cc')).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Cc Bcc' }))
+    expect(field('Cc')).toBeInTheDocument()
+    expect(field('Bcc')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cc Bcc' })).toBeNull()
+  })
+
+  it('shows Cc and Bcc at once when the draft has copies', () => {
+    open({ cc: 'carla@example.com' })
+    expect(field('Cc')).toHaveValue('carla@example.com')
+    expect(field('Bcc')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Cc Bcc' })).toBeNull()
+  })
+
+  it('starts a new message in To', () => {
+    open()
+    expect(field('To')).toHaveFocus()
+  })
+
+  it('starts a reply at the top of the body, above the quote', () => {
+    open({ to: 'anna@example.com', subject: 'Re: Lunch', text: '\n\n-- \nMe\n\nOn Friday, Anna wrote:\n> Lunch?' })
+    expect(body()).toHaveFocus()
+    expect(body().selectionStart).toBe(0)
+    expect(body().selectionEnd).toBe(0)
+  })
+
+  it('names the message by its subject', () => {
+    open()
+    expect(screen.getByText('New message')).toBeInTheDocument()
+    type(field('Subject')!, 'Plans')
+    expect(document.querySelector('.composer-head')).toHaveTextContent('Plans')
+  })
+})
+
+describe('snippets', () => {
+  const snippets = [
+    { name: 'name', text: 'Hi {first_name}, thanks' },
+    { name: 'nap', text: 'Nap time' },
+    { name: 'other', text: 'Something else' },
+  ]
+
+  it('offers the snippets whose name starts with what follows ;', async () => {
+    open({}, { snippets })
+    expect(body()).toHaveAttribute('placeholder', 'Write your message… Type ; for a snippet.')
+    await userEvent.type(body(), 'Hello ;na')
+    expect(offered()).toEqual([';name', ';nap'])
+    expect(chosen()).toBe(';name')
+    await userEvent.type(body(), 'p')
+    expect(offered()).toEqual([';nap'])
+  })
+
+  it('offers nothing in the middle of a word', async () => {
+    open({}, { snippets })
+    await userEvent.type(body(), 'a;na')
+    expect(offered()).toEqual([])
+  })
+
+  it('chooses with the arrows and puts the snippet in with Enter, the caret after it', async () => {
+    const { onSend } = open({}, { snippets })
+    await userEvent.type(body(), 'Hello ;na')
+    await userEvent.keyboard('{ArrowDown}')
+    expect(chosen()).toBe(';nap')
+    await userEvent.keyboard('{ArrowDown}')
+    expect(chosen()).toBe(';name')
+    await userEvent.keyboard('{ArrowUp}')
+    expect(chosen()).toBe(';nap')
+    await userEvent.keyboard('{Enter}')
+    expect(body()).toHaveValue('Hello Nap time')
+    expect(body().selectionStart).toBe('Hello Nap time'.length)
+    expect(offered()).toEqual([])
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('fills in the first name from the name of the first recipient', async () => {
+    open({ to: 'Anna Schmidt <anna@example.com>, ben@example.com' }, { snippets })
+    await userEvent.click(body())
+    await userEvent.keyboard(';name{Tab}')
+    expect(body()).toHaveValue('Hi Anna, thanks')
+  })
+
+  it('fills in the first name from the address when there is no name', async () => {
+    open({ to: 'max.weber@example.com' }, { snippets })
+    await userEvent.click(body())
+    await userEvent.keyboard(';name{Enter}')
+    expect(body()).toHaveValue('Hi Max, thanks')
+  })
+
+  it('puts a snippet in with a click', async () => {
+    open({}, { snippets })
+    await userEvent.type(body(), ';oth')
+    fireEvent.mouseDown(screen.getByRole('option'))
+    expect(body()).toHaveValue('Something else')
+  })
+
+  it('hides the snippets with Escape, and leaves the composer open', async () => {
+    const { onClose } = open({}, { snippets })
+    await userEvent.type(body(), ';na')
+    await userEvent.keyboard('{Escape}')
+    expect(offered()).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('offers no snippets when there are none', async () => {
+    open()
+    await userEvent.type(body(), ';na')
+    expect(offered()).toEqual([])
+  })
+})
+
+describe('attachments', () => {
+  const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement
+
+  it('attaches chosen files and sends them base64-encoded', async () => {
+    const { onSend } = open({ to: 'anna@example.com' })
+    fireEvent.change(fileInput(), { target: { files: [new File(['hello'], 'note.txt', { type: 'text/plain' }), new File([new Uint8Array([1, 2, 3])], 'blob')] } })
+    await screen.findByText('note.txt')
+    expect(screen.getByText('blob')).toBeInTheDocument()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].attachments).toEqual([
+      { filename: 'note.txt', contentType: 'text/plain', size: 5, content: btoa('hello') },
+      { filename: 'blob', contentType: 'application/octet-stream', size: 3, content: btoa('\x01\x02\x03') },
+    ])
+  })
+
+  it('attaches files dropped on it', async () => {
+    open()
+    fireEvent.drop(document.querySelector('.composer')!, { dataTransfer: { files: [new File(['x'], 'dropped.pdf', { type: 'application/pdf' })] } })
+    expect(await screen.findByText('dropped.pdf')).toBeInTheDocument()
+  })
+
+  it('removes an attachment', async () => {
+    const { onSend } = open({
+      to: 'anna@example.com',
+      attachments: [
+        { filename: 'one.txt', contentType: 'text/plain', size: 1, content: 'MQ==' },
+        { filename: 'two.txt', contentType: 'text/plain', size: 1, content: 'Mg==' },
+      ],
+    })
+    fireEvent.click(screen.getByText('one.txt').querySelector('button')!)
+    expect(screen.queryByText('one.txt')).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
+  })
+})

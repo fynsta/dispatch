@@ -1,0 +1,378 @@
+// An IMAP host in memory, and the ImapFlow client mail.js talks to it with: just what mail.js uses, as ImapFlow answers it.
+import { EventEmitter } from 'node:events'
+import addressparser from 'nodemailer/lib/addressparser'
+
+const hosts = new Map() // host name → FakeHost
+
+export const IMAP_FOLDERS = [
+  { path: 'INBOX', specialUse: '\\Inbox' },
+  { path: 'Sent', specialUse: '\\Sent' },
+  { path: 'Drafts', specialUse: '\\Drafts' },
+  { path: 'Archive', specialUse: '\\Archive' },
+  { path: 'Junk', specialUse: '\\Junk' },
+  { path: 'Trash', specialUse: '\\Trash' },
+]
+
+export const GMAIL_FOLDERS = [
+  { path: 'INBOX', specialUse: '\\Inbox' },
+  { path: '[Gmail]', flags: ['\\Noselect'] },
+  { path: '[Gmail]/All Mail', specialUse: '\\All' },
+  { path: '[Gmail]/Drafts', specialUse: '\\Drafts' },
+  { path: '[Gmail]/Sent Mail', specialUse: '\\Sent' },
+  { path: '[Gmail]/Spam', specialUse: '\\Junk' },
+  { path: '[Gmail]/Starred', specialUse: '\\Flagged' },
+  { path: '[Gmail]/Trash', specialUse: '\\Trash' },
+]
+
+let made = 0
+
+/** A message's source, from a few fields; `messageId: null` leaves its Message-ID out. */
+export function rawMessage({
+  from = 'Anna Schmidt <anna@example.com>',
+  to = 'Me <me@example.com>',
+  cc,
+  subject = 'Hello',
+  messageId = `<m${++made}@example.com>`,
+  inReplyTo,
+  references,
+  date = new Date('2026-10-01T10:00:00Z'),
+  contentType = 'text/plain; charset=utf-8',
+  encoding,
+  headers = [],
+  body = 'Hi there.',
+} = {}) {
+  return [
+    `From: ${from}`,
+    `To: ${to}`,
+    cc && `Cc: ${cc}`,
+    `Subject: ${subject}`,
+    `Date: ${date.toUTCString()}`,
+    messageId && `Message-ID: ${messageId}`,
+    inReplyTo && `In-Reply-To: ${inReplyTo}`,
+    references && `References: ${references}`,
+    'MIME-Version: 1.0',
+    `Content-Type: ${contentType}`,
+    encoding && `Content-Transfer-Encoding: ${encoding}`,
+    ...headers,
+    '',
+    body,
+  ]
+    .filter((line) => typeof line === 'string')
+    .join('\r\n')
+}
+
+/** The header fields of a source, each with its folded lines. */
+function fieldsOf(source) {
+  const text = source.toString()
+  const end = text.search(/\r?\n\r?\n/)
+  const fields = []
+  for (const line of (end < 0 ? text : text.slice(0, end)).split(/\r?\n/)) {
+    if (/^[ \t]/.test(line) && fields.length) fields.at(-1).lines.push(line)
+    else fields.push({ name: line.slice(0, line.indexOf(':')).trim().toLowerCase(), lines: [line] })
+  }
+  return fields
+}
+
+const valueOf = (fields, name) =>
+  fields
+    .find((f) => f.name === name)
+    ?.lines.join(' ')
+    .replace(/^[^:]*:\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+function envelopeOf(source) {
+  const fields = fieldsOf(source)
+  const people = (name) => addressparser(valueOf(fields, name) ?? '', { flatten: true }).map(({ name, address }) => ({ name, address }))
+  const date = valueOf(fields, 'date')
+  return {
+    date: date ? new Date(date) : undefined,
+    subject: valueOf(fields, 'subject'),
+    from: people('from'),
+    to: people('to'),
+    cc: people('cc'),
+    messageId: valueOf(fields, 'message-id')?.match(/<[^>]+>/)?.[0],
+    inReplyTo: valueOf(fields, 'in-reply-to'),
+  }
+}
+
+function bodyOf(source) {
+  const at = source.indexOf('\r\n\r\n')
+  return at < 0 ? Buffer.alloc(0) : source.subarray(at + 4)
+}
+
+export class FakeHost {
+  /**
+   * `uidplus: false` answers moves and appends without the new UIDs; `headersEnd` is what follows fetched header fields,
+   * which some hosts leave out.
+   */
+  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, headersEnd = '\r\n\r\n' } = {}) {
+    this.name = name
+    this.uidplus = uidplus
+    this.headersEnd = headersEnd
+    this.mailboxes = new Map()
+    this.clients = new Set()
+    this.connections = [] // every client made, connected or not
+    this.calls = [] // { client, name, path, args }
+    this.refuseCreate = new Set()
+    this.refuseMove = false
+    this.failConnect = 0
+    this.down = false
+    for (const folder of folders) this.addFolder(folder)
+    hosts.set(name, this)
+  }
+
+  addFolder({ path, specialUse, flags = [] }) {
+    this.mailboxes.set(path, { path, name: path.split('/').at(-1), specialUse, flags, messages: [], nextUid: 1 })
+  }
+
+  box(path) {
+    const box = this.mailboxes.get(path)
+    if (!box) throw new Error(`Mailbox doesn't exist: ${path}`)
+    return box
+  }
+
+  /** Delivers one message, or an array of them at once; a client idling in the folder hears of it. */
+  add(path, fields = {}) {
+    const box = this.box(path)
+    const prevCount = box.messages.length
+    const added = [fields].flat().map((f) => this.store(box, f))
+    this.announce(box, prevCount)
+    return Array.isArray(fields) ? added : added[0]
+  }
+
+  store(box, { source, flags = [], labels = [], threadId = null, internalDate, ...fields }) {
+    const raw = Buffer.from(source ?? rawMessage(fields))
+    const envelope = envelopeOf(raw)
+    const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope }
+    box.messages.push(message)
+    return message
+  }
+
+  /** A copy of a message in another folder, with a UID of its own there. */
+  put(path, message) {
+    const box = this.box(path)
+    const prevCount = box.messages.length
+    const copy = { ...message, uid: box.nextUid++, flags: new Set(message.flags), labels: new Set(message.labels) }
+    box.messages.push(copy)
+    this.announce(box, prevCount)
+    return copy
+  }
+
+  announce(box, prevCount) {
+    for (const client of this.clients) {
+      if (client.watching !== box.path || !client.usable) continue
+      client.mailbox.exists = box.messages.length
+      client.emit('exists', { path: box.path, count: box.messages.length, prevCount })
+    }
+  }
+
+  messages(path) {
+    return this.box(path).messages
+  }
+
+  called(name) {
+    return this.calls.filter((c) => c.name === name)
+  }
+}
+
+export class FakeImapFlow extends EventEmitter {
+  constructor(options) {
+    super()
+    this.options = options
+    this.host = hosts.get(options.host)
+    this.usable = false
+    this.closed = false
+    this.loggedOut = false
+    this.mailbox = false
+    this.watching = null
+    this.lock = Promise.resolve()
+    this.host?.connections.push(this)
+  }
+
+  record(name, ...args) {
+    this.host.calls.push({ client: this, name, path: this.mailbox?.path, args })
+  }
+
+  async connect() {
+    if (!this.host) throw new Error(`getaddrinfo ENOTFOUND ${this.options.host}`)
+    if (this.host.failConnect > 0 || this.host.down) {
+      this.host.failConnect -= 1
+      throw new Error('connect ECONNREFUSED')
+    }
+    this.usable = true
+    this.host.clients.add(this)
+  }
+
+  async logout() {
+    this.loggedOut = true
+    this.drop()
+  }
+
+  /** The connection ends, as when the host drops it. */
+  drop() {
+    if (this.closed) return
+    this.closed = true
+    this.usable = false
+    this.host.clients.delete(this)
+    this.emit('close')
+  }
+
+  select(path) {
+    const box = this.host.box(path)
+    if (this.mailbox?.path !== path) this.mailbox = { path, exists: box.messages.length }
+    return this.mailbox
+  }
+
+  async getMailboxLock(path) {
+    const before = this.lock
+    let release
+    this.lock = new Promise((resolve) => (release = resolve))
+    await before
+    try {
+      this.select(path)
+    } catch (e) {
+      release()
+      throw e
+    }
+    return { path, release }
+  }
+
+  async mailboxOpen(path) {
+    this.record('mailboxOpen', path)
+    this.watching = path
+    return this.select(path)
+  }
+
+  async noop() {
+    this.record('noop')
+    if (this.mailbox) this.mailbox.exists = this.host.messages(this.mailbox.path).length
+  }
+
+  async list() {
+    this.record('list')
+    return [...this.host.mailboxes.values()].map((b) => ({ path: b.path, name: b.name, delimiter: '/', flags: new Set(b.flags), specialUse: b.specialUse }))
+  }
+
+  async status(path, query) {
+    this.record('status', path, query)
+    return { path, unseen: this.host.messages(path).filter((m) => !m.flags.has('\\Seen')).length }
+  }
+
+  /** The messages a sequence set names, by UID or by sequence number. */
+  resolve(range, byUid) {
+    const messages = this.host.messages(this.mailbox.path)
+    const max = byUid ? Math.max(0, ...messages.map((m) => m.uid)) : messages.length
+    const wanted = new Set()
+    for (const part of String(range).split(',')) {
+      const [a, b = a] = part.split(':').map((n) => (n === '*' ? max : Number(n)))
+      for (let n = Math.min(a, b); n <= Math.max(a, b); n++) wanted.add(n)
+    }
+    return messages.map((m, i) => ({ m, seq: i + 1 })).filter(({ m, seq }) => wanted.has(byUid ? m.uid : seq))
+  }
+
+  fetched({ m, seq }, query) {
+    const result = { seq, uid: m.uid }
+    if (query.flags) result.flags = new Set(m.flags)
+    if (query.envelope) result.envelope = m.envelope
+    if (query.internalDate) result.internalDate = m.internalDate
+    if (query.threadId && m.threadId) result.threadId = m.threadId
+    if (query.source) result.source = m.source
+    if (query.headers) {
+      const lines = fieldsOf(m.source).filter((f) => query.headers.includes(f.name)).flatMap((f) => f.lines)
+      result.headers = Buffer.from(lines.join('\r\n') + this.host.headersEnd)
+    }
+    if (query.bodyParts) result.bodyParts = new Map(query.bodyParts.map((p) => [p.key.toLowerCase(), bodyOf(m.source).subarray(0, p.maxLength)]))
+    return result
+  }
+
+  async fetchAll(range, query, options = {}) {
+    this.record('fetchAll', range, query, options)
+    return this.resolve(range, options.uid).map((found) => this.fetched(found, query))
+  }
+
+  async fetchOne(range, query, options = {}) {
+    this.record('fetchOne', range, query, options)
+    const [found] = this.resolve(range, options.uid)
+    return found ? this.fetched(found, query) : false
+  }
+
+  matches(m, query) {
+    if (query.or) return query.or.some((q) => this.matches(m, q))
+    const text = query.text ?? query.gmraw
+    if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
+    if (query.threadId) return m.threadId === query.threadId
+    if (query.header) {
+      const fields = fieldsOf(m.source)
+      return Object.entries(query.header).every(([name, value]) => (valueOf(fields, name) ?? '').toLowerCase().includes(value.toLowerCase()))
+    }
+    return false
+  }
+
+  async search(query, options = {}) {
+    this.record('search', query, options)
+    return this.host
+      .messages(this.mailbox.path)
+      .map((m, i) => ({ m, seq: i + 1 }))
+      .filter(({ m }) => this.matches(m, query))
+      .map(({ m, seq }) => (options.uid ? m.uid : seq))
+  }
+
+  async messageFlagsAdd(range, flags, options = {}) {
+    this.record('messageFlagsAdd', range, flags, options)
+    for (const { m } of this.resolve(range, options.uid)) {
+      if (!options.useLabels) {
+        flags.forEach((f) => m.flags.add(f))
+        continue
+      }
+      // Gmail shows a message in a folder by its label; labelling it \Inbox brings it back to the inbox.
+      for (const label of flags) {
+        m.labels.add(label)
+        const path = label === '\\Inbox' ? 'INBOX' : label
+        if (this.host.mailboxes.has(path) && path !== this.mailbox.path) this.host.put(path, m)
+      }
+    }
+    return true
+  }
+
+  async messageFlagsRemove(range, flags, options = {}) {
+    this.record('messageFlagsRemove', range, flags, options)
+    for (const { m } of this.resolve(range, options.uid)) flags.forEach((f) => m.flags.delete(f))
+    return true
+  }
+
+  async messageMove(range, destination, options = {}) {
+    this.record('messageMove', range, destination, options)
+    if (this.host.refuseMove) return false
+    this.host.box(destination)
+    const messages = this.host.messages(this.mailbox.path)
+    const uidMap = new Map()
+    for (const { m } of this.resolve(range, options.uid)) {
+      messages.splice(messages.indexOf(m), 1)
+      uidMap.set(m.uid, this.host.put(destination, m).uid)
+    }
+    return this.host.uidplus ? { path: this.mailbox.path, destination, uidMap } : { path: this.mailbox.path, destination }
+  }
+
+  async messageDelete(range, options = {}) {
+    this.record('messageDelete', range, options)
+    const messages = this.host.messages(this.mailbox.path)
+    for (const { m } of this.resolve(range, options.uid)) messages.splice(messages.indexOf(m), 1)
+    return true
+  }
+
+  async mailboxCreate(path) {
+    this.record('mailboxCreate', path)
+    if (this.host.refuseCreate.has(path) || this.host.mailboxes.has(path)) throw new Error(`Mailbox can't be created: ${path}`)
+    this.host.addFolder({ path })
+    return { path, created: true }
+  }
+
+  async append(path, content, flags = [], idate) {
+    this.record('append', path, content, flags)
+    const message = this.host.add(path, { source: content, flags, internalDate: idate })
+    return this.host.uidplus ? { destination: path, uid: message.uid } : { destination: path }
+  }
+}
+
+export { FakeImapFlow as ImapFlow }

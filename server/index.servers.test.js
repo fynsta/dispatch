@@ -1,0 +1,210 @@
+// The whole backend over HTTP, as the window uses it, against Dovecot and Mailpit.
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { delivered, deliveredRaw, eventually, IMAP, PASSWORD, raw, seeder, serversReady, SMTP } from '../test/mail-servers.js'
+import { startServer } from './index.js'
+
+const TOKEN = 'test-token'
+let base
+let account
+let client
+const events = []
+let stream
+
+async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
+  const response = await fetch(`${base}/api/${path}`, {
+    method,
+    headers: { 'x-dispatch-token': TOKEN, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await response.json()
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status })
+  return data
+}
+
+const query = (params) => new URLSearchParams(params).toString()
+const inbox = async () => (await api(`messages?${query({ account: account.id })}`)).messages
+const folder = async (path) => (await api(`messages?${query({ account: account.id, folder: path })}`)).messages
+const itemOf = (m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
+const email = `e2e-${Date.now()}@test.local`
+
+beforeAll(async () => {
+  await serversReady()
+  const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-ui-'))
+  writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
+  const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {} })
+  base = new URL(url).origin
+  // The server's news, as the window hears it.
+  const response = await fetch(`${base}/api/events?token=${TOKEN}`)
+  stream = response.body.getReader()
+  ;(async () => {
+    const decoder = new TextDecoder()
+    for (;;) {
+      const { value, done } = await stream.read().catch(() => ({ done: true }))
+      if (done) return
+      for (const line of decoder.decode(value).split('\n')) if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)))
+    }
+  })()
+})
+
+afterAll(async () => {
+  await stream?.cancel().catch(() => {})
+  if (account) await api(`accounts/${account.id}`, undefined, 'DELETE')
+  await client?.logout()
+})
+
+describe('the backend against Dovecot and Mailpit', () => {
+  it('refuses an account whose password the server refuses, and saves none', async () => {
+    await expect(api('accounts', { email, name: 'E2E', username: '', password: 'wrong', imap: IMAP, smtp: SMTP })).rejects.toMatchObject({ status: 500 })
+    expect(await api('accounts')).toEqual([])
+  })
+
+  it('adds an account after logging in to both servers', async () => {
+    account = await api('accounts', { email: ` ${email.toUpperCase()} `, name: 'E2E Test', username: '', password: PASSWORD, imap: IMAP, smtp: SMTP })
+    expect(account).toMatchObject({ kind: 'password', email, name: 'E2E Test' })
+    expect(await api('accounts')).toEqual([{ id: account.id, kind: 'password', name: 'E2E Test', email }])
+    client = await seeder(account)
+  })
+
+  it('lists the folders', async () => {
+    const [{ folders }] = await api('folders')
+    expect(folders.map((f) => f.role)).toEqual(['inbox', 'sent', 'drafts', 'archive', 'spam', 'trash'])
+  })
+
+  it('shows new mail in the inbox, opens it and counts what is unread', async () => {
+    await client.append('INBOX', raw({ to: email, subject: 'Lunch on Friday?', id: '<lunch@test.local>', body: 'There is a new place by the river.' }))
+    const [message] = await inbox()
+    expect(message).toMatchObject({ subject: 'Lunch on Friday?', seen: false, snippet: 'There is a new place by the river.' })
+    expect((await api('unread')).accounts[account.id]).toBe(1)
+
+    const opened = await api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)
+    expect(opened).toMatchObject({ subject: 'Lunch on Friday?', from: { address: 'anna@example.com', name: 'Anna Schmidt' }, html: null, unsubscribe: false })
+    expect(opened.text.trim()).toBe('There is a new place by the river.')
+    expect((await api('unread')).accounts[account.id]).toBe(0)
+  })
+
+  it('marks done, and undoes it', async () => {
+    const [message] = await inbox()
+    const { undo } = await api('move', { items: [itemOf(message)], to: 'archive' })
+    expect(await inbox()).toEqual([])
+    expect((await folder('Archive')).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
+
+    const { restored } = await api('restore', { moves: undo })
+    expect(restored).toEqual([{ accountId: account.id, folder: 'INBOX', was: message.uid, uid: expect.any(Number) }])
+    expect((await inbox()).map((m) => m.uid)).toEqual([restored[0].uid])
+    expect(await folder('Archive')).toEqual([])
+  })
+
+  it('stars a message', async () => {
+    const [message] = await inbox()
+    await api('flag', { items: [itemOf(message)], flag: 'starred', value: true })
+    expect((await inbox())[0].starred).toBe(true)
+  })
+
+  it('finds a conversation with the replies in Sent', async () => {
+    // An hour on, so its arrival orders it after the message it answers.
+    const later = new Date(Date.now() + 3_600_000)
+    await client.append('Sent', raw({ from: email, to: 'anna@example.com', subject: 'Re: Lunch on Friday?', id: '<lunch-reply@test.local>', parents: ['<lunch@test.local>'] }), ['\\Seen'], later)
+    const [message] = await inbox()
+    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', ids: [message.messageId] })
+    expect(found.map((m) => [m.folder, m.messageId])).toEqual([
+      ['INBOX', '<lunch@test.local>'],
+      ['Sent', '<lunch-reply@test.local>'],
+    ])
+  })
+
+  it('saves a draft, carries on with it, and discards it', async () => {
+    const draft = { accountId: account.id, to: 'Carla Gomez <carla@example.com>', cc: '', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen', attachments: [] }
+    const saved = await api('drafts', draft)
+    expect(saved).toEqual({ accountId: account.id, folder: 'Drafts', uid: expect.any(Number) })
+    const again = await api('drafts', { ...draft, text: 'Sunscreen, hat', saved })
+    expect((await folder('Drafts')).map((m) => m.uid)).toEqual([again.uid])
+
+    const opened = await api(`draft?${query({ account: account.id, folder: 'Drafts', uid: again.uid })}`)
+    expect(opened).toMatchObject({ to: '"Carla Gomez" <carla@example.com>', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen, hat', saved: again })
+
+    await api('drafts/discard', again)
+    expect(await folder('Drafts')).toEqual([])
+  })
+
+  it('sends, with Bcc only in the envelope, files a copy in Sent and discards the draft', async () => {
+    const subject = `Plans ${Date.now()}`
+    const draft = { accountId: account.id, to: 'carla@example.com', cc: 'David Lee <david@example.com>', bcc: 'secret@example.com', subject, text: 'Plans attached.', attachments: [{ filename: 'plan.txt', contentType: 'text/plain', content: Buffer.from('Day 1: Lisbon').toString('base64'), size: 13 }] }
+    const saved = await api('drafts', draft)
+    await api('send', { ...draft, saved })
+
+    const [sent] = await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length && list))
+    expect(sent.From).toMatchObject({ Name: 'E2E Test', Address: email })
+    expect(sent.To.map((p) => p.Address)).toEqual(['carla@example.com'])
+    expect(sent.Cc.map((p) => p.Address)).toEqual(['david@example.com'])
+    expect(sent.Bcc.map((p) => p.Address)).toEqual(['secret@example.com'])
+    expect(sent.Attachments).toBe(1)
+    expect(await deliveredRaw(sent.ID)).toContain('Plans attached.')
+
+    // Mailpit writes the envelope's Bcc into what it keeps; the copy in Sent is the message as it went out.
+    const copy = (await folder('Sent')).find((m) => m.subject === subject)
+    const lock = await client.getMailboxLock('Sent')
+    try {
+      await client.noop()
+      const { source } = await client.fetchOne(String(copy.uid), { source: true }, { uid: true })
+      expect(source.toString()).toMatch(/^To: carla@example\.com/im)
+      expect(source.toString()).not.toMatch(/^Bcc:/im)
+    } finally {
+      lock.release()
+    }
+    expect(await folder('Drafts')).toEqual([])
+  })
+
+  it('suggests the people written to', async () => {
+    const people = await api('contacts')
+    expect(people.map((p) => p.address)).toEqual(expect.arrayContaining(['carla@example.com', 'david@example.com', 'anna@example.com']))
+    expect(people.map((p) => p.address)).not.toContain(email)
+  })
+
+  it('unsubscribes by mail when the list offers only that', async () => {
+    const subject = `leave ${Date.now()}`
+    await client.append('INBOX', raw({ to: email, from: 'News <news@shop.example>', subject: 'Autumn sale', headers: [`List-Unsubscribe: <mailto:leave@shop.example?subject=${encodeURIComponent(subject)}>`] }))
+    const message = (await inbox()).find((m) => m.subject === 'Autumn sale')
+    expect(await api('unsubscribe', itemOf(message))).toEqual({ how: 'mail' })
+    const [request] = await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length && list))
+    expect(request.To.map((p) => p.Address)).toEqual(['leave@shop.example'])
+  })
+
+  it('snoozes a conversation and brings it back, unread, when a reply arrives', { timeout: 60_000 }, async () => {
+    const message = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
+    const { undo } = await api('snooze', { threads: [{ items: [itemOf(message)], ids: ['<lunch@test.local>'], threadId: null }], at: new Date(Date.now() + 86_400_000).toISOString() })
+    expect(undo).toHaveLength(1)
+    expect((await inbox()).some((m) => m.messageId === '<lunch@test.local>')).toBe(false)
+    expect((await folder('Snoozed')).map((m) => m.messageId)).toEqual(['<lunch@test.local>'])
+    const { snoozed } = await api('scheduled')
+    expect(snoozed).toEqual([expect.objectContaining({ accountId: account.id, folder: 'Snoozed', messages: [expect.objectContaining({ messageId: '<lunch@test.local>' })] })])
+
+    // The inbox watcher sees the reply, which wakes the conversation.
+    await client.append('INBOX', raw({ to: email, subject: 'Re: Lunch on Friday?', id: '<lunch-again@test.local>', parents: ['<lunch@test.local>', '<lunch-reply@test.local>'] }))
+    await eventually(async () => (await api('scheduled')).snoozed.length === 0, 45_000)
+    const back = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
+    expect(back).toMatchObject({ seen: false, woke: expect.any(String) })
+    expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+    expect(events).toContainEqual({ type: 'scheduled' })
+  })
+
+  it('sends later, at the time asked', { timeout: 60_000 }, async () => {
+    const subject = `Later ${Date.now()}`
+    const { id } = await api('schedule', { draft: { accountId: account.id, to: 'carla@example.com', cc: '', bcc: '', subject, text: 'Sent later.', attachments: [] }, at: new Date(Date.now() + 1000).toISOString() })
+    expect((await api('scheduled')).sends).toEqual([expect.objectContaining({ id, subject, to: 'carla@example.com' })])
+    // The schedule looks for what is due every 20 seconds.
+    await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length), 30_000)
+    expect((await api('scheduled')).sends).toEqual([])
+    // The notice follows once the copy is filed in Sent, a moment after Mailpit has the message.
+    await eventually(() => events.some((e) => e.type === 'notice' && e.text === `Sent “${subject}”`))
+  })
+
+  it('takes a message off the schedule to write on', async () => {
+    const draft = { accountId: account.id, to: 'carla@example.com', cc: '', bcc: '', subject: 'Not yet', text: 'Hold on.', attachments: [] }
+    const { id } = await api('schedule', { draft, at: new Date(Date.now() + 3_600_000).toISOString() })
+    expect(await api('unschedule', { id })).toEqual(draft)
+    await expect(api('unschedule', { id })).rejects.toMatchObject({ status: 404 })
+  })
+})

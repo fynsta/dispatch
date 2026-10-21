@@ -1,5 +1,5 @@
 import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Accounts } from './Accounts'
 import {
   api,
@@ -88,7 +88,7 @@ export function App() {
   // The selected conversation is the one holding this message, so it stays selected as the conversation grows.
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
-  const [conversation, setConversation] = useState<Summary[] | null>(null)
+  const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
@@ -107,6 +107,8 @@ export function App() {
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   const index = Math.max(0, found)
   const openThread = reading && found >= 0 ? threads[found] : null
+  // Only once it has been looked up for the open thread: the one before would show, and load, in its place until then.
+  const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
   const current = openThread ?? threads[index]
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
@@ -260,7 +262,7 @@ export function App() {
       .then((list) => {
         if (!current) return
         const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
-        setConversation([...list, ...missing].sort(oldestFirst))
+        setConversation({ threadId: thread.id, messages: [...list, ...missing].sort(oldestFirst) })
       })
       .catch(() => {})
     return () => {
@@ -318,10 +320,12 @@ export function App() {
   function check(i: number, range = false) {
     const thread = threads[i]
     if (!thread) return
+    // React may run the update after the anchor below has moved to `i`, so the range starts from where it is now.
+    const from = range ? anchor.current : null
     setChecked((picked) => {
       const next = new Set(picked)
-      if (range && anchor.current !== null) {
-        threads.slice(Math.min(anchor.current, i), Math.max(anchor.current, i) + 1).forEach((t) => next.add(t.id))
+      if (from !== null) {
+        threads.slice(Math.min(from, i), Math.max(from, i) + 1).forEach((t) => next.add(t.id))
       } else if (next.has(thread.id)) next.delete(thread.id)
       else next.add(thread.id)
       return next
@@ -495,8 +499,9 @@ export function App() {
     if (accountIds.size > 1) return notify('Pick conversations from one account to move them to a folder.')
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
+    // Snoozed is H's: a conversation put there by hand would have no time to come back at.
     const commands = (folders[accountId] ?? [])
-      .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred')
+      .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed')
       .map((f) => ({ id: f.path, label: folderName(f), group: emailOf(accountId), run: () => move(list, { path: f.path }, counted(list.length, `moved to ${folderName(f)}`)) }))
     setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…' })
   }
@@ -506,7 +511,7 @@ export function App() {
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     // The newest message answers for the conversation, as in Gmail.
-    const list = (openThread && conversation) || thread.messages
+    const list = openConversation ?? thread.messages
     const target = list.findLast((m) => !m.draft) ?? thread.latest
     try {
       const message =
@@ -688,7 +693,8 @@ export function App() {
     return false
   }
 
-  useEffect(() => {
+  // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
+  useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -862,7 +868,7 @@ export function App() {
           <Reader
             key={openThread.id}
             thread={openThread}
-            conversation={conversation}
+            conversation={openConversation}
             account={accounts.find((a) => a.id === openThread.accountId)}
             position={index + 1}
             total={threads.length}

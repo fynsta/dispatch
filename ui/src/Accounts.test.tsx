@@ -1,0 +1,275 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Accounts } from './Accounts'
+import type { Account } from './api'
+
+type Reply = { status?: number; body: unknown }
+type Route = (body: unknown) => Reply | Promise<Reply>
+
+let routes: Record<string, Route>
+let requests: { method: string; path: string; body: unknown }[]
+
+/** A server that answers `METHOD /api/path` from `routes` and remembers what was asked. */
+function serve(next: Record<string, Route>) {
+  routes = next
+  requests = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const body = init.body ? JSON.parse(String(init.body)) : undefined
+      const key = `${init.method} ${url}`
+      requests.push({ method: String(init.method), path: url, body })
+      const route = routes[key]
+      if (!route) throw new Error(`unexpected ${key}`)
+      const reply = await route(body)
+      const status = reply.status ?? 200
+      return { ok: status < 400, status, statusText: '', json: async () => reply.body }
+    }),
+  )
+}
+
+const found = { kind: 'password', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, found: true }
+const accounts: Account[] = [
+  { id: '1', kind: 'google', name: 'Me', email: 'me@gmail.com' },
+  { id: '2', kind: 'password', name: '', email: 'x@host.com' },
+]
+
+beforeEach(() => {
+  serve({})
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+/** Lets the answers to requests made so far come in. */
+const settle = () => act(async () => {})
+
+describe('adding the first account', () => {
+  it('welcomes you, with nothing to close', () => {
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+    expect(screen.queryByTitle('Close Esc')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
+    expect(container.querySelector('.scrim')).toHaveClass('welcome')
+  })
+
+  it('continues only with an address', async () => {
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
+    const button = screen.getByRole('button', { name: 'Continue' })
+    expect(button).toBeDisabled()
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me')
+    expect(button).toBeDisabled()
+    await user.type(screen.getByPlaceholderText('you@example.com'), '@example.com')
+    expect(button).toBeEnabled()
+  })
+
+  it('asks a host found in the database for a password, with its servers filled in and folded away', async () => {
+    serve({ 'POST /api/discover': () => ({ body: found }) })
+    const user = userEvent.setup()
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), '  me@example.com {Enter}')
+    expect(requests).toEqual([{ method: 'POST', path: '/api/discover', body: { email: 'me@example.com' } }])
+    expect(await screen.findByRole('heading', { name: 'me@example.com' })).toBeInTheDocument()
+    expect(screen.getByText('Server settings (found automatically)')).toBeInTheDocument()
+    expect(container.querySelector('details')).not.toHaveAttribute('open')
+    expect(screen.getByLabelText('IMAP server')).toHaveValue('imap.example.com')
+    expect(screen.getByLabelText('SMTP server')).toHaveValue('smtp.example.com')
+    expect(screen.getAllByLabelText('Port').map((input) => (input as HTMLInputElement).value)).toEqual(['993', '465'])
+    expect(screen.getByLabelText('Username, if not the address')).toHaveAttribute('placeholder', 'me@example.com')
+  })
+
+  it('shows the guessed servers open when the host is not in the database', async () => {
+    serve({ 'POST /api/discover': () => ({ body: { ...found, imap: { host: 'imap.odd.example', port: 993 }, found: false } }) })
+    const user = userEvent.setup()
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@odd.example{Enter}')
+    expect(await screen.findByText('Server settings — check them against your provider’s help page')).toBeInTheDocument()
+    expect(container.querySelector('details')).toHaveAttribute('open')
+  })
+
+  it('adds the account with what was entered, and shows the list', async () => {
+    serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9' } }) })
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={onChanged} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    await screen.findByLabelText('Password')
+    expect(screen.getByRole('button', { name: 'Add account' })).toBeDisabled()
+    await user.type(screen.getByLabelText('Your name, as recipients see it'), 'Me Myself')
+    await user.type(screen.getByLabelText('Password'), 'secret')
+    await user.clear(screen.getByLabelText('IMAP server'))
+    await user.type(screen.getByLabelText('IMAP server'), 'mail.example.com')
+    const [imapPort] = screen.getAllByLabelText('Port')
+    await user.clear(imapPort)
+    await user.type(imapPort, '143')
+    await user.type(screen.getByLabelText('Username, if not the address'), 'me')
+    await user.click(screen.getByRole('button', { name: 'Add account' }))
+    await settle()
+    expect(requests.at(-1)).toEqual({
+      method: 'POST',
+      path: '/api/accounts',
+      body: {
+        email: 'me@example.com',
+        name: 'Me Myself',
+        username: 'me',
+        password: 'secret',
+        imap: { host: 'mail.example.com', port: 143 },
+        smtp: { host: 'smtp.example.com', port: 465 },
+      },
+    })
+    expect(onChanged).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
+  it('shows why the server refused the account, and lets you try again', async () => {
+    let answer: () => void = () => {}
+    serve({
+      'POST /api/discover': () => ({ body: found }),
+      'POST /api/accounts': () => new Promise((resolve) => (answer = () => resolve({ status: 500, body: { error: 'Invalid credentials (Failure)' } }))),
+    })
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={onChanged} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    await user.type(await screen.findByLabelText('Password'), 'wrong{Enter}')
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled()
+    await act(async () => answer())
+    expect(screen.getByText('Invalid credentials (Failure)')).toHaveClass('error')
+    expect(screen.getByRole('button', { name: 'Add account' })).toBeEnabled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('shows why the address could not be looked up', async () => {
+    serve({ 'POST /api/discover': () => ({ status: 500, body: { error: 'getaddrinfo ENOTFOUND autoconfig.thunderbird.net' } }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    expect(await screen.findByText('getaddrinfo ENOTFOUND autoconfig.thunderbird.net')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+  })
+
+  it('goes back from the password to the address', async () => {
+    serve({ 'POST /api/discover': () => ({ body: found }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    await user.click(await screen.findByRole('button', { name: /Back/ }))
+    expect(screen.getByPlaceholderText('you@example.com')).toHaveValue('')
+  })
+})
+
+describe('signing in with Google or Microsoft', () => {
+  async function toSignIn(provider: 'google' | 'microsoft', status: Route) {
+    serve({
+      'POST /api/discover': () => ({ body: { ...found, kind: provider } }),
+      'POST /api/oauth': () => ({ body: { state: 's1', url: 'https://accounts.example.com' } }),
+      'GET /api/oauth/s1': status,
+    })
+    vi.useFakeTimers()
+    const onChanged = vi.fn()
+    render(<Accounts accounts={[]} onChanged={onChanged} />)
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@gmail.com' } })
+    fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
+    await settle()
+    return { onChanged }
+  }
+
+  it('offers the provider’s sign-in for the address', async () => {
+    await toSignIn('microsoft', () => ({ body: { status: 'waiting' } }))
+    expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()
+    expect(screen.getByText(/This address signs in with Microsoft\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue with Microsoft' })).toBeInTheDocument()
+  })
+
+  it('waits for the browser and shows the list once signed in', async () => {
+    let status = 'waiting'
+    const { onChanged } = await toSignIn('google', () => ({ body: { status } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await settle()
+    expect(requests.at(-1)).toEqual({ method: 'POST', path: '/api/oauth', body: { provider: 'google', email: 'me@gmail.com' } })
+    expect(screen.getByText(/Finish signing in with Google in your browser/)).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1200))
+    expect(requests.at(-1)).toEqual({ method: 'GET', path: '/api/oauth/s1', body: undefined })
+    expect(onChanged).not.toHaveBeenCalled()
+    status = 'done'
+    await act(() => vi.advanceTimersByTimeAsync(1200))
+    expect(onChanged).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    const polls = requests.filter((r) => r.path === '/api/oauth/s1').length
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(requests.filter((r) => r.path === '/api/oauth/s1')).toHaveLength(polls)
+  })
+
+  it('shows why a sign-in failed and offers it again', async () => {
+    const { onChanged } = await toSignIn('google', () => ({ body: { status: 'failed', error: 'access_denied' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await settle()
+    await act(() => vi.advanceTimersByTimeAsync(1200))
+    expect(screen.getByText('access_denied')).toHaveClass('error')
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('says a sign-in the server lost did not finish', async () => {
+    await toSignIn('google', () => ({ body: { status: 'unknown' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await settle()
+    await act(() => vi.advanceTimersByTimeAsync(1200))
+    expect(screen.getByText('The sign-in did not finish.')).toBeInTheDocument()
+  })
+
+  it('shows why the sign-in could not start', async () => {
+    await toSignIn('google', () => ({ body: { status: 'waiting' } }))
+    routes['POST /api/oauth'] = () => ({ status: 500, body: { error: 'Google sign-in is not set up yet; the README says how.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
+    await settle()
+    expect(screen.getByText('Google sign-in is not set up yet; the README says how.')).toBeInTheDocument()
+  })
+})
+
+describe('the account list', () => {
+  it('lists the accounts by address, kind and name', () => {
+    const { container } = render(<Accounts accounts={accounts} onChanged={() => {}} onClose={() => {}} />)
+    expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['me@gmail.comGoogle · MeRemove', 'x@host.comIMAPRemove'])
+  })
+
+  it('removes an account once you confirm', async () => {
+    serve({ 'DELETE /api/accounts/1': () => ({ body: {} }) })
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} onChanged={onChanged} />)
+    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    expect(confirm).toHaveBeenCalledWith('Remove me@gmail.com from Dispatch? Its mail stays on the server.')
+    expect(requests).toEqual([])
+    confirm.mockReturnValue(true)
+    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    await settle()
+    expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: undefined }])
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('adds another account, with a way back to the list', async () => {
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} onChanged={() => {}} />)
+    await user.click(screen.getByRole('button', { name: 'Add account' }))
+    expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
+  it('closes with its close button when it can be closed', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    const { container, rerender } = render(<Accounts accounts={accounts} onChanged={() => {}} onClose={onClose} />)
+    expect(container.querySelector('.scrim')).not.toHaveClass('welcome')
+    await user.click(screen.getByTitle('Close Esc'))
+    expect(onClose).toHaveBeenCalledOnce()
+    rerender(<Accounts accounts={accounts} onChanged={() => {}} />)
+    expect(screen.queryByTitle('Close Esc')).toBeNull()
+  })
+})

@@ -1,0 +1,25 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Shortcuts } from './Shortcuts'
+
+describe('Shortcuts', () => {
+  it('lists the keys by what they are for', () => {
+    render(<Shortcuts onClose={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Go to'])
+    const row = (key: string) => screen.getByText(key, { selector: 'kbd' }).parentElement?.textContent
+    expect(row('J / K')).toBe('J / KNext / previous')
+    expect(row('⌘U')).toBe('⌘UUnsubscribe')
+    expect(row('⌘⇧↵')).toBe('⌘⇧↵Send later')
+    expect(row('G then #')).toBe('G then #Trash')
+  })
+
+  it('closes on a click beside it, not in it', () => {
+    const onClose = vi.fn()
+    const { container } = render(<Shortcuts onClose={onClose} />)
+    fireEvent.mouseDown(screen.getByText('Keyboard shortcuts'))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.mouseDown(container.querySelector('.scrim')!)
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
