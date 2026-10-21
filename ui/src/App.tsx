@@ -1,12 +1,16 @@
-import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
+import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, PanelLeftOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
 import {
+  accountName,
   api,
   displayName,
   events,
+  hueOf,
   itemOf,
   query,
+  shortName,
   type Account,
   type Cursor,
   type Draft,
@@ -25,10 +29,12 @@ import {
 } from './api'
 import { Composer } from './Composer'
 import { blankDraft, replyDraft, type ReplyKind } from './drafts'
+import { folderName, ROLE_NAMES } from './folders'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
+import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, threadsOf, type Thread } from './threads'
@@ -37,13 +43,11 @@ import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
 
-/** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
-type View = { account?: string; folder?: string }
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
-  | { name: 'accounts' }
+  | { name: 'accounts'; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'writing' }
   | { name: 'source'; summary: Summary }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
@@ -57,24 +61,12 @@ type Undo = { run: () => Promise<void> | void }
 type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string } | { type: 'scheduled' } | { type: 'notice'; text: string }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
-const ROLE_NAMES: Record<string, string> = {
-  inbox: 'Inbox',
-  starred: 'Starred',
-  sent: 'Sent',
-  drafts: 'Drafts',
-  snoozed: 'Snoozed',
-  archive: 'Done',
-  all: 'All mail',
-  spam: 'Spam',
-  trash: 'Trash',
-}
 const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
 // Sending waits this long, in which Z takes the message back to the composer.
 const SEND_DELAY = 5000
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
-const folderName = (f: Folder) => (f.role ? ROLE_NAMES[f.role] : f.name)
 /** "Marked done", or "3 marked done" for several. */
 const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].toUpperCase() + text.slice(1))
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
@@ -143,7 +135,10 @@ export function App() {
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
-  const emailOf = (id?: string) => accounts?.find((a) => a.id === id)?.email ?? ''
+  const nameOf = (id?: string) => {
+    const account = accounts?.find((a) => a.id === id)
+    return account ? accountName(account) : ''
+  }
   const roleOf = (accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null
   const folderLabelOf = (accountId: string, path: string) => {
     const folder = folders[accountId]?.find((f) => f.path === path)
@@ -246,10 +241,12 @@ export function App() {
       .catch(() => {})
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted])
 
+  // Which accounts there are: a label or color changed leaves the list as it is.
+  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
   useEffect(() => {
-    if (!accounts) return
+    if (accountIds === null) return
     // The splash leaves once there is something to show: the welcome without accounts, or the first page of mail.
-    if (!accounts.length) {
+    if (!accountIds) {
       hideSplash()
       return
     }
@@ -257,7 +254,12 @@ export function App() {
     setReading(false)
     setChecked(new Set())
     load().then(hideSplash)
-  }, [accounts, view, search, load])
+  }, [accountIds, view, search, load])
+
+  // An account removed takes its view with it.
+  useEffect(() => {
+    if (view.account && accounts && !accounts.some((a) => a.id === view.account)) setView({})
+  }, [accounts, view.account])
 
   // New mail every minute, without moving the list under the reader; the server's events bring it sooner where the host allows.
   useEffect(() => {
@@ -622,7 +624,7 @@ export function App() {
     // Snoozed is H's: a conversation put there by hand would have no time to come back at.
     const commands = (folders[accountId] ?? [])
       .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed')
-      .map((f) => ({ id: f.path, label: folderName(f), group: emailOf(accountId), run: () => move(list, { path: f.path }, counted(list.length, `moved to ${folderName(f)}`)) }))
+      .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, counted(list.length, `moved to ${folderName(f)}`)) }))
     setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…' })
   }
 
@@ -715,6 +717,38 @@ export function App() {
     if (viewRole === 'drafts') load()
   }
 
+  /** Saves an account's settings: what changed of the account, shown at once, and its signature. */
+  async function saveAccount(id: string, { account, signature }: AccountChanges) {
+    if (signature !== undefined) saveWriting({ signatures: { ...settings.signatures, [id]: signature } })
+    if (!Object.keys(account).length) return
+    setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
+    try {
+      await api(`accounts/${id}`, account, 'PATCH')
+    } catch (e) {
+      notify((e as Error).message)
+      refreshAccounts()
+    }
+  }
+
+  const sidebar = settings.sidebar ?? {}
+  function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
+    const next = { ...settings.sidebar, ...changes }
+    setSettings((s) => ({ ...s, sidebar: next }))
+    api('settings', { sidebar: next }).catch((e) => notify(e.message))
+  }
+  const toggleSidebar = () => saveSidebar({ hidden: !sidebar.hidden })
+  const collapse = (id: string) => {
+    const collapsed = sidebar.collapsed ?? []
+    saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
+  }
+
+  /** A view picked in the sidebar, which ends a search. */
+  function show(next: View) {
+    setSearchText(null)
+    setSearch('')
+    setView(next)
+  }
+
   function trust(address: string) {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
@@ -764,11 +798,7 @@ export function App() {
     setSearch('')
   }
 
-  /** A short name for an account: its domain, or its address where another account has the same domain. */
-  const label = (a: Account) => {
-    const domain = a.email.split('@')[1]
-    return (accounts ?? []).filter((b) => b.email.endsWith(`@${domain}`)).length > 1 ? a.email : domain
-  }
+  const short = (a: Account) => shortName(a, accounts ?? [])
 
   /** The splits above the inbox: Important and Other across accounts, or else all of it, and each account's inbox. */
   function splitTabs() {
@@ -785,7 +815,7 @@ export function App() {
             on: inAll && split === s,
             go: () => (setSplit(s), view.account && setView({})),
           }))
-    const each = (accounts ?? []).length > 1 ? accounts!.map((a) => ({ key: a.id, label: label(a), count: unread[a.id] ?? 0, on: view.account === a.id, go: () => setView({ account: a.id }) })) : []
+    const each = (accounts ?? []).length > 1 ? accounts!.map((a) => ({ key: a.id, label: short(a), count: unread[a.id] ?? 0, on: view.account === a.id, go: () => setView({ account: a.id }) })) : []
     return [...whole, ...each]
   }
 
@@ -894,6 +924,11 @@ export function App() {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
+      if (e.metaKey && e.ctrlKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        toggleSidebar()
+        return
+      }
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
         const shortcut = e.key.toLowerCase()
@@ -933,8 +968,11 @@ export function App() {
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
   const title = search ? `Search` : folderOfView ? folderName(folderOfView) : 'Inbox'
-  const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? emailOf(view.account) : ''
+  const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
   const tabs = splitTabs()
+  // The sidebar has each account's inbox, so the header keeps Important and Other, for the inbox of all accounts.
+  const shownTabs = sidebar.hidden ? tabs : view.account ? [] : tabs.filter((t) => !accounts.some((a) => a.id === t.key))
+  const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = splitting && current ? senderOf(current, isOwn) : undefined
   const otherSplit: Split = split === 'important' ? 'other' : 'important'
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
@@ -959,7 +997,15 @@ export function App() {
     ...(sender
       ? [{ id: 'sort-sender', label: `Put mail from ${sender} under ${otherSplit === 'important' ? 'Important' : 'Other'}`, group: 'Split inbox', run: () => sortSender(sender, otherSplit) }]
       : []),
+    { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
+    { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
+    ...accounts.map((a) => ({
+      id: `settings:${a.id}`,
+      label: `Settings for ${accountName(a)}`,
+      group: 'Settings',
+      run: () => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } }),
+    })),
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
     { id: 'split', label: settings.split === false ? 'Split the inbox into Important and Other' : 'Stop splitting the inbox', group: 'Settings', run: toggleSplit },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
@@ -981,7 +1027,7 @@ export function App() {
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
         label: folderName(f),
-        group: a.email,
+        group: accountName(a),
         run: () => setView(f.role === 'inbox' ? { account: a.id } : { account: a.id, folder: f.path }),
       })),
     ),
@@ -989,160 +1035,181 @@ export function App() {
 
   return (
     <div className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}>
-      <header className="top">
-        <div className="title">
-          <h1>{title}</h1>
-          {subtitle && <span className="muted">{subtitle}</span>}
-        </div>
-        {picked > 0 ? (
-          <div className="selection">
-            <span>
-              <strong>{picked}</strong> selected
-            </span>
-            <button className="icon" title="Done  E" aria-label="Done" onClick={() => move(targets(), 'archive', counted(picked, 'marked done'))}>
-              <Check size={16} />
+      {!sidebar.hidden && (
+        <Sidebar
+          accounts={accounts}
+          folders={folders}
+          unread={unread}
+          view={view}
+          collapsed={sidebar.collapsed ?? []}
+          onView={show}
+          onCollapse={collapse}
+          onSettings={(id) => setOverlay({ name: 'accounts', start: { name: 'settings', id } })}
+          onAdd={() => setOverlay({ name: 'accounts', start: { name: 'email' } })}
+          onHide={toggleSidebar}
+        />
+      )}
+      <div className="content">
+        <header className="top">
+          {sidebar.hidden && (
+            <button className="icon" title="Show sidebar  ⌃⌘S" aria-label="Show sidebar" onClick={toggleSidebar}>
+              <PanelLeftOpen size={16} />
             </button>
-            <button className="icon" title="Snooze  H" aria-label="Snooze" onClick={() => snooze(targets())}>
-              <Clock size={16} />
-            </button>
-            <button className="icon" title="Star  S" aria-label="Star" onClick={() => star(targets())}>
-              <Star size={16} />
-            </button>
-            <button className="icon" title="Mark read or unread  ⇧U" aria-label="Mark read or unread" onClick={() => toggleRead(targets())}>
-              <MailOpen size={16} />
-            </button>
-            <button className="icon" title="Move to folder  V" aria-label="Move to folder" onClick={() => chooseFolder(targets())}>
-              <FolderInput size={16} />
-            </button>
-            <button className="icon" title="Delete  #" aria-label="Delete" onClick={() => move(targets(), 'trash', counted(picked, 'deleted'))}>
-              <Trash2 size={16} />
-            </button>
-            <button className="link" onClick={() => setChecked(new Set())}>
-              Clear <kbd>Esc</kbd>
-            </button>
+          )}
+          <div className="title">
+            <h1>{title}</h1>
+            {subtitle && <span className="muted">{subtitle}</span>}
           </div>
-        ) : (
-          tabs.length > 1 &&
-          !view.folder &&
-          !search && (
-            <nav className="splits">
-              {tabs.map((t) => (
-                <button key={t.key} className={t.on ? 'on' : ''} onClick={t.go}>
-                  {t.label} {t.count > 0 && <span className="count">{t.count}</span>}
-                </button>
-              ))}
-            </nav>
-          )
-        )}
-        <span className="spacer" />
-        {searchText !== null ? (
-          <form
-            className="search"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSearch(searchText.trim())
-              ;(document.activeElement as HTMLElement)?.blur()
-            }}
-          >
-            <Search size={15} />
-            <input
-              autoFocus
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-              placeholder={accounts.some((a) => a.kind === 'google') ? 'Search (Gmail syntax works)' : 'Search'}
-            />
-            <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
-              <X size={14} />
+          {picked > 0 ? (
+            <div className="selection">
+              <span>
+                <strong>{picked}</strong> selected
+              </span>
+              <button className="icon" title="Done  E" aria-label="Done" onClick={() => move(targets(), 'archive', counted(picked, 'marked done'))}>
+                <Check size={16} />
+              </button>
+              <button className="icon" title="Snooze  H" aria-label="Snooze" onClick={() => snooze(targets())}>
+                <Clock size={16} />
+              </button>
+              <button className="icon" title="Star  S" aria-label="Star" onClick={() => star(targets())}>
+                <Star size={16} />
+              </button>
+              <button className="icon" title="Mark read or unread  ⇧U" aria-label="Mark read or unread" onClick={() => toggleRead(targets())}>
+                <MailOpen size={16} />
+              </button>
+              <button className="icon" title="Move to folder  V" aria-label="Move to folder" onClick={() => chooseFolder(targets())}>
+                <FolderInput size={16} />
+              </button>
+              <button className="icon" title="Delete  #" aria-label="Delete" onClick={() => move(targets(), 'trash', counted(picked, 'deleted'))}>
+                <Trash2 size={16} />
+              </button>
+              <button className="link" onClick={() => setChecked(new Set())}>
+                Clear <kbd>Esc</kbd>
+              </button>
+            </div>
+          ) : (
+            shownTabs.length > 1 &&
+            !view.folder &&
+            !search && (
+              <nav className="splits">
+                {shownTabs.map((t) => (
+                  <button key={t.key} className={t.on ? 'on' : ''} onClick={t.go}>
+                    {t.label} {t.count > 0 && <span className="count">{t.count}</span>}
+                  </button>
+                ))}
+              </nav>
+            )
+          )}
+          <span className="spacer" />
+          {searchText !== null ? (
+            <form
+              className="search"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setSearch(searchText.trim())
+                ;(document.activeElement as HTMLElement)?.blur()
+              }}
+            >
+              <Search size={15} />
+              <input
+                autoFocus
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
+                placeholder={accounts.some((a) => a.kind === 'google') ? 'Search (Gmail syntax works)' : 'Search'}
+              />
+              <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
+                <X size={14} />
+              </button>
+            </form>
+          ) : (
+            <button className="icon" title="Search  /" onClick={openSearch}>
+              <Search size={16} />
             </button>
-          </form>
-        ) : (
-          <button className="icon" title="Search  /" onClick={openSearch}>
-            <Search size={16} />
+          )}
+          <button className="icon" title="Commands  ⌘K" onClick={() => setOverlay({ name: 'palette' })}>
+            <CommandIcon size={16} />
           </button>
-        )}
-        <button className="icon" title="Commands  ⌘K" onClick={() => setOverlay({ name: 'palette' })}>
-          <CommandIcon size={16} />
-        </button>
-        <button className="compose" title="Compose  C" onClick={compose}>
-          <SquarePen size={15} /> Compose
-        </button>
-      </header>
+          <button className="compose" title="Compose  C" onClick={compose}>
+            <SquarePen size={15} /> Compose
+          </button>
+        </header>
 
-      <main>
-        {openThread ? (
-          <Reader
-            key={openThread.id}
-            thread={openThread}
-            conversation={openConversation}
-            account={accounts.find((a) => a.id === openThread.accountId)}
-            position={index + 1}
-            total={threads.length}
-            title={title}
-            imagesFrom={settings.imagesFrom ?? []}
-            spamLabel={spamLabel}
-            muted={isMuted(openThread)}
-            control={reader}
-            onBack={() => setReading(false)}
-            onLoaded={(summary, message) => {
-              loaded.current.set(summary.id, message)
-              if (summary.seen) return
-              setMessages((ms) => ms.map((m) => (m.id === summary.id ? { ...m, seen: true } : m)))
-              refreshUnread()
-            }}
-            onTrust={trust}
-            onDone={() => move([openThread], 'archive', 'Marked done')}
-            onSnooze={() => snooze([openThread])}
-            onUnsubscribe={() => unsubscribe([openThread])}
-            onTrash={() => move([openThread], 'trash', 'Deleted')}
-            onStar={() => star([openThread])}
-            onUnread={() => toggleRead([{ ...openThread, seen: true }])}
-            onSpam={() => spam([openThread])}
-            onMove={() => chooseFolder([openThread])}
-            onMute={() => toggleMute([openThread])}
-            onReply={reply}
-          />
-        ) : (
-          <MessageList
-            threads={threads}
-            index={index}
-            checked={(t) => checked.has(t.id)}
-            selecting={picked > 0}
-            isOwn={isOwn}
-            accountLabel={accounts.length > 1 && !view.account ? (id) => label(accounts.find((a) => a.id === id)!) : undefined}
-            folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
-            wake={viewRole === 'snoozed' ? wakeOf : undefined}
-            loading={loading}
-            hasMore={hasMore}
-            empty={
-              search
-                ? 'Nothing matches.'
-                : // With mail under the other split, this one says what it is that is done.
-                  splitting && allThreads.length
-                  ? split === 'important'
-                    ? 'All done. Nothing important is waiting.'
-                    : 'Nothing in Other.'
-                  : `All done. ${title} is empty.`
-            }
-            onOpen={open}
-            onCheck={onCheck}
-            onMore={loadMore}
-            onDone={(t) => move([t], 'archive', 'Marked done')}
-            onStar={(t) => star([t])}
-          />
-        )}
-      </main>
+        <main>
+          {openThread ? (
+            <Reader
+              key={openThread.id}
+              thread={openThread}
+              conversation={openConversation}
+              account={accounts.find((a) => a.id === openThread.accountId)}
+              position={index + 1}
+              total={threads.length}
+              title={title}
+              imagesFrom={settings.imagesFrom ?? []}
+              spamLabel={spamLabel}
+              muted={isMuted(openThread)}
+              control={reader}
+              onBack={() => setReading(false)}
+              onLoaded={(summary, message) => {
+                loaded.current.set(summary.id, message)
+                if (summary.seen) return
+                setMessages((ms) => ms.map((m) => (m.id === summary.id ? { ...m, seen: true } : m)))
+                refreshUnread()
+              }}
+              onTrust={trust}
+              onDone={() => move([openThread], 'archive', 'Marked done')}
+              onSnooze={() => snooze([openThread])}
+              onUnsubscribe={() => unsubscribe([openThread])}
+              onTrash={() => move([openThread], 'trash', 'Deleted')}
+              onStar={() => star([openThread])}
+              onUnread={() => toggleRead([{ ...openThread, seen: true }])}
+              onSpam={() => spam([openThread])}
+              onMove={() => chooseFolder([openThread])}
+              onMute={() => toggleMute([openThread])}
+              onReply={reply}
+            />
+          ) : (
+            <MessageList
+              threads={threads}
+              index={index}
+              checked={(t) => checked.has(t.id)}
+              selecting={picked > 0}
+              isOwn={isOwn}
+              accountTag={accounts.length > 1 && !view.account ? (id) => tagOf(accounts.find((a) => a.id === id)!) : undefined}
+              folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
+              wake={viewRole === 'snoozed' ? wakeOf : undefined}
+              loading={loading}
+              hasMore={hasMore}
+              empty={
+                search
+                  ? 'Nothing matches.'
+                  : // With mail under the other split, this one says what it is that is done.
+                    splitting && allThreads.length
+                    ? split === 'important'
+                      ? 'All done. Nothing important is waiting.'
+                      : 'Nothing in Other.'
+                    : `All done. ${title} is empty.`
+              }
+              onOpen={open}
+              onCheck={onCheck}
+              onMore={loadMore}
+              onDone={(t) => move([t], 'archive', 'Marked done')}
+              onStar={(t) => star([t])}
+            />
+          )}
+        </main>
 
-      <footer className="hints">
-        <span><kbd>⌘K</kbd> Commands</span>
-        <span><kbd>C</kbd> Compose</span>
-        <span><kbd>E</kbd> Done</span>
-        <span><kbd>H</kbd> Snooze</span>
-        <span><kbd>X</kbd> Select</span>
-        <span><kbd>Z</kbd> Undo</span>
-        <span><kbd>/</kbd> Search</span>
-        <span><kbd>?</kbd> Shortcuts</span>
-      </footer>
+        <footer className="hints">
+          <span><kbd>⌘K</kbd> Commands</span>
+          <span><kbd>C</kbd> Compose</span>
+          <span><kbd>E</kbd> Done</span>
+          <span><kbd>H</kbd> Snooze</span>
+          <span><kbd>X</kbd> Select</span>
+          <span><kbd>Z</kbd> Undo</span>
+          <span><kbd>/</kbd> Search</span>
+          <span><kbd>?</kbd> Shortcuts</span>
+        </footer>
+      </div>
 
       {overlay?.name === 'palette' && (
         <Palette commands={overlay.commands ?? commands} initial={overlay.text} placeholder={overlay.placeholder} onClose={() => setOverlay(null)} />
@@ -1163,7 +1230,16 @@ export function App() {
         />
       )}
       {overlay?.name === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'accounts' && <Accounts accounts={accounts} onChanged={refreshAccounts} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'accounts' && (
+        <Accounts
+          accounts={accounts}
+          start={overlay.start}
+          signatures={settings.signatures ?? {}}
+          onSave={saveAccount}
+          onChanged={refreshAccounts}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {composing && (
         <Composer
           key={JSON.stringify(composing.draft.saved ?? null) + (composing.error ?? '')}

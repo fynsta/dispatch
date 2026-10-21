@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } }.
+// An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } },
+// and as set in Dispatch, its label (what Dispatch calls it, else its address or domain) and color (a hue, else one from its ID).
 // Its password or OAuth refresh token is stored apart, encrypted with a key macOS keeps in the Keychain.
 const file = (name) => join(app.getPath('userData'), name)
 
@@ -28,13 +29,24 @@ export function getAccount(id) {
   return account
 }
 
-// Adding an address that is already set up replaces that account.
+// Adding an address that is already set up replaces that account in its place, keeping its label and color.
 export function saveAccount(account) {
   const accounts = listAccounts()
   const existing = accounts.find((a) => a.id === account.id || a.email === account.email)
-  const saved = { ...account, id: existing?.id ?? account.id ?? randomUUID() }
-  write('accounts.json', [...accounts.filter((a) => a !== existing), saved])
+  const saved = { label: existing?.label, color: existing?.color, ...account, id: existing?.id ?? account.id ?? randomUUID() }
+  write('accounts.json', existing ? accounts.map((a) => (a === existing ? saved : a)) : [...accounts, saved])
   return saved
+}
+
+/** Changes what the user sets for an account in Dispatch: its label, color, and the name recipients see. */
+export function updateAccount(id, { label, color, name }) {
+  const account = getAccount(id)
+  const changes = {
+    ...(typeof label === 'string' && { label: label.trim() }),
+    ...(typeof name === 'string' && { name: name.trim() }),
+    ...((color === null || (Number.isInteger(color) && color >= 0 && color < 360)) && { color }),
+  }
+  return saveAccount({ ...account, ...changes })
 }
 
 export function removeAccount(id) {

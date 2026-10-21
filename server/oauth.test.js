@@ -126,6 +126,20 @@ describe('finishSignIn', () => {
     expect(signInStatus(state)).toMatchObject({ status: 'done', accountId: account.id })
   })
 
+  it('keeps the name and what else was set in Dispatch when the account signs in again', async () => {
+    const first = startSignIn('google', '', 4517)
+    reply({ id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r1', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state: first.state, code: 'c' })
+    const [account] = listAccounts()
+    saveAccount({ ...account, name: 'Me', label: 'Personal', color: 160 })
+
+    const again = startSignIn('google', '', 4517)
+    reply({ id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r2', access_token: 'a', expires_in: 3600 })
+    await finishSignIn({ state: again.state, code: 'c' })
+    expect(listAccounts()).toEqual([expect.objectContaining({ id: account.id, name: 'Me', label: 'Personal', color: 160 })])
+    expect(getSecret(account.id)).toBe('r2')
+  })
+
   it('keeps the access token it got, so the first connection needs no refresh', async () => {
     const { state } = startSignIn('google', '', 4517)
     reply({ id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'fresh', expires_in: 3600 })

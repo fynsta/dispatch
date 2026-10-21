@@ -38,6 +38,36 @@ describe('accounts', () => {
     expect(accounts.listAccounts()).toEqual([second])
   })
 
+  it('replaces an account in its place, keeping its label and color', () => {
+    const first = accounts.saveAccount(account())
+    accounts.saveAccount(account({ email: 'two@example.com' }))
+    accounts.updateAccount(first.id, { label: 'Work', color: 35 })
+    accounts.saveAccount(account({ name: 'Signed in again' }))
+    expect(accounts.listAccounts()).toEqual([
+      expect.objectContaining({ id: first.id, name: 'Signed in again', label: 'Work', color: 35 }),
+      expect.objectContaining({ email: 'two@example.com' }),
+    ])
+  })
+
+  it('changes the label, color and name, trimmed, and nothing else', () => {
+    const saved = accounts.saveAccount(account())
+    const changed = accounts.updateAccount(saved.id, { label: ' Work ', name: ' Me Myself ', color: 215, email: 'other@example.com', kind: 'google' })
+    expect(changed).toEqual({ ...saved, label: 'Work', name: 'Me Myself', color: 215 })
+    expect(accounts.listAccounts()).toEqual([changed])
+  })
+
+  it('takes a color back to the default with null, and ignores colors that are not hues', () => {
+    const saved = accounts.saveAccount(account())
+    accounts.updateAccount(saved.id, { color: 120 })
+    expect(accounts.updateAccount(saved.id, { color: 400 }).color).toBe(120)
+    expect(accounts.updateAccount(saved.id, { color: 'red' }).color).toBe(120)
+    expect(accounts.updateAccount(saved.id, { color: null }).color).toBeNull()
+  })
+
+  it('cannot change an account that is gone', () => {
+    expect(() => accounts.updateAccount('missing', { label: 'Work' })).toThrow('That account no longer exists.')
+  })
+
   it('replaces the account with the same ID', () => {
     const first = accounts.saveAccount(account())
     accounts.saveAccount({ ...first, email: 'new@example.com' })

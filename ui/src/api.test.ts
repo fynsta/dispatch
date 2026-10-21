@@ -153,4 +153,29 @@ describe('people and items', () => {
     expect(api.formatPerson({ address: 'anna@example.com' })).toBe('anna@example.com')
     expect(api.formatPerson({})).toBe('')
   })
+
+  describe('accounts', () => {
+    const home = { id: 'a1', kind: 'password' as const, name: 'Me', email: 'me@example.com' }
+    const work = { id: 'a2', kind: 'google' as const, name: 'Me', email: 'me@work.org' }
+    const other = { id: 'a3', kind: 'password' as const, name: '', email: 'two@example.com' }
+
+    it('calls an account by its label, else its address', () => {
+      expect(api.accountName(home)).toBe('me@example.com')
+      expect(api.accountName({ ...home, label: 'Home' })).toBe('Home')
+    })
+
+    it('calls an account in short by its label, else its domain, unless another account shares the domain', () => {
+      expect(api.shortName(home, [home, work])).toBe('example.com')
+      expect(api.shortName(home, [home, work, other])).toBe('me@example.com')
+      expect(api.shortName({ ...home, label: 'Home' }, [home, other])).toBe('Home')
+    })
+
+    it('colors an account with the hue picked for it, else always the same one of the colors', () => {
+      expect(api.hueOf({ ...home, color: 7 })).toBe(7)
+      const hues = api.COLORS.map((c) => c.hue)
+      expect(hues).toContain(api.hueOf(home))
+      expect(api.hueOf({ ...home, color: null })).toBe(api.hueOf(home))
+      expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => api.hueOf({ ...home, id }))).size).toBeGreaterThan(1)
+    })
+  })
 })
