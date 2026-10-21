@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { startServer } from './server/index.js'
 
 // Without a window the backend serves the UI to a browser, for development.
-const headless = process.env.INBOX_HEADLESS === '1'
+const headless = process.env.DISPATCH_HEADLESS === '1'
 
-app.setName('Inbox')
+app.setName('Dispatch')
 let origin
 
 function openWindow() {
@@ -35,14 +35,14 @@ app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
   const { url } = await startServer({
     port: headless ? 4517 : 0,
-    token: process.env.INBOX_TOKEN,
+    token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
     onUnread: (count) => app.dock?.setBadge(count ? String(count) : ''),
   })
   origin = url
   if (headless) {
-    console.log(`Inbox backend ready: ${url}`)
+    console.log(`Dispatch backend ready: ${url}`)
     return
   }
   openWindow()

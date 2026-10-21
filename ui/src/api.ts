@@ -50,7 +50,7 @@ history.replaceState(null, '', location.pathname)
 export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method,
-    headers: { 'x-inbox-token': token, 'content-type': 'application/json' },
+    headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))

@@ -1,13 +1,13 @@
 {
-  "name": "inbox",
-  "productName": "Inbox",
+  "name": "dispatch",
+  "productName": "Dispatch",
   "version": "0.2.0",
   "description": "A keyboard-first mail client for IMAP accounts, Gmail and Microsoft 365.",
   "private": true,
   "type": "module",
   "main": "main.js",
   "scripts": {
-    "backend": "INBOX_HEADLESS=1 electron .",
+    "backend": "DISPATCH_HEADLESS=1 electron .",
     "dev": "vite",
     "build": "vite build",
     "start": "vite build && electron .",

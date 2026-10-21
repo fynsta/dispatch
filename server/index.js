@@ -18,13 +18,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/oauth/callback', async (req, res) => {
     try {
       await finishSignIn(req.query)
-      res.send(notice('You are signed in. Close this tab and go back to Inbox.'))
+      res.send(notice('You are signed in. Close this tab and go back to Dispatch.'))
     } catch (e) {
       res.status(400).send(notice(e.message))
     }
   })
 
-  app.use('/api', (req, res, next) => ((req.get('x-inbox-token') ?? req.query.token) === token ? next() : res.status(401).json({ error: 'Not authorised.' })))
+  app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token ? next() : res.status(401).json({ error: 'Not authorised.' })))
   app.use(express.json({ limit: '50mb' }))
 
   app.get('/api/accounts', (req, res) => res.json(listAccounts().map(({ id, kind, name, email }) => ({ id, kind, name, email }))))
@@ -162,4 +162,4 @@ async function byFolder(items, work) {
 }
 
 const notice = (text) =>
-  `<!doctype html><meta charset="utf-8"><title>Inbox</title><body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#000323">${text.replace(/</g, '&lt;')}</body>`
+  `<!doctype html><meta charset="utf-8"><title>Dispatch</title><body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#000323">${text.replace(/</g, '&lt;')}</body>`

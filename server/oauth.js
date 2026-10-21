@@ -58,7 +58,7 @@ export const signInStatus = (state) => signIns.get(state) ?? { status: 'unknown'
 /** Redeems the code the provider redirected back with and saves the account it signs in to. */
 export async function finishSignIn({ state, code, error, error_description }) {
   const signIn = signIns.get(state)
-  if (!signIn) throw new Error('This sign-in has expired. Start it again in Inbox.')
+  if (!signIn) throw new Error('This sign-in has expired. Start it again in Dispatch.')
   try {
     if (error) throw new Error(error_description || error)
     const tokens = await redeem(signIn.provider, {

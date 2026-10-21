@@ -73,7 +73,7 @@ export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]
                 </div>
                 <button
                   className="ghost"
-                  onClick={() => confirm(`Remove ${a.email} from Inbox? Its mail stays on the server.`) && run(async () => (await api(`accounts/${a.id}`, undefined, 'DELETE'), onChanged()))}
+                  onClick={() => confirm(`Remove ${a.email} from Dispatch? Its mail stays on the server.`) && run(async () => (await api(`accounts/${a.id}`, undefined, 'DELETE'), onChanged()))}
                 >
                   Remove
                 </button>
@@ -109,7 +109,7 @@ export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]
               </p>
             ) : (
               <>
-                <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Inbox never sees your password.</p>
+                <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Dispatch never sees your password.</p>
                 {step.error && <div className="error">{step.error}</div>}
                 <button
                   className="primary wide"
@@ -142,8 +142,8 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
   return (
     <form onSubmit={submit}>
       {onBack && <Back onClick={onBack} />}
-      <h2>{welcome ? 'Welcome to Inbox' : 'Add an account'}</h2>
-      <p className="muted">Enter your email address. Inbox finds out how to sign in.</p>
+      <h2>{welcome ? 'Welcome to Dispatch' : 'Add an account'}</h2>
+      <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
       <input className="big" type="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="primary wide" disabled={busy || !email.includes('@')}>
         {busy ? 'Looking it up…' : 'Continue'}

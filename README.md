@@ -1,4 +1,4 @@
-# Inbox
+# Dispatch
 
 A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on the server.
 
@@ -11,13 +11,13 @@ npm install
 npm run package
 ```
 
-This installs `~/Applications/Inbox.app`, signed ad hoc.
+This installs `~/Applications/Dispatch.app`, signed ad hoc.
 
 ## Accounts
 
-Type your address: Inbox signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. Every remote connection uses TLS; plain text is allowed only to `localhost`.
+Type your address: Dispatch signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. Every remote connection uses TLS; plain text is allowed only to `localhost`.
 
-Google and Microsoft sign-in need the app registered with them once. Their IDs go in `~/Library/Application Support/Inbox/oauth.json`:
+Google and Microsoft sign-in need the app registered with them once. Their IDs go in `~/Library/Application Support/Dispatch/oauth.json`:
 
 ```json
 { "google": { "clientId": "…", "clientSecret": "…" }, "microsoft": { "clientId": "…" } }
@@ -25,7 +25,7 @@ Google and Microsoft sign-in need the app registered with them once. Their IDs g
 
 **Google.** In the [Google Cloud console](https://console.cloud.google.com), create a project and open *Google Auth Platform*. Under *Data access*, add the scope `https://mail.google.com/`; under *Clients*, create a *Desktop app* client and copy its ID and secret; under *Audience*, publish the app. Unpublished, Google ends every sign-in after seven days. Published but unverified, Google shows a warning at sign-in and allows 100 accounts in total.
 
-**Microsoft.** In the [Entra admin center](https://entra.microsoft.com), open *App registrations → New registration* and allow accounts in any organisational directory and personal Microsoft accounts. Add the redirect URI `http://localhost/oauth/callback` on the *Mobile and desktop applications* platform, and the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`, `openid`, `email` and `profile`. An organisation that only lets users approve verified apps needs its admin to approve Inbox once; sending also needs *Authenticated SMTP* enabled for the mailbox.
+**Microsoft.** In the [Entra admin center](https://entra.microsoft.com), open *App registrations → New registration* and allow accounts in any organisational directory and personal Microsoft accounts. Add the redirect URI `http://localhost/oauth/callback` on the *Mobile and desktop applications* platform, and the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`, `openid`, `email` and `profile`. An organisation that only lets users approve verified apps needs its admin to approve Dispatch once; sending also needs *Authenticated SMTP* enabled for the mailbox.
 
 ## Security
 
