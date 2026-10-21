@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
+import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
 import * as caldav from './caldav.js'
 import { block, unblock } from './block.js'
@@ -29,6 +30,7 @@ import * as smtp from './send.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
+import { keyOf, summarizing, textOf } from './summary.js'
 import { writing } from './write.js'
 
 /**
@@ -774,8 +776,27 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     }
   })
 
-  // Write with AI, ⌘J in the composer: the text as it comes, a line of JSON each, { text } or, if it fails on the way, { error }.
-  // Closing the request, as Esc does, stops the model.
+  /**
+   * Answers with what `work(stop, say)` says, a line of JSON each: { text } as the model writes, what else it `say`s, such
+   * as the messages an answer comes from, and { error } if it fails on the way. Closing the request, as Esc does, stops it.
+   */
+  async function streamed(res, feature, work) {
+    const stop = new AbortController()
+    res.on('close', () => stop.abort())
+    res.type('application/x-ndjson')
+    const say = (part) => res.write(`${JSON.stringify(part)}\n`)
+    try {
+      await work(stop.signal, say)
+    } catch (error) {
+      if (!stop.signal.aborted) (log.warn(`ai: could not ${feature}`, { error }), say({ error: error.message }))
+    }
+    res.end()
+  }
+
+  /** Answers that AI cannot be asked, in words, with the status the error carries: 409 where Settings → AI must change first. */
+  const refuse = (res, error) => res.status(error.status ?? 400).json({ error: error.message })
+
+  // Write with AI, ⌘J in the composer: the draft, or the part of it selected, as the model writes it; see write.js.
   app.post('/api/ai/write', async (req, res) => {
     const draft = req.body ?? {}
     let account
@@ -783,18 +804,76 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       account = getAccount(String(draft.accountId))
       ai.allow(account.id)
     } catch (error) {
-      return res.status(error.status ?? 400).json({ error: error.message })
+      return refuse(res, error)
     }
     const me = { name: account.name, email: draft.from || account.email }
-    const stop = new AbortController()
-    res.on('close', () => stop.abort())
-    res.type('application/x-ndjson')
+    await streamed(res, 'write', async (signal, say) => {
+      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, signal)) say({ text })
+    })
+  })
+
+  // A summary of a conversation, ⌘J while reading, or the answer to a question about it; see summary.js. A summary is
+  // kept, and said again, `kept`, until the conversation has another message.
+  app.post('/api/ai/summary', async (req, res) => {
+    const { items = [], subject = '', question = '', before = [] } = req.body ?? {}
+    if (!items.length) return res.status(400).json({ error: 'There is no conversation to summarize.' })
     try {
-      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, stop.signal)) res.write(`${JSON.stringify({ text })}\n`)
+      for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
     } catch (error) {
-      if (!stop.signal.aborted) (log.warn('ai: could not write', { error }), res.write(`${JSON.stringify({ error: error.message })}\n`))
+      return refuse(res, error)
     }
-    res.end()
+    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? listAccounts()[0] ?? { email: '' }
+    const key = keyOf(items)
+    await streamed(res, 'summarize', async (signal, say) => {
+      const kept = !question.trim() && cache.summaryOf(owner.id, key)
+      if (kept) return say({ text: kept, kept: true })
+      const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })))
+      let text = ''
+      for await (const part of ai.ask({ ...summarizing({ subject, messages, question, before }, owner), feature: question.trim() ? 'ask about a conversation' : 'summarize', quick: !question.trim() }, signal)) {
+        text += part
+        say({ text: part })
+      }
+      if (!question.trim() && text.trim() && !signal.aborted) cache.saveSummary(owner.id, key, text.trim())
+    })
+  })
+
+  // Ask your mail, ⌘J from the list: the searches the question became, the messages found ({ sources }), then the answer,
+  // naming them by number; see ask.js. Accounts left out of AI are not searched.
+  app.post('/api/ai/ask', async (req, res) => {
+    const question = String(req.body?.question ?? '')
+    if (!question.trim()) return res.status(400).json({ error: 'Ask something.' })
+    try {
+      ai.allow()
+    } catch (error) {
+      return refuse(res, error)
+    }
+    const left = new Set(ai.state().left)
+    const accounts = listAccounts().filter((a) => !left.has(a.id))
+    const me = accounts[0] ?? { email: '' }
+    const search = async (query) =>
+      (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', query, false).then((r) => r.messages ?? [], () => []))))
+        .flat()
+        .sort((a, b) => b.date.localeCompare(a.date))
+    await streamed(res, 'ask', async (signal, say) => {
+      const queries = queriesIn(await ai.answer({ ...querying(question, { many: true }), feature: 'ask: search', quick: true, maxTokens: 300 }, signal))
+      const hits = await found(queries, search)
+      say({ queries, sources: hits.map((h) => ({ summary: h.summary, query: h.query })) })
+      if (!hits.length) return
+      const sources = await Promise.all(hits.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))
+      for await (const text of ai.ask({ ...answering(question, sources, me), feature: 'ask' }, signal)) say({ text })
+    })
+  })
+
+  // Search as you'd say it: `?` and words in the search field, as one search in Dispatch's words; nothing of the mail goes.
+  app.post('/api/ai/query', async (req, res) => {
+    const text = String(req.body?.text ?? '')
+    try {
+      ai.allow()
+      const [query] = queriesIn(await ai.answer({ ...querying(text), feature: 'search', quick: true, maxTokens: 200 }), false)
+      res.json({ query: query ?? text })
+    } catch (error) {
+      refuse(res, error)
+    }
   })
 
   // Only the app's own scripts run; mail, shown in a frame without scripts, may load images and styles from anywhere.

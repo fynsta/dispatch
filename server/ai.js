@@ -5,12 +5,13 @@ import * as log from './log.js'
 /*
  * A language model, with the user's own key: Anthropic's, OpenAI's, Google's, or any server that speaks OpenAI's API, such as
  * Ollama or LM Studio on this Mac. There is no Dispatch server in between; requests go from here to the provider picked.
- * Settings → AI keeps { on, provider, model, url, style, left: [account IDs never sent], usage: { 'YYYY-MM': { input, output } } }
+ * Settings → AI keeps { on, provider, model, quick (a cheaper model for summaries and search, else `model`), url, style,
+ * left: [account IDs never sent], usage: { 'YYYY-MM': { input, output } } }
  * as `ai` in the settings, and the key apart, sealed as accounts' secrets are, as `ai:<provider>`. AI.md has the design.
  */
 
 export const PROVIDERS = {
-  anthropic: { name: 'Anthropic', model: 'claude-opus-5-5' },
+  anthropic: { name: 'Anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5' },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1' },
   gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta' },
   other: { name: 'the server' },
@@ -46,6 +47,7 @@ export function state() {
     on: c.on === true,
     provider: c.provider ?? null,
     model: c.model ?? null,
+    quick: c.quick ?? null,
     url: c.url ?? null,
     style: c.style ?? '',
     left: c.left ?? [],
@@ -67,8 +69,9 @@ export function change({ key, ...changes }) {
     if (!PROVIDERS[changes.provider]) throw new Error('Dispatch doesn’t know that provider.')
     next.provider = changes.provider
     next.model = PROVIDERS[changes.provider].model ?? null
+    next.quick = PROVIDERS[changes.provider].quick ?? null
   }
-  for (const field of ['model', 'url', 'style']) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
+  for (const field of ['model', 'quick', 'url', 'style']) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
   if (Array.isArray(changes.left)) next.left = changes.left.map(String)
   updateSettings({ ai: next })
   if (typeof key === 'string' && next.provider) {
@@ -89,12 +92,14 @@ export function allow(accountId) {
 }
 
 /**
- * Asks the model, with `system` and the user's `prompt`, and gives its text as it comes. `feature` names what asked, for
- * the log, which says which provider, model and how many tokens, never what went or came back. `signal` stops it.
+ * Asks the model, with `system` and the user's `prompt`, and gives its text as it comes; with `quick`, the quick model, if
+ * there is one. `feature` names what asked, for the log, which says which provider, model and how many tokens, never what
+ * went or came back. `signal` stops it.
  */
-export async function* ask({ system, prompt, feature, maxTokens = 16000 }, signal) {
+export async function* ask({ system, prompt, feature, quick = false, maxTokens = 16000 }, signal) {
   allow()
-  const c = config()
+  const settled = config()
+  const c = { ...settled, model: (quick && settled.quick?.trim()) || settled.model }
   const started = Date.now()
   let usage = null
   try {
@@ -113,6 +118,13 @@ function count({ input = 0, output = 0 }) {
   const usage = c.usage ?? {}
   const now = usage[month()] ?? { input: 0, output: 0 }
   updateSettings({ ai: { ...c, usage: { ...usage, [month()]: { input: now.input + input, output: now.output + output } } } })
+}
+
+/** All the text `ask` gives, at once. */
+export async function answer(request, signal) {
+  let text = ''
+  for await (const part of ask(request, signal)) text += part
+  return text
 }
 
 /** The models the key may use, which shows that it works: { models } or an error in words for the user. */

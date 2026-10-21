@@ -1033,7 +1033,7 @@ describe('counts, people and settings', () => {
 
   it('reads and merges settings', async () => {
     // The calendar and People are on until turned off; AI is off until turned on.
-    const on = { feeds: false, calendar: true, people: true, ai: { on: false, provider: null, model: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
+    const on = { feeds: false, calendar: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -1397,6 +1397,70 @@ describe('AI', () => {
     expect(lines.map((l) => l.text).join('')).toBe('Thursday works.')
     expect(stub.requests[0].body.messages[1].content).toContain('<instruction>\nsay Thursday works\n</instruction>')
     expect(stub.requests[0].body.messages[0].content).toContain('for Me <me@example.com>')
+  })
+
+  /** The lines of JSON a streaming route answers with. */
+  async function streamOf(path, body) {
+    const response = await fetch(`${base}/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const text = await response.text()
+    return response.ok ? text.trim().split('\n').map((line) => JSON.parse(line)) : { status: response.status, ...JSON.parse(text) }
+  }
+  const textIn = (lines) => lines.map((l) => l.text ?? '').join('')
+  const mailFrom = (from, text) => simpleParser(`From: ${from}\r\nTo: me@example.com\r\nSubject: Lunch\r\nMessage-ID: <m1@example.com>\r\n\r\n${text}`)
+
+  it('summarizes a conversation from each message’s own text, and keeps the summary until it changes', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url }, 'PUT')
+    stub.requests = []
+    stub.reply = () => 'Lunch on Friday. Anna asks if 1pm works.'
+    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Does 1pm work?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'))
+    const items = [{ accountId: me.id, folder: 'INBOX', uid: 7, messageId: '<m1@example.com>', from: { name: 'Anna', address: 'anna@example.com' }, to: [], date: '2026-10-20T10:00:00Z' }]
+    expect(textIn(await streamOf('ai/summary', { items, subject: 'Lunch' }))).toBe('Lunch on Friday. Anna asks if 1pm works.')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
+    const [request] = stub.requests
+    expect(request.body.model).toBe('small')
+    expect(request.body.messages[1].content).toContain('Does 1pm work?')
+    expect(request.body.messages[1].content).not.toContain('Lunch on Friday?')
+
+    // Kept: said again without asking the model, except with the copy closed, as in these tests, where it is asked again.
+    stub.requests = []
+    stub.reply = () => 'The time is 1pm.'
+    const answered = await streamOf('ai/summary', { items, question: 'what time?', before: [{ question: 'who?', answer: 'Anna' }] })
+    expect(textIn(answered)).toBe('The time is 1pm.')
+    expect(stub.requests[0].body.model).toBe('big')
+    expect(stub.requests[0].body.messages[1].content).toContain('<question>\nwhat time?\n</question>')
+  })
+
+  it('answers a question from the mail its searches find, naming each message it read', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    const work = account('me@work.org')
+    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url, left: [work.id] }, 'PUT')
+    stub.requests = []
+    stub.reply = (body) => (body.model === 'small' ? '1. from:landlord lease\n2. Mietvertrag' : 'It ends on 31 March [1].')
+    const lease = { id: `${me.id}:INBOX:3`, accountId: me.id, folder: 'INBOX', uid: 3, messageId: '<lease@example.com>', from: { address: 'landlord@example.com' }, to: [], subject: 'Lease', date: '2026-01-05T10:00:00Z', snippet: 'Your lease ends' }
+    mail.search.mockImplementation(async (a, path, query) => (a.id === me.id && query.includes('lease') ? [lease] : []))
+    mail.message.mockResolvedValue(await mailFrom('landlord@example.com', 'Your lease ends on 31 March.'))
+    const lines = await streamOf('ai/ask', { question: 'when does my lease end?' })
+    expect(lines[0]).toEqual({ queries: ['from:landlord lease', 'Mietvertrag'], sources: [{ summary: lease, query: 'from:landlord lease' }] })
+    expect(textIn(lines)).toBe('It ends on 31 March [1].')
+    expect(mail.search.mock.calls.map(([a]) => a.id)).not.toContain(work.id)
+    expect(stub.requests[0].body.messages[1].content).toBe('<ask>\nwhen does my lease end?\n</ask>')
+    expect(stub.requests[1].body.messages[1].content).toContain('<message number="1" from="landlord@example.com"')
+    expect(stub.requests[1].body.messages[1].content).toContain('Your lease ends on 31 March.')
+
+    // Nothing found: no answer is asked for.
+    stub.requests = []
+    mail.search.mockResolvedValue([])
+    expect(await streamOf('ai/ask', { question: 'where is my passport?' })).toEqual([{ queries: ['from:landlord lease', 'Mietvertrag'], sources: [] }])
+    expect(stub.requests).toHaveLength(1)
+  })
+
+  it('turns words as people say them into one search', async () => {
+    await api('ai', { on: true, provider: 'other', model: 'big', url: stub.url }, 'PUT')
+    stub.reply = () => '```\nsubject:invoice has:attachment after:2026/3/1\n```'
+    expect((await api('ai/query', { text: 'invoices since march with a pdf' })).body).toEqual({ query: 'subject:invoice has:attachment after:2026/3/1' })
+    await api('ai', { on: false }, 'PUT')
+    expect(await api('ai/query', { text: 'x' })).toEqual({ status: 409, body: { error: 'AI is off. Settings → AI turns it on.' } })
   })
 
   it('says why it cannot write, before or while it does', async () => {

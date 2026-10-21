@@ -3653,3 +3653,107 @@ button.tag.label:hover {
     opacity: 0.35;
   }
 }
+
+/* AI about the conversation read, at its top: the summary, then each question and its answer, and the line to ask. */
+.ai-panel {
+  margin: 0 0 var(--s5);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.ai-panel .write-bar {
+  margin: var(--s2) 0 0;
+  background: var(--raised);
+}
+
+.ai-exchange + .ai-exchange {
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.ai-question {
+  margin: 0 0 var(--s1);
+  font-weight: 600;
+}
+
+.ai-answer {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.ai-answer > svg {
+  margin-right: var(--s2);
+  vertical-align: -2px;
+  color: var(--accent);
+}
+
+/* Ask your mail: the palette, with the answer above the messages it names. */
+.ask-mail .palette-list {
+  max-height: min(70vh, 640px);
+  overflow: auto;
+}
+
+.ask-mail code {
+  font-size: var(--text-sm);
+}
+
+.ask-answer {
+  margin: var(--s1) var(--s3) var(--s3);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.ask-answer[aria-busy]::after {
+  content: '▍';
+  color: var(--accent);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin: 0 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 0.75em;
+  font-weight: 700;
+  vertical-align: 0.15em;
+}
+
+.cite:hover {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.ask-source {
+  width: 100%;
+  text-align: left;
+}
+
+.ask-number {
+  flex: none;
+  width: 1.6em;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.palette-item.ask-source > .ask-number {
+  flex: none;
+}
+
+.ask-subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}

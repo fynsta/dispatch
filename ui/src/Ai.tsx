@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { api, type Account, type AiProvider, type AiState } from './api'
+import { api, apiStream, type Account, type AiProvider, type AiState, type Summary } from './api'
 import { Choice, Hint, Switch } from './Settings'
 
 /** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
@@ -11,7 +11,7 @@ const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: strin
   other: { name: 'Other' },
 }
 
-export const OFF: AiState = { on: false, provider: null, model: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } }
+export const OFF: AiState = { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } }
 
 /**
  * Settings → AI: on or off, the provider, its key, which only ever shows by its last four characters, the model, how the user
@@ -76,7 +76,7 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
       <Switch label="Write with AI" checked={state.on} onChange={(on) => save({ on })} />
       <Hint>
         With a key of your own. Only what you ask about goes to the provider you pick, when you press <kbd>⌘J</kbd>: what you’ve written and the message you
-        answer. Nothing is sent in the background. Off, nothing of it shows.
+        answer, the conversation you read, or what a question finds in your mail. Nothing is sent in the background. Off, nothing of it shows.
       </Hint>
 
       {state.on && (
@@ -158,6 +158,21 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
               {checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
             </div>
           )}
+
+          {provider && (
+            <label className="stacked">
+              <span>Quick model</span>
+              <input
+                key={`${state.provider} ${state.quick}`}
+                list={list}
+                defaultValue={state.quick ?? ''}
+                placeholder={state.model ?? 'The model above'}
+                spellCheck={false}
+                onBlur={(e) => e.target.value.trim() !== (state.quick ?? '') && save({ quick: e.target.value })}
+              />
+            </label>
+          )}
+          {provider && <Hint>A cheaper one for summaries and searches. Left empty, the model above does them.</Hint>}
 
           <label className="stacked">
             <span>How you write</span>
@@ -261,6 +276,189 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
         )
       )}
       {error && <span className="error small">{error}</span>}
+    </div>
+  )
+}
+
+/** Text with the [1]s an answer names messages by as buttons that open them. */
+function Cited({ text, count, onCite }: { text: string; count: number; onCite: (n: number) => void }) {
+  return (
+    <>
+      {text.split(/(\[\d+\])/).map((piece, i) => {
+        const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
+        return n >= 1 && n <= count ? (
+          <button key={i} className="cite" onClick={() => onCite(n - 1)} title={`Open message ${n}`}>
+            {n}
+          </button>
+        ) : (
+          piece
+        )
+      })}
+    </>
+  )
+}
+
+type Exchange = { question: string; answer: string; running: boolean; error: string | null; kept?: boolean }
+
+/**
+ * ⌘J while reading: at the top of the conversation, what it is about, where it stands and what is asked of the user, then a
+ * line for questions about it, each answer kept above the next. Esc in the line, or ⌘J, closes it.
+ */
+export function ConversationAsk({ items, subject, onClose }: { items: Summary[]; subject: string; onClose: () => void }) {
+  const [exchanges, setExchanges] = useState<Exchange[]>([])
+  const [question, setQuestion] = useState('')
+  const stopper = useRef<AbortController | null>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const running = exchanges.some((e) => e.running)
+
+  async function ask(asked: string) {
+    // What was said already goes with a question, the summary as the answer to asking for one.
+    const before = exchanges.filter((e) => e.answer && !e.error).map(({ question, answer }) => ({ question: question || 'Summarize the conversation.', answer }))
+    const at = exchanges.length
+    const stop = (stopper.current = new AbortController())
+    const change = (fields: Partial<Exchange>) => setExchanges((list) => list.map((e, i) => (i === at ? { ...e, ...fields } : e)))
+    setExchanges((list) => [...list, { question: asked, answer: '', running: true, error: null }])
+    try {
+      await apiStream('ai/summary', { items, subject, question: asked, before }, stop.signal, (text, part) =>
+        setExchanges((list) => list.map((e, i) => (i === at ? { ...e, answer: e.answer + text, kept: part.kept || e.kept } : e))),
+      )
+      change({ running: false })
+    } catch (e) {
+      if (!stop.signal.aborted) change({ running: false, error: (e as Error).message })
+    }
+  }
+
+  // Opening it asks for the summary, which comes at once where one is kept.
+  useEffect(() => {
+    ask('')
+    field.current?.focus()
+    return () => stopper.current?.abort()
+  }, [])
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
+    else if (e.key === 'Escape') running ? (stopper.current?.abort(), setExchanges((l) => l.map((x) => ({ ...x, running: false })))) : onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <section className="ai-panel" aria-label="AI about this conversation">
+      {exchanges.map((x, i) => (
+        <div key={i} className="ai-exchange" aria-busy={x.running || undefined}>
+          {x.question && <p className="ai-question">{x.question}</p>}
+          <p className="ai-answer">
+            {!x.question && <Sparkles size={14} />}
+            {x.answer || (x.running ? <span className="muted">{x.question ? 'Thinking…' : 'Summarizing…'}</span> : null)}
+          </p>
+          {x.error && <p className="error">{x.error}</p>}
+        </div>
+      ))}
+      <div className="write-bar">
+        <Sparkles size={15} />
+        <input ref={field} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onKeyDown} placeholder="Ask about this conversation…" aria-label="Ask about this conversation" />
+        <span className="muted small">
+          <kbd>Esc</kbd> {running ? 'stops' : 'closes'}
+        </span>
+      </div>
+    </section>
+  )
+}
+
+export type Found = { summary: Summary; query: string }
+
+/**
+ * ⌘J from the list: a question to all the mail, answered from what its searches find, with the messages it read below,
+ * numbered as the answer names them. ↑ and ↓ go through them and ↵ opens one, or a click on it or on its number.
+ */
+export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; onClose: () => void }) {
+  const [question, setQuestion] = useState('')
+  const [asked, setAsked] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [queries, setQueries] = useState<string[] | null>(null)
+  const [sources, setSources] = useState<Found[]>([])
+  const [picked, setPicked] = useState(-1)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const stopper = useRef<AbortController | null>(null)
+
+  useEffect(() => () => stopper.current?.abort(), [])
+
+  async function ask() {
+    stopper.current?.abort()
+    const stop = (stopper.current = new AbortController())
+    setAsked(question.trim())
+    setAnswer('')
+    setQueries(null)
+    setSources([])
+    setPicked(-1)
+    setError(null)
+    setRunning(true)
+    try {
+      await apiStream('ai/ask', { question: question.trim() }, stop.signal, (text, part) => {
+        if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []))
+        if (text) setAnswer((a) => a + text)
+      })
+    } catch (e) {
+      if (!stop.signal.aborted) setError((e as Error).message)
+    }
+    if (!stop.signal.aborted) setRunning(false)
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (step && sources.length) setPicked((p) => Math.max(-1, Math.min(sources.length - 1, p + step)))
+    else if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
+    else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div className="palette ask-mail" role="dialog" aria-label="Ask your mail" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <label className="palette-input">
+          <Sparkles size={16} />
+          <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder="Ask your mail: when does my lease end?" aria-label="Ask your mail" />
+        </label>
+        <div className="palette-list">
+          {!asked && <div className="palette-item muted">The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.</div>}
+          {asked && queries === null && !error && (
+            <div className="palette-item muted">
+              <span className="spinner inline" /> Searching…
+            </div>
+          )}
+          {queries && (
+            <div className="palette-item muted small">
+              Searched for {queries.map((q, i) => (
+                <code key={q}>{i ? ' · ' : ''}{q}</code>
+              ))}
+            </div>
+          )}
+          {queries && !sources.length && !running && !error && <div className="palette-item">Nothing in your mail matched.</div>}
+          {(answer || (running && sources.length > 0)) && (
+            <div className="ask-answer" aria-busy={running || undefined}>
+              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">Reading {sources.length} messages…</span>}
+            </div>
+          )}
+          {error && (
+            <div className="palette-item danger" role="alert">
+              {error}
+            </div>
+          )}
+          {sources.map((s, i) => (
+            <button key={s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
+              <span className="ask-number">{i + 1}</span>
+              <strong>{s.summary.from.name || s.summary.from.address}</strong>
+              <span className="ask-subject">{s.summary.subject || '(no subject)'}</span>
+              <time className="muted small">{new Date(s.summary.date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

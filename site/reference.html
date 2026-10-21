@@ -45,7 +45,7 @@
               <li><a href="#mailbox">Filters and auto-reply</a></li>
               <li><a href="#calendar">Calendar</a></li>
               <li><a href="#feeds">Feeds</a></li>
-              <li><a href="#ai">Write with AI</a></li>
+              <li><a href="#ai">AI</a></li>
               <li><a href="#palette">The command palette</a></li>
               <li><a href="#keys">Keyboard shortcuts</a></li>
               <li><a href="#links">Mail links and dispatch: links</a></li>
@@ -557,12 +557,14 @@ npm run package</code></pre>
         </section>
 
         <section id="ai">
-          <div class="section-heading"><h2>Write with AI</h2></div>
+          <div class="section-heading"><h2>AI</h2></div>
           <div class="prose">
             <p>
-              With a key of your own, Dispatch writes and rewrites mail with a language model: Anthropic's, OpenAI's or Google's, or one on your Mac through Ollama or
-              LM Studio. It is off until Settings → AI, or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>, turns it on.
+              With a key of your own, Dispatch writes and rewrites mail with a language model, summarizes conversations and answers questions about your mail:
+              Anthropic's model, OpenAI's or Google's, or one on your Mac through Ollama or LM Studio. It is off until Settings → AI, or <kbd>⌘K</kbd> →
+              <strong>Turn on AI</strong>, turns it on. <kbd>⌘J</kbd> asks it, wherever you are.
             </p>
+            <h3>Write with AI</h3>
             <ul>
               <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong> below it, opens a line above the text. What it does depends on the draft:</li>
               <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it, in the language of what you typed.</li>
@@ -570,17 +572,36 @@ npm run package</code></pre>
               <li>With text written, it rewrites it as you say; with some of it selected, only that. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
               <li>The text comes in as it is written, above your signature. <kbd>Esc</kbd> stops it and keeps what came; <kbd>⌘Z</kbd> puts back what was there. Nothing is sent: you read it and send it as always.</li>
             </ul>
+            <h3>Summaries and questions about a conversation</h3>
+            <ul>
+              <li><kbd>⌘J</kbd> while reading, or <kbd>⌘K</kbd> → <strong>Summarize this conversation</strong>, puts at its top what it is about, where it stands, and what is asked of you and by when.</li>
+              <li>Below it, a line takes questions about the conversation, such as “what did they say the budget was?”. Each answer stays above the next, and goes with the next question.</li>
+              <li>A summary is kept on this Mac: <kbd>⌘J</kbd> again shows it at once, until another message comes. <kbd>Esc</kbd> stops an answer, or closes the summary.</li>
+            </ul>
+            <h3>Ask your mail</h3>
+            <ul>
+              <li><kbd>⌘J</kbd> from the list, or <kbd>⌘K</kbd> → <strong>Ask your mail</strong>, asks all your mail, such as “when does my lease end?” or “what did Lukas send me about the tax return?”.</li>
+              <li>The question becomes up to three searches of the mail on this Mac, which it shows; mail may be in English or German, so a search may try the other. The answer comes from what they found alone.</li>
+              <li>Each fact names the message it comes from, by a number that opens it; the messages read are listed below, and <kbd>↑</kbd>, <kbd>↓</kbd> and <kbd>↵</kbd> go through them. Opened, <kbd>U</kbd> goes back to the search that found it.</li>
+              <li>It only reads: it never sends, moves or deletes anything. Accounts left out in Settings → AI aren't searched.</li>
+            </ul>
+            <h3>Search as you'd say it</h3>
+            <p>
+              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become one search in Dispatch's words, such as
+              <code>subject:rechnung has:attachment</code>, which the field then shows, to change. Only the words typed go.
+            </p>
             <h3>Settings → AI</h3>
             <ul>
               <li><strong>Provider</strong> and its <strong>key</strong>, which shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
-              <li><strong>Model</strong>, which <strong>Check</strong> lists the choices for, showing that the key works.</li>
+              <li><strong>Model</strong>, which <strong>Check</strong> lists the choices for, showing that the key works, and a <strong>quick model</strong>, a cheaper one for summaries and searches; left empty, the model does them.</li>
               <li><strong>How you write</strong>: a few lines of your own, such as “short, first names, German to Germans”, which go with everything it writes.</li>
               <li><strong>Mail it may send</strong>: an account left out is never sent, such as one whose organisation doesn't allow it.</li>
               <li><strong>This month</strong>: the tokens sent and written, which is what providers charge by.</li>
             </ul>
             <p>
-              Only what you ask about goes, when you ask: the instruction, the draft's recipients, subject and text, and the message you answer or forward. Nothing is
-              sent in the background. A Gemini key without billing lets Google use what is sent to improve its models; Settings says so beside it.
+              Only what you ask about goes, when you ask: to write, the instruction, the draft's recipients, subject and text, and the message you answer or forward; to
+              summarize, the conversation's messages, without what they quote; to ask your mail, the question, then the messages its searches found. Nothing is sent
+              in the background. A Gemini key without billing lets Google use what is sent to improve its models; Settings says so beside it.
             </p>
           </div>
         </section>
@@ -670,6 +691,7 @@ npm run package</code></pre>
                   <li>Folder color</li>
                   <li>Make Dispatch the default mail app</li>
                   <li>Turn on AI, while it is off; AI settings, once on</li>
+                  <li>Ask your mail, or reading, Summarize this conversation <kbd>⌘J</kbd></li>
                 </ul>
                 <h3>Help</h3>
                 <ul class="plain">
@@ -753,6 +775,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
                     <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
                     <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
+                    <tr><td><kbd>⌘J</kbd></td><td>Summarize, reading, or ask your mail, once AI is on</td></tr>
                     <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
                     <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>

@@ -311,13 +311,28 @@ describe('attachments in the copy', () => {
   it('takes over a copy of the version before, without syncing it again', () => {
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
     cache.close()
-    // Version 1 was this, without the attachments' names, or Gmail's labels.
+    // Version 1 was this, without the attachments' names, Gmail's labels or the summaries.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; PRAGMA user_version = 1')
+    db.exec('ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; PRAGMA user_version = 1')
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
+    cache.saveSummary('a', 'k', 'About lunch.')
+    expect(cache.summaryOf('a', 'k')).toBe('About lunch.')
+  })
+})
+
+describe('summaries', () => {
+  it('keeps what AI said a conversation is about, by account, until the account goes', () => {
+    expect(cache.summaryOf('a', 'k1')).toBeNull()
+    cache.saveSummary('a', 'k1', 'About lunch.')
+    cache.saveSummary('a', 'k1', 'About lunch on Friday.')
+    cache.saveSummary('b', 'k1', 'Another.')
+    expect(cache.summaryOf('a', 'k1')).toBe('About lunch on Friday.')
+    cache.forget('a')
+    expect(cache.summaryOf('a', 'k1')).toBeNull()
+    expect(cache.summaryOf('b', 'k1')).toBe('Another.')
   })
 })
 
@@ -365,7 +380,7 @@ describe('Gmail labels in the copy', () => {
     cache.saveFolder('a', 'Sent', { uidvalidity: '1', modseq: null, complete: true })
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN labels; PRAGMA user_version = 2')
+    db.exec('ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; PRAGMA user_version = 2')
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

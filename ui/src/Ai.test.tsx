@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, FakeServer, Refusal } from '../../test/fake-backend'
-import { AiSettings, OFF } from './Ai'
+import { account, FakeServer, mail, Refusal } from '../../test/fake-backend'
+import { AiSettings, AskMail, OFF } from './Ai'
 import type { AiState } from './api'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -77,5 +77,45 @@ describe('Settings → AI', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'me@work.org' })).not.toBeChecked())
     expect(server.requests('PUT ai').at(-1)!.body).toEqual({ left: ['a2'] })
     expect(screen.getByRole('checkbox', { name: 'me@example.com' })).toBeChecked()
+  })
+})
+
+describe('Ask your mail', () => {
+  const lines = (...parts: object[]) => new Response(parts.map((p) => `${JSON.stringify(p)}\n`).join(''))
+  const lease = mail({ subject: 'Your lease', from: { name: 'Landlord', address: 'l@example.com' } })
+  const deposit = mail({ subject: 'Deposit', from: { name: 'Landlord', address: 'l@example.com' } })
+
+  function open() {
+    const server = new FakeServer({ accounts: [me] }).install()
+    const onOpen = vi.fn()
+    render(<AskMail onOpen={onOpen} onClose={() => {}} />)
+    const field = screen.getByRole('textbox', { name: 'Ask your mail' })
+    const ask = (question: string) => (fireEvent.change(field, { target: { value: question } }), fireEvent.keyDown(field, { key: 'Enter' }))
+    return { server, onOpen, field, ask }
+  }
+
+  it('goes through the messages it read with ↑ and ↓, and opens one with ↵', async () => {
+    const { server, onOpen, field, ask } = open()
+    server.on('POST ai/ask', () => lines({ queries: ['lease'], sources: [{ summary: lease, query: 'lease' }, { summary: deposit, query: 'lease' }] }, { text: 'It ends in March [1], deposit back [2].' }))
+    ask('when does my lease end?')
+    expect(await screen.findByText(/It ends in March/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /Landlord/ }).map((b) => b.textContent)).toEqual([expect.stringContaining('Your lease'), expect.stringContaining('Deposit')])
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    fireEvent.keyDown(field, { key: 'ArrowDown' })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onOpen).toHaveBeenCalledWith({ summary: deposit, query: 'lease' })
+    expect(server.requests('POST ai/ask')).toHaveLength(1)
+  })
+
+  it('says when nothing matched, and why it could not ask', async () => {
+    const { server, ask } = open()
+    server.on('POST ai/ask', () => lines({ queries: ['passport'], sources: [] }))
+    ask('where is my passport?')
+    expect(await screen.findByText('Nothing in your mail matched.')).toBeInTheDocument()
+    server.on('POST ai/ask', () => {
+      throw new Refusal('AI is off. Settings → AI turns it on.', 409)
+    })
+    ask('again?')
+    expect(await screen.findByRole('alert')).toHaveTextContent('AI is off.')
   })
 })

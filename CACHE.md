@@ -12,9 +12,10 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `lists`: each account's folders as last listed, for when its server cannot be reached.
 - `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, and its plain text where it is recent.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
+- `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 

@@ -77,7 +77,7 @@ import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
-import { AiSettings, OFF } from './Ai'
+import { AiSettings, AskMail, OFF, type Found } from './Ai'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
@@ -116,6 +116,7 @@ type Overlay =
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
   | { name: 'calendars' }
+  | { name: 'ask' }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
@@ -205,6 +206,8 @@ export function App() {
   const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
   const [searchText, setSearchText] = useState<string | null>(null)
+  // Whether AI is turning words typed after ? into a search.
+  const [asking, setAsking] = useState(false)
   const [search, setSearch] = useState('')
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -1783,6 +1786,27 @@ export function App() {
     setSearchText(search)
   }
 
+  /** A message Ask your mail answered from: its conversation, found by the search that found it, so U goes back to that. */
+  function openFound({ summary, query }: Found) {
+    setOverlay(null)
+    pendingOpen.current = { id: summary.id, accountId: summary.accountId, messageId: summary.messageId }
+    setView({})
+    searchFor(query)
+  }
+
+  /** Search as you'd say it: `?` and words become one search in Dispatch's words, which the field then shows. */
+  async function searchAsSaid(text: string) {
+    setAsking(true)
+    try {
+      const { query } = await api<{ query: string }>('ai/query', { text })
+      searchFor(query)
+    } catch (e) {
+      notify((e as Error).message)
+    } finally {
+      setAsking(false)
+    }
+  }
+
   function closeSearch() {
     setSearchText(null)
     setSearch('')
@@ -1910,6 +1934,12 @@ export function App() {
       case 'print':
         if (openThread && desktop.print) print('print')
         return Boolean(openThread && desktop.print)
+      // ⌘J: AI about the conversation read, or from the list, a question to all the mail; nothing while AI is off.
+      case 'ai':
+        if (!settings.ai?.ready) return false
+        if (openThread) return Boolean(reader.current?.act('ai'))
+        setOverlay({ name: 'ask' })
+        return true
     }
     const command = commandsRef.current.find((c) => c.id === id)
     command?.run()
@@ -2097,6 +2127,11 @@ export function App() {
         ]
       : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
     // Off, AI's commands give way to the one that turns it on.
+    ...(settings.ai?.ready
+      ? openThread && !isFeed(openThread)
+        ? [{ id: 'ai', label: 'Summarize this conversation', group: 'Actions', keys: k('ai'), run: () => reader.current?.act('ai') }]
+        : [{ id: 'ai', label: 'Ask your mail', group: 'Actions', keys: k('ai'), run: () => setOverlay({ name: 'ask' }) }]
+      : []),
     settings.ai?.on
       ? { id: 'ai-settings', label: 'AI settings', group: 'Settings', run: () => openSettings('ai') }
       : { id: 'ai-on', label: 'Turn on AI', group: 'Settings', run: () => openSettings('ai') },
@@ -2296,6 +2331,8 @@ export function App() {
               className="search"
               onSubmit={(e) => {
                 e.preventDefault()
+                const said = settings.ai?.ready && searchText.trim().match(/^\?\s*(.+)/)?.[1]
+                if (said) return void searchAsSaid(said)
                 setSearch(searchText.trim())
                 ;(document.activeElement as HTMLElement)?.blur()
               }}
@@ -2305,9 +2342,11 @@ export function App() {
                 autoFocus
                 aria-label="Search"
                 value={searchText}
+                readOnly={asking}
+                aria-busy={asking || undefined}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-                placeholder="Search, as in Gmail: from:, is:unread, is:other…"
+                placeholder={settings.ai?.ready ? 'Search, as in Gmail: from:, is:unread… or ? and words' : 'Search, as in Gmail: from:, is:unread, is:other…'}
               />
               <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
                 <X size={14} />
@@ -2338,6 +2377,7 @@ export function App() {
               muted={isMuted(openThread)}
               labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
               onLabel={(path) => showLabel(openThread.accountId, path)}
+              ai={settings.ai?.ready === true && !isFeed(openThread)}
               control={reader}
               // Fetched without being marked read, a message is marked read as it shows.
               onLoaded={(summary, message) => {
@@ -2527,6 +2567,7 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
           {overlay.section === 'general' && <GeneralSettings settings={settings} mailApp={desktop.mailApp} onMakeDefault={makeDefaultMailApp} onSave={saveSettings} />}

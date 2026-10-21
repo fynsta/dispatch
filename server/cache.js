@@ -13,12 +13,13 @@ import { ago, day, tokens } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 3
+const VERSION = 4
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
   // Gmail's labels: the next sync of each folder with CONDSTORE fetches the flags, and labels, of all its messages again.
   2: "ALTER TABLE messages ADD COLUMN labels TEXT; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
+  3: 'CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key))',
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -46,6 +47,8 @@ const SCHEMA = `
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
   CREATE INDEX messages_by_id ON messages (account, message_id);
   CREATE INDEX messages_by_thread ON messages (account, thread_id);
+  -- What AI said a conversation is about (see summary.js), by its account and the Message-IDs it had then.
+  CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key));
   CREATE TABLE refs (message INTEGER NOT NULL, account TEXT NOT NULL, ref TEXT NOT NULL);
   CREATE INDEX refs_by_ref ON refs (account, ref);
   CREATE INDEX refs_by_message ON refs (message);
@@ -159,7 +162,15 @@ export function forget(accountId) {
     db.prepare('DELETE FROM messages WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM folders WHERE account = ?').run(accountId)
     db.prepare('DELETE FROM lists WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM summaries WHERE account = ?').run(accountId)
   })
+}
+
+/** The summary kept of a conversation, by its account and `key`, or null. */
+export const summaryOf = (accountId, key) => db?.prepare('SELECT text FROM summaries WHERE account = ? AND key = ?').get(accountId, key)?.text ?? null
+
+export function saveSummary(accountId, key, text) {
+  db?.prepare('INSERT OR REPLACE INTO summaries (account, key, text, made) VALUES (?, ?, ?, ?)').run(accountId, key, text, new Date().toISOString())
 }
 
 /** An account's folders as last listed, or null. */

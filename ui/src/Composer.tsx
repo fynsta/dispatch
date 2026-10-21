@@ -162,6 +162,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
       const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
+        if (!text) return
         written += text
         setDraft((d) => ({ ...d, text: placed(written) }))
       })

@@ -162,6 +162,8 @@ export type AiState = {
   on: boolean
   provider: AiProvider | null
   model: string | null
+  /** A cheaper model for summaries and search, else `model` does them. */
+  quick: string | null
   url: string | null
   style: string
   left: string[]
@@ -247,11 +249,15 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   return data as T
 }
 
+/** A line of what the AI routes stream: text as the model writes it, or what else they say, such as Ask's sources. */
+export type StreamPart = { text?: string; error?: string; kept?: boolean; queries?: string[]; sources?: { summary: Summary; query: string }[] }
+
 /**
- * What the server writes as it comes, a line of JSON each, { text } or { error }, as /api/ai/write answers; `onText` gets each
- * piece. Aborting `signal` stops it, and the server stops the model.
+ * What the server writes as it comes, a line of JSON each, as /api/ai/write and the other AI routes answer: `onText` gets
+ * each piece of text, and with it the whole line, which may say more; { error } throws. Aborting `signal` stops it, and the
+ * server stops the model.
  */
-export async function apiStream(path: string, body: unknown, signal: AbortSignal, onText: (text: string) => void): Promise<void> {
+export async function apiStream(path: string, body: unknown, signal: AbortSignal, onText: (text: string, part: StreamPart) => void): Promise<void> {
   const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
   const reader = response.body!.getReader()
@@ -264,9 +270,9 @@ export async function apiStream(path: string, body: unknown, signal: AbortSignal
     const lines = buffer.split('\n')
     buffer = done ? '' : lines.pop()!
     for (const line of lines.filter((l) => l.trim())) {
-      const part = JSON.parse(line) as { text?: string; error?: string }
+      const part = JSON.parse(line) as StreamPart
       if (part.error) throw new Error(part.error)
-      if (part.text) onText(part.text)
+      onText(part.text ?? '', part)
     }
     if (done) return
   }

@@ -1,6 +1,7 @@
 import { ExternalLink, Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
+import { ConversationAsk } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { darken } from './dark'
@@ -36,6 +37,8 @@ type Props = {
   labels?: { name: string; color?: string }[]
   /** A label clicked, to show its list. */
   onLabel?: (path: string) => void
+  /** Whether ⌘J asks AI about the conversation: Settings → AI has it on and ready. */
+  ai?: boolean
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
@@ -50,7 +53,7 @@ type Props = {
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -65,6 +68,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const scrollTo = useRef<string | null>(null)
   // Messages whose images Show images showed, for now.
   const [imagesShown, setImagesShown] = useState(new Set<string>())
+  // ⌘J: what AI says about the conversation, at its top.
+  const [asking, setAsking] = useState(false)
   const toggle = (m: Summary) => (setToggled((t) => new Map(t).set(m.id, !isOpen(m))), setFocusId(m.id))
 
   function go(delta: number) {
@@ -84,6 +89,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     act(id) {
       if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
       else if (id === 'open-all') openAll()
+      else if (id === 'ai' && ai) setAsking((open) => !open)
       // Space pages through the conversation, ⇧Space back.
       else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
       else return false
@@ -121,6 +127,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
           ))}
         </h1>
+        {asking && <ConversationAsk items={list.filter((m) => !m.draft)} subject={thread.subject} onClose={() => setAsking(false)} />}
         <div className="conversation">
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.

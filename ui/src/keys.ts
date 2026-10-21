@@ -68,6 +68,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('reply-all', 'Reply all', 'A'),
   act('forward', 'Forward', 'F'),
   shortcut('Act', ['reading'])('print', 'Print', '⌘P'),
+  act('ai', 'Ask AI: about the conversation, or all your mail', '⌘J'),
 
   goTo('calendar', 'Calendar', 'G C'),
   goTo('inbox', 'Inbox', 'G I'),

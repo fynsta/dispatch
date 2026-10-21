@@ -2177,3 +2177,82 @@ describe('mailbox settings', () => {
     expect(server.requests('PUT autoreply')).toHaveLength(1)
   })
 })
+
+describe('AI', () => {
+  const lines = (...parts: object[]) => new Response(parts.map((p) => `${JSON.stringify(p)}\n`).join(''))
+  const ready = (server: FakeServer) => {
+    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, usage: { input: 0, output: 0 } }
+    return server
+  }
+
+  it('does nothing on ⌘J while off, and the palette offers to turn it on', async () => {
+    await start()
+    press('j', { metaKey: true })
+    expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
+    press('k', { metaKey: true })
+    expect(await screen.findByText('Turn on AI')).toBeInTheDocument()
+    expect(screen.queryByText('Ask your mail')).toBeNull()
+  })
+
+  it('asks all the mail from the list, and opens a message the answer names', async () => {
+    const server = ready(inbox())
+    await start(server)
+    const numbers = server.mail.find((m) => m.subject === 'Quarterly numbers')!
+    server.on('POST ai/ask', () => lines({ queries: ['quarterly numbers'], sources: [{ summary: numbers, query: 'quarterly' }] }, { text: 'Ben sent them on Monday ' }, { text: '[1].' }))
+    press('j', { metaKey: true })
+    const sheet = await screen.findByRole('dialog', { name: 'Ask your mail' })
+    const field = within(sheet).getByRole('textbox', { name: 'Ask your mail' })
+    fireEvent.change(field, { target: { value: 'who sent the numbers?' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(await within(sheet).findByText(/Ben sent them on Monday/)).toBeInTheDocument()
+    expect(server.requests('POST ai/ask')[0].body).toEqual({ question: 'who sent the numbers?' })
+    expect(within(sheet).getByText('quarterly numbers')).toBeInTheDocument()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: '1' }))
+    await waitFor(() => expect(reading()).not.toBeNull())
+    expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Quarterly numbers' })).toBeInTheDocument()
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('quarterly')
+  })
+
+  it('summarizes the conversation read, then answers questions about it', async () => {
+    const server = ready(inbox())
+    await start(server)
+    server.on('POST ai/summary', ({ body }) =>
+      (body as { question: string }).question ? lines({ text: 'At 1pm.' }) : lines({ text: 'Lunch on Friday. ' }, { text: 'Anna asks if you can make it.' }),
+    )
+    fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
+    await waitFor(() => expect(reading()).not.toBeNull())
+    press('j', { metaKey: true })
+    const panel = await screen.findByRole('region', { name: 'AI about this conversation' })
+    expect(await within(panel).findByText('Lunch on Friday. Anna asks if you can make it.')).toBeInTheDocument()
+    const asked = server.requests('POST ai/summary')[0].body as { items: { subject: string }[]; question: string }
+    expect(asked.question).toBe('')
+    expect(asked.items.length).toBeGreaterThan(0)
+
+    const field = within(panel).getByRole('textbox', { name: 'Ask about this conversation' })
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'what time?' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(await within(panel).findByText('At 1pm.')).toBeInTheDocument()
+    expect(server.requests('POST ai/summary')[1].body).toMatchObject({ question: 'what time?', before: [{ question: 'Summarize the conversation.', answer: 'Lunch on Friday. Anna asks if you can make it.' }] })
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'AI about this conversation' })).toBeNull()
+    expect(reading()).not.toBeNull()
+  })
+
+  it('turns ? and words in search into a search in Dispatch’s words', async () => {
+    const server = ready(inbox())
+    await start(server)
+    server.on('POST ai/query', () => ({ query: 'from:ben numbers' }))
+    press('/')
+    const field = screen.getByRole('textbox', { name: 'Search' })
+    expect(field).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread… or ? and words')
+    fireEvent.change(field, { target: { value: '? the numbers Ben sent' } })
+    fireEvent.submit(field.closest('form')!)
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('from:ben numbers'))
+    expect(server.requests('POST ai/query')[0].body).toEqual({ text: 'the numbers Ben sent' })
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('from:ben numbers'))
+  })
+})
