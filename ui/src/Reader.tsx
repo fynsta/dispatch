@@ -266,7 +266,7 @@ const FRAME_STYLE = `<base target="_blank"><style>
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
 const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
-function MailFrame({ html, remote }: { html: string; remote: boolean }) {
+export function MailFrame({ html, remote }: { html: string; remote: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
 

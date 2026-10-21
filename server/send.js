@@ -1,7 +1,9 @@
 import nodemailer from 'nodemailer'
+import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret } from './accounts.js'
+import { htmlToText, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
@@ -32,24 +34,54 @@ async function auth(account) {
 /** Logs in to the SMTP server with the given password without sending anything. */
 export const verify = (account, pass) => transport(account, { user: account.username || account.email, pass }).verify()
 
-/** The message as MIME; a draft keeps its Bcc line, which a sent message must not show. */
-export async function compose(account, draft, { keepBcc = false } = {}) {
+/**
+ * Images a quoted original carries as data: URIs, as mailparser gives them, go as parts of their own, which more mail apps
+ * show.
+ */
+function withImageParts(html) {
+  const parts = []
+  const replaced = html.replace(/(<img\b[^>]*?\bsrc\s*=\s*["']?)data:(image\/[\w.+-]+);base64,([^"'\s>]+)/gi, (_, start, contentType, data) => {
+    const cid = `${randomUUID()}@dispatch`
+    parts.push({ cid, contentType, content: Buffer.from(data, 'base64'), contentDisposition: 'inline', filename: `image-${parts.length + 1}.${contentType.split('/')[1].split('+')[0]}` })
+    return `${start}cid:${cid}`
+  })
+  return { html: replaced, parts }
+}
+
+/**
+ * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
+ * parts the HTML refers to. A draft keeps its Markdown as the text, to carry on writing, and its Bcc line, which a sent
+ * message must not show.
+ */
+export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
+  const { html, parts } = withImageParts(messageHtml(draft.text ?? '', draft.quote))
+  // An image deleted from the text goes from the message too.
+  const files = (draft.attachments ?? []).filter((a) => !a.cid || html.includes(`cid:${a.cid}`))
   const message = new MailComposer({
     from: { name: account.name, address: account.email },
     to: draft.to,
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: draft.text,
+    text: forDrafts ? draft.text : htmlToText(html),
+    html,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
     // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.
     messageId: draft.messageId,
-    attachments: (draft.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
+    attachments: [
+      ...files.map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        content: Buffer.from(a.content, 'base64'),
+        ...(a.cid && { cid: a.cid, contentDisposition: 'inline' }),
+      })),
+      ...parts,
+    ],
     // The answer to an invitation goes as a calendar part beside the text, which calendars read.
     icalEvent: draft.icalEvent,
   }).compile()
-  message.keepBcc = keepBcc
+  message.keepBcc = keepBcc || forDrafts
   return message.build()
 }
 

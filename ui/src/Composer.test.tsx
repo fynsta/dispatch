@@ -397,3 +397,92 @@ describe('attachments', () => {
     expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
   })
 })
+
+describe('formatting', () => {
+  const select = (start: number, end = start) => body().setSelectionRange(start, end)
+
+  it('makes the selection bold with ⌘B and italic with ⌘I, as Markdown', () => {
+    open({ text: 'Say hello' })
+    select(4, 9)
+    fireEvent.keyDown(body(), { key: 'b', metaKey: true })
+    expect(body().value).toBe('Say **hello**')
+    expect([body().selectionStart, body().selectionEnd]).toEqual([6, 11])
+    fireEvent.keyDown(body(), { key: 'i', metaKey: true })
+    expect(body().value).toBe('Say ***hello***')
+  })
+
+  it('links with ⌘K, and leaves the command palette to the app', () => {
+    const outside = vi.fn()
+    window.addEventListener('keydown', outside)
+    open({ text: 'the plan' })
+    select(0, 8)
+    fireEvent.keyDown(body(), { key: 'k', metaKey: true })
+    window.removeEventListener('keydown', outside)
+    expect(body().value).toBe('[the plan]()')
+    expect(body().selectionStart).toBe(11)
+    expect(outside).not.toHaveBeenCalled()
+  })
+
+  it('makes lists and quotes with ⌘⇧8, ⌘⇧7 and ⌘⇧9, and carries a list on with Enter', () => {
+    open({ text: 'bread' })
+    select(5)
+    fireEvent.keyDown(body(), { key: '*', code: 'Digit8', metaKey: true, shiftKey: true })
+    expect(body().value).toBe('- bread')
+    fireEvent.keyDown(body(), { key: 'Enter' })
+    expect(body().value).toBe('- bread\n- ')
+    fireEvent.keyDown(body(), { key: 'Enter' })
+    expect(body().value).toBe('- bread\n')
+    fireEvent.keyDown(body(), { key: '(', code: 'Digit9', metaKey: true, shiftKey: true })
+    expect(body().value).toBe('- bread\n> ')
+  })
+
+  it('still sends with ⌘↵ from a list', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: '- bread' })
+    select(7)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].text).toBe('- bread')
+  })
+
+  it('puts a pasted image in the text where the caret is, to be sent by its cid:', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'Look:  Nice?' })
+    select(6)
+    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } })
+    await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
+    // An image in the text is not one of the files listed.
+    expect(screen.queryByText('image.png')).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    const [image] = onSend.mock.calls[0][0].attachments
+    expect(image).toEqual({ filename: 'image.png', contentType: 'image/png', size: 3, content: btoa('png'), cid: expect.stringMatching(/@dispatch$/) })
+    expect(body().value).toContain(`(cid:${image.cid})`)
+  })
+
+  it('puts images dropped on the text in it, and attaches other files', async () => {
+    open({ text: '' })
+    fireEvent.drop(body(), {
+      dataTransfer: { files: [new File(['png'], 'photo.png', { type: 'image/png' }), new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    })
+    await waitFor(() => expect(body().value).toMatch(/^!\[photo\.png\]\(cid:/))
+    expect(await screen.findByText('notes.pdf')).toBeInTheDocument()
+    expect(screen.queryByText('photo.png')).toBeNull()
+  })
+
+  it('leaves pasted text to the text area', () => {
+    open({ text: '' })
+    const pasted = fireEvent.paste(body(), { clipboardData: { files: [], getData: () => 'words' } })
+    expect(pasted).toBe(true)
+  })
+
+  it('shows the formatted original a reply quotes on asking, and can leave it out', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
+    expect(document.querySelector('iframe')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Quoted message/ }))
+    expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<b>Lunch?</b>')
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out the quoted message' }))
+    expect(screen.queryByRole('button', { name: /Quoted message/ })).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0]).not.toHaveProperty('quote')
+  })
+})

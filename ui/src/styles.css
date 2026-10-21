@@ -1161,6 +1161,21 @@ summary {
   margin: 0 var(--s6) 10px;
 }
 
+/* A reply's formatted original, below what is written; it shows on asking, kept short so the text keeps the room. */
+.quoted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s6) 10px;
+}
+
+.quoted .mail {
+  max-height: 240px;
+  margin-top: 0;
+  overflow: auto;
+}
+
 .composer-foot {
   flex-wrap: wrap;
   display: flex;

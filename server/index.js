@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
+import { quoteOf } from './format.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
@@ -225,9 +226,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       text: (parsed.text ?? '').replace(/\n$/, ''),
       inReplyTo: parsed.inReplyTo,
       references: [parsed.references].flat().filter(Boolean),
+      // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
       attachments: parsed.attachments
-        .filter((a) => !a.related)
-        .map((a) => ({ filename: a.filename ?? 'attachment', contentType: a.contentType, size: a.size, content: a.content.toString('base64') })),
+        .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))
+        .map((a) => ({
+          filename: a.filename ?? 'attachment',
+          contentType: a.contentType,
+          size: a.size,
+          content: a.content.toString('base64'),
+          ...(a.related && { cid: a.cid }),
+        })),
+      ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
       saved: { accountId: account, folder, uid: Number(uid) },
     })
   })
@@ -236,7 +245,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/drafts', async (req, res) => {
     const { saved, ...draft } = req.body
     const account = getAccount(draft.accountId)
-    const raw = await smtp.compose(account, draft, { keepBcc: true })
+    const raw = await smtp.compose(account, draft, { forDrafts: true })
     // A draft moved to another account by its From line leaves the old account's Drafts.
     if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)

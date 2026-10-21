@@ -564,13 +564,27 @@ describe('drafts', () => {
     })
   })
 
+  it('opens a saved draft with its Markdown, its images and the original it quotes', async () => {
+    const { compose } = await vi.importActual('./send.js')
+    const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
+    const image = { filename: 'photo.png', contentType: 'image/png', size: 8, content: png, cid: 'photo@dispatch' }
+    const quote = `<p>Anna wrote:</p><blockquote><p>Hi <b>there</b></p><img alt="logo" src="data:image/png;base64,${png}"></blockquote>`
+    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text: 'Look: ![photo.png](cid:photo@dispatch)', quote, attachments: [image] }
+    mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
+    const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
+    expect(body.text).toBe(draft.text)
+    expect(body.attachments).toEqual([image])
+    // mailparser gives the quote's image back as the data: URI it was.
+    expect(body.quote).toBe(quote)
+  })
+
   it('saves a draft with its Bcc, in place of the version before', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 13 })
     const draft = { accountId: one.id, to: 'a@example.com', bcc: 'b@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const { body } = await api('drafts', { ...draft, saved })
     expect(body).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
-    expect(smtp.compose).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draft, { keepBcc: true })
+    expect(smtp.compose).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draft, { forDrafts: true })
     expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), Buffer.from('raw message'), saved)
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })

@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { htmlToText, inline, markdownToHtml, messageHtml, quoteOf } from './format.js'
+
+describe('inline', () => {
+  it('writes bold, italic, struck-out text and code', () => {
+    expect(inline('**bold**, __bold__, *italic*, _italic_, ~~gone~~ and `a*b*c`')).toBe(
+      '<strong>bold</strong>, <strong>bold</strong>, <em>italic</em>, <em>italic</em>, <s>gone</s> and <code>a*b*c</code>',
+    )
+    expect(inline('***both***')).toBe('<em><strong>both</strong></em>')
+  })
+
+  it('leaves marks alone that are not around words', () => {
+    expect(inline('snake_case_name, 2 * 3 * 4, a ** b')).toBe('snake_case_name, 2 * 3 * 4, a ** b')
+    expect(inline('\\*not italic\\*')).toBe('*not italic*')
+  })
+
+  it('links, with the words given or the address itself', () => {
+    expect(inline('[the plan](https://example.com/plan?a=1&b=2), **[bold](example.com)**')).toBe(
+      '<a href="https://example.com/plan?a=1&amp;b=2">the plan</a>, <strong><a href="https://example.com">bold</a></strong>',
+    )
+    expect(inline('See https://example.com/a_b_c.')).toBe('See <a href="https://example.com/a_b_c">https://example.com/a_b_c</a>.')
+    expect(inline('[write](anna@example.com)')).toBe('<a href="mailto:anna@example.com">write</a>')
+  })
+
+  it('refuses links that would run code', () => {
+    expect(inline('[click](javascript:alert(1))')).not.toContain('href')
+    expect(inline('![x](javascript:alert(1))')).not.toContain('<img')
+  })
+
+  it('shows HTML as written, never as markup', () => {
+    expect(inline('<script>alert("x")</script> & <b>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;')
+    expect(inline('[a](https://x.com/"onmouseover="alert(1))')).not.toMatch(/"onmouseover/)
+  })
+
+  it('shows images by their cid:', () => {
+    expect(inline('![photo.png](cid:abc@dispatch)')).toBe('<img src="cid:abc@dispatch" alt="photo.png" style="max-width:100%">')
+  })
+})
+
+describe('markdownToHtml', () => {
+  it('keeps each line break, and makes paragraphs of what blank lines part', () => {
+    expect(markdownToHtml('Hi Anna,\nhow are you?\n\nBest')).toBe('<p>Hi Anna,<br>\nhow are you?</p>\n<p>Best</p>')
+  })
+
+  it('writes lists, nested ones too, numbered from where they start', () => {
+    expect(markdownToHtml('Bring:\n- bread\n- **wine**\n  - red\n\n3. three\n4. four')).toBe(
+      '<p>Bring:</p>\n<ul><li>bread</li><li><strong>wine</strong>\n<ul><li>red</li></ul></li></ul>\n<ol start="3"><li>three</li><li>four</li></ol>',
+    )
+  })
+
+  it('ends a list at a line not indented under it', () => {
+    expect(markdownToHtml('- bread\n- wine\nThanks')).toBe('<ul><li>bread</li><li>wine</li></ul>\n<p>Thanks</p>')
+    expect(markdownToHtml('- bread\n  from the baker')).toBe('<ul><li>bread<br>\nfrom the baker</li></ul>')
+  })
+
+  it('writes quotes, nested ones too', () => {
+    expect(markdownToHtml('> one\n> > two')).toMatch(/^<blockquote style="[^"]+"><p>one<\/p>\n<blockquote style="[^"]+"><p>two<\/p><\/blockquote><\/blockquote>$/)
+  })
+
+  it('keeps a signature as written', () => {
+    expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
+  })
+})
+
+describe('quoteOf', () => {
+  it('gives back the quote a message was written with', () => {
+    const quote = '<p>On Monday, Anna wrote:</p><blockquote><div>Hello <b>there</b></div></blockquote>'
+    expect(quoteOf(messageHtml('Thanks', quote))).toBe(quote)
+  })
+
+  it('finds none without one, or without HTML', () => {
+    expect(quoteOf(messageHtml('Thanks'))).toBeUndefined()
+    expect(quoteOf(false)).toBeUndefined()
+  })
+})
+
+describe('htmlToText', () => {
+  it('writes what the HTML says as text: links with their addresses, lists, quotes and images by name', () => {
+    const html = messageHtml('Hi **Anna**, see [the plan](https://example.com) or https://example.com.\n\n- one\n- two\n\n![photo.png](cid:a@b)\n\n> quoted')
+    expect(htmlToText(html)).toBe('Hi Anna, see the plan <https://example.com> or https://example.com.\n\n- one\n- two\n\n[photo.png]\n\n> quoted')
+  })
+
+  it('leaves out styles a quoted message carries', () => {
+    expect(htmlToText(messageHtml('Thanks', '<p>Anna wrote:</p><blockquote><style>p { color: red }</style><p>Hello</p></blockquote>'))).toBe(
+      'Thanks\n\nAnna wrote:\n\n> Hello',
+    )
+  })
+})

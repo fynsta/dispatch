@@ -1,8 +1,10 @@
-import { BellRing, Clock, Paperclip, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, Quote, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
 import { signatureBlock, swapSignature } from './drafts'
+import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
+import { MailFrame } from './Reader'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
 
@@ -36,7 +38,8 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const [choice, setChoice] = useState(0)
   const body = useRef<HTMLTextAreaElement>(null)
   const files = useRef<HTMLInputElement>(null)
-  const caret = useRef<number | null>(null)
+  const caret = useRef<[number, number] | null>(null)
+  const [showQuote, setShowQuote] = useState(false)
   // A new message's body starts above its signature, not below it, wherever focus comes from.
   const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
@@ -53,10 +56,10 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     body.current?.setSelectionRange(0, 0)
   }, [])
 
-  // After a snippet goes in, the caret goes to its end.
+  // After a snippet or formatting goes in, the caret goes where it says.
   useLayoutEffect(() => {
     if (caret.current === null) return
-    body.current?.setSelectionRange(caret.current, caret.current)
+    body.current?.setSelectionRange(...caret.current)
     caret.current = null
   }, [draft.text])
 
@@ -126,12 +129,42 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     if (!typing) return
     const text = snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
     setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
-    caret.current = typing.start + text.length
+    caret.current = [typing.start + text.length, typing.start + text.length]
     setTyping(null)
   }
 
-  function onBodyKey(e: KeyboardEvent) {
-    if (!offered.length || e.metaKey || e.ctrlKey) return
+  /** Makes an edit as typing would, so ⌘Z takes it back; where the browser cannot, it changes the text itself. */
+  function apply({ from, to, insert, select }: Edit) {
+    const area = body.current
+    if (!area) return
+    caret.current = select
+    area.focus()
+    area.setSelectionRange(from, to)
+    if (!document.execCommand?.('insertText', false, insert)) setDraft((d) => ({ ...d, text: d.text.slice(0, from) + insert + d.text.slice(to) }))
+  }
+
+  /** The formatting shortcuts, which write Markdown: ⌘B, ⌘I, ⌘K, and ⌘⇧7, 8 and 9 for lists and quotes, as in Gmail. */
+  function format(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const { value, selectionStart: start, selectionEnd: end } = e.currentTarget
+    const command = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
+    if (command && !e.shiftKey && !e.altKey && key === 'b') return wrap(value, start, end, '**')
+    if (command && !e.shiftKey && !e.altKey && key === 'i') return wrap(value, start, end, '*')
+    if (command && !e.shiftKey && !e.altKey && key === 'k') return link(value, start, end)
+    if (command && e.shiftKey && e.code === 'Digit7') return toggleLines(value, start, end, 'numbers')
+    if (command && e.shiftKey && e.code === 'Digit8') return toggleLines(value, start, end, 'bullets')
+    if (command && e.shiftKey && e.code === 'Digit9') return toggleLines(value, start, end, 'quote')
+    if (e.key === 'Enter' && !command && !e.shiftKey && !e.altKey && start === end) return continueList(value, start)
+  }
+
+  function onBodyKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!offered.length || e.metaKey || e.ctrlKey) {
+      const edit = format(e)
+      if (!edit) return
+      e.preventDefault()
+      e.stopPropagation()
+      return apply(edit)
+    }
     if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offered.length)
     else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offered.length) % offered.length)
     else if (e.key === 'Enter' || e.key === 'Tab') insert(offered[choice] ?? offered[0])
@@ -156,9 +189,22 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     onClose()
   }
 
-  async function attach(list: FileList | null) {
+  async function attach(list: FileList | File[] | null) {
     const added = await Promise.all([...(list ?? [])].map(read))
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+  }
+
+  /** Images pasted or dropped into the text go where the caret is, as Markdown that shows them; other files are attached. */
+  async function putIn(list: FileList, area: HTMLTextAreaElement) {
+    const all = [...list]
+    const images = all.filter((f) => f.type.startsWith('image/'))
+    if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
+    if (!images.length) return
+    const { selectionStart: from, selectionEnd: to } = area
+    const added = await Promise.all(images.map(async (f) => ({ ...(await read(f)), cid: `${crypto.randomUUID()}@dispatch` })))
+    setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+    const insert = added.map((a) => `![${a.filename.replace(/[[\]]/g, '')}](cid:${a.cid})`).join('\n')
+    apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -228,6 +274,17 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           onChange={(e) => (set('text')(e), notice(e.target))}
           onSelect={(e) => notice(e.currentTarget)}
           onKeyDown={onBodyKey}
+          onPaste={(e) => {
+            if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return
+            e.preventDefault()
+            putIn(e.clipboardData.files, e.currentTarget)
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return
+            e.preventDefault()
+            e.stopPropagation()
+            putIn(e.dataTransfer.files, e.currentTarget)
+          }}
           onBlur={() => setTyping(null)}
           onMouseDown={(e) => {
             if (placed.current) return
@@ -242,6 +299,17 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           }}
           placeholder={snippets.length ? 'Write your message… Type ; for a snippet.' : 'Write your message…'}
         />
+        {draft.quote && (
+          <div className="quoted">
+            <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
+              <Quote size={14} /> {showQuote ? 'Hide the quoted message' : 'Quoted message'}
+            </button>
+            <button className="icon small" aria-label="Leave out the quoted message" title="Leave out the quoted message" onClick={() => setDraft(({ quote, ...d }) => d)}>
+              <X size={12} />
+            </button>
+            {showQuote && <MailFrame html={draft.quote} remote={false} />}
+          </div>
+        )}
         {offered.length > 0 && (
           <div className="snippets" role="listbox">
             {offered.map((s, i) => (
@@ -260,9 +328,9 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
             ))}
           </div>
         )}
-        {draft.attachments.length > 0 && (
+        {draft.attachments.some((a) => !a.cid) && (
           <div className="files">
-            {draft.attachments.map((a, i) => (
+            {draft.attachments.map((a, i) => !a.cid && (
               <span key={i} className="file">
                 <Paperclip size={14} /> {a.filename}
                 <button className="icon small" onClick={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}>
