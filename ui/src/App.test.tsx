@@ -726,7 +726,7 @@ describe('writing', () => {
     await start(server)
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
-    expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(await screen.findByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
     expect(chips()).toHaveLength(0)
   })
 
@@ -847,6 +847,32 @@ describe('sending', () => {
       subject: 'Fwd: Quarterly numbers',
       attachments: [{ filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }],
     })
+  })
+
+  it('opens a forward before its attachments are in, and sends it once they are', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    const contents = files.map(({ filename, contentType, size }) => ({ filename, contentType, size, content: btoa(`Content of ${filename}`) }))
+    let arrive = () => {}
+    server.on('GET attachments', () => new Promise((resolve) => (arrive = () => resolve(contents))))
+    await start(server)
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
+    expect(chips().map((c) => [c.textContent?.trim(), c.classList.contains('arriving')])).toEqual([
+      ['q3.pdf', true],
+      ['notes.txt', true],
+    ])
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(await screen.findByText('Waiting for the attachments…')).toBeInTheDocument()
+    expect(server.requests('POST drafts')).toHaveLength(0)
+
+    await act(async () => arrive())
+    await toasted('Sending…')
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual(contents)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({ to: 'carla@example.com', attachments: contents })
   })
 
   it('sends later, and Z takes it off the schedule into the composer', async () => {

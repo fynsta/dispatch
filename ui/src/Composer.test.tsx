@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../test/fake-backend'
-import type { Draft } from './api'
+import type { Attachment, Draft } from './api'
 import { Composer } from './Composer'
 import { parse } from './times'
 
@@ -395,5 +395,82 @@ describe('attachments', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
+  })
+})
+
+describe('a forward’s attachments, on their way', () => {
+  const q3: Attachment = { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }
+
+  /** A forward's file that comes in, or fails to, when `arrive` says. */
+  function onTheWay() {
+    let arrive!: (files: Attachment[] | Error) => void
+    const files = new Promise<Attachment[] | Error>((resolve) => (arrive = resolve))
+    return { attaching: { names: ['q3.pdf'], files }, arrive: (files: Attachment[] | Error) => act(async () => arrive(files)) }
+  }
+
+  it('shows them coming, and closes once they are in, saving them', async () => {
+    const way = onTheWay()
+    const { server, onClose } = open({ subject: 'Fwd: Numbers' }, { attaching: way.attaching })
+    expect(document.querySelector('.file.arriving')).toHaveTextContent('q3.pdf')
+    type(field('To')!, 'anna@example.com')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    expect(status()).toBe('Waiting for the attachments…')
+    expect(onClose).not.toHaveBeenCalled()
+    await way.arrive([q3])
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    const [save] = server.requests('POST drafts')
+    expect(save.body.attachments).toEqual([q3])
+    expect(onClose).toHaveBeenCalledWith(save.result)
+  })
+
+  it('sends later once they are in', async () => {
+    const way = onTheWay()
+    const { onSendLater } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
+    expect(status()).toBe('Waiting for the attachments…')
+    expect(onSendLater).not.toHaveBeenCalled()
+    await way.arrive([q3])
+    await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
+    expect(onSendLater.mock.calls[0][0].attachments).toEqual([q3])
+    expect(onSendLater.mock.calls[0][1]).toEqual(parse('tomorrow 9am'))
+  })
+
+  it('does not send without them when they cannot be had, and says so', async () => {
+    const way = onTheWay()
+    const { onSend } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await way.arrive(new Error('This message is gone; it may have been moved.'))
+    expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(document.querySelector('.file')).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    // Asked again, it sends without them.
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].attachments).toEqual([])
+  })
+
+  it('leaves a forward nobody has touched out of Drafts once they are in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const way = onTheWay()
+    const { server, onClose } = open({ subject: 'Fwd: Numbers', text: 'Forwarded' }, { attaching: way.attaching })
+    await way.arrive([q3])
+    expect(document.querySelector('.file:not(.arriving)')).toHaveTextContent('q3.pdf')
+    await act(() => vi.advanceTimersByTimeAsync(2500))
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('saves them in place of a version saved before they came', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const way = onTheWay()
+    const { server } = open({ subject: 'Fwd: Numbers' }, { attaching: way.attaching })
+    type(field('To')!, 'anna@example.com')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual([])
+    await way.arrive([q3])
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')[1].body).toMatchObject({ attachments: [q3], saved: server.requests('POST drafts')[0].result })
   })
 })

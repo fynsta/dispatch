@@ -24,7 +24,7 @@ import {
   type Split,
   type Summary,
 } from './api'
-import { Composer } from './Composer'
+import { Composer, type Attaching } from './Composer'
 import { blankDraft, replyDraft, type ReplyKind } from './drafts'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
@@ -115,7 +115,7 @@ export function App() {
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
-  const [composing, setComposing] = useState<{ draft: Draft; error?: string } | null>(null)
+  const [composing, setComposing] = useState<{ draft: Draft; error?: string; attaching?: Attaching } | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const cursor = useRef<Cursor | null>(null)
   const loadId = useRef(0)
@@ -639,11 +639,9 @@ export function App() {
       const message = loaded.current.get(target.id) ?? (await api<Message>(`message?${where}`))
       const draft = replyDraft(kind, message, account, settings.signatures?.[account.id])
       if (kind !== 'forward' || !message.attachments.length) return setComposing({ draft })
-      // A forward carries the message's files; if they cannot be had, it opens without them and says so.
-      await api<Attachment[]>(`attachments?${where}`).then(
-        (attachments) => setComposing({ draft: { ...draft, attachments } }),
-        (e: Error) => setComposing({ draft, error: `The attachments could not be added: ${e.message}` }),
-      )
+      // A forward opens at once, and its message's files follow.
+      const files = api<Attachment[]>(`attachments?${where}`).catch((e: Error) => e)
+      setComposing({ draft, attaching: { names: message.attachments.map((a) => a.filename), files } })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1175,6 +1173,7 @@ export function App() {
         <Composer
           key={JSON.stringify(composing.draft.saved ?? null) + (composing.error ?? '')}
           draft={composing.draft}
+          attaching={composing.attaching}
           error={composing.error}
           accounts={accounts}
           signatures={settings.signatures ?? {}}
