@@ -1595,6 +1595,35 @@ summary {
   outline: 0;
 }
 
+.identity-edit {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.identity-edit input,
+.identity-edit textarea {
+  padding: 8px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  outline: 0;
+  min-width: 0;
+}
+
+.identity-edit input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.identity-edit textarea,
+.identity-found {
+  grid-column: 1 / -1;
+}
+
 .snippet-edit .name {
   display: flex;
   align-items: center;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Message } from './api'
-import { blankDraft, replyDraft, signatureBlock, swapSignature } from './drafts'
+import type { Account, Identity, Message } from './api'
+import { blankDraft, identityFor, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -132,5 +132,43 @@ describe('replyDraft', () => {
   it('starts without a signature when the account has none', () => {
     const m = message({ text: 'Hi' })
     expect(replyDraft('reply', m, account).text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Hi`)
+  })
+})
+
+describe('identities', () => {
+  const identities: Identity[] = [
+    { name: 'Me', email: 'me@example.com', source: 'account' },
+    { name: 'Me', email: 'me@alias.com', source: 'google' },
+    { name: 'Sales', email: 'sales@example.com', source: 'manual' },
+  ]
+
+  it('answers from the address a message was sent to', () => {
+    expect(identityFor(message({ to: [ben], cc: [{ name: '', address: 'Sales@Example.com' }] }), account, identities)).toBe('sales@example.com')
+    expect(identityFor(message({ to: [{ name: '', address: 'me@alias.com' }, { name: '', address: 'sales@example.com' }] }), account, identities)).toBe('me@alias.com')
+  })
+
+  it('answers your own message from the address it was from', () => {
+    expect(identityFor(message({ from: { name: 'Sales', address: 'sales@example.com' }, to: [anna] }), account, identities)).toBe('sales@example.com')
+  })
+
+  it('leaves the account’s own address, or none found, to the account', () => {
+    expect(identityFor(message(), account, identities)).toBeUndefined()
+    expect(identityFor(message({ to: [{ name: 'List', address: 'list@example.org' }], cc: [] }), account, identities)).toBeUndefined()
+  })
+
+  it('replies from the identity, leaving it out of the copies', () => {
+    const m = message({ to: [{ name: 'Sales', address: 'sales@example.com' }, ben], cc: [me] })
+    const draft = replyDraft('all', m, account, 'Sales team', 'sales@example.com')
+    expect(draft.from).toBe('sales@example.com')
+    expect(draft.cc).toBe('Ben <ben@example.com>')
+    expect(draft.text).toMatch(/^\n\n-- \nSales team\n/)
+    expect(replyDraft('reply', m, account)).not.toHaveProperty('from')
+  })
+
+  it('takes the identity’s signature, or else the account’s', () => {
+    const signatures = { me: 'Me', 'me sales@example.com': 'Sales team', 'me me@alias.com': '  ' }
+    expect(signatureOf(signatures, 'me', 'sales@example.com')).toBe('Sales team')
+    expect(signatureOf(signatures, 'me', 'me@alias.com')).toBe('Me')
+    expect(signatureOf(signatures, 'me')).toBe('Me')
   })
 })

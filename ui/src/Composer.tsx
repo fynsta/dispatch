@@ -1,8 +1,8 @@
 import { BellRing, Clock, Paperclip, Quote, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
-import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
-import { signatureBlock, swapSignature } from './drafts'
+import { api, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
+import { signatureBlock, signatureOf, swapSignature } from './drafts'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame, useDarkScheme } from './Reader'
 import { When } from './When'
@@ -15,6 +15,8 @@ type Props = {
   draft: Draft
   attaching?: Attaching
   accounts: Account[]
+  /** What each account can send from, by account ID; until they are known, each account's own address. */
+  identities?: Record<string, Identity[]>
   signatures: Record<string, string>
   snippets: Snippet[]
   error?: string
@@ -34,7 +36,7 @@ type Typing = { start: number; end: number; name: string }
 
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
-export function Composer({ draft: initial, attaching, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
+export function Composer({ draft: initial, attaching, accounts, identities = {}, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
   const [draft, setDraft] = useState(initial)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
@@ -105,7 +107,7 @@ export function Composer({ draft: initial, attaching, accounts, signatures, snip
 
   /** Nothing written yet: no recipients, subject or files, and no text but the signature. */
   const isEmpty = (d: Draft) =>
-    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && d.text.trim() === signatureBlock(signatures[d.accountId]).trim()
+    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim()
 
   useEffect(() => {
     const timer = setTimeout(() => save(draft), 2000)
@@ -131,9 +133,18 @@ export function Composer({ draft: initial, attaching, accounts, signatures, snip
   const set = (field: keyof Draft) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setDraft((d) => ({ ...d, [field]: e.target.value }))
   const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => setDraft((d) => ({ ...d, [field]: value }))
-  const setAccount = (e: ChangeEvent<HTMLSelectElement>) => {
-    const accountId = e.target.value
-    setDraft((d) => ({ ...d, accountId, text: swapSignature(d.text, signatures[d.accountId], signatures[accountId]) }))
+  // The From line lists every account's identities; picking one sets the account and the address it goes from.
+  const senders = accounts.flatMap((a) => (identities[a.id]?.length ? identities[a.id] : [{ name: a.name, email: a.email }]).map((i) => ({ account: a, ...i })))
+  const senderKey = (accountId: string, email?: string) => (email && email !== accounts.find((a) => a.id === accountId)?.email ? `${accountId} ${email}` : accountId)
+  const setSender = (e: ChangeEvent<HTMLSelectElement>) => {
+    const { account, email } = senders.find((s) => senderKey(s.account.id, s.email) === e.target.value)!
+    const from = email === account.email ? undefined : email
+    setDraft(({ from: before, ...d }) => ({
+      ...d,
+      accountId: account.id,
+      ...(from && { from }),
+      text: swapSignature(d.text, signatureOf(signatures, d.accountId, before), signatureOf(signatures, account.id, from)),
+    }))
   }
 
   function addressed() {
@@ -274,15 +285,19 @@ export function Composer({ draft: initial, attaching, accounts, signatures, snip
             <X size={16} />
           </button>
         </div>
-        {accounts.length > 1 && (
+        {senders.length > 1 && (
           <label className="field">
             <span>From</span>
-            <select value={draft.accountId} onChange={setAccount}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name ? `${a.name} <${a.email}>` : a.email}
+            <select value={senderKey(draft.accountId, draft.from)} onChange={setSender}>
+              {senders.map((s) => (
+                <option key={senderKey(s.account.id, s.email)} value={senderKey(s.account.id, s.email)}>
+                  {s.name ? `${s.name} <${s.email}>` : s.email}
                 </option>
               ))}
+              {/* A draft from an address no longer listed keeps it until another is picked. */}
+              {draft.from && !senders.some((s) => s.account.id === draft.accountId && s.email === draft.from) && (
+                <option value={senderKey(draft.accountId, draft.from)}>{draft.from}</option>
+              )}
             </select>
           </label>
         )}

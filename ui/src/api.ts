@@ -1,6 +1,8 @@
 export type Person = { name?: string; address?: string }
 /** `label` and `color` are what the user set in Dispatch: what to call the account, and its hue. */
 export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
+/** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
+export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
 /** `parent` is the path of the folder it is in, which need not be listed. */
 export type Folder = { path: string; name: string; role: string | null; parent?: string | null }
 export type Summary = {
@@ -63,6 +65,8 @@ export type Invite = {
 export type Attachment = { filename: string; contentType: string; content: string; size: number; cid?: string }
 export type Draft = {
   accountId: string
+  /** The address of the account's identity it goes from, when not the account's own. */
+  from?: string
   to: string
   cc: string
   bcc: string
@@ -87,7 +91,10 @@ export type Snippet = { name: string; text: string }
 export type Split = 'important' | 'other'
 export type Settings = {
   imagesFrom?: string[]
+  /** By account ID, or by account ID and an identity's address, as `${accountId} ${email}`, for one that differs. */
   signatures?: Record<string, string>
+  /** Addresses typed in to send from, by account ID. */
+  identities?: Record<string, { name: string; email: string }[]>
   snippets?: Snippet[]
   /** False when the inbox is not split into Important and Other. */
   split?: boolean

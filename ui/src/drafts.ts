@@ -1,4 +1,4 @@
-import { formatPerson, type Account, type Draft, type Message, type Person } from './api'
+import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from './api'
 
 export type ReplyKind = 'reply' | 'all' | 'forward'
 
@@ -10,6 +10,20 @@ export function swapSignature(text: string, before?: string, after?: string) {
   const old = signatureBlock(before)
   if (!old) return text
   return text.includes(old) ? text.replace(old, signatureBlock(after)) : text
+}
+
+/** The signature of the identity a draft goes from, or, without one of its own, its account's. */
+export const signatureOf = (signatures: Record<string, string>, accountId: string, from?: string) =>
+  (from && signatures[`${accountId} ${from}`]?.trim()) || signatures[accountId]
+
+/**
+ * The identity to answer `message` from, by address: the one it was from, if it is the user's, or else the first it was
+ * addressed to. Undefined for the account's own address, or when it went to none of them, as through a list.
+ */
+export function identityFor(message: Message, account: Account, identities: Identity[]) {
+  const people = [message.from, ...message.to, ...message.cc]
+  const found = people.map((p) => identities.find((i) => i.email === p.address?.toLowerCase())).find(Boolean)
+  return found && found.email !== account.email.toLowerCase() ? found.email : undefined
 }
 
 export const blankDraft = (accountId: string, signature?: string): Draft => ({
@@ -43,9 +57,9 @@ function withOriginal(text: string, intro: string[], message: Message, quote: bo
   return { text: `${text}\n\n${intro.join('\n')}\n${original}` }
 }
 
-/** A reply, reply to all or forward of `message`, the signature above what it quotes. */
-export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string): Draft {
-  const draft = blankDraft(account.id, signature)
+/** A reply, reply to all or forward of `message`, from the identity `from` if given, the signature above what it quotes. */
+export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string): Draft {
+  const draft = { ...blankDraft(account.id, signature), ...(from && { from }) }
   if (kind === 'forward') {
     const header = [`From: ${formatPerson(message.from)}`, `Date: ${when(message)}`, `Subject: ${message.subject}`, `To: ${list(message.to)}`]
     return {
@@ -54,7 +68,7 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
       ...withOriginal(draft.text, ['---------- Forwarded message ----------', ...header], message, false),
     }
   }
-  const own = (p: Person) => p.address?.toLowerCase() === account.email.toLowerCase()
+  const own = (p: Person) => [account.email.toLowerCase(), from].includes(p.address?.toLowerCase())
   // Answering your own message writes again to the people it went to.
   const sender = own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
   const isOwnOrSender = (p: Person) => own(p) || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())

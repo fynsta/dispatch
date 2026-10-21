@@ -923,6 +923,7 @@ describe('search and the palette', () => {
     ['compose', () => screen.getByText('New message')],
     ['accounts', () => screen.getByRole('heading', { name: 'Accounts' })],
     ['signatures', () => screen.getByRole('heading', { name: 'Signatures and snippets' })],
+    ['send-as', () => screen.getByRole('heading', { name: 'Send-as addresses' })],
     ['keyboard', () => screen.getByRole('heading', { name: 'Keyboard shortcuts' })],
   ])('runs %s from the palette', async (text, shown) => {
     await start()
@@ -1144,6 +1145,24 @@ describe('sending', () => {
     expect(server.requests('POST send')).toHaveLength(1)
     expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', to: 'Ben Okafor <ben@example.com>', subject: 'Re: Quarterly numbers', inReplyTo: '<numbers@test>' })
     await toasted('Sent')
+  })
+
+  it('answers from the address the message was sent to, with its signature', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = new FakeServer({
+      accounts: [me],
+      mail: [mail({ subject: 'Order 42', messageId: '<order@test>', from: ben, to: [{ name: 'Help', address: 'help@example.com' }], date: day(14) })],
+    })
+    server.sendAs = { a1: [{ name: 'Me for Support', email: 'help@example.com', source: 'google' }] }
+    server.settings = { signatures: { a1: 'Me', 'a1 help@example.com': 'Support' } }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET identities')).toHaveLength(1))
+    press('r')
+    await waitFor(() => expect(field('From')).toHaveValue('a1 help@example.com'))
+    expect(body().value).toMatch(/^\n\n-- \nSupport\n/)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', from: 'help@example.com', to: 'Ben Okafor <ben@example.com>' })
   })
 
   it('takes the message back to the composer with Z before it goes', async () => {

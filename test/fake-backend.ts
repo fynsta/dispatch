@@ -8,6 +8,7 @@ import {
   type Contact,
   type Draft,
   type Folder,
+  type Identity,
   type Message,
   type Moved,
   type Muted,
@@ -98,6 +99,8 @@ export class FakeServer {
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
   desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null } = { quickLook: false, mailApp: null }
+  /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
+  sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
   /** Accounts that fail to list their messages. */
   errors: { email: string; error: string }[] = []
@@ -207,6 +210,17 @@ export class FakeServer {
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
     'POST quicklook': () => ({}),
+    'GET identities': () =>
+      Object.fromEntries(
+        this.accounts.map((a) => [
+          a.id,
+          [
+            { name: a.name, email: a.email, source: 'account' },
+            ...(this.sendAs[a.id] ?? []),
+            ...(this.settings.identities?.[a.id] ?? []).map((i) => ({ ...i, source: 'manual' })),
+          ],
+        ]),
+      ),
     'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
     'GET scheduled': () => this.scheduled,
     'GET contacts': () => this.contacts,

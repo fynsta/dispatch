@@ -238,6 +238,30 @@ describe('fields', () => {
     expect(body()).toHaveValue('Hi\n\n-- \nMe\nWork Inc.')
   })
 
+  it('offers each account’s other addresses, and their signatures', () => {
+    const identities = {
+      a1: [
+        { name: 'Me', email: 'me@example.com', source: 'account' as const },
+        { name: 'Support', email: 'help@example.com', source: 'manual' as const },
+      ],
+    }
+    const { onSend } = open({ to: 'ben@example.com', text: 'Hi\n\n-- \nMe' }, { identities, signatures: { a1: 'Me', 'a1 help@example.com': 'The support team' } })
+    expect(field('From')).toHaveValue('a1')
+    fireEvent.change(field('From')!, { target: { value: 'a1 help@example.com' } })
+    expect(field('From')).toHaveValue('a1 help@example.com')
+    expect(body()).toHaveValue('Hi\n\n-- \nThe support team')
+    fireEvent.change(field('From')!, { target: { value: 'a1' } })
+    expect(body()).toHaveValue('Hi\n\n-- \nMe')
+    fireEvent.change(field('From')!, { target: { value: 'a1 help@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    return waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'a1', from: 'help@example.com' })))
+  })
+
+  it('keeps the address a draft was written from', () => {
+    open({ from: 'old@example.com' }, { identities: { a1: [{ name: 'Me', email: 'me@example.com', source: 'account' }] }, accounts: [me, work] })
+    expect(field('From')).toHaveValue('a1 old@example.com')
+  })
+
   it('leaves a signature the user changed', () => {
     open({ text: 'Hi, Me' }, { accounts: [me, work], signatures: { a1: 'Me', a2: 'Work' } })
     fireEvent.change(field('From')!, { target: { value: 'a2' } })

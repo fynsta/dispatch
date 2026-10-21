@@ -40,6 +40,7 @@ import {
   type Cursor,
   type Draft,
   type Folder,
+  type Identity,
   type Message,
   type Moved,
   type Muted,
@@ -53,8 +54,9 @@ import {
   type Summary,
 } from './api'
 import { Composer, type Attaching } from './Composer'
-import { blankDraft, replyDraft, type ReplyKind } from './drafts'
+import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { folderName, ROLE_NAMES } from './folders'
+import { IdentitySettings } from './Identities'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { Reader, type ReaderControl } from './Reader'
@@ -76,6 +78,7 @@ type Overlay =
   | { name: 'shortcuts' }
   | { name: 'accounts'; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'writing' }
+  | { name: 'identities' }
   | { name: 'source'; summary: Summary }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
@@ -212,6 +215,14 @@ export function App() {
     }
   }, [notify, refreshFolders])
 
+  // What each account can send from; Gmail's addresses come from the server.
+  const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
+  const refreshIdentities = useCallback(() => {
+    api<Record<string, Identity[]>>('identities')
+      .then(setIdentities)
+      .catch(() => {})
+  }, [])
+
   const refreshScheduled = useCallback(() => {
     api<Scheduled>('scheduled')
       .then(setScheduled)
@@ -299,6 +310,10 @@ export function App() {
 
   // Which accounts there are: a label or color changed leaves the list as it is.
   const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+
+  useEffect(() => {
+    if (accountIds) refreshIdentities()
+  }, [accountIds, refreshIdentities])
   useEffect(() => {
     if (accountIds === null) return
     // The splash leaves once there is something to show: the welcome without accounts, or the first page of mail.
@@ -712,7 +727,9 @@ export function App() {
     const target = list.findLast((m) => !m.draft) ?? thread.latest
     try {
       const message = await bodies.get(target)
-      const draft = replyDraft(kind, message, account, settings.signatures?.[account.id])
+      // From the address it was sent to, with that address's signature.
+      const from = identityFor(message, account, identities[account.id] ?? [])
+      const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
       if (kind !== 'forward' || !message.attachments.length) return setComposing({ draft })
       // A forward opens at once, and its message's files follow.
       const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
@@ -840,6 +857,13 @@ export function App() {
     api('settings', changes).catch((e) => notify(e.message))
   }
 
+  function saveIdentities(changes: Pick<Settings, 'identities' | 'signatures'>) {
+    setSettings((s) => ({ ...s, ...changes }))
+    api('settings', changes)
+      .then(refreshIdentities)
+      .catch((e) => notify(e.message))
+  }
+
   function closeComposer(saved?: Saved) {
     setComposing(null)
     if (saved) notify('Saved to Drafts')
@@ -853,6 +877,8 @@ export function App() {
     setAccounts((list) => list && list.map((a) => (a.id === id ? { ...a, ...account } : a)))
     try {
       await api(`accounts/${id}`, account, 'PATCH')
+      // The name mail goes with is the account's own identity's.
+      if (account.name !== undefined) refreshIdentities()
     } catch (e) {
       notify((e as Error).message)
       refreshAccounts()
@@ -1118,6 +1144,7 @@ export function App() {
       run: () => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } }),
     })),
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
+    { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => setOverlay({ name: 'identities' }) },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
@@ -1327,6 +1354,9 @@ export function App() {
         />
       )}
       {overlay?.name === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'identities' && (
+        <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} onClose={() => setOverlay(null)} />
+      )}
       {overlay?.name === 'accounts' && (
         <Accounts
           accounts={accounts}
@@ -1344,6 +1374,7 @@ export function App() {
           attaching={composing.attaching}
           error={composing.error}
           accounts={accounts}
+          identities={identities}
           signatures={settings.signatures ?? {}}
           snippets={settings.snippets ?? []}
           onSend={send}
