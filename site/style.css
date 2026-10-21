@@ -158,6 +158,10 @@ footer {
 footer p {
   margin: 0;
 }
+.footer-links {
+  display: flex;
+  gap: 20px;
+}
 .skip {
   position: absolute;
   top: -100px;
