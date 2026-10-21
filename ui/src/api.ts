@@ -4,10 +4,11 @@ export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; n
 /** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
 export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
 /**
- * `parent` is the path of the folder it is in, which need not be listed. A feed, as a folder of the feeds, has its `url`,
- * the `error` its last fetch ended in, and `icon`, the version of its site's icon, when it has one.
+ * `parent` is the path of the folder it is in, which need not be listed, and `color` its color, in Gmail or set in Dispatch.
+ * A feed, as a folder of the feeds, has its `url`, the `error` its last fetch ended in, and `icon`, the version of its
+ * site's icon, when it has one.
  */
-export type Folder = { path: string; name: string; role: string | null; parent?: string | null; url?: string; error?: string | null; icon?: string | null }
+export type Folder = { path: string; name: string; role: string | null; parent?: string | null; color?: string; url?: string; error?: string | null; icon?: string | null }
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
 export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null }
@@ -171,9 +172,36 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`)
+  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for settings may.
+  if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), { access: data.access as Account['kind'] | undefined })
   return data as T
 }
+
+/** Where a mailbox's auto-reply or filters are kept: with Gmail, Outlook, the mail server's Sieve, or in Dispatch. */
+export type Keeper = 'google' | 'microsoft' | 'sieve' | 'dispatch'
+export type Audience = 'all' | 'contacts' | 'organisation'
+/** `text` is Markdown; `start` and `end` are days, YYYY-MM-DD, from the start of one to the end of the other. */
+export type AutoReply = { enabled: boolean; subject: string; text: string; start: string | null; end: string | null; audience: Audience }
+/** What the account's host can do with an auto-reply, and the one it has; null where it takes none. */
+export type AutoReplyState = { where: Keeper; audiences: Audience[]; schedule: boolean; value: AutoReply } | null
+export type FilterWhen = { from?: string; to?: string; subject?: string; words?: string; attachment?: boolean }
+export type FilterThen = { folder?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean }
+export type Filter = { id: string; when: FilterWhen; then: FilterThen }
+/** The account's filters, what its host lets them do, and those made elsewhere that only show as words. */
+export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; rules: Filter[]; foreign: { id: string; description: string }[] }
+
+/** The colors a folder can have, as Gmail has them for labels. */
+export const FOLDER_COLORS = [
+  { color: '#fb4c2f', name: 'Red' },
+  { color: '#ffad47', name: 'Orange' },
+  { color: '#fad165', name: 'Yellow' },
+  { color: '#16a766', name: 'Green' },
+  { color: '#2da2bb', name: 'Teal' },
+  { color: '#4a86e8', name: 'Blue' },
+  { color: '#a479e2', name: 'Purple' },
+  { color: '#f691b3', name: 'Pink' },
+  { color: '#999999', name: 'Gray' },
+]
 
 export const query = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()

@@ -10,10 +10,12 @@ import * as identities from './identities.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
+import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import { personOf } from './person.js'
 import * as pictures from './pictures.js'
+import * as rules from './rules.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import { all as allSources, FEEDS, filesOf, inviteOf, sourceOf } from './sources.js'
@@ -70,8 +72,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     listAccounts().forEach((account) => {
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       const changed = (account) => sync.soon(account, 'INBOX')
-      mail.watch(account, async (account, arrived) => {
-        const messages = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
+      mail.watch(account, async (account, arrived, { uidvalidity } = {}) => {
+        const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
+        // Filters Dispatch runs itself, for hosts that keep none, before anything notifies.
+        const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
+        if (uidvalidity) rules.ran(account, uidvalidity, arrived)
         unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
         if (!messages.length) return
         broadcast({ type: 'mail', accountId: account.id })
@@ -86,6 +91,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         .sweep(account)
         .then((count) => count && (log.info('mute: moved muted mail to Done', { account: account.id, count }), broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
         .catch((error) => (log.warn('mute: could not look for muted mail', { account: account.id, error }), swept.delete(account.id)))
+      rules
+        .sweep(account)
+        .then((count) => count && (broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
+        .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
   watchAll()
 
@@ -104,6 +113,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // Signing in again may allow what the last sign-in didn't, such as reading contacts for their pictures.
       pictures.forget(signInStatus(req.query.state).accountId)
       identities.forget(signInStatus(req.query.state).accountId)
+      mailbox.forget(signInStatus(req.query.state).accountId)
       res.send(notice('You are signed in. Close this tab and go back to Dispatch.'))
     } catch (e) {
       res.status(400).send(notice(e.message))
@@ -143,6 +153,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     setSecret(saved.id, password)
     await mail.forget(saved.id)
     await sync.stop(saved.id)
+    mailbox.forget(saved.id)
     synced.delete(saved.id)
     log.info('accounts: added', servers(saved))
     res.json(saved)
@@ -163,13 +174,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     cache.forget(req.params.id)
     pictures.forget(req.params.id)
     identities.forget(req.params.id)
+    mailbox.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
   })
 
+  // With `settings`, a sign-in again that also allows Dispatch to change the mailbox's settings.
   app.post('/api/oauth', (req, res) => {
-    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort)
+    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort, { settings: Boolean(req.body.settings) })
     openExternal(url)
     res.json({ state, url })
   })
@@ -179,10 +192,38 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ status, error, accountId })
   })
 
-  // The folders of every source: each account's, and the feeds' once one is followed (see sources.js).
+  // The folders of every source: each account's, with the color each has, in Gmail or as set in Dispatch, and the feeds'
+  // once one is followed (see sources.js).
   app.get('/api/folders', async (req, res) => {
-    res.json(await perAccount('folders', allSources(), async (source) => ({ accountId: source.id, folders: await source.folders() })))
+    res.json(
+      await perAccount('folders', allSources(), async (source) => {
+        const [folders, colors] = await Promise.all([source.folders(), source.kind === 'mail' ? mailbox.folderColors(source.account) : {}])
+        return { accountId: source.id, folders: folders.map((f) => (colors[f.path] ? { ...f, color: colors[f.path] } : f)) }
+      }),
+    )
   })
+
+  app.post('/api/folders/color', async (req, res) => {
+    await mailbox.setFolderColor(getAccount(req.body.accountId), req.body.path, req.body.color ?? null)
+    res.json({})
+  })
+
+  // The account's auto-reply, kept with its mail (see mailbox.js), or null where its host takes none.
+  app.get('/api/autoreply', async (req, res) => res.json(await mailbox.autoReply(getAccount(req.query.account))))
+
+  app.put('/api/autoreply', async (req, res) => {
+    const { accountId, ...value } = req.body
+    res.json(await mailbox.setAutoReply(getAccount(accountId), value))
+  })
+
+  // The account's filters, kept with its mail where its host can, else by Dispatch; each change answers with them all.
+  app.get('/api/filters', async (req, res) => res.json(await mailbox.filters(getAccount(req.query.account))))
+
+  app.post('/api/filters', async (req, res) => res.json(await mailbox.saveFilter(getAccount(req.body.accountId), req.body.rule)))
+
+  app.put('/api/filters/:id', async (req, res) => res.json(await mailbox.saveFilter(getAccount(req.body.accountId), req.body.rule, req.params.id)))
+
+  app.delete('/api/filters/:id', async (req, res) => res.json(await mailbox.deleteFilter(getAccount(req.query.account), req.params.id)))
 
   // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
@@ -513,9 +554,19 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
+  // Signatures that change go to Gmail as well; one it refuses stays in Dispatch, and the UI hears why.
   app.post('/api/settings', (req, res) => {
+    const before = settings().signatures
     updateSettings(req.body)
     res.json(settings())
+    if (!req.body.signatures) return
+    for (const account of listAccounts().filter((a) => a.kind === 'google')) {
+      identities.pushSignatures(account, before, req.body.signatures).then((error) => {
+        if (!error) return
+        const why = error.access ? 'Dispatch may not change Gmail’s settings yet: ⌘K → Allow changes to settings' : error.message
+        broadcast({ type: 'notice', text: `${account.email}’s signature is saved in Dispatch, not in Gmail. ${why}` })
+      })
+    }
   })
 
   // Only the app's own scripts run; mail, shown in a frame without scripts, may load images and styles from anywhere.
@@ -526,7 +577,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.use((error, req, res, next) => {
     // The path alone: the query has the token, and what was searched for.
     log.warn(`${req.method} ${req.path} failed`, { error })
-    res.status(500).json({ error: error.message })
+    // `access`: the provider has not allowed what was asked yet, which signing in again for settings may.
+    res.status(error.access ? 403 : 500).json({ error: error.message, ...(error.access && { access: error.access }) })
   })
 
   const listener = app.listen(port, '127.0.0.1')

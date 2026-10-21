@@ -1,6 +1,7 @@
-import { settings } from './accounts.js'
+import { settings, updateSettings } from './accounts.js'
+import { gmail } from './apis.js'
+import { htmlToMarkdown, markdownToHtml } from './format.js'
 import * as log from './log.js'
-import { accessToken } from './oauth.js'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
 // The account's own comes first. Google accounts add Gmail's "Send mail as" addresses; any account adds addresses
@@ -28,23 +29,18 @@ export async function sender(account, address) {
 }
 
 /**
- * Gmail's "Send mail as" addresses, verified ones only, kept a few minutes. Gmail's settings API takes the
- * https://mail.google.com/ scope the account signed in with; it needs the Gmail API turned on for the Google Cloud project.
- * Without it the account has its own address and those typed in.
+ * Gmail's "Send mail as" addresses, verified ones only, kept a few minutes, and with them their signatures (see
+ * `adoptSignatures`). Gmail's settings API reads them with the https://mail.google.com/ scope the account signed in with;
+ * it needs the Gmail API turned on for the Google Cloud project. Without it the account has its own address and those typed in.
  */
 async function sendAs(account) {
   const known = sendAsLists.get(account.id)
   if (known && known.at > Date.now() - SEND_AS_TTL) return known.list
   let list = []
   try {
-    const response = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs', {
-      headers: { authorization: `Bearer ${await accessToken(account)}` },
-    })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error?.message ?? `Gmail answered ${response.status}.`)
-    list = (body.sendAs ?? [])
-      .filter((s) => s.verificationStatus !== 'pending')
-      .map((s) => ({ name: s.displayName || (s.isPrimary ? account.name : ''), email: s.sendAsEmail.toLowerCase(), source: 'google' }))
+    const found = ((await gmail(account, 'settings/sendAs')).sendAs ?? []).filter((s) => s.verificationStatus !== 'pending')
+    adoptSignatures(account, found)
+    list = found.map((s) => ({ name: s.displayName || (s.isPrimary ? account.name : ''), email: s.sendAsEmail.toLowerCase(), source: 'google' }))
   } catch (error) {
     log.warn('identities: could not read Gmail’s send-as addresses', { account: account.id, error })
   }
@@ -54,3 +50,52 @@ async function sendAs(account) {
 
 /** Forgets an account's send-as addresses, so they are read again. */
 export const forget = (accountId) => sendAsLists.delete(accountId)
+
+/*
+ * Gmail's signatures and Dispatch's stay the same. settings.gmailSignatures keeps, by the key Dispatch keeps a signature
+ * under (the account's ID, or its ID and an address), the signature as Gmail last had it, in Markdown. A signature Gmail
+ * has changed since replaces Dispatch's; one Dispatch changes goes to Gmail (`pushSignatures`). The first time, Gmail's
+ * fills in only where Dispatch has none, so neither one is lost.
+ */
+
+const signatureKey = (account, email) => (email === account.email ? account.id : `${account.id} ${email}`)
+
+function adoptSignatures(account, sendAs) {
+  const { signatures = {}, gmailSignatures = {} } = settings()
+  const nextSignatures = { ...signatures }
+  const nextGmail = { ...gmailSignatures }
+  for (const s of sendAs) {
+    const key = signatureKey(account, s.sendAsEmail.toLowerCase())
+    const theirs = htmlToMarkdown(s.signature ?? '')
+    if (gmailSignatures[key] === theirs) continue
+    if (gmailSignatures[key] !== undefined || !signatures[key]?.trim()) nextSignatures[key] = theirs
+    nextGmail[key] = theirs
+  }
+  if (JSON.stringify(nextGmail) === JSON.stringify(gmailSignatures)) return
+  updateSettings({ signatures: nextSignatures, gmailSignatures: nextGmail })
+  log.info('identities: took signatures from Gmail', { account: account.id })
+}
+
+/**
+ * Gives Gmail the signatures of the account's that changed from `before` to `after` (settings.signatures as the UI saved
+ * them). Resolves to the error of the first Gmail refused, which may need access to settings (see apis.js).
+ */
+export async function pushSignatures(account, before = {}, after = {}) {
+  if (account.kind !== 'google') return null
+  const own = await sendAs(account)
+  const emails = [account.email, ...own.map((i) => i.email)].filter((e, i, all) => all.indexOf(e) === i)
+  let failed = null
+  for (const email of emails) {
+    const key = signatureKey(account, email)
+    if ((before[key] ?? '') === (after[key] ?? '')) continue
+    try {
+      const saved = await gmail(account, `settings/sendAs/${encodeURIComponent(email)}`, { method: 'PATCH', settings: true, body: { signature: after[key]?.trim() ? markdownToHtml(after[key]) : '' } })
+      updateSettings({ gmailSignatures: { ...settings().gmailSignatures, [key]: htmlToMarkdown(saved?.signature ?? '') } })
+      log.info('identities: gave Gmail a signature', { account: account.id })
+    } catch (error) {
+      log.warn('identities: Gmail would not take a signature', { account: account.id, error })
+      failed ??= error
+    }
+  }
+  return failed
+}

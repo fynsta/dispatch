@@ -19,12 +19,14 @@ const FILES = 500 // messages per sync of a folder whose attachments' names are 
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const EVERY = 5 * 60_000
+// On hosts without CONDSTORE, STATUS cannot tell of changed flags: their folders sync at least this often regardless.
+const FLAGS_EVERY = 60 * 60_000
 // The folders kept on Gmail, where labels are folders and All Mail has all of them.
 const GMAIL = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
 // The order folders sync in the first time: what the list opens on first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
-const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>> }
+const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …> }
 let onChange = null
 let timer = null
 
@@ -71,7 +73,7 @@ export async function everything(account) {
 export function soon(account, path) {
   if (!onChange) return Promise.resolve(0)
   let syncer = syncers.get(account.id)
-  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map() }))
+  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map() }))
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
   const run = syncer.queue.then(async () => {
@@ -108,12 +110,38 @@ async function connection(account, syncer) {
   return client
 }
 
+/**
+ * What STATUS says of a folder, to compare with what the last sync saw: the same UIDVALIDITY, UIDNEXT and count mean no
+ * mail came or went, and with CONDSTORE the same HIGHESTMODSEQ that no flag changed either. Every host has STATUS.
+ */
+const statusOf = (box) => ({
+  uidvalidity: String(box.uidValidity),
+  uidNext: Number(box.uidNext),
+  messages: Number(box.exists ?? box.messages),
+  modseq: box.highestModseq ? String(box.highestModseq) : null,
+})
+const same = (a, b) => a.uidvalidity === b.uidvalidity && a.uidNext === b.uidNext && a.messages === b.messages && a.modseq === b.modseq
+
+/** Whether nothing in the folder changed since the last sync, so it need not be synced; STATUS answers that without SELECT. */
+async function unchanged(account, syncer, client, path) {
+  const seen = syncer.seen.get(path)
+  if (!seen || !cache.folder(account.id, path)?.complete) return false
+  if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
+  if (cache.wantingBodies(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
+  // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
+  if (client.mailbox?.path === path) return false
+  const now = await client.status(path, { messages: true, uidNext: true, uidValidity: true, highestModseq: Boolean(seen.status.modseq) })
+  return same(statusOf(now), seen.status)
+}
+
 async function sync(account, syncer, path) {
   const client = await connection(account, syncer)
+  if (await unchanged(account, syncer, client, path)) return 0
   // SELECT each time, also of the folder open already: it says what the folder has now. Only this queue uses the connection.
   const box = await client.mailboxOpen(path)
   const uidvalidity = String(box.uidValidity)
   const modseq = box.highestModseq ? String(box.highestModseq) : null
+  const status = statusOf(box)
   let state = cache.folder(account.id, path)
   // Another UIDVALIDITY means the UIDs name other messages now.
   if (state && state.uidvalidity !== uidvalidity) {
@@ -136,6 +164,7 @@ async function sync(account, syncer, path) {
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
   }
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true })
+  syncer.seen.set(path, { status, at: Date.now() })
   const bodies = await recentBodies(account, client, path)
   const files = await attachedFiles(account, client, path)
   const changes = gone.length + missing.length + flags

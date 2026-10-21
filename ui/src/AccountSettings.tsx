@@ -18,12 +18,15 @@ export function AccountSettings({
   accounts,
   signature,
   onSave,
+  onMailbox,
   onRemove,
 }: {
   account: Account
   accounts: Account[]
   signature: string
   onSave: (changes: AccountChanges) => void
+  /** Opens the account's auto-reply or filters, which are kept with its mail. */
+  onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
 }) {
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
@@ -104,6 +107,20 @@ export function AccountSettings({
         <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder="No signature" />
       </label>
       <p className="muted small hint">Added below new messages, replies and forwards from this account.</p>
+
+      {onMailbox && (
+        <div className="stacked">
+          <span>With the mail on the server</span>
+          <div className="mailbox-buttons">
+            <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
+              Auto-reply…
+            </button>
+            <button type="button" className="ghost" onClick={() => onMailbox('filters')}>
+              Filters…
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="danger-zone">
         <button type="button" className="ghost danger" onClick={remove}>

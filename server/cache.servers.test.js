@@ -2,7 +2,8 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { ImapFlow } from 'imapflow'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { eventually, raw, seeder, serversReady, testAccount } from '../test/mail-servers.js'
 import * as cache from './cache.js'
 import { startServer } from './index.js'
@@ -147,6 +148,27 @@ describe('the copy of mail against Dovecot', () => {
     expect(kept('Sent')).toEqual([])
     // Nothing changed since, so the next sync has nothing to do.
     expect(await sync.soon(account, 'INBOX')).toBe(0)
+  })
+
+  it('asks STATUS before opening a folder, and opens it only when something changed, a flag too', async () => {
+    await sync.soon(account, 'INBOX')
+    const opened = vi.spyOn(ImapFlow.prototype, 'mailboxOpen')
+    try {
+      expect(await sync.soon(account, 'INBOX')).toBe(0)
+      expect(opened).not.toHaveBeenCalled()
+      const lunch = cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?')
+      const lock = await client.getMailboxLock('INBOX')
+      try {
+        await (lunch.starred ? client.messageFlagsRemove : client.messageFlagsAdd).call(client, String(lunch.uid), ['\\Flagged'], { uid: true })
+      } finally {
+        lock.release()
+      }
+      expect(await sync.soon(account, 'INBOX')).toBe(1)
+      expect(opened).toHaveBeenCalledWith('INBOX')
+      expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === lunch.uid).starred).toBe(!lunch.starred)
+    } finally {
+      opened.mockRestore()
+    }
   })
 
   it('changes with what Dispatch does on the server', async () => {

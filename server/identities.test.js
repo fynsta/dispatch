@@ -1,16 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { saveAccount, updateSettings } from './accounts.js'
-import { forget, identities, sender } from './identities.js'
+import { saveAccount, settings, updateSettings } from './accounts.js'
+import { forget, identities, pushSignatures, sender } from './identities.js'
 
-const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async (account) => `token-${account.email}`) }))
+const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async (account) => `token-${account.email}`), hasScope: vi.fn(async () => true), GMAIL_SETTINGS_SCOPE: 'settings' }))
 vi.mock('./oauth.js', () => oauth)
 
-// What Gmail's settings API answers: a list of send-as addresses, or a status it refuses with.
+// What Gmail's settings API answers: a list of send-as addresses, or a status it refuses with; and the signatures given it.
 let sendAs
+let patched
 const fetch = vi.fn(async (url, init) => {
-  expect(url).toBe('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs')
   expect(init.headers.authorization).toBe('Bearer token-me@gmail.com')
+  if (init.method === 'PATCH') {
+    const email = decodeURIComponent(url.split('/').at(-1))
+    patched.push({ email, ...JSON.parse(init.body) })
+    // Gmail gives back the signature as it keeps it, its HTML its own.
+    return new Response(JSON.stringify({ sendAsEmail: email, signature: JSON.parse(init.body).signature.replace(/<\/?p>/g, '') }))
+  }
+  expect(url).toBe('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs')
   if (typeof sendAs === 'number') return new Response(JSON.stringify({ error: { message: 'Gmail API has not been used in project 1 before or it is disabled.' } }), { status: sendAs })
   return new Response(JSON.stringify({ sendAs }))
 })
@@ -21,6 +28,7 @@ const google = () => account({ kind: 'google', email: 'me@gmail.com', imap: { ho
 
 beforeEach(() => {
   sendAs = []
+  patched = []
   vi.stubGlobal('fetch', fetch)
 })
 
@@ -82,5 +90,51 @@ describe('sender', () => {
 
   it('refuses an address the account does not have', async () => {
     await expect(sender(account(), 'boss@example.com')).rejects.toThrow('boss@example.com is not an address me@example.com can send from.')
+  })
+})
+
+describe('signatures', () => {
+  it('takes Gmail’s where Dispatch has none, the first time, and keeps Dispatch’s where it has one', async () => {
+    const a = google()
+    updateSettings({ signatures: { [`${a.id} me@work.com`]: 'Mine' } })
+    sendAs = [
+      { sendAsEmail: 'me@gmail.com', isPrimary: true, signature: '<div>Me</div><div><b>Example</b></div>' },
+      { sendAsEmail: 'me@work.com', verificationStatus: 'accepted', signature: 'Theirs' },
+    ]
+    await identities(a)
+    expect(settings().signatures).toEqual({ [a.id]: 'Me\n**Example**', [`${a.id} me@work.com`]: 'Mine' })
+  })
+
+  it('takes what Gmail changed later, over Dispatch’s', async () => {
+    const a = google()
+    sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true, signature: 'Old' }]
+    await identities(a)
+    updateSettings({ signatures: { [a.id]: 'Changed here' } })
+    forget(a.id)
+    await identities(a)
+    expect(settings().signatures[a.id]).toBe('Changed here')
+    sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true, signature: 'Changed in Gmail' }]
+    forget(a.id)
+    await identities(a)
+    expect(settings().signatures[a.id]).toBe('Changed in Gmail')
+  })
+
+  it('gives Gmail the signatures that changed, as HTML, and takes no change back for it', async () => {
+    const a = google()
+    sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true, signature: '' }, { sendAsEmail: 'me@work.com', verificationStatus: 'accepted', signature: '' }]
+    const before = { [a.id]: 'Same', [`${a.id} me@work.com`]: 'Old' }
+    expect(await pushSignatures(a, before, { ...before, [`${a.id} me@work.com`]: '**New**' })).toBeNull()
+    expect(patched).toEqual([{ email: 'me@work.com', signature: '<p><strong>New</strong></p>' }])
+    updateSettings({ signatures: { [`${a.id} me@work.com`]: '**New**' } })
+    sendAs = [{ sendAsEmail: 'me@gmail.com', isPrimary: true, signature: '' }, { sendAsEmail: 'me@work.com', verificationStatus: 'accepted', signature: '<strong>New</strong>' }]
+    forget(a.id)
+    await identities(a)
+    expect(settings().signatures[`${a.id} me@work.com`]).toBe('**New**')
+  })
+
+  it('says when Gmail’s settings may not be changed yet', async () => {
+    const a = google()
+    oauth.hasScope.mockResolvedValueOnce(false)
+    expect(await pushSignatures(a, {}, { [a.id]: 'New' })).toMatchObject({ access: 'google' })
   })
 })

@@ -133,7 +133,7 @@ export function Sidebar({
   // With one account, the inbox of all of them is its inbox.
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
-  const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean) => {
+  const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
     const on = to.account === here.account && to.folder === here.folder
     const base = on ? 'item on' : 'item'
     return (
@@ -149,7 +149,7 @@ export function Sidebar({
         title={title}
         onClick={() => onView(to)}
       >
-        {isValidElement(Icon) ? Icon : <Icon size={15} />}
+        {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
         <span className="name">{label}</span>
         {alert && <CircleAlert size={13} className="alert" aria-label="Could not be fetched" />}
         {count > 0 && <span className="count">{count}</span>}
@@ -187,7 +187,7 @@ export function Sidebar({
                   const dragged = { account: a.id, folder: f.path, parent }
                   return f.role === 'inbox'
                     ? item({ account: a.id }, 'Inbox', Inbox, unread[a.id], 0, undefined, dragged)
-                    : item({ account: a.id, folder: f.path }, folderName(f), (f.role && ICONS[f.role]) || FolderIcon, 0, depth, f.role ? undefined : f.path, dragged)
+                    : item({ account: a.id, folder: f.path }, folderName(f), (f.role && ICONS[f.role]) || FolderIcon, 0, depth, f.role ? undefined : f.path, dragged, false, f.color)
                 })}
             </section>
           )

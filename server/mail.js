@@ -297,6 +297,23 @@ export function inboxIndex(account) {
 }
 
 /**
+ * The messages in the inbox with a UID above `uid`, as the copy keeps them, if its UIDVALIDITY is still `uidvalidity`;
+ * else none. Answers with the inbox's UIDVALIDITY and UIDNEXT too, as strings and a number.
+ */
+export function arrivedSince(account, uidvalidity, uid) {
+  return inMailbox(account, 'INBOX', async (client) => {
+    // UIDNEXT as SELECT said it may be old by now; after NOOP, STATUS says what it is.
+    await client.noop()
+    const status = await client.status('INBOX', { uidNext: true, uidValidity: true, messages: true })
+    const now = { uidvalidity: String(status.uidValidity), uidNext: Number(status.uidNext) }
+    if (now.uidvalidity !== uidvalidity || !status.messages || now.uidNext <= uid + 1) return { ...now, messages: [] }
+    const fetched = await client.fetchAll(`${uid + 1}:*`, SUMMARY, { uid: true })
+    // `n:*` always names the newest message, even one below n.
+    return { ...now, messages: await summaries(account, 'INBOX', fetched.filter((m) => m.uid > uid), { full: true }) }
+  })
+}
+
+/**
  * Messages as the list shows them. With `full`, as the copy on this Mac keeps them, also with whom they were copied to,
  * and whether they have attachments: a message with attachments is, nearly always, multipart/mixed.
  */
@@ -573,7 +590,7 @@ export async function contacts(account) {
 const watchers = new Map() // account id → { client, timer, failures }
 
 /**
- * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there;
+ * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there, and the inbox's UIDVALIDITY;
  * `onChange` hears of every change the server announces there: mail that arrives or goes, and flags.
  */
 export function watch(account, onNew, onChange) {
@@ -609,9 +626,9 @@ export function watch(account, onNew, onChange) {
         if (count <= prevCount) return
         queue = queue
           .then(async () => {
-            const fresh = (await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY))).filter((m) => !m.seen)
+            const fresh = (await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY), { full: true })).filter((m) => !m.seen)
             log.info('watcher: new mail', { ...about(account), arrived: count - prevCount, unread: fresh.length })
-            if (fresh.length) onNew(account, fresh)
+            if (fresh.length) onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity) })
           })
           .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })

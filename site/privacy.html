@@ -36,8 +36,14 @@
             <p>When you sign in with Google, Dispatch receives:</p>
             <ul>
               <li>
-                access to your Gmail mailbox (scope <code>https://mail.google.com/</code>), to read, search, organise and delete your messages over IMAP and to send
-                mail over SMTP;
+                access to your Gmail mailbox (scope <code>https://mail.google.com/</code>), to read, search, organise and delete your messages over IMAP, to send
+                mail over SMTP, and to read your Gmail settings through the Gmail API: your <em>Send mail as</em> addresses and their signatures, your auto-reply,
+                your filters and your labels and their colors;
+              </li>
+              <li>
+                only if you choose to change those settings in Dispatch, and Google asks you then: access to your Gmail settings (scope
+                <code>https://www.googleapis.com/auth/gmail.settings.basic</code>), to turn your auto-reply on or off, to add, change and delete filters, and to
+                change your signatures;
               </li>
               <li>your name and email address (scopes <code>openid</code>, <code>email</code> and <code>profile</code>), to label the account and to put your name on mail you send;</li>
               <li>
@@ -54,7 +60,8 @@
           <div class="prose">
             <p>
               Dispatch uses this access only to show you your mail and to do what you ask: open, search, mark, star, move, archive and delete messages, and send the
-              mail you write. It does nothing with your mail in the background beyond checking for new messages. It never changes your contacts.
+              mail you write, and change the Gmail settings you change in it: your auto-reply, your filters, your signatures and your labels' colors. It does nothing
+              with your mail in the background beyond checking for new messages. It never changes your contacts.
             </p>
           </div>
         </section>
@@ -64,8 +71,8 @@
           <div class="prose">
             <ul>
               <li>
-                Dispatch connects from your Mac directly to Google (<code>imap.gmail.com</code>, <code>smtp.gmail.com</code>, <code>people.googleapis.com</code>
-                for contacts, <code>googleusercontent.com</code> for their pictures, and Google's sign-in servers). There is no Dispatch server.
+                Dispatch connects from your Mac directly to Google (<code>imap.gmail.com</code>, <code>smtp.gmail.com</code>, <code>gmail.googleapis.com</code>
+                for your Gmail settings, <code>people.googleapis.com</code> for contacts, <code>googleusercontent.com</code> for their pictures, and Google's sign-in servers). There is no Dispatch server.
               </li>
               <li>Dispatch has no analytics, no ads and no tracking, and it sends no data to its developer or to anyone else.</li>
               <li>Images in a message you open load from wherever the sender put them, as in any mail client, so the sender can see that the message was opened.</li>

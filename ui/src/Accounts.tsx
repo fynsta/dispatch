@@ -22,6 +22,8 @@ type Props = {
   start?: Extract<Step, { name: 'email' | 'settings' }>
   signatures?: Record<string, string>
   onSave?: (accountId: string, changes: AccountChanges) => void
+  /** Opens the account's auto-reply or filters. */
+  onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
   onClose?: () => void
 }
@@ -30,7 +32,7 @@ type Props = {
  * The accounts and each one's settings. Adds an account from just its address: Google and Microsoft sign in in the browser,
  * other hosts take a password; its settings follow, to name it.
  */
-export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onChanged, onClose }: Props) {
+export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onClose }: Props) {
   const [home] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [step, setStep] = useState<Step>(home)
   const [busy, setBusy] = useState(false)
@@ -159,6 +161,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                 accounts={accounts}
                 signature={signatures[editing.id] ?? ''}
                 onSave={(changes) => onSave(editing.id, changes)}
+                onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
                 onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
               />
               <button className="primary wide" onClick={leave}>

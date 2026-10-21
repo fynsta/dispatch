@@ -2397,3 +2397,91 @@ summary {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* The mailbox's auto-reply and filters. */
+.mailbox fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mailbox fieldset:disabled {
+  opacity: 0.55;
+}
+
+.mailbox label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.mailbox .stacked > label.check {
+  margin-top: var(--s2);
+}
+
+.mailbox .dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.mailbox select {
+  width: 100%;
+  padding: 10px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.mailbox .wide {
+  margin-top: var(--s6);
+}
+
+.filters {
+  list-style: none;
+  margin: var(--s3) 0;
+  padding: 0;
+}
+
+.filters li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.filters li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filter-edit {
+  margin-top: var(--s3);
+}
+
+.filter-edit .buttons {
+  display: flex;
+  justify-content: end;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.allow-access {
+  margin: var(--s4) 0;
+  padding: var(--s4);
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.allow-access p {
+  margin: 0 0 var(--s3);
+}
+
+.mailbox-buttons {
+  display: flex;
+  gap: var(--s2);
+}

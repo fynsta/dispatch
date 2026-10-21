@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret } from './accounts.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
-import { accessToken, finishSignIn, signInStatus, startSignIn } from './oauth.js'
+import { accessToken, finishSignIn, hasScope, signInStatus, startSignIn } from './oauth.js'
 
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
 const idToken = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
@@ -73,6 +73,14 @@ describe('startSignIn', () => {
     expect(params.prompt).toBe('select_account')
     expect(params.login_hint).toBe('me@company.com')
     expect(params.client_id).toBe('microsoft-id')
+  })
+
+  it('asks for access to the mailbox’s settings too, when signing in for them', () => {
+    const google = paramsOf(startSignIn('google', 'me@gmail.com', 4517, { settings: true }).url)
+    expect(google.scope.split(' ')).toContain('https://www.googleapis.com/auth/gmail.settings.basic')
+    expect(google.include_granted_scopes).toBe('true')
+    const microsoft = paramsOf(startSignIn('microsoft', 'me@company.com', 4517, { settings: true }).url)
+    expect(microsoft.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic`)
   })
 
   it('leaves out the login hint without an address', () => {
@@ -234,6 +242,14 @@ describe('accessToken', () => {
     reply({ access_token: 'two', expires_in: 3600 })
     expect(await accessToken(a)).toBe('two')
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('knows the scopes Google granted from its token', async () => {
+    const a = account()
+    reply({ access_token: 'one', expires_in: 3600, scope: 'https://mail.google.com/ openid' })
+    expect(await hasScope(a, 'https://mail.google.com/')).toBe(true)
+    expect(await hasScope(a, 'https://www.googleapis.com/auth/gmail.settings.basic')).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('stores a rotated refresh token in place of the old one', async () => {

@@ -1,11 +1,14 @@
 // The mail servers test/servers.sh starts in Docker, and test accounts on them: every test file signs in as an address
 // of its own, which Dovecot gives an empty mailbox, so files and runs never see each other's mail.
 import { ImapFlow } from 'imapflow'
+import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import { saveAccount, setSecret } from '../server/accounts.js'
 
 export const IMAP = { host: 'localhost', port: 31143 }
 export const SMTP = { host: 'localhost', port: 31025 }
+export const SIEVE = { host: 'localhost', port: 34190 }
+export const LMTP = { host: 'localhost', port: 31124 }
 export const MAILPIT = 'http://localhost:31080'
 export const PASSWORD = 'pass'
 
@@ -71,6 +74,12 @@ export function raw({
     body,
     '',
   ].join('\r\n')
+}
+
+/** Delivers a message to the account as its mail server would, through its Sieve script, unlike APPEND. */
+export async function deliver(account, message) {
+  const transport = nodemailer.createTransport({ ...LMTP, lmtp: true, ignoreTLS: true })
+  await transport.sendMail({ envelope: { from: 'sender@example.com', to: account.email }, raw: message })
 }
 
 /** Mailpit's messages, newest first, with their envelope recipients. */

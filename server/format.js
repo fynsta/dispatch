@@ -126,3 +126,39 @@ export const htmlToText = (html) =>
       image: (element, walk, builder) => builder.addInline(element.attribs.alt ? `[${element.attribs.alt}]` : '[image]'),
     },
   })
+
+/**
+ * HTML as the composer's Markdown, for what comes from elsewhere, such as Gmail's signatures: bold, italics, links and web
+ * images kept, the rest as plain text.
+ */
+export const htmlToMarkdown = (html) =>
+  convert(html ?? '', {
+    wordwrap: false,
+    selectors: [
+      { selector: 'a', format: 'markdownLink' },
+      { selector: 'img', format: 'markdownImage' },
+      { selector: 'b', format: 'markdownMark', options: { mark: '**' } },
+      { selector: 'strong', format: 'markdownMark', options: { mark: '**' } },
+      { selector: 'i', format: 'markdownMark', options: { mark: '*' } },
+      { selector: 'em', format: 'markdownMark', options: { mark: '*' } },
+      { selector: 'ul', options: { itemPrefix: '- ' } },
+    ],
+    formatters: {
+      markdownLink: (element, walk, builder) => {
+        const href = element.attribs.href ?? ''
+        const text = element.children.map(textOf).join('').trim()
+        if (!/^(?:https?|mailto):/i.test(href) || !text) return walk(element.children, builder)
+        builder.addInline(text === href || `mailto:${text}` === href ? text : `[${text}](${href})`)
+      },
+      markdownImage: (element, walk, builder) => {
+        if (/^https?:/i.test(element.attribs.src ?? '')) builder.addInline(`![${element.attribs.alt ?? ''}](${element.attribs.src})`)
+      },
+      markdownMark: (element, walk, builder, { mark }) => {
+        builder.addInline(mark, { noWordTransform: true })
+        walk(element.children, builder)
+        builder.addInline(mark, { noWordTransform: true })
+      },
+    },
+  }).trim()
+
+const textOf = (node) => (node.type === 'text' ? node.data : (node.children ?? []).map(textOf).join(''))

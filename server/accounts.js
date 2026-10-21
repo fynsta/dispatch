@@ -70,7 +70,9 @@ export const oauthClients = () => read('oauth.json', {})
 
 // Preferences: { imagesFrom: [addresses whose mail shows remote images without asking],
 // signatures: { [account id]: text }, snippets: [{ name, text }],
-// split: false when the inbox is not split, senders: { [address]: 'important' | 'other' } that override the split }.
+// split: false when the inbox is not split, senders: { [address]: 'important' | 'other' } that override the split,
+// folderColors: { [account id]: { [path]: color } } for hosts whose folders have none,
+// gmailSignatures: { [signature key]: Markdown } as Gmail last had each signature, see identities.js }.
 export const settings = () => read('settings.json', {})
 export const updateSettings = (changes) => write('settings.json', { ...settings(), ...changes })
 
@@ -88,6 +90,13 @@ export function addWoken(entry) {
 // How the user answered invitations: { [`${account id} ${event UID}`]: 'accepted' | 'tentative' | 'declined' }.
 export const answers = () => read('answers.json', {})
 export const saveAnswer = (key, answer) => write('answers.json', { ...answers(), [key]: answer })
+
+// Filters Dispatch runs itself, for hosts that keep none: { [account id]: [filter] }, as mailbox.js describes them; and how far
+// into each account's inbox rules.js has run them: { [account id]: { uidvalidity, uid } }.
+export const localRules = () => read('rules.json', {})
+export const saveLocalRules = (rules) => write('rules.json', rules)
+export const rulesRun = () => read('rules-run.json', {})
+export const saveRulesRun = (marks) => write('rules-run.json', marks)
 
 // Muted conversations, as mute.js keeps them.
 export const muted = () => read('muted.json', [])

@@ -351,7 +351,7 @@ describe('account settings', () => {
     await start(twoAccounts())
     press('k', { metaKey: true })
     fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'settings for' } })
-    expect(paletteItems()).toEqual(['Settings for me@example.com', 'Settings for me@work.org'])
+    expect(paletteItems().filter((label) => label.startsWith('Settings for'))).toEqual(['Settings for me@example.com', 'Settings for me@work.org'])
     fireEvent.click(palette().getByText('Settings for me@work.org'))
     expect(screen.getByRole('heading', { name: 'me@work.org' })).toBeInTheDocument()
   })

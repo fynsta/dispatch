@@ -27,7 +27,7 @@ The schema has a version (`PRAGMA user_version`). A copy of an older version tha
 
 Each account has a connection of its own for syncing, beside the one requests use and the one idling in the inbox, so a long first sync does not hold up opening mail. Folders sync one at a time per account, in a queue; a folder already waiting in it is not queued twice.
 
-A folder syncs when Dispatch starts or an account is added (the inbox first, then Sent, Done and the rest), when its list is opened, when the connection idling in the inbox hears of a change there (EXISTS, EXPUNGE, or FETCH with new flags), and every five minutes. Each sync SELECTs the folder and:
+A folder syncs when Dispatch starts or an account is added (the inbox first, then Sent, Done and the rest), when its list is opened, when the connection idling in the inbox hears of a change there (EXISTS, EXPUNGE, or FETCH with new flags), and every five minutes. A folder synced before is first asked for its STATUS: the same UIDVALIDITY, UIDNEXT and number of messages as the last sync saw, and with CONDSTORE the same HIGHESTMODSEQ, mean nothing changed, and it is left alone. Without CONDSTORE STATUS cannot tell of changed flags, so such a folder syncs at least hourly anyway; and the folder the sync connection has open syncs regardless, as the server may answer its STATUS from what that connection last heard. Every host has STATUS, so this works for all of them, unlike Gmail's history API. Otherwise each sync SELECTs the folder and:
 
 1. drops the folder's copy if UIDVALIDITY changed, as its UIDs mean other messages now;
 2. compares `UID SEARCH ALL` with the UIDs kept: what went is dropped, and what is new is fetched, newest first, 200 and then 1,000 at a time;

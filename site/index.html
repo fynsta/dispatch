@@ -48,7 +48,9 @@
             <p>
               Dispatch is a desktop app. When you choose <strong>Continue with Google</strong>, Google asks you to let Dispatch read, compose, send and delete your
               email. Dispatch needs this access, Google's scope <code>https://mail.google.com/</code>, to reach your mailbox over IMAP and to send mail over SMTP, as
-              every mail client does. It also reads your name and email address to label the account.
+              every mail client does, and to read your Gmail settings, such as your signatures and filters. It also reads your name and email address to label the
+              account. Only if you change your auto-reply, filters or signatures in Dispatch does Google ask you once more, to let it change your Gmail settings
+              (<code>https://www.googleapis.com/auth/gmail.settings.basic</code>).
             </p>
             <p>Dispatch connects from your Mac straight to Google. There is no Dispatch server: your mail, your contacts and your sign-in never pass through anyone else.</p>
           </div>

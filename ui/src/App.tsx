@@ -33,6 +33,7 @@ import {
   displayName,
   events,
   FEEDS,
+  FOLDER_COLORS,
   formatPerson,
   hueOf,
   itemOf,
@@ -65,6 +66,7 @@ import { FeedSettings } from './Feeds'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
+import { AutoReplySheet, FiltersSheet } from './Mailbox'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
@@ -89,6 +91,8 @@ type Overlay =
   | { name: 'accounts'; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'writing' }
   | { name: 'identities' }
+  | { name: 'autoreply'; accountId: string }
+  | { name: 'filters'; accountId: string }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'feeds' }
@@ -214,6 +218,7 @@ export function App() {
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
+  const accountOf = (id: string) => accounts?.find((a) => a.id === id)
   const nameOf = (id?: string) => {
     const account = accounts?.find((a) => a.id === id)
     return account ? accountName(account) : ''
@@ -254,11 +259,19 @@ export function App() {
     }
   }, [notify, refreshFolders])
 
-  // What each account can send from; Gmail's addresses come from the server.
+  // What each account can send from; Gmail's addresses come from the server, and with them the signatures Gmail has,
+  // which may have changed the ones kept here.
   const [identities, setIdentities] = useState<Record<string, Identity[]>>({})
+  const hasGoogle = useRef(false)
+  hasGoogle.current = Boolean(accounts?.some((a) => a.kind === 'google'))
   const refreshIdentities = useCallback(() => {
     api<Record<string, Identity[]>>('identities')
-      .then(setIdentities)
+      .then(async (found) => {
+        setIdentities(found)
+        if (!hasGoogle.current) return
+        const { signatures } = await api<Settings>('settings')
+        setSettings((before) => ({ ...before, signatures }))
+      })
       .catch(() => {})
   }, [])
 
@@ -767,6 +780,42 @@ export function App() {
     if (one.how === 'none') return notify(`${one.sender} offers no way to unsubscribe`, false, 6000)
     const how = one.how === 'page' ? `Opened ${one.sender}’s unsubscribe page` : `Unsubscribed from ${one.sender}${one.how === 'mail' ? ' by mail' : ''}`
     move([one.thread], 'archive', `${how}, marked done`)
+  }
+
+  /** ⌘K → Folder color: the palette, listing the folders of every account, then the colors one can have. */
+  function chooseFolderColor() {
+    const commands = (accounts ?? []).flatMap((a) =>
+      (folders[a.id] ?? [])
+        .filter((f) => !f.role)
+        .map((f) => ({ id: `color:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => chooseColorOf(a, f) })),
+    )
+    setOverlay({ name: 'palette', commands, placeholder: 'Color for folder…' })
+  }
+
+  function chooseColorOf(account: Account, folder: Folder) {
+    const set = (color: string | null) =>
+      api('folders/color', { accountId: account.id, path: folder.path, color })
+        .then(refreshFolders)
+        .catch((e) => notify(e.message))
+    const where = account.kind === 'google' ? 'In Gmail too' : 'In Dispatch'
+    setOverlay({
+      name: 'palette',
+      commands: [
+        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: c.name, group: where, run: () => set(c.color) })),
+        { id: 'color:none', label: 'No color', group: where, run: () => set(null) },
+      ],
+      placeholder: `Color for ${folder.name}…`,
+    })
+  }
+
+  /** Signs in again in the browser, to let Dispatch change the account's settings in Gmail or Outlook. */
+  async function allowSettings(account: Account) {
+    try {
+      await api('oauth', { provider: account.kind, email: account.email, settings: true })
+      notify(`Allow Dispatch in the browser; then change ${accountName(account)}’s settings again.`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
   }
 
   /** V: the palette, listing the folders of the conversations' account to move them to. */
@@ -1446,6 +1495,12 @@ export function App() {
     })),
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
     { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => setOverlay({ name: 'identities' }) },
+    ...accounts.flatMap((a) => [
+      { id: `autoreply:${a.id}`, label: `Auto-reply for ${accountName(a)}`, group: 'Settings', run: () => setOverlay({ name: 'autoreply', accountId: a.id }) },
+      { id: `filters:${a.id}`, label: `Filters for ${accountName(a)}`, group: 'Settings', run: () => setOverlay({ name: 'filters', accountId: a.id }) },
+      ...(a.kind === 'password' ? [] : [{ id: `allow:${a.id}`, label: `Allow changes to settings for ${accountName(a)}`, group: 'Settings', run: () => allowSettings(a) }]),
+    ]),
+    { id: 'folder-color', label: 'Folder color', group: 'Settings', run: chooseFolderColor },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
@@ -1716,11 +1771,22 @@ export function App() {
       {overlay?.name === 'identities' && (
         <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} onClose={() => setOverlay(null)} />
       )}
+      {overlay?.name === 'autoreply' && accountOf(overlay.accountId) && (
+        <AutoReplySheet
+          account={accountOf(overlay.accountId)!}
+          onSaved={(reply) => notify(reply.enabled ? 'Auto-reply on' : 'Auto-reply off')}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'filters' && accountOf(overlay.accountId) && (
+        <FiltersSheet account={accountOf(overlay.accountId)!} folders={folders[overlay.accountId] ?? []} onClose={() => setOverlay(null)} />
+      )}
       {overlay?.name === 'accounts' && (
         <Accounts
           accounts={accounts}
           start={overlay.start}
           signatures={settings.signatures ?? {}}
+          onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountId } : { name: 'filters', accountId })}
           onSave={saveAccount}
           onChanged={refreshAccounts}
           onClose={() => setOverlay(null)}

@@ -213,9 +213,14 @@ describe('sign-in', () => {
 
   it('starts a sign-in in the browser, coming back to this port', async () => {
     const { body } = await api('oauth', { provider: 'google', email: 'me@gmail.com' })
-    expect(oauth.startSignIn).toHaveBeenCalledWith('google', 'me@gmail.com', port)
+    expect(oauth.startSignIn).toHaveBeenCalledWith('google', 'me@gmail.com', port, { settings: false })
     expect(caller.openExternal).toHaveBeenCalledWith('https://accounts.example.com/sign-in')
     expect(body).toEqual({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })
+  })
+
+  it('signs in again for the mailbox’s settings when asked to', async () => {
+    await api('oauth', { provider: 'microsoft', email: 'me@company.com', settings: true })
+    expect(oauth.startSignIn).toHaveBeenCalledWith('microsoft', 'me@company.com', port, { settings: true })
   })
 
   it('says how a sign-in stands, and nothing else about it', async () => {
