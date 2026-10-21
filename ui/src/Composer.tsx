@@ -191,8 +191,10 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   /** Back to writing, where what was asked about can be put right. */
   function backTo(where: 'body' | 'subject' | 'files') {
     setAsking(null)
+    // Keys go on working in the composer once the file picker closes.
+    const field = where === 'subject' ? subject : body
+    field.current?.focus()
     if (where === 'files') files.current?.click()
-    else (where === 'subject' ? subject : body).current?.focus()
   }
 
   async function send() {
@@ -453,6 +455,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
         {error && <div className="error">{error}</div>}
         {asking && (
           <div
+            key={asking.about}
             className="ask"
             role="alertdialog"
             aria-label={asking.about === 'attachment' ? 'No attachment' : 'No subject'}

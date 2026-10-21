@@ -623,6 +623,7 @@ describe('asking before sending', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add attachment/ }))
     expect(click).toHaveBeenCalledTimes(1)
     expect(asked()).toBeNull()
+    expect(body()).toHaveFocus()
     expect(onSend).not.toHaveBeenCalled()
   })
 
@@ -685,6 +686,7 @@ describe('asking before sending', () => {
     expect(asked()).toHaveAccessibleName('No attachment')
     fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
     expect(asked()).toHaveAccessibleName('No subject')
+    expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
     fireEvent.keyDown(asked()!, { key: 'Escape' })
     send()
     expect(asked()).toHaveAccessibleName('No subject')
