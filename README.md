@@ -1,15 +1,21 @@
 # Dispatch
 
-A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on the server.
+A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split into Important and Other and by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on the server.
 
-- **Conversations.** Replies group into one row and read as one thread, with your answers from Sent (or Gmail's All Mail) in between; read messages fold to a line.
+- **Split inbox.** Mail from people goes under Important; mail from lists, newsletters and machines (noreply addresses, automatic messages) under Other, unless someone writes back in it. `Tab` and `⇧Tab` go between Important, Other and each account's inbox. ⌘K puts a sender's mail under the other split for good, and turns the split off. Only Important mail notifies.
+- **Conversations.** Replies group into one row and read as one thread, with your answers from Sent (or Gmail's All Mail) in between; read messages fold to a line. `N` and `P` go from message to message, `Space` pages, `O` opens or folds them all, and ⌘K → Show original shows a message as it came.
 - **Triage in bulk.** `X` picks conversations, `⇧J`/`⇧K` extend the pick, `⌘A` picks all; `E`, `#`, `S`, `⇧U`, `V` (move to folder) and `!` (spam, or not spam in Spam) act on all of them.
+- **Get me to zero.** ⌘K → Get me to zero marks done everything in the inbox, or in the split you are in, from before a day, a week or a month, or all of it, with how much each would take. `Z` brings it all back.
+- **Mute.** `⇧M` marks a conversation done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.
 - **Undo.** `Z` takes back the last Done, Delete, move, star or read change, and a send for five seconds after it.
 - **Drafts.** What you write is saved to the account's Drafts folder as you go; opening a draft carries on with it.
 - **Recipients.** To, Cc and Bcc suggest the people you write to and hear from.
 - **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background.
 - **Snooze.** `H` puts a conversation away until later today, tomorrow, the weekend, next week or a time you type (“fri 3pm”, “in 2 hours”, “3.11.”). It waits in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. `G` `H` shows what is snoozed and when it comes back.
 - **Send later.** `⌘⇧↵` in the composer sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next starts; ⌘K lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
+- **Remind me.** `⌘⇧H` in the composer picks when a message comes back if nobody has answered it by then. A reply from someone ends the reminder; otherwise the message returns from Sent to the top of the inbox, unread, with a notification. ⌘K lists what waits for a reply.
+- **Search.** `/` searches the folder you are in and Inbox, Done and Sent (All Mail on Gmail) with Gmail's operators on every host: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`/`after:`, `older_than:`, `in:sent` to look only there, and `-` to leave out. `?` lists them.
+- **Invitations.** A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.
 - **Unsubscribe.** `⌘U` unsubscribes from the list a conversation came through the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.
 - **Signatures and snippets.** Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type `;` and its name, with `{first_name}` filled in from the first recipient. Both are set under ⌘K → Signatures and snippets.
 - **Pictures.** People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with; Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it. A picture one account knows shows in every account's mail; everyone else keeps their initials.
