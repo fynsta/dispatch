@@ -1,8 +1,9 @@
-import { BellRing, Clock, Paperclip, Quote, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, Quote, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
 import { signatureBlock, signatureOf, swapSignature } from './drafts'
+import { mentionsAttachment } from './forgotten'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame, useDarkScheme } from './Reader'
 import { When } from './When'
@@ -31,6 +32,9 @@ type Props = {
 /** What was asked for while a forward's files were on their way, to do once they are in. */
 type Queued = { then: 'send' | 'close' } | { then: 'later'; at: Date }
 
+/** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
+type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
+
 /** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
 
@@ -47,6 +51,10 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
+  const [asking, setAsking] = useState<Asking | null>(null)
+  // What was asked about and sent anyway is not asked again.
+  const waived = useRef(new Set<Asking['about']>())
+  const subject = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLTextAreaElement>(null)
   const files = useRef<HTMLInputElement>(null)
   const caret = useRef<[number, number] | null>(null)
@@ -109,6 +117,9 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   const isEmpty = (d: Draft) =>
     !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim()
 
+  // A change to the message answers what was asked about it.
+  useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
+
   useEffect(() => {
     const timer = setTimeout(() => save(draft), 2000)
     return () => clearTimeout(timer)
@@ -153,8 +164,41 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     return false
   }
 
+  /** A file the text speaks of with none attached, then a missing subject: what to ask about before sending, if anything. */
+  function concern(): Asking['about'] | undefined {
+    const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
+    if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
+    if (!waived.current.has('subject') && !draft.subject.trim()) return 'subject'
+  }
+
+  /** Checked like sending, then the time to send at is picked. */
+  function later() {
+    if (!addressed()) return
+    const about = concern()
+    if (about) return setAsking({ about, then: 'later' })
+    setPicking('later')
+  }
+
+  /** Goes on as if what was asked about were fine, asking about the next thing if there is one. */
+  function anyway() {
+    if (!asking) return
+    waived.current.add(asking.about)
+    setAsking(null)
+    if (asking.then === 'send') send()
+    else later()
+  }
+
+  /** Back to writing, where what was asked about can be put right. */
+  function backTo(where: 'body' | 'subject' | 'files') {
+    setAsking(null)
+    if (where === 'files') files.current?.click()
+    else (where === 'subject' ? subject : body).current?.focus()
+  }
+
   async function send() {
     if (!addressed()) return
+    const about = concern()
+    if (about) return setAsking({ about, then: 'send' })
     if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
@@ -262,7 +306,10 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) addressed() && setPicking('later')
+    // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
+    if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
+    else if (asking && e.key === 'Escape') backTo('body')
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
@@ -324,7 +371,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
         )}
         <label className="field">
           <span>Subject</span>
-          <input value={draft.subject} onChange={set('subject')} />
+          <input ref={subject} value={draft.subject} onChange={set('subject')} />
         </label>
         <textarea
           ref={body}
@@ -404,11 +451,38 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
           </div>
         )}
         {error && <div className="error">{error}</div>}
+        {asking && (
+          <div
+            className="ask"
+            role="alertdialog"
+            aria-label={asking.about === 'attachment' ? 'No attachment' : 'No subject'}
+          >
+            {asking.about === 'attachment' ? <Paperclip size={15} /> : <TextCursorInput size={15} />}
+            <span>{asking.about === 'attachment' ? 'The message mentions an attachment, but nothing is attached.' : 'The message has no subject.'}</span>
+            <span className="ask-actions">
+              <span className="muted small">
+                <kbd>Esc</kbd> to keep writing
+              </span>
+              {asking.about === 'attachment' ? (
+                <button className="ghost" onClick={() => backTo('files')}>
+                  <Paperclip size={15} /> Add attachment
+                </button>
+              ) : (
+                <button className="ghost" onClick={() => backTo('subject')}>
+                  Add subject
+                </button>
+              )}
+              <button className="primary" autoFocus onClick={anyway}>
+                {asking.then === 'send' ? 'Send anyway' : 'Send later anyway'} <kbd>↵</kbd>
+              </button>
+            </span>
+          </div>
+        )}
         <div className="composer-foot">
           <button className="primary" onClick={send}>
             Send <kbd>⌘↵</kbd>
           </button>
-          <button className="ghost" onClick={() => addressed() && setPicking('later')} title="Send later  ⌘⇧↵">
+          <button className="ghost" onClick={later} title="Send later  ⌘⇧↵">
             <Clock size={15} /> Later
           </button>
           {draft.remind ? (

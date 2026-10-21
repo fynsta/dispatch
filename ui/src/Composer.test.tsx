@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -115,7 +115,7 @@ describe('sending', () => {
   })
 
   it('takes a recipient in Bcc alone', async () => {
-    const { onSend } = open({ bcc: 'list@example.com' })
+    const { onSend } = open({ bcc: 'list@example.com', subject: 'News' })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
   })
@@ -128,17 +128,17 @@ describe('sending', () => {
 
 describe('sending later', () => {
   it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
-    const { server, onSendLater, onSend } = open()
+    const { server, onSendLater, onSend } = open({ subject: 'Hi' })
     type(field('To')!, 'anna@example.com')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
-    expect(onSendLater).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', saved: server.requests('POST drafts')[0].result }, parse('tomorrow 9am'))
+    expect(onSendLater).toHaveBeenCalledWith({ ...blank, subject: 'Hi', to: 'anna@example.com', saved: server.requests('POST drafts')[0].result }, parse('tomorrow 9am'))
     expect(onSend).not.toHaveBeenCalled()
   })
 
   it('opens the picker with the Later button', async () => {
-    open({ to: 'anna@example.com' })
+    open({ to: 'anna@example.com', subject: 'Hi' })
     fireEvent.click(screen.getByRole('button', { name: /Later/ }))
     expect(screen.getByPlaceholderText(/^Send later…/)).toBeInTheDocument()
   })
@@ -151,7 +151,7 @@ describe('sending later', () => {
   })
 
   it('goes back to writing when the picker closes', async () => {
-    const { onClose, onSendLater } = open({ to: 'anna@example.com' })
+    const { onClose, onSendLater } = open({ to: 'anna@example.com', subject: 'Hi' })
     fireEvent.click(screen.getByRole('button', { name: /Later/ }))
     fireEvent.keyDown(screen.getByPlaceholderText(/^Send later…/), { key: 'Escape' })
     expect(screen.queryByPlaceholderText(/^Send later…/)).toBeNull()
@@ -245,7 +245,7 @@ describe('fields', () => {
         { name: 'Support', email: 'help@example.com', source: 'manual' as const },
       ],
     }
-    const { onSend } = open({ to: 'ben@example.com', text: 'Hi\n\n-- \nMe' }, { identities, signatures: { a1: 'Me', 'a1 help@example.com': 'The support team' } })
+    const { onSend } = open({ to: 'ben@example.com', subject: 'Hi', text: 'Hi\n\n-- \nMe' }, { identities, signatures: { a1: 'Me', 'a1 help@example.com': 'The support team' } })
     expect(field('From')).toHaveValue('a1')
     fireEvent.change(field('From')!, { target: { value: 'a1 help@example.com' } })
     expect(field('From')).toHaveValue('a1 help@example.com')
@@ -388,7 +388,7 @@ describe('attachments', () => {
   const fileInput = () => document.querySelector('input[type=file]') as HTMLInputElement
 
   it('attaches chosen files and sends them base64-encoded', async () => {
-    const { onSend } = open({ to: 'anna@example.com' })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Files' })
     fireEvent.change(fileInput(), { target: { files: [new File(['hello'], 'note.txt', { type: 'text/plain' }), new File([new Uint8Array([1, 2, 3])], 'blob')] } })
     await screen.findByText('note.txt')
     expect(screen.getByText('blob')).toBeInTheDocument()
@@ -409,6 +409,7 @@ describe('attachments', () => {
   it('removes an attachment', async () => {
     const { onSend } = open({
       to: 'anna@example.com',
+      subject: 'Files',
       attachments: [
         { filename: 'one.txt', contentType: 'text/plain', size: 1, content: 'MQ==' },
         { filename: 'two.txt', contentType: 'text/plain', size: 1, content: 'Mg==' },
@@ -461,7 +462,7 @@ describe('formatting', () => {
   })
 
   it('still sends with ⌘↵ from a list', async () => {
-    const { onSend } = open({ to: 'anna@example.com', text: '- bread' })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'List', text: '- bread' })
     select(7)
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
@@ -469,7 +470,7 @@ describe('formatting', () => {
   })
 
   it('puts a pasted image in the text where the caret is, to be sent by its cid:', async () => {
-    const { onSend } = open({ to: 'anna@example.com', text: 'Look:  Nice?' })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Look', text: 'Look:  Nice?' })
     select(6)
     fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } })
     await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
@@ -499,7 +500,7 @@ describe('formatting', () => {
   })
 
   it('shows the formatted original a reply quotes on asking, and can leave it out', async () => {
-    const { onSend } = open({ to: 'anna@example.com', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Lunch', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
     expect(document.querySelector('iframe')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Quoted message/ }))
     expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<b>Lunch?</b>')
@@ -538,7 +539,7 @@ describe('a forward’s attachments, on their way', () => {
 
   it('sends later once they are in', async () => {
     const way = onTheWay()
-    const { onSendLater } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    const { onSendLater } = open({ to: 'anna@example.com', subject: 'Fwd: Numbers' }, { attaching: way.attaching })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     expect(status()).toBe('Waiting for the attachments…')
@@ -551,7 +552,7 @@ describe('a forward’s attachments, on their way', () => {
 
   it('does not send without them when they cannot be had, and says so', async () => {
     const way = onTheWay()
-    const { onSend } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Fwd: Numbers' }, { attaching: way.attaching })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await way.arrive(new Error('This message is gone; it may have been moved.'))
     expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
@@ -585,5 +586,118 @@ describe('a forward’s attachments, on their way', () => {
     await way.arrive([q3])
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(server.requests('POST drafts')[1].body).toMatchObject({ attachments: [q3], saved: server.requests('POST drafts')[0].result })
+  })
+})
+
+describe('asking before sending', () => {
+  const asked = () => screen.queryByRole('alertdialog')
+  const send = () => fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+  const image: Attachment = { filename: 'chart.png', contentType: 'image/png', size: 3, content: 'AAAA', cid: 'c1@dispatch' }
+
+  it('asks when the text mentions an attachment and nothing is attached, and sends anyway on ↵', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'I have attached the slides.' })
+    send()
+    expect(asked()).toHaveAccessibleName('No attachment')
+    expect(asked()).toHaveTextContent('The message mentions an attachment, but nothing is attached.')
+    expect(onSend).not.toHaveBeenCalled()
+    // Send anyway has focus, so ↵ presses it.
+    const anyway = screen.getByRole('button', { name: /Send anyway/ })
+    expect(anyway).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(asked()).toBeNull()
+  })
+
+  it('sends anyway on ⌘↵ again', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Folien', text: 'Anbei die Folien.' })
+    send()
+    expect(asked()).not.toBeNull()
+    fireEvent.keyDown(asked()!, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('opens the file picker to add the attachment', () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    const click = vi.spyOn(document.querySelector('input[type=file]') as HTMLInputElement, 'click').mockImplementation(() => {})
+    send()
+    fireEvent.click(screen.getByRole('button', { name: /Add attachment/ }))
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(asked()).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('goes back to writing on Escape, keeping the composer open', () => {
+    const { onSend, onClose } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    send()
+    fireEvent.keyDown(screen.getByRole('button', { name: /Send anyway/ }), { key: 'Escape' })
+    expect(asked()).toBeNull()
+    expect(body()).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('stops asking once the text changes', () => {
+    open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    send()
+    type(body(), 'See you.')
+    expect(asked()).toBeNull()
+  })
+
+  it('does not ask for what the signature or a quote says', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Re: Slides', text: 'Thanks!\n\n-- \nMe, attachments scanned\n\nOn Friday, Anna wrote:\n> See attached.' })
+    send()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(asked()).toBeNull()
+  })
+
+  it('does not ask when a file is attached, but does when only an image is in the text', async () => {
+    const attachments = [image, { filename: 'slides.pdf', contentType: 'application/pdf', size: 1, content: 'MQ==' }]
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Slides', text: 'Attached.', attachments })
+    send()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    cleanup()
+    open({ to: 'anna@example.com', subject: 'Chart', text: 'Attached: ![chart.png](cid:c1@dispatch)', attachments: [image] })
+    send()
+    expect(asked()).toHaveAccessibleName('No attachment')
+  })
+
+  it('counts a forward’s files on their way as attached', async () => {
+    const arrive = Promise.withResolvers<Attachment[]>()
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Fwd: Numbers', text: 'The numbers are attached.' }, { attaching: { names: ['q3.pdf'], files: arrive.promise } })
+    send()
+    expect(asked()).toBeNull()
+    await act(async () => arrive.resolve([{ filename: 'q3.pdf', contentType: 'application/pdf', size: 1, content: 'MQ==' }]))
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('asks about a missing subject, whose button goes to the Subject field', () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'Hi' })
+    send()
+    expect(asked()).toHaveAccessibleName('No subject')
+    fireEvent.click(screen.getByRole('button', { name: 'Add subject' }))
+    expect(field('Subject')).toHaveFocus()
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('asks about the attachment, then the subject, then sends, asking each only once', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'See attached.' })
+    send()
+    expect(asked()).toHaveAccessibleName('No attachment')
+    fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
+    expect(asked()).toHaveAccessibleName('No subject')
+    fireEvent.keyDown(asked()!, { key: 'Escape' })
+    send()
+    expect(asked()).toHaveAccessibleName('No subject')
+    fireEvent.click(screen.getByRole('button', { name: /Send anyway/ }))
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('asks before picking a time to send later, and picks one after', async () => {
+    const { onSendLater } = open({ to: 'anna@example.com', subject: 'Slides', text: 'See attached.' })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    expect(screen.queryByPlaceholderText(/^Send later…/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Send later anyway/ }))
+    await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
+    await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
   })
 })

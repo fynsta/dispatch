@@ -1823,6 +1823,31 @@ summary {
   margin: 0 var(--s6) 10px;
 }
 
+/* Asked before sending, above the buttons that send: a file the text speaks of but nothing attached, or no subject. */
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--s6) 10px;
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.ask > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.ask-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
 /* A reply's formatted original, below what is written; it shows on asking, kept short so the text keeps the room. */
 .quoted {
   display: flex;
