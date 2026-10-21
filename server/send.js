@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret } from './accounts.js'
-import { htmlToText, messageHtml } from './format.js'
+import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
@@ -50,20 +50,21 @@ function withImageParts(html) {
 
 /**
  * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
- * parts the HTML refers to. A draft keeps its Markdown as the text, to carry on writing, and its Bcc line, which a sent
- * message must not show.
+ * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
+ * to carry on writing, and its Bcc line, which a sent message must not show.
  */
 export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
-  const { html, parts } = withImageParts(messageHtml(draft.text ?? '', draft.quote))
+  const formatted = isFormatted(draft.text, draft.quote)
+  const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
   // An image deleted from the text goes from the message too.
-  const files = (draft.attachments ?? []).filter((a) => !a.cid || html.includes(`cid:${a.cid}`))
+  const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
   const message = new MailComposer({
     from: { name: account.name, address: account.email },
     to: draft.to,
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: forDrafts ? draft.text : htmlToText(html),
+    text: forDrafts || !formatted ? draft.text : htmlToText(html),
     html,
     inReplyTo: draft.inReplyTo,
     references: draft.references,

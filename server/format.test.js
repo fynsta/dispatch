@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { htmlToText, inline, markdownToHtml, messageHtml, quoteOf } from './format.js'
+import { htmlToText, inline, isFormatted, markdownToHtml, messageHtml, quoteOf } from './format.js'
 
 describe('inline', () => {
   it('writes bold, italic, struck-out text and code', () => {
@@ -59,6 +59,25 @@ describe('markdownToHtml', () => {
 
   it('keeps a signature as written', () => {
     expect(markdownToHtml('Hi\n\n-- \nFynn\nNorthwind Ventures')).toBe('<p>Hi</p>\n<p>-- <br>\nFynn<br>\nNorthwind Ventures</p>')
+  })
+})
+
+describe('isFormatted', () => {
+  it('finds nothing to format in plain text, quotes with > and bare addresses', () => {
+    expect(isFormatted('Hi Anna,\n\nsee https://example.com/a_b.\n\n-- \nMe')).toBe(false)
+    expect(isFormatted('Thanks!\n\nOn Monday, Anna wrote:\n> Lunch?\n> > Sure')).toBe(false)
+    expect(isFormatted('2 * 3 * 4 & <b>not bold</b>, snake_case')).toBe(false)
+    expect(isFormatted('')).toBe(false)
+  })
+
+  it('finds bold, italic, links with words, lists, code and images', () => {
+    for (const text of ['**bold**', 'an *idea*', '[the plan](https://example.com)', '- one\n- two', '1. one', '`code`', '![x](cid:a@b)', '~~gone~~'])
+      expect(isFormatted(text), text).toBe(true)
+  })
+
+  it('finds a quoted original, and a mark kept from formatting', () => {
+    expect(isFormatted('Yes', '<p>Anna wrote:</p>')).toBe(true)
+    expect(isFormatted('\\*not italic\\*')).toBe(true)
   })
 })
 

@@ -85,6 +85,17 @@ function blocks(lines) {
 /** Markdown as HTML. HTML written into it shows as written, never as markup. */
 export const markdownToHtml = (markdown) => blocks((markdown ?? '').replace(/\r\n?/g, '\n').split('\n'))
 
+/**
+ * Whether the Markdown formats anything, and so needs HTML. A `>` quote and a bare web address read the same as plain text;
+ * a quoted original in HTML, or a backslash that keeps a mark from formatting, do not.
+ */
+export function isFormatted(markdown, quote) {
+  if (quote) return true
+  if (/\\[\\`*_[\]()#+\-.!>~]/.test(markdown ?? '')) return true
+  const html = markdownToHtml(markdown).replace(/<a href="([^"]*)">\1<\/a>/g, '')
+  return /<(?!\/?(?:p|br|blockquote)\b)/.test(html)
+}
+
 // A reply's or forward's quoted original follows what was written, marked so a saved draft gives it back.
 const QUOTE_START = '<div data-dispatch-quote>'
 

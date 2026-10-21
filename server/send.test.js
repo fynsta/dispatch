@@ -68,6 +68,20 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
+  it('sends plain text alone when nothing is formatted', async () => {
+    const raw = (await compose(account(), draft({ text: 'Hi Anna,\nsee https://example.com\n\n> quoted' }))).toString()
+    expect(raw).toMatch(/^Content-Type: text\/plain/m)
+    expect(raw).not.toMatch(/text\/html/)
+    const parsed = await simpleParser(raw)
+    expect(parsed.text.trim()).toBe('Hi Anna,\nsee https://example.com\n\n> quoted')
+    expect(parsed.html).toBe(false)
+  })
+
+  it('leaves out an image whose Markdown was taken out, when the rest is plain', async () => {
+    const image = { filename: 'a.png', contentType: 'image/png', content: 'iVBO', size: 3, cid: 'a@dispatch' }
+    expect((await simpleParser(await compose(account(), draft({ attachments: [image] })))).attachments).toEqual([])
+  })
+
   it('sends the Markdown written as HTML, beside plain text made from it', async () => {
     const raw = (await compose(account(), draft({ text: 'Hi **Anna**,\n\n- see [the plan](https://example.com)' }))).toString()
     expect(raw).toMatch(/Content-Type: multipart\/alternative/)
