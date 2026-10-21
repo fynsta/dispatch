@@ -384,7 +384,30 @@ describe('moving around', () => {
     await screen.findByText('Text of Quarterly numbers')
     press('u')
     expect(rows()[0]).not.toHaveClass('unread')
+    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<numbers@test>' })], flag: 'seen', value: true })
     expect(server.requests('GET unread').length).toBeGreaterThan(1)
+  })
+
+  it('fetches the top of the list ahead, unread, and shows it at once when opened', async () => {
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    await waitFor(() => expect(server.requests('GET message').find((r) => r.params.get('uid') === String(numbers.uid))?.result).toBeDefined())
+    await act(async () => {})
+    expect(server.requests('GET message').every((r) => r.params.get('peek') === '1')).toBe(true)
+    expect(server.requests('POST flag')).toHaveLength(0)
+    expect(rows()[0]).toHaveClass('unread')
+    const before = server.requests('GET message').length
+    press('Enter')
+    expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
+    expect(server.requests('GET message').slice(before).map((r) => r.params.get('uid'))).not.toContain(String(numbers.uid))
+  })
+
+  it('fetches ahead the conversation the pointer is on', async () => {
+    const server = await start()
+    const sale = server.mail.find((m) => m.messageId === '<sale@test>')!
+    await waitFor(() => expect(server.requests('GET message').length).toBeGreaterThan(0))
+    fireEvent.mouseEnter(rows()[2])
+    await waitFor(() => expect(server.requests('GET message').map((r) => r.params.get('uid'))).toContain(String(sale.uid)))
   })
 })
 
@@ -495,7 +518,7 @@ describe('triage', () => {
     await screen.findByText('Text of Re: Lunch on Friday?')
     press('u', { shiftKey: true })
     await waitFor(() => expect(reading()).toBeNull())
-    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'seen', value: false })
+    expect(server.requests('POST flag').at(-1)!.body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'seen', value: false })
   })
 
   it('acts on the open conversation from the reader', async () => {
@@ -849,7 +872,7 @@ describe('writing', () => {
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     const lunch3 = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
-    expect(server.requests('GET message')[0].params.get('uid')).toBe(String(lunch3.uid))
+    expect(server.requests('GET message').map((r) => r.params.get('uid'))).toContain(String(lunch3.uid))
     expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
     expect(body().value).toMatch(/wrote:\n> Text of Re: Lunch on Friday\?$/)
   })
@@ -875,13 +898,14 @@ describe('writing', () => {
   it('replies to the newest message of the open conversation, found in Sent too', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Sent', subject: 'Re: Lunch on Friday?', messageId: '<lunch-4@test>', parents: ['<lunch-3@test>'], from: self, to: [anna], seen: true, date: day(15) }))
+    server.bodies.set('<lunch-4@test>', { text: 'See you at noon.' })
     await start(server)
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(4))
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
-    expect(server.requests('GET message').at(-1)!.params.get('folder')).toBe('Sent')
+    expect(body().value).toMatch(/wrote:\n> See you at noon\.$/)
     // Answering my own message writes again to whom it went to.
     expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
   })

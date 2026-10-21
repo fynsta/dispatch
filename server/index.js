@@ -161,9 +161,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     })
   })
 
+  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
   app.get('/api/message', async (req, res) => {
-    const { account, folder, uid } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid)
+    const { account, folder, uid, peek } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid, { peek: peek === '1' })
     const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
     const invite = inviteOf(getAccount(account), parsed)
     res.json({

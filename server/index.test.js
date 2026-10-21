@@ -463,7 +463,7 @@ describe('a message', () => {
   it('reads a message for the reader', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
     expect(body).toEqual({
       subject: 'Report',
       from: { address: 'anna@example.com', name: 'Anna Schmidt' },
@@ -484,6 +484,13 @@ describe('a message', () => {
         { index: 1, filename: 'attachment-2', contentType: 'application/octet-stream', size: 3 },
       ],
     })
+  })
+
+  it('reads a message ahead of its opening without marking it read', async () => {
+    mail.message.mockResolvedValue(await simpleParser(report))
+    const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7&peek=1`)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: true })
+    expect(body.subject).toBe('Report')
   })
 
   it('leaves out the images HTML shows inline, keeping the other attachments’ places', async () => {

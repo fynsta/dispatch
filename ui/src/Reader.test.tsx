@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend'
 import type { Message, Summary } from './api'
+import { bodyStore } from './bodies'
 import { Reader } from './Reader'
 import { threadsOf } from './threads'
 
@@ -34,8 +35,16 @@ function open(messages: Summary[], props: Partial<ComponentProps<typeof Reader>>
     onMove: vi.fn(),
     onReply: vi.fn(),
   }
-  render(<Reader thread={thread} conversation={null} account={me} position={2} total={5} title="Inbox" imagesFrom={[]} spamLabel="Spam" {...actions} {...props} />)
+  render(<Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} position={2} total={5} title="Inbox" imagesFrom={[]} spamLabel="Spam" {...actions} {...props} />)
   return { server, thread, ...actions }
+}
+
+/** The system set to the dark scheme or not, which `set` switches as the system would. */
+function prefersDark(dark: boolean) {
+  const listeners = new Set<() => void>()
+  const scheme = { matches: dark, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) }
+  vi.stubGlobal('matchMedia', () => scheme)
+  return { set: (to: boolean) => ((scheme.matches = to), listeners.forEach((f) => f())) }
 }
 
 const opened = () => [...document.querySelectorAll('.message:not(.folded)')]
@@ -213,6 +222,18 @@ describe('a message', () => {
     expect(onLoaded).toHaveBeenCalledWith(message, expect.objectContaining({ subject: 'Hello', text: 'Text of Hello' }))
   })
 
+  it('shows at once a body fetched ahead', async () => {
+    const message = mail({ subject: 'Ahead' })
+    new FakeServer({ accounts: [me], mail: [message] }).install()
+    const bodies = bodyStore()
+    await bodies.get(message)
+    const { server, onLoaded } = open([message], { bodies })
+    expect(screen.getByText('Text of Ahead')).toBeInTheDocument()
+    expect(document.querySelector('.spinner')).toBeNull()
+    await waitFor(() => expect(onLoaded).toHaveBeenCalledWith(message, expect.objectContaining({ text: 'Text of Ahead' })))
+    expect(fetched(server)).toEqual([])
+  })
+
   it('turns links in plain text into links, without the punctuation after them', async () => {
     const message = mail({ messageId: '<links@test>' })
     open([message], {}, { '<links@test>': { text: 'Read https://example.com/page. Or (http://example.org/a?b=1), not ftp://example.net.' } })
@@ -311,6 +332,40 @@ describe('HTML mail', () => {
     const { onTrust } = open([message], {}, bodies)
     fireEvent.click(await screen.findByRole('button', { name: 'Always from news@shop.example' }))
     expect(onTrust).toHaveBeenCalledWith('news@shop.example')
+  })
+
+  it('keeps the colours mail was sent with in the light scheme', async () => {
+    const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td style="color: #000">Sale</td></tr></table>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
+    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: light')
+    expect(screen.queryByRole('button', { name: 'Original colors' })).toBeNull()
+  })
+
+  it('turns mail dark in the dark scheme, and shows it as sent when asked', async () => {
+    prefersDark(true)
+    const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td style="color: #000">Sale</td></tr></table>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
+    expect(frame().getAttribute('srcdoc')).toContain('style="color: #e6ebee"')
+    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Original colors' }))
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#ffffff">')
+    expect(frame().getAttribute('srcdoc')).toContain('color-scheme: light')
+    fireEvent.click(screen.getByRole('button', { name: 'Dark colors' }))
+    expect(frame().getAttribute('srcdoc')).toContain('<table bgcolor="#12171b">')
+  })
+
+  it('follows the system from light to dark', async () => {
+    const scheme = prefersDark(false)
+    const { message, bodies } = html('<p style="background: white">Sale</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('background: white')
+    act(() => scheme.set(true))
+    expect(frame().getAttribute('srcdoc')).toContain('background: #12171b')
   })
 
   it('shows the images of a trusted sender at once', async () => {

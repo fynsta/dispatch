@@ -2,6 +2,7 @@ import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, PanelLeftO
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
+import { bodyStore } from './bodies'
 import {
   accountName,
   api,
@@ -15,7 +16,6 @@ import {
   type Cursor,
   type Draft,
   type Folder,
-  type Message,
   type Moved,
   type Muted,
   type Page,
@@ -110,7 +110,9 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const cursor = useRef<Cursor | null>(null)
   const loadId = useRef(0)
-  const loaded = useRef(new Map<string, Message>())
+  const [bodies] = useState(bodyStore)
+  // The conversation the pointer is on, likely the next one clicked.
+  const hovered = useRef<Thread | null>(null)
   const awaitingGo = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const undos = useRef<Undo[]>([])
@@ -332,6 +334,17 @@ export function App() {
   useEffect(() => {
     if (reading && !openThread) setReading(false)
   }, [reading, openThread])
+
+  /**
+   * Fetches ahead the bodies of what is likely opened next, so that it shows at once: the conversation under the pointer,
+   * the one selected or being read and those beside it, which J, K and marking done go to, then the top of the list.
+   * Of each, the messages the reader opens: the unread ones and the newest.
+   */
+  function fetchAhead() {
+    const near = [hovered.current, threads[index], threads[index + 1], threads[index - 1], ...threads.slice(0, 5)]
+    bodies.ahead(near.flatMap((t) => (t && !t.latest.draft ? t.messages.filter((m) => !m.seen || m === t.latest) : [])))
+  }
+  useEffect(fetchAhead, [threads, index, bodies])
 
   /** What an action applies to: the open conversation, or those picked with X, or else the selected one. */
   function targets(): Thread[] {
@@ -636,8 +649,7 @@ export function App() {
     const list = openConversation ?? thread.messages
     const target = list.findLast((m) => !m.draft) ?? thread.latest
     try {
-      const message =
-        loaded.current.get(target.id) ?? (await api<Message>(`message?${query({ account: target.accountId, folder: target.folder, uid: target.uid })}`))
+      const message = await bodies.get(target)
       setComposing({ draft: replyDraft(kind, message, account, settings.signatures?.[account.id]) })
     } catch (e) {
       notify((e as Error).message)
@@ -1142,6 +1154,7 @@ export function App() {
               thread={openThread}
               conversation={openConversation}
               account={accounts.find((a) => a.id === openThread.accountId)}
+              bodies={bodies}
               position={index + 1}
               total={threads.length}
               title={title}
@@ -1150,11 +1163,9 @@ export function App() {
               muted={isMuted(openThread)}
               control={reader}
               onBack={() => setReading(false)}
-              onLoaded={(summary, message) => {
-                loaded.current.set(summary.id, message)
-                if (summary.seen) return
-                setMessages((ms) => ms.map((m) => (m.id === summary.id ? { ...m, seen: true } : m)))
-                refreshUnread()
+              // Fetched without being marked read, a message is marked read as it shows.
+              onLoaded={(summary) => {
+                if (!summary.seen) flag([summary], 'seen', true)
               }}
               onTrust={trust}
               onDone={() => move([openThread], 'archive', 'Marked done')}
@@ -1191,6 +1202,7 @@ export function App() {
                     : `All done. ${title} is empty.`
               }
               onOpen={open}
+              onHover={(t) => ((hovered.current = t), fetchAhead())}
               onCheck={onCheck}
               onMore={loadMore}
               onDone={(t) => move([t], 'archive', 'Marked done')}
