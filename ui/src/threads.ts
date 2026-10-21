@@ -59,8 +59,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
 }
 
 /**
- * Which split of the inbox a conversation goes under: Other when everyone else who wrote in it is a list or a machine,
- * Important when a person did or when it came back from snoozing. A sender put under one split takes their mail there.
+ * Whether a conversation is Important or Other: Other when everyone else who wrote in it is a list or a machine,
+ * Important when a person did or when it came back from snoozing. A sender counted as one takes their mail there.
  */
 export function splitOf(thread: Thread, senders: Record<string, Split> = {}, isOwn: (p: Person) => boolean = () => false): Split {
   const theirs = thread.messages.filter((m) => !m.draft && !isOwn(m.from))
@@ -68,6 +68,20 @@ export function splitOf(thread: Thread, senders: Record<string, Split> = {}, isO
   if (sender && senders[sender]) return senders[sender]
   if (thread.messages.some((m) => m.woke)) return 'important'
   return theirs.length && theirs.every((m) => m.bulk) ? 'other' : 'important'
+}
+
+/**
+ * Takes Dispatch's own search terms out of a query: `is:important` and `is:other`, or either one turned round by a leading -,
+ * which the server never sees, as Gmail would read them as its own. Returns the side they ask for, the last one if several do.
+ */
+export function splitTerm(query: string): { split: Split | null; rest: string } {
+  const asked: Split[] = []
+  const rest = query.replace(/(^|\s)(-?)is:(important|other)(?=\s|$)/gi, (_, space: string, minus: string, side: string) => {
+    const named = side.toLowerCase() as Split
+    asked.push(minus ? (named === 'important' ? 'other' : 'important') : named)
+    return space
+  })
+  return { split: asked.at(-1) ?? null, rest: rest.replace(/\s+/g, ' ').trim() }
 }
 
 /** The address of whoever else wrote in a conversation last. */

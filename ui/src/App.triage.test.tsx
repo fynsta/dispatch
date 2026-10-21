@@ -1,4 +1,4 @@
-// The app's split inbox, mute, "get me to zero", reading keys and reminders, against the fake server.
+// Important and Other, mute, "get me to zero", reading keys and reminders, against the fake server.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -37,8 +37,13 @@ async function start(server = inbox()) {
 const subjects = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
 const toast = () => screen.getByRole('status')
-const splits = () => within(document.querySelector('nav.splits') as HTMLElement)
-const on = () => document.querySelector('nav.splits .on')?.textContent
+/** Searches for `text` as typed in the search field. */
+function search(text: string) {
+  press('/')
+  const field = screen.getByRole('textbox', { name: 'Search' })
+  fireEvent.change(field, { target: { value: text } })
+  fireEvent.submit(field)
+}
 async function command(text: string) {
   press('k', { metaKey: true })
   await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), text)
@@ -49,47 +54,47 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the split inbox', () => {
-  it('puts mail from lists under Other, which Tab and ⇧Tab go to and back', async () => {
-    await start()
-    expect(subjects()).toEqual(['Lunch?', 'Offsite'])
-    expect(on()).toBe('Important 1')
-    splits().getByRole('button', { name: 'Other 1' })
-    press('Tab')
-    expect(subjects()).toEqual(['This week'])
-    expect(on()).toBe('Other 1')
-    press('Tab', { shiftKey: true })
-    expect(subjects()).toEqual(['Lunch?', 'Offsite'])
+describe('Important and Other', () => {
+  it('shows the whole inbox, and with is:other or is:important only the one side', async () => {
+    const server = await start()
+    expect(subjects()).toEqual(['Lunch?', 'This week', 'Offsite'])
+    search('is:other')
+    await waitFor(() => expect(subjects()).toEqual(['This week']))
+    // The term is Dispatch's own: the server lists the inbox as it would without it.
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBeNull()
+    search('is:important')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch?', 'Offsite']))
+    search('-is:important')
+    await waitFor(() => expect(subjects()).toEqual(['This week']))
   })
 
-  it('puts a sender under the other split for good, and Z takes it back', async () => {
+  it('looks among what the rest of the search finds', async () => {
     const server = await start()
-    await command('put mail from{Enter}')
+    search('week is:important')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('week'))
+    expect(await screen.findByText('Nothing matches.')).toBeInTheDocument()
+    search('week is:other')
+    await waitFor(() => expect(subjects()).toEqual(['This week']))
+  })
+
+  it('searches for either from the palette', async () => {
+    await start()
+    await command('other mail{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['This week']))
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('is:other')
+  })
+
+  it('counts a sender as the other side for good, and Z takes it back', async () => {
+    const server = await start()
+    search('is:important')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch?', 'Offsite']))
+    await command('count mail from{Enter}')
     expect(server.requests('POST settings')[0].body).toEqual({ senders: { 'ben@example.com': 'other' } })
     expect(subjects()).toEqual(['Offsite'])
-    expect(toast()).toHaveTextContent('Mail from ben@example.com goes under Other')
-    press('Tab')
-    expect(subjects()).toEqual(['Lunch?', 'This week'])
+    expect(toast()).toHaveTextContent('Mail from ben@example.com counts as Other')
     press('z')
     expect(server.requests('POST settings')[1].body).toEqual({ senders: {} })
-    expect(subjects()).toEqual(['This week'])
-  })
-
-  it('stops splitting, and the inbox shows all of it', async () => {
-    const server = await start()
-    await command('stop splitting{Enter}')
-    expect(server.requests('POST settings')[0].body).toEqual({ split: false })
-    expect(subjects()).toEqual(['Lunch?', 'This week', 'Offsite'])
-    expect(document.querySelector('nav.splits')).toBeNull()
-  })
-
-  it('says all is done only when both splits are empty', async () => {
-    const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'This week', from: news, bulk: true })] })
-    await start(server)
-    screen.getByText('All done. Nothing important is waiting.')
-    press('Tab')
-    press('e')
-    await waitFor(() => screen.getByText('All done. Inbox is empty.'))
+    expect(subjects()).toEqual(['Lunch?', 'Offsite'])
   })
 })
 
@@ -97,9 +102,10 @@ describe('mute', () => {
   it('mutes with ⇧M, which marks done, and Z unmutes and moves back', async () => {
     const server = await start()
     press('j')
+    press('j')
     press('M', { shiftKey: true })
     await waitFor(() => expect(toast()).toHaveTextContent('Muted and marked done'))
-    expect(subjects()).toEqual(['Lunch?'])
+    expect(subjects()).toEqual(['Lunch?', 'This week'])
     const [{ body }] = server.requests('POST mute')
     expect(body.threads).toEqual([
       expect.objectContaining({ subject: 'Offsite', threadId: null, ids: ['<off-1@test>', '<off-2@test>', '<off-3@test>'] }),
@@ -107,7 +113,7 @@ describe('mute', () => {
     expect(body.threads[0].items).toHaveLength(3)
     press('z')
     await waitFor(() => expect(server.requests('POST unmute')).toHaveLength(1))
-    await waitFor(() => expect(subjects()).toEqual(['Lunch?', 'Offsite']))
+    await waitFor(() => expect(subjects()).toEqual(['Lunch?', 'This week', 'Offsite']))
     expect(server.muted).toEqual([])
   })
 
@@ -115,6 +121,7 @@ describe('mute', () => {
     const server = inbox()
     server.muted = [{ accountId: 'a1', threadId: null, ids: ['<off-1@test>'] }]
     await start(server)
+    press('j')
     press('j')
     press('Enter')
     await waitFor(() => screen.getByText('Muted'))
@@ -132,13 +139,13 @@ describe('get me to zero', () => {
     server.zeroCounts = [2, 2, 0, 3]
     await start(server)
     await command('zero{Enter}')
-    expect(screen.getByPlaceholderText('Mark done in Important…')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Mark done in the inbox…')).toBeInTheDocument()
     await waitFor(() => screen.getByText('2 messages', { selector: '.palette-item:first-child *' }))
     const [ask] = server.requests('POST zero')
-    expect(ask.body).toMatchObject({ split: 'important', cutoffs: [expect.any(String), expect.any(String), expect.any(String), null] })
-    await userEvent.type(screen.getByPlaceholderText('Mark done in Important…'), 'week{Enter}')
+    expect(ask.body).toEqual({ cutoffs: [expect.any(String), expect.any(String), expect.any(String), null] })
+    await userEvent.type(screen.getByPlaceholderText('Mark done in the inbox…'), 'week{Enter}')
     await waitFor(() => expect(toast()).toHaveTextContent('marked done. Zero!'))
-    expect(server.requests('POST zero')[1].body).toEqual({ split: 'important', before: ask.body.cutoffs[1] })
+    expect(server.requests('POST zero')[1].body).toEqual({ before: ask.body.cutoffs[1] })
     press('z')
     await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
   })
@@ -147,7 +154,7 @@ describe('get me to zero', () => {
     const server = await start()
     await command('zero{Enter}')
     await waitFor(() => screen.getAllByText('0 messages'))
-    await userEvent.type(screen.getByPlaceholderText('Mark done in Important…'), 'month{Enter}')
+    await userEvent.type(screen.getByPlaceholderText('Mark done in the inbox…'), 'month{Enter}')
     expect(toast()).toHaveTextContent('Nothing to mark done')
     expect(server.requests('POST zero')).toHaveLength(1)
   })
@@ -159,6 +166,7 @@ describe('reading', () => {
 
   it('goes between messages with N and P, and opens or folds them all with O', async () => {
     await start()
+    press('j')
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.message')).toHaveLength(3))

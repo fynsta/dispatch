@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Person, Summary } from './api'
-import { senderOf, splitOf, threadsOf } from './threads'
+import { senderOf, splitOf, splitTerm, threadsOf } from './threads'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {
@@ -57,6 +57,24 @@ describe('splitOf', () => {
   it('follows the split a sender was put under', () => {
     expect(splitOf(thread(message({ from: news, bulk: true })), { 'news@list.example.com': 'important' })).toBe('important')
     expect(splitOf(thread(message()), { 'anna@example.com': 'other' })).toBe('other')
+  })
+})
+
+describe('splitTerm', () => {
+  it('takes is:important and is:other out of a query, and says which was asked for', () => {
+    expect(splitTerm('is:other')).toEqual({ split: 'other', rest: '' })
+    expect(splitTerm('from:anna  IS:Important  lunch')).toEqual({ split: 'important', rest: 'from:anna lunch' })
+    expect(splitTerm('-is:other')).toEqual({ split: 'important', rest: '' })
+    expect(splitTerm('-is:important week')).toEqual({ split: 'other', rest: 'week' })
+  })
+
+  it('takes the last one where several are asked for', () => {
+    expect(splitTerm('is:other is:important')).toEqual({ split: 'important', rest: '' })
+  })
+
+  it('leaves other terms and words that only look like them', () => {
+    expect(splitTerm('is:unread "is:other things" this:other')).toEqual({ split: null, rest: 'is:unread "is:other things" this:other' })
+    expect(splitTerm('')).toEqual({ split: null, rest: '' })
   })
 })
 

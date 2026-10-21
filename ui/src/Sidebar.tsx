@@ -37,8 +37,10 @@ type Props = {
 /** The accounts on the left, as in Outlook: all inboxes together, then each account with its folders. */
 export function Sidebar({ accounts, folders, unread, view, collapsed, onView, onCollapse, onSettings, onAdd, onHide }: Props) {
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
+  // With one account, the inbox of all of them is its inbox.
+  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   const item = (to: View, label: string, Icon: LucideIcon, count = 0, depth = 0, title?: string) => {
-    const on = to.account === view.account && to.folder === view.folder
+    const on = to.account === here.account && to.folder === here.folder
     return (
       <button
         key={to.folder ?? 'inbox'}
