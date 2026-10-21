@@ -59,14 +59,18 @@ export type Invite = {
   /** How the user answered it, from Dispatch or as the invitation says. */
   answer: 'accepted' | 'tentative' | 'declined' | null
 }
-export type Attachment = { filename: string; contentType: string; content: string; size: number }
+/** A file sent with the message; one with a `cid` is an image shown in the text, where its Markdown refers to `cid:` it. */
+export type Attachment = { filename: string; contentType: string; content: string; size: number; cid?: string }
 export type Draft = {
   accountId: string
   to: string
   cc: string
   bcc: string
   subject: string
+  /** What is written, in Markdown, which goes as HTML beside plain text. */
   text: string
+  /** The HTML of the original a reply or forward quotes below the text, where it has some. */
+  quote?: string
   inReplyTo?: string
   references?: string[]
   attachments: Attachment[]

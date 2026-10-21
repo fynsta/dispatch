@@ -25,6 +25,23 @@ export const blankDraft = (accountId: string, signature?: string): Draft => ({
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
 const prefixed = (prefix: string, subject: string) => (subject.toLowerCase().startsWith(prefix.toLowerCase()) ? subject : `${prefix} ${subject}`)
 const when = (message: Message) => new Date(message.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** What is inside a message's <body>, without the <head> whose styles would reach beyond the quote. */
+const bodyOf = (html: string) => html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')
+const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex'
+
+/**
+ * The original below `text`: formatted mail as its HTML, after the lines that introduce it, which keeps its formatting;
+ * plain text in the text itself, where `quote` marks each of its lines.
+ */
+function withOriginal(text: string, intro: string[], message: Message, quote: boolean) {
+  if (message.html) {
+    const original = bodyOf(message.html)
+    return { text, quote: `<p>${intro.map(escape).join('<br>')}</p>${quote ? `<blockquote type="cite" style="${QUOTE_STYLE}">${original}</blockquote>` : original}` }
+  }
+  const original = quote ? message.text.split('\n').map((line) => `> ${line}`).join('\n') : `\n${message.text}`
+  return { text: `${text}\n\n${intro.join('\n')}\n${original}` }
+}
 
 /** A reply, reply to all or forward of `message`, the signature above what it quotes. */
 export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string): Draft {
@@ -34,20 +51,19 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
     return {
       ...draft,
       subject: prefixed('Fwd:', message.subject),
-      text: `${draft.text}\n\n---------- Forwarded message ----------\n${header.join('\n')}\n\n${message.text}`,
+      ...withOriginal(draft.text, ['---------- Forwarded message ----------', ...header], message, false),
     }
   }
   const own = (p: Person) => p.address?.toLowerCase() === account.email.toLowerCase()
   // Answering your own message writes again to the people it went to.
   const sender = own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
   const isOwnOrSender = (p: Person) => own(p) || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())
-  const quote = message.text.split('\n').map((line) => `> ${line}`).join('\n')
   return {
     ...draft,
     to: list(sender),
     cc: kind === 'all' ? list([...message.to, ...message.cc].filter((p) => !isOwnOrSender(p))) : '',
     subject: prefixed('Re:', message.subject),
-    text: `${draft.text}\n\nOn ${when(message)}, ${formatPerson(message.from)} wrote:\n${quote}`,
+    ...withOriginal(draft.text, [`On ${when(message)}, ${formatPerson(message.from)} wrote:`], message, true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
   }

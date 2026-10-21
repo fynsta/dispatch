@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
+import { quoteOf } from './format.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
@@ -189,12 +190,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
       ...(invite && { invite }),
-      // An invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
-      attachments: parsed.attachments
-        .map((a, index) => ({ index, filename: a.filename, contentType: a.contentType, size: a.size, related: a.related }))
-        .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
-        .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` })),
+      attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
     })
+  })
+
+  // The files a message lists, with their content, for a forward of it to carry.
+  app.get('/api/attachments', async (req, res) => {
+    const { account, folder, uid } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid)
+    const files = filesOf(parsed, inviteOf(getAccount(account), parsed))
+    res.json(files.map((a) => ({ filename: a.filename, contentType: a.contentType, size: a.size, content: a.content.toString('base64') })))
   })
 
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar reads.
@@ -240,9 +245,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       text: (parsed.text ?? '').replace(/\n$/, ''),
       inReplyTo: parsed.inReplyTo,
       references: [parsed.references].flat().filter(Boolean),
+      // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
       attachments: parsed.attachments
-        .filter((a) => !a.related)
-        .map((a) => ({ filename: a.filename ?? 'attachment', contentType: a.contentType, size: a.size, content: a.content.toString('base64') })),
+        .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))
+        .map((a) => ({
+          filename: a.filename ?? 'attachment',
+          contentType: a.contentType,
+          size: a.size,
+          content: a.content.toString('base64'),
+          ...(a.related && { cid: a.cid }),
+        })),
+      ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
       saved: { accountId: account, folder, uid: Number(uid) },
     })
   })
@@ -251,7 +264,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/drafts', async (req, res) => {
     const { saved, ...draft } = req.body
     const account = getAccount(draft.accountId)
-    const raw = await smtp.compose(account, draft, { keepBcc: true })
+    const raw = await smtp.compose(account, draft, { forDrafts: true })
     // A draft moved to another account by its From line leaves the old account's Drafts.
     if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
@@ -460,6 +473,17 @@ function inviteOf(account, parsed) {
   if (!invite) return null
   const own = invite.attendees.find((a) => a.address === account.email)?.status
   return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
+}
+
+/**
+ * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
+ * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
+ */
+function filesOf(parsed, invite) {
+  return parsed.attachments
+    .map((a, index) => ({ ...a, index }))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
+    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
 }
 
 /** A job's time, which must be one Date can read, or it would never come due. */

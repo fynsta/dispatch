@@ -294,7 +294,7 @@ const hasRemoteContent = (html: string) =>
   /\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|<link\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html)
 
 /** Whether the app shows in the dark scheme, which follows the system's as it changes. */
-function useDarkScheme() {
+export function useDarkScheme() {
   const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'))
   const [dark, setDark] = useState(scheme.matches)
   useEffect(() => {
@@ -322,7 +322,7 @@ const frameStyle = (dark: boolean) => {
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
 const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
-function MailFrame({ html, remote, dark }: { html: string; remote: boolean; dark: boolean }) {
+export function MailFrame({ html, remote, dark }: { html: string; remote: boolean; dark: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const page = useMemo(() => (dark ? darken(html) : html), [html, dark])

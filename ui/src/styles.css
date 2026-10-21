@@ -1058,6 +1058,14 @@ main {
   align-items: center;
 }
 
+.file.arriving {
+  color: var(--muted);
+}
+
+.file .spinner.inline {
+  margin-right: 0;
+}
+
 a.file:hover {
   border-color: var(--accent);
   background: var(--hover);
@@ -1460,6 +1468,21 @@ summary {
 .composer .files,
 .composer .error {
   margin: 0 var(--s6) 10px;
+}
+
+/* A reply's formatted original, below what is written; it shows on asking, kept short so the text keeps the room. */
+.quoted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s6) 10px;
+}
+
+.quoted .mail {
+  max-height: 240px;
+  margin-top: 0;
+  overflow: auto;
 }
 
 .composer-foot {

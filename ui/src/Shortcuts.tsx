@@ -29,7 +29,17 @@ const GROUPS: [string, [string, string][]][] = [
       ['⌘↵', 'Send'],
       ['⌘⇧↵', 'Send later'],
       ['⌘⇧H', 'Remind me if nobody answers'],
-      [';', 'Snippet, in a message'],
+    ],
+  ],
+  [
+    'Write',
+    [
+      ['⌘B / ⌘I', 'Bold / italic'],
+      ['⌘K, in a message', 'Link'],
+      ['⌘⇧8 / ⌘⇧7', 'Bullets / numbers'],
+      ['⌘⇧9', 'Quote'],
+      ['Paste an image', 'In the text'],
+      [';', 'Snippet'],
     ],
   ],
   [

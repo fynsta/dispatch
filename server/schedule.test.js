@@ -300,7 +300,7 @@ describe('sending what is due', () => {
   it('puts a message that could not be sent in Drafts and says so', async () => {
     smtp.send.mockRejectedValue(new Error('Connection refused'))
     await begin([sendJob()])
-    expect(smtp.compose).toHaveBeenCalledWith(account, sendJob().draft, { keepBcc: true })
+    expect(smtp.compose).toHaveBeenCalledWith(account, sendJob().draft, { forDrafts: true })
     expect(mail.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
     expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Connection refused). It is in Drafts.', alert: true })
     expect(jobs()).toEqual([])

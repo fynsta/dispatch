@@ -11,6 +11,7 @@ A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsof
 - **Get me to zero.** ⌘K → Get me to zero marks done everything in the inbox, or in the split you are in, from before a day, a week or a month, or all of it, with how much each would take. `Z` brings it all back.
 - **Mute.** `⇧M` marks a conversation done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.
 - **Undo.** `Z` takes back the last Done, Delete, move, star or read change, and a send for five seconds after it.
+- **Formatting.** Messages are written in Markdown, with shortcuts that write it for you: `⌘B` bold, `⌘I` italic, `⌘K` a link, `⌘⇧8` and `⌘⇧7` lists, `⌘⇧9` a quote. A formatted message goes out as HTML beside plain text; one without formatting, as plain text alone. An image pasted or dropped into the text goes in where the caret is. A reply or forward of formatted mail quotes it with its formatting.
 - **Drafts.** What you write is saved to the account's Drafts folder as you go; opening a draft carries on with it.
 - **Recipients.** To, Cc and Bcc suggest the people you write to and hear from.
 - **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same five seconds in which `Z` in the window takes it back.

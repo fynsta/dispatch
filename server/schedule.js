@@ -249,7 +249,7 @@ async function send(job) {
     else emit({ type: 'notice', text: `Sent ${name}` })
   } catch (e) {
     try {
-      await mail.saveDraft(account, await smtp.compose(account, draft, { keepBcc: true }))
+      await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
       log.warn('schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
       emit({ type: 'notice', text: `${name} was not sent (${reason(e)}). It is in Drafts.`, alert: true })
     } catch (drafts) {
