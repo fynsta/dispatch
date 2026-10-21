@@ -1,6 +1,7 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api, type Account, type CalendarInfo } from './api'
+import { AllowAccess } from './Access'
 import { shortDate } from './MessageList'
 
 /** Follows a calendar by its address: an .ics file's, or a webcal:// link's. */
@@ -72,8 +73,9 @@ export function colorOf(calendar: CalendarInfo | undefined, accounts: Account[] 
 }
 
 /**
- * The calendars shown: those of IMAP accounts, which Dispatch finds on their host's CalDAV server once asked, and those
- * subscribed to by their address; each to name, color, hide, fetch again or, for a subscription, unfollow.
+ * The calendars shown: those of Google accounts, and of IMAP accounts, which Dispatch finds on their host's CalDAV server,
+ * once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
+ * unfollow.
  */
 export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: { accounts: Account[]; onSubscribe: () => void; onChanged: () => void; onClose: () => void }) {
   const [calendars, setCalendars] = useState<CalendarInfo[] | null>(null)
@@ -82,6 +84,8 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
   const [confirming, setConfirming] = useState<string | null>(null)
   // The account whose calendar server is being asked for, and the address typed for it.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
+  // The Google account that has to sign in again before its calendars show.
+  const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
 
   const reload = () =>
@@ -113,9 +117,15 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
 
   const showFor = (account: Account, url = '') =>
     run(account.id, async () => {
-      const saved = await api<Account>(`accounts/${account.id}/calendar`, { url })
-      setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: saved.calendar } : a)))
-      setAsking(null)
+      try {
+        const saved = await api<Account>(`accounts/${account.id}/calendar`, { url })
+        setShown((list) => list.map((a) => (a.id === account.id ? { ...a, calendar: saved.calendar } : a)))
+        setAsking(null)
+        setNeedsAccess(null)
+      } catch (e) {
+        if ((e as { access?: string }).access) setNeedsAccess(account.id)
+        throw e
+      }
     })
   const stopFor = (account: Account) =>
     run(account.id, async () => {
@@ -177,7 +187,8 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
   )
 
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
-  const imap = shown.filter((a) => a.kind === 'password')
+  const withCalendars = shown.filter((a) => a.kind !== 'microsoft')
+  const microsoft = shown.some((a) => a.kind === 'microsoft')
 
   return (
     <div className="scrim" onMouseDown={onClose}>
@@ -189,7 +200,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
         <p className="muted small">Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.</p>
         {calendars === null && !error && <span className="spinner" />}
 
-        {imap.map((account) => {
+        {withCalendars.map((account) => {
           const own = calendars?.filter((c) => c.source === account.id) ?? []
           return (
             <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
@@ -201,6 +212,13 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
                   <button className="ghost small" disabled={busy !== null} onClick={() => stopFor(account)}>
                     Stop showing its calendars
                   </button>
+                </>
+              ) : account.kind === 'google' ? (
+                <>
+                  <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
+                    <CalendarDays size={15} /> Show its calendars
+                  </button>
+                  {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
                 </>
               ) : asking?.id === account.id ? (
                 <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
@@ -217,6 +235,8 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
             </section>
           )
         })}
+
+        {microsoft && <p className="muted small">Dispatch doesn’t show Microsoft calendars yet.</p>}
 
         <section className="calendar-group">
           <h3>Subscriptions</h3>

@@ -479,15 +479,16 @@ npm run package</code></pre>
             </ul>
             <h3>Setting calendars up</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, sets them up. An IMAP account's calendars come from its host's CalDAV server, as
-              iCloud, Fastmail, Nextcloud and most others keep them: <strong>Show its calendars</strong> finds the server where the host usually keeps it, or at an address you give.
+              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, sets them up: <strong>Show its calendars</strong> shows a Google account's
+              calendars from Google, and an IMAP account's from its host's CalDAV server, as iCloud, Fastmail, Nextcloud and most others keep them, which Dispatch finds
+              where the host usually keeps it, or at an address you give. A Google account added before Dispatch asked for calendars offers to sign in again first.
               Any calendar with an <code>.ics</code> or <code>webcal://</code> address, such as one of holidays or a team's, can be subscribed to there, or with
               <kbd>⌘K</kbd> → <strong>Subscribe to a calendar</strong>.
             </p>
             <ul>
               <li>Accounts' calendars are fetched every five minutes while Dispatch runs, and again as mail comes in, so an invitation shows in the calendar as soon as in the inbox. Subscriptions are fetched every hour.</li>
               <li>Manage calendars names, colors and hides each one, fetches one now, says why one could not be fetched, and unsubscribes.</li>
-              <li>Google and Microsoft calendars are still to come.</li>
+              <li>Microsoft calendars are still to come.</li>
             </ul>
             <h3>The day beside the mail</h3>
             <p>

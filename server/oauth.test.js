@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret } from './accounts.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
-import { accessToken, finishSignIn, hasScope, permissions, signInStatus, startSignIn } from './oauth.js'
+import { accessToken, finishSignIn, GOOGLE_CALENDAR_SCOPES, hasScope, permissions, signInStatus, startSignIn } from './oauth.js'
 
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
 const SETTINGS = 'https://www.googleapis.com/auth/gmail.settings.basic'
@@ -59,7 +59,7 @@ describe('startSignIn', () => {
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
       scope:
-        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
+        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',
@@ -348,6 +348,7 @@ describe('permissions', () => {
     expect(await permissions(add('google'))).toEqual([
       { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [SETTINGS], admin: false, granted: true },
       { id: 'contacts', what: 'Show your contacts’ pictures and who they are', scopes: CONTACTS.split(' '), admin: false, granted: false },
+      { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, admin: false, granted: false },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
   })

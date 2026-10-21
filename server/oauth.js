@@ -7,6 +7,9 @@ import * as log from './log.js'
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
 // Signing in asks for it with mail, so a new account can change them at once.
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
+// The account's calendars (see gcal.js): which it has, and their events, to read now and to change later. Mail works
+// without them, if someone unticks them.
+export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
 
@@ -49,6 +52,7 @@ export const PERMISSIONS = {
       scopes: ['https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/contacts.other.readonly'],
       atSignIn: true,
     },
+    { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
   ],
   microsoft: [
     // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh

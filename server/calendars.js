@@ -5,13 +5,14 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.js'
 import * as caldav from './caldav.js'
+import * as gcal from './gcal.js'
 import { calendarOf, first, readEvent, text } from './ical.js'
 import * as log from './log.js'
 import { expand } from './recur.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
- * or webcal:// address), and the calendars of accounts whose server has them (see caldav.js). Like the copy of mail, this
+ * or webcal:// address), and the calendars of accounts: from their host's CalDAV server (see caldav.js), or Google's (gcal.js). Like the copy of mail, this
  * comes back from where it came from, so a new version of it starts again; which calendars the user follows, and how
  * they name, color and hide them, is kept apart in calendars.json (see accounts.js).
  *
@@ -21,7 +22,8 @@ import { expand } from './recur.js'
  *
  * A source of calendars, by its kind: calendars(owner) → [{ remote, name, color, writable }], what it has, and
  * changes(owner, calendar) → { cursor, name?, color?, all?: [{ href, etag, ics }], changed?: [...], removed?: [href] }, what
- * is new since `calendar.cursor`, all of it when `all` is given.
+ * is new since `calendar.cursor`, all of it when `all` is given; `calendar` also has `etags` ({ [href]: etag }, those kept)
+ * and `stored(href)`, a resource's iCalendar as it is kept.
  */
 
 const VERSION = 1
@@ -52,7 +54,7 @@ const MONTH = 30 * 86_400_000
 const BEHIND = 6 * MONTH
 const AHEAD = 18 * MONTH
 // A subscription is fetched every hour and an account's calendars every five minutes; after failing, twice as long each time, up to a day.
-const EVERY = { subscription: 3600_000, caldav: 5 * 60_000 }
+const EVERY = { subscription: 3600_000, account: 5 * 60_000 }
 const LONGEST = 24 * 3600_000
 const TIMEOUT = 20_000
 const LARGEST = 10 * 1024 * 1024
@@ -63,6 +65,7 @@ let db = null
 const kinds = {
   [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
   caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes },
+  google: { of: gcal.of, calendars: gcal.calendars, changes: gcal.changes },
 }
 
 /** Lets accounts of a kind ('caldav', …) bring their calendars: `of(account)` says whether one has any, `source` is as above. */
@@ -426,7 +429,8 @@ export async function refresh(id) {
   const key = `calendars ${id}`
   try {
     const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
-    const changed = apply(calendar, await kinds[kind].changes(owner, { ...calendar, etags }))
+    const stored = (href) => data().prepare('SELECT ics FROM resources WHERE calendar = ? AND href = ?').get(id, href)?.ics
+    const changed = apply(calendar, await kinds[kind].changes(owner, { ...calendar, etags, stored }))
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed
   } catch (error) {
@@ -465,7 +469,7 @@ export function start(onChange) {
       if (Date.now() - listed > LONGEST / 4) (await discover(), (listed = Date.now()))
       let changed = false
       for (const calendar of data().prepare('SELECT id, source, checked, failures FROM calendars').all()) {
-        const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'caldav']
+        const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
         const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
         if (!calendar.checked || Date.parse(calendar.checked) + wait <= Date.now()) changed = (await refresh(calendar.id)) || changed
       }

@@ -5,6 +5,7 @@ import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSe
 import * as cache from './cache.js'
 import * as caldav from './caldav.js'
 import * as calendars from './calendars.js'
+import * as gcal from './gcal.js'
 import { discover } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
@@ -546,11 +547,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ new: shown })
   })
 
-  // Shows a password account's calendars, from its host's CalDAV server at `url` or where the host usually keeps it; and no longer.
+  // Shows an account's calendars: a Google account's from Google, once it has allowed Dispatch them; an IMAP account's from its
+  // host's CalDAV server at `url` or where the host usually keeps it. And no longer.
   app.post('/api/accounts/:id/calendar', async (req, res) => {
     const account = getAccount(req.params.id)
-    if (account.kind !== 'password') return res.status(400).json({ error: 'Dispatch shows the calendars of IMAP accounts only, for now.' })
-    const url = await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
+    if (account.kind === 'microsoft') return res.status(400).json({ error: 'Dispatch doesn’t show Microsoft calendars yet.' })
+    const url = account.kind === 'google' ? await gcal.checkAccess(account) : await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
     const saved = saveAccount({ ...account, calendar: { url } })
     log.info('calendars: shown for an account', { account: account.id })
     await calendars.refreshNow(account.id, { list: true })

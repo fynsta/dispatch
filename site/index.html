@@ -50,7 +50,9 @@
               email. Dispatch needs this access, Google's scope <code>https://mail.google.com/</code>, to reach your mailbox over IMAP and to send mail over SMTP, as
               every mail client does, and to read your Gmail settings, such as your signatures and filters. It also reads your name and email address to label the
               account. Google also asks you to let it change your Gmail settings (<code>https://www.googleapis.com/auth/gmail.settings.basic</code>), which it does only
-              when you change your auto-reply, filters or signatures in Dispatch.
+              when you change your auto-reply, filters or signatures in Dispatch, and to see your calendars and their events
+              (<code>https://www.googleapis.com/auth/calendar.calendarlist.readonly</code> and <code>https://www.googleapis.com/auth/calendar.events</code>), which it
+              reads only once you ask it to show them.
             </p>
             <p>Dispatch connects from your Mac straight to Google. There is no Dispatch server: your mail, your contacts and your sign-in never pass through anyone else.</p>
           </div>

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, emit, FakeServer, mail, occurrence } from '../../test/fake-backend'
+import { account, emit, FakeServer, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { App } from './App'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -132,6 +132,32 @@ describe('the calendar', () => {
     go('c')
     fireEvent.click(await screen.findByRole('button', { name: 'Set up calendars' }))
     expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeTruthy()
+  })
+})
+
+describe('managing calendars', () => {
+  it('shows a Google account’s calendars, signing in again first when Google has not allowed them', async () => {
+    const google = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
+    const server = withCalendar()
+    server.accounts.push(google)
+    let allowed = false
+    server.on('POST accounts/g1/calendar', () => {
+      if (!allowed) throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it.', 403), { access: 'google' })
+      server.calendars.push({ id: 'g1:mine', source: 'g1', name: 'Mine', color: '#9fe1e7', writable: true, hidden: false, error: null, checked: null })
+      return { ...google, calendar: 'https://www.googleapis.com/calendar/v3' }
+    })
+    server.on('POST oauth', () => ({ state: 'signing-in' }))
+    server.on('GET oauth/signing-in', () => ((allowed = true), { status: 'done' }))
+    await start(server)
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Manage calendars'))
+    const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
+    const group = within(sheet).getByRole('heading', { name: 'me@gmail.com' }).parentElement!
+    fireEvent.click(within(group).getByRole('button', { name: /Show its calendars/ }))
+    expect(await within(group).findByText(/Signing in to Google again asks for it/)).toBeTruthy()
+    fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Google again' }))
+    await waitFor(() => expect(within(group).getByLabelText('Name of Mine')).toBeTruthy(), { timeout: 4000 })
+    expect(server.requests('POST oauth')[0].body).toEqual({ provider: 'google', email: 'me@gmail.com', ask: ['calendars'] })
   })
 })
 

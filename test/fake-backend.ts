@@ -202,7 +202,9 @@ export class FakeServer {
       call.result = (await handler(call)) ?? {}
       return answer(200, call.result)
     } catch (e) {
-      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message })
+      // `access`, as the server answers when Google or Microsoft has not allowed what was asked yet.
+      const access = (e as { access?: string }).access
+      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message, ...(access && { access }) })
     }
   }
 
