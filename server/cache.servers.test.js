@@ -164,11 +164,60 @@ describe('the copy of mail against Dovecot', () => {
         lock.release()
       }
       expect(await sync.soon(account, 'INBOX')).toBe(1)
-      expect(opened).toHaveBeenCalledWith('INBOX')
+      expect(opened).toHaveBeenCalledWith('INBOX', expect.anything())
       expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === lunch.uid).starred).toBe(!lunch.starred)
     } finally {
       opened.mockRestore()
     }
+  })
+
+  it('asks Dovecot with QRESYNC what changed since the last sync, rather than for all its UIDs', async () => {
+    await put('Archive', { subject: 'Old minutes' })
+    await put('Archive', { subject: 'Board pack' })
+    await sync.soon(account, 'Archive')
+    const state = cache.folder(account.id, 'Archive')
+    const [pack, minutes] = cache.page(account.id, 'Archive', 0, 50).filter((m) => m.subject !== 'Budget for 2024')
+    const lock = await client.getMailboxLock('Archive')
+    try {
+      await client.messageFlagsAdd(String(pack.uid), ['\\Flagged'], { uid: true })
+      await client.messageDelete(String(minutes.uid), { uid: true })
+    } finally {
+      lock.release()
+    }
+    const added = await put('Archive', { subject: 'Agenda' })
+    const opened = vi.spyOn(ImapFlow.prototype, 'mailboxOpen')
+    const searched = vi.spyOn(ImapFlow.prototype, 'search')
+    try {
+      expect(await sync.soon(account, 'Archive')).toBe(3)
+      expect(opened).toHaveBeenCalledWith('Archive', { uidValidity: state.uidvalidity, changedSince: state.modseq })
+      expect(searched.mock.calls.map(([query]) => query)).toEqual([{ uid: `${state.uidnext}:*` }])
+    } finally {
+      opened.mockRestore()
+      searched.mockRestore()
+    }
+    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
+      [added, 'Agenda', false],
+      [pack.uid, 'Board pack', true],
+      [expect.any(Number), 'Budget for 2024', false],
+    ])
+    expect(cache.folder(account.id, 'Archive').uidnext).toBe(added + 1)
+    // What went, QRESYNC says too.
+    await expunge('Archive', added)
+    await expunge('Archive', pack.uid)
+    expect(await sync.soon(account, 'Archive')).toBe(2)
+    expect(kept('Archive')).toEqual(['Budget for 2024'])
+  })
+
+  it('keeps the HTML of recent mail, also from a message of several parts', async () => {
+    const [plan] = cache.page(account.id, 'Shared files', 0, 50)
+    expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
+    expect(cache.kept(account.id, 'INBOX', cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
+  })
+
+  it('counts unread mail from the copy', async () => {
+    const unread = await api('unread')
+    expect(unread.accounts[account.id]).toBe(cache.unseen(account.id, 'INBOX'))
+    expect(unread.accounts[account.id]).toBeGreaterThan(0)
   })
 
   it('changes with what Dispatch does on the server', async () => {

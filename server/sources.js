@@ -120,8 +120,9 @@ const feedSource = {
 }
 
 /**
- * A message as the copy has it, for reading while its server cannot be reached: its plain text, if it is recent enough to
- * be kept, else its first lines, without formatting or attachments. Opening it marks it read, as online, once the server answers.
+ * A message as the copy has it, for reading while its server cannot be reached: its HTML and plain text, if it is recent
+ * enough to be kept, else its first lines, without attachments or the images its HTML has in it. Opening it marks it read,
+ * as online, once the server answers.
  */
 function fromCopy(account, path, uid, peek) {
   const m = cache.kept(account.id, path, Number(uid))
@@ -137,7 +138,7 @@ function fromCopy(account, path, uid, peek) {
     date: m.date,
     messageId: m.messageId,
     references: m.parents,
-    html: null,
+    html: m.html,
     text: m.body ?? m.snippet,
     unsubscribe: false,
     attachments: [],

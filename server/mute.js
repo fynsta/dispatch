@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount, muted, saveMuted } from './accounts.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 
 /*
  * Muted conversations, kept in muted.json as { id, accountId, threadId, ids, subject }: `ids` are the Message-IDs its
@@ -16,14 +17,17 @@ const entryFor = (list, accountId, m) => list.find((e) => e.accountId === accoun
 /** For the UI: which conversations are muted, by their thread IDs and Message-IDs. */
 export const list = () => muted().map(({ accountId, threadId, ids }) => ({ accountId, threadId, ids }))
 
-/** Mutes conversations ({ items, ids, threadId, subject } each) and marks them done; returns how to move them back, as `mail.move` does. */
+/**
+ * Mutes conversations ({ items, ids, threadId, subject } each) and marks them done, offline once the server answers; returns
+ * how to move them back, as `mail.move` does.
+ */
 export async function mute(threads) {
   const undo = []
   for (const { items, ids = [], threadId = null, subject = '' } of threads) {
     const account = getAccount(items[0].accountId)
     const conversation = { threadId, ids: [...new Set([...ids, ...items.map((i) => i.messageId)].filter(Boolean))] }
     saveMuted([...muted().filter((e) => e.accountId !== account.id || !matches(e, conversation)), { id: randomUUID(), accountId: account.id, subject, ...conversation }])
-    const moved = await mail.move(account, items[0].folder, items, { role: 'archive' })
+    const moved = await outbox.move(account, items[0].folder, items, { role: 'archive' })
     if (moved) undo.push(moved)
   }
   return undo

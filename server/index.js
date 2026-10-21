@@ -91,9 +91,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
 
-  // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
-  // It may have brought mail the user sent, so whom they have written to is worked out again.
-  if (keepCache) sync.start((accountId) => ((written.at = 0), broadcast({ type: 'mail', accountId })))
+  // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy, and the
+  // unread counts, which come from it. It may have brought mail the user sent, so whom they have written to is worked out again.
+  if (keepCache) {
+    sync.start((accountId) => {
+      written.at = 0
+      broadcast({ type: 'mail', accountId })
+      unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    })
+  }
 
   // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
   // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
@@ -137,6 +143,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // What the user does to mail while its server cannot be reached waits in the outbox until it can; see outbox.js.
   // An account that answers again sends what waited for it too.
   outbox.start((event) => {
+    // A folder renamed or deleted offline, now on the server too: filters there follow it, which they could not before.
+    if (event.type === 'folders') {
+      Promise.resolve()
+        .then(() => mailbox.foldersChanged(getAccount(event.accountId), event.moved))
+        .catch((error) => log.warn('mailbox: could not follow a folder changed offline', { account: event.accountId, error }))
+      return
+    }
     broadcast(event)
     if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     if (event.alert) onAlert?.(event.text)
@@ -272,13 +285,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
-  // Folders of the user's own: made in a folder or at the top, renamed or moved into another, deleted with those in them.
-  // Each answers with the folders' paths; what names folders by path, such as colors and filters, follows.
-  app.post('/api/folders', async (req, res) => res.json({ path: await mail.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
+  // Folders of the user's own: made in a folder or at the top, renamed or moved into another, deleted with those in them,
+  // now or, offline, once the server answers (see outbox.js). Each answers with the folders' paths; what names folders by
+  // path, such as colors and filters, follows.
+  app.post('/api/folders', async (req, res) => res.json({ path: await outbox.makeFolder(getAccount(req.body.accountId), req.body.name, req.body.parent) }))
 
   app.post('/api/folders/rename', async (req, res) => {
     const account = getAccount(req.body.accountId)
-    const { path, moved } = await mail.renameFolder(account, req.body.path, { name: req.body.name, parent: req.body.parent })
+    const { path, moved } = await outbox.renameFolder(account, req.body.path, { name: req.body.name, parent: req.body.parent })
     await mailbox.foldersChanged(account, moved)
     res.json({ path, moved })
   })
@@ -288,7 +302,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.post('/api/folders/delete', async (req, res) => {
     const account = getAccount(req.body.accountId)
-    const deleted = await mail.deleteFolder(account, req.body.path)
+    const deleted = await outbox.deleteFolder(account, req.body.path)
     await mailbox.foldersChanged(account, deleted.map((from) => ({ from, to: null })))
     res.json({ deleted })
   })

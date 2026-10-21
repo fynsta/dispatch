@@ -3,12 +3,14 @@ import { dataFile, resetData } from '../test/electron.js'
 import { jobs, saveAccount, saveJobs } from './accounts.js'
 
 const { mail, smtp } = vi.hoisted(() => ({
-  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn() },
+  mail: { snoozeFolder: vi.fn(), move: vi.fn(), setFlag: vi.fn(), restore: vi.fn(), saveDraft: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
   smtp: { send: vi.fn(), compose: vi.fn() },
 }))
 vi.mock('./mail.js', () => mail)
 vi.mock('./send.js', () => smtp)
 
+import * as outbox from './outbox.js'
+import * as reach from './reach.js'
 import * as schedule from './schedule.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
@@ -56,6 +58,7 @@ async function begin(list = []) {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
   vi.clearAllMocks()
+  reach.reset()
   events = []
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: {}, smtp: {} })
   mail.snoozeFolder.mockResolvedValue('Snoozed')
@@ -122,6 +125,23 @@ describe('snooze', () => {
     expect(undo).toHaveLength(2)
     expect(jobs().map((j) => j.messages[0].uid)).toEqual([11, 12])
     expect(jobs().every((j) => j.ids.length === 0 && j.threadId === null)).toBe(true)
+  })
+
+  it('snoozes while the server cannot be reached, and the snooze gets the UIDs once the move is done', async () => {
+    await begin()
+    mail.move.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    const [undo] = await schedule.snooze([{ items: [item()], ids: ['<1@x>'] }], iso(60 * MINUTE))
+    const [job] = jobs()
+    expect(job).toMatchObject({ kind: 'snooze', from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: expect.any(Number), messageId: '<1@x>' }] })
+    expect(job.messages[0].uid).toBeLessThan(0)
+    // Undone at once, the move that waits is called off; the snooze itself waits for nothing.
+    expect(undo.queued).toEqual(expect.any(String))
+    expect(job).not.toHaveProperty('queued')
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Move a message to Snoozed'])
+    mail.reconnect.mockResolvedValue()
+    mail.move.mockResolvedValue({ accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid: 31, messageId: '<1@x>' }] })
+    await outbox.flush(account.id)
+    expect(jobs()[0].messages).toEqual([{ was: 1, uid: 31, messageId: '<1@x>' }])
   })
 
   it('brings a conversation snoozed from another folder back to the inbox, as a reminder', async () => {
@@ -378,13 +398,21 @@ describe('waking', () => {
       { was: 12, uid: 6 },
     ])
     await begin([due()])
-    expect(mail.setFlag).toHaveBeenCalledTimes(1)
-    expect(mail.setFlag).toHaveBeenCalledWith(account, 'Snoozed', [12], '\\Seen', false)
-    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.restore.mock.invocationCallOrder[0])
     expect(mail.restore).toHaveBeenCalledWith(account, due())
+    expect(mail.setFlag).toHaveBeenCalledTimes(1)
+    expect(mail.setFlag).toHaveBeenCalledWith(account, 'INBOX', [6], '\\Seen', false)
+    expect(mail.restore.mock.invocationCallOrder[0]).toBeLessThan(mail.setFlag.mock.invocationCallOrder[0])
     expect(dataFile('woken.json')).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<2@x>', at: NOW.toISOString() }])
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('wakes while the server cannot be reached: the move back waits, and the conversation is in the inbox', async () => {
+    mail.restore.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.example.com'), { code: 'ENOTFOUND' }))
+    await begin([due()])
+    expect(jobs()).toEqual([])
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual(['Move 2 messages back', 'Mark a message unread'])
+    expect(dataFile('woken.json')).toEqual([{ accountId: account.id, folder: 'INBOX', messageId: '<2@x>', at: NOW.toISOString() }])
   })
 
   it('marks the newest message unread where it lands when its UID in Snoozed is unknown', async () => {

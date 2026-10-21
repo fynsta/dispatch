@@ -187,6 +187,8 @@ export class FakeImapFlow extends EventEmitter {
     this.closed = false
     this.loggedOut = false
     this.mailbox = false
+    // Neither CONDSTORE nor QRESYNC, as on Outlook.
+    this.enabled = new Set()
     this.watching = null
     this.lock = Promise.resolve()
     this.host?.connections.push(this)
@@ -243,7 +245,9 @@ export class FakeImapFlow extends EventEmitter {
   async mailboxOpen(path) {
     this.record('mailboxOpen', path)
     this.watching = path
-    return this.select(path)
+    const box = this.host.box(path)
+    this.mailbox = { path, exists: box.messages.length, uidValidity: 1n, uidNext: box.nextUid }
+    return this.mailbox
   }
 
   async noop() {
@@ -259,7 +263,8 @@ export class FakeImapFlow extends EventEmitter {
   async status(path, query) {
     this.record('status', path, query)
     const messages = this.host.messages(path)
-    return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length }
+    const box = this.host.box(path)
+    return { path, messages: messages.length, unseen: messages.filter((m) => !m.flags.has('\\Seen')).length, uidNext: box.nextUid, uidValidity: 1n }
   }
 
   /** The messages a sequence set names, by UID or by sequence number. */
@@ -282,6 +287,8 @@ export class FakeImapFlow extends EventEmitter {
     if (query.threadId && m.threadId) result.threadId = m.threadId
     if (query.labels && this.host.gmail) result.labels = new Set(m.labels)
     if (query.source) result.source = m.source
+    // A message of one part, as rawMessage makes them.
+    if (query.bodyStructure) result.bodyStructure = { type: valueOf(fieldsOf(m.source), 'content-type')?.split(';')[0].toLowerCase(), parameters: {}, size: bodyOf(m.source).length }
     if (query.headers) {
       const lines = fieldsOf(m.source).filter((f) => query.headers.includes(f.name)).flatMap((f) => f.lines)
       result.headers = Buffer.from(lines.join('\r\n') + this.host.headersEnd)
@@ -302,6 +309,7 @@ export class FakeImapFlow extends EventEmitter {
   }
 
   matches(m, query) {
+    if (query.all) return true
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())

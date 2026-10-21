@@ -1,0 +1,101 @@
+// Syncing the copy of mail from a host without CONDSTORE or QRESYNC, as Outlook is, held in memory; cache.servers.test.js
+// syncs from Dovecot, which has both.
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { FakeHost } from '../test/fake-imap.js'
+import { saveAccount, setSecret } from './accounts.js'
+import * as cache from './cache.js'
+import * as mail from './mail.js'
+import * as sync from './sync.js'
+
+vi.mock('imapflow', () => import('../test/fake-imap.js'))
+
+const DAY = 24 * 3600_000
+let host
+let account
+
+beforeEach(() => {
+  resetData()
+  cache.open(mkdtempSync(join(tmpdir(), 'dispatch-sync-')))
+  host = new FakeHost('outlook.example.com')
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: '', imap: { host: 'outlook.example.com', port: 993 }, smtp: {} })
+  setSecret(account.id, 'secret')
+  sync.start(() => {})
+})
+
+afterEach(async () => {
+  vi.useRealTimers()
+  await sync.stopAll()
+  await mail.forget(account.id)
+  cache.close()
+})
+
+const seen = (uid) => cache.kept(account.id, 'INBOX', uid).seen
+const flagFetches = () => host.called('fetchAll').filter((c) => c.args[1].flags && !c.args[1].envelope)
+
+describe('flags on a host without CONDSTORE', () => {
+  beforeEach(() => {
+    // Older than the plain text kept, so that a sync fetches only headers and flags.
+    host.add('INBOX', Array.from({ length: 2005 }, (_, i) => ({ subject: `Message ${i + 1}`, date: new Date(Date.UTC(2024, 0, 1, 0, i)) })))
+  })
+
+  it('checks those of the newest messages each sync, and those of all once a day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(2005)
+    // Read in another app: the oldest, beyond the newest 2,000, and the newest.
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    host.messages('INBOX')[2004].flags.add('\\Seen')
+    // STATUS cannot tell of changed flags here, so a folder syncs at least hourly.
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect([seen(1), seen(2005)]).toEqual([false, true])
+    expect(flagFetches().map((c) => c.args[0])).toEqual([expect.stringMatching(/^6:2005$/)])
+    // A day after the first sync fetched all of them, all of them again.
+    vi.advanceTimersByTime(DAY)
+    await sync.soon(account, 'INBOX')
+    expect(seen(1)).toBe(true)
+    expect(flagFetches().at(-1).args.slice(0, 2)).toEqual(['1:*', { uid: true, flags: true, labels: false }])
+    // And not again that day.
+    host.messages('INBOX')[1].flags.add('\\Seen')
+    vi.advanceTimersByTime(61 * 60_000)
+    await sync.soon(account, 'INBOX')
+    expect(seen(2)).toBe(false)
+  })
+
+  it('remembers when they were all checked, across restarts', async () => {
+    await sync.soon(account, 'INBOX')
+    expect(Date.parse(cache.folder(account.id, 'INBOX').flagsChecked)).toBeGreaterThan(Date.now() - 60_000)
+    expect(cache.folder(account.id, 'INBOX').uidnext).toBe(2006)
+  })
+})
+
+describe('HTML', () => {
+  it('keeps that of recent mail, so that it reads offline as online', async () => {
+    const recent = new Date(Date.now() - DAY)
+    host.add('INBOX', [
+      { subject: 'Newsletter', date: recent, contentType: 'text/html; charset=utf-8', body: '<h1>October</h1><p>All the news.</p>' },
+      { subject: 'Plain', date: recent, body: 'Just text.' },
+      { subject: 'Old', date: new Date(Date.now() - 400 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Long ago.</p>' },
+    ])
+    await sync.soon(account, 'INBOX')
+    expect(cache.kept(account.id, 'INBOX', 1).html).toContain('<h1>October</h1>')
+    expect(cache.kept(account.id, 'INBOX', 2).html).toBeNull()
+    expect(cache.kept(account.id, 'INBOX', 3).html).toBeNull()
+    expect(cache.wantingHtml(account.id, 'INBOX', new Date(Date.now() - 90 * DAY).toISOString(), 10)).toEqual([])
+  })
+})
+
+describe('unread counts', () => {
+  it('come from the copy once the inbox is all there', async () => {
+    host.add('INBOX', [{ subject: 'One' }, { subject: 'Two', flags: ['\\Seen'] }, { subject: 'Three' }])
+    await sync.soon(account, 'INBOX')
+    host.messages('INBOX')[0].flags.add('\\Seen')
+    const asked = host.called('status').length
+    expect(await mail.unread(account)).toBe(2)
+    expect(host.called('status')).toHaveLength(asked)
+  })
+})

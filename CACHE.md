@@ -8,21 +8,22 @@ Dispatch keeps a copy of every account's mail on the Mac, so that lists and conv
 
 One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, opened with `node:sqlite`, which Electron's Node has built in, with FTS5, so there is no native module to build for each Electron. WAL mode, the file the user's alone (0600), and the `cache` folder kept out of Time Machine, since everything in it comes back from the servers.
 
-- `folders`: per account and folder, the UIDVALIDITY and HIGHESTMODSEQ last synced, and whether all its headers are here.
-- `lists`: each account's folders as last listed, for when its server cannot be reached.
-- `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, and its plain text where it is recent.
+- `folders`: per account and folder, the UIDVALIDITY, HIGHESTMODSEQ and UIDNEXT last synced, whether all its headers are here, and when the flags of all its messages were last fetched.
+- `lists`: each account's folders as last listed, and the character between a folder and the one it is in, for when its server cannot be reached.
+- `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, its plain text where it is recent, and its HTML, gzipped, where it is newer still.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 
 - **Headers, flags and snippets** of every message in every folder Dispatch shows. On Gmail that is Inbox, All Mail, Sent, Drafts, Spam, Trash and Snoozed, since its labels are all in All Mail; elsewhere every folder but Starred, which is a view of the others. A folder opened that is not among them, such as a Gmail label, is kept from then on.
 - **Plain text** of the messages of the last 12 months, at most 64 KB each, fetched as the snippet is: the first part of the body, parsed, not the whole source. Search reads it, and it is what offline reading will show. Twelve months is Outlook's default for mail kept offline; Apple Mail and Thunderbird keep all of it. It is one constant (`RECENT` in sync.js).
+- **HTML** of the messages of the last 90 days, at most 1 MB each as encoded, gzipped: the part the BODYSTRUCTURE says is the HTML (in multipart/alternative the HTML one), fetched by itself and decoded, without the images it shows from the message's other parts. It is what offline reading shows, as online. Three months, not twelve, as HTML is ten times the size of the text; `HTML_RECENT` in sync.js.
 - **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
-- **Not** HTML, attachments or sources: opening a message still fetches it from the server.
+- **Not** attachments or sources: opening a message still fetches it from the server.
 
 ## Syncing
 
@@ -31,9 +32,10 @@ Each account has a connection of its own for syncing, beside the one requests us
 A folder syncs when Dispatch starts or an account is added (the inbox first, then Sent, Done and the rest), when its list is opened, when the connection idling in the inbox hears of a change there (EXISTS, EXPUNGE, or FETCH with new flags), and every five minutes. A folder synced before is first asked for its STATUS: the same UIDVALIDITY, UIDNEXT and number of messages as the last sync saw, and with CONDSTORE the same HIGHESTMODSEQ, mean nothing changed, and it is left alone. Without CONDSTORE STATUS cannot tell of changed flags, so such a folder syncs at least hourly anyway; and the folder the sync connection has open syncs regardless, as the server may answer its STATUS from what that connection last heard. Every host has STATUS, so this works for all of them, unlike Gmail's history API. Otherwise each sync SELECTs the folder and:
 
 1. drops the folder's copy if UIDVALIDITY changed, as its UIDs mean other messages now;
-2. compares `UID SEARCH ALL` with the UIDs kept: what went is dropped, and what is new is fetched, newest first, 200 and then 1,000 at a time;
-3. brings flags up to date: with **CONDSTORE** (Dovecot, Gmail, Fastmail) `FETCH 1:* (FLAGS) (CHANGEDSINCE …)` from the HIGHESTMODSEQ last synced, and nothing at all when it has not moved; without it (Outlook) the flags of the newest 2,000 messages;
-4. fetches the plain text of up to 500 recent messages that have none yet, and the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and queues the folder again for the rest.
+2. with **QRESYNC** (Dovecot, Fastmail; the sync connection ENABLEs it), the SELECT names the UIDVALIDITY and HIGHESTMODSEQ last synced, and the server answers with what went since (VANISHED (EARLIER)) and the flags that changed (FETCH); what is new is `UID SEARCH UIDNEXT:*` from the UIDNEXT the last sync saw. Should the copy then not have as many messages as the folder, the sync goes on as without it;
+3. without QRESYNC (Gmail, Outlook), it compares `UID SEARCH ALL` with the UIDs kept: what went is dropped; and brings flags up to date: with **CONDSTORE** (Gmail) `FETCH 1:* (FLAGS) (CHANGEDSINCE …)` from the HIGHESTMODSEQ last synced, and nothing at all when it has not moved; without it (Outlook) the flags of the newest 2,000 messages, and once a day those of all, so that a message read elsewhere long ago shows read here too;
+4. fetches what is new, newest first, 200 and then 1,000 at a time;
+5. fetches the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the last 90 days', and the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and queues the folder again for the rest.
 
 When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as for new mail, and the UI loads the top of its list again.
 
@@ -42,23 +44,28 @@ When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as
 - **Lists.** `GET /api/messages` answers from the copy for a folder whose headers are all there, and syncs it; the cursor is then `cache:` and how many have loaded. A folder still on its first sync is listed from the server, as before.
 - **Conversations.** `POST /api/conversation` finds a conversation in the copy, in the same folders as before (the folder, and Sent and Archive, or All Mail on Gmail), by the host's thread ID or else by Message-IDs, following replies to replies.
 - **Folders.** An account whose server cannot be reached lists the folders it had.
+- **Unread counts.** Once an account's inbox is complete in the copy, its unread count, in the sidebar and the Dock, is the copy's, worked out again after each sync that changed it, rather than STATUS UNSEEN; so it counts offline too, with what was read offline.
 - **Phishing hints.** Whom the user has written to, the To and Cc of every account's Sent, comes from the copy, worked out again after a sync changes it; a message's hints don't warn of their names, and do of domains that look like theirs. The headers the hints read, such as Authentication-Results, come with the message when it opens, so the copy doesn't keep them.
 - **People.** `GET /api/person` counts, groups and lists the mail with someone in every account from the copy alone: see [PERSON.md](PERSON.md).
 - **Search.** Once an account's inbox is complete in the copy, a search there reads the query with query.js's `tokens`, as before, and makes SQL of it: words and "phrases" go to FTS5 (a bare word also matches as the start of a longer one), `from:`, `to:`, `cc:`, `bcc:` and `with:` (from, to or cc; Gmail is asked `{from: to: cc:}`) match a name or address, `subject:` the subject, and `has:attachment`, `is:`, `before:`, `after:`, `older_than:` and `newer_than:` columns, each turned around by `-`. Without `in:` it looks in every folder but Spam and Trash; `in:` names folders as before. Words older mail may have, beyond the plain text kept, are the server's to find: the answer says `deeper`, and the UI asks again with `deep`, which searches the servers as before, limited to mail older than 12 months, and adds what they find to the list.
 
 ## Actions
 
-Flags, moves, deletes, snoozes, mutes and undo go to IMAP as before. Once the server has done it, the copy changes too, before any sync: flags at once, moved messages out of their folder and, with UIDPLUS, into the other one under their new UIDs; without UIDPLUS that folder's next sync brings them. A deleted draft leaves the copy with it. A folder renamed or moved takes the copy of its messages, and of the folders in it, to their new paths with their sync state, so nothing is fetched again; a folder deleted leaves the copy with its messages. If the server refuses, the copy stays as it was.
+Flags, moves, deletes, snoozes, mutes, folder changes and undo go to IMAP as before. Once the server has done it, the copy changes too, before any sync: flags at once, moved messages out of their folder and, with UIDPLUS, into the other one under their new UIDs; without UIDPLUS that folder's next sync brings them. A deleted draft leaves the copy with it. A folder renamed or moved takes the copy of its messages, and of the folders in it, to their new paths with their sync state, so nothing is fetched again; a folder deleted leaves the copy with its messages. If the server refuses, the copy stays as it was.
 
 ### Offline
 
-A server that cannot be reached (no network, the host not answering: `reach.js` tells that from a server that refuses) marks its account offline until a connection succeeds again. Flags, moves, deletes, undo and deleted drafts then go to `outbox.js`, which changes the copy at once and keeps what to do in `outbox.json`; so does everything after them while anything waits, so that the server hears of them in the order they were done. A moved message waits in its new folder's copy under a stand-in, a negative UID of its own, or under the UID the copy has for it there already, as Gmail's All Mail has the inbox. Undoing a move that waits calls it off, and the copy goes back as it was.
+A server that cannot be reached (no network, the host not answering: `reach.js` tells that from a server that refuses) marks its account offline until a connection succeeds again. Flags, moves, deletes, undo, deleted drafts, snoozes, mutes and folders made, renamed, moved or deleted then go to `outbox.js`, which changes the copy at once and keeps what to do in `outbox.json`; so does everything after them while anything waits, so that the server hears of them in the order they were done. A moved message waits in its new folder's copy under a stand-in, a negative UID of its own, or under the UID the copy has for it there already, as Gmail's All Mail has the inbox. Undoing a move that waits calls it off, and the copy goes back as it was.
+
+Snoozing and muting are moves, to Snoozed and to Done, as online; what they keep besides, the snooze in `schedule.json` and the muted conversation in `muted.json`, is on this Mac already. A snooze waiting offline names its messages in Snoozed by their stand-ins, which take the server's UIDs once the move is done. A conversation that wakes offline goes back to the inbox through the outbox too, so it shows at its time. An account's first snooze makes its Snoozed folder; offline, that waits as any folder made does, with the snooze behind it.
+
+A folder made, renamed, moved or deleted offline changes the folder list kept for the account (`lists`) and, renamed or deleted, the copy of its mail and that of the folders in it, at once, checked as online against the folders as last listed and the delimiter the server last said. Moves into a folder made offline wait behind it. Once a rename or delete is done on the server, the filters that file mail into it follow, as they do online. Called off, the list is back as it was; the mail of a folder whose delete is called off comes back with its next sync.
 
 Every half minute, and once a connection to the account succeeds, what waits is done in order. Each moved message's stand-in takes the UID the server gives it, found by Message-ID without UIDPLUS, in the copy and in what waits after it. What the server refuses is dropped and told of; a connection that fails again stops there. Each sync of an account first does what waits for it, or the sync would bring back the server's state from before.
 
 ImapFlow answers a command whose connection dropped with `false`, as one the server refused; `mail.js` throws for it when the connection is gone, so that what it was to do waits rather than passing for done.
 
-Opening a message whose server cannot be reached shows it from the copy: its plain text, or its snippet for older mail, without HTML or attachments. Mail sent offline waits with what is sent later (`schedule.js`), and goes as soon as its account answers rather than back to Drafts.
+Opening a message whose server cannot be reached shows it from the copy: its HTML for the last 90 days' mail, its plain text for the rest of the last year's, or its snippet for older mail, without attachments or the images its HTML has in it. Mail sent offline waits with what is sent later (`schedule.js`), and goes as soon as its account answers rather than back to Drafts.
 
 ## Security
 
@@ -70,9 +77,6 @@ The log says what a sync did by account ID, folder and counts, and never names a
 
 ## Next
 
-- QRESYNC, where hosts have it, in place of `UID SEARCH ALL` on every sync: SELECT with the last HIGHESTMODSEQ says what changed and what went (VANISHED).
-- Flags of older messages on hosts without CONDSTORE, caught up once a day.
-- The HTML of recent mail, so it reads offline as it shows online.
-- Snoozing, muting and folder changes while offline.
-- Unread counts and recipient suggestions from the copy.
+- Recipient suggestions from the copy.
+- The images an HTML message shows from its own parts, for the newest mail, so that it reads offline with them.
 - Asking questions about the inbox, from the plain text and index kept here.

@@ -125,6 +125,44 @@ describe('the copy of mail', () => {
     expect(cache.folder('a', 'INBOX')).toMatchObject({ uidvalidity: '7', modseq: '120', complete: false })
     cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '130', complete: true })
     expect(cache.folder('a', 'INBOX')).toMatchObject({ modseq: '130', complete: true })
+    // What QRESYNC and the daily flags go by stays until a sync says otherwise.
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '140', complete: true, uidnext: 31, flagsChecked: '2026-10-21T00:00:00.000Z' })
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '150', complete: true })
+    expect(cache.folder('a', 'INBOX')).toMatchObject({ modseq: '150', uidnext: 31, flagsChecked: '2026-10-21T00:00:00.000Z' })
+  })
+
+  it('counts the unread messages of a folder', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, seen: false }), record({ uid: 2, seen: false }), record({ uid: 3 })])
+    cache.put('a', 'Archive', [record({ uid: 4, seen: false })])
+    expect(cache.unseen('a', 'INBOX')).toBe(2)
+    cache.setFlag('a', 'INBOX', [1], '\\Seen', true)
+    expect(cache.unseen('a', 'INBOX')).toBe(1)
+  })
+
+  it('keeps the HTML of messages, compressed, and gives it with the message', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }),
+      record({ uid: 2, date: '2026-10-02T00:00:00.000Z' }),
+      record({ uid: 3, date: '2025-01-01T00:00:00.000Z' }),
+    ])
+    expect(cache.wantingHtml('a', 'INBOX', '2026-09-01', 10)).toEqual([2, 1])
+    const html = `<p>${'Quarterly numbers. '.repeat(500)}</p>`
+    cache.putHtml('a', 'INBOX', new Map([[1, html], [2, '']]))
+    expect(cache.wantingHtml('a', 'INBOX', '2026-09-01', 10)).toEqual([])
+    expect(cache.kept('a', 'INBOX', 1).html).toBe(html)
+    expect(cache.kept('a', 'INBOX', 2).html).toBeNull()
+    expect(cache.kept('a', 'INBOX', 3).html).toBeNull()
+    // Moved, it keeps it.
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
+    expect(cache.kept('a', 'Archive', 9).html).toBe(html)
+  })
+
+  it('remembers what separates folders on each account', () => {
+    cache.saveFolderList('a', [{ path: 'INBOX' }], '.')
+    expect(cache.folderDelimiter('a')).toBe('.')
+    cache.saveFolderList('a', [{ path: 'INBOX' }, { path: 'INBOX.Clients' }])
+    expect(cache.folderDelimiter('a')).toBe('.')
+    expect(cache.folderDelimiter('b')).toBeNull()
   })
 
   it('finds recent messages without their plain text, newest first', () => {
@@ -308,16 +346,21 @@ describe('attachments in the copy', () => {
     ])
   })
 
-  it('takes over a copy of the version before, without syncing it again', () => {
+  it('takes over a copy of an older version, without syncing it again', () => {
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '9', complete: true })
     cache.close()
-    // Version 1 was this, without the attachments' names, Gmail's labels or the summaries.
+    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, nor what version 5 added.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; PRAGMA user_version = 1')
+    db.exec(`ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
+      ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
+      ALTER TABLE lists DROP COLUMN delimiter; PRAGMA user_version = 1`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
+    expect(cache.wantingHtml('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
+    expect(cache.folder('a', 'INBOX')).toMatchObject({ complete: true, modseq: '1', uidnext: null, flagsChecked: null })
     cache.saveSummary('a', 'k', 'About lunch.')
     expect(cache.summaryOf('a', 'k')).toBe('About lunch.')
   })
@@ -380,7 +423,8 @@ describe('Gmail labels in the copy', () => {
     cache.saveFolder('a', 'Sent', { uidvalidity: '1', modseq: null, complete: true })
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; PRAGMA user_version = 2')
+    db.exec(`ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
+      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

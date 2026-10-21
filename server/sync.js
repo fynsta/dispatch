@@ -6,10 +6,12 @@ import * as outbox from './outbox.js'
 
 /*
  * Keeps the copy of mail on this Mac (cache.js) in step with the servers, one folder at a time per account, over a
- * connection of the account's own, so that a long first sync does not hold up opening mail. Each sync compares the UIDs
- * the server has with those kept: what is new is fetched, newest first, and what went is dropped. Flags come from what
- * changed since the last sync where the host has CONDSTORE, else from the newest messages. Then the plain text of recent mail,
- * and the names of attachments.
+ * connection of the account's own, so that a long first sync does not hold up opening mail. Where the host has QRESYNC,
+ * opening a folder says what went and which flags changed since the last sync, and what is new is above the UIDNEXT it
+ * saw. Elsewhere each sync compares the UIDs the server has with those kept: what is new is fetched, newest first, and
+ * what went is dropped; flags come from what changed since the last sync where the host has CONDSTORE, else from the
+ * newest messages, and those of all once a day. Then the plain text of recent mail, the HTML of the newest, and the
+ * names of attachments.
  */
 
 const FIRST = 200 // the headers fetched first in a folder, after which its list shows from the copy
@@ -18,7 +20,10 @@ const BODIES = 500 // plain texts per sync of a folder; a folder with more goes 
 const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: 64 * 1024 }] }
 const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
+const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
+const HTML_RECENT = 90 * 24 * 3600_000 // how far back HTML is kept, so that recent mail reads offline as it shows online
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
+const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
 const EVERY = 5 * 60_000
 // On hosts without CONDSTORE, STATUS cannot tell of changed flags: their folders sync at least this often regardless.
 const FLAGS_EVERY = 60 * 60_000
@@ -107,7 +112,8 @@ export function textSince(now = new Date()) {
 async function connection(account, syncer) {
   const open = await syncer.client?.catch(() => null)
   if (open?.usable) return open
-  syncer.client = mail.connection(account)
+  // With QRESYNC, opening a folder says what changed in it since the last sync.
+  syncer.client = mail.connection(account, { qresync: true })
   const client = await syncer.client
   client.on('close', () => syncers.get(account.id) === syncer && (syncer.client = null))
   return client
@@ -131,6 +137,8 @@ async function unchanged(account, syncer, client, path) {
   if (!seen || !cache.folder(account.id, path)?.complete) return false
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
   if (cache.wantingBodies(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
+  if (cache.wantingHtml(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
+  if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
   // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
   if (client.mailbox?.path === path) return false
   const now = await client.status(path, { messages: true, uidNext: true, uidValidity: true, highestModseq: Boolean(seen.status.modseq) })
@@ -140,25 +148,18 @@ async function unchanged(account, syncer, client, path) {
 async function sync(account, syncer, path) {
   const client = await connection(account, syncer)
   if (await unchanged(account, syncer, client, path)) return 0
-  // SELECT each time, also of the folder open already: it says what the folder has now. Only this queue uses the connection.
-  const box = await client.mailboxOpen(path)
+  let state = cache.folder(account.id, path)
+  const { box, vanished, flagged } = await open(client, path, state)
   const uidvalidity = String(box.uidValidity)
   const modseq = box.highestModseq ? String(box.highestModseq) : null
   const status = statusOf(box)
-  let state = cache.folder(account.id, path)
   // Another UIDVALIDITY means the UIDs name other messages now.
   if (state && state.uidvalidity !== uidvalidity) {
     cache.dropFolder(account.id, path)
     state = null
   }
-  const there = box.exists ? ((await client.search({ all: true }, { uid: true })) || []) : []
-  const kept = cache.uids(account.id, path)
-  const has = new Set(there)
-  const gone = kept.filter((uid) => !has.has(uid))
-  cache.remove(account.id, path, gone)
-  const flags = state ? await changedFlags(account, client, path, state, modseq, kept.filter((uid) => has.has(uid))) : 0
-  const known = new Set(kept)
-  const missing = there.filter((uid) => !known.has(uid)).sort((a, b) => b - a)
+  const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged))) || (await compared(account, client, path, state, box, modseq))
+  const { gone, missing, flags } = found
   for (let i = 0; i < missing.length; ) {
     const batch = missing.slice(i, (i += i ? BATCH : FIRST))
     const fetched = await client.fetchAll(mail.pack(batch), mail.SUMMARY, { uid: true })
@@ -166,33 +167,107 @@ async function sync(account, syncer, path) {
     // A first sync cut short goes on from here the next time.
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
   }
-  cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true })
+  // A first sync fetched every message's flags with its headers.
+  const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
+  cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
   const bodies = await recentBodies(account, client, path)
+  const html = await recentHtml(account, client, path)
   const files = await attachedFiles(account, client, path)
   const changes = gone.length + missing.length + flags
-  if (changes || bodies || files) log.info('sync: synced', { account: account.id, folder: path, new: missing.length, gone: gone.length, flags, bodies, files })
+  if (changes || bodies || html || files) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files })
   if (changes) onChange?.(account.id)
-  if (bodies === BODIES || files === FILES) soon(account, path)
+  if (bodies === BODIES || html === HTMLS || files === FILES) soon(account, path)
   return changes
 }
 
 /**
+/**
+ * SELECTs a folder, also one open already: it says what the folder has now; only this queue uses the connection. With
+ * QRESYNC and a folder synced before it is asked what changed since: `vanished`, the UIDs that went, and `flagged`, the
+ * flags that changed, by UID.
+ */
+async function open(client, path, state) {
+  const vanished = []
+  const flagged = new Map()
+  const resync = Boolean(state?.complete && state.modseq && state.uidnext && client.enabled.has('QRESYNC'))
+  if (!resync) return { box: await client.mailboxOpen(path), vanished, flagged }
+  const heardGone = (e) => e.vanished && e.path === path && vanished.push(e.uid)
+  const heardFlags = (e) => e.uid && e.path === path && flagged.set(e.uid, e.flags)
+  client.on('expunge', heardGone)
+  client.on('flags', heardFlags)
+  try {
+    return { box: await client.mailboxOpen(path, { uidValidity: state.uidvalidity, changedSince: state.modseq }), vanished, flagged }
+  } finally {
+    client.off('expunge', heardGone)
+    client.off('flags', heardFlags)
+  }
+}
+
+/**
+ * What changed in a folder as QRESYNC told it, and the new mail above the UIDNEXT the last sync saw; null if the copy
+ * would then not have as many messages as the folder, which compared() puts right.
+ */
+async function resynced(account, client, path, state, box, vanished, flagged) {
+  const known = new Set(cache.uids(account.id, path))
+  const gone = vanished.filter((uid) => known.has(uid))
+  // `n:*` always names the newest message, even one below n.
+  const newer = Number(box.uidNext) > state.uidnext ? ((await client.search({ uid: `${state.uidnext}:*` }, { uid: true })) || []) : []
+  const missing = newer.filter((uid) => uid >= state.uidnext && !known.has(uid)).sort((a, b) => b - a)
+  if (known.size - gone.length + missing.length !== box.exists) return null
+  cache.remove(account.id, path, gone)
+  const flags = cache.putFlags(account.id, path, flagged)
+  return { gone, missing, flags, state, qresync: true }
+}
+
+/** What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them. */
+async function compared(account, client, path, state, box, modseq) {
+  const there = box.exists ? ((await client.search({ all: true }, { uid: true })) || []) : []
+  const kept = cache.uids(account.id, path)
+  const has = new Set(there)
+  const gone = kept.filter((uid) => !has.has(uid))
+  cache.remove(account.id, path, gone)
+  const { flags, all } = state ? await changedFlags(account, client, path, state, modseq, kept.filter((uid) => has.has(uid))) : { flags: 0, all: false }
+  const known = new Set(kept)
+  const missing = there.filter((uid) => !known.has(uid)).sort((a, b) => b - a)
+  return { gone, missing, flags, allFlags: all, state }
+}
+
+/** Whether a folder on a host without CONDSTORE is due to have the flags of all its messages fetched. */
+const allFlagsDue = (state) => !state?.flagsChecked || Date.parse(state.flagsChecked) < Date.now() - ALL_FLAGS_EVERY
+
+/**
  * Brings the flags kept up to date, and on Gmail the labels: what changed since `state.modseq` with CONDSTORE, else those of
- * the newest messages.
+ * the newest messages, and once a day those of all. Says how many changed, and whether all were fetched.
  */
 async function changedFlags(account, client, path, state, modseq, uids) {
-  if (!uids.length) return 0
+  if (!uids.length) return { flags: 0, all: false }
   const query = { uid: true, flags: true, labels: account.kind === 'google' }
   let fetched
+  let all = false
   if (modseq && state.modseq && client.enabled.has('CONDSTORE')) {
-    if (modseq === state.modseq) return 0
+    if (modseq === state.modseq) return { flags: 0, all: false }
     fetched = await client.fetchAll('1:*', query, { uid: true, changedSince: BigInt(state.modseq) })
+  } else if ((all = allFlagsDue(state))) {
+    fetched = await client.fetchAll('1:*', query)
   } else {
     fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
   const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, m.flags])))
-  return flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)])))
+  return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)]))), all }
+}
+
+/** Fetches the HTML of the newest messages that have none kept yet, up to HTMLS of them; returns how many. */
+async function recentHtml(account, client, path) {
+  const since = new Date(Date.now() - HTML_RECENT).toISOString()
+  let done = 0
+  while (done < HTMLS) {
+    const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
+    if (!uids.length) break
+    cache.putHtml(account.id, path, await mail.htmlOf(client, uids))
+    done += uids.length
+  }
+  return done
 }
 
 /** Fetches the plain text of recent messages that have none kept yet, up to BODIES of them; returns how many. */

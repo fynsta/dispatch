@@ -3,33 +3,41 @@ import { execFile } from 'node:child_process'
 import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { woken } from './accounts.js'
 import { ago, day, tokens } from './query.js'
 
 /*
  * The copy of mail kept on this Mac, in cache/mail.db in the app data folder (see CACHE.md): per account, folder and UID,
- * what the list shows of a message, its plain text where it is recent, and a full-text index of both. sync.js fills it
+ * what the list shows of a message, its plain text where it is recent, its HTML where it is newer still, and a full-text
+ * index of the text. sync.js fills it
  * from the servers, and mail.js changes it as it changes the servers; until `open`, as in most tests, nothing is kept.
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 4
+const VERSION = 5
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
   // Gmail's labels: the next sync of each folder with CONDSTORE fetches the flags, and labels, of all its messages again.
   2: "ALTER TABLE messages ADD COLUMN labels TEXT; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
   3: 'CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key))',
+  4: `ALTER TABLE folders ADD COLUMN uidnext INTEGER; ALTER TABLE folders ADD COLUMN flags_checked TEXT;
+      ALTER TABLE lists ADD COLUMN delimiter TEXT; ALTER TABLE messages ADD COLUMN html BLOB`,
 }
 const SCHEMA = `
   CREATE TABLE folders (
     account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
     -- 1 once every message's headers are here; until then the list shows what is.
     complete INTEGER NOT NULL DEFAULT 0, synced TEXT,
+    -- The UIDNEXT of the last whole sync, above which QRESYNC looks for new mail, and when the flags of all of a folder's
+    -- messages were last fetched, on hosts without CONDSTORE.
+    uidnext INTEGER, flags_checked TEXT,
     PRIMARY KEY (account, path)
   );
-  -- Each account's folders as mail.folders last listed them, for when its server cannot be reached.
-  CREATE TABLE lists (account TEXT PRIMARY KEY, folders TEXT NOT NULL);
+  -- Each account's folders as mail.folders last listed them, and what separates a folder from the one it is in, for when
+  -- its server cannot be reached.
+  CREATE TABLE lists (account TEXT PRIMARY KEY, folders TEXT NOT NULL, delimiter TEXT);
   CREATE TABLE messages (
     account TEXT NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL,
     message_id TEXT, thread_id TEXT, parents TEXT NOT NULL, sender TEXT NOT NULL, recipients TEXT NOT NULL,
@@ -42,6 +50,8 @@ const SCHEMA = `
     files TEXT,
     -- Gmail's labels of the user's own, by their folders' paths, as JSON; null elsewhere.
     labels TEXT,
+    -- The HTML, gzipped, null until fetched and empty for a message without any; only the newest mail has it.
+    html BLOB,
     UNIQUE (account, folder, uid)
   );
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
@@ -115,18 +125,25 @@ function inTransaction(work) {
   }
 }
 
-/** What was last synced of a folder: { uidvalidity, modseq, complete, synced }, or null before its first sync. */
+/**
+ * What was last synced of a folder: { uidvalidity, modseq, complete, synced, uidnext, flagsChecked }, or null before its
+ * first sync.
+ */
 export function folder(accountId, path) {
   if (!db) return null
-  const row = db.prepare('SELECT uidvalidity, modseq, complete, synced FROM folders WHERE account = ? AND path = ?').get(accountId, path)
-  return row ? { ...row, complete: Boolean(row.complete) } : null
+  const row = db.prepare('SELECT uidvalidity, modseq, complete, synced, uidnext, flags_checked FROM folders WHERE account = ? AND path = ?').get(accountId, path)
+  if (!row) return null
+  const { flags_checked: flagsChecked, ...rest } = row
+  return { ...rest, complete: Boolean(row.complete), flagsChecked }
 }
 
-export function saveFolder(accountId, path, { uidvalidity = null, modseq = null, complete = false }) {
+/** Keeps how far a folder synced; `uidnext` and `flagsChecked` stay as they were unless given. */
+export function saveFolder(accountId, path, { uidvalidity = null, modseq = null, complete = false, uidnext = null, flagsChecked = null }) {
   db?.prepare(
-    `INSERT INTO folders (account, path, uidvalidity, modseq, complete, synced) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (account, path) DO UPDATE SET uidvalidity = excluded.uidvalidity, modseq = excluded.modseq, complete = excluded.complete, synced = excluded.synced`,
-  ).run(accountId, path, uidvalidity, modseq, complete ? 1 : 0, new Date().toISOString())
+    `INSERT INTO folders (account, path, uidvalidity, modseq, complete, synced, uidnext, flags_checked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (account, path) DO UPDATE SET uidvalidity = excluded.uidvalidity, modseq = excluded.modseq, complete = excluded.complete,
+       synced = excluded.synced, uidnext = coalesce(excluded.uidnext, uidnext), flags_checked = coalesce(excluded.flags_checked, flags_checked)`,
+  ).run(accountId, path, uidvalidity, modseq, complete ? 1 : 0, new Date().toISOString(), uidnext, flagsChecked)
 }
 
 /** Drops a folder's copy, as when its UIDVALIDITY changed and its UIDs mean other messages now. */
@@ -179,8 +196,16 @@ export function folderList(accountId) {
   return row ? JSON.parse(row.folders) : null
 }
 
-export function saveFolderList(accountId, list) {
-  db?.prepare('INSERT INTO lists (account, folders) VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET folders = excluded.folders').run(accountId, JSON.stringify(list))
+/** What separates an account's folder from the one it is in, as its server last said, or null. */
+export function folderDelimiter(accountId) {
+  return db?.prepare('SELECT delimiter FROM lists WHERE account = ?').get(accountId)?.delimiter ?? null
+}
+
+/** Keeps an account's folders as listed; `delimiter` stays as it was unless given. */
+export function saveFolderList(accountId, list, delimiter = null) {
+  db?.prepare(
+    'INSERT INTO lists (account, folders, delimiter) VALUES (?, ?, ?) ON CONFLICT (account) DO UPDATE SET folders = excluded.folders, delimiter = coalesce(excluded.delimiter, delimiter)',
+  ).run(accountId, JSON.stringify(list), delimiter)
 }
 
 /** The UIDs kept of a folder. */
@@ -262,6 +287,22 @@ export function putBodies(accountId, path, bodies) {
   if (!db || !bodies.size) return
   const set = db.prepare('UPDATE messages SET body = ? WHERE account = ? AND folder = ? AND uid = ?')
   inTransaction(() => bodies.forEach((body, uid) => set.run(body, accountId, path, uid)))
+}
+
+/** The messages of a folder since `since` whose HTML is not kept yet, newest first, by UID. */
+export function wantingHtml(accountId, path, since, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND html IS NULL AND date >= ? ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, since, limit)
+    .map((r) => r.uid)
+}
+
+/** Keeps the HTML of messages, `html` mapping UIDs to it; a message without any keeps ''. */
+export function putHtml(accountId, path, html) {
+  if (!db || !html.size) return
+  const set = db.prepare('UPDATE messages SET html = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => html.forEach((text, uid) => set.run(text ? gzipSync(text) : new Uint8Array(), accountId, path, uid)))
 }
 
 /** The UIDs of up to `limit` messages of a folder with attachments whose names are not kept yet, newest first. */
@@ -376,7 +417,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -416,16 +457,22 @@ export function uidWith(accountId, path, messageId) {
   return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId)?.uid ?? null
 }
 
-/** A message as the copy has it, to read without its server: what the list shows, its Cc, and its plain text if kept. */
+/** A message as the copy has it, to read without its server: what the list shows, its Cc, its plain text and its HTML if kept. */
 export function kept(accountId, path, uid) {
   const row = db?.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
-  return row ? { ...summary(row), cc: row.cc_text, body: row.body } : null
+  return row ? { ...summary(row), cc: row.cc_text, body: row.body, html: row.html?.length ? gunzipSync(row.html).toString('utf8') : null } : null
 }
 
 /** How many messages a folder's copy has. */
 export function count(accountId, path) {
   if (!db) return 0
   return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path).n
+}
+
+/** How many messages of a folder's copy are unread. */
+export function unseen(accountId, path) {
+  if (!db) return 0
+  return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND seen = 0').get(accountId, path).n
 }
 
 /** The addresses the messages in `places` ([{ account, path }]) went to, To and Cc, lowercased: from Sent, whom the user has written to. */

@@ -7,10 +7,29 @@ import { saveAccount } from './accounts.js'
 import * as cache from './cache.js'
 
 const { mail } = vi.hoisted(() => ({
-  mail: { setFlag: vi.fn(), move: vi.fn(), restore: vi.fn(), discardDraft: vi.fn(), label: vi.fn(), folderFor: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
+  mail: {
+    setFlag: vi.fn(),
+    move: vi.fn(),
+    restore: vi.fn(),
+    discardDraft: vi.fn(),
+    label: vi.fn(),
+    folderFor: vi.fn(),
+    reconnect: vi.fn(),
+    uidFor: vi.fn(),
+    folderTree: vi.fn(),
+    makeFolder: vi.fn(),
+    renameFolder: vi.fn(),
+    deleteFolder: vi.fn(),
+    makeFolderOnServer: vi.fn(),
+    renameFolderOnServer: vi.fn(),
+    folders: vi.fn(),
+    deleteFoldersOnServer: vi.fn(),
+  },
 }))
-vi.mock('./mail.js', () => mail)
+// What says where folders go, and keeps their list, is mail.js's own; what asks the server is not.
+vi.mock('./mail.js', async (original) => ({ ...(await original()), ...mail }))
 
+import { keepFolders, keptFolders } from './mail.js'
 import * as outbox from './outbox.js'
 import * as reach from './reach.js'
 
@@ -263,6 +282,87 @@ describe('once the server answers again', () => {
   it('drops what waited for an account that was removed', async () => {
     await goOffline()
     outbox.forget(account.id)
+    expect(outbox.list().waiting).toEqual([])
+  })
+})
+
+describe('folders while it cannot be reached', () => {
+  const folder = (path, role = null) => ({ path, name: path.split('/').at(-1), role, parent: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : null })
+  const paths = () => keptFolders(account).map((f) => f.path)
+
+  beforeEach(() => {
+    keepFolders(account, [folder('INBOX', 'inbox'), folder('Archive', 'archive'), folder('Clients'), folder('Clients/Acme')])
+    mail.folderTree.mockImplementation(async () => ({ list: keptFolders(account), delimiter: '/' }))
+    cache.put(account.id, 'Clients/Acme', [record(3, 'Acme quote')])
+  })
+
+  it('makes, renames and deletes folders in the list and the copy, and on the server once it answers, in order', async () => {
+    await goOffline()
+    expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
+    expect(await outbox.renameFolder(account, 'Clients', { name: 'Customers' })).toEqual({
+      path: 'Customers',
+      moved: [
+        { from: 'Clients', to: 'Customers' },
+        { from: 'Clients/Acme', to: 'Customers/Acme' },
+      ],
+    })
+    expect(await outbox.deleteFolder(account, 'Projects')).toEqual(['Projects'])
+    expect(paths()).toEqual(['INBOX', 'Archive', 'Customers', 'Customers/Acme'])
+    expect(keptFolders(account).find((f) => f.path === 'Customers/Acme')).toMatchObject({ name: 'Acme', parent: 'Customers' })
+    expect(inFolder('Customers/Acme').map((m) => m.subject)).toEqual(['Acme quote'])
+    expect(inFolder('Clients/Acme')).toEqual([])
+    // What may not be done offline either is refused at once.
+    await expect(outbox.renameFolder(account, 'Archive', { name: 'Old' })).rejects.toThrow('stays as it is')
+    await expect(outbox.makeFolder(account, 'Customers')).rejects.toThrow('already')
+    expect(outbox.list().waiting.map((w) => w.what)).toEqual([
+      'Mark “Lunch on Friday” read',
+      'Make the folder “Projects”',
+      'Rename “Clients” to “Customers”',
+      'Delete the folder “Projects”',
+    ])
+    expect(mail.makeFolder).not.toHaveBeenCalled()
+    mail.reconnect.mockResolvedValue()
+    await expect(outbox.flush(account.id)).resolves.toBe(4)
+    expect(mail.makeFolderOnServer).toHaveBeenCalledWith(account, 'Projects')
+    expect(mail.renameFolderOnServer).toHaveBeenCalledWith(account, 'Clients', 'Customers')
+    expect(mail.deleteFoldersOnServer).toHaveBeenCalledWith(account, ['Projects'])
+    const order = [mail.makeFolderOnServer, mail.renameFolderOnServer, mail.deleteFoldersOnServer].map((f) => f.mock.invocationCallOrder[0])
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+    // What names folders by path follows, filters on the server too.
+    expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Clients', to: 'Customers' }, { from: 'Clients/Acme', to: 'Customers/Acme' }] })
+    expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Projects', to: null }] })
+  })
+
+  it('calls off a folder made, renamed or deleted, and the list is as it was', async () => {
+    await goOffline()
+    await outbox.makeFolder(account, 'Projects', 'Clients')
+    await outbox.renameFolder(account, 'Clients/Acme', { parent: null })
+    await outbox.deleteFolder(account, 'Clients')
+    expect(paths()).toEqual(['INBOX', 'Archive', 'Acme'])
+    expect(inFolder('Acme').map((m) => m.subject)).toEqual(['Acme quote'])
+    const [, made, renamed, deleted] = outbox.list().waiting
+    outbox.cancel(deleted.id)
+    outbox.cancel(renamed.id)
+    outbox.cancel(made.id)
+    expect(paths().toSorted()).toEqual(['Archive', 'Clients', 'Clients/Acme', 'INBOX'])
+    expect(inFolder('Clients/Acme').map((m) => m.subject)).toEqual(['Acme quote'])
+  })
+
+  it('makes the Snoozed folder, the first time something is snoozed offline', async () => {
+    await goOffline()
+    expect(await outbox.snoozeFolder(account)).toBe('Snoozed')
+    expect(keptFolders(account).find((f) => f.path === 'Snoozed')).toMatchObject({ role: 'snoozed', parent: null })
+    expect(outbox.list().waiting.at(-1).what).toBe('Make the folder “Snoozed”')
+    mail.folderFor.mockResolvedValueOnce('Snoozed')
+    expect(await outbox.snoozeFolder(account)).toBe('Snoozed')
+    expect(outbox.list().waiting).toHaveLength(2)
+  })
+
+  it('does it at once while the server answers', async () => {
+    mail.makeFolder.mockResolvedValue('Projects')
+    mail.deleteFolder.mockResolvedValue(['Projects'])
+    expect(await outbox.makeFolder(account, 'Projects')).toBe('Projects')
+    expect(await outbox.deleteFolder(account, 'Projects')).toEqual(['Projects'])
     expect(outbox.list().waiting).toEqual([])
   })
 })

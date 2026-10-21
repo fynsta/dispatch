@@ -18,9 +18,14 @@ import * as reach from './reach.js'
  *     a saved draft that goes.
  *   { id, at, kind: 'label', accountId, conversations: [{ threadId, ids }], add, remove, subjects }
  *     Gmail labels added to conversations and taken off, as mail.label takes them.
+ *   { id, at, kind: 'make', accountId, path }, { id, at, kind: 'rename', accountId, from, to, moved }, { id, at, kind: 'delete', accountId, paths, folders }
+ *     a folder made, renamed or moved with those in it (`moved` their paths before and after, as mail.renameFolder says),
+ *     or deleted with those in it (`paths` the deepest first, `folders` as the folder list had them, to call it off).
+ *     The folder list kept for the account changes with it, and the copy of their mail moves or goes.
  * The copy (cache.js) changes at once, so lists, search and conversations show it done; sync.js does all that waits for
  * an account before it syncs it, or the server's state from before would come back. Once an account is offline, or has
  * something waiting, what the user does waits too, behind it; so things are done in the order they were done.
+ * Snoozing and muting are moves to Snoozed and Done here; what they keep besides is on this Mac already.
  */
 
 const PROBE = 30_000 // how often an offline account, or one with something waiting, is tried again
@@ -32,6 +37,7 @@ const ROLE_NAMES = { archive: 'Archive', trash: 'Delete', spam: 'Mark as spam', 
 
 let emit = () => {}
 let stop = () => {}
+const settling = new Set() // what hears that a stand-in got its UID, as the snoozes waiting in schedule.js do
 const flushing = new Map() // account id → { current: the action being done, promise } of the run doing what waits
 // Stand-in UIDs the server has since given UIDs, by account, folder and stand-in, for undoing a move made offline after it went.
 const replaced = new Map()
@@ -41,6 +47,12 @@ const changed = () => emit({ type: 'outbox' })
 const key = (accountId, folder, uid) => `${accountId}\n${folder}\n${uid}`
 // Negative, so it never names a message the server has; random, so stand-ins from before a restart do not collide.
 const standIn = () => -randomInt(1, 2 ** 31)
+
+/** Calls `listener(accountId, folder, stand, uid)` once a stand-in UID gets the one the server gave, or null; returns how to stop. */
+export function onSettled(listener) {
+  settling.add(listener)
+  return () => settling.delete(listener)
+}
 
 /** Whether anything waits for the account. */
 export const waits = (accountId) => kept().some((a) => a.accountId === accountId)
@@ -113,10 +125,12 @@ export async function move(account, path, messages, to) {
 export async function restore(account, move) {
   const waiting = move.queued && kept().find((a) => a.id === move.queued)
   if (waiting) return cancel(waiting.id)
-  // A move made offline and done since: its stand-ins have UIDs now, or are found by their Message-IDs.
-  const resolved = { ...move, messages: move.messages.map((m) => (m.uid < 0 ? { ...m, uid: replaced.get(key(account.id, move.from, m.uid)) ?? null } : m)) }
+  // A move made offline and done since: its stand-ins have UIDs now, or are found by their Message-IDs. One that waits
+  // still, as a snooze's may when it wakes, keeps its stand-in, which gets the UID when that move is done.
+  const resolved = { ...move, messages: move.messages.map((m) => (m.uid < 0 && replaced.has(key(account.id, move.from, m.uid)) ? { ...m, uid: replaced.get(key(account.id, move.from, m.uid)) } : m)) }
+  const known = { ...resolved, messages: resolved.messages.map((m) => (m.uid < 0 ? { ...m, uid: null } : m)) }
   let restored = null
-  if (await now(account, async () => (restored = await mail.restore(account, resolved)))) return restored
+  if (await now(account, async () => (restored = await mail.restore(account, known)))) return restored
   // On Gmail, mail archived to All Mail is still there once it has its label back.
   const keepThere = account.kind === 'google' && resolved.from === (await mail.folderFor(account, 'all'))
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
@@ -142,6 +156,67 @@ export async function discard(account, saved) {
   keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid) })
 }
 
+/** The account's Snoozed folder, as mail.snoozeFolder finds or makes it; the first time offline, made once the server answers. */
+export async function snoozeFolder(account) {
+  let path = null
+  if (await now(account, async () => (path = await mail.snoozeFolder(account)))) return path
+  const known = await mail.folderFor(account, 'snoozed')
+  if (known) return known
+  const tree = await mail.folderTree(account)
+  const made = { ...mail.newFolder(account, tree, 'Snoozed'), role: 'snoozed' }
+  mail.keepFolders(account, [...tree.list, made])
+  keep({ kind: 'make', accountId: account.id, path: made.path })
+  return made.path
+}
+
+/** Makes a folder as mail.makeFolder does, now or once the server answers; returns its path. */
+export async function makeFolder(account, name, parent = null) {
+  let path = null
+  if (await now(account, async () => (path = await mail.makeFolder(account, name, parent)))) return path
+  const tree = await mail.folderTree(account)
+  const made = mail.newFolder(account, tree, name, parent)
+  mail.keepFolders(account, [...tree.list, made])
+  keep({ kind: 'make', accountId: account.id, path: made.path })
+  return made.path
+}
+
+/** Renames or moves a folder as mail.renameFolder does, now or once the server answers, and answers as it does. */
+export async function renameFolder(account, path, change = {}) {
+  let result = null
+  if (await now(account, async () => (result = await mail.renameFolder(account, path, change)))) return result
+  const tree = await mail.folderTree(account)
+  const renamed = mail.renamedFolder(account, tree, path, change)
+  if (renamed.path === path) return { path, moved: [] }
+  cache.renameFolder(account.id, path, renamed.path, tree.delimiter)
+  mail.keepFolders(account, renameIn(tree.list, renamed.moved, path, renamed))
+  keep({ kind: 'rename', accountId: account.id, from: path, to: renamed.path, moved: renamed.moved })
+  return { path: renamed.path, moved: renamed.moved }
+}
+
+/** Deletes a folder and those in it as mail.deleteFolder does, now or once the server answers; returns the paths deleted. */
+export async function deleteFolder(account, path) {
+  let deleted = null
+  if (await now(account, async () => (deleted = await mail.deleteFolder(account, path)))) return deleted
+  const tree = await mail.folderTree(account)
+  const paths = mail.doomedFolders(account, tree, path)
+  for (const p of paths) cache.dropFolder(account.id, p)
+  mail.keepFolders(account, tree.list.filter((f) => !paths.includes(f.path)))
+  keep({ kind: 'delete', accountId: account.id, paths, folders: tree.list.filter((f) => paths.includes(f.path)) })
+  return paths
+}
+
+/**
+ * A folder list with the folders `moved` ([{ from, to }]) at their new paths; the one renamed, `path`, gets the name and
+ * the folder it is in that `renamed` says, and those in it the new path of the folder they are in.
+ */
+function renameIn(list, moved, path, renamed) {
+  const after = new Map(moved.map((m) => [m.from, m.to]))
+  return list.map((f) => {
+    if (f.path === path) return { ...f, path: renamed.path, name: renamed.name, parent: renamed.parent }
+    return after.has(f.path) ? { ...f, path: after.get(f.path), parent: after.get(f.parent) ?? f.parent } : f
+  })
+}
+
 /**
  * Calls off what waits: the copy goes back to how it was before it. Returns, for a move, each message's UID back where it
  * was, as mail.restore does; null if it is no longer waiting, as once it is done or being done.
@@ -165,6 +240,19 @@ export function cancel(id) {
     const { from, to, messages } = action.move
     cache.copy(accountId, to, from, messages.filter((m) => m.uid).map((m) => ({ from: m.stand, to: m.uid })))
     if (action.keep) cache.remove(accountId, to, messages.map((m) => m.stand))
+  }
+  // A folder's list comes back as it was; a deleted folder's mail comes back with its next sync.
+  if (['make', 'rename', 'delete'].includes(action.kind)) {
+    const account = getAccount(accountId)
+    const list = mail.keptFolders(account)
+    if (action.kind === 'make') mail.keepFolders(account, list.filter((f) => f.path !== action.path))
+    if (action.kind === 'delete') mail.keepFolders(account, [...list, ...action.folders])
+    if (action.kind === 'rename') {
+      const delimiter = cache.folderDelimiter(accountId) ?? '/'
+      const back = { path: action.from, name: action.from.split(delimiter).at(-1), parent: action.from.includes(delimiter) ? action.from.slice(0, action.from.lastIndexOf(delimiter)) : null }
+      cache.renameFolder(accountId, action.to, action.from, delimiter)
+      mail.keepFolders(account, renameIn(list, action.moved.map((m) => ({ from: m.to, to: m.from })), action.to, back))
+    }
   }
   log.info('outbox: called off', { account: accountId, kind: action.kind })
   changed()
@@ -294,6 +382,15 @@ async function replay(account, action) {
     const { from, to, messages } = action.move
     const restored = await mail.restore(account, { from, to, messages: messages.map(({ was, uid, messageId }) => ({ was, uid: uid > 0 ? uid : null, messageId })) })
     for (const m of messages) settle(account.id, to, m.stand, restored.find((r) => r.was === m.was)?.uid ?? null)
+  } else if (action.kind === 'make') {
+    await mail.makeFolderOnServer(account, action.path)
+  } else if (action.kind === 'rename') {
+    await mail.renameFolderOnServer(account, action.from, action.to)
+    await mail.folders(account)
+    emit({ type: 'folders', accountId: account.id, moved: action.moved })
+  } else if (action.kind === 'delete') {
+    await mail.deleteFoldersOnServer(account, action.paths)
+    emit({ type: 'folders', accountId: account.id, moved: action.paths.map((from) => ({ from, to: null })) })
   }
 }
 
@@ -306,6 +403,7 @@ function settle(accountId, folder, stand, uid) {
   if (uid) cache.copy(accountId, folder, folder, [{ from: stand, to: uid }])
   else cache.remove(accountId, folder, [stand])
   replaced.set(key(accountId, folder, stand), uid)
+  for (const listener of settling) listener(accountId, folder, stand, uid)
   const swap = (u) => (u === stand ? uid : u)
   update((list) =>
     list.map((a) => {
@@ -324,7 +422,7 @@ const subjectsOf = (account, path, uids) => cache.described(account.id, path, ui
 
 /** What an action does, in a few words, as the UI lists it and notices tell of it. */
 function describe(action) {
-  const n = action.kind === 'restore' ? action.move.messages.length : action.kind === 'discard' ? 1 : (action.uids ?? action.messages ?? action.conversations).length
+  const n = action.kind === 'restore' ? action.move.messages.length : action.uids || action.messages || action.conversations ? (action.uids ?? action.messages ?? action.conversations).length : 1
   const which = action.subjects?.length === 1 && n === 1 ? `“${action.subjects[0] || '(no subject)'}”` : n === 1 ? 'a message' : `${n} messages`
   if (action.kind === 'flag') return FLAG_NAMES[action.flag][action.value ? 0 : 1](which)
   if (action.kind === 'label') {
@@ -333,8 +431,14 @@ function describe(action) {
     return [action.add.length && `Label ${what} ${names(action.add)}`, action.remove.length && `Take ${names(action.remove)} off ${what}`].filter(Boolean).join('; ')
   }
   if (action.kind === 'discard') return 'Delete a draft'
+  if (action.kind === 'make') return `Make the folder “${nameIn(action.path)}”`
+  if (action.kind === 'rename') return `Rename “${nameIn(action.from)}” to “${nameIn(action.to)}”`
+  if (action.kind === 'delete') return `Delete the folder “${nameIn(action.paths.at(-1))}”`
   if (action.kind === 'restore') return `Move ${which} back`
   if (action.destination === action.folder) return `Delete ${which} for good`
   const name = action.to.role ? ROLE_NAMES[action.to.role] : null
-  return name ? `${name} ${which}` : `Move ${which} to ${action.destination.split(/[/.]/).at(-1)}`
+  return name ? `${name} ${which}` : `Move ${which} to ${nameIn(action.destination)}`
 }
+
+/** A folder's name, the last part of its path. */
+const nameIn = (path) => path.split(/[/.]/).at(-1)

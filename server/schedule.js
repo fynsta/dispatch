@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { addWoken, getAccount, jobs, listAccounts, saveJobs } from './accounts.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
+import * as outbox from './outbox.js'
 import * as reach from './reach.js'
 import * as smtp from './send.js'
 
@@ -9,7 +10,8 @@ import * as smtp from './send.js'
  * What Dispatch does later, kept in schedule.json and done on time while it runs, or as soon as it starts again:
  *   { id, kind: 'snooze', at, accountId, from, to, messages: [{ was, uid, messageId }], ids, threadId }
  *     a conversation waiting in the Snoozed folder `from`, which goes to the inbox `to` at `at`. It is like the record
- *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognise replies to it.
+ *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognise replies to it. Snoozed or woken
+ *     offline, the move waits in the outbox (outbox.js), and a message waiting in Snoozed has a stand-in UID until it is done.
  *   { id, kind: 'send', at, draft, soon }
  *     a message to send at `at`; with `draft.remind`, a reminder follows once it is sent. With `soon`, one sent while its
  *     server could not be reached, which goes as soon as it can, and waits for that rather than going back to Drafts.
@@ -30,6 +32,7 @@ const matches = (items) => (m) => items.some((i) => (i.uid != null && i.uid === 
 /** Starts doing what is due; `onEvent` hears of every change, of mail woken in a folder, and of mail sent or not. */
 export function start(onEvent) {
   emit = onEvent
+  outbox.onSettled(settled)
   setInterval(run, 20_000)
   run()
 }
@@ -81,22 +84,35 @@ export async function snooze(threads, at) {
   const undo = []
   for (const { items, ids = [], threadId = null } of threads) {
     const account = getAccount(items[0].accountId)
-    const folder = await mail.snoozeFolder(account)
+    const folder = await outbox.snoozeFolder(account)
     let record
     if (items[0].folder === folder) {
       forget(account.id, folder, items)
       record = { accountId: account.id, from: folder, messages: items.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId })) }
     } else {
-      record = await mail.move(account, items[0].folder, items, { path: folder })
+      record = await outbox.move(account, items[0].folder, items, { path: folder })
       undo.push(record)
     }
-    // Wherever it was snoozed from, it comes back to the inbox: it is a reminder.
+    // Wherever it was snoozed from, it comes back to the inbox: it is a reminder. A move that waits offline is called off
+    // only by undoing it at once; waking goes to the inbox even then.
+    const { queued, ...snoozed } = record
     const id = randomUUID()
-    update((list) => [...list, { id, kind: 'snooze', at, ...record, to: 'INBOX', ids, threadId }])
+    update((list) => [...list, { id, kind: 'snooze', at, ...snoozed, to: 'INBOX', ids, threadId }])
     log.info('schedule: snoozed', { job: id, account: account.id, messages: items.length, until: at })
   }
   changed()
   return undo
+}
+
+/** A message waiting in Snoozed under a stand-in UID, moved there offline, has the UID the server gave it once that is done. */
+function settled(accountId, folder, stand, uid) {
+  if (!jobs().some((j) => j.kind === 'snooze' && j.accountId === accountId && j.from === folder && j.messages.some((m) => m.uid === stand))) return
+  update((list) =>
+    list.map((j) =>
+      j.kind === 'snooze' && j.accountId === accountId && j.from === folder ? { ...j, messages: j.messages.map((m) => (m.uid === stand ? { ...m, uid } : m)) } : j,
+    ),
+  )
+  changed()
 }
 
 /** Messages that left `folder`, moved by hand or by undoing their snooze, are no longer snoozed. */
@@ -185,7 +201,7 @@ async function run() {
   }
 }
 
-/** Moves a snoozed conversation back, its newest message unread, as new mail would be. */
+/** Moves a snoozed conversation back, its newest message unread, as new mail would be; offline, once the server answers. */
 async function wake(job) {
   const remove = () => update((list) => list.filter((j) => j.id !== job.id))
   // An account removed since has nothing left to wake.
@@ -197,10 +213,9 @@ async function wake(job) {
   const account = getAccount(job.accountId)
   try {
     const newest = job.messages.at(-1)
-    if (newest?.uid) await mail.setFlag(account, job.from, [newest.uid], '\\Seen', false)
-    const restored = await mail.restore(account, job)
-    const back = restored.findLast((m) => m.uid)
-    if (!newest?.uid && back) await mail.setFlag(account, job.to, [back.uid], '\\Seen', false)
+    const restored = await outbox.restore(account, job)
+    const back = restored.find((m) => m.was === newest?.was && m.uid) ?? restored.findLast((m) => m.uid)
+    if (back) await outbox.flag(account, job.to, [back.uid], '\\Seen', false)
     // It comes back at the top, not at the place its date would put it.
     if (newest?.messageId) addWoken({ accountId: account.id, folder: job.to, messageId: newest.messageId, at: new Date().toISOString() })
     remove()

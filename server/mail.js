@@ -9,6 +9,7 @@ import { forGmail, criteria as toCriteria, scope } from './query.js'
 import * as smime from './smime.js'
 
 const PAGE = 50
+const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
 const ROLES = {
   '\\Inbox': 'inbox',
   '\\Flagged': 'starred',
@@ -145,8 +146,10 @@ const folderCache = new Map() // account id → folders
 
 export async function folders(account) {
   let list
+  let client
   try {
-    list = await (await imap(account)).list()
+    client = await imap(account)
+    list = await client.list()
   } catch (error) {
     // Without the server, the folders the copy of its mail has, as they were last listed.
     const kept = cache.folderList(account.id)
@@ -164,7 +167,7 @@ export async function folders(account) {
       parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
   folderCache.set(account.id, result)
-  cache.saveFolderList(account.id, result)
+  cache.saveFolderList(account.id, result, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
   return result
 }
 
@@ -179,7 +182,12 @@ export async function snoozeFolder(account) {
   if (known) return known
   const client = await imap(account)
   for (const name of SNOOZED) {
-    const made = await client.mailboxCreate(name).catch((error) => (log.warn('imap: could not make a folder', { ...about(account), name, error }), null))
+    const made = await client.mailboxCreate(name).catch((error) => {
+      // Offline, outbox.js makes it once the server answers.
+      if (reach.unreachable(error)) throw error
+      log.warn('imap: could not make a folder', { ...about(account), name, error })
+      return null
+    })
     if (made) {
       await folders(account)
       return made.path
@@ -191,11 +199,28 @@ export async function snoozeFolder(account) {
 /** Whether `path` is the folder `folder` or one inside it, folders being separated by `delimiter`. */
 const within = (path, folder, delimiter) => path === folder || path.startsWith(folder + delimiter)
 
-/** The account's folders, as listed now, and the character the server puts between a folder and the one it is in. */
-async function folderTree(account) {
-  const client = await imap(account)
+/**
+ * The account's folders, as listed now, and the character the server puts between a folder and the one it is in; while
+ * its server cannot be reached, as last listed.
+ */
+export async function folderTree(account) {
   const list = await folders(account)
-  return { list, delimiter: client.namespace?.delimiter ?? (await client.list()).find((f) => f.delimiter)?.delimiter ?? '/' }
+  const client = await clients.get(account.id)?.catch(() => null)
+  const delimiter =
+    (client?.usable && client.namespace?.delimiter) ||
+    cache.folderDelimiter(account.id) ||
+    (client?.usable && (await client.list()).find((f) => f.delimiter)?.delimiter) ||
+    '/'
+  return { list, delimiter }
+}
+
+/** The account's folders as last listed, or as changed since while its server could not be reached. */
+export const keptFolders = (account) => folderCache.get(account.id) ?? cache.folderList(account.id) ?? []
+
+/** Keeps a folder list changed while the server cannot be reached, as outbox.js changes it, until it is listed again. */
+export function keepFolders(account, list) {
+  folderCache.set(account.id, list)
+  cache.saveFolderList(account.id, list)
 }
 
 /** A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. */
@@ -226,11 +251,22 @@ function parentOf(account, { list }, parent) {
   return folder.path
 }
 
+/** The folder a new one named `name` would be, in the folder `parent` or at the top, as the list shows it: { path, name, role, parent }. */
+export function newFolder(account, tree, name, parent = null) {
+  const inside = parentOf(account, tree, parent)
+  const clean = nameOf(name, tree.delimiter)
+  const path = [inside, clean].filter(Boolean).join(tree.delimiter)
+  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(`There is a folder “${path}” already.`)
+  return { path, name: clean, role: null, parent: inside }
+}
+
 /** Makes a folder named `name`, in the folder `parent` or at the top; returns its path. */
 export async function makeFolder(account, name, parent = null) {
-  const tree = await folderTree(account)
-  const path = [parentOf(account, tree, parent), nameOf(name, tree.delimiter)].filter(Boolean).join(tree.delimiter)
-  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(`There is a folder “${path}” already.`)
+  return makeFolderOnServer(account, newFolder(account, await folderTree(account), name, parent).path)
+}
+
+/** Makes the folder `path`, as newFolder says it, on the server; returns its path there. */
+export async function makeFolderOnServer(account, path) {
   const made = await (await imap(account)).mailboxCreate(path)
   await folders(account)
   log.info('imap: made a folder', about(account))
@@ -238,27 +274,43 @@ export async function makeFolder(account, name, parent = null) {
 }
 
 /**
- * Renames a folder of the user's own to `name`, and with `parent` moves it into that folder, or with `parent` null to the
- * top; the folders in it go along, as IMAP renames them too. The copy on this Mac moves their messages with them.
- * Returns the folder's new path, and the folders' paths before and after, [{ from, to }].
+ * What renaming a folder of the user's own to `name`, and with `parent` moving it into that folder or with `parent` null
+ * to the top, would make of it: its new path, name and the folder it is in, and the paths of it and the folders in it
+ * before and after, [{ from, to }], as IMAP renames those too.
  */
-export async function renameFolder(account, path, { name, parent } = {}) {
-  const tree = await folderTree(account)
+export function renamedFolder(account, tree, path, { name, parent } = {}) {
   const { list, delimiter } = tree
   const folder = ownFolder(account, tree, path)
   const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
   if (inside && within(inside, path, delimiter)) throw new Error('A folder can’t go inside itself.')
-  const to = [inside, nameOf(name ?? folder.name, delimiter)].filter(Boolean).join(delimiter)
-  if (to === path) return { path, moved: [] }
+  const clean = nameOf(name ?? folder.name, delimiter)
+  const to = [inside, clean].filter(Boolean).join(delimiter)
+  if (to === path) return { path, name: folder.name, parent: folder.parent ?? null, moved: [] }
   // Only the case may change, as when “clients” becomes “Clients”.
   if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(`There is a folder “${to}” already.`)
   const moved = list.filter((f) => within(f.path, path, delimiter)).map((f) => ({ from: f.path, to: to + f.path.slice(path.length) }))
-  // With the inbox open, no request has the folder open on this connection while it goes.
-  await inMailbox(account, 'INBOX', (client) => client.mailboxRename(path, to))
-  cache.renameFolder(account.id, path, to, delimiter)
+  return { path: to, name: clean, parent: inside, moved }
+}
+
+/**
+ * Renames a folder of the user's own, as renamedFolder says; the copy on this Mac moves their messages with them.
+ * Returns the folder's new path, and the folders' paths before and after, [{ from, to }].
+ */
+export async function renameFolder(account, path, change = {}) {
+  const tree = await folderTree(account)
+  const { path: to, moved } = renamedFolder(account, tree, path, change)
+  if (to === path) return { path, moved: [] }
+  await renameFolderOnServer(account, path, to)
+  cache.renameFolder(account.id, path, to, tree.delimiter)
   await folders(account)
   log.info('imap: renamed a folder', { ...about(account), folders: moved.length })
   return { path: to, moved }
+}
+
+/** Renames the folder `from` to `to` on the server only, as when the copy was renamed while it could not be reached. */
+export async function renameFolderOnServer(account, from, to) {
+  // With the inbox open, no request has the folder open on this connection while it goes.
+  await inMailbox(account, 'INBOX', (client) => client.mailboxRename(from, to))
 }
 
 /** The folders in `path`, itself first, deepest last. */
@@ -268,15 +320,28 @@ const subtree = ({ list, delimiter }, path) =>
     .map((f) => f.path)
     .sort((a, b) => a.split(delimiter).length - b.split(delimiter).length)
 
-/** The folder and those in it: how many there are, and how many messages they hold. */
+/** The folder and those in it: how many there are, and how many messages they hold; offline, as many as the copy has. */
 export async function folderSize(account, path) {
   const tree = await folderTree(account)
   ownFolder(account, tree, path)
-  const client = await imap(account)
   const inside = subtree(tree, path)
-  let messages = 0
-  for (const p of inside) messages += (await client.status(p, { messages: true }))?.messages ?? 0
-  return { folders: inside.length, messages }
+  const kept = () => ({ folders: inside.length, messages: inside.reduce((sum, p) => sum + cache.count(account.id, p), 0) })
+  if (reach.isDown(account.id)) return kept()
+  try {
+    const client = await imap(account)
+    let messages = 0
+    for (const p of inside) messages += (await client.status(p, { messages: true }))?.messages ?? 0
+    return { folders: inside.length, messages }
+  } catch (error) {
+    if (!reach.unreachable(error)) throw error
+    return kept()
+  }
+}
+
+/** The paths deleting a folder of the user's own takes, it and those in it, the deepest first. */
+export function doomedFolders(account, tree, path) {
+  ownFolder(account, tree, path)
+  return subtree(tree, path).reverse()
 }
 
 /**
@@ -284,18 +349,21 @@ export async function folderSize(account, path) {
  * in it. Their messages go with them, but on Gmail, where a folder is a label, they stay in All Mail. Returns the paths deleted.
  */
 export async function deleteFolder(account, path) {
-  const tree = await folderTree(account)
-  ownFolder(account, tree, path)
-  const doomed = subtree(tree, path).reverse()
+  const doomed = doomedFolders(account, await folderTree(account), path)
+  await deleteFoldersOnServer(account, doomed, (p) => cache.dropFolder(account.id, p))
+  log.info('imap: deleted a folder', { ...about(account), folders: doomed.length })
+  return doomed
+}
+
+/** Deletes the folders `paths` on the server, in that order, telling `gone` of each. */
+export async function deleteFoldersOnServer(account, paths, gone = () => {}) {
   await inMailbox(account, 'INBOX', async (client) => {
-    for (const p of doomed) {
+    for (const p of paths) {
       await client.mailboxDelete(p)
-      cache.dropFolder(account.id, p)
+      gone(p)
     }
   })
   await folders(account)
-  log.info('imap: deleted a folder', { ...about(account), folders: doomed.length })
-  return doomed
 }
 
 async function roleOf(account, path) {
@@ -494,6 +562,46 @@ export function filesIn(part, inline = false) {
   return [{ name: name ?? 'attachment', size, type: part.type }]
 }
 
+/** The part of a message that is its HTML, from its BODYSTRUCTURE, or null: in multipart/alternative the HTML one, never an attachment. */
+export function htmlPart(part) {
+  if (!part || part.disposition === 'attachment') return null
+  if (part.childNodes) {
+    for (const child of part.childNodes) {
+      const found = htmlPart(child)
+      if (found) return found
+    }
+    return null
+  }
+  // A message that is one part has it as part 1.
+  return part.type === 'text/html' ? { ...part, part: part.part ?? '1' } : null
+}
+
+/**
+ * The HTML of messages on a connection with their folder open, by UID: decoded, without the images it shows from its
+ * other parts, and '' for a message without HTML or with more than HTML_MOST of it.
+ */
+export async function htmlOf(client, uids) {
+  const html = new Map(uids.map((uid) => [uid, '']))
+  const parts = new Map()
+  for (const m of await client.fetchAll(pack(uids), { uid: true, bodyStructure: true }, { uid: true })) {
+    const part = htmlPart(m.bodyStructure)
+    if (part && (part.size ?? 0) <= HTML_MOST) parts.set(m.uid, part)
+  }
+  // Messages whose HTML is the same part are fetched together.
+  const byPart = Map.groupBy(parts.keys(), (uid) => parts.get(uid).part)
+  for (const [key, list] of byPart) {
+    for (const m of await client.fetchAll(pack(list), { uid: true, bodyParts: [{ key, maxLength: HTML_MOST }] }, { uid: true })) {
+      const body = m.bodyParts?.values().next().value
+      const part = parts.get(m.uid)
+      if (!body || !part) continue
+      const headers = `Content-Type: text/html; charset="${part.parameters?.charset ?? 'utf-8'}"\r\nContent-Transfer-Encoding: ${part.encoding ?? '7bit'}\r\n\r\n`
+      const parsed = await simpleParser(Buffer.concat([Buffer.from(headers), body])).catch(() => null)
+      html.set(m.uid, parsed?.html || '')
+    }
+  }
+  return html
+}
+
 /** The plain text of a message fetched with the start of its body, as SUMMARY and BODY fetch it. */
 export async function bodyText(m) {
   const text = m.bodyParts?.values().next().value
@@ -652,6 +760,8 @@ async function uidOf(client, messageId) {
 }
 
 export async function unread(account) {
+  // Once the inbox is all in the copy, which syncs as the server tells of a change there, the copy counts, offline too.
+  if (cache.folder(account.id, 'INBOX')?.complete) return cache.unseen(account.id, 'INBOX')
   const client = await imap(account)
   // With the inbox open, the server answers STATUS from what this connection has seen of it, and the connection
   // only hears of new mail at its next command or once it idles again, 15 seconds after its last one. NOOP is that command.
