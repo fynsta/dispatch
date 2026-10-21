@@ -41,6 +41,7 @@
               <li><a href="#triage">Triage</a></li>
               <li><a href="#writing">Writing</a></li>
               <li><a href="#search">Search</a></li>
+              <li><a href="#mailbox">Filters and auto-reply</a></li>
               <li><a href="#feeds">Feeds</a></li>
               <li><a href="#palette">The command palette</a></li>
               <li><a href="#keys">Keyboard shortcuts</a></li>
@@ -96,7 +97,11 @@ npm run package</code></pre>
             </p>
             <p>
               Each account has a name in Dispatch and a color, which tag its mail in All inboxes, besides the name recipients see and its signature. They're set
-              from the gear beside the account, or <kbd>⌘K</kbd> → <strong>Settings for…</strong>.
+              from the gear beside the account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, which asks which account next.
+            </p>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon. A Gmail label's color is Gmail's, so it is the same there; other hosts' folders have
+              none, so Dispatch keeps it.
             </p>
 
             <h3>Toolbar</h3>
@@ -287,6 +292,10 @@ npm run package</code></pre>
               its name, with <code>{first_name}</code> filled in from the first recipient. Both are set under <kbd>⌘K</kbd> → <strong>Signatures and snippets</strong>; a signature also in its
               account's settings.
             </p>
+            <p>
+              Gmail's signatures and Dispatch's stay the same: one changed in Gmail comes to Dispatch, and one changed in Dispatch goes to Gmail. Outlook keeps its
+              signatures where apps can't reach them, and other hosts have none, so theirs are Dispatch's alone.
+            </p>
 
             <h3>Send-as addresses</h3>
             <p>
@@ -352,6 +361,33 @@ npm run package</code></pre>
                 <tr><td><code>-from:anna</code></td><td>Leaves those out. A <code>-</code> works before any term.</td></tr>
               </tbody>
             </table>
+          </div>
+        </section>
+
+        <section id="mailbox">
+          <div class="section-heading"><h2>Filters and auto-reply</h2></div>
+          <div class="prose">
+            <p>
+              Filters and the auto-reply are kept where your mail is: in Gmail, in Outlook, or on hosts that filter mail with Sieve (Dovecot's do: mailbox.org,
+              Posteo, Uberspace and many more) in a Sieve script. So they work with Dispatch closed and show in your other mail apps. Signing in to Google or
+              Microsoft allows Dispatch to change them; an account added before it asked offers to sign in again.
+            </p>
+            <h3>Filters</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Filters</strong> lists every account's filters, to change or delete, those made in Gmail or Outlook too.
+              <kbd>⌘K</kbd> → <strong>New filter</strong> asks for one account or all of them, then which mail it is for (from, to or Cc, subject, words,
+              attachments) and what to do with it: move it to a folder, archive, mark read, star or delete. With several accounts it offers what all of them can do.
+            </p>
+            <p>
+              A host without Sieve keeps no filters, so Dispatch keeps them and runs them itself: on new mail while it is open, and on what came while it was
+              closed when it next starts. A Sieve script that was active before goes on running, included in Dispatch's.
+            </p>
+            <h3>Auto-reply</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Auto-reply</strong> asks for one account or all of them, then turns the reply to mail that comes while you are away on or off,
+              with its subject, message, the days it runs and who gets it. Each sender gets it once in a few days. A host without Sieve takes no auto-reply from
+              apps, and the sheet says so.
+            </p>
           </div>
         </section>
 
@@ -431,9 +467,13 @@ npm run package</code></pre>
                 <ul class="plain">
                   <li>Accounts <kbd>⌘,</kbd></li>
                   <li>Add account</li>
-                  <li>Settings for <em>account</em></li>
+                  <li>Account settings</li>
                   <li>Signatures and snippets</li>
                   <li>Send-as addresses</li>
+                  <li>Auto-reply</li>
+                  <li>Filters</li>
+                  <li>New filter</li>
+                  <li>Folder color</li>
                   <li>Make Dispatch the default mail app</li>
                 </ul>
                 <h3>Help</h3>
