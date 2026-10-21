@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../test/fake-backend'
-import type { Draft } from './api'
+import type { Attachment, Draft } from './api'
 import { Composer } from './Composer'
 import { parse } from './times'
 
@@ -395,5 +395,171 @@ describe('attachments', () => {
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
     expect(onSend.mock.calls[0][0].attachments.map((a: { filename: string }) => a.filename)).toEqual(['two.txt'])
+  })
+})
+
+describe('formatting', () => {
+  const select = (start: number, end = start) => body().setSelectionRange(start, end)
+
+  it('makes the selection bold with ⌘B and italic with ⌘I, as Markdown', () => {
+    open({ text: 'Say hello' })
+    select(4, 9)
+    fireEvent.keyDown(body(), { key: 'b', metaKey: true })
+    expect(body().value).toBe('Say **hello**')
+    expect([body().selectionStart, body().selectionEnd]).toEqual([6, 11])
+    fireEvent.keyDown(body(), { key: 'i', metaKey: true })
+    expect(body().value).toBe('Say ***hello***')
+  })
+
+  it('links with ⌘K, and leaves the command palette to the app', () => {
+    const outside = vi.fn()
+    window.addEventListener('keydown', outside)
+    open({ text: 'the plan' })
+    select(0, 8)
+    fireEvent.keyDown(body(), { key: 'k', metaKey: true })
+    window.removeEventListener('keydown', outside)
+    expect(body().value).toBe('[the plan]()')
+    expect(body().selectionStart).toBe(11)
+    expect(outside).not.toHaveBeenCalled()
+  })
+
+  it('makes lists and quotes with ⌘⇧8, ⌘⇧7 and ⌘⇧9, and carries a list on with Enter', () => {
+    open({ text: 'bread' })
+    select(5)
+    fireEvent.keyDown(body(), { key: '*', code: 'Digit8', metaKey: true, shiftKey: true })
+    expect(body().value).toBe('- bread')
+    fireEvent.keyDown(body(), { key: 'Enter' })
+    expect(body().value).toBe('- bread\n- ')
+    fireEvent.keyDown(body(), { key: 'Enter' })
+    expect(body().value).toBe('- bread\n')
+    fireEvent.keyDown(body(), { key: '(', code: 'Digit9', metaKey: true, shiftKey: true })
+    expect(body().value).toBe('- bread\n> ')
+  })
+
+  it('still sends with ⌘↵ from a list', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: '- bread' })
+    select(7)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].text).toBe('- bread')
+  })
+
+  it('puts a pasted image in the text where the caret is, to be sent by its cid:', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'Look:  Nice?' })
+    select(6)
+    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } })
+    await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
+    // An image in the text is not one of the files listed.
+    expect(screen.queryByText('image.png')).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    const [image] = onSend.mock.calls[0][0].attachments
+    expect(image).toEqual({ filename: 'image.png', contentType: 'image/png', size: 3, content: btoa('png'), cid: expect.stringMatching(/@dispatch$/) })
+    expect(body().value).toContain(`(cid:${image.cid})`)
+  })
+
+  it('puts images dropped on the text in it, and attaches other files', async () => {
+    open({ text: '' })
+    fireEvent.drop(body(), {
+      dataTransfer: { files: [new File(['png'], 'photo.png', { type: 'image/png' }), new File(['x'], 'notes.pdf', { type: 'application/pdf' })] },
+    })
+    await waitFor(() => expect(body().value).toMatch(/^!\[photo\.png\]\(cid:/))
+    expect(await screen.findByText('notes.pdf')).toBeInTheDocument()
+    expect(screen.queryByText('photo.png')).toBeNull()
+  })
+
+  it('leaves pasted text to the text area', () => {
+    open({ text: '' })
+    const pasted = fireEvent.paste(body(), { clipboardData: { files: [], getData: () => 'words' } })
+    expect(pasted).toBe(true)
+  })
+
+  it('shows the formatted original a reply quotes on asking, and can leave it out', async () => {
+    const { onSend } = open({ to: 'anna@example.com', text: 'Yes', quote: '<p>Anna wrote:</p><blockquote><b>Lunch?</b></blockquote>' })
+    expect(document.querySelector('iframe')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Quoted message/ }))
+    expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toContain('<b>Lunch?</b>')
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out the quoted message' }))
+    expect(screen.queryByRole('button', { name: /Quoted message/ })).toBeNull()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0]).not.toHaveProperty('quote')
+  })
+})
+
+describe('a forward’s attachments, on their way', () => {
+  const q3: Attachment = { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }
+
+  /** A forward's file that comes in, or fails to, when `arrive` says. */
+  function onTheWay() {
+    let arrive!: (files: Attachment[] | Error) => void
+    const files = new Promise<Attachment[] | Error>((resolve) => (arrive = resolve))
+    return { attaching: { names: ['q3.pdf'], files }, arrive: (files: Attachment[] | Error) => act(async () => arrive(files)) }
+  }
+
+  it('shows them coming, and closes once they are in, saving them', async () => {
+    const way = onTheWay()
+    const { server, onClose } = open({ subject: 'Fwd: Numbers' }, { attaching: way.attaching })
+    expect(document.querySelector('.file.arriving')).toHaveTextContent('q3.pdf')
+    type(field('To')!, 'anna@example.com')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    expect(status()).toBe('Waiting for the attachments…')
+    expect(onClose).not.toHaveBeenCalled()
+    await way.arrive([q3])
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    const [save] = server.requests('POST drafts')
+    expect(save.body.attachments).toEqual([q3])
+    expect(onClose).toHaveBeenCalledWith(save.result)
+  })
+
+  it('sends later once they are in', async () => {
+    const way = onTheWay()
+    const { onSendLater } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
+    await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
+    expect(status()).toBe('Waiting for the attachments…')
+    expect(onSendLater).not.toHaveBeenCalled()
+    await way.arrive([q3])
+    await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
+    expect(onSendLater.mock.calls[0][0].attachments).toEqual([q3])
+    expect(onSendLater.mock.calls[0][1]).toEqual(parse('tomorrow 9am'))
+  })
+
+  it('does not send without them when they cannot be had, and says so', async () => {
+    const way = onTheWay()
+    const { onSend } = open({ to: 'anna@example.com' }, { attaching: way.attaching })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await way.arrive(new Error('This message is gone; it may have been moved.'))
+    expect(screen.getByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(document.querySelector('.file')).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    // Asked again, it sends without them.
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    expect(onSend.mock.calls[0][0].attachments).toEqual([])
+  })
+
+  it('leaves a forward nobody has touched out of Drafts once they are in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const way = onTheWay()
+    const { server, onClose } = open({ subject: 'Fwd: Numbers', text: 'Forwarded' }, { attaching: way.attaching })
+    await way.arrive([q3])
+    expect(document.querySelector('.file:not(.arriving)')).toHaveTextContent('q3.pdf')
+    await act(() => vi.advanceTimersByTimeAsync(2500))
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('saves them in place of a version saved before they came', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const way = onTheWay()
+    const { server } = open({ subject: 'Fwd: Numbers' }, { attaching: way.attaching })
+    type(field('To')!, 'anna@example.com')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual([])
+    await way.arrive([q3])
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')[1].body).toMatchObject({ attachments: [q3], saved: server.requests('POST drafts')[0].result })
   })
 })

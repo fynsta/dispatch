@@ -68,6 +68,67 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
+  it('sends plain text alone when nothing is formatted', async () => {
+    const raw = (await compose(account(), draft({ text: 'Hi Anna,\nsee https://example.com\n\n> quoted' }))).toString()
+    expect(raw).toMatch(/^Content-Type: text\/plain/m)
+    expect(raw).not.toMatch(/text\/html/)
+    const parsed = await simpleParser(raw)
+    expect(parsed.text.trim()).toBe('Hi Anna,\nsee https://example.com\n\n> quoted')
+    expect(parsed.html).toBe(false)
+  })
+
+  it('leaves out an image whose Markdown was taken out, when the rest is plain', async () => {
+    const image = { filename: 'a.png', contentType: 'image/png', content: 'iVBO', size: 3, cid: 'a@dispatch' }
+    expect((await simpleParser(await compose(account(), draft({ attachments: [image] })))).attachments).toEqual([])
+  })
+
+  it('sends the Markdown written as HTML, beside plain text made from it', async () => {
+    const raw = (await compose(account(), draft({ text: 'Hi **Anna**,\n\n- see [the plan](https://example.com)' }))).toString()
+    expect(raw).toMatch(/Content-Type: multipart\/alternative/)
+    const parsed = await simpleParser(raw)
+    expect(parsed.html).toContain('<p>Hi <strong>Anna</strong>,</p>')
+    expect(parsed.html).toContain('<ul><li>see <a href="https://example.com">the plan</a></li></ul>')
+    expect(parsed.text.trim()).toBe('Hi Anna,\n\n- see the plan <https://example.com>')
+  })
+
+  it('keeps the Markdown as the text of a draft, and its Bcc line', async () => {
+    const parsed = await simpleParser(await compose(account(), draft({ text: 'Hi **Anna**', bcc: 'secret@example.com' }), { forDrafts: true }))
+    expect(parsed.text.trim()).toBe('Hi **Anna**')
+    expect(parsed.html).toContain('<strong>Anna</strong>')
+    expect(parsed.bcc.value).toEqual([{ name: '', address: 'secret@example.com' }])
+  })
+
+  it('puts the quoted original below what was written, its formatting kept', async () => {
+    const quote = '<p>Anna wrote:</p><blockquote><p>Lunch at <b>noon</b>?</p></blockquote>'
+    const parsed = await simpleParser(await compose(account(), draft({ text: 'Yes!', quote })))
+    expect(parsed.html).toMatch(/<p>Yes!<\/p><\/div><div data-dispatch-quote><p>Anna wrote:<\/p><blockquote><p>Lunch at <b>noon<\/b>\?<\/p><\/blockquote><\/div>$/)
+    expect(parsed.text.trim()).toBe('Yes!\n\nAnna wrote:\n\n> Lunch at noon?')
+  })
+
+  it('sends images in the text as parts the HTML shows by cid:, and leaves out those taken out of the text', async () => {
+    const png = Buffer.from('89504e470d0a1a0a', 'hex')
+    const image = (cid) => ({ filename: `${cid}.png`, contentType: 'image/png', content: png.toString('base64'), size: png.length, cid: `${cid}@dispatch` })
+    const raw = (await compose(account(), draft({ text: 'Look: ![kept.png](cid:kept@dispatch)', attachments: [image('kept'), image('gone')] }))).toString()
+    expect(raw).toMatch(/Content-Type: multipart\/related/)
+    expect(raw).toContain('Content-ID: <kept@dispatch>')
+    expect(raw).not.toContain('gone@dispatch')
+    const parsed = await simpleParser(raw)
+    expect(parsed.attachments).toHaveLength(1)
+    expect(parsed.attachments[0]).toMatchObject({ cid: 'kept@dispatch', related: true, contentDisposition: 'inline' })
+    expect(parsed.attachments[0].content.equals(png)).toBe(true)
+    expect(parsed.text.trim()).toBe('Look: [kept.png]')
+  })
+
+  it('sends the images of a quoted original as parts of their own', async () => {
+    const png = Buffer.from('89504e470d0a1a0a', 'hex')
+    const raw = (await compose(account(), draft({ text: 'Nice', quote: `<blockquote><img alt="logo" src="data:image/png;base64,${png.toString('base64')}"></blockquote>` }))).toString()
+    expect(raw).not.toContain('data:image/png')
+    const parsed = await simpleParser(raw)
+    expect(parsed.attachments).toHaveLength(1)
+    expect(parsed.attachments[0]).toMatchObject({ contentType: 'image/png', related: true })
+    expect(parsed.attachments[0].content.equals(png)).toBe(true)
+  })
+
   it('writes a message without attachments when the draft has none listed', async () => {
     const { attachments, ...bare } = draft()
     expect((await simpleParser(await compose(account(), bare))).attachments).toEqual([])

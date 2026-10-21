@@ -473,6 +473,14 @@ describe('message', () => {
     expect([...host.messages('INBOX')[0].flags]).toEqual(['\\Seen'])
   })
 
+  it('leaves a message unread when it is only fetched ahead', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    const parsed = await mail.message(imapAccount(), 'INBOX', 1, { peek: true })
+    expect(parsed.subject).toBe('Hello')
+    expect([...host.messages('INBOX')[0].flags]).toEqual([])
+    expect(host.called('messageFlagsAdd')).toHaveLength(0)
+  })
+
   it('leaves a read message’s flags alone', async () => {
     host.add('INBOX', { flags: ['\\Seen'] })
     await mail.message(imapAccount(), 'INBOX', '1')

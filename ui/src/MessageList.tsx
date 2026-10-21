@@ -19,13 +19,15 @@ type Props = {
   hasMore: boolean
   empty: string
   onOpen: (index: number) => void
+  /** The pointer is on a conversation, which may be opened next. */
+  onHover?: (thread: Thread) => void
   onCheck: (index: number, event: MouseEvent) => void
   onMore: () => void
   onDone: (thread: Thread) => void
   onStar: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, wake, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -57,6 +59,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             data-checked={checked(t) || undefined}
             // ⌘-click picks a conversation, ⇧-click every one from the last picked.
             onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+            onMouseEnter={() => onHover?.(t)}
           >
             <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
               <span className="dot" />

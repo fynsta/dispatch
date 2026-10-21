@@ -353,12 +353,12 @@ export async function bodyText(m) {
   return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 }
 
-/** The full message, parsed, which opening marks as read. */
-export function message(account, path, uid) {
+/** The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. */
+export function message(account, path, uid, { peek = false } = {}) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
     if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
-    if (!fetched.flags?.has('\\Seen')) {
+    if (!peek && !fetched.flags?.has('\\Seen')) {
       await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
       cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
     }

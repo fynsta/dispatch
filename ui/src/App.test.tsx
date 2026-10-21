@@ -25,6 +25,12 @@ function inbox() {
   })
 }
 
+/** The files Ben's quarterly numbers come with, as the reader lists them. */
+const files = [
+  { index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 12 },
+  { index: 2, filename: 'notes.txt', contentType: 'text/plain', size: 18 },
+]
+
 /** Two accounts with a message each, and one unread more in the first. */
 function twoAccounts(second = account('a2', 'me@work.org', 'Me at work')) {
   return new FakeServer({
@@ -65,6 +71,7 @@ const paletteItems = () => [...document.querySelectorAll('.palette-item > span:f
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
 const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file')]
 const itemsOf = (server: FakeServer, subject: string) =>
   server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
 /** How a time reads in the middle of a sentence, as the app's toasts say it. */
@@ -384,7 +391,30 @@ describe('moving around', () => {
     await screen.findByText('Text of Quarterly numbers')
     press('u')
     expect(rows()[0]).not.toHaveClass('unread')
+    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<numbers@test>' })], flag: 'seen', value: true })
     expect(server.requests('GET unread').length).toBeGreaterThan(1)
+  })
+
+  it('fetches the top of the list ahead, unread, and shows it at once when opened', async () => {
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    await waitFor(() => expect(server.requests('GET message').find((r) => r.params.get('uid') === String(numbers.uid))?.result).toBeDefined())
+    await act(async () => {})
+    expect(server.requests('GET message').every((r) => r.params.get('peek') === '1')).toBe(true)
+    expect(server.requests('POST flag')).toHaveLength(0)
+    expect(rows()[0]).toHaveClass('unread')
+    const before = server.requests('GET message').length
+    press('Enter')
+    expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
+    expect(server.requests('GET message').slice(before).map((r) => r.params.get('uid'))).not.toContain(String(numbers.uid))
+  })
+
+  it('fetches ahead the conversation the pointer is on', async () => {
+    const server = await start()
+    const sale = server.mail.find((m) => m.messageId === '<sale@test>')!
+    await waitFor(() => expect(server.requests('GET message').length).toBeGreaterThan(0))
+    fireEvent.mouseEnter(rows()[2])
+    await waitFor(() => expect(server.requests('GET message').map((r) => r.params.get('uid'))).toContain(String(sale.uid)))
   })
 })
 
@@ -495,7 +525,7 @@ describe('triage', () => {
     await screen.findByText('Text of Re: Lunch on Friday?')
     press('u', { shiftKey: true })
     await waitFor(() => expect(reading()).toBeNull())
-    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'seen', value: false })
+    expect(server.requests('POST flag').at(-1)!.body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'seen', value: false })
   })
 
   it('acts on the open conversation from the reader', async () => {
@@ -863,7 +893,7 @@ describe('writing', () => {
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     const lunch3 = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
-    expect(server.requests('GET message')[0].params.get('uid')).toBe(String(lunch3.uid))
+    expect(server.requests('GET message').map((r) => r.params.get('uid'))).toContain(String(lunch3.uid))
     expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
     expect(body().value).toMatch(/wrote:\n> Text of Re: Lunch on Friday\?$/)
   })
@@ -879,23 +909,65 @@ describe('writing', () => {
   })
 
   it('forwards with F', async () => {
-    await start()
+    const server = await start()
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
     expect(field('To')).toHaveValue('')
     expect(body().value).toContain('---------- Forwarded message ----------\nFrom: Ben Okafor <ben@example.com>')
+    expect(server.requests('GET attachments')).toHaveLength(0)
+  })
+
+  it('forwards the attachments, and saves them to Drafts with the rest', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(chips().map((c) => c.textContent?.trim())).toEqual(['q3.pdf', 'notes.txt']))
+    const numbers = itemsOf(server, 'Quarterly numbers')[0]
+    expect(server.requests('GET attachments')[0].params.toString()).toBe(`account=a1&folder=INBOX&uid=${numbers.uid}`)
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await toasted('Saved to Drafts')
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual([
+      { filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') },
+      { filename: 'notes.txt', contentType: 'text/plain', size: 18, content: btoa('Content of notes.txt') },
+    ])
+  })
+
+  it('forwards without the attachments when they cannot be had, and says so', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    server.on('GET attachments', () => {
+      throw new Refusal('This message is gone; it may have been moved.')
+    })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
+    expect(await screen.findByText('The attachments could not be added: This message is gone; it may have been moved.')).toBeInTheDocument()
+    expect(chips()).toHaveLength(0)
+  })
+
+  it('leaves the attachments out of a reply', async () => {
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    expect(chips()).toHaveLength(0)
+    expect(server.requests('GET attachments')).toHaveLength(0)
   })
 
   it('replies to the newest message of the open conversation, found in Sent too', async () => {
     const server = inbox()
     server.mail.push(mail({ folder: 'Sent', subject: 'Re: Lunch on Friday?', messageId: '<lunch-4@test>', parents: ['<lunch-3@test>'], from: self, to: [anna], seen: true, date: day(15) }))
+    server.bodies.set('<lunch-4@test>', { text: 'See you at noon.' })
     await start(server)
     press('j')
     press('Enter')
     await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(4))
     press('r')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
-    expect(server.requests('GET message').at(-1)!.params.get('folder')).toBe('Sent')
+    expect(body().value).toMatch(/wrote:\n> See you at noon\.$/)
     // Answering my own message writes again to whom it went to.
     expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
   })
@@ -974,6 +1046,51 @@ describe('sending', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await waitFor(() => expect(screen.getByText('Mailbox full')).toBeInTheDocument())
     expect(field('Subject')).toHaveValue('Re: Quarterly numbers')
+  })
+
+  it('sends a forward with the attachments left on it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    await start(server)
+    press('f')
+    await waitFor(() => expect(chips()).toHaveLength(2))
+    fireEvent.click(within(chips()[1]).getByRole('button'))
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({
+      to: 'carla@example.com',
+      subject: 'Fwd: Quarterly numbers',
+      attachments: [{ filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }],
+    })
+  })
+
+  it('opens a forward before its attachments are in, and sends it once they are', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.bodies.set('<numbers@test>', { attachments: files })
+    const contents = files.map(({ filename, contentType, size }) => ({ filename, contentType, size, content: btoa(`Content of ${filename}`) }))
+    let arrive = () => {}
+    server.on('GET attachments', () => new Promise((resolve) => (arrive = () => resolve(contents))))
+    await start(server)
+    press('f')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
+    expect(chips().map((c) => [c.textContent?.trim(), c.classList.contains('arriving')])).toEqual([
+      ['q3.pdf', true],
+      ['notes.txt', true],
+    ])
+    fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(await screen.findByText('Waiting for the attachments…')).toBeInTheDocument()
+    expect(server.requests('POST drafts')).toHaveLength(0)
+
+    await act(async () => arrive())
+    await toasted('Sending…')
+    expect(server.requests('POST drafts')[0].body.attachments).toEqual(contents)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({ to: 'carla@example.com', attachments: contents })
   })
 
   it('sends later, and Z takes it off the schedule into the composer', async () => {

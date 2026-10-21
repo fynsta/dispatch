@@ -14,7 +14,7 @@
   --sidebar: #f6f8fa;
   --sidebar-hover: #ebeff3;
   --scrim: rgba(25, 33, 39, 0.28);
-  /* HTML mail keeps a white page in both schemes, as its own styles expect. */
+  /* HTML mail's page: white, and in the dark scheme the reader's own, which dark.ts turns the mail's white into. */
   --paper: #ffffff;
 
   /* Text */
@@ -84,6 +84,7 @@
     --sidebar: #0e1215;
     --sidebar-hover: #1c2329;
     --scrim: rgba(5, 8, 10, 0.55);
+    --paper: #12171b;
     --fg: #e6ebee;
     --muted: #a3aeb5;
     --faint: #8e99a0;
@@ -919,7 +920,7 @@ main {
   text-overflow: ellipsis;
 }
 
-.message .mail,
+.message .mail-frame,
 .message .plain {
   margin-top: var(--s5);
 }
@@ -982,14 +983,44 @@ main {
   opacity: 1;
 }
 
+.mail-frame {
+  position: relative;
+  margin-top: var(--s6);
+}
+
 .mail {
   display: block;
   width: 100%;
-  margin-top: var(--s6);
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Original or dark colours for HTML mail in the dark scheme, shown while the pointer is on the mail. */
+.colours {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+
+.mail-frame:hover .colours,
+.colours:focus-visible {
+  opacity: 1;
+}
+
+.colours:hover {
+  color: var(--fg);
 }
 
 .plain {
@@ -1020,6 +1051,14 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   text-decoration: none;
+}
+
+.file.arriving {
+  color: var(--muted);
+}
+
+.file .spinner.inline {
+  margin-right: 0;
 }
 
 a.file:hover {
@@ -1424,6 +1463,21 @@ summary {
 .composer .files,
 .composer .error {
   margin: 0 var(--s6) 10px;
+}
+
+/* A reply's formatted original, below what is written; it shows on asking, kept short so the text keeps the room. */
+.quoted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s6) 10px;
+}
+
+.quoted .mail {
+  max-height: 240px;
+  margin-top: 0;
+  overflow: auto;
 }
 
 .composer-foot {

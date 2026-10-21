@@ -463,7 +463,7 @@ describe('a message', () => {
   it('reads a message for the reader', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
     expect(body).toEqual({
       subject: 'Report',
       from: { address: 'anna@example.com', name: 'Anna Schmidt' },
@@ -484,6 +484,13 @@ describe('a message', () => {
         { index: 1, filename: 'attachment-2', contentType: 'application/octet-stream', size: 3 },
       ],
     })
+  })
+
+  it('reads a message ahead of its opening without marking it read', async () => {
+    mail.message.mockResolvedValue(await simpleParser(report))
+    const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7&peek=1`)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: true })
+    expect(body.subject).toBe('Report')
   })
 
   it('leaves out the images HTML shows inline, keeping the other attachments’ places', async () => {
@@ -518,6 +525,22 @@ describe('a message', () => {
     const { status, body } = await api(`attachment?account=${one.id}&folder=INBOX&uid=7&index=5`)
     expect(status).toBe(404)
     expect(body).toEqual({ error: 'No such attachment.' })
+  })
+
+  it('gives a forward the files the reader lists, with their content', async () => {
+    mail.message.mockResolvedValue(await simpleParser(report))
+    const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=7`)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(body).toEqual([
+      { filename: 'report.pdf', contentType: 'application/pdf', size: 8, content: Buffer.from('%PDF-1.4').toString('base64') },
+      { filename: 'attachment-2', contentType: 'application/octet-stream', size: 3, content: Buffer.from([0, 1, 2]).toString('base64') },
+    ])
+  })
+
+  it('leaves the images HTML shows inline out of a forward', async () => {
+    mail.message.mockResolvedValue(await simpleParser(newsletter))
+    const { body } = await api(`attachments?account=${one.id}&folder=INBOX&uid=1`)
+    expect(body).toEqual([{ filename: 'prices.csv', contentType: 'text/csv', size: 10, content: Buffer.from('item,price').toString('base64') }])
   })
 
   it('unsubscribes with the message’s list headers', async () => {
@@ -579,13 +602,27 @@ describe('drafts', () => {
     })
   })
 
+  it('opens a saved draft with its Markdown, its images and the original it quotes', async () => {
+    const { compose } = await vi.importActual('./send.js')
+    const png = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')
+    const image = { filename: 'photo.png', contentType: 'image/png', size: 8, content: png, cid: 'photo@dispatch' }
+    const quote = `<p>Anna wrote:</p><blockquote><p>Hi <b>there</b></p><img alt="logo" src="data:image/png;base64,${png}"></blockquote>`
+    const draft = { accountId: one.id, to: 'anna@example.com', subject: 'Re: Hi', text: 'Look: ![photo.png](cid:photo@dispatch)', quote, attachments: [image] }
+    mail.message.mockResolvedValue(await simpleParser(await compose(one, draft, { forDrafts: true })))
+    const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
+    expect(body.text).toBe(draft.text)
+    expect(body.attachments).toEqual([image])
+    // mailparser gives the quote's image back as the data: URI it was.
+    expect(body.quote).toBe(quote)
+  })
+
   it('saves a draft with its Bcc, in place of the version before', async () => {
     mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 13 })
     const draft = { accountId: one.id, to: 'a@example.com', bcc: 'b@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     const { body } = await api('drafts', { ...draft, saved })
     expect(body).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
-    expect(smtp.compose).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draft, { keepBcc: true })
+    expect(smtp.compose).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), draft, { forDrafts: true })
     expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), Buffer.from('raw message'), saved)
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })

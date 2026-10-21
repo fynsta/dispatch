@@ -221,8 +221,14 @@ export class FakeServer {
     'GET message': ({ params }) => {
       const m = this.find(params)
       if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
+      // Fetched ahead of being opened, a message stays unread.
+      if (params.get('peek') !== '1') this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
       return this.messageOf(m)
+    },
+    'GET attachments': ({ params }) => {
+      const m = this.find(params)
+      if (!m) throw new Refusal('This message is gone; it may have been moved.')
+      return this.messageOf(m).attachments.map(({ filename, contentType, size }) => ({ filename, contentType, size, content: btoa(`Content of ${filename}`) }))
     },
     'POST conversation': ({ body }) => {
       const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }

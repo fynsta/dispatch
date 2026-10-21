@@ -111,6 +111,24 @@ describe('replyDraft', () => {
     )
   })
 
+  it('quotes formatted mail as its HTML in a blockquote, below the signature', () => {
+    const m = message({ html: '<html><head><style>p { color: red }</style></head><body><p>Lunch at <b>noon</b>?</p></body></html>' })
+    const draft = replyDraft('reply', m, account, 'Sig')
+    expect(draft.text).toBe('\n\n-- \nSig')
+    expect(draft.quote).toMatch(
+      new RegExp(`^<p>On ${when(m).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, Anna &lt;anna@example.com&gt; wrote:</p><blockquote type="cite" style="[^"]+"><p>Lunch at <b>noon</b>\\?</p></blockquote>$`),
+    )
+  })
+
+  it('forwards formatted mail as its HTML under the header', () => {
+    const m = message({ html: '<p>Lunch at <b>noon</b>?</p>' })
+    const draft = replyDraft('forward', m, account)
+    expect(draft.text).toBe('')
+    expect(draft.quote).toBe(
+      `<p>---------- Forwarded message ----------<br>From: Anna &lt;anna@example.com&gt;<br>Date: ${when(m)}<br>Subject: Lunch<br>To: Me &lt;me@example.com&gt;, Ben &lt;ben@example.com&gt;</p><p>Lunch at <b>noon</b>?</p>`,
+    )
+  })
+
   it('starts without a signature when the account has none', () => {
     const m = message({ text: 'Hi' })
     expect(replyDraft('reply', m, account).text).toBe(`\n\nOn ${when(m)}, Anna <anna@example.com> wrote:\n> Hi`)

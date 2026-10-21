@@ -1,13 +1,19 @@
-import { BellRing, Clock, Paperclip, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, Quote, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
 import { signatureBlock, swapSignature } from './drafts'
+import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
+import { MailFrame, useDarkScheme } from './Reader'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
 
+/** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
+export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
+
 type Props = {
   draft: Draft
+  attaching?: Attaching
   accounts: Account[]
   signatures: Record<string, string>
   snippets: Snippet[]
@@ -20,13 +26,18 @@ type Props = {
   onClose: (saved?: Saved) => void
 }
 
+/** What was asked for while a forward's files were on their way, to do once they are in. */
+type Queued = { then: 'send' | 'close' } | { then: 'later'; at: Date }
+
 /** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
 
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
-export function Composer({ draft: initial, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
+export function Composer({ draft: initial, attaching, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
   const [draft, setDraft] = useState(initial)
+  const [arriving, setArriving] = useState(attaching?.names ?? [])
+  const [queued, setQueued] = useState<Queued | null>(null)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
@@ -36,7 +47,9 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const [choice, setChoice] = useState(0)
   const body = useRef<HTMLTextAreaElement>(null)
   const files = useRef<HTMLInputElement>(null)
-  const caret = useRef<number | null>(null)
+  const caret = useRef<[number, number] | null>(null)
+  const [showQuote, setShowQuote] = useState(false)
+  const dark = useDarkScheme()
   // A new message's body starts above its signature, not below it, wherever focus comes from.
   const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
@@ -44,6 +57,8 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const lastSaved = useRef(contentOf(initial))
   const saving = useRef(Promise.resolve())
   const done = useRef(false)
+  const latest = useRef(draft)
+  latest.current = draft
 
   // A reply starts at the top of the body, above the quote.
   useEffect(() => {
@@ -53,10 +68,38 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     body.current?.setSelectionRange(0, 0)
   }, [])
 
-  // After a snippet goes in, the caret goes to its end.
+  useEffect(() => {
+    let closed = false
+    attaching?.files.then((files) => {
+      if (closed) return
+      setArriving([])
+      // What was asked for meanwhile is dropped: nothing goes without its files unless asked for again.
+      if (files instanceof Error) {
+        setQueued(null)
+        return setError(`The attachments could not be added: ${files.message}`)
+      }
+      // A forward nobody has touched is still as it started once its files are in, with nothing new to save.
+      const untouched = !saved.current && contentOf(latest.current) === lastSaved.current
+      if (untouched) lastSaved.current = contentOf({ ...latest.current, attachments: [...files, ...latest.current.attachments] })
+      setDraft((d) => ({ ...d, attachments: [...files, ...d.attachments] }))
+    })
+    return () => {
+      closed = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (arriving.length || !queued) return
+    setQueued(null)
+    if (queued.then === 'send') send()
+    else if (queued.then === 'later') sendLater(queued.at)
+    else close()
+  }, [arriving, queued])
+
+  // After a snippet or formatting goes in, the caret goes where it says.
   useLayoutEffect(() => {
     if (caret.current === null) return
-    body.current?.setSelectionRange(caret.current, caret.current)
+    body.current?.setSelectionRange(...caret.current)
     caret.current = null
   }, [draft.text])
 
@@ -101,12 +144,14 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
 
   async function send() {
     if (!addressed()) return
+    if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
     onSend({ ...draft, saved: saved.current })
   }
 
   async function sendLater(at: Date) {
+    if (arriving.length) return setQueued({ then: 'later', at })
     await save(draft)
     done.current = true
     onSendLater({ ...draft, saved: saved.current }, at)
@@ -126,12 +171,42 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     if (!typing) return
     const text = snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
     setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
-    caret.current = typing.start + text.length
+    caret.current = [typing.start + text.length, typing.start + text.length]
     setTyping(null)
   }
 
-  function onBodyKey(e: KeyboardEvent) {
-    if (!offered.length || e.metaKey || e.ctrlKey) return
+  /** Makes an edit as typing would, so ⌘Z takes it back; where the browser cannot, it changes the text itself. */
+  function apply({ from, to, insert, select }: Edit) {
+    const area = body.current
+    if (!area) return
+    caret.current = select
+    area.focus()
+    area.setSelectionRange(from, to)
+    if (!document.execCommand?.('insertText', false, insert)) setDraft((d) => ({ ...d, text: d.text.slice(0, from) + insert + d.text.slice(to) }))
+  }
+
+  /** The formatting shortcuts, which write Markdown: ⌘B, ⌘I, ⌘K, and ⌘⇧7, 8 and 9 for lists and quotes, as in Gmail. */
+  function format(e: KeyboardEvent<HTMLTextAreaElement>) {
+    const { value, selectionStart: start, selectionEnd: end } = e.currentTarget
+    const command = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
+    if (command && !e.shiftKey && !e.altKey && key === 'b') return wrap(value, start, end, '**')
+    if (command && !e.shiftKey && !e.altKey && key === 'i') return wrap(value, start, end, '*')
+    if (command && !e.shiftKey && !e.altKey && key === 'k') return link(value, start, end)
+    if (command && e.shiftKey && e.code === 'Digit7') return toggleLines(value, start, end, 'numbers')
+    if (command && e.shiftKey && e.code === 'Digit8') return toggleLines(value, start, end, 'bullets')
+    if (command && e.shiftKey && e.code === 'Digit9') return toggleLines(value, start, end, 'quote')
+    if (e.key === 'Enter' && !command && !e.shiftKey && !e.altKey && start === end) return continueList(value, start)
+  }
+
+  function onBodyKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!offered.length || e.metaKey || e.ctrlKey) {
+      const edit = format(e)
+      if (!edit) return
+      e.preventDefault()
+      e.stopPropagation()
+      return apply(edit)
+    }
     if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offered.length)
     else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offered.length) % offered.length)
     else if (e.key === 'Enter' || e.key === 'Tab') insert(offered[choice] ?? offered[0])
@@ -143,6 +218,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
 
   /** Closing keeps the draft in Drafts. */
   async function close() {
+    if (arriving.length) return setQueued({ then: 'close' })
     await save(draft)
     done.current = true
     onClose(saved.current)
@@ -156,9 +232,22 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     onClose()
   }
 
-  async function attach(list: FileList | null) {
+  async function attach(list: FileList | File[] | null) {
     const added = await Promise.all([...(list ?? [])].map(read))
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+  }
+
+  /** Images pasted or dropped into the text go where the caret is, as Markdown that shows them; other files are attached. */
+  async function putIn(list: FileList, area: HTMLTextAreaElement) {
+    const all = [...list]
+    const images = all.filter((f) => f.type.startsWith('image/'))
+    if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
+    if (!images.length) return
+    const { selectionStart: from, selectionEnd: to } = area
+    const added = await Promise.all(images.map(async (f) => ({ ...(await read(f)), cid: `${crypto.randomUUID()}@dispatch` })))
+    setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+    const insert = added.map((a) => `![${a.filename.replace(/[[\]]/g, '')}](cid:${a.cid})`).join('\n')
+    apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -228,6 +317,17 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           onChange={(e) => (set('text')(e), notice(e.target))}
           onSelect={(e) => notice(e.currentTarget)}
           onKeyDown={onBodyKey}
+          onPaste={(e) => {
+            if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return
+            e.preventDefault()
+            putIn(e.clipboardData.files, e.currentTarget)
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return
+            e.preventDefault()
+            e.stopPropagation()
+            putIn(e.dataTransfer.files, e.currentTarget)
+          }}
           onBlur={() => setTyping(null)}
           onMouseDown={(e) => {
             if (placed.current) return
@@ -242,6 +342,17 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           }}
           placeholder={snippets.length ? 'Write your message… Type ; for a snippet.' : 'Write your message…'}
         />
+        {draft.quote && (
+          <div className="quoted">
+            <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
+              <Quote size={14} /> {showQuote ? 'Hide the quoted message' : 'Quoted message'}
+            </button>
+            <button className="icon small" aria-label="Leave out the quoted message" title="Leave out the quoted message" onClick={() => setDraft(({ quote, ...d }) => d)}>
+              <X size={12} />
+            </button>
+            {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
+          </div>
+        )}
         {offered.length > 0 && (
           <div className="snippets" role="listbox">
             {offered.map((s, i) => (
@@ -260,9 +371,14 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
             ))}
           </div>
         )}
-        {draft.attachments.length > 0 && (
+        {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
           <div className="files">
-            {draft.attachments.map((a, i) => (
+            {arriving.map((name, i) => (
+              <span key={`arriving ${i}`} className="file arriving" title="Attaching…">
+                <span className="spinner inline" /> {name}
+              </span>
+            ))}
+            {draft.attachments.map((a, i) => !a.cid && (
               <span key={i} className="file">
                 <Paperclip size={14} /> {a.filename}
                 <button className="icon small" onClick={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}>
@@ -299,7 +415,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           </button>
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           <span className="spacer" />
-          {status && <span className="muted small">{status}</span>}
+          {(queued || status) && <span className="muted small">{queued ? 'Waiting for the attachments…' : status}</span>}
           <button className="ghost" onClick={discard}>
             Discard
           </button>
