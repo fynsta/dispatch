@@ -52,6 +52,14 @@ function notify(account, messages, broadcast) {
   }
 }
 
+/** News that cannot wait for the window, such as mail that was not sent; in the window the UI shows it itself. */
+function alert(text) {
+  if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+  const notification = new Notification({ title: 'Dispatch', body: text })
+  notification.on('click', () => (BrowserWindow.getAllWindows()[0] ?? openWindow()).show())
+  notification.show()
+}
+
 app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
   const { url, broadcast } = await startServer({
@@ -62,6 +70,7 @@ app.whenReady().then(async () => {
     onUnread: (count) => app.dock?.setBadge(count ? String(count) : ''),
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : (account, messages) => notify(account, messages, broadcast),
+    onAlert: headless ? undefined : alert,
   })
   origin = url
   if (headless) {

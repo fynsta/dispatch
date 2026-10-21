@@ -1,28 +1,43 @@
-import { Paperclip, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { Clock, Paperclip, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
-import { api, type Account, type Attachment, type Draft, type Saved } from './api'
+import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
+import { signatureBlock, swapSignature } from './drafts'
+import { When } from './When'
+import { sendChoices } from './times'
 
 type Props = {
   draft: Draft
   accounts: Account[]
+  signatures: Record<string, string>
+  snippets: Snippet[]
   error?: string
   /** Sending is the app's: it waits a few seconds, in which it can be undone. */
   onSend: (draft: Draft) => void
+  /** Sending later is the app's too. */
+  onSendLater: (draft: Draft, at: Date) => void
   /** Closed with the draft saved where `saved` says, or discarded with nothing saved. */
   onClose: (saved?: Saved) => void
 }
 
-const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
-const isEmpty = (d: Draft) => !d.to && !d.cc && !d.bcc && !d.subject && !d.text.trim() && !d.attachments.length
+/** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
+type Typing = { start: number; end: number; name: string }
 
-export function Composer({ draft: initial, accounts, error: initialError = '', onSend, onClose }: Props) {
+const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
+
+export function Composer({ draft: initial, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
   const [draft, setDraft] = useState(initial)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
+  const [picking, setPicking] = useState(false)
+  const [typing, setTyping] = useState<Typing | null>(null)
+  const [choice, setChoice] = useState(0)
   const body = useRef<HTMLTextAreaElement>(null)
   const files = useRef<HTMLInputElement>(null)
+  const caret = useRef<number | null>(null)
+  // A new message's body starts above its signature, not below it, wherever focus comes from.
+  const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
   const saved = useRef(initial.saved)
   const lastSaved = useRef(contentOf(initial))
@@ -32,9 +47,21 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
   // A reply starts at the top of the body, above the quote.
   useEffect(() => {
     if (!initial.to) return
+    placed.current = true
     body.current?.focus()
     body.current?.setSelectionRange(0, 0)
   }, [])
+
+  // After a snippet goes in, the caret goes to its end.
+  useLayoutEffect(() => {
+    if (caret.current === null) return
+    body.current?.setSelectionRange(caret.current, caret.current)
+    caret.current = null
+  }, [draft.text])
+
+  /** Nothing written yet: no recipients, subject or files, and no text but the signature. */
+  const isEmpty = (d: Draft) =>
+    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && d.text.trim() === signatureBlock(signatures[d.accountId]).trim()
 
   useEffect(() => {
     const timer = setTimeout(() => save(draft), 2000)
@@ -60,12 +87,57 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
   const set = (field: keyof Draft) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setDraft((d) => ({ ...d, [field]: e.target.value }))
   const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => setDraft((d) => ({ ...d, [field]: value }))
+  const setAccount = (e: ChangeEvent<HTMLSelectElement>) => {
+    const accountId = e.target.value
+    setDraft((d) => ({ ...d, accountId, text: swapSignature(d.text, signatures[d.accountId], signatures[accountId]) }))
+  }
+
+  function addressed() {
+    if ([draft.to, draft.cc, draft.bcc].some((field) => field.includes('@'))) return true
+    setError('Add at least one recipient.')
+    return false
+  }
 
   async function send() {
-    if (![draft.to, draft.cc, draft.bcc].some((field) => field.includes('@'))) return setError('Add at least one recipient.')
+    if (!addressed()) return
     await save(draft)
     done.current = true
     onSend({ ...draft, saved: saved.current })
+  }
+
+  async function sendLater(at: Date) {
+    await save(draft)
+    done.current = true
+    onSendLater({ ...draft, saved: saved.current }, at)
+  }
+
+  // Snippets: `;` and the start of a name, at the start of a word, offers the snippets with that name.
+  const offered = typing ? snippets.filter((s) => s.name.toLowerCase().startsWith(typing.name.toLowerCase())).slice(0, 6) : []
+
+  function notice(area: HTMLTextAreaElement) {
+    const at = area.selectionStart
+    const typed = at === area.selectionEnd && snippets.length ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
+    setTyping(typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null)
+    if (typed?.[1] !== typing?.name) setChoice(0)
+  }
+
+  function insert(snippet: Snippet) {
+    if (!typing) return
+    const text = snippet.text.replace(/\{first_name\}/g, firstName(draft.to))
+    setDraft((d) => ({ ...d, text: d.text.slice(0, typing.start) + text + d.text.slice(typing.end) }))
+    caret.current = typing.start + text.length
+    setTyping(null)
+  }
+
+  function onBodyKey(e: KeyboardEvent) {
+    if (!offered.length || e.metaKey || e.ctrlKey) return
+    if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offered.length)
+    else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offered.length) % offered.length)
+    else if (e.key === 'Enter' || e.key === 'Tab') insert(offered[choice] ?? offered[0])
+    else if (e.key === 'Escape') setTyping(null)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   /** Closing keeps the draft in Drafts. */
@@ -89,7 +161,8 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) addressed() && setPicking(true)
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
     e.preventDefault()
@@ -113,7 +186,7 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
         {accounts.length > 1 && (
           <label className="field">
             <span>From</span>
-            <select value={draft.accountId} onChange={set('accountId')}>
+            <select value={draft.accountId} onChange={setAccount}>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name ? `${a.name} <${a.email}>` : a.email}
@@ -147,7 +220,44 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
           <span>Subject</span>
           <input value={draft.subject} onChange={set('subject')} />
         </label>
-        <textarea ref={body} value={draft.text} onChange={set('text')} placeholder="Write your message…" />
+        <textarea
+          ref={body}
+          value={draft.text}
+          onChange={(e) => (set('text')(e), notice(e.target))}
+          onSelect={(e) => notice(e.currentTarget)}
+          onKeyDown={onBodyKey}
+          onBlur={() => setTyping(null)}
+          onMouseDown={(e) => {
+            if (placed.current) return
+            // The first click lands above the signature too, wherever in the body it was.
+            e.preventDefault()
+            e.currentTarget.focus()
+          }}
+          onFocus={(e) => {
+            if (placed.current) return
+            placed.current = true
+            e.currentTarget.setSelectionRange(0, 0)
+          }}
+          placeholder={snippets.length ? 'Write your message… Type ; for a snippet.' : 'Write your message…'}
+        />
+        {offered.length > 0 && (
+          <div className="snippets" role="listbox">
+            {offered.map((s, i) => (
+              <div
+                key={s.name}
+                role="option"
+                aria-selected={i === choice}
+                className="snippet-choice"
+                data-selected={i === choice || undefined}
+                onMouseDown={(e) => (e.preventDefault(), insert(s))}
+                onMouseEnter={() => setChoice(i)}
+              >
+                <strong>;{s.name}</strong>
+                <span className="muted">{s.text.replace(/\s+/g, ' ')}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {draft.attachments.length > 0 && (
           <div className="files">
             {draft.attachments.map((a, i) => (
@@ -165,6 +275,9 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
           <button className="primary" onClick={send}>
             Send <kbd>⌘↵</kbd>
           </button>
+          <button className="ghost" onClick={() => addressed() && setPicking(true)} title="Send later  ⌘⇧↵">
+            <Clock size={15} /> Later
+          </button>
           <button className="ghost" onClick={() => files.current?.click()}>
             <Paperclip size={15} /> Attach
           </button>
@@ -176,8 +289,17 @@ export function Composer({ draft: initial, accounts, error: initialError = '', o
           </button>
         </div>
       </div>
+      {picking && <When title="Send later" choices={sendChoices()} onPick={sendLater} onClose={() => (setPicking(false), body.current?.focus())} />}
     </div>
   )
+}
+
+/** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
+function firstName(to: string) {
+  const first = to.split(',')[0].trim()
+  const name = first.match(/^"?([^"<]+?)"?\s*</)?.[1] ?? first.split('@')[0].split(/[._-]/)[0]
+  const word = name.trim().split(/\s+/)[0] ?? ''
+  return word && word[0].toUpperCase() + word.slice(1)
 }
 
 function read(file: File): Promise<Attachment> {

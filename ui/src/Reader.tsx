@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, FolderInput, Forward, ImageOff, MailOpen, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, attachmentUrl, displayName, query, type Account, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
@@ -19,6 +19,8 @@ type Props = {
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
   onDone: () => void
+  onSnooze: () => void
+  onUnsubscribe: () => void
   onTrash: () => void
   onStar: () => void
   onUnread: () => void
@@ -34,6 +36,13 @@ export function Reader({ thread, conversation, account, position, total, title, 
   const [toggled, setToggled] = useState(new Map<string, boolean>())
   const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m === list.at(-1))
   const toggle = (m: Summary) => setToggled((t) => new Map(t).set(m.id, !isOpen(m)))
+
+  // Unsubscribe shows once a message that came through a list has loaded.
+  const [fromList, setFromList] = useState(false)
+  const loaded: Props['onLoaded'] = (summary, message) => {
+    if (message.unsubscribe) setFromList(true)
+    onLoaded(summary, message)
+  }
 
   const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
   const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
@@ -53,9 +62,11 @@ export function Reader({ thread, conversation, account, position, total, title, 
         <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => actions.onReply('forward')} />
         <span className="divider" />
         <Action icon={<Check size={16} />} label="Done" keys="E" onClick={actions.onDone} />
+        <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={actions.onSnooze} />
         <Action icon={<Star size={16} className={thread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={actions.onStar} />
         <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={actions.onUnread} />
         <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={actions.onMove} />
+        {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={actions.onUnsubscribe} />}
         <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={actions.onSpam} />
         <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={actions.onTrash} />
       </div>
@@ -76,7 +87,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} imagesFrom={imagesFrom} onLoaded={onLoaded} onTrust={onTrust} />
+                <MessageBody summary={m} imagesFrom={imagesFrom} onLoaded={loaded} onTrust={onTrust} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)}>

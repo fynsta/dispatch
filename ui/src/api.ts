@@ -13,6 +13,8 @@ export type Summary = {
   to: Person[]
   subject: string
   date: string
+  /** When it came back from snoozing, which places it in the list in place of its date. */
+  woke: string | null
   seen: boolean
   starred: boolean
   draft: boolean
@@ -30,6 +32,8 @@ export type Message = {
   html: string | null
   text: string
   attachments: { index: number; filename: string; contentType: string; size: number }[]
+  /** Whether it came through a list that says how to unsubscribe. */
+  unsubscribe: boolean
 }
 export type Attachment = { filename: string; contentType: string; content: string; size: number }
 export type Draft = {
@@ -49,7 +53,14 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
-export type Settings = { imagesFrom?: string[] }
+export type Snippet = { name: string; text: string }
+export type Settings = { imagesFrom?: string[]; signatures?: Record<string, string>; snippets?: Snippet[] }
+/** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
+export type Scheduled = {
+  snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[] }[]
+  /** `error` says why a message due already has not gone yet; it is tried again each minute. */
+  sends: { id: string; at: string; accountId: string; to: string; subject: string; error: string | null }[]
+}
 export type Cursor = Record<string, number>
 export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[] }
 

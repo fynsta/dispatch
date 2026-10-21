@@ -1,4 +1,4 @@
-import { Check, Star } from 'lucide-react'
+import { AlarmClock, Check, Star } from 'lucide-react'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import { displayName, type Person } from './api'
 import type { Thread } from './threads'
@@ -10,6 +10,8 @@ type Props = {
   selecting: boolean
   isOwn: (person: Person) => boolean
   accountLabel?: (accountId: string) => string
+  /** In Snoozed, when each conversation comes back, shown in place of its date. */
+  wake?: (thread: Thread) => string | undefined
   loading: boolean
   hasMore: boolean
   empty: string
@@ -20,7 +22,7 @@ type Props = {
   onStar: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, wake, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -40,39 +42,48 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
 
   return (
     <div className={selecting ? 'list selecting' : 'list'} ref={list}>
-      {threads.map((t, i) => (
-        <div
-          key={t.id}
-          className={`row${t.seen ? '' : ' unread'}`}
-          data-selected={i === index || undefined}
-          data-checked={checked(t) || undefined}
-          // ⌘-click picks a conversation, ⇧-click every one from the last picked.
-          onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
-        >
-          <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
-            <span className="dot" />
-            <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
-          </button>
-          <span className="sender">
-            <People thread={t} isOwn={isOwn} />
-          </span>
-          <span className="line">
-            <span className="subject">{t.subject || '(no subject)'}</span>
-            <span className="snippet">{t.latest.snippet}</span>
-          </span>
-          {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
-          {t.starred && <Star className="star" size={13} />}
-          <span className="date">{shortDate(t.date)}</span>
-          <span className="quick" onClick={(e) => e.stopPropagation()}>
-            <button title="Star  S" onClick={() => onStar(t)}>
-              <Star size={15} className={t.starred ? 'star' : undefined} />
+      {threads.map((t, i) => {
+        const wakes = wake?.(t)
+        return (
+          <div
+            key={t.id}
+            className={`row${t.seen ? '' : ' unread'}`}
+            data-selected={i === index || undefined}
+            data-checked={checked(t) || undefined}
+            // ⌘-click picks a conversation, ⇧-click every one from the last picked.
+            onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+          >
+            <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
+              <span className="dot" />
+              <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
             </button>
-            <button title="Done  E" onClick={() => onDone(t)}>
-              <Check size={15} />
-            </button>
-          </span>
-        </div>
-      ))}
+            <span className="sender">
+              <People thread={t} isOwn={isOwn} />
+            </span>
+            <span className="line">
+              <span className="subject">{t.subject || '(no subject)'}</span>
+              <span className="snippet">{t.latest.snippet}</span>
+            </span>
+            {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
+            {t.starred && <Star className="star" size={13} />}
+            {wakes ? (
+              <span className="date wakes" title={`Comes back ${wakes}`}>
+                <AlarmClock size={12} /> {wakes}
+              </span>
+            ) : (
+              <span className="date">{shortDate(t.date)}</span>
+            )}
+            <span className="quick" onClick={(e) => e.stopPropagation()}>
+              <button title="Star  S" onClick={() => onStar(t)}>
+                <Star size={15} className={t.starred ? 'star' : undefined} />
+              </button>
+              <button title="Done  E" onClick={() => onDone(t)}>
+                <Check size={15} />
+              </button>
+            </span>
+          </div>
+        )
+      })}
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>
     </div>
   )

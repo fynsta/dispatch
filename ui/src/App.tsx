@@ -1,8 +1,9 @@
-import { Check, Command as CommandIcon, FolderInput, MailOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
+import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Accounts } from './Accounts'
 import {
   api,
+  displayName,
   events,
   itemOf,
   query,
@@ -15,6 +16,7 @@ import {
   type Page,
   type Person,
   type Saved,
+  type Scheduled,
   type Settings,
   type Summary,
 } from './api'
@@ -25,40 +27,58 @@ import { Palette, type Command } from './Palette'
 import { Reader } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { threadsOf, type Thread } from './threads'
+import { When } from './When'
+import { describe, snoozeChoices, type Choice } from './times'
+import { WritingSettings } from './Writing'
 
 /** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
 type View = { account?: string; folder?: string }
-type Overlay = { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string } | { name: 'shortcuts' } | { name: 'accounts' } | null
-/** A folder by its role, or by its path. */
-type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string }
+type Overlay =
+  | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string }
+  | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
+  | { name: 'shortcuts' }
+  | { name: 'accounts' }
+  | { name: 'writing' }
+  | null
+/** A folder by its role, or by its path; or the Snoozed folder until a time. */
+type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
-type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string }
+type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string } | { type: 'scheduled' } | { type: 'notice'; text: string }
+type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 const ROLE_NAMES: Record<string, string> = {
   inbox: 'Inbox',
   starred: 'Starred',
   sent: 'Sent',
   drafts: 'Drafts',
+  snoozed: 'Snoozed',
   archive: 'Done',
   all: 'All mail',
   spam: 'Spam',
   trash: 'Trash',
 }
-const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
+const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
 // Sending waits this long, in which Z takes the message back to the composer.
 const SEND_DELAY = 5000
-const newestFirst = (a: Summary, b: Summary) => b.date.localeCompare(a.date) || b.uid - a.uid
-const oldestFirst = (a: Summary, b: Summary) => -newestFirst(a, b)
+const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+// A conversation reads in the order it was written, whenever part of it came back from snoozing.
+const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
 const folderName = (f: Folder) => (f.role ? ROLE_NAMES[f.role] : f.name)
 /** "Marked done", or "3 marked done" for several. */
 const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].toUpperCase() + text.slice(1))
+/** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
+const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
+/** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
+const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
+const snoozable = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 
 export function App() {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
+  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [view, setView] = useState<View>({})
   const [searchText, setSearchText] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -102,16 +122,26 @@ export function App() {
     toastTimer.current = setTimeout(() => setToast(null), duration)
   }, [])
 
+  const refreshFolders = useCallback(async () => {
+    const result = await api<{ accountId: string; email?: string; folders?: Folder[]; error?: string }[]>('folders')
+    setFolders(Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!])))
+    result.filter((r) => r.error).forEach((r) => notify(`${r.email}: ${r.error}`))
+  }, [notify])
+
   const refreshAccounts = useCallback(async () => {
     try {
       setAccounts(await api<Account[]>('accounts'))
-      const result = await api<{ accountId: string; email?: string; folders?: Folder[]; error?: string }[]>('folders')
-      setFolders(Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!])))
-      result.filter((r) => r.error).forEach((r) => notify(`${r.email}: ${r.error}`))
+      await refreshFolders()
     } catch (e) {
       notify((e as Error).message)
     }
-  }, [notify])
+  }, [notify, refreshFolders])
+
+  const refreshScheduled = useCallback(() => {
+    api<Scheduled>('scheduled')
+      .then(setScheduled)
+      .catch(() => {})
+  }, [])
 
   const refreshUnread = useCallback(() => {
     api<{ accounts: Record<string, number> }>('unread')
@@ -163,10 +193,11 @@ export function App() {
   useEffect(() => {
     refreshAccounts()
     refreshUnread()
+    refreshScheduled()
     api<Settings>('settings')
       .then(setSettings)
       .catch(() => {})
-  }, [refreshAccounts, refreshUnread])
+  }, [refreshAccounts, refreshUnread, refreshScheduled])
 
   useEffect(() => {
     if (!accounts?.length) return
@@ -180,10 +211,11 @@ export function App() {
   useEffect(() => {
     const timer = setInterval(() => {
       refreshUnread()
+      refreshScheduled()
       if (!reading && !search) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, search, load, refreshUnread])
+  }, [reading, search, load, refreshUnread, refreshScheduled])
 
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   onEvent.current = (event) => {
@@ -198,6 +230,10 @@ export function App() {
       const inView = !view.folder && !search && (!view.account || event.id.startsWith(`${view.account}:`))
       if (inView) load('merge')
       else (setSearch(''), setSearchText(null), setView({}))
+    } else if (event.type === 'scheduled') {
+      refreshScheduled()
+    } else if (event.type === 'notice') {
+      notify(event.text, false, 6000)
     }
   }
   useEffect(() => {
@@ -220,8 +256,7 @@ export function App() {
     if (!openThread) return
     const thread = openThread
     let current = true
-    const ids = [...new Set(thread.messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
-    api<Summary[]>('conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids })
+    api<Summary[]>('conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
       .then((list) => {
         if (!current) return
         const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
@@ -320,7 +355,10 @@ export function App() {
     setSelectedId(next?.latest.id ?? null)
     setChecked(new Set())
     const movedFrom = viewKey
-    const request = api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
+    const snoozing = typeof to === 'object' && 'until' in to
+    const request = snoozing
+      ? api<{ undo: Moved[] }>('snooze', { threads: list.map(snoozable), at: to.until.toISOString() })
+      : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
     remember({
       run: async () => {
         const { undo } = await request
@@ -343,6 +381,8 @@ export function App() {
     notify(done, true)
     try {
       await request
+      // The first snooze makes the account's Snoozed folder, which G H and the palette then go to.
+      if (snoozing && list.some((t) => !folders[t.accountId]?.some((f) => f.role === 'snoozed'))) refreshFolders().catch(() => {})
     } catch (e) {
       notify((e as Error).message)
       load()
@@ -394,6 +434,60 @@ export function App() {
     else move(list, 'spam', counted(list.length, 'marked spam'))
   }
 
+  /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
+  function snooze(list: Thread[]) {
+    if (!list.length) return
+    const pick = (at: Date) => {
+      if (viewRole !== 'snoozed') return move(list, { until: at }, counted(list.length, `snoozed until ${timeOf(at)}`))
+      setChecked(new Set())
+      api('snooze', { threads: list.map(snoozable), at: at.toISOString() })
+        .then(() => notify(counted(list.length, `snoozed until ${timeOf(at)}`)))
+        .catch((e) => notify(e.message))
+    }
+    setOverlay({ name: 'when', title: 'Snooze until', choices: snoozeChoices(), onPick: pick })
+  }
+
+  /** When a conversation in Snoozed comes back. */
+  function wakeOf(t: Thread) {
+    const same = (m: { uid?: number; messageId: string | null }) => t.messages.some((s) => s.uid === m.uid || (m.messageId && s.messageId === m.messageId))
+    const job = scheduled.snoozed.find((j) => j.accountId === t.accountId && j.folder === t.folder && j.messages.some(same))
+    return job && describe(new Date(job.at))
+  }
+
+  /** ⌘U: unsubscribes from the lists the conversations came through, the best way each sender offers, and marks them done. */
+  async function unsubscribe(list: Thread[]) {
+    if (!list.length) return
+    notify('Unsubscribing…', false, 15_000)
+    const results = await Promise.all(
+      list.map(async (thread): Promise<Unsubscribed> => {
+        const m = thread.messages.findLast((m) => !m.draft && !isOwn(m.from)) ?? thread.latest
+        const sender = displayName(m.from)
+        try {
+          return { thread, sender, ...(await api<{ how: Unsubscribed['how']; url?: string }>('unsubscribe', itemOf(m))) }
+        } catch (e) {
+          return { thread, sender, how: 'failed', error: (e as Error).message }
+        }
+      }),
+    )
+    // A sender that only offers a page gets it opened in the browser.
+    for (const r of results) if (r.how === 'page' && r.url) window.open(r.url, '_blank', 'noopener')
+    const done = results.filter((r) => r.how !== 'none' && r.how !== 'failed')
+    const left = results.length - done.length
+    const [one] = results
+    if (results.length > 1) {
+      if (!done.length) return notify(`None of the ${left} could be unsubscribed from`, false, 6000)
+      return move(
+        done.map((r) => r.thread),
+        'archive',
+        `Unsubscribed from ${done.length} and marked ${done.length > 1 ? 'them' : 'it'} done${left ? `; ${left} could not be unsubscribed from` : ''}`,
+      )
+    }
+    if (one.how === 'failed') return notify(`Could not unsubscribe: ${one.error}`, false, 6000)
+    if (one.how === 'none') return notify(`${one.sender} offers no way to unsubscribe`, false, 6000)
+    const how = one.how === 'page' ? `Opened ${one.sender}’s unsubscribe page` : `Unsubscribed from ${one.sender}${one.how === 'mail' ? ' by mail' : ''}`
+    move([one.thread], 'archive', `${how}, marked done`)
+  }
+
   /** V: the palette, listing the folders of the conversations' account to move them to. */
   function chooseFolder(list: Thread[]) {
     if (!list.length) return
@@ -417,7 +511,7 @@ export function App() {
     try {
       const message =
         loaded.current.get(target.id) ?? (await api<Message>(`message?${query({ account: target.accountId, folder: target.folder, uid: target.uid })}`))
-      setComposing({ draft: replyDraft(kind, message, account) })
+      setComposing({ draft: replyDraft(kind, message, account, settings.signatures?.[account.id]) })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -425,7 +519,7 @@ export function App() {
 
   function compose() {
     const id = view.account ?? accounts?.[0]?.id
-    if (id) setComposing({ draft: blankDraft(id) })
+    if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
   /** Sends after a few seconds, in which Z brings the message back to the composer. */
@@ -450,6 +544,34 @@ export function App() {
     }, SEND_DELAY)
     remember(undo)
     notify('Sending…', true, SEND_DELAY)
+  }
+
+  /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
+  async function sendLater(draft: Draft, at: Date) {
+    setComposing(null)
+    try {
+      const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
+      remember({ run: () => editScheduled(id) })
+      notify(`Scheduled for ${timeOf(at)}`, true)
+      if (draft.saved && viewRole === 'drafts') latestLoad.current()
+    } catch (e) {
+      setComposing({ draft, error: (e as Error).message })
+    }
+  }
+
+  /** Takes a message off the schedule and back to the composer, to send it, schedule it again or keep it as a draft. */
+  async function editScheduled(id: string) {
+    try {
+      setComposing({ draft: await api<Draft>('unschedule', { id }) })
+      notify('No longer scheduled')
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function saveWriting(changes: Pick<Settings, 'signatures' | 'snippets'>) {
+    setSettings((s) => ({ ...s, ...changes }))
+    api('settings', changes).catch((e) => notify(e.message))
   }
 
   function closeComposer(saved?: Saved) {
@@ -529,6 +651,9 @@ export function App() {
       case 's':
         star(targets())
         return true
+      case 'h':
+        snooze(targets())
+        return true
       case 'U':
         toggleRead(targets())
         return true
@@ -579,6 +704,7 @@ export function App() {
         const shortcut = e.key.toLowerCase()
         if (shortcut === 'a' && !openThread) setChecked(new Set(threads.map((t) => t.id)))
         else if (shortcut === 'z') undoLast()
+        else if (shortcut === 'u') unsubscribe(targets())
         else return
         e.preventDefault()
         return
@@ -617,10 +743,22 @@ export function App() {
     { id: 'undo', label: 'Undo', group: 'Actions', keys: 'Z', run: undoLast },
     { id: 'select-all', label: 'Select all', group: 'Actions', keys: '⌘A', run: () => setChecked(new Set(threads.map((t) => t.id))) },
     { id: 'move', label: 'Move to folder', group: 'Actions', keys: 'V', run: () => chooseFolder(targets()) },
+    { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: 'H', run: () => snooze(targets()) },
+    ...(viewRole === 'snoozed'
+      ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
+      : []),
+    { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
     { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: () => (load(), refreshUnread()) },
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
+    { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
+    ...scheduled.sends.map((s) => ({
+      id: `send:${s.id}`,
+      label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
+      group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
+      run: () => editScheduled(s.id),
+    })),
     { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => setView({}) },
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
@@ -646,6 +784,9 @@ export function App() {
             </span>
             <button className="icon" title="Done  E" aria-label="Done" onClick={() => move(targets(), 'archive', counted(picked, 'marked done'))}>
               <Check size={16} />
+            </button>
+            <button className="icon" title="Snooze  H" aria-label="Snooze" onClick={() => snooze(targets())}>
+              <Clock size={16} />
             </button>
             <button className="icon" title="Star  S" aria-label="Star" onClick={() => star(targets())}>
               <Star size={16} />
@@ -735,6 +876,8 @@ export function App() {
             }}
             onTrust={trust}
             onDone={() => move([openThread], 'archive', 'Marked done')}
+            onSnooze={() => snooze([openThread])}
+            onUnsubscribe={() => unsubscribe([openThread])}
             onTrash={() => move([openThread], 'trash', 'Deleted')}
             onStar={() => star([openThread])}
             onUnread={() => toggleRead([{ ...openThread, seen: true }])}
@@ -750,6 +893,7 @@ export function App() {
             selecting={picked > 0}
             isOwn={isOwn}
             accountLabel={accounts.length > 1 && !view.account ? (id) => label(accounts.find((a) => a.id === id)!) : undefined}
+            wake={viewRole === 'snoozed' ? wakeOf : undefined}
             loading={loading}
             hasMore={hasMore}
             empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
@@ -766,6 +910,7 @@ export function App() {
         <span><kbd>⌘K</kbd> Commands</span>
         <span><kbd>C</kbd> Compose</span>
         <span><kbd>E</kbd> Done</span>
+        <span><kbd>H</kbd> Snooze</span>
         <span><kbd>X</kbd> Select</span>
         <span><kbd>Z</kbd> Undo</span>
         <span><kbd>/</kbd> Search</span>
@@ -775,9 +920,23 @@ export function App() {
       {overlay?.name === 'palette' && (
         <Palette commands={overlay.commands ?? commands} initial={overlay.text} placeholder={overlay.placeholder} onClose={() => setOverlay(null)} />
       )}
+      {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'accounts' && <Accounts accounts={accounts} onChanged={refreshAccounts} onClose={() => setOverlay(null)} />}
-      {composing && <Composer key={JSON.stringify(composing.draft.saved ?? null) + (composing.error ?? '')} draft={composing.draft} error={composing.error} accounts={accounts} onSend={send} onClose={closeComposer} />}
+      {composing && (
+        <Composer
+          key={JSON.stringify(composing.draft.saved ?? null) + (composing.error ?? '')}
+          draft={composing.draft}
+          error={composing.error}
+          accounts={accounts}
+          signatures={settings.signatures ?? {}}
+          snippets={settings.snippets ?? []}
+          onSend={send}
+          onSendLater={sendLater}
+          onClose={closeComposer}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast.text}

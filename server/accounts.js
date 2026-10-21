@@ -56,6 +56,18 @@ export function setSecret(id, secret) {
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
 export const oauthClients = () => read('oauth.json', {})
 
-// Preferences: { imagesFrom: [addresses whose mail shows remote images without asking] }.
+// Preferences: { imagesFrom: [addresses whose mail shows remote images without asking],
+// signatures: { [account id]: text }, snippets: [{ name, text }] }.
 export const settings = () => read('settings.json', {})
 export const updateSettings = (changes) => write('settings.json', { ...settings(), ...changes })
+
+// Snoozed conversations and mail to send later, as schedule.js keeps them.
+export const jobs = () => read('schedule.json', [])
+export const saveJobs = (list) => write('schedule.json', list)
+
+// When snoozed messages came back: [{ accountId, folder, messageId, at }], kept two weeks.
+export const woken = () => read('woken.json', [])
+export function addWoken(entry) {
+  const since = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
+  write('woken.json', [...woken().filter((w) => w.at > since), entry])
+}

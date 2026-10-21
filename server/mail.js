@@ -1,6 +1,6 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
-import { getSecret } from './accounts.js'
+import { getSecret, woken } from './accounts.js'
 import { accessToken } from './oauth.js'
 
 const PAGE = 50
@@ -14,6 +14,8 @@ const ROLES = {
   '\\Junk': 'spam',
   '\\Trash': 'trash',
 }
+// The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
+const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation, and the first 2 KB of the body for the preview line.
 // Gmail, and hosts with OBJECTID, also say which thread a message is in.
 const SUMMARY = {
@@ -100,7 +102,11 @@ export async function folders(account) {
   const list = await (await imap(account)).list()
   const result = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
-    .map((f) => ({ path: f.path, name: f.name, role: f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? null) }))
+    .map((f) => ({
+      path: f.path,
+      name: f.name,
+      role: f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null)),
+    }))
   folderCache.set(account.id, result)
   return result
 }
@@ -108,6 +114,21 @@ export async function folders(account) {
 export async function folderFor(account, role) {
   const list = folderCache.get(account.id) ?? (await folders(account))
   return list.find((f) => f.role === role)?.path
+}
+
+/** The account's Snoozed folder, made the first time a conversation is snoozed. */
+export async function snoozeFolder(account) {
+  const known = await folderFor(account, 'snoozed')
+  if (known) return known
+  const client = await imap(account)
+  for (const name of SNOOZED) {
+    const made = await client.mailboxCreate(name).catch(() => null)
+    if (made) {
+      await folders(account)
+      return made.path
+    }
+  }
+  throw new Error(`${account.email} would not let Dispatch make a Snoozed folder.`)
 }
 
 async function roleOf(account, path) {
@@ -169,6 +190,7 @@ export async function conversation(account, path, { threadId, ids }) {
 }
 
 function summaries(account, folder, fetched) {
+  const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
   return Promise.all(
     fetched.map(async (m) => ({
       id: `${account.id}:${folder}:${m.uid}`,
@@ -184,6 +206,8 @@ function summaries(account, folder, fetched) {
       subject: m.envelope?.subject ?? '',
       // Arrival time, as Gmail shows it: it agrees with the order pages are fetched in, which a sender's Date header need not.
       date: new Date(m.internalDate ?? m.envelope?.date).toISOString(),
+      // A message back from snoozing sorts by when it came back, as new mail would; it keeps its own date.
+      woke: wokeAt.get(m.envelope?.messageId) ?? null,
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
       draft: m.flags?.has('\\Draft') ?? false,
@@ -218,6 +242,15 @@ export function message(account, path, uid) {
   })
 }
 
+/** The headers that say how to unsubscribe from a message's list, without marking it read. */
+export function listHeaders(account, path, uid) {
+  return inMailbox(account, path, async (client) => {
+    const fetched = await client.fetchOne(String(uid), { headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true })
+    if (!fetched) throw new Error('This message is gone; it may have been moved.')
+    return fetched.headers?.toString() ?? ''
+  })
+}
+
 export function setFlag(account, path, uids, flag, value) {
   return inMailbox(account, path, (client) =>
     value ? client.messageFlagsAdd(uids.join(','), [flag], { uid: true }) : client.messageFlagsRemove(uids.join(','), [flag], { uid: true }),
@@ -238,7 +271,7 @@ export async function move(account, path, messages, to) {
       if (to.role === 'trash') await client.messageDelete(uids, { uid: true })
       return null
     }
-    const { uidMap } = (await client.messageMove(uids, destination, { uid: true })) || {}
+    const { uidMap } = moveResult(await client.messageMove(uids, destination, { uid: true }))
     // Hosts without UIDPLUS do not say where the messages went; restore then finds them by Message-ID.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
     return { accountId: account.id, from: destination, to: path, messages: moved }
@@ -259,7 +292,7 @@ export async function restore(account, { from, to, messages }) {
       await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true })
       return present.map((m) => ({ was: m.was, messageId: m.messageId }))
     }
-    const { uidMap } = (await client.messageMove(uids, to, { uid: true })) || {}
+    const { uidMap } = moveResult(await client.messageMove(uids, to, { uid: true }))
     return present.map((m) => ({ was: m.was, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
@@ -268,6 +301,12 @@ export async function restore(account, { from, to, messages }) {
     })
   }
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
+}
+
+/** ImapFlow answers a refused move with false. */
+function moveResult(result) {
+  if (result === false) throw new Error('The server would not move the messages.')
+  return result ?? {}
 }
 
 async function uidOf(client, messageId) {

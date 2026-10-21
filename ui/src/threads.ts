@@ -49,7 +49,8 @@ export function threadsOf(messages: Summary[]): Thread[] {
         messages: list,
         latest,
         subject: first.subject,
-        date: latest.date,
+        // A conversation back from snoozing is as new as when it came back.
+        date: list.map((m) => m.woke ?? m.date).reduce((a, b) => (a > b ? a : b)),
         seen: list.every((m) => m.seen),
         starred: list.some((m) => m.starred),
       }

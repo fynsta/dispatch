@@ -5,17 +5,21 @@ import { getAccount, listAccounts, removeAccount, saveAccount, setSecret, settin
 import { discover } from './discover.js'
 import * as mail from './mail.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
+import * as schedule from './schedule.js'
 import * as smtp from './send.js'
+import { unsubscribe } from './unsubscribe.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
- * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too.
+ * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too;
+ * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert }) {
   const app = express()
   let listeningPort
 
-  // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives.
+  // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
+  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, and { type: 'notice', text } to show.
   const listeners = new Set()
   const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
 
@@ -33,9 +37,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         broadcast({ type: 'mail', accountId: account.id })
         onNewMail?.(account, messages)
         unreadCounts().catch(() => {})
+        schedule.answered(account, messages)
       }),
     )
   watchAll()
+
+  schedule.start((event) => {
+    broadcast(event)
+    if (event.type === 'mail') unreadCounts().catch(() => {})
+    if (event.alert) onAlert?.(event.text)
+  })
 
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   app.use((req, res, next) => (/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
@@ -111,7 +122,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
     res.json({
-      messages: results.flatMap((r) => r.messages ?? []).sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid),
+      messages: results.flatMap((r) => r.messages ?? []).sort((a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid),
       cursor: Object.keys(next).length ? next : null,
       errors: results.filter((r) => r.error),
     })
@@ -133,6 +144,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // mailparser has already turned cid: images into data: URIs.
       html: parsed.html || null,
       text: parsed.text ?? '',
+      // mailparser gathers the List-* headers under 'list'.
+      unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
       attachments: parsed.attachments
         .map((a, index) => ({ index, filename: a.filename ?? `attachment-${index + 1}`, contentType: a.contentType, size: a.size, related: a.related }))
         .filter((a) => !a.related),
@@ -189,6 +202,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.attachment(attachment.filename ?? 'attachment').type(attachment.contentType).send(attachment.content)
   })
 
+  // Unsubscribes from the list a message came through; see unsubscribe.js for how.
+  app.post('/api/unsubscribe', async (req, res) => {
+    const { accountId, folder, uid } = req.body
+    const account = getAccount(accountId)
+    res.json(await unsubscribe(account, await mail.listHeaders(account, folder, uid)))
+  })
+
   app.post('/api/flag', async (req, res) => {
     const flag = { seen: '\\Seen', starred: '\\Flagged' }[req.body.flag]
     await byFolder(req.body.items, (account, folder, items) => mail.setFlag(account, folder, items.map((item) => item.uid), flag, req.body.value))
@@ -198,8 +218,38 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }, and returns how to undo it.
   app.post('/api/move', async (req, res) => {
     const to = typeof req.body.to === 'string' ? { role: req.body.to } : req.body.to
-    const moves = await byFolder(req.body.items, (account, folder, items) => mail.move(account, folder, items, to))
+    const moves = await byFolder(req.body.items, async (account, folder, items) => {
+      const moved = await mail.move(account, folder, items, to)
+      schedule.forget(account.id, folder, items)
+      return moved
+    })
     res.json({ undo: moves.filter(Boolean) })
+  })
+
+  app.get('/api/scheduled', (req, res) => res.json(schedule.list()))
+
+  // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
+  app.post('/api/snooze', async (req, res) => {
+    if (!isTime(req.body.at)) return res.status(400).json({ error: 'That is not a time.' })
+    res.json({ undo: await schedule.snooze(req.body.threads, req.body.at) })
+  })
+
+  // Sends a message at `at` instead of now; the draft it was saved as goes, as when it is sent.
+  app.post('/api/schedule', async (req, res) => {
+    const { draft, at } = req.body
+    if (!isTime(at)) return res.status(400).json({ error: 'That is not a time.' })
+    const { saved, ...message } = draft
+    getAccount(message.accountId)
+    const id = schedule.sendLater(message, at)
+    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
+    res.json({ id })
+  })
+
+  // Takes a message off the schedule and returns it as a draft to write on.
+  app.post('/api/unschedule', (req, res) => {
+    const draft = schedule.unschedule(req.body.id)
+    if (!draft) return res.status(404).json({ error: 'That message has been sent already.' })
+    res.json(draft)
   })
 
   // Undoes moves: returns, for each message, its folder and its new UID there.
@@ -207,6 +257,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const restored = []
     for (const move of req.body.moves) {
       const messages = await mail.restore(getAccount(move.accountId), move)
+      schedule.forget(move.accountId, move.from, move.messages)
       restored.push(...messages.map((m) => ({ accountId: move.accountId, folder: move.to, ...m })))
     }
     res.json({ restored })
@@ -256,6 +307,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   listeningPort = listener.address().port
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast }
 }
+
+/** A job's time, which must be one Date can read, or it would never come due. */
+const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
 /** Runs `work` for every account at once; an account that fails reports its error and leaves the others' results. */
 function perAccount(accounts, work) {

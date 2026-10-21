@@ -8,6 +8,10 @@ A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsof
 - **Drafts.** What you write is saved to the account's Drafts folder as you go; opening a draft carries on with it.
 - **Recipients.** To, Cc and Bcc suggest the people you write to and hear from.
 - **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background.
+- **Snooze.** `H` puts a conversation away until later today, tomorrow, the weekend, next week or a time you type (“fri 3pm”, “in 2 hours”, “3.11.”). It waits in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. `G` `H` shows what is snoozed and when it comes back.
+- **Send later.** `⌘⇧↵` in the composer sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next starts; ⌘K lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
+- **Unsubscribe.** `⌘U` unsubscribes from the list a conversation came through the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.
+- **Signatures and snippets.** Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type `;` and its name, with `{first_name}` filled in from the first recipient. Both are set under ⌘K → Signatures and snippets.
 
 Electron, with [ImapFlow](https://github.com/postalsys/imapflow), [Nodemailer](https://nodemailer.com) and [mailparser](https://github.com/nodemailer/mailparser) behind a React UI.
 
@@ -36,7 +40,7 @@ Google and Microsoft sign-in need the app registered with them once. Their IDs g
 
 ## Security
 
-Passwords and sign-in tokens are encrypted with a key macOS keeps in the Keychain. The window talks to a server on `127.0.0.1` that answers only requests carrying the token it was opened with. Mail is shown in a frame without scripts; links open in the browser. The frame loads nothing from the web, so tracking pixels learn nothing, until you show a message's images or allow them for its sender.
+Passwords and sign-in tokens are encrypted with a key macOS keeps in the Keychain. The window talks to a server on `127.0.0.1` that answers only requests carrying the token it was opened with. Mail is shown in a frame without scripts; links open in the browser. The frame loads nothing from the web, so tracking pixels learn nothing, until you show a message's images or allow them for its sender. A one-click unsubscribe is never sent to this Mac or its network.
 
 ## Development
 
