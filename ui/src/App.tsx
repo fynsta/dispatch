@@ -1742,7 +1742,8 @@ export function App() {
       </div>
 
       {overlay?.name === 'palette' && (
-        <Palette commands={overlay.commands ?? commands} initial={overlay.text} placeholder={overlay.placeholder} onClose={() => setOverlay(null)} />
+        // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
+        <Palette key={overlay.placeholder ?? ''} commands={overlay.commands ?? commands} initial={overlay.text} placeholder={overlay.placeholder} onClose={() => setOverlay(null)} />
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}

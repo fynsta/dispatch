@@ -787,6 +787,15 @@ describe('folders', () => {
     expect(subjects()).not.toContain('Quarterly numbers')
   })
 
+  it('lists the folders afresh when ⌘K → Move to folder opens them', async () => {
+    await start()
+    press('k', { metaKey: true })
+    fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'move to folder' } })
+    fireEvent.keyDown(screen.getByPlaceholderText('Type a command or folder…'), { key: 'Enter' })
+    expect(screen.getByPlaceholderText('Move to folder…')).toHaveValue('')
+    expect(paletteItems()).toEqual(['Sent', 'Done', 'Spam', 'Trash', 'Projects'])
+  })
+
   it('moves conversations of one account only', async () => {
     const server = await start(twoAccounts())
     press('a', { metaKey: true })
