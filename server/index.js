@@ -6,6 +6,7 @@ import { discover } from './discover.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
+import * as pictures from './pictures.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import { unsubscribe } from './unsubscribe.js'
@@ -59,6 +60,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/oauth/callback', async (req, res) => {
     try {
       await finishSignIn(req.query)
+      // Signing in again may allow what the last sign-in didn't, such as reading contacts for their pictures.
+      pictures.forget(signInStatus(req.query.state).accountId)
       res.send(notice('You are signed in. Close this tab and go back to Dispatch.'))
     } catch (e) {
       res.status(400).send(notice(e.message))
@@ -96,6 +99,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.delete('/api/accounts/:id', async (req, res) => {
     await mail.forget(req.params.id)
+    pictures.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
@@ -293,6 +297,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       }
     }
     res.json([...people.values()].sort((a, b) => b.weight - a.weight))
+  })
+
+  // The picture of whoever has `address`: Google's, which the UI is sent on to, or Microsoft's, which needs the account's token
+  // and so comes from here. Without one the UI keeps the initials.
+  app.get('/api/picture', async (req, res) => {
+    const picture = await pictures.pictureOf(String(req.query.address ?? ''))
+    if (!picture) return res.status(404).end()
+    res.set('cache-control', 'private, max-age=3600')
+    if (picture.url) res.redirect(picture.url)
+    else res.type(picture.type).send(picture.data)
   })
 
   app.get('/api/settings', (req, res) => res.json(settings()))

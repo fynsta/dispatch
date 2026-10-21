@@ -183,7 +183,26 @@ describe('the conversation', () => {
     expect(screen.getByRole('heading', { name: '(no subject)' })).toBeInTheDocument()
   })
 
+  it('shows the sender’s initials, covered by their picture once it loads', () => {
+    open([mail({ from: anna, seen: true })])
+    const avatar = opened()[0].querySelector('.avatar')!
+    expect(avatar).toHaveTextContent('AS')
+    const picture = avatar.querySelector('img')!
+    expect(picture.getAttribute('src')).toBe('/api/picture?address=anna%40example.com&token=secret')
+    expect(picture).toHaveAttribute('alt', '')
+    expect(picture).not.toHaveClass('loaded')
+    fireEvent.load(picture)
+    expect(picture).toHaveClass('loaded')
+  })
 
+  it('keeps the initials of a sender without a picture or an address', () => {
+    open([mail({ from: anna, seen: true, date: day(1) })], { conversation: [mail({ from: anna, seen: true, date: day(1) }), mail({ from: { name: 'Nobody' }, seen: true, date: day(2) })] })
+    const [known, unknown] = [...document.querySelectorAll('.avatar')]
+    fireEvent.error(known.querySelector('img')!)
+    expect(known.querySelector('img')).not.toHaveClass('loaded')
+    expect(unknown).toHaveTextContent('N')
+    expect(unknown.querySelector('img')).toBeNull()
+  })
 })
 
 describe('a message', () => {

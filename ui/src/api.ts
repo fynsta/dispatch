@@ -86,6 +86,9 @@ export const query = (params: Record<string, string | number | undefined>) =>
 export const attachmentUrl = (m: Summary, index: number) =>
   `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index, token })}`
 
+/** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
+export const pictureUrl = (address: string) => `/api/picture?${query({ address, token })}`
+
 /** The server's news as it happens: new mail, and a notification clicked. */
 export const events = () => new EventSource(`/api/events?${query({ token })}`)
 

@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { api, attachmentUrl, displayName, query, type Account, type Message, type Person, type Summary } from './api'
+import { api, attachmentUrl, displayName, pictureUrl, query, type Account, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
 import { shortDate } from './MessageList'
 import type { Thread } from './threads'
@@ -171,13 +171,17 @@ function Action({ icon, label, keys, onClick }: { icon: ReactNode; label: string
   )
 }
 
+/** The person's initials on their colour, covered by their picture once it has loaded, if they have one. */
 export function Avatar({ person, small }: { person: Person; small?: boolean }) {
   const name = displayName(person)
   const initials = name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   const hue = [...(person.address ?? name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+  const picture = person.address && pictureUrl(person.address)
+  const [loaded, setLoaded] = useState<string>()
   return (
     <span className={small ? 'avatar small' : 'avatar'} style={{ '--hue': hue } as CSSProperties}>
       {initials}
+      {picture && <img src={picture} alt="" className={loaded === picture ? 'loaded' : undefined} onLoad={() => setLoaded(picture)} />}
     </span>
   )
 }

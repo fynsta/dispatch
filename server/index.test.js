@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
     },
     discover: { discover: fn(async () => ({ kind: 'password' })) },
+    pictures: { pictureOf: fn(async () => undefined), forget: fn() },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
     caller: { openExternal: fn(), onUnread: fn(), onNewMail: fn(), onAlert: fn() },
   }
@@ -55,9 +56,10 @@ vi.mock('./send.js', () => mocks.smtp)
 vi.mock('./schedule.js', () => mocks.schedule)
 vi.mock('./oauth.js', () => mocks.oauth)
 vi.mock('./discover.js', () => mocks.discover)
+vi.mock('./pictures.js', () => mocks.pictures)
 vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
 
-const { mail, smtp, schedule, oauth, caller } = mocks
+const { mail, smtp, schedule, oauth, pictures, caller } = mocks
 const token = 'secret-token'
 const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-static-'))
 let base
@@ -186,6 +188,12 @@ describe('sign-in', () => {
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
   })
 
+  it('looks up the pictures of an account that signs in again, which may allow its contacts now', async () => {
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
+    expect((await fetch(`${base}/oauth/callback?state=s1&code=c1`)).status).toBe(200)
+    expect(oauth.signInStatus).toHaveBeenCalledWith('s1')
+    expect(pictures.forget).toHaveBeenCalledWith('a1')
+  })
 
   it('shows why a sign-in failed, as text', async () => {
     oauth.finishSignIn.mockRejectedValue(new Error('<script>alert(1)</script> refused'))
@@ -268,6 +276,7 @@ describe('accounts', () => {
     setSecret(one.id, 'one')
     expect((await api(`accounts/${one.id}`, undefined, 'DELETE')).body).toEqual({})
     expect(mail.forget).toHaveBeenCalledWith(one.id)
+    expect(pictures.forget).toHaveBeenCalledWith(one.id)
     expect(listAccounts()).toEqual([two])
     expect(() => getSecret(one.id)).toThrow()
   })
@@ -811,7 +820,30 @@ describe('counts, people and settings', () => {
     expect((await api('contacts')).body).toEqual([{ name: 'Carla', address: 'carla@example.com', weight: 2 }])
   })
 
+  it('sends the UI on to the picture Google has for an address, which the browser may keep for an hour', async () => {
+    pictures.pictureOf.mockResolvedValue({ url: 'https://lh3.googleusercontent.com/a/anna=s100' })
+    const response = await fetch(`${base}/api/picture?address=anna%40example.com&token=${token}`, { redirect: 'manual' })
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('https://lh3.googleusercontent.com/a/anna=s100')
+    expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
+    expect(pictures.pictureOf).toHaveBeenCalledWith('anna@example.com')
+  })
 
+  it('serves the picture Microsoft has for an address itself, as only the account’s token gets it', async () => {
+    pictures.pictureOf.mockResolvedValue({ type: 'image/jpeg', data: Buffer.from('jpeg bytes') })
+    const response = await fetch(`${base}/api/picture?address=paul%40northwind.test&token=${token}`, { redirect: 'manual' })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/jpeg')
+    expect(response.headers.get('cache-control')).toBe('private, max-age=3600')
+    expect(Buffer.from(await response.arrayBuffer()).toString()).toBe('jpeg bytes')
+  })
+
+  it('answers 404 for an address without a picture, so the UI keeps the initials', async () => {
+    const response = await fetch(`${base}/api/picture?address=ben%40example.com&token=${token}`, { redirect: 'manual' })
+    expect(response.status).toBe(404)
+    expect((await fetch(`${base}/api/picture?token=${token}`)).status).toBe(404)
+    expect(pictures.pictureOf).toHaveBeenLastCalledWith('')
+  })
 
   it('reads and merges settings', async () => {
     expect((await api('settings')).body).toEqual({})

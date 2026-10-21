@@ -1,0 +1,296 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { saveAccount } from './accounts.js'
+import { forget, PHOTO_SCOPE, pictureOf } from './pictures.js'
+
+// Google's token is the one for mail; Microsoft's for pictures is refused to the addresses in `refused`, as before an admin allows it.
+let refused
+const oauth = vi.hoisted(() => ({ accessToken: vi.fn() }))
+const tokenFor = async (account, scope) => {
+  if (!scope) return `token-${account.email}`
+  expect(scope).toBe(PHOTO_SCOPE)
+  const refusal = refused.get(account.email)
+  if (refusal) throw refusal
+  return `photo-token-${account.email}`
+}
+vi.mock('./oauth.js', () => oauth)
+
+// What Google's People API knows, by the address of the account asking: { me, connections, otherContacts }, or a refusal for a path.
+let people
+let requests
+// What Microsoft Graph has, by the address of the account asking and the path of the person: a picture { type, text }, or a status.
+let graph
+let graphRequests
+const fetch = vi.fn(async (url, init) => {
+  const { host, pathname, searchParams } = new URL(url)
+  if (host === 'graph.microsoft.com') {
+    const asker = init.headers.authorization.replace(/^Bearer photo-token-/, '')
+    const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '')
+    graphRequests.push({ asker, path })
+    const known = graph[asker]?.[path] ?? 404
+    if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
+    return new Response(Buffer.from(known.text), { headers: { 'content-type': known.type } })
+  }
+  const asker = init.headers.authorization.replace(/^Bearer token-/, '')
+  const path = pathname.replace('/v1/', '')
+  requests.push({ asker, path, params: searchParams })
+  const known = people[asker] ?? {}
+  const refusal = known.refuse?.[path]
+  if (refusal) return { ok: false, status: refusal.status, json: async () => ({ error: refusal.error }) }
+  const body = { 'people/me': known.me ?? {}, 'people/me/connections': known.connections ?? {}, otherContacts: known.otherContacts ?? {} }[path]
+  const page = body[searchParams.get('pageToken') ?? 'first'] ?? body
+  return { ok: true, status: 200, json: async () => page }
+})
+
+const urlOf = async (address) => (await pictureOf(address))?.url
+const google = (email) => saveAccount({ kind: 'google', name: '', email, username: email, imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } })
+const person = (url, ...addresses) => ({ emailAddresses: addresses.map((value) => ({ value })), photos: [{ url }] })
+const NO_CONTACTS = { status: 403, error: { message: 'Request had insufficient authentication scopes.', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }
+
+beforeEach(() => {
+  people = {}
+  requests = []
+  graph = {}
+  graphRequests = []
+  refused = new Map()
+  oauth.accessToken.mockImplementation(tokenFor)
+  vi.stubGlobal('fetch', fetch)
+})
+
+afterEach(() => {
+  resetData()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  fetch.mockClear()
+  oauth.accessToken.mockReset()
+})
+
+describe('pictures from Google', () => {
+  it('finds the account’s own picture, its contacts’ and its other contacts’', async () => {
+    const me = google('me@gmail.com')
+    people['me@gmail.com'] = {
+      me: person('https://photos/me', 'me@gmail.com', 'Me@Work.example'),
+      connections: { connections: [person('https://photos/anna', 'ANNA@example.com'), { emailAddresses: [{ value: 'nopic@example.com' }] }] },
+      otherContacts: { otherContacts: [person('https://photos/ben', 'ben@example.com')] },
+    }
+    expect(await urlOf('me@gmail.com')).toBe('https://photos/me')
+    expect(await urlOf('me@work.example')).toBe('https://photos/me')
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+    expect(await urlOf('Ben@Example.com')).toBe('https://photos/ben')
+    expect(await urlOf('nopic@example.com')).toBeUndefined()
+    expect(await urlOf('stranger@example.com')).toBeUndefined()
+    expect(oauth.accessToken).toHaveBeenCalledWith(me)
+  })
+
+  it('asks for the addresses and photos of contacts, and for other contacts with their Google profiles', async () => {
+    google('me@gmail.com')
+    await pictureOf('anna@example.com')
+    const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
+    expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'otherContacts'])
+    expect(asked['people/me'].get('personFields')).toBe('emailAddresses,photos')
+    expect(asked['people/me/connections'].get('personFields')).toBe('emailAddresses,photos')
+    expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
+    expect(asked.otherContacts.get('readMask')).toBe('emailAddresses,photos')
+    expect(asked.otherContacts.getAll('sources')).toEqual(['READ_SOURCE_TYPE_CONTACT', 'READ_SOURCE_TYPE_PROFILE'])
+  })
+
+  it('reads every page of contacts', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      connections: {
+        first: { connections: [person('https://photos/anna', 'anna@example.com')], nextPageToken: 'p2' },
+        p2: { connections: [person('https://photos/ben', 'ben@example.com')] },
+      },
+    }
+    expect(await urlOf('ben@example.com')).toBe('https://photos/ben')
+    expect(requests.filter((r) => r.path === 'people/me/connections').map((r) => r.params.get('pageToken'))).toEqual([null, 'p2'])
+  })
+
+  it('leaves out Google’s default pictures, which are only a letter', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      me: { emailAddresses: [{ value: 'me@gmail.com' }], photos: [{ url: 'https://photos/letter-m', default: true }] },
+      otherContacts: { otherContacts: [{ emailAddresses: [{ value: 'anna@example.com' }], photos: [{ url: 'https://photos/letter-a', default: true }, { url: 'https://photos/anna' }] }] },
+    }
+    expect(await urlOf('me@gmail.com')).toBeUndefined()
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+  })
+
+  it('prefers the account’s own picture, then a contact’s, to another contact’s', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      me: person('https://photos/me', 'me@gmail.com'),
+      connections: { connections: [person('https://photos/anna-saved', 'anna@example.com'), person('https://photos/me-saved', 'me@gmail.com')] },
+      otherContacts: { otherContacts: [person('https://photos/anna-profile', 'anna@example.com')] },
+    }
+    expect(await urlOf('me@gmail.com')).toBe('https://photos/me')
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna-saved')
+  })
+
+  it('finds a picture one Google account knows for the mail of every account, and asks no other kind', async () => {
+    saveAccount({ kind: 'password', name: '', email: 'me@example.com', username: 'me@example.com', imap: {}, smtp: {} })
+    google('one@gmail.com')
+    google('two@gmail.com')
+    people['two@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+    expect(new Set(requests.map((r) => r.asker))).toEqual(new Set(['one@gmail.com', 'two@gmail.com']))
+  })
+
+  it('has the account’s own picture when its sign-in may not read contacts', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { me: person('https://photos/me', 'me@gmail.com'), refuse: { 'people/me/connections': NO_CONTACTS } }
+    expect(await urlOf('me@gmail.com')).toBe('https://photos/me')
+    expect(await urlOf('anna@example.com')).toBeUndefined()
+  })
+
+  it('looks the pictures up once, and again six hours later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
+    await Promise.all([pictureOf('anna@example.com'), pictureOf('ben@example.com')])
+    await pictureOf('anna@example.com')
+    expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(1)
+
+    people['me@gmail.com'].connections.connections.push(person('https://photos/ben', 'ben@example.com'))
+    vi.advanceTimersByTime(6 * 3600_000 - 1000)
+    expect(await urlOf('ben@example.com')).toBeUndefined()
+    vi.advanceTimersByTime(2000)
+    expect(await urlOf('ben@example.com')).toBe('https://photos/ben')
+    expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(2)
+  })
+
+  it('has no pictures when Google refuses, and tries again ten minutes later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      me: person('https://photos/me', 'me@gmail.com'),
+      refuse: { 'people/me': { status: 403, error: { message: 'People API has not been used in project 1 before or it is disabled.' } } },
+    }
+    expect(await urlOf('me@gmail.com')).toBeUndefined()
+    vi.advanceTimersByTime(9 * 60_000)
+    expect(await urlOf('me@gmail.com')).toBeUndefined()
+    expect(requests).toHaveLength(1)
+
+    delete people['me@gmail.com'].refuse
+    vi.advanceTimersByTime(2 * 60_000)
+    expect(await urlOf('me@gmail.com')).toBe('https://photos/me')
+  })
+
+  it('has no pictures when the account cannot get a token', async () => {
+    google('me@gmail.com')
+    oauth.accessToken.mockRejectedValueOnce(new Error('Token has been expired or revoked.'))
+    expect(await urlOf('me@gmail.com')).toBeUndefined()
+    expect(requests).toEqual([])
+  })
+
+  it('looks them up again once forgotten, as after signing in again', async () => {
+    const me = google('me@gmail.com')
+    people['me@gmail.com'] = { me: person('https://photos/me', 'me@gmail.com'), refuse: { 'people/me/connections': NO_CONTACTS } }
+    expect(await urlOf('anna@example.com')).toBeUndefined()
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
+    expect(await urlOf('anna@example.com')).toBeUndefined()
+    forget(me.id)
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+  })
+})
+
+describe('pictures from Microsoft', () => {
+  const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+  const jpeg = (text) => ({ type: 'image/jpeg', text })
+  const NOT_ALLOWED = new Error('AADSTS65001: The user or administrator has not consented to use the application with ID ’ff07…’ named ’Dispatch’.')
+  const asked = () => graphRequests.map((r) => `${r.asker} ${r.path}`)
+
+  it('shows a work account’s own picture and its colleagues’, with a token for pictures alone', async () => {
+    const me = microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { me: jpeg('fynn'), 'users/paul@northwind.test': { type: 'image/png', text: 'paul' } }
+    expect(await pictureOf('Fynn@LAUNCH-rm.de')).toEqual({ type: 'image/jpeg', data: Buffer.from('fynn') })
+    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/png', data: Buffer.from('paul') })
+    expect(asked()).toEqual(['fynn@northwind.test me', 'fynn@northwind.test users/paul@northwind.test'])
+    expect(oauth.accessToken).toHaveBeenCalledWith(me, PHOTO_SCOPE)
+    expect(oauth.accessToken).not.toHaveBeenCalledWith(me)
+  })
+
+  it('asks once about someone without a picture, or whom the organisation doesn’t know', async () => {
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'users/bad%20address@northwind.test': 400 }
+    expect(await pictureOf('anna@example.com')).toBeUndefined()
+    expect(await pictureOf('anna@example.com')).toBeUndefined()
+    expect(await pictureOf('bad address@northwind.test')).toBeUndefined()
+    expect(asked()).toEqual(['fynn@northwind.test users/anna@example.com', 'fynn@northwind.test users/bad%20address@northwind.test'])
+  })
+
+  it('asks Graph nothing until an admin allows pictures, and asks for the token again six hours later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': jpeg('paul') }
+    refused.set('fynn@northwind.test', NOT_ALLOWED)
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    expect(await pictureOf('anna@northwind.test')).toBeUndefined()
+    expect(oauth.accessToken).toHaveBeenCalledTimes(1)
+    expect(graphRequests).toEqual([])
+
+    refused.clear()
+    vi.advanceTimersByTime(6 * 3600_000 - 1000)
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    vi.advanceTimersByTime(2000)
+    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') })
+  })
+
+  it('asks for the token again ten minutes later when Microsoft can’t be reached', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': jpeg('paul') }
+    refused.set('fynn@northwind.test', new TypeError('fetch failed'))
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    refused.clear()
+    vi.advanceTimersByTime(9 * 60_000)
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    vi.advanceTimersByTime(2 * 60_000)
+    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') })
+  })
+
+  it('asks Graph again ten minutes later when it fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': 503 }
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    graph['fynn@northwind.test']['users/paul@northwind.test'] = jpeg('paul')
+    vi.advanceTimersByTime(9 * 60_000)
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    vi.advanceTimersByTime(2 * 60_000)
+    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') })
+    expect(graphRequests).toHaveLength(2)
+  })
+
+  it('finds a colleague’s picture for the mail of every account, through whichever account knows them', async () => {
+    microsoft('fynn@northwind.test')
+    microsoft('fynn@uni.test')
+    graph['fynn@uni.test'] = { 'users/prof@uni.test': jpeg('prof') }
+    expect(await pictureOf('prof@uni.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('prof') })
+    expect(new Set(asked())).toEqual(new Set(['fynn@northwind.test users/prof@uni.test', 'fynn@uni.test users/prof@uni.test']))
+  })
+
+  it('prefers the picture Google has, without asking Microsoft', async () => {
+    google('me@gmail.com')
+    microsoft('fynn@northwind.test')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/paul', 'paul@northwind.test')] } }
+    expect(await pictureOf('paul@northwind.test')).toEqual({ url: 'https://photos/paul' })
+    expect(graphRequests).toEqual([])
+  })
+
+  it('asks again once the account is forgotten', async () => {
+    const me = microsoft('fynn@northwind.test')
+    expect(await pictureOf('paul@northwind.test')).toBeUndefined()
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': jpeg('paul') }
+    forget(me.id)
+    expect(await pictureOf('paul@northwind.test')).toEqual({ type: 'image/jpeg', data: Buffer.from('paul') })
+  })
+
+  it('asks nobody about what is no address', async () => {
+    google('me@gmail.com')
+    microsoft('fynn@northwind.test')
+    expect(await pictureOf('')).toBeUndefined()
+    expect(await pictureOf('undisclosed-recipients')).toBeUndefined()
+    expect(oauth.accessToken).not.toHaveBeenCalled()
+  })
+})

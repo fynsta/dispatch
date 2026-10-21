@@ -752,6 +752,8 @@ main {
 }
 
 .avatar {
+  position: relative;
+  overflow: hidden;
   flex: none;
   width: 38px;
   height: 38px;
@@ -768,6 +770,21 @@ main {
   width: 24px;
   height: 24px;
   font-size: 10px;
+}
+
+/* The picture stays hidden until it has loaded, so a person without one keeps the initials. */
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.avatar img.loaded {
+  opacity: 1;
 }
 
 .mail {

@@ -12,7 +12,7 @@ Work for later, with what is already known about it.
 
 **Steps,** in Google Auth Platform → *Verification Center* → data access:
 
-1. Check that *Data Access* declares exactly the scopes Dispatch requests: `openid`, `email`, `profile` and `https://mail.google.com/`.
+1. Check that *Data Access* declares exactly the scopes Dispatch requests: `openid`, `email`, `profile`, `https://mail.google.com/` (restricted), and `https://www.googleapis.com/auth/contacts.readonly` and `https://www.googleapis.com/auth/contacts.other.readonly` (sensitive).
 2. Choose the application type that fits a mail client.
 3. Justify the scope (draft below).
 4. Record the demo video (outline below), upload it to YouTube as *Unlisted* and submit the link.
@@ -23,7 +23,7 @@ Once verified, Google re-verifies every 12 months, and adding a restricted scope
 
 ### Scope justification (draft)
 
-> Dispatch is a desktop mail client for macOS. It connects from the user's Mac directly to Gmail over IMAP (`imap.gmail.com`) and SMTP (`smtp.gmail.com`), authenticating with XOAUTH2. Gmail's IMAP and SMTP servers accept only the `https://mail.google.com/` scope; the narrower Gmail API scopes do not work with these protocols. Dispatch uses the access to show the user's mail, to search, mark, star, move, archive and delete messages, and to send mail the user writes, all at the user's request. There is no Dispatch server: mail, tokens and account data never leave the user's Mac, and the refresh token is stored encrypted with a key kept in the macOS Keychain. `openid`, `email` and `profile` give the name and address that label the account and appear on outgoing mail.
+> Dispatch is a desktop mail client for macOS. It connects from the user's Mac directly to Gmail over IMAP (`imap.gmail.com`) and SMTP (`smtp.gmail.com`), authenticating with XOAUTH2. Gmail's IMAP and SMTP servers accept only the `https://mail.google.com/` scope; the narrower Gmail API scopes do not work with these protocols. Dispatch uses the access to show the user's mail, to search, mark, star, move, archive and delete messages, and to send mail the user writes, all at the user's request. There is no Dispatch server: mail, tokens and account data never leave the user's Mac, and the refresh token is stored encrypted with a key kept in the macOS Keychain. `openid`, `email` and `profile` give the name and address that label the account and appear on outgoing mail. `contacts.readonly` and `contacts.other.readonly` give the pictures of the user's contacts and of the people they have mailed, which Dispatch shows next to their names, as Gmail does; Dispatch reads only their addresses and photos, keeps them in memory on the Mac and never changes the contacts.
 
 ### Demo video (outline)
 
@@ -31,7 +31,7 @@ In English, recorded on a Mac with a fresh test Gmail account:
 
 1. Open Dispatch, type the Gmail address, click *Continue with Google*.
 2. In the browser, show the address bar with the OAuth client ID in the URL and the consent screen with the name *Dispatch* and its logo. Grant access, and show "You are signed in".
-3. Back in Dispatch: the inbox loads. Open a message, search, star, archive and delete one, so each use of the scope is visible.
+3. Back in Dispatch: the inbox loads. Open a message, search, star, archive and delete one, so each use of the scope is visible. Open a message from a contact, so their picture shows next to their name.
 4. Write and send a message, then show it arrived in Gmail's Sent folder on the web.
 5. Remove the account in Dispatch, and show that access can also be withdrawn under Google Account → *Third-party apps and services*.
 

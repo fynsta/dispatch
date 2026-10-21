@@ -54,7 +54,7 @@ describe('startSignIn', () => {
       client_id: 'google-id',
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
-      scope: 'openid email profile https://mail.google.com/',
+      scope: 'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',

@@ -9,7 +9,8 @@ const PROVIDERS = {
     title: 'Google',
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
-    scope: 'openid email profile https://mail.google.com/',
+    // Contacts, read only, are for their pictures (see pictures.js); mail works without them, if someone unticks them.
+    scope: 'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
     params: { access_type: 'offline', prompt: 'consent' },
     // Google's desktop clients redirect to the loopback IP; Microsoft's to http://localhost.
     host: '127.0.0.1',
