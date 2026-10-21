@@ -3,36 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dispatch</title>
     <meta name="description" content="Dispatch is a keyboard-first mail client for the Mac, for Gmail, Microsoft 365 and any IMAP host." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Dispatch</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main>
-      <h1>Dispatch</h1>
-      <p class="lead">A keyboard-first mail client for the Mac, for Gmail, Google Workspace, Microsoft 365, Outlook.com and any IMAP host.</p>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="wordmark" href="/">FS<span>.</span></a>
+        <nav aria-label="Main navigation">
+          <a href="./" aria-current="page">Dispatch</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow">MAIL FOR THE MAC</p>
+          <h1>Dispatch<span>.</span></h1>
+          <p class="lead">A keyboard-first mail client for Gmail, Microsoft 365 and any IMAP host.</p>
+          <p class="bio">One inbox across all your accounts, a command palette for every action, and a shortcut for almost everything.</p>
+        </section>
 
-      <h2>What it does</h2>
-      <ul>
-        <li>One inbox across all your accounts, or each account on its own.</li>
-        <li>Read, search, star, archive, move and delete mail, and write, reply to and forward messages with attachments.</li>
-        <li>A command palette (⌘K) for every action and folder, and a shortcut for almost everything (press <code>?</code> to see them).</li>
-      </ul>
+        <section>
+          <div class="section-heading"><h2>What it does</h2></div>
+          <div class="prose">
+            <ul>
+              <li>Shows the inboxes of all your accounts together, or each account on its own.</li>
+              <li>Reads, searches, stars, archives, moves and deletes mail, and writes, replies to and forwards messages with attachments.</li>
+              <li>Opens every action and folder from a command palette (⌘K), with shortcuts for the rest (press <code>?</code> to see them).</li>
+            </ul>
+          </div>
+        </section>
 
-      <h2>How it works with your Google account</h2>
-      <p>
-        Dispatch is a desktop app. When you choose <em>Continue with Google</em>, Google asks you to let Dispatch read, compose, send and delete your email. Dispatch
-        needs this access, Google's scope <code>https://mail.google.com/</code>, to reach your mailbox over IMAP and to send mail over SMTP, as every mail client
-        does. It also reads your name and email address to label the account.
-      </p>
-      <p>
-        Dispatch connects from your Mac straight to Google. There is no Dispatch server: your mail, your contacts and your sign-in never pass through anyone else.
-      </p>
+        <section>
+          <div class="section-heading"><h2>How it works with your Google account</h2></div>
+          <div class="prose">
+            <p>
+              Dispatch is a desktop app. When you choose <strong>Continue with Google</strong>, Google asks you to let Dispatch read, compose, send and delete your
+              email. Dispatch needs this access, Google's scope <code>https://mail.google.com/</code>, to reach your mailbox over IMAP and to send mail over SMTP, as
+              every mail client does. It also reads your name and email address to label the account.
+            </p>
+            <p>Dispatch connects from your Mac straight to Google. There is no Dispatch server: your mail, your contacts and your sign-in never pass through anyone else.</p>
+          </div>
+        </section>
 
-      <h2>Privacy</h2>
-      <p>The <a href="privacy.html">privacy policy</a> describes what Dispatch does with your data.</p>
-
-      <footer>Dispatch · <a href="privacy.html">Privacy policy</a></footer>
-    </main>
+        <section>
+          <div class="section-heading"><h2>Privacy</h2></div>
+          <div class="prose">
+            <p>The <a href="privacy.html">privacy policy</a> describes what Dispatch does with your data.</p>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <p>Fynn Jonathan Starke</p>
+        <a href="privacy.html">Privacy policy</a>
+      </footer>
+    </div>
   </body>
 </html>
