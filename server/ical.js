@@ -1,0 +1,222 @@
+/*
+ * iCalendar (RFC 5545) as invitations, subscriptions and CalDAV servers carry it: its components and lines, its times in
+ * whatever zone they are given in, and an event as Dispatch reads it. Written out again by invite.js and calendars.js.
+ */
+
+const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+export const DAY = 86_400_000
+
+/** iCalendar text as components: { name, lines: [{ name, params, value, raw }], children }. */
+export function components(text) {
+  const root = { name: 'ROOT', lines: [], children: [] }
+  const stack = [root]
+  // A line continues on the next one that starts with a space or a tab.
+  for (const raw of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
+    if (!raw.trim()) continue
+    const line = { ...contentLine(raw), raw }
+    const here = stack.at(-1)
+    if (line.name === 'BEGIN') {
+      const child = { name: line.value.toUpperCase(), lines: [], children: [] }
+      here.children.push(child)
+      stack.push(child)
+    } else if (line.name === 'END') {
+      if (stack.length > 1) stack.pop()
+    } else here.lines.push(line)
+  }
+  return root.children
+}
+
+/** NAME;PARAM=a;PARAM="b;c:d":value, where a colon or semicolon in quotes belongs to the parameter. */
+function contentLine(raw) {
+  const parts = []
+  let quoted = false
+  let start = 0
+  let end = raw.length
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]
+    if (c === '"') quoted = !quoted
+    else if (!quoted && c === ';') (parts.push(raw.slice(start, i)), (start = i + 1))
+    else if (!quoted && c === ':') {
+      end = i
+      break
+    }
+  }
+  parts.push(raw.slice(start, end))
+  const [name, ...params] = parts
+  return {
+    name: name.toUpperCase(),
+    params: Object.fromEntries(params.map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1).replace(/^"|"$/g, '')])),
+    value: raw.slice(end + 1),
+  }
+}
+
+export const unescape = (value = '') => value.replace(/\\([\\;,nN])/g, (_, c) => (c === 'n' || c === 'N' ? '\n' : c))
+export const first = (component, name) => component.lines.find((l) => l.name === name)
+export const text = (component, name) => unescape(first(component, name)?.value).trim()
+const person = (line) => line && { name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: line.value.replace(/^mailto:/i, '').toLowerCase() }
+
+/** The calendar in an iCalendar text, with its events and the time zones it defines; null if there is none. */
+export function calendarOf(ics) {
+  const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
+  if (!calendar) return null
+  return { calendar, events: calendar.children.filter((c) => c.name === 'VEVENT'), zones: calendar.children.filter((c) => c.name === 'VTIMEZONE') }
+}
+
+/** A VEVENT as Dispatch reads it; null without a start it can read. */
+export function readEvent(event, zones = []) {
+  const start = time(first(event, 'DTSTART'), zones)
+  if (!start) return null
+  return {
+    uid: text(event, 'UID'),
+    sequence: Number(text(event, 'SEQUENCE')) || 0,
+    summary: text(event, 'SUMMARY'),
+    location: text(event, 'LOCATION'),
+    description: text(event, 'DESCRIPTION'),
+    start: start.at,
+    end: endOf(event, zones, start),
+    allDay: start.allDay,
+    repeats: Boolean(first(event, 'RRULE')),
+    cancelled: text(event, 'STATUS').toUpperCase() === 'CANCELLED',
+    organizer: person(first(event, 'ORGANIZER')) ?? null,
+    attendees: event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => ({ ...person(l), status: (l.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() })),
+  }
+}
+
+/** When an event ends: its DTEND, or its start and DURATION; null if it says neither. */
+function endOf(event, zones, start) {
+  const end = time(first(event, 'DTEND'), zones)
+  if (end) return end.at
+  const length = duration(text(event, 'DURATION'))
+  if (length == null) return null
+  if (start.allDay) return day(Date.parse(start.at) + Math.round(length / DAY) * DAY)
+  return new Date(Date.parse(start.at) + length).toISOString()
+}
+
+/** A DURATION such as P1D, PT1H30M or P2W, in ms; null for what is not one. */
+export function duration(value) {
+  const match = value?.match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/)
+  if (!match || value.endsWith('P') || value.endsWith('T')) return null
+  const [, sign, w = 0, d = 0, h = 0, m = 0, s = 0] = match
+  return (sign === '-' ? -1 : 1) * ((((+w * 7 + +d) * 24 + +h) * 60 + +m) * 60 + +s) * 1000
+}
+
+/** A wall time read as UTC, as YYYY-MM-DD. */
+export const day = (wall) => new Date(wall).toISOString().slice(0, 10)
+
+/**
+ * A DTSTART, DTEND or the like as { wall, allDay, instant }: its digits as a wall time read as UTC, in ms; whether it is a
+ * day alone; and `instant(wall)`, which gives when a wall time in its zone happens, so that repeats keep the time of day
+ * across a change to summer time. A time is in UTC, in a named zone, in a zone the calendar defines itself (as Outlook does,
+ * with names like "W. Europe Standard Time") or floating, in this Mac's. `value` reads one of a list, as EXDATE has.
+ */
+export function wallTime(line, zones = [], value = line?.value) {
+  const match = value?.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/)
+  if (!match) return null
+  const [, y, mo, d, h, mi, s, utc] = match
+  if (h === undefined) return { wall: Date.UTC(+y, +mo - 1, +d), allDay: true, instant: localInstant }
+  const wall = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s)
+  if (utc) return { wall, allDay: false, instant: (w) => w }
+  const tzid = line.params.TZID?.replace(/^\//, '')
+  // A zone named as in the IANA database is read from it; one the calendar defines itself, by its own rules.
+  if (tzid && namedOffset(tzid, wall) != null) return { wall, allDay: false, instant: (w) => w - namedOffset(tzid, w) }
+  const zone = tzid && zones.find((z) => text(z, 'TZID') === line.params.TZID)
+  if (zone && definedOffset(zone, wall) != null) return { wall, allDay: false, instant: (w) => w - (definedOffset(zone, w) ?? 0) }
+  // Without a zone it can read, the time is this Mac's.
+  return { wall, allDay: false, instant: localInstant }
+}
+
+/** When a wall time happens on this Mac. */
+function localInstant(wall) {
+  const t = new Date(wall)
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds()).getTime()
+}
+
+/** A DTSTART or DTEND as { at, allDay }: a day alone is all day, as YYYY-MM-DD; a time, as an ISO instant. */
+export function time(line, zones = []) {
+  const read = wallTime(line, zones)
+  if (!read) return null
+  return read.allDay ? { at: day(read.wall), allDay: true } : { at: new Date(read.instant(read.wall)).toISOString(), allDay: false }
+}
+
+const formats = new Map()
+
+/** How far ahead of UTC a wall time `wall` (its digits read as UTC) is in an IANA zone, in ms; undefined for a zone it does not know. */
+function namedOffset(zone, wall) {
+  if (!formats.has(zone)) {
+    try {
+      formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }))
+    } catch {
+      formats.set(zone, null)
+    }
+  }
+  const format = formats.get(zone)
+  if (!format) return undefined
+  const offsetAt = (instant) => {
+    const parts = Object.fromEntries(format.formatToParts(new Date(instant)).map((p) => [p.type, Number(p.value)]))
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - instant
+  }
+  // The offset at the wall time read as UTC is near enough to find the instant, and the offset there is the right one.
+  return offsetAt(wall - offsetAt(wall))
+}
+
+/** The offset a VTIMEZONE gives a wall time: that of its STANDARD or DAYLIGHT part that began last before it. */
+function definedOffset(zone, wall) {
+  const year = new Date(wall).getUTCFullYear()
+  let latest = null
+  for (const part of zone.children.filter((c) => c.name === 'STANDARD' || c.name === 'DAYLIGHT')) {
+    const to = offsetOf(text(part, 'TZOFFSETTO'))
+    // Onsets are wall times too, so the two compare as they are, but for the hour that a change skips or repeats.
+    for (const onset of [year - 1, year].map((y) => onsetIn(part, y)).filter((o) => o != null)) {
+      if (onset <= wall && (!latest || onset > latest.onset)) latest = { onset, to }
+    }
+  }
+  return latest?.to
+}
+
+const offsetOf = (value) => {
+  const match = value.match(/^([+-])(\d{2})(\d{2})(\d{2})?$/)
+  return match ? (match[1] === '-' ? -1 : 1) * ((+match[2] * 60 + +match[3]) * 60 + +(match[4] ?? 0)) * 1000 : 0
+}
+
+/** When a STANDARD or DAYLIGHT part begins in `year`, as a wall time read as UTC: by its yearly RRULE, or its DTSTART if it has none. */
+function onsetIn(part, year) {
+  const start = first(part, 'DTSTART')?.value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/)
+  if (!start) return null
+  const [, y, mo, d, h, mi, s] = start.map(Number)
+  const rule = Object.fromEntries((first(part, 'RRULE')?.value ?? '').split(';').filter(Boolean).map((p) => p.split('=')))
+  if (!rule.FREQ) return year === y ? Date.UTC(y, mo - 1, d, h, mi, s) : null
+  if (rule.FREQ !== 'YEARLY' || year < y) return null
+  const month = rule.BYMONTH ? +rule.BYMONTH - 1 : mo - 1
+  const byDay = rule.BYDAY?.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)
+  let date = rule.BYMONTHDAY ? +rule.BYMONTHDAY : d
+  if (byDay) {
+    const weekday = DAYS.indexOf(byDay[2])
+    const nth = +(byDay[1] ?? 1)
+    if (nth > 0) date = 1 + ((weekday - new Date(Date.UTC(year, month, 1)).getUTCDay() + 7) % 7) + (nth - 1) * 7
+    else {
+      const last = new Date(Date.UTC(year, month + 1, 0))
+      date = last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7) + (nth + 1) * 7
+    }
+  }
+  return Date.UTC(year, month, date, h, mi, s)
+}
+
+/** Lines longer than 75 octets go on over the next ones, each starting with a space. */
+export function fold(line) {
+  const out = []
+  let rest = Buffer.from(line)
+  while (rest.length > 75) {
+    let cut = out.length ? 74 : 75
+    // Not inside a UTF-8 character.
+    while ((rest[cut] & 0xc0) === 0x80) cut--
+    out.push(rest.subarray(0, cut).toString())
+    rest = rest.subarray(cut)
+  }
+  out.push(rest.toString())
+  return out.join('\r\n ')
+}
+
+/** A component written out again as it came, with what it holds. */
+export const block = (c) => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
+
+export const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')

@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import { calendarOf, components, duration, readEvent, time, wallTime } from './ical.js'
+
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+
+// As Outlook sends one: a Windows zone name, which only the calendar's own VTIMEZONE explains.
+const OUTLOOK_ZONE = [
+  'BEGIN:VTIMEZONE',
+  'TZID:W. Europe Standard Time',
+  'BEGIN:STANDARD',
+  'DTSTART:16010101T030000',
+  'TZOFFSETFROM:+0200',
+  'TZOFFSETTO:+0100',
+  'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10',
+  'END:STANDARD',
+  'BEGIN:DAYLIGHT',
+  'DTSTART:16010101T020000',
+  'TZOFFSETFROM:+0100',
+  'TZOFFSETTO:+0200',
+  'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3',
+  'END:DAYLIGHT',
+  'END:VTIMEZONE',
+]
+const zones = components(crlf(['BEGIN:VCALENDAR', ...OUTLOOK_ZONE, 'END:VCALENDAR']))[0].children
+const line = (value, params = {}) => ({ name: 'DTSTART', params, value })
+
+describe('time', () => {
+  it('reads UTC, all-day and floating times', () => {
+    expect(time(line('20261022T080000Z'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
+    expect(time(line('20261022', { VALUE: 'DATE' }))).toEqual({ at: '2026-10-22', allDay: true })
+    // Floating is this Mac's time, which the tests keep in Berlin.
+    expect(time(line('20261022T100000'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
+  })
+
+  it('reads IANA zones on both sides of a change to winter time', () => {
+    expect(time(line('20261024T100000', { TZID: 'Europe/Berlin' })).at).toBe('2026-10-24T08:00:00.000Z')
+    expect(time(line('20261026T100000', { TZID: 'Europe/Berlin' })).at).toBe('2026-10-26T09:00:00.000Z')
+    expect(time(line('20261022T100000', { TZID: 'America/New_York' })).at).toBe('2026-10-22T14:00:00.000Z')
+  })
+
+  it('reads a zone the calendar defines, by its own rules for summer and winter', () => {
+    const tz = { TZID: 'W. Europe Standard Time' }
+    expect(time(line('20261024T100000', tz), zones).at).toBe('2026-10-24T08:00:00.000Z')
+    expect(time(line('20261026T100000', tz), zones).at).toBe('2026-10-26T09:00:00.000Z')
+    expect(time(line('20260328T100000', tz), zones).at).toBe('2026-03-28T09:00:00.000Z')
+    expect(time(line('20260330T100000', tz), zones).at).toBe('2026-03-30T08:00:00.000Z')
+    expect(time(line('20260115T100000', tz), zones).at).toBe('2026-01-15T09:00:00.000Z')
+  })
+
+  it('is null for what is not a time', () => {
+    expect(time(undefined)).toBeNull()
+    expect(time(line('tomorrow'))).toBeNull()
+  })
+})
+
+describe('wallTime', () => {
+  it('turns wall times in its zone into instants, keeping the time of day over a change to winter time', () => {
+    const read = wallTime(line('20261024T100000', { TZID: 'Europe/Berlin' }))
+    expect(new Date(read.instant(read.wall)).toISOString()).toBe('2026-10-24T08:00:00.000Z')
+    expect(new Date(read.instant(read.wall + 3 * 86_400_000)).toISOString()).toBe('2026-10-27T09:00:00.000Z')
+  })
+
+  it('reads one of a list, as EXDATE gives them', () => {
+    const exdate = { name: 'EXDATE', params: { TZID: 'Europe/Berlin' }, value: '20261024T100000,20261031T100000' }
+    expect(wallTime(exdate, [], '20261031T100000').wall).toBe(Date.UTC(2026, 9, 31, 10))
+  })
+})
+
+describe('duration', () => {
+  it('reads weeks, days and times', () => {
+    expect(duration('PT1H30M')).toBe(90 * 60_000)
+    expect(duration('P1D')).toBe(86_400_000)
+    expect(duration('P2W')).toBe(14 * 86_400_000)
+    expect(duration('-PT15M')).toBe(-15 * 60_000)
+  })
+
+  it('is null for what is not one', () => {
+    expect(duration('')).toBeNull()
+    expect(duration('P')).toBeNull()
+    expect(duration('PT')).toBeNull()
+    expect(duration('1 hour')).toBeNull()
+  })
+})
+
+describe('readEvent', () => {
+  const event = (...lines) => calendarOf(crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:a', ...lines, 'END:VEVENT', 'END:VCALENDAR'])).events[0]
+
+  it('ends an event that gives a DURATION after it', () => {
+    expect(readEvent(event('DTSTART:20261022T080000Z', 'DURATION:PT45M'))).toMatchObject({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T08:45:00.000Z' })
+    expect(readEvent(event('DTSTART;VALUE=DATE:20261022', 'DURATION:P2D'))).toMatchObject({ start: '2026-10-22', end: '2026-10-24', allDay: true })
+  })
+
+  it('leaves the end out when the event gives none', () => {
+    expect(readEvent(event('DTSTART:20261022T080000Z')).end).toBeNull()
+  })
+
+  it('is null without a start', () => {
+    expect(readEvent(event('SUMMARY:When?'))).toBeNull()
+  })
+})

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { components, inviteText, readInvite, replyTo, time } from './invite.js'
+import { components } from './ical.js'
+import { inviteText, readInvite, replyTo } from './invite.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -42,27 +43,6 @@ const GOOGLE = crlf([
   'END:VCALENDAR',
 ])
 
-// As Outlook sends one: a Windows zone name, which only the calendar's own VTIMEZONE explains.
-const OUTLOOK_ZONE = [
-  'BEGIN:VTIMEZONE',
-  'TZID:W. Europe Standard Time',
-  'BEGIN:STANDARD',
-  'DTSTART:16010101T030000',
-  'TZOFFSETFROM:+0200',
-  'TZOFFSETTO:+0100',
-  'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10',
-  'END:STANDARD',
-  'BEGIN:DAYLIGHT',
-  'DTSTART:16010101T020000',
-  'TZOFFSETFROM:+0100',
-  'TZOFFSETTO:+0200',
-  'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3',
-  'END:DAYLIGHT',
-  'END:VTIMEZONE',
-]
-const zones = components(crlf(['BEGIN:VCALENDAR', ...OUTLOOK_ZONE, 'END:VCALENDAR']))[0].children
-const line = (value, params = {}) => ({ name: 'DTSTART', params, value })
-
 describe('readInvite', () => {
   it('reads what an invitation says', () => {
     expect(readInvite(GOOGLE)).toEqual({
@@ -99,35 +79,6 @@ describe('readInvite', () => {
   it('is null for a calendar without an event', () => {
     expect(readInvite(crlf(['BEGIN:VCALENDAR', 'METHOD:PUBLISH', 'END:VCALENDAR']))).toBeNull()
     expect(readInvite('not a calendar')).toBeNull()
-  })
-})
-
-describe('time', () => {
-  it('reads UTC, all-day and floating times', () => {
-    expect(time(line('20261022T080000Z'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
-    expect(time(line('20261022', { VALUE: 'DATE' }))).toEqual({ at: '2026-10-22', allDay: true })
-    // Floating is this Mac's time, which the tests keep in Berlin.
-    expect(time(line('20261022T100000'))).toEqual({ at: '2026-10-22T08:00:00.000Z', allDay: false })
-  })
-
-  it('reads IANA zones on both sides of a change to winter time', () => {
-    expect(time(line('20261024T100000', { TZID: 'Europe/Berlin' })).at).toBe('2026-10-24T08:00:00.000Z')
-    expect(time(line('20261026T100000', { TZID: 'Europe/Berlin' })).at).toBe('2026-10-26T09:00:00.000Z')
-    expect(time(line('20261022T100000', { TZID: 'America/New_York' })).at).toBe('2026-10-22T14:00:00.000Z')
-  })
-
-  it('reads a zone the calendar defines, by its own rules for summer and winter', () => {
-    const tz = { TZID: 'W. Europe Standard Time' }
-    expect(time(line('20261024T100000', tz), zones).at).toBe('2026-10-24T08:00:00.000Z')
-    expect(time(line('20261026T100000', tz), zones).at).toBe('2026-10-26T09:00:00.000Z')
-    expect(time(line('20260328T100000', tz), zones).at).toBe('2026-03-28T09:00:00.000Z')
-    expect(time(line('20260330T100000', tz), zones).at).toBe('2026-03-30T08:00:00.000Z')
-    expect(time(line('20260115T100000', tz), zones).at).toBe('2026-01-15T09:00:00.000Z')
-  })
-
-  it('is null for what is not a time', () => {
-    expect(time(undefined)).toBeNull()
-    expect(time(line('tomorrow'))).toBeNull()
   })
 })
 
