@@ -1,4 +1,5 @@
 /* The design of fynnstarke.com, used for the Dispatch pages at dispatch.fynnstarke.com. */
+/* The server sends no cache headers, so browsers keep an old copy: bump ?v= in the pages' <link> whenever this file changes. */
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@400;800&display=swap');
 
 :root {
