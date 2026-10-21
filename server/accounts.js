@@ -72,3 +72,7 @@ export function addWoken(entry) {
   const since = new Date(Date.now() - 14 * 24 * 3600_000).toISOString()
   write('woken.json', [...woken().filter((w) => w.at > since), entry])
 }
+
+// Muted conversations, as mute.js keeps them.
+export const muted = () => read('muted.json', [])
+export const saveMuted = (list) => write('muted.json', list)

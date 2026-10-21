@@ -191,13 +191,7 @@ export async function search(account, path, query) {
   const found = []
   for (const { path: folder, also } of where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i)) {
     const raw = [text, also].filter(Boolean).join(' ')
-    const criteria = google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text)
-    found.push(
-      ...(await inMailbox(account, folder, async (client) => {
-        const uids = (await client.search(criteria, { uid: true })) || []
-        return uids.length ? summaries(account, folder, await client.fetchAll(uids.slice(-PAGE).join(','), SUMMARY, { uid: true })) : []
-      })),
-    )
+    found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text))))
   }
   const seen = new Set()
   return found
@@ -214,23 +208,59 @@ export async function conversation(account, path, { threadId, ids }) {
   const google = account.kind === 'google'
   const others = google ? ['all'] : ['sent', 'archive']
   const paths = [path, ...(await Promise.all(others.map((role) => folderFor(account, role))))].filter(Boolean)
-  const byId = ids.slice(0, 40).flatMap((id) => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
-  const query = threadId ? { threadId } : { or: byId }
-  if (!threadId && !byId.length) return []
   const found = []
-  for (const folder of new Set(paths)) {
-    found.push(
-      ...(await inMailbox(account, folder, async (client) => {
-        const uids = (await client.search(query, { uid: true })) || []
-        return uids.length ? summaries(account, folder, await client.fetchAll(uids.slice(-PAGE).join(','), SUMMARY, { uid: true })) : []
-      })),
-    )
-  }
+  for (const folder of new Set(paths)) found.push(...(await inConversation(account, folder, { threadId, ids })))
   // A message in the folder and in All Mail, or in two folders, shows once, from where it was found first.
   const seen = new Set()
   return found
     .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+}
+
+/** The messages of a conversation that are in `folder`, found by its thread ID or the Message-IDs `ids` its messages have and answer. */
+export function inConversation(account, folder, { threadId, ids = [] }) {
+  const byId = ids.slice(0, 40).flatMap((id) => [{ header: { 'message-id': id } }, { header: { references: id } }, { header: { 'in-reply-to': id } }])
+  if (!threadId && !byId.length) return []
+  return findIn(account, folder, threadId ? { threadId } : { or: byId })
+}
+
+/** The newest of the messages in `folder` that match an ImapFlow search query. */
+function findIn(account, folder, query) {
+  return inMailbox(account, folder, async (client) => {
+    const uids = (await client.search(query, { uid: true })) || []
+    return uids.length ? summaries(account, folder, await client.fetchAll(pack(uids.slice(-PAGE)), SUMMARY, { uid: true })) : []
+  })
+}
+
+/** UIDs as the shortest IMAP set: [1, 2, 3, 7] as 1:3,7. A long list of them would make a command longer than some hosts take. */
+export function pack(uids) {
+  const sorted = [...new Set(uids)].sort((a, b) => a - b)
+  const parts = []
+  for (let i = 0; i < sorted.length; i++) {
+    const start = sorted[i]
+    while (sorted[i + 1] === sorted[i] + 1) i++
+    parts.push(start === sorted[i] ? String(start) : `${start}:${sorted[i]}`)
+  }
+  return parts.join(',')
+}
+
+/**
+ * Every message in the inbox, as little as says what it is: { uid, messageId, date, from, bulk }, oldest first.
+ * "Get me to zero" picks from it what to mark done.
+ */
+export function inboxIndex(account) {
+  return inMailbox(account, 'INBOX', async (client) => {
+    await client.noop()
+    if (!client.mailbox.exists) return []
+    const fetched = await client.fetchAll('1:*', { uid: true, envelope: true, internalDate: true, headers: SUMMARY.headers })
+    return fetched.map((m) => ({
+      uid: m.uid,
+      messageId: m.envelope?.messageId ?? null,
+      date: new Date(m.internalDate ?? m.envelope?.date).toISOString(),
+      from: m.envelope?.from?.[0]?.address?.toLowerCase() ?? '',
+      bulk: isBulk(account, m),
+    }))
+  })
 }
 
 function summaries(account, folder, fetched) {
@@ -292,6 +322,15 @@ export function message(account, path, uid) {
   })
 }
 
+/** The message as it came, headers and all, without marking it read. */
+export function source(account, path, uid) {
+  return inMailbox(account, path, async (client) => {
+    const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
+    if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
+    return fetched.source.toString('utf8')
+  })
+}
+
 /** The headers that say how to unsubscribe from a message's list, without marking it read. */
 export function listHeaders(account, path, uid) {
   return inMailbox(account, path, async (client) => {
@@ -301,9 +340,12 @@ export function listHeaders(account, path, uid) {
   })
 }
 
+/** Brings this connection's view of `path` up to date: a message that the watching connection saw arrive is not in it until then. */
+export const refresh = (account, path) => inMailbox(account, path, (client) => client.noop())
+
 export function setFlag(account, path, uids, flag, value) {
   return inMailbox(account, path, (client) =>
-    value ? client.messageFlagsAdd(uids.join(','), [flag], { uid: true }) : client.messageFlagsRemove(uids.join(','), [flag], { uid: true }),
+    value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true }),
   )
 }
 
@@ -315,7 +357,7 @@ export async function move(account, path, messages, to) {
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
   const destination = to.path ?? (await folderFor(account, to.role)) ?? (to.role === 'archive' ? await folderFor(account, 'all') : undefined)
   if (!destination) throw new Error(`${account.email} has no ${to.role} folder.`)
-  const uids = messages.map((m) => m.uid).join(',')
+  const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
     if (destination === path) {
       if (to.role === 'trash') await client.messageDelete(uids, { uid: true })
@@ -337,7 +379,7 @@ export async function restore(account, { from, to, messages }) {
     const located = await Promise.all(messages.map(async (m) => ({ ...m, uid: m.uid ?? (await uidOf(client, m.messageId)) })))
     const present = located.filter((m) => m.uid)
     if (!present.length) return []
-    const uids = present.map((m) => m.uid).join(',')
+    const uids = pack(present.map((m) => m.uid))
     if (label) {
       await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true })
       return present.map((m) => ({ was: m.was, messageId: m.messageId }))

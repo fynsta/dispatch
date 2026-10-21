@@ -1,0 +1,72 @@
+import { randomUUID } from 'node:crypto'
+import { getAccount, muted, saveMuted } from './accounts.js'
+import * as mail from './mail.js'
+
+/*
+ * Muted conversations, kept in muted.json as { id, accountId, threadId, ids, subject }: `ids` are the Message-IDs its
+ * messages have and answer, by which what comes in for it later is known, and `threadId` is the host's thread ID where it has one.
+ * Muting marks a conversation done, and what comes in for it later goes to Done too, read.
+ */
+
+const matches = (entry, { threadId, ids = [] }) => Boolean((threadId && entry.threadId === threadId) || ids.some((id) => entry.ids.includes(id)))
+
+/** The muted conversation a message belongs to, by its thread ID or the Message-IDs it has and answers. */
+const entryFor = (list, accountId, m) => list.find((e) => e.accountId === accountId && matches(e, { threadId: m.threadId, ids: [m.messageId, ...(m.parents ?? [])].filter(Boolean) }))
+
+/** For the UI: which conversations are muted, by their thread IDs and Message-IDs. */
+export const list = () => muted().map(({ accountId, threadId, ids }) => ({ accountId, threadId, ids }))
+
+/** Mutes conversations ({ items, ids, threadId, subject } each) and marks them done; returns how to move them back, as `mail.move` does. */
+export async function mute(threads) {
+  const undo = []
+  for (const { items, ids = [], threadId = null, subject = '' } of threads) {
+    const account = getAccount(items[0].accountId)
+    const conversation = { threadId, ids: [...new Set([...ids, ...items.map((i) => i.messageId)].filter(Boolean))] }
+    saveMuted([...muted().filter((e) => e.accountId !== account.id || !matches(e, conversation)), { id: randomUUID(), accountId: account.id, subject, ...conversation }])
+    const moved = await mail.move(account, items[0].folder, items, { role: 'archive' })
+    if (moved) undo.push(moved)
+  }
+  return undo
+}
+
+/** Unmutes conversations, named as for `mute`. */
+export function unmute(threads) {
+  saveMuted(muted().filter((e) => !threads.some((t) => t.items[0].accountId === e.accountId && matches(e, { threadId: t.threadId, ids: [...(t.ids ?? []), ...t.items.map((i) => i.messageId)] }))))
+}
+
+/** Messages moved to the inbox by hand are wanted there: their conversations are no longer muted. */
+export function forget(items) {
+  const before = muted()
+  const after = before.filter((e) => !items.some((i) => i.accountId === e.accountId && i.messageId && e.ids.includes(i.messageId)))
+  if (after.length !== before.length) saveMuted(after)
+}
+
+/**
+ * Takes the messages among `messages`, new in the inbox, that belong to muted conversations out of it, to Done and read,
+ * and returns the others. Their Message-IDs join their conversation's, so that answers to them are known too.
+ */
+export async function muffle(account, messages) {
+  const all = muted()
+  const hits = messages.filter((m) => entryFor(all, account.id, m))
+  if (!hits.length) return messages
+  saveMuted(
+    all.map((e) => {
+      const more = hits.filter((m) => entryFor([e], account.id, m)).map((m) => m.messageId)
+      return more.length ? { ...e, ids: [...new Set([...e.ids, ...more.filter(Boolean)])] } : e
+    }),
+  )
+  await mail.refresh(account, 'INBOX')
+  await mail.setFlag(account, 'INBOX', hits.map((m) => m.uid), '\\Seen', true)
+  await mail.move(account, 'INBOX', hits.map((m) => ({ uid: m.uid, messageId: m.messageId })), { role: 'archive' })
+  return messages.filter((m) => !hits.includes(m))
+}
+
+/** What came in for muted conversations while Dispatch was not running; returns how many messages it took out of the inbox. */
+export async function sweep(account) {
+  let count = 0
+  for (const entry of muted().filter((e) => e.accountId === account.id)) {
+    const found = await mail.inConversation(account, 'INBOX', entry)
+    count += found.length - (await muffle(account, found)).length
+  }
+  return count
+}

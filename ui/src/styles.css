@@ -1416,3 +1416,60 @@ summary {
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: inherit;
 }
+
+/* Show original. */
+.sheet.source {
+  width: min(900px, 94vw);
+}
+
+.source-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s3);
+}
+
+.source pre {
+  margin: 0;
+  max-height: 62vh;
+  overflow: auto;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--hover);
+  font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The message N and P are on, in a conversation of several. */
+.message {
+  position: relative;
+  scroll-margin-top: 60px;
+}
+
+.message[data-focused]::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: var(--s5);
+  bottom: var(--s5);
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.message.folded[data-focused]::before {
+  top: var(--s2);
+  bottom: var(--s2);
+}
+
+.message:first-child[data-focused]::before {
+  top: 0;
+}
+
+.page h1 .tag {
+  vertical-align: middle;
+  margin-left: var(--s2);
+  font-family: var(--font);
+  letter-spacing: 0;
+}

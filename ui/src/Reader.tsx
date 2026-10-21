@@ -1,9 +1,12 @@
-import { ArrowLeft, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { api, attachmentUrl, displayName, pictureUrl, query, type Account, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
 import { shortDate } from './MessageList'
 import type { Thread } from './threads'
+
+/** What the app asks of the reader: to take the keys it knows, and which message they are on. */
+export type ReaderControl = { key: (e: KeyboardEvent) => boolean; focused: () => Summary | undefined }
 
 type Props = {
   thread: Thread
@@ -15,6 +18,8 @@ type Props = {
   title: string
   imagesFrom: string[]
   spamLabel: string
+  muted: boolean
+  control: RefObject<ReaderControl | null>
   onBack: () => void
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
@@ -26,16 +31,56 @@ type Props = {
   onUnread: () => void
   onSpam: () => void
   onMove: () => void
+  onMute: () => void
   onReply: (kind: ReplyKind) => void
 }
 
-export function Reader({ thread, conversation, account, position, total, title, imagesFrom, spamLabel, onBack, onLoaded, onTrust, ...actions }: Props) {
+export function Reader({ thread, conversation, account, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, ...actions }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
   const [toggled, setToggled] = useState(new Map<string, boolean>())
   const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m === list.at(-1))
-  const toggle = (m: Summary) => setToggled((t) => new Map(t).set(m.id, !isOpen(m)))
+  // N and P go from message to message, starting at the first unread one, or else the newest.
+  const [focusId, setFocusId] = useState(() => thread.messages.find((m) => !m.seen)?.id ?? null)
+  const found = list.findIndex((m) => m.id === focusId)
+  const focused = found >= 0 ? found : list.length - 1
+  const root = useRef<HTMLDivElement>(null)
+  const scrollTo = useRef<string | null>(null)
+  const toggle = (m: Summary) => (setToggled((t) => new Map(t).set(m.id, !isOpen(m))), setFocusId(m.id))
+
+  function go(delta: number) {
+    const next = list[Math.max(0, Math.min(list.length - 1, focused + delta))]
+    setFocusId(next.id)
+    setToggled((t) => new Map(t).set(next.id, true))
+    scrollTo.current = next.id
+  }
+
+  /** O: opens every message, or with all of them open folds all but the one N and P are on. */
+  function openAll() {
+    const all = list.every(isOpen)
+    setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
+  }
+
+  control.current = {
+    key(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return false
+      if (e.key === 'n' || e.key === 'p') go(e.key === 'n' ? 1 : -1)
+      else if (e.key === 'o') openAll()
+      // Space pages through the conversation, ⇧Space back.
+      else if (e.key === ' ') root.current?.parentElement?.scrollBy({ top: (e.shiftKey ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
+      else return false
+      return true
+    },
+    focused: () => list[focused],
+  }
+
+  useEffect(() => {
+    const id = scrollTo.current
+    if (!id) return
+    scrollTo.current = null
+    root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [focusId, toggled])
 
   // Unsubscribe shows once a message that came through a list has loaded.
   const [fromList, setFromList] = useState(false)
@@ -48,7 +93,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
   const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
 
   return (
-    <div className="reader">
+    <div className="reader" ref={root}>
       <div className="bar">
         <button className="back" onClick={onBack} title="Back  U">
           <ArrowLeft size={16} /> {title}
@@ -66,16 +111,22 @@ export function Reader({ thread, conversation, account, position, total, title, 
         <Action icon={<Star size={16} className={thread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={actions.onStar} />
         <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={actions.onUnread} />
         <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={actions.onMove} />
+        <Action icon={muted ? <Bell size={16} /> : <BellOff size={16} />} label={muted ? 'Unmute' : 'Mute'} keys="⇧M" onClick={actions.onMute} />
         {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={actions.onUnsubscribe} />}
         <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={actions.onSpam} />
         <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={actions.onTrash} />
       </div>
       <article className="page">
-        <h1>{thread.subject || '(no subject)'}</h1>
+        <h1>
+          {thread.subject || '(no subject)'}
+          {muted && <span className="tag">Muted</span>}
+        </h1>
         <div className="conversation">
-          {list.map((m) =>
-            isOpen(m) ? (
-              <section key={m.id} className="message">
+          {list.map((m, i) => {
+            // The marker for N and P shows where there is more than one message to go between.
+            const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined }
+            return isOpen(m) ? (
+              <section key={m.id} className="message" {...marks}>
                 <div className="meta" onClick={list.length > 1 ? () => toggle(m) : undefined} data-toggles={list.length > 1 || undefined}>
                   <Avatar person={m.from} />
                   <div className="who">
@@ -90,14 +141,14 @@ export function Reader({ thread, conversation, account, position, total, title, 
                 <MessageBody summary={m} imagesFrom={imagesFrom} onLoaded={loaded} onTrust={onTrust} />
               </section>
             ) : (
-              <button key={m.id} className="message folded" onClick={() => toggle(m)}>
+              <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
                 <Avatar person={m.from} small />
                 <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>
                 <span className="snippet">{m.draft ? 'Draft' : m.snippet}</span>
                 <time className="muted small">{shortDate(m.date)}</time>
               </button>
-            ),
-          )}
+            )
+          })}
         </div>
         <button className="reply-hint" onClick={() => actions.onReply('reply')}>
           Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>

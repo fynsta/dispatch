@@ -13,6 +13,7 @@ import {
   type Folder,
   type Message,
   type Moved,
+  type Muted,
   type Page,
   type Person,
   type Saved,
@@ -25,8 +26,9 @@ import { Composer } from './Composer'
 import { blankDraft, replyDraft, type ReplyKind } from './drafts'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
-import { Reader } from './Reader'
+import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
+import { Source } from './Source'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, threadsOf, type Thread } from './threads'
 import { Tooltip } from './Tooltip'
@@ -42,9 +44,13 @@ type Overlay =
   | { name: 'shortcuts' }
   | { name: 'accounts' }
   | { name: 'writing' }
+  | { name: 'source'; summary: Summary }
+  | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
-/** A folder by its role, or by its path; or the Snoozed folder until a time. */
-type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date }
+/** Where "get me to zero" marks done: the inbox of an account or of all of them, and perhaps only a split of it. */
+type ZeroScope = { account?: string; split?: Split }
+/** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
+type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
 type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string } | { type: 'scheduled' } | { type: 'notice'; text: string }
@@ -74,7 +80,15 @@ const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].t
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
-const snoozable = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
+/** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
+const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId, subject: t.subject })
+// The times "get me to zero" offers to mark done everything before.
+const ZERO: { label: string; ago: number | null }[] = [
+  { label: 'Older than a day', ago: 1 },
+  { label: 'Older than a week', ago: 7 },
+  { label: 'Older than a month', ago: 30 },
+  { label: 'All of it', ago: null },
+]
 
 export function App() {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
@@ -82,6 +96,7 @@ export function App() {
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
+  const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
   // Which split of the inbox shows, in the inbox of all accounts.
   const [split, setSplit] = useState<Split>('important')
@@ -107,6 +122,7 @@ export function App() {
   const undos = useRef<Undo[]>([])
   const anchor = useRef<number | null>(null)
   const pendingOpen = useRef<string | null>(null)
+  const reader = useRef<ReaderControl | null>(null)
 
   const allThreads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
@@ -162,6 +178,12 @@ export function App() {
       .catch(() => {})
   }, [])
 
+  const refreshMuted = useCallback(() => {
+    api<Muted[]>('muted')
+      .then(setMuted)
+      .catch(() => {})
+  }, [])
+
   const refreshUnread = useCallback(() => {
     api<{ accounts: Record<string, number> }>('unread')
       .then((r) => setUnread(r.accounts))
@@ -213,10 +235,11 @@ export function App() {
     refreshAccounts()
     refreshUnread()
     refreshScheduled()
+    refreshMuted()
     api<Settings>('settings')
       .then(setSettings)
       .catch(() => {})
-  }, [refreshAccounts, refreshUnread, refreshScheduled])
+  }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted])
 
   useEffect(() => {
     if (!accounts) return
@@ -392,12 +415,16 @@ export function App() {
     setChecked(new Set())
     const movedFrom = viewKey
     const snoozing = typeof to === 'object' && 'until' in to
+    const muting = typeof to === 'object' && 'mute' in to
     const request = snoozing
-      ? api<{ undo: Moved[] }>('snooze', { threads: list.map(snoozable), at: to.until.toISOString() })
-      : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
+      ? api<{ undo: Moved[] }>('snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
+      : muting
+        ? api<{ undo: Moved[] }>('mute', { threads: list.map(conversationOf) }).finally(refreshMuted)
+        : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
     remember({
       run: async () => {
         const { undo } = await request
+        if (muting) await api('unmute', { threads: list.map(conversationOf) }).finally(refreshMuted)
         if (!undo.length) return notify('That can’t be undone.')
         const { restored } = await api<{ restored: { accountId: string; folder: string; was: number; uid: number | null }[] }>('restore', { moves: undo })
         const back = restored.flatMap((r) => {
@@ -465,6 +492,62 @@ export function App() {
     flag(affected, 'seen', on, counted(list.length, on ? 'marked read' : 'marked unread'))
   }
 
+  const isMuted = (t: Thread) =>
+    muted.some(
+      (e) =>
+        e.accountId === t.accountId &&
+        ((e.threadId && e.threadId === t.latest.threadId) || t.messages.some((m) => [m.messageId, ...m.parents].some((id) => id && e.ids.includes(id)))),
+    )
+
+  /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
+  function toggleMute(list: Thread[]) {
+    if (!list.length) return
+    if (!list.every(isMuted)) return move(list, { mute: true }, counted(list.length, 'muted and marked done'))
+    setChecked(new Set())
+    api('unmute', { threads: list.map(conversationOf) })
+      .then(() => notify(counted(list.length, 'unmuted')))
+      .catch((e) => notify(e.message))
+      .finally(refreshMuted)
+  }
+
+  /** "Get me to zero": offers to mark done what is in the inbox, or in the split, from before a day, a week or a month, or all of it. */
+  function getToZero() {
+    const scope = { account: view.account, split: splitting ? split : undefined }
+    const where = splitting ? (split === 'important' ? 'Important' : 'Other') : 'the inbox'
+    const cutoffs = ZERO.map((z) => (z.ago === null ? null : new Date(Date.now() - z.ago * 24 * 3600_000).toISOString()))
+    setOverlay({ name: 'zero', where, scope, cutoffs })
+    api<{ counts: number[] }>('zero', { ...scope, cutoffs })
+      // The counts show if the choice is still open.
+      .then(({ counts }) => setOverlay((o) => (o?.name === 'zero' && o.cutoffs === cutoffs ? { ...o, counts } : o)))
+      .catch((e) => notify(e.message))
+  }
+
+  async function markAllDone(scope: ZeroScope, before: string | null, expected?: number) {
+    if (expected === 0) return notify('Nothing to mark done')
+    notify('Marking done…', false, 60_000)
+    try {
+      const { done, undo } = await api<{ done: number; undo: Moved[] }>('zero', { ...scope, before })
+      remember({
+        run: async () => {
+          await api('restore', { moves: undo })
+          latestLoad.current()
+          refreshUnread()
+          notify(counted(done, 'moved back'))
+        },
+      })
+      load()
+      refreshUnread()
+      notify(done ? `${done} marked done. Zero!` : 'Nothing to mark done', done > 0)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function showOriginal() {
+    const m = (openThread && reader.current?.focused()) || current?.latest
+    if (m) setOverlay({ name: 'source', summary: m })
+  }
+
   function spam(list: Thread[]) {
     if (viewRole === 'spam') move(list, 'inbox', counted(list.length, 'moved to Inbox'))
     else move(list, 'spam', counted(list.length, 'marked spam'))
@@ -476,7 +559,7 @@ export function App() {
     const pick = (at: Date) => {
       if (viewRole !== 'snoozed') return move(list, { until: at }, counted(list.length, `snoozed until ${timeOf(at)}`))
       setChecked(new Set())
-      api('snooze', { threads: list.map(snoozable), at: at.toISOString() })
+      api('snooze', { threads: list.map(conversationOf), at: at.toISOString() })
         .then(() => notify(counted(list.length, `snoozed until ${timeOf(at)}`)))
         .catch((e) => notify(e.message))
     }
@@ -752,6 +835,9 @@ export function App() {
       case 'U':
         toggleRead(targets())
         return true
+      case 'M':
+        toggleMute(targets())
+        return true
       case 'z':
         undoLast()
         return true
@@ -817,6 +903,11 @@ export function App() {
         e.preventDefault()
         return
       }
+      // N, P, O and Space move about the conversation being read.
+      if (openThread && reader.current?.key(e)) {
+        e.preventDefault()
+        return
+      }
       // Shift with a letter is its capital, whatever the keyboard reports.
       if (onKey(e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key)) e.preventDefault()
     }
@@ -847,6 +938,9 @@ export function App() {
       ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
       : []),
     { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
+    { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: '⇧M', run: () => toggleMute(targets()) },
+    ...(viewRole === 'inbox' && !search ? [{ id: 'zero', label: 'Get me to zero', group: 'Actions', run: getToZero }] : []),
+    ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
     { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: () => (load(), refreshUnread()) },
     ...(sender
@@ -968,6 +1062,8 @@ export function App() {
             title={title}
             imagesFrom={settings.imagesFrom ?? []}
             spamLabel={spamLabel}
+            muted={isMuted(openThread)}
+            control={reader}
             onBack={() => setReading(false)}
             onLoaded={(summary, message) => {
               loaded.current.set(summary.id, message)
@@ -984,6 +1080,7 @@ export function App() {
             onUnread={() => toggleRead([{ ...openThread, seen: true }])}
             onSpam={() => spam([openThread])}
             onMove={() => chooseFolder([openThread])}
+            onMute={() => toggleMute([openThread])}
             onReply={reply}
           />
         ) : (
@@ -1024,6 +1121,19 @@ export function App() {
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'zero' && (
+        <Palette
+          commands={ZERO.map((z, i) => ({
+            id: `zero:${i}`,
+            label: z.label,
+            group: overlay.counts ? `${overlay.counts[i]} message${overlay.counts[i] === 1 ? '' : 's'}` : 'Counting…',
+            run: () => markAllDone(overlay.scope, overlay.cutoffs[i], overlay.counts?.[i]),
+          }))}
+          placeholder={`Mark done in ${overlay.where}…`}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'accounts' && <Accounts accounts={accounts} onChanged={refreshAccounts} onClose={() => setOverlay(null)} />}
       {composing && (

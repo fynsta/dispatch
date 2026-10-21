@@ -5,11 +5,13 @@ import { getAccount, listAccounts, removeAccount, saveAccount, setSecret, settin
 import { discover } from './discover.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
+import * as mute from './mute.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import * as pictures from './pictures.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import { unsubscribe } from './unsubscribe.js'
+import * as zero from './zero.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
@@ -36,18 +38,28 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) }
   }
 
-  // Every account keeps a connection idling in its inbox, which reports mail as it arrives.
+  // Every account keeps a connection idling in its inbox, which reports mail as it arrives. Mail for muted conversations
+  // goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
+  const swept = new Set()
   const watchAll = () =>
-    listAccounts().forEach((account) =>
-      mail.watch(account, (account, messages) => {
+    listAccounts().forEach((account) => {
+      mail.watch(account, async (account, arrived) => {
+        const messages = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
+        unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+        if (!messages.length) return
         broadcast({ type: 'mail', accountId: account.id })
         // Only mail that goes under Important in the split inbox notifies.
         const important = messages.filter((m) => !isOther(m))
         if (important.length) onNewMail?.(account, important)
-        unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
         schedule.answered(account, messages)
-      }),
-    )
+      })
+      if (swept.has(account.id)) return
+      swept.add(account.id)
+      mute
+        .sweep(account)
+        .then((count) => count && (log.info('mute: moved muted mail to Done', { account: account.id, count }), broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
+        .catch((error) => (log.warn('mute: could not look for muted mail', { account: account.id, error }), swept.delete(account.id)))
+    })
   watchAll()
 
   schedule.start((event) => {
@@ -208,6 +220,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
+  // The raw message, for "Show original".
+  app.get('/api/source', async (req, res) => {
+    const { account, folder, uid } = req.query
+    res.json({ source: await mail.source(getAccount(account), folder, uid) })
+  })
+
   app.get('/api/attachment', async (req, res) => {
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
@@ -236,7 +254,27 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       schedule.forget(account.id, folder, items)
       return moved
     })
+    if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(req.body.items)
     res.json({ undo: moves.filter(Boolean) })
+  })
+
+  app.get('/api/muted', (req, res) => res.json(mute.list()))
+
+  // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move.
+  app.post('/api/mute', async (req, res) => res.json({ undo: await mute.mute(req.body.threads) }))
+
+  app.post('/api/unmute', (req, res) => {
+    mute.unmute(req.body.threads)
+    res.json({})
+  })
+
+  // "Get me to zero" in the inbox of `account`, or of all of them, and in `split` if one is given: with `cutoffs`,
+  // how much each would mark done; with `before`, or with neither for all of it, marking it done, as /api/move answers.
+  app.post('/api/zero', async (req, res) => {
+    const { account, split, cutoffs, before } = req.body
+    const accounts = account ? [getAccount(account)] : listAccounts()
+    if (cutoffs) return res.json({ counts: await zero.count(accounts, split, cutoffs) })
+    res.json(await zero.markDone(accounts, split, before ?? null))
   })
 
   app.get('/api/scheduled', (req, res) => res.json(schedule.list()))

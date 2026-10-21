@@ -72,6 +72,8 @@ export type Scheduled = {
   /** `error` says why a message due already has not gone yet; it is tried again each minute. */
   sends: { id: string; at: string; accountId: string; to: string; subject: string; error: string | null }[]
 }
+/** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */
+export type Muted = { accountId: string; threadId: string | null; ids: string[] }
 export type Cursor = Record<string, number>
 export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[] }
 
