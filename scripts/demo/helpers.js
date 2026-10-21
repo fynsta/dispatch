@@ -113,5 +113,12 @@ window.demo = (() => {
     }
   }
 
-  return { sleep, $, say, press, keydown, keyHere, setValue, typeIn, pointAt, click, button, row, field, body, top, pickFiles }
+  /** Saves what shows now as <name>.png, when run.sh is given DEMO_SHOTS, after letting it settle. */
+  async function shot(name) {
+    await sleep(600)
+    console.log(`demo-shot:${name}`)
+    await sleep(300)
+  }
+
+  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, pointAt, click, button, row, field, body, top, pickFiles }
 })()

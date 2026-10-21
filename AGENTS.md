@@ -44,6 +44,10 @@ To show your change:
    captions out of step. Fix and run again until it is right.
 4. Send the user the `.mp4` and say in a line what it shows.
 
+For stills instead, such as the screenshots on the website, a driver calls `shot('<name>')` and `SHOTS=<folder>` saves
+each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look. `site-screens.js` takes the
+website's.
+
 Things that trip drivers up:
 
 - Keys are dispatched as `KeyboardEvent`s: global keys on `document.body`, composer keys where focus is

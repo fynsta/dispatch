@@ -43,11 +43,28 @@ if (seed.signature) await api('settings', { signatures: { [account.id]: seed.sig
 
 const client = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: email, pass: 'pass' }, logger: false })
 await client.connect()
+// A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) as
+// parts beside its text, `seen` and `starred`, and an `id` that a later message's `replyTo` names to join its conversation.
+const ids = {}
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
-  const headers = [`From: ${m.from}`, `To: ${name} <${email}>`, `Subject: ${m.subject}`, `Date: ${date}`, `Message-ID: <${crypto.randomUUID()}@test.local>`]
-  const raw = [...headers, 'Content-Type: text/plain; charset=utf-8', '', m.text.replace(/\n/g, '\r\n'), ''].join('\r\n')
-  await client.append('INBOX', raw)
+  const id = `<${crypto.randomUUID()}@test.local>`
+  const thread = m.replyTo ? ids[m.replyTo] : []
+  if (m.id) ids[m.id] = [...thread, id]
+  const headers = [`From: ${m.from}`, `To: ${m.to ?? `${name} <${email}>`}`, `Subject: ${m.subject}`, `Date: ${date}`, `Message-ID: ${id}`, 'MIME-Version: 1.0']
+  if (m.cc) headers.push(`Cc: ${m.cc}`)
+  if (m.replyTo) headers.push(`In-Reply-To: ${thread.at(-1)}`, `References: ${thread.join(' ')}`)
+  headers.push(...(m.headers ?? []))
+  const crlf = (text) => text.replace(/\r?\n/g, '\r\n')
+  const parts = [['text/plain; charset=utf-8', m.text]]
+  if (m.html) parts.push(['text/html; charset=utf-8', m.html])
+  if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
+  const body =
+    parts.length === 1
+      ? [`Content-Type: ${parts[0][0]}`, '', crlf(m.text), '']
+      : ['Content-Type: multipart/alternative; boundary="seed"', '', ...parts.flatMap(([type, text]) => ['--seed', `Content-Type: ${type}`, '', crlf(text)]), '--seed--', '']
+  const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : [])]
+  await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }
 await client.logout()
 console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s).`)

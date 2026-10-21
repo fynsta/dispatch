@@ -1,0 +1,81 @@
+// Takes the screenshots of the reference on the website (site/reference.html), into SHOTS:
+//
+//   THEME=light SHOTS=site/images SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
+//   THEME=dark SHOTS=site/images/dark SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
+//
+// then turns them into the WebPs the page shows (the dark run keeps only inbox and newsletter):
+//
+//   for f in site/images/**/*.png; do cwebp -quiet -q 80 -resize 2000 0 $f -o ${f%.png}.webp && rm $f; done
+async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => {
+  const seen = []
+  const key = (k, modifiers) => keydown(document.body, k, modifiers)
+  const open = async (re) => {
+    row(re).click()
+    await sleep(1500)
+  }
+  const back = async () => {
+    key('Escape')
+    await sleep(700)
+  }
+
+  seen.push(`rows: ${[...document.querySelectorAll('.row')].length}`)
+  await shot('inbox')
+
+  await open(/Team offsite/)
+  seen.push(`conversation: ${document.querySelectorAll('.message').length} messages`)
+  await shot('conversation')
+  await back()
+
+  key('k', { metaKey: true })
+  await sleep(500)
+  seen.push(`palette: ${$('.palette') ? 'open' : 'closed'}`)
+  await shot('palette')
+  await back()
+
+  key('j')
+  await sleep(300)
+  key('h')
+  await sleep(500)
+  seen.push(`snooze: ${$('.palette') ? 'open' : 'closed'}`)
+  await shot('snooze')
+  await back()
+
+  key('/')
+  await sleep(400)
+  await typeIn($('input[aria-label=Search]'), 'with:anna')
+  $('input[aria-label=Search]').form.requestSubmit()
+  await sleep(1500)
+  seen.push(`search rows: ${[...document.querySelectorAll('.row')].length}`)
+  await shot('search')
+  key('Escape')
+  await sleep(300)
+  $('input[aria-label=Search]') && keydown($('input[aria-label=Search]'), 'Escape')
+  await sleep(800)
+
+  await open(/Design review/)
+  await shot('invitation')
+  await back()
+
+  await open(/account has been limited/)
+  await shot('phishing')
+  await back()
+
+  await open(/Weekly Build/)
+  await shot('newsletter')
+  await back()
+
+  key('c')
+  await sleep(600)
+  await typeIn(field('To'), 'jonas', 10)
+  await sleep(500)
+  keydown(field('To'), 'Enter')
+  await typeIn(field('Subject'), 'Re: Q3 numbers', 10)
+  await typeIn(top(), 'Hi Jonas,\n\nthanks, these look **great**. Two things for the board:\n\n- the *new plans* on their own slide\n- churn next to revenue\n\nThe deck is attached.', 5)
+  await sleep(400)
+  await shot('composer')
+  keyHere('Enter', { metaKey: true })
+  await sleep(800)
+  seen.push(`asked: ${$('.ask')?.getAttribute('aria-label') ?? 'nothing'}`)
+  await shot('attachment-check')
+  return seen
+}

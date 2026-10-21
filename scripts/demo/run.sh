@@ -7,6 +7,7 @@
 # backend with a data folder of its own (never the real accounts), seeded with seed.mjs, and an offscreen window
 # that record.cjs films. Writes the .mp4, a contact sheet of stills beside it (-sheet.jpg) for checking the video
 # without watching it, and prints what the driver returned and what reached Mailpit. KEEP=1 keeps the work folder.
+# SHOTS=<folder> saves each shot(name) the driver takes there as <name>.png; THEME=dark and SCALE=2 set the look.
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -48,7 +49,7 @@ seed=${driver:r}.seed.json
 DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
