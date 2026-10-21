@@ -8,14 +8,17 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --ignore='^/(ui|scripts|site|assets|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
-# The Keychain trusts Dispatch by its signature, so every build needs the same one: a self-signed
-# "Dispatch Local Signing" certificate in the login keychain. Ad hoc signing changes with each build,
-# and macOS then asks again for "Dispatch Safe Storage".
-identity="Dispatch Local Signing"
-if security find-certificate -c "$identity" >/dev/null 2>&1; then
+# The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
+# an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,
+# self-signed or ad hoc, is placed by its code hash, which changes with every build, so macOS asks again
+# and "Always Allow" lasts until the next one. Xcode makes a free Apple Development certificate under
+# Settings → Accounts → Manage Certificates.
+identity=$(security find-identity -v -p codesigning |
+  awk '/"(Apple Development|Developer ID Application): / && !id { id = $2 } END { print id }')
+if [[ -n $identity ]]; then
   codesign --force --deep --sign "$identity" "$app"
 else
-  echo "No \"$identity\" certificate; signing ad hoc, so macOS will ask for the keychain again." >&2
+  echo "No Apple Development certificate; signing ad hoc, so macOS will ask for the keychain again." >&2
   codesign --force --deep --sign - "$app"
 fi
 rm -rf ~/Applications/Dispatch.app

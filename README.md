@@ -22,7 +22,7 @@ npm install
 npm run package
 ```
 
-This installs `~/Applications/Dispatch.app`, signed ad hoc.
+This installs `~/Applications/Dispatch.app`, signed with your Apple Development certificate if you have one (Xcode makes one for free under *Settings → Accounts → Manage Certificates*), else ad hoc. Ad hoc, macOS asks for the login keychain password after every build, because the Keychain knows such an app only by its code hash.
 
 ## Accounts
 
