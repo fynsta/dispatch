@@ -66,6 +66,8 @@ let base
 let port
 let server
 let broadcast
+let tell
+let move
 let scheduleEvents
 
 beforeAll(async () => {
@@ -77,6 +79,8 @@ beforeAll(async () => {
   base = new URL(started.url).origin
   port = Number(new URL(started.url).port)
   broadcast = started.broadcast
+  tell = started.tell
+  move = started.move
   scheduleEvents = schedule.start.mock.calls[0][0]
   expect(started.url).toBe(`${base}/?token=${token}`)
 })
@@ -920,10 +924,92 @@ describe('events', () => {
     stream.close()
   })
 
+  it('holds what it is told for a window that is not listening yet', async () => {
+    // The streams of the tests before have gone.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    tell({ type: 'mailto', url: 'mailto:anna@example.com' })
+    tell({ type: 'command', id: 'compose' })
+    const stream = await events()
+    expect(await stream.next()).toEqual({ type: 'mailto', url: 'mailto:anna@example.com' })
+    expect(await stream.next()).toEqual({ type: 'command', id: 'compose' })
+    tell({ type: 'command', id: 'search' })
+    expect(await stream.next()).toEqual({ type: 'command', id: 'search' })
+    stream.close()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    // Told once: a window opened later does not hear it again.
+    tell({ type: 'command', id: 'shortcuts' })
+    const again = await events()
+    expect(await again.next()).toEqual({ type: 'command', id: 'shortcuts' })
+    again.close()
+  })
+
   it('stops writing to a window that has gone', async () => {
     const stream = await events()
     stream.close()
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(() => broadcast({ type: 'scheduled' })).not.toThrow()
+  })
+})
+
+describe('the Mac app', () => {
+  it('offers nothing of it in a browser', async () => {
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null })
+    expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
+    expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
+  })
+
+  it('moves messages for the caller as /api/move does', async () => {
+    const one = account('one@example.com')
+    mail.move.mockResolvedValue({ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [] })
+    const items = [{ accountId: one.id, folder: 'INBOX', uid: 1, messageId: '<1@test>' }]
+    expect(await move(items, 'archive')).toEqual([{ accountId: one.id, from: 'Archive', to: 'INBOX', messages: [] }])
+    expect(mail.move).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', items, { role: 'archive' })
+    expect(schedule.forget).toHaveBeenCalledWith(one.id, 'INBOX', items)
+  })
+
+  describe('with it', () => {
+    const desktop = { quickLook: vi.fn(async () => {}), mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() } }
+    let app
+
+    beforeAll(async () => {
+      const listen = vi.spyOn(Server.prototype, 'listen')
+      const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
+      app = { server: listen.mock.contexts[0], base: new URL(started.url).origin }
+      listen.mockRestore()
+    })
+
+    afterAll(async () => {
+      app.server.closeAllConnections()
+      await new Promise((resolve) => app.server.close(resolve))
+    })
+
+    const call = async (path, body) => {
+      const response = await fetch(`${app.base}/api/${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'x-dispatch-token': token, 'content-type': 'application/json' },
+        body: body && JSON.stringify(body),
+      })
+      return { status: response.status, body: await response.json() }
+    }
+
+    it('says what it offers, and makes Dispatch the default mail app', async () => {
+      desktop.mailApp.isDefault.mockReturnValue(false)
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other' })
+      desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
+      expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
+      expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('shows an attachment in Quick Look, named, or by its place for one without a name', async () => {
+      const one = account('one@example.com')
+      const content = Buffer.from('%PDF')
+      mail.message.mockResolvedValue({ attachments: [{ filename: 'q3.pdf', content }, { content: Buffer.from('x') }] })
+      expect(await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 0 })).toEqual({ status: 200, body: {} })
+      expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 4)
+      expect(desktop.quickLook).toHaveBeenCalledWith('q3.pdf', content)
+      await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 1 })
+      expect(desktop.quickLook).toHaveBeenLastCalledWith('attachment-2', Buffer.from('x'))
+      expect(await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 5 })).toEqual({ status: 404, body: { error: 'No such attachment.' } })
+    })
   })
 })

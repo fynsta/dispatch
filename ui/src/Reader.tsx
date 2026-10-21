@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Moon, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Sun, Trash2 } from 'lucide-react'
+import { ArrowLeft, Bell, BellOff, Check, Clock, Eye, FolderInput, Forward, ImageOff, MailOpen, MailX, Moon, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
 import type { Bodies } from './bodies'
@@ -38,9 +38,11 @@ type Props = {
   onMove: () => void
   onMute?: () => void
   onReply: (kind: ReplyKind) => void
+  /** Shows an attachment in Quick Look, where the Mac app offers it. */
+  onQuickLook?: (summary: Summary, index: number) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, ...actions }: Props) {
+export function Reader({ thread, conversation, account, bodies, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, onQuickLook, ...actions }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -143,7 +145,7 @@ export function Reader({ thread, conversation, account, bodies, position, total,
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} />
+                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -171,6 +173,7 @@ function MessageBody({
   isOwn,
   onLoaded,
   onTrust,
+  onQuickLook,
 }: {
   summary: Summary
   bodies: Bodies
@@ -178,6 +181,7 @@ function MessageBody({
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
+  onQuickLook: Props['onQuickLook']
 }) {
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -239,9 +243,22 @@ function MessageBody({
       {message.attachments.length > 0 && (
         <div className="files">
           {message.attachments.map((a) => (
-            <a key={a.index} className="file" href={attachmentUrl(summary, a.index)} download={a.filename}>
-              <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
-            </a>
+            <span key={a.index} className="attachment">
+              {/* Space on a file, as in the Finder, shows it in Quick Look. */}
+              <a
+                className="file"
+                href={attachmentUrl(summary, a.index)}
+                download={a.filename}
+                onKeyDown={(e) => onQuickLook && e.key === ' ' && (e.preventDefault(), e.stopPropagation(), onQuickLook(summary, a.index))}
+              >
+                <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
+              </a>
+              {onQuickLook && (
+                <button className="icon" title="Quick Look  Space" aria-label={`Quick Look ${a.filename}`} onClick={() => onQuickLook(summary, a.index)}>
+                  <Eye size={14} />
+                </button>
+              )}
+            </span>
           ))}
         </div>
       )}

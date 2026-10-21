@@ -1053,6 +1053,11 @@ main {
   text-decoration: none;
 }
 
+.attachment {
+  display: inline-flex;
+  align-items: center;
+}
+
 a.file:hover {
   border-color: var(--accent);
   background: var(--hover);

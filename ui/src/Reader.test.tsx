@@ -272,6 +272,22 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveAttribute('href', expect.stringContaining('index=3'))
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.5 MB')
   })
+
+  it('shows attachments in Quick Look with its button or Space, where the Mac app offers it', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const onQuickLook = vi.fn()
+    open([message], { onQuickLook }, { '<files@test>': { attachments: [{ index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick Look q3.csv' }))
+    expect(onQuickLook).toHaveBeenCalledWith(message, 1)
+    fireEvent.keyDown(screen.getByRole('link', { name: /q3\.csv/ }), { key: ' ' })
+    expect(onQuickLook).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no Quick Look in a browser', async () => {
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    await screen.findByRole('link', { name: /q3\.csv/ })
+    expect(screen.queryByRole('button', { name: /Quick Look/ })).toBeNull()
+  })
 })
 
 describe('HTML mail', () => {

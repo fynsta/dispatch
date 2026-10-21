@@ -16,6 +16,7 @@ import {
   type Cursor,
   type Draft,
   type Folder,
+  type Message,
   type Moved,
   type Muted,
   type Page,
@@ -36,6 +37,7 @@ import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
+import { parseMailto } from './mailto'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, threadsOf, type Thread } from './threads'
 import { Tooltip } from './Tooltip'
@@ -58,7 +60,17 @@ type ZeroScope = { account?: string; split?: Split }
 type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
-type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string } | { type: 'scheduled' } | { type: 'notice'; text: string }
+type ServerEvent =
+  | { type: 'mail'; accountId: string }
+  | { type: 'open'; id: string }
+  | { type: 'scheduled' }
+  | { type: 'notice'; text: string }
+  // From the Mac app: a mail link opened, a reply typed into a notification, and a command picked in the menu bar.
+  | { type: 'mailto'; url: string }
+  | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
+  | { type: 'command'; id: string }
+/** What the Mac app offers beyond the browser; see /api/desktop. */
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
@@ -88,6 +100,8 @@ export function App() {
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
@@ -119,6 +133,7 @@ export function App() {
   const anchor = useRef<number | null>(null)
   const pendingOpen = useRef<string | null>(null)
   const reader = useRef<ReaderControl | null>(null)
+  const commandsRef = useRef<Command[]>([])
 
   const allThreads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
@@ -241,6 +256,10 @@ export function App() {
     api<Settings>('settings')
       .then(setSettings)
       .catch(() => {})
+      .finally(() => setSettingsLoaded(true))
+    api<Desktop>('desktop')
+      .then(setDesktop)
+      .catch(() => {})
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted])
 
   // Which accounts there are: a label or color changed leaves the list as it is.
@@ -273,9 +292,20 @@ export function App() {
     return () => clearInterval(timer)
   }, [reading, search, load, refreshUnread, refreshScheduled])
 
+  // What the Mac app asks for waits until there are accounts to write from, and their signatures.
+  const waiting = useRef<ServerEvent[]>([])
+  const ready = Boolean(accounts?.length) && settingsLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   onEvent.current = (event) => {
-    if (event.type === 'mail') {
+    if ((event.type === 'mailto' || event.type === 'reply' || event.type === 'command') && !ready) {
+      waiting.current.push(event)
+    } else if (event.type === 'mailto') {
+      writeTo(event.url)
+    } else if (event.type === 'reply') {
+      replyFromNotification(event.item, event.text)
+    } else if (event.type === 'command') {
+      runCommand(event.id)
+    } else if (event.type === 'mail') {
       refreshUnread()
       if (!reading && !search) load('merge')
     } else if (event.type === 'open') {
@@ -297,6 +327,9 @@ export function App() {
     source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
     return () => source.close()
   }, [])
+  useEffect(() => {
+    if (ready) waiting.current.splice(0).forEach((event) => onEvent.current(event))
+  }, [ready])
 
   useEffect(() => {
     const id = pendingOpen.current
@@ -661,6 +694,56 @@ export function App() {
     if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
+  /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
+  function writeTo(url: string) {
+    const id = view.account ?? accounts?.[0]?.id
+    if (!id) return
+    const { body, ...fields } = parseMailto(url)
+    if (composing) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
+    setOverlay(null)
+    const draft = blankDraft(id, settings.signatures?.[id])
+    setComposing({ draft: { ...draft, ...fields, text: body + draft.text } })
+  }
+
+  /** A reply typed into a notification: written above the quote, as R would, and sent as the composer sends. */
+  async function replyFromNotification(item: Extract<ServerEvent, { type: 'reply' }>['item'], text: string) {
+    const account = accounts?.find((a) => a.id === item.accountId)
+    if (!account) return
+    try {
+      const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
+      const draft = replyDraft('reply', message, account, settings.signatures?.[account.id])
+      send({ ...draft, text: text.trim() + draft.text })
+    } catch (e) {
+      notify(`The reply was not sent: ${(e as Error).message}`, false, 6000)
+    }
+  }
+
+  /** A command picked in the menu bar, as the palette runs it; the composer keeps its message, as it keeps its keys. */
+  function runCommand(id: string) {
+    if (id === 'palette') return setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
+    if (composing) return
+    setOverlay(null)
+    commandsRef.current.find((c) => c.id === id)?.run()
+  }
+
+  async function makeDefaultMailApp() {
+    try {
+      const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
+      setDesktop((d) => ({ ...d, mailApp }))
+      notify(mailApp === 'default' ? 'Mail links open in Dispatch now' : 'macOS asks whether mail links should open in Dispatch')
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  async function quickLook(summary: Summary, index: number) {
+    try {
+      await api('quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** Sends after a few seconds, in which Z brings the message back to the composer. */
   function send(draft: Draft) {
     setComposing(null)
@@ -1010,6 +1093,7 @@ export function App() {
       ? [{ id: 'sort-sender', label: `Put mail from ${sender} under ${otherSplit === 'important' ? 'Important' : 'Other'}`, group: 'Split inbox', run: () => sortSender(sender, otherSplit) }]
       : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
+    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
     { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
     ...accounts.map((a) => ({
@@ -1044,6 +1128,7 @@ export function App() {
       })),
     ),
   ]
+  commandsRef.current = commands
 
   return (
     <div className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}>
@@ -1178,6 +1263,7 @@ export function App() {
               onMove={() => chooseFolder([openThread])}
               onMute={() => toggleMute([openThread])}
               onReply={reply}
+              onQuickLook={desktop.quickLook ? quickLook : undefined}
             />
           ) : (
             <MessageList

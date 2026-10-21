@@ -1,4 +1,7 @@
-import { app, BrowserWindow, nativeTheme, Notification, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, Notification, shell } from 'electron'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './server/index.js'
 
@@ -7,6 +10,28 @@ const headless = process.env.DISPATCH_HEADLESS === '1'
 
 app.setName('Dispatch')
 let origin
+let server
+// A mail link that launched Dispatch comes before the server is up, and is written once it is.
+let mailto = null
+// Notifications are kept until they close: one that is collected takes its buttons' handlers with it.
+const notifications = new Set()
+
+// Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes; it becomes the
+// default only when asked to, from ⌘K, since macOS has the user confirm that and it is theirs to choose.
+app.on('open-url', (event, url) => {
+  if (!/^mailto:/i.test(url)) return
+  event.preventDefault()
+  if (server) show({ type: 'mailto', url })
+  else mailto = url
+})
+
+/** Brings a window forward, opening one if none is, and hands the UI `event`, which waits for it to have loaded. */
+function show(event) {
+  const window = BrowserWindow.getAllWindows()[0] ?? openWindow()
+  window.show()
+  window.focus()
+  if (event) server.tell(event)
+}
 
 function openWindow() {
   const window = new BrowserWindow({
@@ -32,23 +57,42 @@ function openWindow() {
   return window
 }
 
-/** A notification per new message while Dispatch is in the background; one for all of them when many come at once. */
-function notify(account, messages, broadcast) {
+/**
+ * A notification per new message while Dispatch is in the background; one for all of them when many come at once.
+ * A message's has Done, and Reply, which writes the reply into a reply in the window and sends it as the composer
+ * does, after the delay in which Z takes it back.
+ */
+function notify(account, messages) {
   if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
   const shown =
     messages.length > 3
       ? [{ title: `${messages.length} new messages`, body: account.email }]
-      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || '(no subject)', id: m.id }))
-  for (const { title, body, id } of shown) {
-    const notification = new Notification({ title, body, silent: false })
-    // Clicking brings Dispatch forward and opens the message.
-    notification.on('click', () => {
-      const window = BrowserWindow.getAllWindows()[0] ?? openWindow()
-      window.show()
-      window.focus()
-      if (id) broadcast({ type: 'open', id })
+      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || '(no subject)', message: m }))
+  for (const { title, body, message } of shown) {
+    const notification = new Notification({
+      title,
+      body,
+      silent: false,
+      ...(message && { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }),
     })
+    const item = message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId }
+    // Clicking brings Dispatch forward and opens the message.
+    notification.on('click', () => show(message && { type: 'open', id: message.id }))
+    notification.on('action', ({ actionIndex }) => actionIndex === 0 && markDone(account, item, body))
+    notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
+    notification.on('close', () => notifications.delete(notification))
+    notifications.add(notification)
     notification.show()
+  }
+}
+
+/** Done from a notification: straight to the account's Done, without the window, which then shows the inbox without it. */
+async function markDone(account, item, subject) {
+  try {
+    await server.move([item], 'archive')
+    server.broadcast({ type: 'mail', accountId: account.id })
+  } catch (e) {
+    alert(`“${subject}” could not be marked done: ${e.message}`)
   }
 }
 
@@ -56,31 +100,88 @@ function notify(account, messages, broadcast) {
 function alert(text) {
   if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
   const notification = new Notification({ title: 'Dispatch', body: text })
-  notification.on('click', () => (BrowserWindow.getAllWindows()[0] ?? openWindow()).show())
+  notification.on('click', () => show())
+  notification.on('close', () => notifications.delete(notification))
+  notifications.add(notification)
   notification.show()
 }
 
+/**
+ * The menu bar: the standard App, Edit and Window menus, and Dispatch's own commands, which the window runs as its
+ * palette would. The window sees every key first and handles its own, so a shortcut that reaches the menu is one it
+ * left alone, such as C typed into the composer: only a click on the item runs the command.
+ */
+function setMenu() {
+  const command = (label, id, accelerator) => ({
+    label,
+    accelerator,
+    click: (item, window, event) => event?.triggeredByAccelerator || show({ type: 'command', id }),
+  })
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      {
+        label: 'File',
+        submenu: [command('Compose', 'compose', 'C'), command('Search', 'search', '/'), { type: 'separator' }, { role: 'close' }],
+      },
+      { role: 'editMenu' },
+      {
+        label: 'View',
+        submenu: [
+          command('Command Palette', 'palette', 'CmdOrCtrl+K'),
+          command('Show or Hide Sidebar', 'sidebar', 'Ctrl+Cmd+S'),
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
+      { role: 'windowMenu' },
+      { role: 'help', submenu: [command('Keyboard Shortcuts', 'shortcuts', '?')] },
+    ]),
+  )
+}
+
+// Quick Look reads files, so an attachment is written to a folder of Dispatch's own, emptied when it quits.
+let previews
+function quickLook(filename, content) {
+  previews ??= mkdtempSync(join(tmpdir(), 'dispatch-quicklook-'))
+  // A folder per file keeps its name, which Quick Look shows and reads its kind from.
+  const folder = mkdtempSync(join(previews, 'file-'))
+  const path = join(folder, basename(filename).replace(/^\.+/, '') || 'attachment')
+  writeFileSync(path, content)
+  ;(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.previewFile(path, basename(path))
+}
+app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
+
 app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
-  const { url, broadcast } = await startServer({
+  server = await startServer({
     port: headless ? 4517 : 0,
     token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
     onUnread: (count) => app.dock?.setBadge(count ? String(count) : ''),
     // Without a window there is nothing for a notification to bring forward.
-    onNewMail: headless ? undefined : (account, messages) => notify(account, messages, broadcast),
+    onNewMail: headless ? undefined : notify,
     onAlert: headless ? undefined : alert,
+    // Making the default needs the app's own bundle: run from the repository it would be Electron's.
+    desktop: headless ? undefined : { quickLook, mailApp: app.isPackaged ? mailApp : undefined },
     keepLog: true,
   })
-  origin = url
+  origin = server.url
   if (headless) {
-    console.log(`Dispatch backend ready: ${url}`)
+    console.log(`Dispatch backend ready: ${server.url}`)
     return
   }
-  openWindow()
+  setMenu()
+  show(mailto && { type: 'mailto', url: mailto })
+  mailto = null
   app.on('activate', () => BrowserWindow.getAllWindows().length || openWindow())
 })
+
+const mailApp = {
+  isDefault: () => app.isDefaultProtocolClient('mailto'),
+  makeDefault: () => app.setAsDefaultProtocolClient('mailto'),
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

@@ -1114,3 +1114,119 @@ describe('news from the server', () => {
     await waitFor(() => expect(server.requests('GET scheduled')).toHaveLength(2))
   })
 })
+
+describe('from the Mac app', () => {
+  it('writes to a mail link in the composer, the body above the signature', async () => {
+    const server = inbox()
+    server.settings = { signatures: { a1: 'Me' } }
+    await start(server)
+    emit({ type: 'mailto', url: 'mailto:anna@example.com?cc=ben@example.com&subject=Lunch%3F&body=Hi%20Anna%2C' })
+    await waitFor(() => expect(field('Subject')).toHaveValue('Lunch?'))
+    expect(field('To')).toHaveValue('anna@example.com')
+    expect(field('Cc')).toHaveValue('ben@example.com')
+    expect(body()).toHaveValue('Hi Anna,\n\n-- \nMe')
+  })
+
+  it('writes to a mail link that came before the accounts had loaded', async () => {
+    const server = inbox()
+    server.install()
+    render(<App />)
+    emit({ type: 'mailto', url: 'mailto:anna@example.com' })
+    await waitFor(() => expect(field('To')).toHaveValue('anna@example.com'))
+  })
+
+  it('keeps the message being written when a mail link comes', async () => {
+    await start()
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    emit({ type: 'mailto', url: 'mailto:anna@example.com' })
+    await toasted('Send or close this message to write to anna@example.com.')
+    expect(field('Subject')).toHaveValue('Plans')
+  })
+
+  it('sends a reply typed into a notification after the usual delay, which Z takes back', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = await start()
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: numbers.uid, messageId: numbers.messageId }, text: ' Sounds good. ' })
+    await toasted('Sending…')
+    expect(server.requests('POST send')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST send')[0].body).toMatchObject({
+      accountId: 'a1',
+      to: 'Ben Okafor <ben@example.com>',
+      subject: 'Re: Quarterly numbers',
+      inReplyTo: '<numbers@test>',
+      text: expect.stringMatching(/^Sounds good\.\n\nOn .*, Ben Okafor <ben@example.com> wrote:\n> Text of Quarterly numbers$/),
+    })
+
+    emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: numbers.uid, messageId: numbers.messageId }, text: 'Wait' })
+    await toasted('Sending…')
+    press('z')
+    await waitFor(() => expect(body().value).toMatch(/^Wait\n/))
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(server.requests('POST send')).toHaveLength(1)
+  })
+
+  it('says so when the message a notification replied to has gone', async () => {
+    await start()
+    emit({ type: 'reply', item: { accountId: 'a1', folder: 'INBOX', uid: 999, messageId: null }, text: 'Hi' })
+    await toasted('The reply was not sent: This message is gone; it may have been moved.')
+  })
+
+  it('runs the commands picked in the menu bar', async () => {
+    await start()
+    emit({ type: 'command', id: 'shortcuts' })
+    expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
+    emit({ type: 'command', id: 'palette' })
+    expect(document.querySelector('.palette')).toBeInTheDocument()
+    emit({ type: 'command', id: 'palette' })
+    expect(document.querySelector('.palette')).toBeNull()
+    emit({ type: 'command', id: 'search' })
+    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
+    emit({ type: 'command', id: 'compose' })
+    await waitFor(() => expect(field('Subject')).toHaveValue(''))
+  })
+
+  it('leaves the composer to its message when Compose is picked in the menu bar', async () => {
+    await start()
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    emit({ type: 'command', id: 'compose' })
+    expect(field('Subject')).toHaveValue('Plans')
+  })
+
+  it('offers to make Dispatch the default mail app where it is not', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'other' }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('k', { metaKey: true })
+    fireEvent.click(palette().getByText('Make Dispatch the default mail app'))
+    await toasted('Mail links open in Dispatch now')
+    press('k', { metaKey: true })
+    expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
+  })
+
+  it('offers neither in a browser', async () => {
+    const server = await start()
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('k', { metaKey: true })
+    expect(palette().queryByText('Make Dispatch the default mail app')).toBeNull()
+  })
+
+  it('shows attachments in Quick Look', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default' }
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    server.bodies.set('<numbers@test>', { attachments: [{ index: 2, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('Enter')
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick Look q3.pdf' }))
+    await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(1))
+    expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 2 })
+    fireEvent.keyDown(screen.getByRole('link', { name: /q3\.pdf/ }), { key: ' ' })
+    await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(2))
+  })
+})

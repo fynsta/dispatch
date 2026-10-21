@@ -96,6 +96,8 @@ export class FakeServer {
   /** What "get me to zero" would mark done for each cutoff it is asked about. */
   zeroCounts: number[] = [0, 0, 0, 0]
   settings: Settings = {}
+  /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null } = { quickLook: false, mailApp: null }
   contacts: Contact[] = []
   /** Accounts that fail to list their messages. */
   errors: { email: string; error: string }[] = []
@@ -202,6 +204,9 @@ export class FakeServer {
     },
     'GET folders': () => this.accounts.map((a) => ({ accountId: a.id, folders: this.foldersOf(a.id) })),
     'GET settings': () => this.settings,
+    'GET desktop': () => this.desktop,
+    'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
+    'POST quicklook': () => ({}),
     'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
     'GET scheduled': () => this.scheduled,
     'GET contacts': () => this.contacts,

@@ -16,11 +16,14 @@ import * as zero from './zero.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
- * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too;
+ * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too, or `tell`, which
+ * holds what it says until a window listens; `move(items, to)` moves messages as /api/move does;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js); tests leave it off.
+ * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
+ * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, keepLog }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, desktop, keepLog }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -31,6 +34,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, and { type: 'notice', text } to show.
   const listeners = new Set()
   const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
+  // What the caller tells the UI, such as a mail link to write to, waits for a window that is still loading, or about to open.
+  const held = []
+  const tell = (event) => (listeners.size ? broadcast(event) : held.push(event))
 
   async function unreadCounts() {
     const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
@@ -89,6 +95,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
     listeners.add(res)
+    held.splice(0).forEach((event) => res.write(`data: ${JSON.stringify(event)}\n\n`))
     req.on('close', () => listeners.delete(res))
   })
 
@@ -283,16 +290,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }, and returns how to undo it.
-  app.post('/api/move', async (req, res) => {
-    const to = typeof req.body.to === 'string' ? { role: req.body.to } : req.body.to
-    const moves = await byFolder(req.body.items, async (account, folder, items) => {
+  async function move(items, to) {
+    to = typeof to === 'string' ? { role: to } : to
+    const moves = await byFolder(items, async (account, folder, items) => {
       const moved = await mail.move(account, folder, items, to)
       schedule.forget(account.id, folder, items)
       return moved
     })
-    if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(req.body.items)
-    res.json({ undo: moves.filter(Boolean) })
-  })
+    if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(items)
+    return moves.filter(Boolean)
+  }
+  app.post('/api/move', async (req, res) => res.json({ undo: await move(req.body.items, req.body.to) }))
 
   app.get('/api/muted', (req, res) => res.json(mute.list()))
 
@@ -399,6 +407,25 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.get('/api/settings', (req, res) => res.json(settings()))
 
+  // What the Mac app offers beyond the browser: Quick Look, and whether it opens mail links ('default'), could ('other'), or cannot (null).
+  const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
+  app.get('/api/desktop', (req, res) => res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp() }))
+
+  app.post('/api/desktop/mail-app', (req, res) => {
+    if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the Mac app can open mail links.' })
+    desktop.mailApp.makeDefault()
+    res.json({ mailApp: mailApp() })
+  })
+
+  app.post('/api/quicklook', async (req, res) => {
+    if (!desktop?.quickLook) return res.status(404).json({ error: 'Quick Look is only in the Mac app.' })
+    const { account, folder, uid, index } = req.body
+    const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
+    if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
+    await desktop.quickLook(attachment.filename ?? `attachment-${Number(index) + 1}`, attachment.content)
+    res.json({})
+  })
+
   app.post('/api/settings', (req, res) => {
     updateSettings(req.body)
     res.json(settings())
@@ -418,7 +445,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const listener = app.listen(port, '127.0.0.1')
   await once(listener, 'listening')
   listeningPort = listener.address().port
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, move }
 }
 
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */

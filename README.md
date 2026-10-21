@@ -13,7 +13,10 @@ A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsof
 - **Undo.** `Z` takes back the last Done, Delete, move, star or read change, and a send for five seconds after it.
 - **Drafts.** What you write is saved to the account's Drafts folder as you go; opening a draft carries on with it.
 - **Recipients.** To, Cc and Bcc suggest the people you write to and hear from.
-- **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background.
+- **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same five seconds in which `Z` in the window takes it back.
+- **Mail links.** Dispatch opens `mailto:` links in the composer, with To, Cc, Bcc, Subject and the body filled in, also when the link starts it. ⌘K → Make Dispatch the default mail app makes it the app macOS opens them in.
+- **Menu bar.** Compose, Search, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay the window's: `C` typed in the composer stays a letter.
+- **Quick Look.** The eye beside an attachment, or `Space` on it, shows it in Quick Look without saving it anywhere you'd have to clean up.
 - **Snooze.** `H` puts a conversation away until later today, tomorrow, the weekend, next week or a time you type (“fri 3pm”, “in 2 hours”, “3.11.”). It waits in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. `G` `H` shows what is snoozed and when it comes back.
 - **Send later.** `⌘⇧↵` in the composer sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next starts; ⌘K lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
 - **Remind me.** `⌘⇧H` in the composer picks when a message comes back if nobody has answered it by then. A reply from someone ends the reminder; otherwise the message returns from Sent to the top of the inbox, unread, with a notification. ⌘K lists what waits for a reply.
