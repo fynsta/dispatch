@@ -5,6 +5,7 @@ import { GRAPH_SEND_SCOPE, MAILBOX_SCOPES } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
+// Signing in asks for it with mail, so a new account can change them at once.
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
 
 const PROVIDERS = {
@@ -13,10 +14,8 @@ const PROVIDERS = {
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
     // Contacts, read only, are for their pictures (see pictures.js); mail works without them, if someone unticks them.
-    scope: 'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
+    scope: `openid email profile https://mail.google.com/ ${GMAIL_SETTINGS_SCOPE} https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly`,
     params: { access_type: 'offline', prompt: 'consent' },
-    // Mailbox settings are asked for apart, when they are first changed, so signing in for mail never waits on them.
-    settings: { scope: GMAIL_SETTINGS_SCOPE, params: { include_granted_scopes: 'true' } },
     // Google's desktop clients redirect to the loopback IP; Microsoft's to http://localhost.
     host: '127.0.0.1',
   },
@@ -25,10 +24,10 @@ const PROVIDERS = {
     authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     scope: 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All',
-    // Sending goes through Graph, so mailboxes need no SMTP AUTH. One sign-in consents to both; the refresh token gets a token for each.
-    alsoConsent: GRAPH_SEND_SCOPE,
+    // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. One sign-in
+    // consents to all of it; the refresh token gets a token for each.
+    alsoConsent: `${GRAPH_SEND_SCOPE} ${MAILBOX_SCOPES}`,
     params: { prompt: 'select_account' },
-    settings: { alsoConsent: MAILBOX_SCOPES },
     host: 'localhost',
   },
 }
@@ -43,16 +42,9 @@ function registration(provider) {
   return client
 }
 
-/**
- * The provider's sign-in page for this sign-in, which redirects back to this server on `port`. With `settings`, it asks
- * for access to the mailbox's settings as well, besides what the account has already.
- */
-export function startSignIn(provider, loginHint, port, { settings = false } = {}) {
-  const { authorize, host } = PROVIDERS[provider]
-  const extra = (settings && PROVIDERS[provider].settings) || {}
-  const scope = [PROVIDERS[provider].scope, extra.scope].filter(Boolean).join(' ')
-  const alsoConsent = [PROVIDERS[provider].alsoConsent, extra.alsoConsent].filter(Boolean).join(' ')
-  const params = { ...PROVIDERS[provider].params, ...extra.params }
+/** The provider's sign-in page for this sign-in, which redirects back to this server on `port`. */
+export function startSignIn(provider, loginHint, port) {
+  const { authorize, scope, alsoConsent, params, host } = PROVIDERS[provider]
   const state = randomBytes(16).toString('base64url')
   const verifier = randomBytes(32).toString('base64url')
   const redirectUri = `http://${host}:${port}/oauth/callback`

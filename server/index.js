@@ -180,9 +180,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
-  // With `settings`, a sign-in again that also allows Dispatch to change the mailbox's settings.
   app.post('/api/oauth', (req, res) => {
-    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort, { settings: Boolean(req.body.settings) })
+    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort)
     openExternal(url)
     res.json({ state, url })
   })
@@ -563,7 +562,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((error) => {
         if (!error) return
-        const why = error.access ? 'Dispatch may not change Gmail’s settings yet: ⌘K → Allow changes to settings' : error.message
+        const why = error.access ? 'Sign in to it again, with ⌘K → Add account, to let Dispatch change Gmail’s settings.' : error.message
         broadcast({ type: 'notice', text: `${account.email}’s signature is saved in Dispatch, not in Gmail. ${why}` })
       })
     }
@@ -577,7 +576,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.use((error, req, res, next) => {
     // The path alone: the query has the token, and what was searched for.
     log.warn(`${req.method} ${req.path} failed`, { error })
-    // `access`: the provider has not allowed what was asked yet, which signing in again for settings may.
+    // `access`: the provider has not allowed what was asked yet, as for an account added before Dispatch asked for it; signing in again may.
     res.status(error.access ? 403 : 500).json({ error: error.message, ...(error.access && { access: error.access }) })
   })
 

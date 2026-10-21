@@ -5,7 +5,7 @@ import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.js'
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
 
-/** An error the UI answers by offering to sign in again, for access to the mailbox's settings. */
+/** An error the UI answers by offering to sign in again: an account added before Dispatch asked for its settings has no access to them. */
 export const needsAccess = (provider, message) => Object.assign(new Error(message), { access: provider })
 
 /**
@@ -13,7 +13,7 @@ export const needsAccess = (provider, message) => Object.assign(new Error(messag
  * (`settings: true`) need the account to have allowed GMAIL_SETTINGS_SCOPE, and fail with `access` set until it has.
  */
 export async function gmail(account, path, { method = 'GET', body, settings = false } = {}) {
-  if (settings && !(await hasScope(account, GMAIL_SETTINGS_SCOPE))) throw needsAccess('google', 'Google hasn’t allowed Dispatch to change this account’s Gmail settings yet.')
+  if (settings && !(await hasScope(account, GMAIL_SETTINGS_SCOPE))) throw needsAccess('google', 'Dispatch may not change this account’s Gmail settings yet. Sign in again to allow it.')
   const response = await fetch(`${GMAIL}${path}`, {
     method,
     headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
@@ -22,7 +22,7 @@ export async function gmail(account, path, { method = 'GET', body, settings = fa
   if (response.status === 204) return null
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
-  if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', 'Google hasn’t allowed Dispatch to change this account’s Gmail settings yet.')
+  if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', 'Dispatch may not change this account’s Gmail settings yet. Sign in again to allow it.')
   throw new Error(answer.error?.message ?? `Gmail answered ${response.status}.`)
 }
 
@@ -33,7 +33,7 @@ export async function gmail(account, path, { method = 'GET', body, settings = fa
 export async function graph(account, path, { method = 'GET', body } = {}) {
   const token = await accessToken(account, MAILBOX_SCOPES).catch((error) => {
     // AADSTS65001: nobody has consented to the scopes yet; others, such as AADSTS90094, that only an admin may.
-    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', 'Microsoft hasn’t allowed Dispatch to change this mailbox’s settings yet.') : error
+    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', 'Dispatch may not change this mailbox’s settings yet. Sign in again to allow it.') : error
   })
   const response = await fetch(`${GRAPH}${path}`, {
     method,

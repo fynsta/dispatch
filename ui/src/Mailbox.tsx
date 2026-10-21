@@ -6,7 +6,7 @@ import { folderName } from './folders'
 /*
  * The mailbox's own settings, kept with its mail (see server/mailbox.js): its auto-reply, and the filters that sort new mail.
  * Each sheet works for one account or several at once: what it offers is what all of them can do, and saving goes to each.
- * Changing them in Gmail or Outlook needs access signing in for mail does not give; the sheets offer to sign in for it.
+ * Signing in to Gmail or Outlook allows changing them; an account added before Dispatch asked for that offers to sign in again.
  */
 
 const KEEPER = { google: 'Gmail', microsoft: 'Outlook', sieve: 'your mail server', dispatch: 'Dispatch' }
@@ -28,8 +28,8 @@ function useLoaded<T>(path: string) {
 }
 
 /**
- * Signs in again, in the browser, for access to the mailbox's settings, and says when that is done. A work account's
- * organisation may have to approve it first.
+ * Signs in again, in the browser, for an account added before Dispatch asked to change its settings, and says when that
+ * is done. A work account's organisation may have to approve it first.
  */
 export function AllowAccess({ account, onAllowed }: { account: Account; onAllowed: () => void }) {
   const [state, setState] = useState<{ waiting?: string; error?: string }>({})
@@ -48,7 +48,7 @@ export function AllowAccess({ account, onAllowed }: { account: Account; onAllowe
 
   async function allow() {
     try {
-      const { state: waiting } = await api<{ state: string }>('oauth', { provider: account.kind, email: account.email, settings: true })
+      const { state: waiting } = await api<{ state: string }>('oauth', { provider: account.kind, email: account.email })
       setState({ waiting })
     } catch (e) {
       setState({ error: (e as Error).message })
@@ -59,11 +59,11 @@ export function AllowAccess({ account, onAllowed }: { account: Account; onAllowe
   return (
     <div className="allow-access">
       <p className="muted small">
-        {provider} asks you once to let Dispatch change this mailbox’s settings.
+        This account was added before Dispatch asked {provider} to let it change the mailbox’s settings. Signing in again allows it.
         {account.kind === 'microsoft' && ' At work or school, your organisation’s admin may have to approve it first.'}
       </p>
       <button type="button" className="primary" onClick={allow} disabled={Boolean(state.waiting)}>
-        {state.waiting ? `Waiting for ${provider}…` : `Allow in ${provider}`}
+        {state.waiting ? `Waiting for ${provider}…` : `Sign in to ${provider} again`}
       </button>
       {state.error && <p className="error small">{state.error}</p>}
     </div>

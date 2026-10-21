@@ -826,16 +826,6 @@ export function App() {
     })
   }
 
-  /** Signs in again in the browser, to let Dispatch change the account's settings in Gmail or Outlook. */
-  async function allowSettings(account: Account) {
-    try {
-      await api('oauth', { provider: account.kind, email: account.email, settings: true })
-      notify(`Allow Dispatch in the browser; then change ${accountName(account)}’s settings again.`)
-    } catch (e) {
-      notify((e as Error).message)
-    }
-  }
-
   /** V: the palette, listing the folders of the conversations' account to move them to. */
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, 'moved to a folder')) return
@@ -1526,16 +1516,6 @@ export function App() {
       group: 'Settings',
       run: () => chooseAccounts('New filter for…', (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
     },
-    ...(accounts.some((a) => a.kind !== 'password')
-      ? [
-          {
-            id: 'allow-settings',
-            label: 'Allow changes to settings',
-            group: 'Settings',
-            run: () => chooseAccounts('Allow changes to settings of…', ([a]) => allowSettings(a), { among: accounts.filter((a) => a.kind !== 'password') }),
-          },
-        ]
-      : []),
     { id: 'folder-color', label: 'Folder color', group: 'Settings', run: chooseFolderColor },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({

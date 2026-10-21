@@ -79,17 +79,17 @@ describe('AutoReplySheet', () => {
     expect(await screen.findByText(/doesn’t let apps set an auto-reply/)).toBeInTheDocument()
   })
 
-  it('offers to sign in for access when Google has not allowed changes yet', async () => {
+  it('offers to sign in again for an account added before Dispatch asked to change its settings', async () => {
     answers['GET autoreply'] = replyState()
-    answers['PUT autoreply'] = Object.assign(new Error('Google hasn’t allowed Dispatch to change this account’s Gmail settings yet.'), { access: 'google' })
+    answers['PUT autoreply'] = Object.assign(new Error('Dispatch may not change this account’s Gmail settings yet. Sign in again to allow it.'), { access: 'google' })
     answers['POST oauth'] = { state: 's1' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     render(<AutoReplySheet accounts={[gmail]} onSaved={() => {}} onClose={() => {}} />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(/hasn’t allowed Dispatch/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Allow in Google' }))
-    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'google', email: 'gina@gmail.com', settings: true })
+    expect(await screen.findByText(/Sign in again to allow it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
+    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'google', email: 'gina@gmail.com' })
     expect(await screen.findByRole('button', { name: 'Waiting for Google…' })).toBeDisabled()
     expect(sent.filter((s) => s.key === 'PUT autoreply')).toHaveLength(1)
   })

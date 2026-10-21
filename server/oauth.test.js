@@ -54,7 +54,8 @@ describe('startSignIn', () => {
       client_id: 'google-id',
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
-      scope: 'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
+      scope:
+        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',
@@ -64,23 +65,15 @@ describe('startSignIn', () => {
     })
   })
 
-  it('opens Microsoft’s sign-in, which comes back to localhost and consents to sending through Graph too', () => {
+  it('opens Microsoft’s sign-in, which comes back to localhost and consents to Graph too, for sending and the mailbox’s settings', () => {
     const { url } = startSignIn('microsoft', 'me@company.com', 5000)
     expect(url.startsWith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?')).toBe(true)
     const params = paramsOf(url)
     expect(params.redirect_uri).toBe('http://localhost:5000/oauth/callback')
-    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE}`)
+    expect(params.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic`)
     expect(params.prompt).toBe('select_account')
     expect(params.login_hint).toBe('me@company.com')
     expect(params.client_id).toBe('microsoft-id')
-  })
-
-  it('asks for access to the mailbox’s settings too, when signing in for them', () => {
-    const google = paramsOf(startSignIn('google', 'me@gmail.com', 4517, { settings: true }).url)
-    expect(google.scope.split(' ')).toContain('https://www.googleapis.com/auth/gmail.settings.basic')
-    expect(google.include_granted_scopes).toBe('true')
-    const microsoft = paramsOf(startSignIn('microsoft', 'me@company.com', 4517, { settings: true }).url)
-    expect(microsoft.scope).toBe(`${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic`)
   })
 
   it('leaves out the login hint without an address', () => {

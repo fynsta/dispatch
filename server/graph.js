@@ -1,7 +1,7 @@
 // Microsoft accounts send through Microsoft Graph, which unlike SMTP works without SMTP AUTH turned on for the mailbox.
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
-// Signing in for mail never asks for these, so an admin's approval of mail does not wait on them.
+// Signing in asks for these with mail.
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'
 
 /**
