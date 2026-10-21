@@ -28,6 +28,9 @@ import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
+import { startOfDay } from './calendar'
+import { CalendarSettings, SubscribeCalendar } from './Calendars'
+import { CalendarView, type CalendarHandle } from './CalendarView'
 import {
   accountName,
   api,
@@ -43,6 +46,7 @@ import {
   shortName,
   type Account,
   type Attachment,
+  type CalendarInfo,
   type Cursor,
   type Draft,
   type Feed,
@@ -63,6 +67,7 @@ import {
   type Summary,
 } from './api'
 import { Composer, type Attaching } from './Composer'
+import { DayPanel } from './DayPanel'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
@@ -99,6 +104,8 @@ type Overlay =
   | { name: 'new-filter'; accountIds: string[] }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
+  | { name: 'subscribe-calendar' }
+  | { name: 'calendars' }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
@@ -113,6 +120,7 @@ type ServerEvent =
   | { type: 'open'; id: string }
   | { type: 'scheduled' }
   | { type: 'notice'; text: string }
+  | { type: 'calendar' }
   // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
   | { type: 'mailto'; url: string }
   | { type: 'link'; url: string }
@@ -124,7 +132,7 @@ type FolderSize = { folders: number; messages: number }
 type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
-const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
+const GO_KEYS: Record<string, string> = { c: 'calendar', i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
@@ -137,6 +145,8 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages ? 'It holds no messages' : account.kind === 'google' ? `Its ${counting(messages, 'message')} stay in All mail` : `${counting(messages, 'message')} will be deleted`
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
+// In the calendar, only the keys that do not act on mail go on to the window's: compose, search, shortcuts and G.
+const CALENDAR_KEYS = new Set(['c', '/', '?', 'g'])
 // How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
 const ROOM_FOR_PERSON = 928
 /** Whether the person panel fits beside the conversation, or shows over it. */
@@ -209,6 +219,14 @@ export function App() {
   const [personRow, setPersonRow] = useState<number | null>(null)
   // Whom messages were copied to, which only their bodies say, by message ID, as the reader loads them.
   const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
+  // The calendar, shown in place of the list; the calendars, loaded again with `calendarVersion` when the server says they
+  // changed; the day shown beside the mail with 0, or null; and the invitation last read, whose time that day shows.
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [calendars, setCalendars] = useState<CalendarInfo[]>([])
+  const [calendarVersion, setCalendarVersion] = useState(0)
+  const calendarView = useRef<CalendarHandle | null>(null)
+  const [dayShown, setDayShown] = useState<Date | null>(null)
+  const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
 
   const allThreads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
@@ -439,15 +457,28 @@ export function App() {
       pendingOpen.current = { id: event.id }
       setOverlay(null)
       setReading(false)
+      setCalendarOpen(false)
       const inView = !view.folder && !search && (!view.account || event.id.startsWith(`${view.account}:`))
       if (inView) load('merge')
       else (setSearch(''), setSearchText(null), setView({}))
+    } else if (event.type === 'calendar') {
+      refreshCalendars()
     } else if (event.type === 'scheduled') {
       refreshScheduled()
     } else if (event.type === 'notice') {
       notify(event.text, false, 6000)
     }
   }
+  const refreshCalendars = () =>
+    api<CalendarInfo[]>('calendars')
+      .then((list) => (setCalendars(list), setCalendarVersion((v) => v + 1)))
+      .catch(() => {})
+  useEffect(() => {
+    refreshCalendars()
+  }, [])
+  // Another view, picked anywhere, takes the calendar's place.
+  useEffect(() => setCalendarOpen(false), [viewKey])
+
   useEffect(() => {
     const source = events()
     source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
@@ -1294,7 +1325,8 @@ export function App() {
     personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1))
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
-  const personVisible = Boolean(openThread && shownPerson && (!personSettings.hidden || personOver))
+  // The day, with 0, takes the person panel's place.
+  const personVisible = Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver))
   const personRows = rowsOf(personInfo, { threadId: openThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
   // Each conversation starts with the person it names, and the keys in it.
@@ -1406,6 +1438,18 @@ export function App() {
     return false
   }
 
+  function openCalendar() {
+    setReading(false)
+    setCalendarOpen(true)
+  }
+
+  /** Shows the day beside the mail, or hides it: today's, or that of the invitation being read. */
+  function toggleDay() {
+    if (dayShown) return setDayShown(null)
+    const invite = invited && openThread?.id === invited.threadId ? invited : null
+    setDayShown(startOfDay(invite ? new Date(invite.start) : new Date()))
+  }
+
   /** A view picked in the sidebar, which ends a search. */
   function show(next: View) {
     setSearchText(null)
@@ -1437,6 +1481,7 @@ export function App() {
 
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
+    if (role === 'calendar') return openCalendar()
     if (role === 'inbox') return setView(view.account ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
@@ -1544,6 +1589,9 @@ export function App() {
       case '?':
         setOverlay({ name: 'shortcuts' })
         return true
+      case '0':
+        toggleDay()
+        return true
       case 'i':
         if (openThread) togglePerson()
         return Boolean(openThread)
@@ -1589,7 +1637,14 @@ export function App() {
         return
       }
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return
+      if (calendarOpen && e.metaKey && !e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
+        e.preventDefault()
+        calendarView.current?.setMode((['day', 'week', 'agenda'] as const)[Number(e.key) - 1])
+        return
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        // What ⌘A and ⌘U act on is mail, which the calendar hides; ⌘Z still takes back the last change.
+        if (calendarOpen && e.key.toLowerCase() !== 'z') return
         const shortcut = e.key.toLowerCase()
         if (shortcut === 'a' && !openThread) setChecked(new Set(threads.map((t) => t.id)))
         else if (shortcut === 'z') undoLast()
@@ -1612,6 +1667,10 @@ export function App() {
         return
       }
       const key = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
+      if (calendarOpen) {
+        if (calendarView.current?.key(key) || (CALENDAR_KEYS.has(key) && onKey(key))) e.preventDefault()
+        return
+      }
       // In the person panel, after ⇧I, its keys come first.
       if (openThread && personRow !== null && onPersonKey(key)) {
         e.preventDefault()
@@ -1665,6 +1724,17 @@ export function App() {
 
   const commands: Command[] = [
     { id: 'compose', label: 'Compose', group: 'Actions', keys: 'C', run: compose },
+    { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: 'G C', run: openCalendar },
+    ...(calendarOpen
+      ? [
+          { id: 'calendar-today', label: 'Today', group: 'Calendar', keys: 'T', run: () => calendarView.current?.today() },
+          { id: 'calendar-day', label: 'Day', group: 'Calendar', keys: '⌘1', run: () => calendarView.current?.setMode('day') },
+          { id: 'calendar-week', label: 'Week', group: 'Calendar', keys: '⌘2', run: () => calendarView.current?.setMode('week') },
+          { id: 'calendar-agenda', label: 'Agenda', group: 'Calendar', keys: '⌘3', run: () => calendarView.current?.setMode('agenda') },
+        ]
+      : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: '0', run: toggleDay }]),
+    { id: 'subscribe-calendar', label: 'Subscribe to a calendar', group: 'Calendar', run: () => setOverlay({ name: 'subscribe-calendar' }) },
+    { id: 'manage-calendars', label: 'Manage calendars', group: 'Calendar', run: () => setOverlay({ name: 'calendars' }) },
     { id: 'search', label: 'Search', group: 'Actions', keys: '/', run: openSearch },
     { id: 'undo', label: 'Undo', group: 'Actions', keys: 'Z', run: undoLast },
     { id: 'select-all', label: 'Select all', group: 'Actions', keys: '⌘A', run: () => setChecked(new Set(threads.map((t) => t.id))) },
@@ -1804,6 +1874,9 @@ export function App() {
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('feeds')}
+          calendarOpen={calendarOpen}
+          onCalendar={openCalendar}
+          onManageCalendars={() => setOverlay({ name: 'calendars' })}
           onHide={toggleSidebar}
         />
       )}
@@ -1811,9 +1884,9 @@ export function App() {
         <header className="top">
           {sidebar.hidden && <Action icon={<PanelLeftOpen size={16} />} label="Show sidebar" keys="⌃⌘S" onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{title}</h1>
-          {sidebar.hidden && !search && subtitle && <span className="where-in muted">{subtitle}</span>}
-          {openThread ? (
+          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? 'Calendar' : title}</h1>
+          {sidebar.hidden && !search && subtitle && !calendarOpen && <span className="where-in muted">{subtitle}</span>}
+          {calendarOpen ? null : openThread ? (
             <div className="actions">
               <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys="U" onClick={() => setReading(false)} />
               <span className="divider" />
@@ -1870,7 +1943,7 @@ export function App() {
             </div>
           )}
           <span className="spacer" />
-          {openThread && (
+          {openThread && !calendarOpen && (
             <div className="actions dispensable">
               <span className="position">
                 {index + 1} of {threads.length}
@@ -1914,7 +1987,9 @@ export function App() {
 
         <div className="beside">
         <main>
-          {openThread ? (
+          {calendarOpen ? (
+            <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} onManage={() => setOverlay({ name: 'calendars' })} />
+          ) : openThread ? (
             <Reader
               key={openThread.id}
               thread={openThread}
@@ -1928,6 +2003,11 @@ export function App() {
               onLoaded={(summary, message) => {
                 if (message.cc.length) setCopiedTo((known) => ({ ...known, [summary.id]: message.cc }))
                 if (message.unsubscribe) setListMail((ids) => new Set(ids).add(summary.id))
+                const invite = message.invite
+                if (invite && !invite.allDay && invite.end && !invite.cancelled) {
+                  setInvited({ threadId: openThread.id, start: invite.start, end: invite.end, summary: invite.summary })
+                  if (dayShown) setDayShown(startOfDay(new Date(invite.start)))
+                }
                 if (!summary.seen) flag([summary], 'seen', true)
               }}
               onTrust={trust}
@@ -1979,8 +2059,29 @@ export function App() {
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
           />
         )}
+        {dayShown && !calendarOpen && (
+          <DayPanel
+            day={dayShown}
+            proposed={invited && openThread?.id === invited.threadId ? invited : null}
+            calendars={calendars}
+            accounts={accounts}
+            version={calendarVersion}
+            onDay={setDayShown}
+            onClose={() => setDayShown(null)}
+          />
+        )}
         </div>
 
+        {calendarOpen ? (
+          <footer className="hints">
+            <span><kbd>⌘K</kbd> Commands</span>
+            <span><kbd>←</kbd> <kbd>→</kbd> Back, ahead</span>
+            <span><kbd>T</kbd> Today</span>
+            <span><kbd>J</kbd> <kbd>K</kbd> Events</span>
+            <span><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> Day, week, agenda</span>
+            <span><kbd>?</kbd> Shortcuts</span>
+          </footer>
+        ) : (
         <footer className="hints">
           <span><kbd>⌘K</kbd> Commands</span>
           <span><kbd>C</kbd> Compose</span>
@@ -1991,6 +2092,7 @@ export function App() {
           <span><kbd>/</kbd> Search</span>
           <span><kbd>?</kbd> Shortcuts</span>
         </footer>
+        )}
       </div>
 
       {overlay?.name === 'palette' && (
@@ -2022,6 +2124,15 @@ export function App() {
             },
           ]}
           placeholder={`Delete ${overlay.folder.name}?`}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(`Subscribed to ${c.name}`))} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'calendars' && (
+        <CalendarSettings
+          accounts={accounts}
+          onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
+          onChanged={() => (refreshCalendars(), refreshAccounts())}
           onClose={() => setOverlay(null)}
         />
       )}

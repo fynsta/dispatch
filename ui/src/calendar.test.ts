@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { daysOf, dayKey, firstDayOfWeek, isAllDay, layoutDay, onDay, step, titleOf, whenOf, type Occurrence } from './calendar'
+
+// The tests keep this Mac in Berlin.
+const at = (local: string) => new Date(local).toISOString()
+const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {}): Occurrence => ({
+  id: `${start}-${end}`,
+  calendar: 'c',
+  uid: `${start}`,
+  start,
+  end,
+  allDay: start.length === 10,
+  summary: 'Event',
+  location: '',
+  status: 'confirmed',
+  busy: true,
+  answer: null,
+  repeats: false,
+  ...extra,
+})
+const day = new Date(2026, 9, 22)
+
+describe('days', () => {
+  it('shows a day, its week from the day weeks start on, or the fortnight from it', () => {
+    expect(daysOf('day', day).map(dayKey)).toEqual(['2026-10-22'])
+    expect(daysOf('week', day, 1).map(dayKey)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25'])
+    expect(daysOf('week', day, 0)[0]).toEqual(new Date(2026, 9, 18))
+    expect(daysOf('agenda', day)).toHaveLength(14)
+  })
+
+  it('moves by the view’s period, also over the change to winter time', () => {
+    expect(dayKey(step('day', day, 1))).toBe('2026-10-23')
+    expect(dayKey(step('week', day, 1))).toBe('2026-10-29')
+    expect(step('week', new Date(2026, 9, 19), 1)).toEqual(new Date(2026, 9, 26))
+    expect(dayKey(step('agenda', day, -1))).toBe('2026-10-08')
+  })
+
+  it('starts weeks where the locale does', () => {
+    expect(firstDayOfWeek('de-DE')).toBe(1)
+    expect(firstDayOfWeek('en-US')).toBe(0)
+  })
+
+  it('titles each view', () => {
+    expect(titleOf('day', [day])).toMatch(/Thursday, (22 October|October 22), 2026/)
+    expect(titleOf('week', daysOf('week', day, 1))).toMatch(/19.*25.*2026/)
+  })
+})
+
+describe('onDay and isAllDay', () => {
+  it('puts an all-day event on each of its days, its end not included', () => {
+    const trip = occurrence('2026-10-22', '2026-10-24')
+    expect([21, 22, 23, 24].map((d) => onDay(trip, new Date(2026, 9, d)))).toEqual([false, true, true, false])
+  })
+
+  it('puts a timed event on the days it touches, and one lasting a whole day at the top', () => {
+    const late = occurrence(at('2026-10-22T23:00'), at('2026-10-23T01:00'))
+    expect([22, 23].map((d) => onDay(late, new Date(2026, 9, d)))).toEqual([true, true])
+    expect(isAllDay(late, day)).toBe(false)
+    const conference = occurrence(at('2026-10-21T09:00'), at('2026-10-24T17:00'))
+    expect(isAllDay(conference, day)).toBe(true)
+    expect(isAllDay(conference, new Date(2026, 9, 21))).toBe(false)
+  })
+})
+
+describe('layoutDay', () => {
+  it('places events by their minutes, at least a quarter of an hour tall', () => {
+    const placed = layoutDay([occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00')), occurrence(at('2026-10-22T14:00'), at('2026-10-22T14:00'))], day)
+    expect(placed.map((p) => [p.top, p.height, p.column, p.columns])).toEqual([
+      [570, 90, 0, 1],
+      [840, 15, 0, 1],
+    ])
+  })
+
+  it('sets overlapping events side by side, each group sharing its width', () => {
+    const placed = layoutDay(
+      [
+        occurrence(at('2026-10-22T09:00'), at('2026-10-22T10:00'), { summary: 'A' }),
+        occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00'), { summary: 'B' }),
+        occurrence(at('2026-10-22T10:00'), at('2026-10-22T10:30'), { summary: 'C' }),
+        occurrence(at('2026-10-22T12:00'), at('2026-10-22T13:00'), { summary: 'D' }),
+      ],
+      day,
+    )
+    expect(placed.map((p) => [p.occurrence.summary, p.column, p.columns])).toEqual([
+      ['A', 0, 2],
+      ['B', 1, 2],
+      ['C', 0, 2],
+      ['D', 0, 1],
+    ])
+  })
+
+  it('cuts an event at the day’s edges, and leaves out all-day ones', () => {
+    const placed = layoutDay([occurrence(at('2026-10-21T22:00'), at('2026-10-22T02:00')), occurrence('2026-10-22', '2026-10-23')], day)
+    expect(placed.map((p) => [p.top, p.height])).toEqual([[0, 120]])
+  })
+})
+
+describe('whenOf', () => {
+  it('says when an event is', () => {
+    expect(whenOf(occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00')))).toMatch(/9:30.*11:00/)
+    expect(whenOf(occurrence('2026-10-22', '2026-10-23'))).toBe('All day')
+    expect(whenOf(occurrence('2026-10-22', '2026-10-25'))).toMatch(/^All day, until (24 Oct|Oct 24)/)
+  })
+})

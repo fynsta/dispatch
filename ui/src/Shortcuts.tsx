@@ -15,6 +15,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['I', 'Show / hide the person panel, reading'],
       ['[ / ]', 'Previous / next person, reading'],
       ['⇧I', 'Into the person panel, and out'],
+      ['0', 'Show / hide the day'],
       ['⌘,', 'Settings'],
     ],
   ],
@@ -48,8 +49,19 @@ const GROUPS: [string, [string, string][]][] = [
     ],
   ],
   [
+    'Calendar',
+    [
+      ['← / →', 'Back / ahead'],
+      ['T', 'Today'],
+      ['J / K or ↓ / ↑', 'Next / previous event'],
+      ['Enter / Esc', 'Open / close an event'],
+      ['⌘1 / ⌘2 / ⌘3', 'Day / week / agenda'],
+    ],
+  ],
+  [
     'Go to',
     [
+      ['G then C', 'Calendar'],
       ['G then I', 'Inbox'],
       ['G then S', 'Starred'],
       ['G then T', 'Sent'],

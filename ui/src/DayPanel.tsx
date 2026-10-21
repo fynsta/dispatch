@@ -1,0 +1,84 @@
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Account, CalendarInfo } from './api'
+import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
+import { colorOf } from './Calendars'
+import { DayColumn, EventDetail, Hours, useOccurrences } from './CalendarView'
+
+const HOUR = 48
+
+/**
+ * A day of the calendars beside the mail, where the person panel otherwise is: today, or the day of the invitation being
+ * read, with its time drawn over what is already there.
+ */
+export function DayPanel({
+  day,
+  proposed,
+  calendars,
+  accounts,
+  version,
+  onDay: setDay,
+  onClose,
+}: {
+  day: Date
+  proposed: { start: string; end: string; summary: string } | null
+  calendars: CalendarInfo[]
+  accounts: Account[]
+  version: number
+  onDay: (day: Date) => void
+  onClose: () => void
+}) {
+  const [open, setOpen] = useState<Occurrence | null>(null)
+  const from = startOfDay(day)
+  const to = addDays(day, 1)
+  const { occurrences } = useOccurrences(from, to, version)
+  const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
+  const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
+  const list = occurrences ?? []
+  const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
+  const hours = useRef<HTMLDivElement>(null)
+
+  // Opens at the invitation's time, or the hour before now.
+  useLayoutEffect(() => {
+    const at = proposed ? new Date(proposed.start) : sameDay(day, new Date()) ? new Date() : new Date(from.getTime() + 8 * 3600_000)
+    if (hours.current) hours.current.scrollTop = Math.max(0, at.getHours() - 1) * HOUR
+  }, [from.getTime(), proposed?.start])
+
+  return (
+    <aside className="day-panel" aria-label="Day">
+      <div className="day-panel-head">
+        <button className="icon" aria-label="Day before" title="Day before" onClick={() => setDay(addDays(day, -1))}>
+          <ChevronLeft size={15} />
+        </button>
+        <strong>{sameDay(day, new Date()) ? 'Today' : new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</strong>
+        <button className="icon" aria-label="Day after" title="Day after" onClick={() => setDay(addDays(day, 1))}>
+          <ChevronRight size={15} />
+        </button>
+        <span className="spacer" />
+        <button className="icon" aria-label="Hide the day" title="Hide the day  0" onClick={onClose}>
+          <X size={15} />
+        </button>
+      </div>
+      {open ? (
+        <EventDetail id={open.id} color={colors(open)} onClose={() => setOpen(null)} />
+      ) : (
+        <>
+          {!calendars.length && <p className="muted small day-panel-note">No calendars yet: ⌘K → Manage calendars sets them up.</p>}
+          {allDay.length > 0 && (
+            <div className="all-day">
+              {allDay.map((o) => (
+                <button key={o.id} className="event all-day-event" style={{ '--event': colors(o) } as React.CSSProperties} onClick={() => setOpen(o)}>
+                  {o.summary || 'Untitled event'}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="day-panel-hours" ref={hours}>
+            <Hours />
+            <DayColumn day={day} occurrences={list} colors={colors} proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null} onOpen={setOpen} />
+          </div>
+        </>
+      )}
+    </aside>
+  )
+}

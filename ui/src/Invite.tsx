@@ -1,6 +1,6 @@
 import { CalendarDays } from 'lucide-react'
-import { useState } from 'react'
-import { api, displayName, itemOf, type Invite, type Person, type Summary } from './api'
+import { useEffect, useState } from 'react'
+import { api, displayName, itemOf, query, type Invite, type Occurrence, type Person, type Summary } from './api'
 
 const ANSWERS = [
   ['accepted', 'Yes'],
@@ -9,13 +9,34 @@ const ANSWERS = [
 ] as const
 const SAID: Record<string, string> = { accepted: 'said yes', tentative: 'said maybe', declined: 'said no', 'needs-action': 'has not answered', delegated: 'passed it on' }
 
-/** An invitation in a message: what, when and where, and Yes, Maybe and No, which answer the organizer. */
+/** What else is in the calendars at an invitation's time, but the event itself, once it is there too. */
+function useClashes(invite: Invite) {
+  const [clashes, setClashes] = useState<Occurrence[]>([])
+  const asks = !invite.cancelled && !invite.allDay && Boolean(invite.end) && invite.method !== 'REPLY'
+  useEffect(() => {
+    if (!asks) return
+    let current = true
+    api<Occurrence[]>(`clashes?${query({ start: invite.start, end: invite.end!, uid: invite.uid })}`)
+      .then((list) => current && setClashes(list))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [asks, invite.start, invite.end, invite.uid])
+  return asks ? clashes : []
+}
+
+/**
+ * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
+ * answer the organizer.
+ */
 export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary: Summary; isOwn: (p: Person) => boolean }) {
   const [answer, setAnswer] = useState(invite.answer)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
   const askable = invite.method === 'REQUEST' && !invite.cancelled && invite.organizer && !isOwn(invite.organizer)
   const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address)
+  const clashes = useClashes(invite)
 
   async function rsvp(to: string) {
     setSending(to)
@@ -43,6 +64,11 @@ export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary
           {invite.repeats && <span className="muted"> · repeats</span>}
         </div>
         {invite.location && <div className="muted">{invite.location}</div>}
+        {clashes.length > 0 && (
+          <div className="invite-clash small">
+            Clashes with {clashes.map((c) => `${c.summary || 'an event'} (${clock(new Date(c.start))} – ${clock(new Date(c.end))})`).join(', ')}
+          </div>
+        )}
         {invite.method === 'REPLY' ? (
           invite.attendees.map((a) => (
             <div key={a.address} className="muted small">

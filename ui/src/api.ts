@@ -1,8 +1,11 @@
 import type { Appearance } from './appearance'
 
 export type Person = { name?: string; address?: string }
-/** `label` and `color` are what the user set in Dispatch: what to call the account, and its hue. */
-export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
+/**
+ * `label` and `color` are what the user set in Dispatch: what to call the account, and its hue; `calendar` the address of
+ * its calendars, once Dispatch shows them.
+ */
+export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null; calendar?: string | null }
 /**
  * What Google or Microsoft allows an account besides its mail, by the provider's `scopes` for it; `admin` where only an
  * organisation's admin may allow it.
@@ -19,6 +22,14 @@ export type Folder = { path: string; name: string; role: string | null; parent?:
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
 export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null }
+/**
+ * A calendar shown: an account's (its `source` is the account's ID) or a subscription, whose `url` is its address. `color` is
+ * a CSS color, set in Dispatch or by the server; `hidden` calendars are left out of the views.
+ */
+export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
+export type { Occurrence } from './calendar'
+/** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
+export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & { id: string; calendar: string; calendarName: string; url: string | null; meeting: string | null; sequence: number }
 /** What following the feeds of an OPML file did. */
 export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
 export type Summary = {

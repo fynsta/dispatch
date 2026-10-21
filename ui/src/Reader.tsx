@@ -367,7 +367,8 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
   )
 }
 
-function linkify(text: string) {
+/** Text with its web addresses as links, which open in the browser. */
+export function linkify(text: string) {
   return text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/g).map((part, i) =>
     i % 2 ? (
       <a key={i} href={part} target="_blank" rel="noreferrer">

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, Rss, Send, Settings2, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, FEEDS, hueOf, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
@@ -64,12 +64,16 @@ type Props = {
   onAdd: () => void
   onSubscribe: () => void
   onManageFeeds: () => void
+  /** Whether the calendar shows, in place of mail; it is opened, and its calendars managed, from its row. */
+  calendarOpen: boolean
+  onCalendar: () => void
+  onManageCalendars: () => void
   onHide: () => void
 }
 
 /**
  * The accounts on the left, as in Outlook: all inboxes together, then each account with its folders, both in the order
- * they are dragged into; then the feeds.
+ * they are dragged into; then the feeds, and the calendar.
  */
 export function Sidebar({
   accounts,
@@ -90,6 +94,9 @@ export function Sidebar({
   onAdd,
   onSubscribe,
   onManageFeeds,
+  calendarOpen,
+  onCalendar,
+  onManageCalendars,
   onHide,
 }: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -149,7 +156,7 @@ export function Sidebar({
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
-    const on = to.account === here.account && to.folder === here.folder
+    const on = !calendarOpen && to.account === here.account && to.folder === here.folder
     const base = on ? 'item on' : 'item'
     return (
       <button
@@ -219,6 +226,15 @@ export function Sidebar({
             onManage={onManageFeeds}
           />
         )}
+        <div className="sidebar-calendar">
+          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title="Calendar  G C" onClick={onCalendar}>
+            <CalendarDays size={15} />
+            <span className="name">Calendar</span>
+          </button>
+          <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
+            <Settings2 size={13} />
+          </button>
+        </div>
       </div>
       <button className="sidebar-add" onClick={onAdd}>
         <Plus size={15} /> Add account

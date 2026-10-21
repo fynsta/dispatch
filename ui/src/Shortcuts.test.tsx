@@ -6,7 +6,7 @@ describe('Shortcuts', () => {
   it('lists the keys by what they are for', () => {
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Go to', 'Search for'])
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Go to', 'Search for'])
     const row = (key: string) => screen.getByText(key, { selector: 'kbd' }).parentElement?.textContent
     expect(row('J / K')).toBe('J / KNext / previous')
     expect(row('⌘U')).toBe('⌘UUnsubscribe')

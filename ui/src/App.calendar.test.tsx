@@ -1,0 +1,161 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, emit, FakeServer, mail, occurrence } from '../../test/fake-backend'
+import { App } from './App'
+
+const me = account('a1', 'me@example.com', 'Me')
+const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
+
+// The calendar works from today, whenever the tests run: these are hours of today and tomorrow, here.
+const today = new Date()
+const at = (days: number, hour: number, minute = 0) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, hour, minute).toISOString()
+const dayOf = (days: number) => {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function withCalendar() {
+  const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Lunch on Friday?', from: anna })] })
+  server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
+  server.occurrences = [
+    occurrence('Standup', at(0, 9), at(0, 9, 15), { repeats: true }),
+    occurrence('Planning', at(0, 14), at(0, 15), { location: 'Room 4' }),
+    occurrence('Holiday', dayOf(1), dayOf(2), { busy: false }),
+    occurrence('Review', at(1, 10), at(1, 11), { answer: 'declined', busy: false }),
+  ]
+  server.eventDetails['Planning@' + at(0, 14)] = { description: 'Agenda: https://docs.example/plan', meeting: 'https://meet.google.com/abc-defg-hij', attendees: [{ name: 'Anna', address: 'anna@example.com', status: 'accepted' }] }
+  return server
+}
+
+async function start(server = withCalendar()) {
+  server.install()
+  render(<App />)
+  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  return server
+}
+
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
+const go = (key: string) => (press('g'), press(key))
+const agendaRows = () => [...document.querySelectorAll('.agenda-row .agenda-what')].map((n) => n.textContent)
+
+afterEach(() => {
+  vi.useRealTimers()
+  try {
+    localStorage.clear()
+  } catch {
+    // Without storage, the view starts as the week.
+  }
+})
+
+describe('the calendar', () => {
+  it('opens with G then C in place of the list, as the week, and goes back to mail with a folder', async () => {
+    const server = await start()
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    expect(document.querySelector('.row')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(3))
+    expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Inbox/ }))
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
+    expect(document.querySelector('.row')).toBeTruthy()
+  })
+
+  it('lists the agenda with ⌘3, goes through events with J and K, and opens one with ↵', async () => {
+    await start()
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toEqual(['Standup', 'Planning', 'Holiday', 'Review']))
+    // J starts at the first event not yet over, whenever the test runs, and goes on from there.
+    press('j')
+    const first = document.querySelector('.agenda-row.selected .agenda-what')!.textContent
+    press('j')
+    const second = document.querySelector('.agenda-row.selected .agenda-what')!.textContent
+    expect(agendaRows().indexOf(second)).toBe(Math.min(agendaRows().indexOf(first) + 1, 3))
+    press('k')
+    expect(document.querySelector('.agenda-row.selected .agenda-what')!.textContent).toBe(first === second ? agendaRows()[2] : first)
+    press('Enter')
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    const opened = document.querySelector('.agenda-row.selected .agenda-what')!.textContent!
+    await waitFor(() => expect(within(detail).getByRole('heading', { name: opened })).toBeTruthy())
+    // Mail's keys act on no mail here.
+    press('e')
+    expect(document.querySelector('.calendar')).toBeTruthy()
+    press('Escape')
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Event' })).toBeNull())
+  })
+
+  it('shows an event in full: where, the link to join, who comes and what it says', async () => {
+    await start()
+    go('c')
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toContain('Planning'))
+    fireEvent.click(screen.getByText('Planning'))
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(within(detail).getByRole('link', { name: 'Join' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij'))
+    expect(detail).toHaveTextContent('Room 4')
+    expect(detail).toHaveTextContent('Team')
+    expect(detail).toHaveTextContent('Anna Going')
+    expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
+  })
+
+  it('moves a period with ← and →, and back to today with T', async () => {
+    const server = await start()
+    go('c')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(1))
+    const fromOf = (i: number) => Date.parse(server.requests('GET occurrences')[i].params.get('from')!)
+    press('ArrowRight')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(2))
+    expect(Math.round((fromOf(1) - fromOf(0)) / 86_400_000)).toBe(7)
+    press('t')
+    await waitFor(() => expect(server.requests('GET occurrences')).toHaveLength(3))
+    expect(fromOf(2)).toBe(fromOf(0))
+  })
+
+  it('loads again when the server says the calendars changed', async () => {
+    const server = await start()
+    go('c')
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toHaveLength(4))
+    server.occurrences.push(occurrence('Dinner', at(0, 19), at(0, 21)))
+    emit({ type: 'calendar' })
+    await waitFor(() => expect(agendaRows()).toContain('Dinner'))
+  })
+
+  it('offers to set calendars up when there are none', async () => {
+    const server = withCalendar()
+    server.calendars = []
+    server.occurrences = []
+    await start(server)
+    go('c')
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up calendars' }))
+    expect(await screen.findByRole('heading', { name: 'Calendars' })).toBeTruthy()
+  })
+})
+
+describe('the day beside the mail', () => {
+  it('shows today with 0, in the person panel’s place, and hides it again', async () => {
+    await start()
+    press('0')
+    const panel = await screen.findByRole('complementary', { name: 'Day' })
+    expect(panel).toHaveTextContent('Today')
+    await waitFor(() => expect(within(panel).getByText('Planning')).toBeTruthy())
+    press('0')
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull())
+  })
+})
+
+describe('invitations', () => {
+  it('say what they clash with', async () => {
+    const server = withCalendar()
+    const [message] = server.mail
+    server.bodies.set(message.messageId!, {
+      invite: { method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(0, 14, 30), end: at(0, 16), allDay: false, repeats: false, cancelled: false, organizer: anna, attendees: [], answer: null },
+    })
+    await start(server)
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.invite-clash')).toHaveTextContent(/Clashes with Planning/))
+  })
+})

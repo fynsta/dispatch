@@ -7,6 +7,8 @@ import {
   formatPerson,
   type Account,
   type AutoReply,
+  type CalendarEvent,
+  type CalendarInfo,
   type Contact,
   type Draft,
   type Filter,
@@ -16,6 +18,7 @@ import {
   type Message,
   type Moved,
   type Muted,
+  type Occurrence,
   type Reminder,
   type Scheduled,
   type Settings,
@@ -50,6 +53,13 @@ export const FOLDERS: Folder[] = [
 ]
 
 export const account = (id: string, email: string, name = ''): Account => ({ id, kind: 'password', name, email })
+
+const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getTime() : Date.parse(at))
+
+/** An occurrence in a calendar, `c1` unless said, from `start` to `end`: ISO instants, or days for an all-day one. */
+export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {
+  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, ...fields }
+}
 
 /** A day in October 2026, at nine in the morning UTC. */
 export const day = (n: number, hour = 9) => new Date(Date.UTC(2026, 9, n, hour)).toISOString()
@@ -116,8 +126,13 @@ export class FakeServer {
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
   /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
   feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null }[] = []
+  /** The calendars shown, and their occurrences, which GET occurrences lists in the span asked for. */
+  calendars: CalendarInfo[] = []
+  occurrences: Occurrence[] = []
   /** What importing an OPML file does; the feeds it adds are named after the file's text. */
   imported: Imported = { added: 0, known: 0, failed: [] }
+  /** What GET event adds to an occurrence, by its ID: its description, organizer, guests and link to join. */
+  eventDetails: Record<string, Partial<CalendarEvent>> = {}
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
   private nextUid = 10_000
@@ -332,6 +347,33 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => !(m.accountId === FEEDS && m.folder === id))
     },
     'POST feeds/refresh': () => ({ new: 0 }),
+    'GET calendars': () => this.calendars,
+    'PATCH calendars/:id': ({ path, body }) => {
+      const id = path.split('/')[1]
+      this.calendars = this.calendars.map((c) => (c.id === id ? { ...c, ...body } : c))
+      return this.calendars.find((c) => c.id === id)
+    },
+    'POST calendars': ({ body }) => {
+      if (/nothing/.test(body.url)) throw new Refusal('There is no calendar at nothing.example.')
+      const calendar = { id: `c${this.nextUid++}`, source: 'subscription', name: new URL(body.url.replace(/^webcal:/, 'https:')).hostname, color: null, writable: false, hidden: false, error: null, checked: null, url: body.url }
+      this.calendars.push(calendar)
+      return calendar
+    },
+    'GET occurrences': ({ params }) => {
+      const [from, to] = [Date.parse(params.get('from')!), Date.parse(params.get('to')!)]
+      const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
+      return this.occurrences.filter((o) => !hidden.has(o.calendar) && msOf(o.start) < to && Math.max(msOf(o.end), msOf(o.start) + 1) > from)
+    },
+    'GET clashes': ({ params }) => {
+      const [from, to] = [Date.parse(params.get('start')!), Date.parse(params.get('end')!)]
+      return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && msOf(o.start) < to && msOf(o.end) > from)
+    },
+    'GET event': ({ params }): CalendarEvent => {
+      const o = this.occurrences.find((x) => x.id === params.get('id'))
+      if (!o) throw new Refusal('That event is no longer in the calendar.', 404)
+      const calendar = this.calendars.find((c) => c.id === o.calendar)
+      return { ...o, calendarName: calendar?.name ?? '', sequence: 0, description: '', cancelled: o.status === 'cancelled', organizer: null, attendees: [], url: null, meeting: null, ...this.eventDetails[o.id] }
+    },
     'GET messages': ({ params }) => {
       const account = params.get('account')
       const folder = params.get('folder') ?? 'INBOX'
