@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- The macOS app icon: logo.svg on Apple's grid, an 824 px tile centred on the 1024 px canvas with a soft shadow below it. -->
+  <!-- The macOS app icon: the stamp, slightly turned, on a white tile on Apple's grid (824 px on 1024 px),
+       since macOS boxes in icons that are not this rounded square. -->
   <defs>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.28"/>
-    </filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef2f8"/></linearGradient>
+    <filter id="tile-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.24"/></filter>
+    <filter id="stamp-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0b1f4d" flood-opacity="0.28"/></filter>
   </defs>
-  <g transform="translate(100 100) scale(0.8046875)">
-    <rect width="1024" height="1024" rx="228" fill="#245acb" filter="url(#shadow)"/>
-    <path fill="#ffffff" d="M290.19 273.07H537.6A238.93 238.93 0 0 1 537.6 750.93H290.19L568.63 533.27A27 27 0 0 0 568.63 490.73ZM247.47 308.21L508.16 512L247.47 715.79Z"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#paper)" filter="url(#tile-shadow)"/>
+  <g filter="url(#stamp-shadow)" transform="rotate(-7 512 512) translate(512 512) scale(0.74) translate(-512 -512)">
+    <path fill="#245acb" d="M153.6 119.47H183.47A34.13 34.13 0 0 0 251.73 119.47H281.6A34.13 34.13 0 0 0 349.87 119.47H379.73A34.13 34.13 0 0 0 448 119.47H477.87A34.13 34.13 0 0 0 546.13 119.47H576A34.13 34.13 0 0 0 644.27 119.47H674.13A34.13 34.13 0 0 0 742.4 119.47H772.27A34.13 34.13 0 0 0 840.53 119.47H870.4A34.13 34.13 0 0 0 904.53 153.6V183.47A34.13 34.13 0 0 0 904.53 251.73V281.6A34.13 34.13 0 0 0 904.53 349.87V379.73A34.13 34.13 0 0 0 904.53 448V477.87A34.13 34.13 0 0 0 904.53 546.13V576A34.13 34.13 0 0 0 904.53 644.27V674.13A34.13 34.13 0 0 0 904.53 742.4V772.27A34.13 34.13 0 0 0 904.53 840.53V870.4A34.13 34.13 0 0 0 870.4 904.53H840.53A34.13 34.13 0 0 0 772.27 904.53H742.4A34.13 34.13 0 0 0 674.13 904.53H644.27A34.13 34.13 0 0 0 576 904.53H546.13A34.13 34.13 0 0 0 477.87 904.53H448A34.13 34.13 0 0 0 379.73 904.53H349.87A34.13 34.13 0 0 0 281.6 904.53H251.73A34.13 34.13 0 0 0 183.47 904.53H153.6A34.13 34.13 0 0 0 119.47 870.4V840.53A34.13 34.13 0 0 0 119.47 772.27V742.4A34.13 34.13 0 0 0 119.47 674.13V644.27A34.13 34.13 0 0 0 119.47 576V546.13A34.13 34.13 0 0 0 119.47 477.87V448A34.13 34.13 0 0 0 119.47 379.73V349.87A34.13 34.13 0 0 0 119.47 281.6V251.73A34.13 34.13 0 0 0 119.47 183.47V153.6A34.13 34.13 0 0 0 153.6 119.47Z"/>
+    <path fill="#ffffff" fill-rule="evenodd" d="M204.8 204.8H819.2V819.2H204.8Z M221.87 221.87V802.13H802.13V221.87Z"/>
+    <path fill="#ffffff" d="M384 341.33H486.4A170.67 170.67 0 0 1 486.4 682.67H384A17.07 17.07 0 0 1 366.93 665.6V358.4A17.07 17.07 0 0 1 384 341.33Z"/>
   </g>
 </svg>
