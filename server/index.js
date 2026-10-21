@@ -272,10 +272,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.post('/api/send', async (req, res) => {
     const { accountId, saved, ...draft } = req.body
-    await smtp.send(getAccount(accountId), draft)
-    // Once sent, the draft it was saved as goes.
+    const unsaved = await smtp.send(getAccount(accountId), draft)
+    // Once sent, the draft it was saved as goes, even when its copy is missing from Sent.
     if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
-    res.json({})
+    res.json(unsaved ? { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` } : {})
   })
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))

@@ -169,7 +169,8 @@ async function wake(job) {
 
 /**
  * Sends a scheduled message. It leaves the schedule first, so that nothing can send it twice; if sending fails it goes
- * back to Drafts, and only if that fails too does it stay scheduled, to be tried again.
+ * back to Drafts, and only if that fails too does it stay scheduled, to be tried again. A message that went out but could
+ * not be saved to Sent was sent, and is told as such.
  */
 async function send(job) {
   update((list) => list.filter((j) => j.id !== job.id))
@@ -182,9 +183,10 @@ async function send(job) {
   }
   const account = getAccount(draft.accountId)
   try {
-    await smtp.send(account, draft)
+    const unsaved = await smtp.send(account, draft)
     log.info('schedule: sent', { job: job.id, account: account.id })
-    emit({ type: 'notice', text: `Sent ${name}` })
+    if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
+    else emit({ type: 'notice', text: `Sent ${name}` })
   } catch (e) {
     try {
       await mail.saveDraft(account, await smtp.compose(account, draft, { keepBcc: true }))

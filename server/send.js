@@ -49,6 +49,10 @@ export async function compose(account, draft, { keepBcc = false } = {}) {
   return message.build()
 }
 
+/**
+ * Sends the message. Once it has gone, nothing makes this fail: if its copy could not be saved to Sent, it resolves to
+ * that error, so the message is not taken for unsent and sent again.
+ */
 export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error('Add at least one recipient.')
@@ -61,5 +65,11 @@ export async function send(account, draft) {
   await transport(account, await auth(account)).sendMail({ envelope: { from: account.email, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
   // Gmail files what SMTP sends into Sent itself; other hosts need the copy appended.
-  if (account.kind === 'password') await saveToSent(account, raw)
+  if (account.kind !== 'password') return
+  try {
+    await saveToSent(account, raw)
+  } catch (e) {
+    log.warn('send: sent, but not saved to Sent', { account: account.id, error: e })
+    return e
+  }
 }

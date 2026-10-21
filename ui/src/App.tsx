@@ -535,8 +535,10 @@ export function App() {
     const timer = setTimeout(async () => {
       undos.current = undos.current.filter((u) => u !== undo)
       try {
-        await api('send', draft)
-        notify('Sent')
+        // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
+        const { warning } = await api<{ warning?: string }>('send', draft)
+        if (warning) notify(warning, false, 6000)
+        else notify('Sent')
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
       } catch (e) {
         setComposing({ draft, error: (e as Error).message })
