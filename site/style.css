@@ -57,10 +57,12 @@ header {
   font-weight: 800;
   letter-spacing: -0.04em;
 }
+/* The stamp sits 14/120 of its width inside its square; the negative margins line it up with the text. */
 .brand img {
   display: block;
   width: 36px;
   height: 36px;
+  margin-left: -4px;
 }
 .brand:hover {
   color: inherit;
@@ -69,7 +71,7 @@ header {
   display: block;
   width: 112px;
   height: 112px;
-  margin-bottom: 32px;
+  margin: 0 0 32px -13px;
 }
 h1 span {
   color: var(--accent);
