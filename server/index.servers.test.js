@@ -198,6 +198,22 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await deliveredRaw(sent.ID)).toContain(pdf.toString('base64'))
   })
 
+  it('sends from another address of the account, and files that copy in Sent', async () => {
+    const subject = `From the team ${Date.now()}`
+    await api('settings', { identities: { [account.id]: [{ name: 'The Team', email: 'team@test.local' }] } })
+    expect((await api('identities'))[account.id].map((i) => i.email)).toEqual([email, 'team@test.local'])
+    const draft = { accountId: account.id, from: 'team@test.local', to: 'carla@example.com', cc: '', bcc: '', subject, text: 'Hello from all of us.', attachments: [] }
+    const saved = await api('drafts', draft)
+    expect(await api(`draft?${query({ account: account.id, folder: 'Drafts', uid: saved.uid })}`)).toMatchObject({ from: 'team@test.local' })
+    await api('send', { ...draft, saved })
+
+    const [sent] = await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length && list))
+    expect(sent.From).toMatchObject({ Name: 'The Team', Address: 'team@test.local' })
+    const copy = await eventually(async () => (await folder('Sent')).find((m) => m.subject === subject))
+    expect(copy.from).toEqual({ name: 'The Team', address: 'team@test.local' })
+    await expect(api('send', { ...draft, from: 'boss@test.local' })).rejects.toThrow('boss@test.local is not an address')
+  })
+
   it('suggests the people written to', async () => {
     const people = await api('contacts')
     expect(people.map((p) => p.address)).toEqual(expect.arrayContaining(['carla@example.com', 'david@example.com', 'anna@example.com']))
