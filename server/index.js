@@ -277,7 +277,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(await zero.markDone(accounts, split, before ?? null))
   })
 
-  app.get('/api/scheduled', (req, res) => res.json(schedule.list()))
+  app.get('/api/scheduled', (req, res) => res.json({ ...schedule.list(), reminders: schedule.reminders() }))
 
   // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
   app.post('/api/snooze', async (req, res) => {
@@ -315,11 +315,21 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/send', async (req, res) => {
-    const { accountId, saved, ...draft } = req.body
-    const unsaved = await smtp.send(getAccount(accountId), draft)
+    const { accountId, saved, remind, ...draft } = req.body
+    if (remind && !isTime(remind)) return res.status(400).json({ error: 'That is not a time.' })
+    const account = getAccount(accountId)
+    // A message to be reminded of goes with a Message-ID chosen here, by which replies to it are known.
+    const messageId = remind ? schedule.messageIdFor(account) : undefined
+    const unsaved = await smtp.send(account, { ...draft, messageId })
+    if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
     // Once sent, the draft it was saved as goes, even when its copy is missing from Sent.
     if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     res.json(unsaved ? { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` } : {})
+  })
+
+  app.post('/api/unremind', (req, res) => {
+    if (!schedule.unremind(req.body.id)) return res.status(404).json({ error: 'That reminder has gone already.' })
+    res.json({})
   })
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))

@@ -95,7 +95,7 @@ export function App() {
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
-  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
+  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [], reminders: [] })
   const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
   // Which split of the inbox shows, in the inbox of all accounts.
@@ -658,7 +658,8 @@ export function App() {
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
         const { warning } = await api<{ warning?: string }>('send', draft)
         if (warning) notify(warning, false, 6000)
-        else notify('Sent')
+        else notify(draft.remind ? `Sent. It comes back ${timeOf(new Date(draft.remind))} if nobody answers.` : 'Sent')
+        if (draft.remind) refreshScheduled()
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
       } catch (e) {
         setComposing({ draft, error: (e as Error).message })
@@ -689,6 +690,13 @@ export function App() {
     } catch (e) {
       notify((e as Error).message)
     }
+  }
+
+  function cancelReminder(id: string) {
+    api('unremind', { id })
+      .then(() => notify('No longer waiting for a reply'))
+      .catch((e) => notify(e.message))
+      .finally(refreshScheduled)
   }
 
   function saveWriting(changes: Pick<Settings, 'signatures' | 'snippets'>) {
@@ -955,6 +963,12 @@ export function App() {
       label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
       group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
       run: () => editScheduled(s.id),
+    })),
+    ...(scheduled.reminders ?? []).map((r) => ({
+      id: `remind:${r.id}`,
+      label: `Stop waiting for a reply to “${r.subject || '(no subject)'}”`,
+      group: `Back ${timeOf(new Date(r.at))} if nobody answers`,
+      run: () => cancelReminder(r.id),
     })),
     { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => (setSplit('important'), setView({})) },
     ...(settings.split === false ? [] : [{ id: 'other', label: 'Other', group: 'All accounts', keys: 'Tab', run: () => (setSplit('other'), setView({})) }]),

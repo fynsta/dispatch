@@ -1162,6 +1162,7 @@ summary {
 }
 
 .composer-foot {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1472,4 +1473,15 @@ summary {
   margin-left: var(--s2);
   font-family: var(--font);
   letter-spacing: 0;
+}
+
+/* The time a message comes back if nobody answers, with a way to take it off. */
+.reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.reminder .ghost {
+  color: var(--accent);
 }

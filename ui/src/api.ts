@@ -50,6 +50,8 @@ export type Draft = {
   attachments: Attachment[]
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved?: Saved
+  /** When the message comes back to the inbox if nobody has answered it by then. */
+  remind?: string
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */
@@ -71,6 +73,8 @@ export type Scheduled = {
   snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[] }[]
   /** `error` says why a message due already has not gone yet; it is tried again each minute. */
   sends: { id: string; at: string; accountId: string; to: string; subject: string; error: string | null }[]
+  /** Sent messages that come back to the inbox at `at` unless someone answers them. */
+  reminders?: { id: string; at: string; accountId: string; to: string; subject: string }[]
 }
 /** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */
 export type Muted = { accountId: string; threadId: string | null; ids: string[] }

@@ -10,7 +10,9 @@ import * as smtp from './send.js'
  *     a conversation waiting in the Snoozed folder `from`, which goes to the inbox `to` at `at`. It is like the record
  *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognise replies to it.
  *   { id, kind: 'send', at, draft }
- *     a message to send at `at`.
+ *     a message to send at `at`; with `draft.remind`, a reminder follows once it is sent.
+ *   { id, kind: 'remind', at, accountId, messageId, subject, to }
+ *     a message sent with "remind me if no reply", which comes back to the inbox at `at` unless someone has answered it.
  * A job that fails is tried again a minute later.
  */
 
@@ -41,6 +43,32 @@ export function list() {
       .filter((j) => j.kind === 'send')
       .map((j) => ({ id: j.id, at: j.at, accountId: j.draft.accountId, to: j.draft.to, subject: j.draft.subject, error: j.error ?? null })),
   }
+}
+
+/** For the UI: the messages that come back if nobody answers them, and when. */
+export const reminders = () =>
+  jobs()
+    .filter((j) => j.kind === 'remind')
+    .map(({ id, at, accountId, to, subject }) => ({ id, at, accountId, to, subject }))
+
+/** A new Message-ID for a message from `account`, chosen before sending it so that a reminder can know its replies. */
+export const messageIdFor = (account) => `<${randomUUID()}@${account.email.split('@')[1]}>`
+
+/** Brings a message sent from `account` with `messageId` back to the inbox at `at`, unless someone answers it first. */
+export function remind(account, { messageId, subject = '', to = '' }, at) {
+  if (!messageId) return
+  update((list) => [...list, { id: randomUUID(), kind: 'remind', at, accountId: account.id, messageId, subject, to }])
+  changed()
+}
+
+/** Drops a reminder; true if there was one. */
+export function unremind(id) {
+  const had = jobs().some((j) => j.id === id && j.kind === 'remind')
+  if (had) {
+    update((list) => list.filter((j) => j.id !== id))
+    changed()
+  }
+  return had
 }
 
 /**
@@ -84,8 +112,15 @@ export function forget(accountId, folder, items) {
   }
 }
 
-/** New mail that answers a snoozed conversation brings it back at once. */
+/** New mail that answers a snoozed conversation brings it back at once; an answer to a message with a reminder ends the reminder. */
 export function answered(account, messages) {
+  const theirs = messages.filter((m) => m.from?.address?.toLowerCase() !== account.email)
+  const before = jobs()
+  const after = before.filter((j) => j.kind !== 'remind' || j.accountId !== account.id || !theirs.some((m) => m.parents.includes(j.messageId)))
+  if (after.length !== before.length) {
+    saveJobs(after)
+    changed()
+  }
   let woken = false
   update((list) =>
     list.map((j) => {
@@ -129,7 +164,7 @@ async function run() {
       const now = Date.now()
       const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now)
       if (!job) break
-      await (job.kind === 'send' ? send(job) : wake(job))
+      await { send, snooze: wake, remind: followUp }[job.kind](job)
     }
   } catch (error) {
     // Nothing is left to hear of it otherwise; the next run, 20 seconds on, tries again.
@@ -167,6 +202,29 @@ async function wake(job) {
   changed()
 }
 
+/** A message nobody has answered by its time comes back to the top of the inbox, unread; one that was answered just goes. */
+async function followUp(job) {
+  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
+  if (!listAccounts().some((a) => a.id === job.accountId)) {
+    remove()
+    return changed()
+  }
+  const account = getAccount(job.accountId)
+  const name = job.subject ? `“${job.subject}”` : 'your message'
+  try {
+    if (!(await mail.answeredBySomeone(account, job.messageId))) {
+      const back = await mail.sentToInbox(account, job.messageId)
+      if (back) addWoken({ accountId: account.id, folder: 'INBOX', messageId: job.messageId, at: new Date().toISOString() })
+      emit({ type: 'notice', text: `No reply yet to ${name}${back ? '; it is back in your inbox' : ''}.`, alert: true })
+      if (back) emit({ type: 'mail', accountId: account.id })
+    }
+    remove()
+  } catch (e) {
+    update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+  }
+  changed()
+}
+
 /**
  * Sends a scheduled message. It leaves the schedule first, so that nothing can send it twice; if sending fails it goes
  * back to Drafts, and only if that fails too does it stay scheduled, to be tried again. A message that went out but could
@@ -183,8 +241,10 @@ async function send(job) {
   }
   const account = getAccount(draft.accountId)
   try {
-    const unsaved = await smtp.send(account, draft)
+    const messageId = draft.remind ? messageIdFor(account) : undefined
+    const unsaved = await smtp.send(account, { ...draft, messageId })
     log.info('schedule: sent', { job: job.id, account: account.id })
+    if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
     if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
     else emit({ type: 'notice', text: `Sent ${name}` })
   } catch (e) {

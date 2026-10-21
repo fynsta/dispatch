@@ -27,6 +27,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['R / A / F', 'Reply / reply all / forward'],
       ['⌘↵', 'Send'],
       ['⌘⇧↵', 'Send later'],
+      ['⌘⇧H', 'Remind me if nobody answers'],
       [';', 'Snippet, in a message'],
     ],
   ],

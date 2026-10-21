@@ -43,6 +43,8 @@ export async function compose(account, draft, { keepBcc = false } = {}) {
     text: draft.text,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
+    // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.
+    messageId: draft.messageId,
     attachments: (draft.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
   }).compile()
   message.keepBcc = keepBcc

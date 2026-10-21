@@ -1,10 +1,10 @@
-import { Clock, Paperclip, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
 import { signatureBlock, swapSignature } from './drafts'
 import { When } from './When'
-import { sendChoices } from './times'
+import { describe, remindChoices, sendChoices } from './times'
 
 type Props = {
   draft: Draft
@@ -30,7 +30,8 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
-  const [picking, setPicking] = useState(false)
+  // Which time is being picked: when to send, or when the message comes back if nobody answers.
+  const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
   const body = useRef<HTMLTextAreaElement>(null)
@@ -161,7 +162,8 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   }
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) addressed() && setPicking(true)
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) addressed() && setPicking('later')
+    else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -275,9 +277,23 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           <button className="primary" onClick={send}>
             Send <kbd>⌘↵</kbd>
           </button>
-          <button className="ghost" onClick={() => addressed() && setPicking(true)} title="Send later  ⌘⇧↵">
+          <button className="ghost" onClick={() => addressed() && setPicking('later')} title="Send later  ⌘⇧↵">
             <Clock size={15} /> Later
           </button>
+          {draft.remind ? (
+            <span className="reminder">
+              <button className="ghost" onClick={() => setPicking('remind')} title="Back in the inbox then, if nobody answers  ⌘⇧H">
+                <BellRing size={15} /> {describe(new Date(draft.remind))}
+              </button>
+              <button className="icon small" aria-label="No reminder" title="No reminder" onClick={() => setDraft(({ remind, ...d }) => d)}>
+                <X size={12} />
+              </button>
+            </span>
+          ) : (
+            <button className="ghost" onClick={() => setPicking('remind')} title="Remind me if nobody answers  ⌘⇧H">
+              <BellRing size={15} /> Remind
+            </button>
+          )}
           <button className="ghost" onClick={() => files.current?.click()}>
             <Paperclip size={15} /> Attach
           </button>
@@ -289,7 +305,14 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           </button>
         </div>
       </div>
-      {picking && <When title="Send later" choices={sendChoices()} onPick={sendLater} onClose={() => (setPicking(false), body.current?.focus())} />}
+      {picking && (
+        <When
+          title={picking === 'later' ? 'Send later' : 'Remind me if nobody answers by'}
+          choices={picking === 'later' ? sendChoices() : remindChoices()}
+          onPick={picking === 'later' ? sendLater : (at) => setDraft((d) => ({ ...d, remind: at.toISOString() }))}
+          onClose={() => (setPicking(null), body.current?.focus())}
+        />
+      )}
     </div>
   )
 }

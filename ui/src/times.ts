@@ -52,6 +52,17 @@ export function sendChoices(now = new Date()): Choice[] {
   return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
 }
 
+/** When a message comes back if nobody has answered it: tomorrow, in three days, next week or in two weeks, each in the morning. */
+export function remindChoices(now = new Date()): Choice[] {
+  const choices = [
+    { label: 'Tomorrow', at: on(now, 1, MORNING) },
+    { label: 'In 3 days', at: on(now, 3, MORNING) },
+    { label: 'Next week', at: on(now, ahead(now, 1), MORNING) },
+    { label: 'In 2 weeks', at: on(now, 14, MORNING) },
+  ]
+  return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
+}
+
 /**
  * A time as people type it: "in 2 hours", "3h", "tomorrow", "fri 3pm", "next week", "15:30", "3.11.", "3.11. 9:00",
  * "nov 3", "2026-11-03". Null for what it cannot read, or for a time already past.

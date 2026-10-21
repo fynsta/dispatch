@@ -415,6 +415,39 @@ export async function unread(account) {
   return (await client.status('INBOX', { unseen: true }))?.unseen ?? 0
 }
 
+/**
+ * Puts a message from Sent back in the inbox, unread, as a reminder: a copy of it, or on Gmail the Inbox label.
+ * Returns whether the message was in Sent.
+ */
+export async function sentToInbox(account, messageId) {
+  const sent = await folderFor(account, 'sent')
+  if (!sent || !messageId) return false
+  const found = await inMailbox(account, sent, async (client) => {
+    const uid = await uidOf(client, messageId)
+    if (!uid) return false
+    if (account.kind === 'google') await client.messageFlagsAdd(String(uid), ['\\Inbox'], { uid: true, useLabels: true })
+    else await client.messageCopy(String(uid), 'INBOX', { uid: true })
+    return true
+  })
+  if (!found) return false
+  await inMailbox(account, 'INBOX', async (client) => {
+    await client.noop()
+    const uid = await uidOf(client, messageId)
+    if (uid) await client.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true })
+  })
+  return true
+}
+
+/** Whether someone else has answered the message with `messageId`, in the inbox or wherever mail goes once done. */
+export async function answeredBySomeone(account, messageId) {
+  const places = ['INBOX', await folderFor(account, account.kind === 'google' ? 'all' : 'archive')].filter(Boolean)
+  for (const folder of new Set(places)) {
+    const found = await inConversation(account, folder, { ids: [messageId] })
+    if (found.some((m) => m.messageId !== messageId && m.parents.includes(messageId) && m.from.address?.toLowerCase() !== account.email)) return true
+  }
+  return false
+}
+
 export async function saveToSent(account, raw) {
   const sent = await folderFor(account, 'sent')
   if (sent) await (await imap(account)).append(sent, raw, ['\\Seen'])
