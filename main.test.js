@@ -383,6 +383,7 @@ describe('the menu bar', () => {
       'Add Account…': undefined,
       'Command Palette': 'CmdOrCtrl+K',
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',
+      'Show or Hide Person Panel': 'I',
       'Important Mail': undefined,
       'Other Mail': undefined,
       Refresh: 'Cmd+R',

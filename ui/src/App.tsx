@@ -13,6 +13,7 @@ import {
   MailOpen,
   MailX,
   PanelLeftOpen,
+  PanelRight,
   Reply,
   ReplyAll,
   Search,
@@ -31,6 +32,7 @@ import {
   api,
   displayName,
   events,
+  formatPerson,
   hueOf,
   itemOf,
   query,
@@ -47,6 +49,8 @@ import {
   type Page,
   type Reminder,
   type Person,
+  type PersonFile,
+  type PersonInfo,
   type Saved,
   type Scheduled,
   type Settings,
@@ -60,6 +64,7 @@ import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
+import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
@@ -113,6 +118,10 @@ const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || 
 const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].toUpperCase() + text.slice(1))
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
+// How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
+const ROOM_FOR_PERSON = 928
+/** Whether the person panel fits beside the conversation, or shows over it. */
+const roomForPerson = () => (document.querySelector('.content')?.clientWidth ?? 0) >= ROOM_FOR_PERSON
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
@@ -163,11 +172,21 @@ export function App() {
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const undos = useRef<Undo[]>([])
   const anchor = useRef<number | null>(null)
-  const pendingOpen = useRef<string | null>(null)
+  // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null } | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const commandsRef = useRef<Command[]>([])
   // Messages that came through a list, which the toolbar offers to unsubscribe from as the conversation is read.
   const [listMail, setListMail] = useState<Set<string>>(new Set())
+  // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
+  // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
+  const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
+  const [personPicked, setPersonPicked] = useState<string | null>(null)
+  const [people, setPeople] = useState<Record<string, PersonInfo>>({})
+  const [personOver, setPersonOver] = useState(false)
+  const [personRow, setPersonRow] = useState<number | null>(null)
+  // Whom messages were copied to, which only their bodies say, by message ID, as the reader loads them.
+  const [copiedTo, setCopiedTo] = useState<Record<string, Person[]>>({})
 
   const allThreads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
@@ -373,7 +392,7 @@ export function App() {
       if (!reading && !serverQuery) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
-      pendingOpen.current = event.id
+      pendingOpen.current = { id: event.id }
       setOverlay(null)
       setReading(false)
       const inView = !view.folder && !search && (!view.account || event.id.startsWith(`${view.account}:`))
@@ -395,11 +414,13 @@ export function App() {
   }, [ready])
 
   useEffect(() => {
-    const id = pendingOpen.current
-    const thread = id && allThreads.find((t) => t.messages.some((m) => m.id === id))
-    if (!thread) return
+    const pending = pendingOpen.current
+    if (!pending) return
+    const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && m.accountId === pending.accountId && m.messageId === pending.messageId)
+    const message = allThreads.flatMap((t) => t.messages).find(matches)
+    if (!message) return
     pendingOpen.current = null
-    setSelectedId(id)
+    setSelectedId(message.id)
     setReading(true)
   }, [allThreads])
 
@@ -928,6 +949,140 @@ export function App() {
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
   }
 
+  // The person panel; see PERSON.md.
+  const personSettings = settings.person ?? {}
+  const ownAddresses = new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)])
+  const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
+  const readList = openThread ? (openConversation ?? openThread.messages) : []
+  /** Whose a message is: its sender, or for one of yours, the first person it went to. */
+  const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
+  const peopleHere = [
+    ...new Map(
+      readList
+        .flatMap((m) => [m.from, ...m.to, ...(copiedTo[m.id] ?? [])])
+        .filter((p) => p.address && !isMe(p))
+        .map((p) => [p.address!.toLowerCase(), p]),
+    ).values(),
+  ]
+  const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
+  const shownPerson =
+    peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
+    personOfMessage(focusedHere) ??
+    personOfMessage(readList.findLast((m) => !m.draft && !isMe(m.from)) ?? readList.at(-1))
+  const shownAddress = shownPerson?.address?.toLowerCase() ?? null
+  const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
+  const personVisible = Boolean(openThread && shownPerson && (!personSettings.hidden || personOver))
+  const personRows = rowsOf(personInfo, { threadId: openThread?.latest.threadId ?? null, ids: idsOf(readList) })
+
+  // Each conversation starts with the person it names, and the keys in it.
+  useEffect(() => {
+    setPersonPicked(null)
+    setPersonRow(null)
+    if (!openThread) setPersonOver(false)
+  }, [openThread?.id])
+
+  // What is known shows at once, and is asked again each time someone is shown, as mail with them may have come since.
+  useEffect(() => {
+    if (!personVisible || !shownAddress) return
+    let current = true
+    api<PersonInfo>(`person?${query({ address: shownAddress })}`)
+      .then((info) => current && setPeople((known) => ({ ...known, [shownAddress]: info })))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [personVisible, shownAddress])
+
+  function savePerson(changes: NonNullable<Settings['person']>) {
+    const next = { ...settings.person, ...changes }
+    setSettings((s) => ({ ...s, person: next }))
+    api('settings', { person: next }).catch((e) => notify(e.message))
+  }
+
+  /** I: hides or shows the panel where it fits beside the conversation, and shows it over a conversation it doesn't. */
+  function togglePerson() {
+    if (personOver) return (setPersonOver(false), setPersonRow(null))
+    if (roomForPerson()) savePerson({ hidden: !personSettings.hidden })
+    else setPersonOver(true)
+  }
+
+  /** [ and ]: the previous or next person in the conversation. */
+  function stepPerson(delta: number) {
+    if (peopleHere.length < 2) return
+    const at = peopleHere.findIndex((p) => p.address!.toLowerCase() === shownAddress)
+    setPersonPicked(peopleHere[(at + delta + peopleHere.length) % peopleHere.length].address!.toLowerCase())
+    setPersonRow(null)
+  }
+
+  function writeToPerson() {
+    if (!shownPerson || !openThread) return
+    const id = openThread.accountId
+    setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: personInfo?.name || shownPerson.name, address: shownAddress! }) } })
+  }
+
+  /** A conversation or file in the panel: its conversation, found among all mail with them, so U goes back to that. */
+  function openPersonRow(row: PersonRow) {
+    const m = row.kind === 'conversation' ? row.summary : row.file.message
+    pendingOpen.current = { id: m.id, accountId: m.accountId, messageId: m.messageId }
+    setPersonRow(null)
+    setPersonOver(false)
+    setView({})
+    searchFor(`with:${shownAddress}`)
+  }
+
+  async function quickLookPersonFile(file: PersonFile) {
+    try {
+      const message = await bodies.get(file.message)
+      const attachment = message.attachments.find((a) => a.filename === file.name)
+      if (attachment) quickLook(file.message, attachment.index)
+      else notify(`${file.name} is no longer in that message.`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function copyAddress(address: string) {
+    navigator.clipboard
+      ?.writeText(address)
+      .then(() => notify(`Copied ${address}`))
+      .catch(() => {})
+  }
+
+  /** Keys while they are in the panel, after ⇧I: up and down its rows, and what to do with the one they are on. */
+  function onPersonKey(key: string): boolean {
+    const row = personRow === null ? undefined : personRows[personRow]
+    switch (key) {
+      case 'j':
+      case 'ArrowDown':
+        setPersonRow((r) => Math.min((r ?? 0) + 1, Math.max(personRows.length - 1, 0)))
+        return true
+      case 'k':
+      case 'ArrowUp':
+        setPersonRow((r) => Math.max((r ?? 0) - 1, 0))
+        return true
+      case 'Enter':
+      case 'o':
+        if (row) openPersonRow(row)
+        return true
+      case ' ':
+        if (row?.kind === 'file' && desktop.quickLook) quickLookPersonFile(row.file)
+        return true
+      case 'c':
+        writeToPerson()
+        return true
+      case '/':
+        setPersonRow(null)
+        searchFor(`with:${shownAddress}`)
+        return true
+      case 'Escape':
+      case 'I':
+        setPersonRow(null)
+        setPersonOver(false)
+        return true
+    }
+    return false
+  }
+
   /** A view picked in the sidebar, which ends a search. */
   function show(next: View) {
     setSearchText(null)
@@ -1066,6 +1221,18 @@ export function App() {
       case '?':
         setOverlay({ name: 'shortcuts' })
         return true
+      case 'i':
+        if (openThread) togglePerson()
+        return Boolean(openThread)
+      case 'I':
+        if (!openThread || !shownPerson) return false
+        if (!personVisible || !roomForPerson()) setPersonOver(true)
+        setPersonRow(0)
+        return true
+      case '[':
+      case ']':
+        stepPerson(key === ']' ? 1 : -1)
+        return Boolean(openThread)
       case 'g':
         awaitingGo.current = true
         setTimeout(() => (awaitingGo.current = false), 1500)
@@ -1120,13 +1287,24 @@ export function App() {
         e.preventDefault()
         return
       }
+      const key = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
+      // In the person panel, after ⇧I, its keys come first.
+      if (openThread && personRow !== null && onPersonKey(key)) {
+        e.preventDefault()
+        return
+      }
+      if (openThread && personOver && key === 'Escape') {
+        e.preventDefault()
+        setPersonOver(false)
+        return
+      }
       // N, P, O and Space move about the conversation being read.
       if (openThread && reader.current?.key(e)) {
         e.preventDefault()
         return
       }
       // Shift with a letter is its capital, whatever the keyboard reports.
-      if (onKey(e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key)) e.preventDefault()
+      if (onKey(key)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -1170,6 +1348,13 @@ export function App() {
       ? [{ id: 'sort-sender', label: `Count mail from ${sender} as ${otherSide === 'important' ? 'Important' : 'Other'}`, group: 'Actions', run: () => sortSender(sender, otherSide) }]
       : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
+    ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: 'I', run: togglePerson }] : []),
+    ...(openThread && shownPerson
+      ? [
+          { id: 'person-write', label: `Write to ${personInfo?.name || displayName(shownPerson)}`, group: 'Actions', run: writeToPerson },
+          { id: 'person-mail', label: `All mail with ${personInfo?.name || displayName(shownPerson)}`, group: 'Search', keys: `with:${shownAddress}`, run: () => (setView({}), searchFor(`with:${shownAddress}`)) },
+        ]
+      : []),
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
     { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
@@ -1285,6 +1470,7 @@ export function App() {
               </span>
               <Action icon={<ChevronUp size={16} />} label="Previous" keys="K" disabled={index === 0} onClick={() => step(-1)} />
               <Action icon={<ChevronDown size={16} />} label="Next" keys="J" disabled={index === threads.length - 1} onClick={() => step(1)} />
+              <Action icon={<PanelRight size={16} />} label={personVisible ? 'Hide person' : 'Show person'} keys="I" onClick={togglePerson} />
             </div>
           )}
           {searchText !== null ? (
@@ -1319,6 +1505,7 @@ export function App() {
           </button>
         </header>
 
+        <div className="beside">
         <main>
           {openThread ? (
             <Reader
@@ -1332,12 +1519,18 @@ export function App() {
               control={reader}
               // Fetched without being marked read, a message is marked read as it shows.
               onLoaded={(summary, message) => {
+                if (message.cc.length) setCopiedTo((known) => ({ ...known, [summary.id]: message.cc }))
                 if (message.unsubscribe) setListMail((ids) => new Set(ids).add(summary.id))
                 if (!summary.seen) flag([summary], 'seen', true)
               }}
               onTrust={trust}
               onReply={reply}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
+              onFocused={(m) => (setFocusedMessage(m), setPersonPicked(null))}
+              onPerson={(p) => {
+                if (p.address && !isMe(p)) setPersonPicked(p.address.toLowerCase())
+                if (!personVisible) setPersonOver(true)
+              }}
             />
           ) : (
             <MessageList
@@ -1361,6 +1554,25 @@ export function App() {
             />
           )}
         </main>
+        {personVisible && shownPerson && (
+          <PersonPanel
+            person={shownPerson}
+            people={peopleHere}
+            info={personInfo}
+            rows={personRows}
+            accounts={accounts}
+            isOwn={isMe}
+            selected={personRow}
+            over={personOver}
+            onPerson={(p) => (setPersonPicked(p.address!.toLowerCase()), setPersonRow(null))}
+            onWrite={writeToPerson}
+            onSearch={(q) => (setPersonOver(false), setView({}), searchFor(q))}
+            onOpen={openPersonRow}
+            onCopy={copyAddress}
+            onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
+          />
+        )}
+        </div>
 
         <footer className="hints">
           <span><kbd>⌘K</kbd> Commands</span>

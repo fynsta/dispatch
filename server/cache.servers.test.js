@@ -51,6 +51,42 @@ beforeAll(async () => {
   await put('Sent', { subject: 'Re: Budget for Q3', from: `Me <${account.email}>`, to: 'Ben Okafor <ben@example.com>', id: '<budget-reply@test.local>', parents: ['<budget@test.local>'], date: new Date(Date.now() - 24 * 3600_000) })
   await put('Archive', { subject: 'Budget for 2024', date: new Date(Date.now() - 2 * YEAR), body: 'Ancient figures.' })
   await put('Trash', { subject: 'Old budget', date: new Date(Date.now() - 30 * 24 * 3600_000) })
+  // A file, an image the HTML shows inline, and one Apple Mail's way, inline with a name.
+  await client.mailboxCreate('Shared files')
+  await put('Shared files', {
+    subject: 'Plan with files',
+    from: 'Lea Brandt <lea@brandt.example>',
+    contentType: 'multipart/mixed; boundary="mixed"',
+    body: [
+      '--mixed',
+      'Content-Type: multipart/related; boundary="related"',
+      '',
+      '--related',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>The plan, and our logo: <img src="cid:logo"></p>',
+      '--related',
+      'Content-Type: image/png; name="logo.png"',
+      'Content-ID: <logo>',
+      'Content-Transfer-Encoding: base64',
+      '',
+      'iVBORw0KGgo=',
+      '--related--',
+      '--mixed',
+      'Content-Type: application/pdf; name="plan.pdf"',
+      'Content-Disposition: attachment; filename="plan.pdf"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.alloc(300, 1).toString('base64'),
+      '--mixed',
+      'Content-Type: image/jpeg; name="site.jpg"',
+      'Content-Disposition: inline; filename="site.jpg"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      '/9j/4AAQ',
+      '--mixed--',
+    ].join('\r\n'),
+  })
 
   const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-ui-'))
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
@@ -190,6 +226,27 @@ describe('the copy of mail against Dovecot', () => {
     expect(subjects((await api(`messages?${query({ q: 'ancient' })}`)).messages)).toEqual([])
     expect(subjects((await api(`messages?${query({ q: 'ancient', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
     expect(subjects((await api(`messages?${query({ q: 'budget', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
+  })
+
+  it('keeps the names of attachments, as the reader lists them', async () => {
+    const [plan] = cache.page(account.id, 'Shared files', 0, 50)
+    const [kept] = cache.withAddress(account.id, 'lea@brandt.example')
+    expect(kept.files).toEqual([
+      { name: 'plan.pdf', size: 300, type: 'application/pdf' },
+      { name: 'site.jpg', size: expect.any(Number), type: 'image/jpeg' },
+    ])
+    const message = await api(`message?${query({ account: account.id, folder: 'Shared files', uid: plan.uid, peek: 1 })}`)
+    expect(message.attachments.map((a) => a.filename)).toEqual(kept.files.map((f) => f.name))
+  })
+
+  it('says who someone is and what you have to do with each other, from the copy', async () => {
+    const lea = await api(`person?${query({ address: 'lea@brandt.example' })}`)
+    expect(lea).toMatchObject({ name: 'Lea Brandt', count: 1, fromThem: { count: 1 }, fromYou: { count: 0 }, domain: 'brandt.example' })
+    expect(lea.files.map((f) => f.name)).toEqual(['plan.pdf', 'site.jpg'])
+    // From Ben, and to him: the reply to him went from Sent before.
+    await put('Sent', { subject: 'Lunch!', from: account.email, to: 'Ben Okafor <ben@example.com>' })
+    await sync.soon(account, 'Sent')
+    expect(subjects((await api(`messages?${query({ q: 'with:ben@example.com' })}`)).messages)).toEqual(['Lunch!', 'Lunch?'])
   })
 
   it('forgets an account’s mail with the account', async () => {

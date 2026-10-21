@@ -7,13 +7,15 @@ import * as mail from './mail.js'
  * Keeps the copy of mail on this Mac (cache.js) in step with the servers, one folder at a time per account, over a
  * connection of the account's own, so that a long first sync does not hold up opening mail. Each sync compares the UIDs
  * the server has with those kept: what is new is fetched, newest first, and what went is dropped. Flags come from what
- * changed since the last sync where the host has CONDSTORE, else from the newest messages. Then the plain text of recent mail.
+ * changed since the last sync where the host has CONDSTORE, else from the newest messages. Then the plain text of recent mail,
+ * and the names of attachments.
  */
 
 const FIRST = 200 // the headers fetched first in a folder, after which its list shows from the copy
 const BATCH = 1000 // headers at a time after those
 const BODIES = 500 // plain texts per sync of a folder; a folder with more goes to the back of the queue for the rest
 const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: 64 * 1024 }] }
+const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const EVERY = 5 * 60_000
@@ -135,10 +137,11 @@ async function sync(account, syncer, path) {
   }
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true })
   const bodies = await recentBodies(account, client, path)
+  const files = await attachedFiles(account, client, path)
   const changes = gone.length + missing.length + flags
-  if (changes || bodies) log.info('sync: synced', { account: account.id, folder: path, new: missing.length, gone: gone.length, flags, bodies })
+  if (changes || bodies || files) log.info('sync: synced', { account: account.id, folder: path, new: missing.length, gone: gone.length, flags, bodies, files })
   if (changes) onChange?.(account.id)
-  if (bodies === BODIES) soon(account, path)
+  if (bodies === BODIES || files === FILES) soon(account, path)
   return changes
 }
 
@@ -165,6 +168,21 @@ async function recentBodies(account, client, path) {
     const bodies = new Map(uids.map((uid) => [uid, '']))
     for (const m of await client.fetchAll(mail.pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await mail.bodyText(m)).slice(0, 64 * 1024))
     cache.putBodies(account.id, path, bodies)
+    done += uids.length
+  }
+  return done
+}
+
+/** Fetches what attachments messages with them have, up to FILES messages; returns how many. */
+async function attachedFiles(account, client, path) {
+  let done = 0
+  while (done < FILES) {
+    const uids = cache.wantingFiles(account.id, path, Math.min(100, FILES - done))
+    if (!uids.length) break
+    // One that has gone from the server meanwhile keeps none, rather than being asked for again.
+    const files = new Map(uids.map((uid) => [uid, []]))
+    for (const m of await client.fetchAll(mail.pack(uids), { uid: true, bodyStructure: true }, { uid: true })) files.set(m.uid, mail.filesIn(m.bodyStructure))
+    cache.putFiles(account.id, path, files)
     done += uids.length
   }
   return done

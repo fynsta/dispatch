@@ -1,34 +1,38 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
-import { forget, PHOTO_SCOPE, pictureOf } from './pictures.js'
+import { forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf } from './pictures.js'
 
-// Google's token is the one for mail; Microsoft's for pictures is refused to the addresses in `refused`, as before an admin allows it.
+// Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
+// (by scope, in `refused` too), as before an admin allows them.
 let refused
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn() }))
 const tokenFor = async (account, scope) => {
   if (!scope) return `token-${account.email}`
-  expect(scope).toBe(PHOTO_SCOPE)
-  const refusal = refused.get(account.email)
+  expect([PHOTO_SCOPE, PROFILE_SCOPE]).toContain(scope)
+  const refusal = refused.get(`${account.email} ${scope}`) ?? refused.get(account.email)
   if (refusal) throw refusal
-  return `photo-token-${account.email}`
+  return `${scope === PHOTO_SCOPE ? 'photo' : 'profile'}-token-${account.email}`
 }
 vi.mock('./oauth.js', () => oauth)
 
 // What Google's People API knows, by the address of the account asking: { me, connections, otherContacts }, or a refusal for a path.
 let people
 let requests
-// What Microsoft Graph has, by the address of the account asking and the path of the person: a picture { type, text }, or a status.
+// What Microsoft Graph has, by the address of the account asking and the path of the person: a picture { type, text },
+// a user { json }, or a status. A search by address has the path `users where <filter>`.
 let graph
 let graphRequests
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'graph.microsoft.com') {
-    const asker = init.headers.authorization.replace(/^Bearer photo-token-/, '')
-    const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '')
-    graphRequests.push({ asker, path })
-    const known = graph[asker]?.[path] ?? 404
+    const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile)-token-/, '')
+    const filter = searchParams.get('$filter')
+    const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '')
+    graphRequests.push({ asker, path, select: searchParams.get('$select') })
+    const known = graph[asker]?.[path] ?? (filter ? { json: { value: [] } } : 404)
     if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
+    if (known.json) return new Response(JSON.stringify(known.json), { headers: { 'content-type': 'application/json' } })
     return new Response(Buffer.from(known.text), { headers: { 'content-type': known.type } })
   }
   const asker = init.headers.authorization.replace(/^Bearer token-/, '')
@@ -87,10 +91,10 @@ describe('pictures from Google', () => {
     await pictureOf('anna@example.com')
     const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
     expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'otherContacts'])
-    expect(asked['people/me'].get('personFields')).toBe('emailAddresses,photos')
-    expect(asked['people/me/connections'].get('personFields')).toBe('emailAddresses,photos')
+    expect(asked['people/me'].get('personFields')).toBe('names,emailAddresses,photos,organizations')
+    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
-    expect(asked.otherContacts.get('readMask')).toBe('emailAddresses,photos')
+    expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos')
     expect(asked.otherContacts.getAll('sources')).toEqual(['READ_SOURCE_TYPE_CONTACT', 'READ_SOURCE_TYPE_PROFILE'])
   })
 
@@ -292,5 +296,73 @@ describe('pictures from Microsoft', () => {
     expect(await pictureOf('')).toBeUndefined()
     expect(await pictureOf('undisclosed-recipients')).toBeUndefined()
     expect(oauth.accessToken).not.toHaveBeenCalled()
+  })
+})
+
+describe('who people are', () => {
+  const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+  const NOT_ALLOWED = new Error('AADSTS65001: The user or administrator has not consented to use the application with ID ’ff07…’ named ’Dispatch’.')
+
+  it('knows a Google contact’s name, other addresses, organisation and title, from the same lookup as pictures', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      connections: {
+        connections: [
+          {
+            names: [{ displayName: 'Anna Weber' }],
+            emailAddresses: [{ value: 'Anna.Weber@acme.de' }, { value: 'anna@weber-studio.de' }],
+            organizations: [{ name: 'Old Job' }, { name: 'Acme GmbH', title: 'Product Lead', department: 'Product', metadata: { primary: true } }],
+          },
+        ],
+      },
+      otherContacts: { otherContacts: [{ names: [{ displayName: 'Ben' }], emailAddresses: [{ value: 'ben@example.com' }] }] },
+    }
+    expect(await profileOf('anna.weber@acme.de')).toEqual({
+      name: 'Anna Weber',
+      addresses: ['anna@weber-studio.de'],
+      organization: 'Acme GmbH',
+      title: 'Product Lead',
+      department: 'Product',
+    })
+    expect(await profileOf('ben@example.com')).toEqual({ name: 'Ben' })
+    expect(await profileOf('stranger@example.com')).toBeUndefined()
+    await pictureOf('anna@weber-studio.de')
+    expect(requests.filter((r) => r.path === 'people/me/connections')).toHaveLength(1)
+  })
+
+  it('asks Graph for a colleague’s title and department with a token for User.Read.All', async () => {
+    const me = microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = {
+      'users/paul@northwind.test': {
+        json: { displayName: 'Paul Meier', jobTitle: 'Head of Events', department: 'Events', companyName: null, mail: 'Paul@northwind.test', proxyAddresses: ['SMTP:Paul@northwind.test', 'smtp:pm@northwind.test', 'X500:/o=x'] },
+      },
+    }
+    expect(await profileOf('paul@northwind.test')).toEqual({ name: 'Paul Meier', addresses: ['pm@northwind.test'], title: 'Head of Events', department: 'Events' })
+    expect(oauth.accessToken).toHaveBeenCalledWith(me, PROFILE_SCOPE)
+    expect(graphRequests[0].select).toBe('displayName,jobTitle,department,companyName,mail,proxyAddresses')
+  })
+
+  it('looks for a colleague by address where it isn’t the name they sign in with', async () => {
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { "users where mail eq 'lea@northwind.test'": { json: { value: [{ displayName: 'Lea Brandt', jobTitle: 'Finance' }] } } }
+    expect(await profileOf('lea@northwind.test')).toEqual({ name: 'Lea Brandt', title: 'Finance' })
+    expect(graphRequests.map((r) => r.path)).toEqual(['users/lea@northwind.test', "users where mail eq 'lea@northwind.test'"])
+  })
+
+  it('asks Graph nothing about people until an admin allows User.Read.All, whatever it allows for pictures', async () => {
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': { json: { displayName: 'Paul Meier' } } }
+    refused.set(`fynn@northwind.test ${PROFILE_SCOPE}`, NOT_ALLOWED)
+    expect(await profileOf('paul@northwind.test')).toBeUndefined()
+    expect(await profileOf('anna@northwind.test')).toBeUndefined()
+    expect(graphRequests).toEqual([])
+  })
+
+  it('takes what Google knows first, and what it doesn’t from Microsoft', async () => {
+    google('me@gmail.com')
+    microsoft('fynn@northwind.test')
+    people['me@gmail.com'] = { connections: { connections: [{ names: [{ displayName: 'Paul' }], emailAddresses: [{ value: 'paul@northwind.test' }] }] } }
+    graph['fynn@northwind.test'] = { 'users/paul@northwind.test': { json: { displayName: 'Paul Meier', jobTitle: 'Head of Events' } } }
+    expect(await profileOf('paul@northwind.test')).toEqual({ name: 'Paul', title: 'Head of Events' })
   })
 })

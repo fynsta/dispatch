@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criteria, day, scope, tokens } from './query.js'
+import { criteria, day, forGmail, scope, tokens } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -80,6 +80,10 @@ describe('criteria', () => {
     expect(criteria('to:ben invoice')).toEqual({ not: { not: to }, or: [{ text: 'invoice' }] })
   })
 
+  it('finds mail with someone: from, to or copied to them', () => {
+    expect(criteria('with:anna')).toEqual({ or: [{ from: 'anna' }, { to: 'anna' }, { cc: 'anna' }] })
+  })
+
   it('reads dates and ages', () => {
     expect(criteria('before:2026-10-01')).toEqual({ before: new Date(2026, 9, 1) })
     expect(criteria('after:1.10.2026')).toEqual({ since: new Date(2026, 9, 1) })
@@ -95,5 +99,13 @@ describe('criteria', () => {
     expect(criteria('label:work')).toEqual({ text: 'label:work' })
     expect(criteria('before:someday')).toEqual({ text: 'before:someday' })
     expect(criteria('-has:rocket')).toEqual({ not: { text: 'has:rocket' } })
+  })
+})
+
+describe('forGmail', () => {
+  it('says with: as Gmail does, with braces for one of several', () => {
+    expect(forGmail('with:anna@acme.de has:attachment')).toBe('{from:anna@acme.de to:anna@acme.de cc:anna@acme.de} has:attachment')
+    expect(forGmail('budget -with:ben')).toBe('budget -{from:ben to:ben cc:ben}')
+    expect(forGmail('withdrawal from:anna')).toBe('withdrawal from:anna')
   })
 })

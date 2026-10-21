@@ -13,6 +13,7 @@ import * as mute from './mute.js'
 import { hintsOf } from './phishing.js'
 import { tokens } from './query.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
+import { personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
@@ -459,6 +460,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.set('cache-control', 'private, max-age=3600')
     if (picture.url) res.redirect(picture.url)
     else res.type(picture.type).send(picture.data)
+  })
+
+  // Who someone is and what you have to do with each other, for the person panel; see person.js.
+  app.get('/api/person', async (req, res) => {
+    const address = String(req.query.address ?? '')
+    if (!address.includes('@')) return res.status(400).json({ error: 'That is no address.' })
+    res.json(await personOf(address))
   })
 
   app.get('/api/settings', (req, res) => res.json(settings()))

@@ -1,8 +1,9 @@
 /*
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
- *   from:  to:  cc:  bcc:  subject:  has:attachment  is:unread  is:read  is:starred
+ *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred
  *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent
- * each of them turned around by a leading -. Gmail reads all of it itself; other hosts get it as IMAP SEARCH.
+ * each of them turned around by a leading -. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
+ * to or copied to someone. Other hosts get it as IMAP SEARCH.
  * `in:` says which folders to look in, for every host.
  */
 
@@ -88,6 +89,8 @@ function criterion({ key, value }, now) {
     // As in Gmail, whom a message is to includes its Cc and Bcc.
     case 'to':
       return { or: [{ to: value }, { cc: value }, { bcc: value }] }
+    case 'with':
+      return { or: [{ from: value }, { to: value }, { cc: value }] }
     // A message with attachments is, nearly always, multipart/mixed.
     case 'has':
       return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
@@ -131,4 +134,9 @@ export function criteria(text, now = new Date()) {
   const words = list.filter((c, i) => !terms[i].key && !terms[i].negated && !terms[i].raw.startsWith('"'))
   if (words.length > 1) list.splice(0, list.length, { or: [all(words), { text: words.map((w) => w.text).join(' ') }] }, ...list.filter((c) => !words.includes(c)))
   return list.length ? all(list) : { all: true }
+}
+
+/** The query as Gmail reads it: with: in its words, from, to or cc, which Gmail says with braces. */
+export function forGmail(text) {
+  return text.replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
 }

@@ -4,7 +4,7 @@ import { getSecret, woken } from './accounts.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
-import { criteria as toCriteria, scope } from './query.js'
+import { forGmail, criteria as toCriteria, scope } from './query.js'
 
 const PAGE = 50
 const ROLES = {
@@ -192,7 +192,7 @@ export async function search(account, path, query) {
   const { text } = scope(query)
   const found = []
   for (const { path: folder, also } of await searchFolders(account, path, query)) {
-    const raw = [text, also].filter(Boolean).join(' ')
+    const raw = [forGmail(text), also].filter(Boolean).join(' ')
     found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text))))
   }
   const seen = new Set()
@@ -340,6 +340,22 @@ function references(m) {
 }
 
 const snippet = async (m) => (await bodyText(m)).replace(/\s+/g, ' ').trim().slice(0, 240)
+
+/**
+ * The files a message carries, from its BODYSTRUCTURE: [{ name, size, type }], as the reader lists them, so without
+ * the images an HTML part shows inline (the parts of multipart/related after its first) and an invitation's calendar part.
+ */
+export function filesIn(part, inline = false) {
+  if (!part) return []
+  if (part.childNodes) return part.childNodes.flatMap((child, i) => filesIn(child, inline || (part.type === 'multipart/related' && i > 0)))
+  const name = part.dispositionParameters?.filename ?? part.parameters?.name
+  // Apple Mail sends files as inline parts with a name, which the reader lists too.
+  const attached = part.disposition === 'attachment' || (!inline && Boolean(name))
+  if (!attached || (!name && part.type === 'text/calendar')) return []
+  // A part's size is that of its encoding; base64 takes four bytes for three.
+  const size = part.encoding === 'base64' ? Math.floor((part.size ?? 0) * 0.75) : (part.size ?? 0)
+  return [{ name: name ?? 'attachment', size, type: part.type }]
+}
 
 /** The plain text of a message fetched with the start of its body, as SUMMARY and BODY fetch it. */
 export async function bodyText(m) {

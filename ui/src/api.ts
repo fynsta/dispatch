@@ -104,6 +104,33 @@ export type Settings = {
   senders?: Record<string, Split>
   /** Whether the sidebar is hidden, which accounts' folders it folds away, and the order accounts and folders were dragged into. */
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
+  /** Whether the person panel is hidden where there is room for it. */
+  person?: { hidden?: boolean }
+}
+/** A file someone and you sent each other, with the message it came with. */
+export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }
+/** Who someone is and what you have to do with each other, as /api/person answers; see PERSON.md. */
+export type PersonInfo = {
+  address: string
+  name: string
+  /** Their other addresses. */
+  addresses: string[]
+  organization: string | null
+  title: string | null
+  department: string | null
+  /** Their address's domain, unless it is free mail. */
+  domain: string | null
+  /** Whether everything from them came from a list or a machine. */
+  bulk: boolean
+  count: number
+  since: string | null
+  fromThem: { count: number; last: string | null }
+  fromYou: { count: number; last: string | null }
+  /** Newest first, each by its newest message, with what the reader finds it by. */
+  conversations: { latest: Summary; count: number; threadId: string | null; ids: string[] }[]
+  files: PersonFile[]
+  /** Until every account's inbox is in the copy on this Mac, there may be more. */
+  syncing: boolean
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {

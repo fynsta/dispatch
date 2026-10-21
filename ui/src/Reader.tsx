@@ -27,9 +27,13 @@ type Props = {
   onReply: (kind: ReplyKind) => void
   /** Shows an attachment in Quick Look, where the Mac app offers it. */
   onQuickLook?: (summary: Summary, index: number) => void
+  /** Hears which message N and P are on, whose people the person panel shows. */
+  onFocused?: (summary: Summary) => void
+  /** Someone's picture clicked, to show them in the person panel. */
+  onPerson?: (person: Person) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -69,6 +73,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     focused: () => list[focused],
   }
 
+  const focusedMessage = list[focused]
+  useEffect(() => {
+    if (focusedMessage) onFocused?.(focusedMessage)
+  }, [focusedMessage?.id])
+
   useEffect(() => {
     const id = scrollTo.current
     if (!id) return
@@ -93,7 +102,13 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             return isOpen(m) ? (
               <section key={m.id} className="message" {...marks}>
                 <div className="meta" onClick={list.length > 1 ? () => toggle(m) : undefined} data-toggles={list.length > 1 || undefined}>
-                  <Avatar person={m.from} />
+                  {onPerson ? (
+                    <button className="avatar-button" title={`About ${displayName(m.from)}  I`} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
+                      <Avatar person={m.from} />
+                    </button>
+                  ) : (
+                    <Avatar person={m.from} />
+                  )}
                   <div className="who">
                     <div>
                       <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong> <span className="muted">{m.from.address}</span>
@@ -234,15 +249,18 @@ function MessageBody({
   )
 }
 
+/** A hue of its own for a person or a domain, from its address or name. */
+export const hueFor = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+
 /** The person's initials on their colour, covered by their picture once it has loaded, if they have one. */
-export function Avatar({ person, small }: { person: Person; small?: boolean }) {
+export function Avatar({ person, small, large }: { person: Person; small?: boolean; large?: boolean }) {
   const name = displayName(person)
   const initials = name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
-  const hue = [...(person.address ?? name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+  const hue = hueFor(person.address ?? name)
   const picture = person.address && pictureUrl(person.address)
   const [loaded, setLoaded] = useState<string>()
   return (
-    <span className={small ? 'avatar small' : 'avatar'} style={{ '--hue': hue } as CSSProperties}>
+    <span className={`avatar${small ? ' small' : ''}${large ? ' large' : ''}`} style={{ '--hue': hue } as CSSProperties}>
       {initials}
       {picture && <img src={picture} alt="" className={loaded === picture ? 'loaded' : undefined} onLoad={() => setLoaded(picture)} />}
     </span>
@@ -329,4 +347,4 @@ function linkify(text: string) {
   )
 }
 
-const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
+export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`)

@@ -1,0 +1,214 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { account, day, FakeServer, mail } from '../../test/fake-backend'
+import type { PersonInfo, Summary } from './api'
+import { App } from './App'
+
+const me = account('a1', 'me@example.com', 'Me')
+const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
+const ben = { name: 'Ben Okafor', address: 'ben@example.com' }
+const lea = { name: 'Lea Brandt', address: 'lea@brandt.example' }
+const self = { name: 'Me', address: 'me@example.com' }
+
+// Anna's plan, to Ben too, which Ben answered, copying Lea; and an older conversation with Anna, with a file.
+const plan = [
+  mail({ subject: 'The plan', messageId: '<plan-1@test>', from: anna, to: [self, ben], seen: true, date: day(10) }),
+  mail({ subject: 'Re: The plan', messageId: '<plan-2@test>', parents: ['<plan-1@test>'], from: ben, to: [anna, self], seen: true, date: day(11) }),
+]
+const older = mail({ folder: 'Archive', subject: 'Offsite', messageId: '<offsite@test>', from: anna, snippet: 'Works for me', seen: false, date: day(2) })
+const sent = mail({ folder: 'Sent', subject: 'Re: Offsite', messageId: '<offsite-2@test>', parents: ['<offsite@test>'], from: self, to: [anna], date: day(3) })
+
+const conversation = (latest: Summary, ids: string[]) => ({ latest, count: 1, threadId: null, ids })
+/** What /api/person says of Anna: this conversation, the older one, and a file. */
+const annaInfo: PersonInfo = {
+  address: 'anna@example.com',
+  name: 'Anna Schmidt',
+  addresses: ['anna@schmidt.example'],
+  organization: 'Acme GmbH',
+  title: 'Product Lead',
+  department: null,
+  domain: 'example.com',
+  bulk: false,
+  count: 42,
+  since: '2024-03-01T10:00:00.000Z',
+  fromThem: { count: 30, last: day(10) },
+  fromYou: { count: 12, last: day(3) },
+  conversations: [conversation(plan[1], ['<plan-1@test>', '<plan-2@test>']), conversation(sent, ['<offsite@test>', '<offsite-2@test>'])],
+  files: [
+    // The reader shows the open conversation's files already.
+    { name: 'numbers.xlsx', size: 2048, type: 'application/vnd.ms-excel', date: day(10), fromYou: false, message: plan[0] },
+    { name: 'plan.pdf', size: 4096, type: 'application/pdf', date: day(2), fromYou: false, message: older },
+  ],
+  syncing: false,
+}
+const nobody = (address: string): PersonInfo => ({
+  ...annaInfo,
+  address,
+  name: '',
+  addresses: [],
+  organization: null,
+  title: null,
+  conversations: [],
+  files: [],
+  count: 1,
+  fromYou: { count: 0, last: null },
+})
+
+async function start({ room = true, settings = {} } = {}) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(room ? 1200 : 700)
+  const server = new FakeServer({ accounts: [me], mail: [...plan, older, sent] })
+  server.on('GET person', ({ params }) => (params.get('address') === 'anna@example.com' ? annaInfo : nobody(params.get('address')!)))
+  server.on('GET settings', () => settings)
+  // Only the message itself says whom it was copied to.
+  server.bodies.set('<plan-2@test>', { cc: [lea] })
+  server.install()
+  render(<App />)
+  await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
+  return server
+}
+
+const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init })
+const panel = () => document.querySelector<HTMLElement>('aside.person')
+const shown = () => panel()?.querySelector('h2')?.textContent
+const marked = () => panel()?.querySelector('[data-selected] .title')?.textContent
+/** Opens the conversation about the plan, at its newest message, Ben's. */
+async function readPlan() {
+  press('Enter')
+  await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('the person panel', () => {
+  it('shows who the open message is from, and what you have to do with each other', async () => {
+    const server = await start()
+    await readPlan()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    expect(server.requests('GET person').at(-1)!.params.get('address')).toBe('ben@example.com')
+
+    // Anna's, once the next person is picked: everything /api/person knows, but the conversation that is open.
+    press('[')
+    await waitFor(() => expect(within(panel()!).getByText('Product Lead · Acme GmbH')).toBeTruthy())
+    const aside = within(panel()!)
+    expect(shown()).toBe('Anna Schmidt')
+    expect(aside.getByText('anna@example.com')).toBeTruthy()
+    expect(aside.getByText('also anna@schmidt.example')).toBeTruthy()
+    expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
+    expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
+    expect(panel()!.querySelector('.entry .gist')!.textContent).toBe('You: About message ' + sent.uid)
+  })
+
+  it('goes through the people in the conversation with [ and ], and follows N and P', async () => {
+    await start()
+    await readPlan()
+    await waitFor(() => expect([...panel()!.querySelectorAll('.people button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Anna Schmidt', 'Ben Okafor', 'Lea Brandt']))
+    expect(shown()).toBe('Ben Okafor')
+    press(']')
+    expect(shown()).toBe('Lea Brandt')
+    press(']')
+    expect(shown()).toBe('Anna Schmidt')
+    press('[')
+    expect(shown()).toBe('Lea Brandt')
+    // P goes to Anna's message, and the panel with it.
+    press('p')
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Ben Okafor' }))
+    expect(shown()).toBe('Ben Okafor')
+  })
+
+  it('shows whoever’s picture is clicked in the conversation', async () => {
+    await start()
+    await readPlan()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    press('o')
+    const [annas] = document.querySelectorAll<HTMLElement>('.avatar-button')
+    fireEvent.click(annas)
+    expect(shown()).toBe('Anna Schmidt')
+  })
+
+  it('hides with I where it fits, which it remembers, and shows again', async () => {
+    const server = await start()
+    await readPlan()
+    await waitFor(() => expect(panel()).toBeTruthy())
+    press('i')
+    expect(panel()).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
+    press('i')
+    expect(panel()).toBeTruthy()
+  })
+
+  it('stays hidden when it was hidden last time', async () => {
+    await start({ settings: { person: { hidden: true } } })
+    await readPlan()
+    expect(panel()).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Show person' })).toBeTruthy()
+  })
+
+  it('shows over the conversation on I in a narrow window, until I or Esc', async () => {
+    const server = await start({ room: false })
+    await readPlan()
+    expect(panel()).not.toHaveClass('over')
+    press('i')
+    expect(panel()).toHaveClass('over')
+    press('Escape')
+    expect(panel()).not.toHaveClass('over')
+    // Esc took the panel away, not the conversation.
+    expect(document.querySelector('.reader')).toBeTruthy()
+    press('i')
+    press('i')
+    expect(panel()).not.toHaveClass('over')
+    expect(server.requests('POST settings')).toEqual([])
+  })
+
+  it('takes the keys after ⇧I: J and K go through its rows, and Esc gives them back', async () => {
+    await start()
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
+    press('I', { shiftKey: true })
+    expect(marked()).toBe('Re: Offsite')
+    press('j')
+    expect(marked()).toBe('plan.pdf')
+    press('j')
+    expect(marked()).toBe('plan.pdf')
+    press('k')
+    expect(marked()).toBe('Re: Offsite')
+    press('Escape')
+    expect(marked()).toBeUndefined()
+    expect(document.querySelector('.reader')).toBeTruthy()
+  })
+
+  it('opens a conversation from the panel among all mail with them', async () => {
+    const server = await start()
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'with:anna@example.com' ? [older, sent, ...plan] : plan, cursor: null, errors: [] }))
+    await readPlan()
+    press('[')
+    await waitFor(() => expect(panel()!.querySelectorAll('.entry')).toHaveLength(2))
+    press('I', { shiftKey: true })
+    press('Enter')
+    // The conversation by its newest message, your answer in Sent.
+    await waitFor(() => expect(document.querySelector('.reader h1')?.textContent).toBe('Re: Offsite'))
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@example.com')
+    // U goes back to that mail.
+    press('u')
+    await waitFor(() => expect(document.querySelectorAll('.row')).toHaveLength(3))
+  })
+
+  it('writes to them with C in the panel, and from the palette', async () => {
+    await start()
+    await readPlan()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    press('I', { shiftKey: true })
+    press('c')
+    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@example.com>'))
+  })
+
+  it('searches all mail with them', async () => {
+    const server = await start()
+    await readPlan()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    fireEvent.click(within(panel()!).getAllByRole('button', { name: /All mail/ })[0])
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:ben@example.com'))
+    expect(panel()).toBeNull()
+  })
+})

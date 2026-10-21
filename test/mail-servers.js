@@ -46,7 +46,17 @@ export async function serversReady(timeout = 45_000) {
 let counter = 0
 
 /** A plain message as raw MIME. */
-export function raw({ from = 'Anna Schmidt <anna@example.com>', to, subject = 'Hello', id = `<m${++counter}-${randomUUID()}@test.local>`, parents = [], date = new Date(), body = 'Hi there.', headers = [] }) {
+export function raw({
+  from = 'Anna Schmidt <anna@example.com>',
+  to,
+  subject = 'Hello',
+  id = `<m${++counter}-${randomUUID()}@test.local>`,
+  parents = [],
+  date = new Date(),
+  body = 'Hi there.',
+  headers = [],
+  contentType = 'text/plain; charset=utf-8',
+}) {
   return [
     `From: ${from}`,
     `To: ${to}`,
@@ -56,7 +66,7 @@ export function raw({ from = 'Anna Schmidt <anna@example.com>', to, subject = 'H
     ...(parents.length ? [`In-Reply-To: ${parents.at(-1)}`, `References: ${parents.join(' ')}`] : []),
     ...headers,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
+    `Content-Type: ${contentType}`,
     '',
     body,
     '',

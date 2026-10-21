@@ -10,16 +10,17 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 
 - `folders`: per account and folder, the UIDVALIDITY and HIGHESTMODSEQ last synced, and whether all its headers are here.
 - `lists`: each account's folders as last listed, for when its server cannot be reached.
-- `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments, and its plain text where it is recent.
+- `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, and its plain text where it is recent.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of another version is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 
 - **Headers, flags and snippets** of every message in every folder Dispatch shows. On Gmail that is Inbox, All Mail, Sent, Drafts, Spam, Trash and Snoozed, since its labels are all in All Mail; elsewhere every folder but Starred, which is a view of the others. A folder opened that is not among them, such as a Gmail label, is kept from then on.
 - **Plain text** of the messages of the last 12 months, at most 64 KB each, fetched as the snippet is: the first part of the body, parsed, not the whole source. Search reads it, and it is what offline reading will show. Twelve months is Outlook's default for mail kept offline; Apple Mail and Thunderbird keep all of it. It is one constant (`RECENT` in sync.js).
+- **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
 - **Not** HTML, attachments or sources: opening a message still fetches it from the server.
 
 ## Syncing
@@ -31,7 +32,7 @@ A folder syncs when Dispatch starts or an account is added (the inbox first, the
 1. drops the folder's copy if UIDVALIDITY changed, as its UIDs mean other messages now;
 2. compares `UID SEARCH ALL` with the UIDs kept: what went is dropped, and what is new is fetched, newest first, 200 and then 1,000 at a time;
 3. brings flags up to date: with **CONDSTORE** (Dovecot, Gmail, Fastmail) `FETCH 1:* (FLAGS) (CHANGEDSINCE …)` from the HIGHESTMODSEQ last synced, and nothing at all when it has not moved; without it (Outlook) the flags of the newest 2,000 messages;
-4. fetches the plain text of up to 500 recent messages that have none yet, and queues the folder again for the rest.
+4. fetches the plain text of up to 500 recent messages that have none yet, and the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and queues the folder again for the rest.
 
 When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as for new mail, and the UI loads the top of its list again.
 
@@ -41,7 +42,8 @@ When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as
 - **Conversations.** `POST /api/conversation` finds a conversation in the copy, in the same folders as before (the folder, and Sent and Archive, or All Mail on Gmail), by the host's thread ID or else by Message-IDs, following replies to replies.
 - **Folders.** An account whose server cannot be reached lists the folders it had.
 - **Phishing hints.** Whom the user has written to, the To and Cc of every account's Sent, comes from the copy, worked out again after a sync changes it; a message's hints don't warn of their names, and do of domains that look like theirs. The headers the hints read, such as Authentication-Results, come with the message when it opens, so the copy doesn't keep them.
-- **Search.** Once an account's inbox is complete in the copy, a search there reads the query with query.js's `tokens`, as before, and makes SQL of it: words and "phrases" go to FTS5 (a bare word also matches as the start of a longer one), `from:`, `to:`, `cc:` and `bcc:` match a name or address, `subject:` the subject, and `has:attachment`, `is:`, `before:`, `after:`, `older_than:` and `newer_than:` columns, each turned around by `-`. Without `in:` it looks in every folder but Spam and Trash; `in:` names folders as before. Words older mail may have, beyond the plain text kept, are the server's to find: the answer says `deeper`, and the UI asks again with `deep`, which searches the servers as before, limited to mail older than 12 months, and adds what they find to the list.
+- **People.** `GET /api/person` counts, groups and lists the mail with someone in every account from the copy alone: see [PERSON.md](PERSON.md).
+- **Search.** Once an account's inbox is complete in the copy, a search there reads the query with query.js's `tokens`, as before, and makes SQL of it: words and "phrases" go to FTS5 (a bare word also matches as the start of a longer one), `from:`, `to:`, `cc:`, `bcc:` and `with:` (from, to or cc; Gmail is asked `{from: to: cc:}`) match a name or address, `subject:` the subject, and `has:attachment`, `is:`, `before:`, `after:`, `older_than:` and `newer_than:` columns, each turned around by `-`. Without `in:` it looks in every folder but Spam and Trash; `in:` names folders as before. Words older mail may have, beyond the plain text kept, are the server's to find: the answer says `deeper`, and the UI asks again with `deep`, which searches the servers as before, limited to mail older than 12 months, and adds what they find to the list.
 
 ## Actions
 

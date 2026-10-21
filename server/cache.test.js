@@ -258,7 +258,71 @@ describe('search in the copy', () => {
     expect(cache.search('a', [{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
   })
 
+  it('finds mail with someone: from, to or copied to them', () => {
+    expect(search('with:ben')).toEqual(['Lunch?', 'Re: Budget for Q3'])
+    expect(search('with:dana@example.com')).toEqual(['The contract'])
+    expect(search('budget -with:ben')).toEqual(['Budget for Q2', 'Budget for Q3'])
+  })
+
   it('finds everything with no terms, newest first', () => {
     expect(cache.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
+  })
+})
+
+describe('attachments in the copy', () => {
+  it('keeps the names of a message’s files, asked for newest first once it is known to have some', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, attachment: true, date: '2026-10-01T10:00:00.000Z' }),
+      record({ uid: 2, attachment: true, date: '2026-10-02T10:00:00.000Z' }),
+      record({ uid: 3 }),
+    ])
+    expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([2, 1])
+    cache.putFiles('a', 'INBOX', new Map([[2, [{ name: 'plan.pdf', size: 1200, type: 'application/pdf' }]], [1, []]]))
+    expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([])
+    // Kept as the message changes, and copied with it.
+    cache.put('a', 'INBOX', [record({ uid: 2, attachment: true, seen: false })])
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 2, to: 7 }])
+    expect(cache.withAddress('a', 'anna@example.com').map((m) => [m.id, m.files])).toEqual([
+      ['a:Archive:7', [{ name: 'plan.pdf', size: 1200, type: 'application/pdf' }]],
+      ['a:INBOX:3', []],
+      ['a:INBOX:1', []],
+    ])
+  })
+
+  it('takes over a copy of the version before, without syncing it again', () => {
+    cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
+    cache.close()
+    // Version 1 was this, without the attachments' names.
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('ALTER TABLE messages DROP COLUMN files; PRAGMA user_version = 1')
+    db.close()
+    cache.open(dir)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
+    expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
+  })
+})
+
+describe('mail with someone', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, subject: 'From Anna', from: { name: 'Anna', address: 'Anna.Weber@acme.de' }, date: '2026-10-03T10:00:00.000Z' }),
+      record({ uid: 2, subject: 'Copied', cc: [{ address: 'anna.weber@acme.de' }], date: '2026-10-02T10:00:00.000Z' }),
+      record({ uid: 3, subject: 'Her colleague', from: { name: 'Ben', address: 'ben.weber@acme.de' } }),
+      record({ uid: 4, subject: 'Mentions her', body: 'write to anna.weber@acme.de' }),
+    ])
+    cache.put('a', 'Sent', [record({ uid: 5, subject: 'To Anna', from: { address: 'me@example.com' }, to: [{ address: 'anna.weber@acme.de' }], date: '2026-10-04T10:00:00.000Z' })])
+    cache.put('a', 'All', [record({ uid: 6, subject: 'To Anna', messageId: '<m5@example.com>', from: { address: 'me@example.com' }, to: [{ address: 'anna.weber@acme.de' }] })])
+    cache.put('a', 'Trash', [record({ uid: 7, subject: 'Thrown away', from: { address: 'anna.weber@acme.de' } })])
+    cache.put('b', 'INBOX', [record({ uid: 8, subject: 'Other account', from: { address: 'anna.weber@acme.de' } })])
+  })
+
+  it('finds what is from, to or copied to the address, newest first, each message once', () => {
+    expect(cache.withAddress('a', 'anna.weber@acme.de', ['Trash']).map((m) => m.subject)).toEqual(['To Anna', 'From Anna', 'Copied'])
+    expect(cache.withAddress('a', 'anna.weber@acme.de').map((m) => m.subject)).toContain('Thrown away')
+    expect(cache.withAddress('b', 'anna.weber@acme.de').map((m) => m.subject)).toEqual(['Other account'])
+  })
+
+  it('finds nothing for what is no address', () => {
+    expect(cache.withAddress('a', '@')).toEqual([])
   })
 })

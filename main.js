@@ -158,6 +158,7 @@ function setMenu() {
         submenu: [
           command('Command Palette', 'palette', 'CmdOrCtrl+K'),
           command('Show or Hide Sidebar', 'sidebar', 'Ctrl+Cmd+S'),
+          command('Show or Hide Person Panel', 'person-panel', 'I'),
           separator,
           command('Important Mail', 'search-important'),
           command('Other Mail', 'search-other'),

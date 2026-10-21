@@ -41,8 +41,8 @@
               <li>your name and email address (scopes <code>openid</code>, <code>email</code> and <code>profile</code>), to label the account and to put your name on mail you send;</li>
               <li>
                 read-only access to your contacts and other contacts (scopes <code>https://www.googleapis.com/auth/contacts.readonly</code> and
-                <code>https://www.googleapis.com/auth/contacts.other.readonly</code>), of which Dispatch reads only their addresses and pictures, to show the
-                picture of the person a message is from.
+                <code>https://www.googleapis.com/auth/contacts.other.readonly</code>), of which Dispatch reads only their names, addresses, pictures and
+                organisations, to show the picture of the person a message is from and, beside a conversation, who they are.
               </li>
             </ul>
           </div>
@@ -81,10 +81,10 @@
           <div class="prose">
             <p>
               Your mail stays on Google's servers. So that your mail lists and searches quickly, Dispatch keeps a copy of part of it on your Mac only, in
-              <code>~/Library/Application Support/Dispatch/cache</code>: the sender, recipients, subject, date and flags of each message, and the text of the last
-              year's mail, but not attachments. It is not sent anywhere else, and it is left out of Time Machine backups. Messages themselves are fetched when you open them.
+              <code>~/Library/Application Support/Dispatch/cache</code>: the sender, recipients, subject, date and flags of each message, the names of its attachments,
+              and the text of the last year's mail, but not the attachments themselves. It is not sent anywhere else, and it is left out of Time Machine backups. Messages themselves are fetched when you open them.
               Also in <code>~/Library/Application Support/Dispatch</code>, Dispatch keeps your name, your address, your mail servers and the sign-in token Google issues.
-              The token is encrypted with a key macOS keeps in your Keychain. Your contacts' addresses and pictures are kept in memory while Dispatch runs, and
+              The token is encrypted with a key macOS keeps in your Keychain. Your contacts' names, addresses, pictures and organisations are kept in memory while Dispatch runs, and
               the pictures it has shown in its cache.
             </p>
           </div>

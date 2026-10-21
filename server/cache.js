@@ -13,7 +13,9 @@ import { ago, day, tokens } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 1
+const VERSION = 2
+// What changes a copy of an older version into this one without syncing it again, by the version it changes.
+const MIGRATIONS = { 1: 'ALTER TABLE messages ADD COLUMN files TEXT' }
 const SCHEMA = `
   CREATE TABLE folders (
     account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
@@ -31,6 +33,8 @@ const SCHEMA = `
     bulk INTEGER NOT NULL, attachment INTEGER NOT NULL, snippet TEXT NOT NULL,
     -- The plain text, null until fetched; only recent mail has it.
     body TEXT,
+    -- The attachments' names, sizes and types, as JSON, null until fetched; only mail with attachments has them.
+    files TEXT,
     UNIQUE (account, folder, uid)
   );
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
@@ -65,7 +69,12 @@ export function open(dir = join(app.getPath('userData'), 'cache')) {
   db = new DatabaseSync(file)
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
+  let version = db.prepare('PRAGMA user_version').get().user_version
+  while (MIGRATIONS[version]) {
+    db.exec(MIGRATIONS[version++])
+    db.exec(`PRAGMA user_version = ${version}`)
+  }
+  if (version !== VERSION) {
     const tables = db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'text_%'").all()
     db.exec('BEGIN')
     for (const { name, type } of tables) db.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`)
@@ -156,13 +165,13 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
-       body = coalesce(excluded.body, body)
+       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -196,6 +205,7 @@ export function put(accountId, path, records) {
         m.attachment ? 1 : 0,
         m.snippet ?? '',
         m.body ?? null,
+        m.files ? JSON.stringify(m.files) : null,
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -217,6 +227,46 @@ export function putBodies(accountId, path, bodies) {
   if (!db || !bodies.size) return
   const set = db.prepare('UPDATE messages SET body = ? WHERE account = ? AND folder = ? AND uid = ?')
   inTransaction(() => bodies.forEach((body, uid) => set.run(body, accountId, path, uid)))
+}
+
+/** The UIDs of up to `limit` messages of a folder with attachments whose names are not kept yet, newest first. */
+export function wantingFiles(accountId, path, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND attachment = 1 AND files IS NULL ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, limit)
+    .map((r) => r.uid)
+}
+
+/** Keeps the attachments of messages, `files` mapping UIDs to [{ name, size, type }]. */
+export function putFiles(accountId, path, files) {
+  if (!db || !files.size) return
+  const set = db.prepare('UPDATE messages SET files = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => files.forEach((list, uid) => set.run(JSON.stringify(list), accountId, path, uid)))
+}
+
+/**
+ * The messages of an account from, to or copied to `address`, newest first, leaving out the folders `skip`; a message in
+ * two folders, as Gmail keeps them, shows once. Each as the list shows it, with `files`, its attachments where they are known.
+ */
+export function withAddress(accountId, address, skip = []) {
+  const list = address.match(/[\p{L}\p{N}]+/gu)
+  if (!db || !list) return []
+  // The index finds the address's words in the people a message names; the address itself, in angle brackets, is then exact.
+  const exact = like(`<${address}>`)
+  const rows = db
+    .prepare(
+      `SELECT * FROM messages WHERE account = ? AND rowid IN (SELECT rowid FROM text WHERE text MATCH ?)
+         AND (from_text LIKE ? ESCAPE '\\' OR to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\')
+         AND folder NOT IN (${skip.map(() => '?').join(', ')})
+       ORDER BY date DESC, uid DESC`,
+    )
+    .all(accountId, `people : "${list.join(' ')}"`, exact, exact, exact, ...skip)
+  const seen = new Set()
+  return withWoke(
+    accountId,
+    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]') })),
+  )
 }
 
 const FLAGS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft' }
@@ -253,7 +303,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -347,8 +397,8 @@ function once(messages, folders) {
 
 /**
  * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
- * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:
- * and bcc: in a name or address, subject: in the subject, has:attachment, is:, before:, after:, older_than:, newer_than:,
+ * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
+ * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, is:, before:, after:, older_than:, newer_than:,
  * each turned around by a leading -. Newest first, a message in two of the folders once, from the first.
  */
 export function search(accountId, places, text, now = new Date()) {
@@ -397,6 +447,9 @@ function term({ key, value, raw }, now) {
     // As in Gmail, whom a message is to includes its Cc and Bcc.
     case 'to':
       return { sql: "(to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\' OR bcc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
+    // Mail with someone: from them, or to or copied to them.
+    case 'with':
+      return { sql: "(from_text LIKE ? ESCAPE '\\' OR to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
     case 'is': {
