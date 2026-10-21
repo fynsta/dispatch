@@ -4,8 +4,243 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dispatch</title>
+    <style>
+      /*
+       * The splash, here rather than in styles.css so it shows on the window's first frame, before the app's code and
+       * styles have loaded; its colours are the app's tokens for that reason. The stamp lands on the page, is postmarked
+       * and the name is written out under it. splash.ts takes it away once there is mail to show.
+       */
+      #splash {
+        --splash-bg: #ffffff;
+        --splash-fg: #192127;
+        --splash-accent: #245acb;
+        --splash-ink: rgba(25, 33, 39, 0.42);
+        --splash-shadow: rgba(11, 31, 77, 0.28);
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        background: var(--splash-bg);
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        #splash {
+          --splash-bg: #12171b;
+          --splash-fg: #e6ebee;
+          --splash-accent: #8cadf8;
+          --splash-ink: rgba(230, 235, 238, 0.5);
+          --splash-shadow: rgba(0, 0, 0, 0.5);
+        }
+      }
+
+      .splash-mark {
+        position: relative;
+        display: grid;
+        justify-items: center;
+        gap: 26px;
+        /* A little above the middle, where the eye expects it. */
+        margin-bottom: 4vh;
+      }
+
+      .splash-stamp {
+        position: relative;
+        width: 112px;
+        height: 112px;
+      }
+
+      .splash-paper {
+        display: block;
+        width: 100%;
+        height: 100%;
+        transform: rotate(-7deg);
+        filter: drop-shadow(0 8px 12px var(--splash-shadow));
+        animation:
+          splash-land 560ms 80ms both,
+          splash-show 160ms 80ms both;
+      }
+
+      /* Falls onto the page, quickening, then gives a little as it lands. */
+      @keyframes splash-land {
+        0% {
+          transform: translateY(-18px) scale(1.45) rotate(-17deg);
+          filter: drop-shadow(0 40px 30px transparent);
+          animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+        }
+        55% {
+          transform: translateY(0) scale(0.95) rotate(-6deg);
+          filter: drop-shadow(0 2px 3px var(--splash-shadow));
+          animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+        }
+      }
+
+      @keyframes splash-show {
+        from {
+          opacity: 0;
+        }
+      }
+
+      /* Where it lands, a ripple runs out from under it. */
+      .splash-ring {
+        position: absolute;
+        inset: 6px;
+        border: 2px solid var(--splash-accent);
+        border-radius: 12px;
+        opacity: 0;
+        transform: rotate(-7deg);
+        animation: splash-ring 680ms 390ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes splash-ring {
+        from {
+          opacity: 0.5;
+          transform: rotate(-7deg) scale(0.96);
+        }
+        to {
+          opacity: 0;
+          transform: rotate(-7deg) scale(1.6);
+        }
+      }
+
+      /* The postmark: its ring struck at the corner, then the wavy lines run from it across the stamp. */
+      .splash-postmark {
+        position: absolute;
+        top: 56px;
+        left: -46px;
+        width: 210px;
+        height: 76px;
+        overflow: visible;
+        fill: none;
+        stroke: var(--splash-ink);
+        stroke-width: 2.25;
+        stroke-linecap: round;
+      }
+
+      .splash-postmark circle,
+      .splash-postmark path {
+        stroke-dasharray: 1 2;
+        animation: splash-strike 440ms calc(400ms + var(--i) * 50ms) cubic-bezier(0.65, 0, 0.35, 1) backwards;
+      }
+
+      @keyframes splash-strike {
+        0% {
+          stroke-dashoffset: 1;
+          opacity: 0;
+        }
+        12% {
+          opacity: 1;
+        }
+      }
+
+      .splash-name {
+        margin: 0;
+        font: 800 26px/1 'Manrope Variable', 'DM Sans Variable', -apple-system, sans-serif;
+        letter-spacing: -0.035em;
+        color: var(--splash-fg);
+        mask-image: linear-gradient(90deg, #000 34%, transparent 66%);
+        mask-size: 300% 100%;
+        mask-position: 0 0;
+        animation: splash-write 560ms 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      }
+
+      /* Written out from the left as it rises into place. */
+      @keyframes splash-write {
+        from {
+          mask-position: 100% 0;
+          transform: translateY(6px);
+        }
+      }
+
+      /* Only when the mail takes a while does a light run along under the name. */
+      .splash-wait {
+        position: absolute;
+        top: calc(100% + 28px);
+        left: 50%;
+        width: 56px;
+        height: 2px;
+        margin-left: -28px;
+        overflow: hidden;
+        border-radius: 2px;
+      }
+
+      .splash-wait::after {
+        content: '';
+        display: block;
+        width: 50%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, var(--splash-accent), transparent);
+        animation: splash-wait 1200ms 1600ms cubic-bezier(0.65, 0, 0.35, 1) infinite backwards;
+      }
+
+      @keyframes splash-wait {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(200%);
+        }
+      }
+
+      /* Leaving, it opens out and fades, as if the app came through it. */
+      #splash.leaving {
+        pointer-events: none;
+        animation: splash-out 340ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      }
+
+      #splash.leaving .splash-mark {
+        animation: splash-through 340ms cubic-bezier(0.4, 0, 1, 1) forwards;
+      }
+
+      @keyframes splash-out {
+        to {
+          opacity: 0;
+        }
+      }
+
+      @keyframes splash-through {
+        to {
+          transform: scale(1.12);
+          filter: blur(3px);
+        }
+      }
+
+      /* Nothing moves: it shows as it ends up, and only fades when it leaves. */
+      @media (prefers-reduced-motion: reduce) {
+        #splash *,
+        #splash ::after,
+        #splash.leaving .splash-mark {
+          animation: none;
+        }
+        .splash-wait {
+          display: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true">
+      <div class="splash-mark">
+        <div class="splash-stamp">
+          <div class="splash-ring"></div>
+          <svg class="splash-paper" viewBox="119 119 786 786">
+            <path fill="#245acb" d="M153.6 119.47H183.47A34.13 34.13 0 0 0 251.73 119.47H281.6A34.13 34.13 0 0 0 349.87 119.47H379.73A34.13 34.13 0 0 0 448 119.47H477.87A34.13 34.13 0 0 0 546.13 119.47H576A34.13 34.13 0 0 0 644.27 119.47H674.13A34.13 34.13 0 0 0 742.4 119.47H772.27A34.13 34.13 0 0 0 840.53 119.47H870.4A34.13 34.13 0 0 0 904.53 153.6V183.47A34.13 34.13 0 0 0 904.53 251.73V281.6A34.13 34.13 0 0 0 904.53 349.87V379.73A34.13 34.13 0 0 0 904.53 448V477.87A34.13 34.13 0 0 0 904.53 546.13V576A34.13 34.13 0 0 0 904.53 644.27V674.13A34.13 34.13 0 0 0 904.53 742.4V772.27A34.13 34.13 0 0 0 904.53 840.53V870.4A34.13 34.13 0 0 0 870.4 904.53H840.53A34.13 34.13 0 0 0 772.27 904.53H742.4A34.13 34.13 0 0 0 674.13 904.53H644.27A34.13 34.13 0 0 0 576 904.53H546.13A34.13 34.13 0 0 0 477.87 904.53H448A34.13 34.13 0 0 0 379.73 904.53H349.87A34.13 34.13 0 0 0 281.6 904.53H251.73A34.13 34.13 0 0 0 183.47 904.53H153.6A34.13 34.13 0 0 0 119.47 870.4V840.53A34.13 34.13 0 0 0 119.47 772.27V742.4A34.13 34.13 0 0 0 119.47 674.13V644.27A34.13 34.13 0 0 0 119.47 576V546.13A34.13 34.13 0 0 0 119.47 477.87V448A34.13 34.13 0 0 0 119.47 379.73V349.87A34.13 34.13 0 0 0 119.47 281.6V251.73A34.13 34.13 0 0 0 119.47 183.47V153.6A34.13 34.13 0 0 0 153.6 119.47Z" />
+            <path fill="#ffffff" fill-rule="evenodd" d="M204.8 204.8H819.2V819.2H204.8Z M221.87 221.87V802.13H802.13V221.87Z" />
+            <path fill="#ffffff" d="M384 341.33H486.4A170.67 170.67 0 0 1 486.4 682.67H384A17.07 17.07 0 0 1 366.93 665.6V358.4A17.07 17.07 0 0 1 384 341.33Z" />
+          </svg>
+          <svg class="splash-postmark" viewBox="0 0 210 76">
+            <circle style="--i: 0" pathLength="1" cx="44" cy="38" r="27" transform="rotate(150 44 38)" />
+            <circle style="--i: 1" pathLength="1" cx="44" cy="38" r="21" transform="rotate(150 44 38)" />
+            <path style="--i: 2" pathLength="1" d="M80 28q5-4 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0" />
+            <path style="--i: 3" pathLength="1" d="M80 38q5-4 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0" />
+            <path style="--i: 4" pathLength="1" d="M80 48q5-4 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0" />
+          </svg>
+        </div>
+        <p class="splash-name">Dispatch</p>
+        <div class="splash-wait"></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

@@ -26,6 +26,7 @@ import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { Reader } from './Reader'
 import { Shortcuts } from './Shortcuts'
+import { hideSplash } from './splash'
 import { threadsOf, type Thread } from './threads'
 import { Tooltip } from './Tooltip'
 import { When } from './When'
@@ -136,6 +137,8 @@ export function App() {
       setAccounts(await api<Account[]>('accounts'))
       await refreshFolders()
     } catch (e) {
+      // There will be nothing more to show, so the splash makes way for why.
+      hideSplash()
       notify((e as Error).message)
     }
   }, [notify, refreshFolders])
@@ -203,11 +206,16 @@ export function App() {
   }, [refreshAccounts, refreshUnread, refreshScheduled])
 
   useEffect(() => {
-    if (!accounts?.length) return
+    if (!accounts) return
+    // The splash leaves once there is something to show: the welcome without accounts, or the first page of mail.
+    if (!accounts.length) {
+      hideSplash()
+      return
+    }
     setSelectedId(null)
     setReading(false)
     setChecked(new Set())
-    load()
+    load().then(hideSplash)
   }, [accounts, view, search, load])
 
   // New mail every minute, without moving the list under the reader; the server's events bring it sooner where the host allows.
