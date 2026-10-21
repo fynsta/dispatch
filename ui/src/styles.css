@@ -3500,3 +3500,26 @@ summary {
   top: var(--s6);
   right: var(--s6);
 }
+
+/* Settings → Calendar and People: the link to the calendars in its hint, and who is blocked, to unblock. */
+.views .hint .link {
+  color: var(--accent);
+}
+
+.views .hint .link:hover {
+  text-decoration: underline;
+}
+
+.blocked {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocked li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s1) 0;
+}

@@ -84,7 +84,7 @@ import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, type ReaderControl } from './Reader'
-import { AppearanceSettings, GeneralSettings, SettingsWindow, type Section } from './Settings'
+import { AppearanceSettings, GeneralSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu, Sidebar, type View } from './Sidebar'
@@ -279,6 +279,9 @@ export function App() {
   const inFeeds = view.account === FEEDS
   const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
+  // Calendar and People are on unless turned off in Settings → Calendar and People.
+  const calendarOn = settings.calendar !== false
+  const peopleOn = settings.people !== false
   /** The account a message would be written from: the one shown, or the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
@@ -443,6 +446,14 @@ export function App() {
   useEffect(() => {
     if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
   }, [accounts, view.account])
+
+  // Turned off in Settings, Calendar and People leave the screen.
+  useEffect(() => {
+    if (!calendarOn) (setCalendarOpen(false), setDayShown(null))
+  }, [calendarOn])
+  useEffect(() => {
+    if (!peopleOn && inContacts) setView({})
+  }, [peopleOn, inContacts])
 
   // Contacts are looked up each time they are shown, as mail with someone new may have come since, and start unfiltered.
   useEffect(() => {
@@ -1442,7 +1453,58 @@ export function App() {
       ...(!(settings.imagesFrom ?? []).includes(address)
         ? [{ id: 'person-images', label: `Always show images from ${first}`, group: 'People', run: () => trust(address) }]
         : []),
+      settings.blocked?.[address]
+        ? { id: 'person-unblock', label: `Unblock ${name}`, group: 'People', run: () => unblockPerson(address) }
+        : { id: 'person-block', label: `Block ${name}`, group: 'People', run: () => blockPerson(address, name) },
     ]
+  }
+
+  async function refreshBlocked() {
+    const { blocked } = await api<Settings>('settings')
+    setSettings((s) => ({ ...s, blocked }))
+  }
+
+  /**
+   * Blocks someone: a filter in every account sends their mail to Trash from now on, and what is in the inbox from them goes
+   * there now. Z takes both back.
+   */
+  async function blockPerson(address: string, name: string) {
+    try {
+      const { blocked, failed } = await api<{ blocked: boolean; failed: { email: string; error: string }[] }>('block', { address })
+      await refreshBlocked()
+      failed.forEach((f) => notify(`${f.email}: ${f.error}`, false, 6000))
+      if (!blocked) return
+      const { messages } = await api<Page>(`messages?${query({ q: `from:${address}` })}`)
+      const gone = messages.filter((m) => m.from.address?.toLowerCase() === address)
+      const ids = new Set(gone.map((m) => m.id))
+      setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
+      if (openThread?.messages.some((m) => ids.has(m.id))) setReading(false)
+      const moved = gone.length ? api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to: 'trash' }) : Promise.resolve({ undo: [] as Moved[] })
+      remember({
+        run: async () => {
+          await unblockPerson(address, false)
+          const { undo } = await moved
+          if (undo.length) await api('restore', { moves: undo })
+          latestLoad.current('merge')
+          notify(`${name} is no longer blocked`)
+        },
+      })
+      await moved
+      notify(`Blocked ${name}${gone.length ? `; ${counting(gone.length, 'message')} moved to Trash` : ''}`, true)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  async function unblockPerson(address: string, tell = true) {
+    try {
+      const { failed } = await api<{ failed: { accountId: string; error: string }[] }>('unblock', { address })
+      await refreshBlocked()
+      failed.forEach((f) => notify(`${nameOf(f.accountId)}: ${f.error}`, false, 6000))
+      if (tell) notify(`${address} is no longer blocked`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
   }
 
   /** The menu of what can be done with someone, at `at`, or with . under their name in the panel, else the contact picked. */
@@ -1552,6 +1614,7 @@ export function App() {
   }
 
   function openCalendar() {
+    if (!calendarOn) return
     setReading(false)
     setCalendarOpen(true)
   }
@@ -1559,6 +1622,7 @@ export function App() {
   /** Shows the day beside the mail, or hides it: today's, or that of the invitation being read. */
   function toggleDay() {
     if (dayShown) return setDayShown(null)
+    if (!calendarOn) return
     const invite = invited && openThread?.id === invited.threadId ? invited : null
     setDayShown(startOfDay(invite ? new Date(invite.start) : new Date()))
   }
@@ -1846,8 +1910,8 @@ export function App() {
     ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: 'Try again now', group: 'Offline', run: tryAgain }] : []),
   ]
 
-  const commands: Command[] = [
-    { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
+  /** The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise. */
+  const calendarCommands = (): Command[] => [
     { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: k('calendar'), run: openCalendar },
     ...(calendarOpen
       ? [
@@ -1859,6 +1923,12 @@ export function App() {
       : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: k('day-panel'), run: toggleDay }]),
     { id: 'subscribe-calendar', label: 'Subscribe to a calendar', group: 'Calendar', run: () => setOverlay({ name: 'subscribe-calendar' }) },
     { id: 'manage-calendars', label: 'Manage calendars', group: 'Calendar', run: () => setOverlay({ name: 'calendars' }) },
+  ]
+
+  const commands: Command[] = [
+    { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
+    ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: 'Turn on the calendar', group: 'Calendar', run: () => openSettings('views') }]),
+    ...(peopleOn ? [] : [{ id: 'people-on', label: 'Turn on People', group: 'People', run: () => openSettings('views') }]),
     { id: 'search', label: 'Search', group: 'Actions', keys: k('search'), run: openSearch },
     { id: 'undo', label: 'Undo', group: 'Actions', keys: k('undo'), run: undoLast },
     { id: 'select-all', label: 'Select all', group: 'Actions', keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
@@ -1948,7 +2018,7 @@ export function App() {
       run: () => cancelReminder(r.id),
     })),
     { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: k('inbox'), run: () => setView({}) },
-    { id: 'contacts', label: 'People', group: 'All accounts', keys: k('contacts'), run: () => show({ account: CONTACTS }) },
+    ...(peopleOn ? [{ id: 'contacts', label: 'People', group: 'All accounts', keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -1992,6 +2062,8 @@ export function App() {
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('feeds')}
+          calendar={calendarOn}
+          people={peopleOn}
           calendarOpen={calendarOpen}
           onCalendar={openCalendar}
           onManageCalendars={() => setOverlay({ name: 'calendars' })}
@@ -2331,6 +2403,9 @@ export function App() {
           )}
           {overlay.section === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} />}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
+          {overlay.section === 'views' && (
+            <ViewSettings settings={settings} onSave={saveSettings} onManageCalendars={() => setOverlay({ name: 'calendars' })} onUnblock={(address) => unblockPerson(address)} />
+          )}
           {overlay.section === 'feeds' && (
             <FeedSettings
               on={settings.feeds === true}

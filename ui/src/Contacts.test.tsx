@@ -44,9 +44,10 @@ const info = (c: Correspondent): PersonInfo => ({
   syncing: false,
 })
 
-async function start() {
+async function start(settings = {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
   const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
+  server.on('GET settings', () => settings)
   server.on('GET people', () => people)
   server.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address'))!))
   server.install()
@@ -123,6 +124,7 @@ describe('what can be done with someone', () => {
       'Files with Anna Schmidt',
       'Copy anna@acme.example',
       'Always show images from Anna',
+      'Block Anna Schmidt',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy anna@acme.example' }))
     expect(writeText).toHaveBeenCalledWith('anna@acme.example')
@@ -153,6 +155,56 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(document.querySelector('.reader .meta strong')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.reader .meta strong')!)
     expect(menu()[0]).toBe('Write to Anna Schmidt')
+  })
+})
+
+describe('blocking someone', () => {
+  it('blocks from the menu, moves their inbox mail to Trash, and Z takes both back', async () => {
+    const server = await start()
+    const hello = server.mail[0]
+    let blocked: Record<string, unknown> = {}
+    server.on('POST block', ({ body }) => ((blocked = { [body.address]: [{ accountId: 'a1', id: 'f1' }] }), { blocked: true, failed: [] }))
+    server.on('POST unblock', () => ((blocked = {}), { failed: [] }))
+    server.on('GET settings', () => ({ blocked }))
+    // The fake finds by subject and text; from: finds Anna's one message here.
+    server.on('GET messages', ({ params }) => ({ messages: params.get('q') === 'from:anna@acme.example' ? [hello] : [], cursor: null, errors: [] }))
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('.')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Block Anna Schmidt' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Blocked Anna Schmidt; 1 message moved to Trash/))
+    expect(server.requests('POST block')[0].body).toEqual({ address: 'anna@acme.example' })
+    expect(server.requests('POST move').at(-1)!.body.to).toBe('trash')
+    press('.')
+    expect(menu().at(-1)).toBe('Unblock Anna Schmidt')
+    fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
+
+    press('z')
+    await waitFor(() => expect(server.requests('POST unblock')).toHaveLength(1))
+    await waitFor(() => expect(server.requests('POST restore')).toHaveLength(1))
+    press('.')
+    await waitFor(() => expect(menu().at(-1)).toBe('Block Anna Schmidt'))
+  })
+})
+
+describe('turning Calendar and People off', () => {
+  it('takes them out of the sidebar, the palette and their keys, until Settings turns them on', async () => {
+    const server = await start({ calendar: false, people: false })
+    const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent)
+    expect(sidebar()).not.toContain('People')
+    expect(sidebar()).not.toContain('Calendar')
+    press('g')
+    press('p')
+    expect(document.querySelector('.contacts')).toBeNull()
+    press('k', { metaKey: true })
+    expect(screen.getByText('Turn on People')).toBeTruthy()
+    expect(screen.getByText('Turn on the calendar')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('Turn on People'))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Calendar and People' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('switch', { name: 'People' }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))
+    await waitFor(() => expect(sidebar()).toContain('People'))
   })
 })
 

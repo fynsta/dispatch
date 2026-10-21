@@ -71,6 +71,9 @@ type Props = {
   onSubscribe: () => void
   onManageFeeds: () => void
   /** Whether the calendar shows, in place of mail; it is opened, and its calendars managed, from its row. */
+  /** Whether Calendar and People are on, in Settings → Calendar and People; off, they are not in the sidebar. */
+  calendar: boolean
+  people: boolean
   calendarOpen: boolean
   onCalendar: () => void
   onManageCalendars: () => void
@@ -103,6 +106,8 @@ export function Sidebar({
   onAdd,
   onSubscribe,
   onManageFeeds,
+  calendar,
+  people,
   calendarOpen,
   onCalendar,
   onManageCalendars,
@@ -200,16 +205,18 @@ export function Sidebar({
       <div className="sidebar-list">
         {accounts.length > 1 && item({}, 'All inboxes', Inbox, total)}
         {/* Calendar and People, beside the mail rather than in an account. */}
-        <div className="sidebar-calendar">
-          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
-            <CalendarDays size={15} />
-            <span className="name">Calendar</span>
-          </button>
-          <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
-            <Settings2 size={13} />
-          </button>
-        </div>
-        {item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
+        {calendar && (
+          <div className="sidebar-calendar">
+            <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
+              <CalendarDays size={15} />
+              <span className="name">Calendar</span>
+            </button>
+            <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
+              <Settings2 size={13} />
+            </button>
+          </div>
+        )}
+        {people && item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
         {accounts.map((a) => {
           const open = !collapsed.includes(a.id)
           const name = accountName(a)
@@ -307,7 +314,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
         <button
           key={item.id}
           role="menuitem"
-          className={item.id.endsWith('delete') ? 'danger' : undefined}
+          className={item.id.endsWith('delete') || item.id === 'person-block' ? 'danger' : undefined}
           onMouseEnter={(e) => e.currentTarget.focus()}
           onClick={() => (onClose(), item.run())}
         >

@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { saveAccount, settings } from './accounts.js'
+import { block, unblock } from './block.js'
+
+// Each account's host keeps its filters; here a list per account, and one account whose host refuses.
+const hosts = vi.hoisted(() => ({ rules: {}, refuse: new Set() }))
+vi.mock('./mailbox.js', () => ({
+  saveFilter: async (account, rule) => {
+    if (hosts.refuse.has(account.id)) throw new Error('Google hasn’t allowed Dispatch to change filters.')
+    const rules = (hosts.rules[account.id] ??= [])
+    rules.push({ ...rule, id: `f${rules.length + 1}` })
+    return { rules }
+  },
+  deleteFilter: async (account, id) => {
+    hosts.rules[account.id] = hosts.rules[account.id].filter((r) => r.id !== id)
+    return { rules: hosts.rules[account.id] }
+  },
+}))
+
+const account = (email) => saveAccount({ kind: 'password', name: 'Me', email, username: email, imap: { host: 'localhost', port: 143 }, smtp: { host: 'localhost', port: 25 } })
+let work
+let home
+
+beforeEach(() => {
+  hosts.rules = {}
+  hosts.refuse = new Set()
+  work = account('me@work.example')
+  home = account('me@home.example')
+})
+afterEach(() => resetData())
+
+describe('blocking someone', () => {
+  it('makes a filter sending their mail to Trash in every account, and unblocking takes them away', async () => {
+    hosts.rules[work.id] = [{ id: 'f0', when: { from: 'boss@work.example' }, then: { star: true } }]
+    expect(await block(' Spam@Pushy.example ')).toEqual({ blocked: true, failed: [] })
+    expect(hosts.rules[work.id].at(-1)).toEqual({ id: 'f2', when: { from: 'spam@pushy.example' }, then: { trash: true } })
+    expect(hosts.rules[home.id]).toEqual([{ id: 'f1', when: { from: 'spam@pushy.example' }, then: { trash: true } }])
+    expect(settings().blocked).toEqual({ 'spam@pushy.example': [{ accountId: work.id, id: 'f2' }, { accountId: home.id, id: 'f1' }] })
+
+    expect(await unblock('spam@pushy.example')).toEqual({ failed: [] })
+    expect(hosts.rules[work.id].map((r) => r.id)).toEqual(['f0'])
+    expect(hosts.rules[home.id]).toEqual([])
+    expect(settings().blocked).toEqual({})
+  })
+
+  it('says which accounts would not take the filter', async () => {
+    hosts.refuse.add(home.id)
+    expect(await block('spam@pushy.example')).toEqual({ blocked: true, failed: [{ email: 'me@home.example', error: 'Google hasn’t allowed Dispatch to change filters.' }] })
+    expect(settings().blocked['spam@pushy.example']).toEqual([{ accountId: work.id, id: 'f1' }])
+  })
+})

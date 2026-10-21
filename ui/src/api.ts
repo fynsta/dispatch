@@ -140,6 +140,11 @@ export type Settings = {
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */
   feeds?: boolean
+  /** Whether Calendar and People show, in the sidebar and the palette: Settings → Calendar and People. On unless turned off. */
+  calendar?: boolean
+  people?: boolean
+  /** Who is blocked, by address, with the filter made for it in each account; see server/block.js. */
+  blocked?: Record<string, { accountId: string; id: string }[]>
   appearance?: Appearance
   /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */
   keys?: Record<string, string[]>

@@ -65,7 +65,11 @@ None of `I`, `⇧I`, `[` and `]` does anything today. In the panel the row the k
 
 ## What can be done with someone
 
-A click on their picture or name in the panel, the *…* beside *All mail*, `.`, or a right-click on someone's picture or name in a message opens a menu of what can be done with them, the sidebar's right-click menu: *Write to*, *All mail with*, *Files with* (`with:` and `has:attachment`), *Copy* the address, and *Always show images from them* while they aren't trusted. ⌘K lists the same under People.
+A click on their picture or name in the panel, the *…* beside *All mail*, `.`, or a right-click on someone's picture or name in a message opens a menu of what can be done with them, the sidebar's right-click menu: *Write to*, *All mail with*, *Files with* (`with:` and `has:attachment`), *Copy* the address, *Always show images from them* while they aren't trusted, and *Block* (or *Unblock*). ⌘K lists the same under People.
+
+Blocking (`server/block.js`) saves a filter in every account, `from` them, to Trash, where the account keeps its filters as Filters does, so the host runs it with Dispatch closed where it can. The filters made are kept by address in `settings.blocked`, which Unblock deletes, and which Settings → Calendar and People lists to unblock. Their mail in the inboxes goes to Trash at once; `Z` unblocks and brings it back. An account whose host won't take the filter says so, and the rest are blocked.
+
+People can be turned off in Settings → Calendar and People (`settings.people`), as can the calendar; off, it leaves the sidebar, `G P` and ⌘K, and the panel beside a conversation stays.
 
 ## People
 

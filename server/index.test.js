@@ -1031,10 +1031,13 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    expect((await api('settings')).body).toEqual({ feeds: false })
-    expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], feeds: false })
-    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], feeds: false })
+    // The calendar and People are on until turned off.
+    const on = { feeds: false, calendar: true, people: true }
+    expect((await api('settings')).body).toEqual(on)
+    expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
+    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
     expect(settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect((await api('settings', { people: false })).body).toMatchObject({ calendar: true, people: false })
   })
 })
 

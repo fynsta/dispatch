@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import * as cache from './cache.js'
 import * as caldav from './caldav.js'
+import { block, unblock } from './block.js'
 import * as calendars from './calendars.js'
 import * as gcal from './gcal.js'
 import * as mscal from './mscal.js'
@@ -74,8 +75,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   fetchFeeds()
 
   // Calendars are fetched while Dispatch runs too; an account's again as soon as mail comes, which may be an invitation.
-  calendars.start(() => broadcast({ type: 'calendar' }))
+  // Turned off in Settings → Calendar and People, they are not fetched.
+  const calendarOn = () => settings().calendar !== false
+  const fetchCalendars = () => (calendarOn() ? calendars.start(() => broadcast({ type: 'calendar' })) : calendars.stop())
+  fetchCalendars()
   const calendarNews = (accountId) =>
+    calendarOn() &&
     calendars
       .refreshNow(accountId)
       .then((changed) => changed && broadcast({ type: 'calendar' }))
@@ -675,11 +680,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(await personOf(address))
   })
 
+  // Blocking someone sends their mail to Trash in every account, by a filter; see block.js.
+  app.post('/api/block', async (req, res) => res.json(await block(String(req.body.address ?? ''))))
+
+  app.post('/api/unblock', async (req, res) => res.json(await unblock(String(req.body.address ?? ''))))
+
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
-  const shownSettings = () => ({ ...settings(), feeds: feedsOn() })
+  // `calendar` and `people` are on unless turned off.
+  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, people: settings().people !== false })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
@@ -723,6 +734,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('feeds' in req.body) fetchFeeds()
+    if ('calendar' in req.body) fetchCalendars()
     res.json(shownSettings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {

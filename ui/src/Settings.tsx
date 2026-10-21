@@ -1,9 +1,9 @@
-import { AtSign, Keyboard, Palette, PenLine, Rss, Send, SlidersHorizontal, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Keyboard, LayoutGrid, Palette, PenLine, Rss, Send, SlidersHorizontal, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Settings } from './api'
 import type { Appearance } from './appearance'
 
-export type Section = 'general' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'feeds'
+export type Section = 'general' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'feeds'
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
@@ -12,6 +12,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'accounts', label: 'Accounts', icon: AtSign },
   { id: 'writing', label: 'Signatures and snippets', icon: PenLine },
   { id: 'identities', label: 'Send-as addresses', icon: Send },
+  { id: 'views', label: 'Calendar and People', icon: LayoutGrid },
   { id: 'feeds', label: 'Feeds', icon: Rss },
 ]
 
@@ -183,6 +184,56 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
         ]}
         onChange={(density) => set({ density })}
       />
+    </div>
+  )
+}
+
+/**
+ * Calendar and People, which can be turned off as feeds can: off, they leave the sidebar, the palette and their keys, and
+ * calendars are not fetched. Under People, who is blocked, to unblock.
+ */
+export function ViewSettings({
+  settings,
+  onSave,
+  onManageCalendars,
+  onUnblock,
+}: {
+  settings: Settings
+  onSave: (changes: Partial<Settings>) => void
+  onManageCalendars: () => void
+  onUnblock: (address: string) => void
+}) {
+  const blocked = Object.keys(settings.blocked ?? {}).sort()
+  return (
+    <div className="views">
+      <h2>Calendar and People</h2>
+      <Switch label="Calendar" checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
+      <Hint>
+        Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.{' '}
+        {settings.calendar !== false && (
+          <button className="link" onClick={onManageCalendars}>
+            Manage calendars
+          </button>
+        )}
+      </Hint>
+      <Switch label="People" checked={settings.people !== false} onChange={(people) => onSave({ people })} />
+      <Hint>Everyone you’ve written to and your Google contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.</Hint>
+      {blocked.length > 0 && (
+        <div className="stacked">
+          <span>Blocked</span>
+          <ul className="blocked">
+            {blocked.map((address) => (
+              <li key={address}>
+                <span>{address}</span>
+                <button className="ghost" onClick={() => onUnblock(address)}>
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Hint>Their mail goes to Trash, by a filter in each account, which Filters list too.</Hint>
+        </div>
+      )}
     </div>
   )
 }
