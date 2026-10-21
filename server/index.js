@@ -2,6 +2,7 @@ import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
+import * as ai from './ai.js'
 import * as cache from './cache.js'
 import * as caldav from './caldav.js'
 import { block, unblock } from './block.js'
@@ -28,6 +29,7 @@ import * as smtp from './send.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
+import { writing } from './write.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
@@ -701,7 +703,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
   // `calendar` and `people` are on unless turned off.
-  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, people: settings().people !== false })
+  // `ai` is Settings → AI as ai.js shows it, without the key.
+  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, people: settings().people !== false, ai: ai.state() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
@@ -741,7 +744,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // Signatures that change go to Gmail as well; one it refuses stays in Dispatch, and the UI hears why.
   app.post('/api/settings', (req, res) => {
     const before = settings().signatures
-    updateSettings(req.body)
+    // Settings → AI changes through /api/ai, which keeps the key apart.
+    const { ai: _, ...changes } = req.body
+    updateSettings(changes)
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('feeds' in req.body) fetchFeeds()
@@ -755,6 +760,41 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         broadcast({ type: 'notice', text: `${account.email}’s signature is saved in Dispatch, not in Gmail. ${why}` })
       })
     }
+  })
+
+  // Settings → AI: the provider, its key, the model and what may be sent; see ai.js.
+  app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
+
+  // The models the key may use, which shows that it works.
+  app.post('/api/ai/check', async (req, res) => {
+    try {
+      res.json({ models: await ai.models() })
+    } catch (error) {
+      res.status(400).json({ error: error.message })
+    }
+  })
+
+  // Write with AI, ⌘J in the composer: the text as it comes, a line of JSON each, { text } or, if it fails on the way, { error }.
+  // Closing the request, as Esc does, stops the model.
+  app.post('/api/ai/write', async (req, res) => {
+    const draft = req.body ?? {}
+    let account
+    try {
+      account = getAccount(String(draft.accountId))
+      ai.allow(account.id)
+    } catch (error) {
+      return res.status(error.status ?? 400).json({ error: error.message })
+    }
+    const me = { name: account.name, email: draft.from || account.email }
+    const stop = new AbortController()
+    res.on('close', () => stop.abort())
+    res.type('application/x-ndjson')
+    try {
+      for await (const text of ai.ask({ ...writing(draft, me, ai.state().style), feature: 'write' }, stop.signal)) res.write(`${JSON.stringify({ text })}\n`)
+    } catch (error) {
+      if (!stop.signal.aborted) (log.warn('ai: could not write', { error }), res.write(`${JSON.stringify({ error: error.message })}\n`))
+    }
+    res.end()
   })
 
   // Only the app's own scripts run; mail, shown in a frame without scripts, may load images and styles from anywhere.

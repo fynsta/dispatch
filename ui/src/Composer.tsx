@@ -1,7 +1,8 @@
-import { BellRing, Clock, Paperclip, Quote, TextCursorInput, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, Quote, Sparkles, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
-import { api, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
+import { WriteBar, type WriteMode } from './Ai'
+import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet } from './api'
 import { useDarkScheme } from './appearance'
 import { signatureBlock, signatureOf, swapSignature } from './drafts'
 import { mentionsAttachment } from './forgotten'
@@ -21,6 +22,8 @@ type Props = {
   identities?: Record<string, Identity[]>
   signatures: Record<string, string>
   snippets: Snippet[]
+  /** Whether Write with AI can be asked, on ⌘J: Settings → AI has it on and ready. */
+  ai?: boolean
   error?: string
   /** Sending is the app's: it waits a few seconds, in which it can be undone. */
   onSend: (draft: Draft) => void
@@ -36,12 +39,15 @@ type Queued = { then: 'send' | 'close' } | { then: 'later'; at: Date }
 /** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
 type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
 
+/** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
+type Writing = { mode: WriteMode; start: number; end: number }
+
 /** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
 
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
-export function Composer({ draft: initial, attaching, accounts, identities = {}, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
+export function Composer({ draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, error: initialError = '', onSend, onSendLater, onClose }: Props) {
   const [draft, setDraft] = useState(initial)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
@@ -53,6 +59,12 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   const [typing, setTyping] = useState<Typing | null>(null)
   const [choice, setChoice] = useState(0)
   const [asking, setAsking] = useState<Asking | null>(null)
+  const [writing, setWriting] = useState<Writing | null>(null)
+  const [running, setRunning] = useState(false)
+  const [writeError, setWriteError] = useState<string | null>(null)
+  const stopper = useRef<AbortController | null>(null)
+  // What the text was before AI last wrote in it, which ⌘Z puts back while the text is still as AI left it.
+  const unwrite = useRef<{ before: string; after: string } | null>(null)
   // What was asked about and sent anyway is not asked again.
   const waived = useRef(new Set<Asking['about']>())
   const subject = useRef<HTMLInputElement>(null)
@@ -113,6 +125,68 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     body.current?.setSelectionRange(...caret.current)
     caret.current = null
   }, [draft.text])
+
+  // Closing the composer stops what AI is writing.
+  useEffect(() => () => stopper.current?.abort(), [])
+
+  /** Where what the user wrote ends: before the signature, if the text still has it. */
+  function ownEnd(text: string) {
+    const signature = signatureBlock(signatureOf(signatures, draft.accountId, draft.from))
+    const at = signature ? text.lastIndexOf(signature) : -1
+    return at < 0 ? text.length : at
+  }
+
+  /** ⌘J: what is selected in the text is rewritten, else what is written, else a message or a reply is written. */
+  function openWriting() {
+    if (!ai || writing) return
+    const end = ownEnd(draft.text)
+    const { selectionStart = 0, selectionEnd = 0 } = body.current ?? {}
+    setWriteError(null)
+    if (selectionEnd > selectionStart && selectionEnd <= end) return setWriting({ mode: 'selection', start: selectionStart, end: selectionEnd })
+    setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
+  }
+
+  /** Asks AI to write as `instruction` says, showing its text in the draft as it comes. */
+  async function write(instruction: string) {
+    if (!writing) return
+    const { mode, start, end } = writing
+    const before = draft.text
+    const own = before.slice(0, ownEnd(before)).trimEnd()
+    const stop = (stopper.current = new AbortController())
+    const placed = (written: string) => before.slice(0, start) + (mode === 'selection' ? written : written.trim()) + before.slice(end)
+    let written = ''
+    let failed = false
+    setRunning(true)
+    setWriteError(null)
+    try {
+      const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
+      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      await apiStream('ai/write', asked, stop.signal, (text) => {
+        written += text
+        setDraft((d) => ({ ...d, text: placed(written) }))
+      })
+    } catch (e) {
+      failed = !stop.signal.aborted
+      if (failed) setWriteError((e as Error).message)
+    }
+    setRunning(false)
+    if (written) unwrite.current = { before, after: placed(written) }
+    // What failed keeps the line open, saying why; what came before it stays in the text.
+    if (stop.signal.aborted || failed || !written) return
+    const caretAt = start + (mode === 'selection' ? written : written.trim()).length
+    caret.current = [caretAt, caretAt]
+    setWriting(null)
+    body.current?.focus()
+  }
+
+  /** Esc: stops what AI is writing, keeping what came, and closes the line. */
+  function closeWriting() {
+    stopper.current?.abort()
+    setRunning(false)
+    setWriting(null)
+    setWriteError(null)
+    body.current?.focus()
+  }
 
   /** Nothing written yet: no recipients, subject or files, and no text but the signature. */
   const isEmpty = (d: Draft) =>
@@ -258,6 +332,14 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
   }
 
   function onBodyKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // ⌘Z right after AI wrote puts back what was there.
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && unwrite.current?.after === draft.text) {
+      e.preventDefault()
+      e.stopPropagation()
+      const { before } = unwrite.current
+      unwrite.current = null
+      return setDraft((d) => ({ ...d, text: before }))
+    }
     if (!offered.length || e.metaKey || e.ctrlKey) {
       const edit = format(e)
       if (!edit) return
@@ -314,6 +396,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     else if (asking && e.key === 'Escape') backTo('body')
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
+    else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -376,9 +459,11 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
           <span>Subject</span>
           <input ref={subject} value={draft.subject} onChange={set('subject')} />
         </label>
+        {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={write} onClose={closeWriting} />}
         <textarea
           ref={body}
           value={draft.text}
+          readOnly={running}
           onChange={(e) => (set('text')(e), notice(e.target))}
           onSelect={(e) => notice(e.currentTarget)}
           onKeyDown={onBodyKey}
@@ -405,7 +490,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
             placed.current = true
             e.currentTarget.setSelectionRange(0, 0)
           }}
-          placeholder={snippets.length ? 'Write your message… Type ; for a snippet.' : 'Write your message…'}
+          placeholder={['Write your message…', snippets.length && 'Type ; for a snippet.', ai && '⌘J writes it with AI.'].filter(Boolean).join(' ')}
         />
         {draft.quote && (
           <div className="quoted">
@@ -507,6 +592,11 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
             <Paperclip size={15} /> Attach
           </button>
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
+          {ai && (
+            <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title="Write with AI  ⌘J">
+              <Sparkles size={15} /> Write with AI
+            </button>
+          )}
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? 'Waiting for the attachments…' : status}</span>}
           <button className="ghost" onClick={discard}>

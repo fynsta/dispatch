@@ -1,9 +1,9 @@
-import { AtSign, Keyboard, LayoutGrid, Palette, PenLine, Rss, Send, SlidersHorizontal, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Keyboard, LayoutGrid, Palette, PenLine, Rss, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Settings } from './api'
 import type { Appearance } from './appearance'
 
-export type Section = 'general' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'feeds'
+export type Section = 'general' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'feeds' | 'ai'
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
@@ -14,6 +14,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'identities', label: 'Send-as addresses', icon: Send },
   { id: 'views', label: 'Calendar and People', icon: LayoutGrid },
   { id: 'feeds', label: 'Feeds', icon: Rss },
+  { id: 'ai', label: 'AI', icon: Sparkles },
 ]
 
 /**
@@ -70,7 +71,7 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
 }
 
 /** One of a few values, as a row of buttons. */
-function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   const id = useId()
   return (
     <div className="stacked">

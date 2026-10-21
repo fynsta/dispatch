@@ -703,3 +703,129 @@ describe('asking before sending', () => {
     await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
   })
 })
+
+describe('write with AI', () => {
+  /** An answer to POST ai/write that streams the lines pushed to it. */
+  function streaming() {
+    let push!: (part: { text?: string; error?: string }) => void
+    let end!: () => void
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        push = (part) => controller.enqueue(new TextEncoder().encode(`${JSON.stringify(part)}\n`))
+        end = () => controller.close()
+      },
+    })
+    return { response: new Response(stream), push, end }
+  }
+  const bar = () => screen.queryByRole('group', { name: 'Write with AI' })
+  const line = () => bar()!.querySelector('input')!
+  const press = (element: Element, key: string, modifiers: { metaKey?: boolean; shiftKey?: boolean } = {}) => fireEvent.keyDown(element, { key, ...modifiers })
+
+  it('isn’t there until Settings → AI has it ready', () => {
+    open()
+    press(body(), 'j', { metaKey: true })
+    expect(bar()).toBeNull()
+    expect(screen.queryByText('Write with AI')).toBeNull()
+    expect(body().placeholder).toBe('Write your message…')
+  })
+
+  it('writes a new message above the signature from a line of instruction, and ⌘Z puts back what was there', async () => {
+    const { server } = open({ to: 'Anna <anna@example.com>', subject: 'Lunch', text: '\n\n-- \nFynn' }, { ai: true, signatures: { a1: 'Fynn' } })
+    const answer = streaming()
+    server.on('POST ai/write', () => answer.response)
+    expect(body().placeholder).toBe('Write your message… ⌘J writes it with AI.')
+    press(body(), 'j', { metaKey: true })
+    expect(line()).toHaveFocus()
+    expect(line().placeholder).toBe('What should it say?')
+    type(line(), 'ask if Thursday still works')
+    press(line(), 'Enter')
+    await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
+    expect(server.requests('POST ai/write')[0].body).toMatchObject({ accountId: 'a1', to: 'Anna <anna@example.com>', subject: 'Lunch', instruction: 'ask if Thursday still works', text: '', selected: '', replying: false })
+    expect(bar()).toHaveAttribute('aria-busy', 'true')
+
+    answer.push({ text: 'Hi Anna, ' })
+    await waitFor(() => expect(body().value).toBe('Hi Anna,\n\n-- \nFynn'))
+    expect(body()).toHaveAttribute('readonly')
+    answer.push({ text: 'does Thursday still work?\n' })
+    answer.end()
+    await waitFor(() => expect(bar()).toBeNull())
+    expect(body().value).toBe('Hi Anna, does Thursday still work?\n\n-- \nFynn')
+    expect(body()).not.toHaveAttribute('readonly')
+    expect(body()).toHaveFocus()
+
+    press(body(), 'z', { metaKey: true })
+    expect(body().value).toBe('\n\n-- \nFynn')
+  })
+
+  it('rewrites only what is selected, with a quick instruction on ⌘1 to ⌘4', async () => {
+    const { server } = open({ text: 'Hello Anna. See you on Thursday at the usual place.' }, { ai: true })
+    const answer = streaming()
+    server.on('POST ai/write', () => answer.response)
+    body().focus()
+    body().setSelectionRange(12, 51)
+    press(body(), 'j', { metaKey: true })
+    expect(line().placeholder).toBe('How should the selection change? ↵ alone fixes spelling.')
+    expect(screen.getByRole('button', { name: 'Shorter' })).toHaveAttribute('title', '⌘1')
+    press(line(), '1', { metaKey: true })
+    await waitFor(() => expect(server.requests('POST ai/write')).toHaveLength(1))
+    expect(server.requests('POST ai/write')[0].body).toMatchObject({ instruction: 'Shorter', text: 'Hello Anna. See you on Thursday at the usual place.', selected: 'See you on Thursday at the usual place.' })
+    answer.push({ text: 'See you Thursday.' })
+    answer.end()
+    await waitFor(() => expect(bar()).toBeNull())
+    expect(body().value).toBe('Hello Anna. See you Thursday.')
+  })
+
+  it('rewrites all that is written, or drafts a reply to an empty one', async () => {
+    const { server } = open({ text: 'teh draft', inReplyTo: '<m1@example.com>', quote: '<p>Can we meet?</p>' }, { ai: true })
+    server.on('POST ai/write', () => new Response('{"text":"The draft."}\n'))
+    press(body(), 'j', { metaKey: true })
+    expect(line().placeholder).toBe('How should it change? ↵ alone fixes spelling.')
+    press(line(), 'Enter')
+    await waitFor(() => expect(body().value).toBe('The draft.'))
+    expect(server.requests('POST ai/write')[0].body).toMatchObject({ instruction: '', text: 'teh draft', quote: '<p>Can we meet?</p>', replying: true })
+
+    type(body(), '')
+    press(body(), 'j', { metaKey: true })
+    expect(line().placeholder).toBe('What should the reply say? ↵ alone drafts one.')
+  })
+
+  it('stops on Esc, keeping what came, and stays in the composer', async () => {
+    const { server, onClose } = open({}, { ai: true })
+    const answer = streaming()
+    server.on('POST ai/write', () => answer.response)
+    press(body(), 'j', { metaKey: true })
+    type(line(), 'a long letter')
+    press(line(), 'Enter')
+    answer.push({ text: 'Dear Anna, ' })
+    await waitFor(() => expect(body().value).toBe('Dear Anna,'))
+    press(line(), 'Escape')
+    expect(bar()).toBeNull()
+    answer.push({ text: 'and more' })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(body().value).toBe('Dear Anna,')
+    expect(body()).not.toHaveAttribute('readonly')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('says why it could not write, before or while it does', async () => {
+    const { server } = open({}, { ai: true })
+    server.on('POST ai/write', () => {
+      throw new Refusal('Anthropic didn’t accept the key.', 409)
+    })
+    press(body(), 'j', { metaKey: true })
+    press(line(), 'Enter')
+    await waitFor(() => expect(bar()!.textContent).toContain('accept the key'), { timeout: 1500 })
+    expect(bar()).not.toBeNull()
+
+    server.on('POST ai/write', () => new Response('{"text":"Half"}\n{"error":"The server answered 500: overloaded"}\n'))
+    press(line(), 'Enter')
+    await waitFor(() => expect(bar()!.textContent).toContain('overloaded'), { timeout: 1500 })
+    expect(body().value).toBe('Half')
+  })
+
+  it('opens from its button in the footer too', () => {
+    open({}, { ai: true })
+    fireEvent.click(screen.getByRole('button', { name: /Write with AI/ }))
+    expect(bar()).not.toBeNull()
+  })
+})

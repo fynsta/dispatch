@@ -15,6 +15,7 @@
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
 # GMAIL=1 films a Gmail account instead, which Dovecot can't be: the backend runs with an IMAP host in memory and Google's
 # APIs answered on this Mac (scripts/demo/gmail/), seeded from the driver's .seed.json; nothing is sent.
+# A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -26,12 +27,13 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) dav=$(free) port=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) port=$(free) aiport=$(free)
 token=demo-$RANDOM$RANDOM
-backend=
+backend= stub=
 
 cleanup() {
   [[ -n $backend ]] && kill $backend 2>/dev/null || true
+  [[ -n $stub ]] && kill $stub 2>/dev/null || true
   docker rm -f $name-dovecot $name-mailpit $name-radicale >/dev/null 2>&1 || true
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
 }
@@ -64,7 +66,11 @@ fi
 backend=$!
 for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done
 
-[[ ${GMAIL:-} == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_SEED=$seed node scripts/demo/seed.mjs
+# A stand-in for the AI provider, answering with the seed's `ai.replies`, so a video never needs a real key.
+node scripts/demo/ai-stub.mjs $aiport "$seed" >"$work/ai-stub.log" 2>&1 &
+stub=$!
+
+[[ ${GMAIL:-} == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_AI=http://127.0.0.1:$aiport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
 DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \

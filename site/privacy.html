@@ -81,6 +81,12 @@
                 for your calendars, and Google's sign-in servers). There is no Dispatch server.
               </li>
               <li>Dispatch has no analytics, no ads and no tracking, and it sends no data to its developer or to anyone else.</li>
+              <li>
+                Write with AI is off unless you turn it on, with a key of your own, in Settings → AI. Then, each time you ask it to write (<kbd>⌘J</kbd>), Dispatch sends
+                the AI provider you picked, and nobody else, what you ask about: your instruction, the draft's recipients, subject and text, and the message you answer
+                or forward. It goes straight from your Mac under your own agreement with that provider (Anthropic, OpenAI, Google, or a server you name, which may be
+                on your Mac), never through Dispatch. Nothing is sent in the background, and accounts you leave out in Settings → AI are never sent.
+              </li>
               <li>Images in a message you open load from wherever the sender put them, as in any mail client, so the sender can see that the message was opened.</li>
               <li>
                 When you add an address that is not with Google or Microsoft, Dispatch looks up the domain of the address (not the address itself) in DNS and in
@@ -108,8 +114,10 @@
           <div class="section-heading"><h2>Sharing</h2></div>
           <div class="prose">
             <p>
-              Dispatch does not sell, share or transfer data it receives from Google to anyone. It does not use that data for advertising, nobody reads it, and it is
-              not used to develop, improve or train AI or machine learning models.
+              Dispatch does not sell, share or transfer data it receives from Google to anyone, except that Write with AI, when you turn it on and ask it to write,
+              sends what you ask about to the AI provider you picked, to write what you asked for. It does not use that data for advertising, nobody reads it, and
+              Dispatch does not use it to develop, improve or train AI or machine learning models. The paid APIs of Anthropic, OpenAI and Google don't train on what
+              they are sent; Google's free Gemini keys may, which Settings → AI says beside them.
             </p>
             <p>
               Dispatch's use and transfer to any other app of information received from Google APIs will adhere to the

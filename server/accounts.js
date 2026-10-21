@@ -53,8 +53,7 @@ export function updateAccount(id, { label, color, name }) {
 
 export function removeAccount(id) {
   write('accounts.json', listAccounts().filter((a) => a.id !== id))
-  const { [id]: _, ...rest } = read('secrets.json', {})
-  write('secrets.json', rest)
+  removeSecret(id)
 }
 
 export function getSecret(id) {
@@ -65,6 +64,14 @@ export function getSecret(id) {
 
 export function setSecret(id, secret) {
   write('secrets.json', { ...read('secrets.json', {}), [id]: safeStorage.encryptString(secret).toString('base64') })
+}
+
+/** Whether a secret is kept under `id`, an account's or another, such as an AI provider's key (see ai.js). */
+export const hasSecret = (id) => Boolean(read('secrets.json', {})[id])
+
+export function removeSecret(id) {
+  const { [id]: _, ...rest } = read('secrets.json', {})
+  write('secrets.json', rest)
 }
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.

@@ -150,6 +150,24 @@ export type Settings = {
   appearance?: Appearance
   /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */
   keys?: Record<string, string[]>
+  /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
+  ai?: AiState
+}
+export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
+/**
+ * Settings → AI: the provider and model, `url` for another server, `style` (how the user writes), the account IDs `left` out,
+ * the key's last four characters, whether it can be asked, and the tokens of this month.
+ */
+export type AiState = {
+  on: boolean
+  provider: AiProvider | null
+  model: string | null
+  url: string | null
+  style: string
+  left: string[]
+  key: string | null
+  ready: boolean
+  usage: { input: number; output: number }
 }
 /** A file someone and you sent each other, with the message it came with. */
 export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }
@@ -227,6 +245,31 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for settings may.
   if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), { access: data.access as Account['kind'] | undefined })
   return data as T
+}
+
+/**
+ * What the server writes as it comes, a line of JSON each, { text } or { error }, as /api/ai/write answers; `onText` gets each
+ * piece. Aborting `signal` stops it, and the server stops the model.
+ */
+export async function apiStream(path: string, body: unknown, signal: AbortSignal, onText: (text: string) => void): Promise<void> {
+  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (signal.aborted) return
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = done ? '' : lines.pop()!
+    for (const line of lines.filter((l) => l.trim())) {
+      const part = JSON.parse(line) as { text?: string; error?: string }
+      if (part.error) throw new Error(part.error)
+      if (part.text) onText(part.text)
+    }
+    if (done) return
+  }
 }
 
 /** A file the server makes, such as a PDF, from what is posted. */

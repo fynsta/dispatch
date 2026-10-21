@@ -1334,7 +1334,7 @@ describe('settings', () => {
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Appearance' }), { key: 'ArrowUp' })
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
-    expect(screen.getByRole('heading', { name: 'Feeds' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'AI' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Signatures and snippets' }))
     fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })

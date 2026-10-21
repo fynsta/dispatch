@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startAiStub } from '../test/ai-stub.js'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
 import * as calendars from './calendars.js'
@@ -1031,8 +1032,8 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    // The calendar and People are on until turned off.
-    const on = { feeds: false, calendar: true, people: true }
+    // The calendar and People are on until turned off; AI is off until turned on.
+    const on = { feeds: false, calendar: true, people: true, ai: { on: false, provider: null, model: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -1353,5 +1354,60 @@ describe('the Mac app', () => {
       expect(desktop.quickLook).toHaveBeenLastCalledWith('attachment-2', Buffer.from('x'))
       expect(await call('quicklook', { account: one.id, folder: 'INBOX', uid: 4, index: 5 })).toEqual({ status: 404, body: { error: 'No such attachment.' } })
     })
+  })
+})
+
+describe('AI', () => {
+  let stub
+  beforeAll(async () => (stub = await startAiStub({ reply: () => 'Thursday works.' })))
+  afterAll(() => stub.close())
+
+  /** The lines of JSON /api/ai/write answers with. */
+  async function write(draft) {
+    const response = await fetch(`${base}/api/ai/write`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(draft) })
+    const text = await response.text()
+    return { status: response.status, lines: response.ok ? text.trim().split('\n').map((line) => JSON.parse(line)) : JSON.parse(text) }
+  }
+
+  it('changes through its own route, and never shows the key', async () => {
+    const changed = await api('ai', { on: true, provider: 'openai', model: 'gpt-x', key: 'sk-secret-9z9z' }, 'PUT')
+    expect(changed.body).toMatchObject({ on: true, provider: 'openai', key: '9z9z', ready: true })
+    const shown = await api('settings')
+    expect(shown.body.ai).toMatchObject({ provider: 'openai', key: '9z9z' })
+    expect(JSON.stringify(shown.body)).not.toContain('sk-secret')
+    // Settings saved as a whole leave AI as it was.
+    await api('settings', { ai: { on: false }, undoSend: 10 })
+    expect((await api('settings')).body.ai.on).toBe(true)
+  })
+
+  it('checks the key by listing its models, and says why it doesn’t work', async () => {
+    await api('ai', { on: true, provider: 'other', url: stub.url }, 'PUT')
+    expect((await api('ai/check', {})).body).toEqual({ models: ['stub-large', 'stub-small'] })
+    stub.fail = { status: 401, message: 'no' }
+    expect(await api('ai/check', {})).toEqual({ status: 400, body: { error: 'The server didn’t accept the key.' } })
+    stub.fail = null
+  })
+
+  it('streams what the model writes, a line of JSON at a time', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'other', model: 'llama', url: stub.url }, 'PUT')
+    stub.requests = []
+    const { status, lines } = await write({ accountId: me.id, instruction: 'say Thursday works', to: 'anna@example.com', subject: 'Lunch' })
+    expect(status).toBe(200)
+    expect(lines.map((l) => l.text).join('')).toBe('Thursday works.')
+    expect(stub.requests[0].body.messages[1].content).toContain('<instruction>\nsay Thursday works\n</instruction>')
+    expect(stub.requests[0].body.messages[0].content).toContain('for Me <me@example.com>')
+  })
+
+  it('says why it cannot write, before or while it does', async () => {
+    const me = account('me@example.com')
+    await api('ai', { on: false }, 'PUT')
+    expect(await write({ accountId: me.id, instruction: 'hi' })).toEqual({ status: 409, lines: { error: 'AI is off. Settings → AI turns it on.' } })
+    await api('ai', { on: true, provider: 'other', model: 'llama', url: stub.url, left: [me.id] }, 'PUT')
+    expect((await write({ accountId: me.id, instruction: 'hi' })).lines).toEqual({ error: 'me@example.com is left out of AI in Settings → AI.' })
+    await api('ai', { left: [] }, 'PUT')
+    stub.fail = { status: 500, message: 'overloaded' }
+    expect((await write({ accountId: me.id, instruction: 'hi' })).lines).toEqual([{ error: 'The server answered 500: overloaded' }])
+    stub.fail = null
   })
 })

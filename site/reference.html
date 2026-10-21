@@ -45,6 +45,7 @@
               <li><a href="#mailbox">Filters and auto-reply</a></li>
               <li><a href="#calendar">Calendar</a></li>
               <li><a href="#feeds">Feeds</a></li>
+              <li><a href="#ai">Write with AI</a></li>
               <li><a href="#palette">The command palette</a></li>
               <li><a href="#keys">Keyboard shortcuts</a></li>
               <li><a href="#links">Mail links and dispatch: links</a></li>
@@ -213,7 +214,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Appearance, Shortcuts, Accounts, Signatures and snippets, Send-as addresses, Calendar and People, and Feeds down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Appearance, Shortcuts, Accounts, Signatures and snippets, Send-as addresses, Calendar and People, Feeds and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -223,7 +224,7 @@ npm run package</code></pre>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Calendar and People</strong> turns each of them on or off; both are on at first. Off, it leaves the sidebar, the palette and its keys, and calendars aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock.</li>
-              <li><strong>Signatures and snippets</strong>, <strong>Send-as addresses</strong> and <strong>Feeds</strong> are as the sections below on them describe.</li>
+              <li><strong>Signatures and snippets</strong>, <strong>Send-as addresses</strong>, <strong>Feeds</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
         </section>
@@ -555,6 +556,35 @@ npm run package</code></pre>
           </div>
         </section>
 
+        <section id="ai">
+          <div class="section-heading"><h2>Write with AI</h2></div>
+          <div class="prose">
+            <p>
+              With a key of your own, Dispatch writes and rewrites mail with a language model: Anthropic's, OpenAI's or Google's, or one on your Mac through Ollama or
+              LM Studio. It is off until Settings → AI, or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>, turns it on.
+            </p>
+            <ul>
+              <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong> below it, opens a line above the text. What it does depends on the draft:</li>
+              <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it, in the language of what you typed.</li>
+              <li>In an empty reply, the conversation goes with it, so “yes, but only after 4” is enough, and <kbd>↵</kbd> alone drafts a reply. A decision only you can make is left to you.</li>
+              <li>With text written, it rewrites it as you say; with some of it selected, only that. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
+              <li>The text comes in as it is written, above your signature. <kbd>Esc</kbd> stops it and keeps what came; <kbd>⌘Z</kbd> puts back what was there. Nothing is sent: you read it and send it as always.</li>
+            </ul>
+            <h3>Settings → AI</h3>
+            <ul>
+              <li><strong>Provider</strong> and its <strong>key</strong>, which shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
+              <li><strong>Model</strong>, which <strong>Check</strong> lists the choices for, showing that the key works.</li>
+              <li><strong>How you write</strong>: a few lines of your own, such as “short, first names, German to Germans”, which go with everything it writes.</li>
+              <li><strong>Mail it may send</strong>: an account left out is never sent, such as one whose organisation doesn't allow it.</li>
+              <li><strong>This month</strong>: the tokens sent and written, which is what providers charge by.</li>
+            </ul>
+            <p>
+              Only what you ask about goes, when you ask: the instruction, the draft's recipients, subject and text, and the message you answer or forward. Nothing is
+              sent in the background. A Gemini key without billing lets Google use what is sent to improve its models; Settings says so beside it.
+            </p>
+          </div>
+        </section>
+
         <section id="palette">
           <div class="section-heading"><h2>The command palette</h2></div>
           <div class="prose">
@@ -639,6 +669,7 @@ npm run package</code></pre>
                   <li>New filter</li>
                   <li>Folder color</li>
                   <li>Make Dispatch the default mail app</li>
+                  <li>Turn on AI, while it is off; AI settings, once on</li>
                 </ul>
                 <h3>Help</h3>
                 <ul class="plain">
@@ -753,6 +784,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
                     <tr><td><kbd>⌘⇧9</kbd></td><td>Quote</td></tr>
                     <tr><td><kbd>;</kbd></td><td>Snippet</td></tr>
+                    <tr><td><kbd>⌘J</kbd></td><td>Write with AI, once on</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -837,7 +869,7 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else. Your passwords are kept safe in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
+              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords are kept safe in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>
           </div>

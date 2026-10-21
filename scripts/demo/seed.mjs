@@ -3,7 +3,7 @@
 import { ImapFlow } from 'imapflow'
 import { readFileSync } from 'node:fs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_SEED } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_AI, DEMO_SEED } = process.env
 
 const seed = DEMO_SEED
   ? JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -16,9 +16,9 @@ const seed = DEMO_SEED
       ],
     }
 
-const api = async (path, body) => {
+const api = async (path, body, method = 'POST') => {
   const response = await fetch(`http://127.0.0.1:${DEMO_PORT}/api/${path}`, {
-    method: 'POST',
+    method,
     headers: { 'x-dispatch-token': DEMO_TOKEN, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
@@ -40,6 +40,9 @@ for (let tries = 0; !account; tries++) {
   }
 }
 if (seed.signature) await api('settings', { signatures: { [account.id]: seed.signature } })
+
+// `ai`: Settings → AI on, with Anthropic as the provider, which ai-stub.mjs stands in for, a made-up key and `style`.
+if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
 
 // Times in the seed are as the video is made: `day` days from today, at `at` (HH:MM) here, for `minutes`; or all day.
 const pad = (n) => String(n).padStart(2, '0')

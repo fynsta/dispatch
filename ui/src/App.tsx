@@ -77,6 +77,7 @@ import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
+import { AiSettings, OFF } from './Ai'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
@@ -2095,6 +2096,10 @@ export function App() {
           { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('feeds') },
         ]
       : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
+    // Off, AI's commands give way to the one that turns it on.
+    settings.ai?.on
+      ? { id: 'ai-settings', label: 'AI settings', group: 'Settings', run: () => openSettings('ai') }
+      : { id: 'ai-on', label: 'Turn on AI', group: 'Settings', run: () => openSettings('ai') },
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: k('sidebar'), run: toggleSidebar },
     ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
@@ -2542,6 +2547,7 @@ export function App() {
           {overlay.section === 'views' && (
             <ViewSettings settings={settings} onSave={saveSettings} onManageCalendars={() => setOverlay({ name: 'calendars' })} onUnblock={(address) => unblockPerson(address)} />
           )}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
           {overlay.section === 'feeds' && (
             <FeedSettings
               on={settings.feeds === true}
@@ -2562,6 +2568,7 @@ export function App() {
           identities={identities}
           signatures={settings.signatures ?? {}}
           snippets={settings.snippets ?? []}
+          ai={settings.ai?.ready === true}
           onSend={send}
           onSendLater={sendLater}
           onClose={closeComposer}

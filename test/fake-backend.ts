@@ -201,6 +201,8 @@ export class FakeServer {
     if (!handler) return answer(404, { error: `No route for ${route}` })
     try {
       call.result = (await handler(call)) ?? {}
+      // A handler may answer as the server would, such as with a stream.
+      if (call.result instanceof Response) return call.result
       return answer(200, call.result)
     } catch (e) {
       // `access`, as the server answers when Google or Microsoft has not allowed what was asked yet.

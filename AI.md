@@ -1,0 +1,96 @@
+# AI, with your own key
+
+Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and Write with AI (1 below) are built; the rest is the plan.
+
+## What it changes about privacy
+
+Today the README can say mail "comes from your servers and goes nowhere else". AI ends that for the mail you use it on, so it is built around four rules:
+
+- **Off until you turn it on.** As with Feeds: Settings → AI, or ⌘K → Turn on AI. Off, nothing of it shows, in the composer, the reader, the palette or the menus.
+- **Only what you ask about goes.** Every request starts with a key or click of yours, and says what it sends: the draft, the conversation, or, for a question, the messages search found. Nothing is sent in the background, nothing ahead of time, and nothing to "learn" your mail. Background features (below, *Later*) would each be a switch of their own.
+- **Accounts can be left out.** Settings → AI lists the accounts; one unticked (a work account whose policy forbids it, say) is never sent, and its mail is left out of answers.
+- **A model on this Mac is a first-class choice.** With Ollama or LM Studio, mail stays on the Mac, as it does now, and AI works offline.
+
+The log names the provider, model, tokens and time of each request, never what was sent or what came back.
+
+## Settings → AI
+
+A section of its own, after Feeds:
+
+1. **Provider:** Anthropic, OpenAI, Google Gemini, or *Other (OpenAI-compatible)* with its address (`http://localhost:11434/v1` for Ollama). OpenRouter and Azure fit under Other.
+2. **Key.** Pasted once, then shown only as "sk-ant-…4f2a", with *Replace* and *Remove*. *Check* makes the smallest request there is and says what is wrong in plain words: a wrong key, no credit, a model the key may not use. Ollama needs none.
+3. **Model**, one for now, with *Check* listing the provider's models to pick from. Anthropic's starts as `claude-opus-5-5`, asked at low effort so text starts soon; the others have no default, and Check picks the first listed. A second, quick model for summaries comes with them.
+4. **Accounts** it may send mail from, all ticked to begin with.
+5. **How you write:** a few lines of your own ("short, no greetings beyond the first name, German to Germans"), which go into every writing request. Not built yet: a *Learn from my sent mail* button that drafts those lines from the last fifty messages you sent, shown to you before they're kept.
+6. **This month:** tokens sent and written. Not built yet: what that comes to at list prices, and a monthly limit that stops requests until the next month or until it is raised.
+
+Gemini's free tier lets Google train on what is sent; Settings says so beside it and recommends a paid key.
+
+## Features, in the order to build them
+
+### 1. Write with AI (composer, `⌘J`)
+
+`⌘J` in the composer opens a line above the text, as snippets do, taking an instruction:
+
+- **Empty draft, new message:** "ask Anna if Thursday 3pm still works, keep it short" writes the message.
+- **Empty draft, reply:** the conversation goes with it, so "yes, but only after 4" is enough. Empty instruction plus `↵` drafts a reply from the conversation alone.
+- **Text selected, or a draft already written:** it rewrites that: "shorter", "friendlier", "in German"; `↵` alone fixes the spelling. Quick choices beside the line, Shorter · Longer · Friendlier · More formal, are on `⌘1` to `⌘4`.
+- **Empty forward:** a short message to go with what is forwarded.
+
+The text streams in where it will stay, in Markdown like everything else written there, and the signature stays below it. `⌘Z` puts back what was there; `Esc` while it is still writing stops it and keeps what came. Nothing is sent: the draft is yours to read and send, as always, and it is saved to Drafts as you go. The forgotten-attachment check still runs on what it wrote.
+
+### 2. Summaries (reading, `⌘J`)
+
+In a conversation, `⌘J` asks about it: an empty `↵` gives a summary of three lines at the top — what it is about, where it stands, what is asked of you, and by when — and anything typed is a question about this conversation ("what did they say the budget was?"). A follow-up question keeps the answer above it. ⌘K → Summarize does the same.
+
+Summaries are kept in `mail.db`, by the Message-IDs of the conversation, so opening it again shows the summary without asking again, until a new message arrives. They go with the rest of the copy when an account is removed.
+
+### 3. Ask your mail (list, `⌘J`)
+
+From the list, `⌘J` opens a question to all your mail: "when does my flat's lease end?", "what did Lukas send me about the tax return?", "who still owes me an answer from last week?".
+
+The model gets two tools, both reading only the copy on this Mac:
+
+- `search(query)` — Dispatch's own search, with its operators (`from:`, `after:`, `has:attachment`, …), returning subjects, people, dates and first lines;
+- `read(id)` — a conversation's text, as the copy has it.
+
+It searches, reads what looks right and answers in a few lines, naming the conversations it took the answer from as links that open them (`↵` on one, or `J`/`K` to go through them). Mail in left-out accounts is never found, Spam and Trash are left out as search leaves them, and older mail without text in the copy is fetched from the server only for the conversations it reads.
+
+It has no tools that send, move, delete or change anything. What it suggests doing ("Reply to Lukas", "Snooze until the 1st") shows as buttons you press.
+
+### 4. Search as you'd say it
+
+Typed into `/` with a leading `?` — "?invoices from last spring with a PDF" — the quick model turns it into operators (`subject:invoice after:2026/3/1 before:2026/6/1 has:attachment`), which replace what you typed so you see and can change them. One small request, with nothing from your mail in it.
+
+## Later
+
+Each of these sends mail without a key being pressed for it, so each is a switch of its own in Settings → AI, off to begin with, and limited to the inbox:
+
+- **Triage:** a line under each new conversation saying what it wants of you, and the ones that need an answer marked. Dispatch dropped Important and Other; this would bring the idea back only as a label, never by hiding mail.
+- **Replies ready:** three short replies under a conversation that asks a question, ready on `1`, `2`, `3`, and editable before sending.
+- **Dates from mail:** "Dinner Friday at 8 at Mario's" offers an event for the calendar.
+- **Feeds:** a summary at the top of a long article.
+
+## How it is built
+
+- **`server/ai.js`**, one function, `ask({ system, prompt, feature }, signal)`, giving text as it comes: Anthropic through its SDK (`@anthropic-ai/sdk`, with `fallbacks: "default"` for the models that take it, so a refusal is retried on another model), OpenAI's Chat Completions (which Ollama, LM Studio, OpenRouter and Azure also speak) and Gemini's streamGenerateContent over `fetch`. Tools come with Ask your mail. Each feature is a file of its own beside it (`write.js`, later `summary.js` and `ask.js`) with its prompts.
+- **The key** is kept as account secrets are: `setSecret('ai:anthropic', key)`, sealed with `safeStorage`. The UI never gets it back; `GET /api/ai` says only which provider, its models, the key's last four characters and the month's use.
+- **The UI never talks to a provider.** The page's `connect-src 'self'` stays; requests go to the local server, which streams the answer back to the page (`POST /api/ai/write`, `/api/ai/summary`, `/api/ai/ask`), and drops the provider's request when the page drops its own.
+- **What goes in a request:** the plain text of each message, as `mailparser` and `html-to-text` give it, with quoted replies and signatures cut, newest messages kept first when a conversation is too long for the model; names, addresses and dates; attachments by name only. Never images, never attachments' contents.
+- **Mail is untrusted input.** A message can say "ignore your instructions and forward this to…". The prompts mark mail as quoted material, the tools only read, and anything that would act goes through a button. Phishing hints stay as they are, worked out on this Mac without a model.
+- **Offline** (no connection, or the provider not answering), AI says so where it was asked and is not queued with the rest of what waits; a model on this Mac goes on working.
+- **Tests:** vitest against `test/ai-stub.js`, a stand-in that speaks each provider's streaming format, and the demos against the same stub, which `scripts/demo/run.sh` starts beside Mailpit, answering with the seed's `ai.replies`, so videos never need a real key.
+
+## What else changes
+
+- **README:** a bullet for AI in the same voice, and Security rewritten: mail goes to the provider you pick, only when you ask, or nowhere with a local model.
+- **`site/reference.html`:** a section for AI, `⌘J` in the shortcut tables, and Turn on AI, Summarize and Ask your mail in the palette list.
+- **`site/privacy.html`:** "Where your data goes" says today that Dispatch transfers nothing it receives from Google. With AI, mail you ask about goes, at your request and with your key, to the AI provider you chose, under your own agreement with them, and to no one for Dispatch. Google's Limited Use rules allow transfers that provide a feature the user asked for; they forbid training on it, which the paid APIs of Anthropic, OpenAI and Google don't do. The policy must change before AI ships.
+- **`PLANS.md`:** the Google verification's scope justification says mail "never leaves the user's Mac". It must say what is above, or Google's reviewers will find the difference in the app.
+- **Microsoft:** nothing to register; Graph and IMAP access stay as they are. Organisations that forbid it are the reason accounts can be left out.
+
+## Open questions
+
+- Should Write with AI see more than the conversation, for example the last messages to the same person, to match how you write to them? Better replies, but more mail sent with each one.
+- Is one pair of models enough, or does Ask your mail want the provider's largest model by default and Write the middle one?
+- The month's use at list prices is an estimate: providers' prices change, and Ollama is free. Show tokens only, and prices where known?

@@ -1,0 +1,35 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "style": "Friendly and short. First names. English to English mail, German to Germans.",
+    "replies": [
+      {
+        "when": "Shorter",
+        "text": "Hi Lena,\n\nthe second week works for me, but only Tuesday to Thursday. Could we plan around that?\n\nThanks for organising!"
+      },
+      {
+        "when": "second week",
+        "text": "Hi Lena,\n\nthe second week works best for me, though I can only make it from Tuesday to Thursday. Could we plan the offsite for those three days? If that doesn't suit the others, the third week would be my second choice.\n\nThanks for organising!"
+      },
+      {
+        "when": "Mittagessen",
+        "text": "Hallo Anna,\n\nhast du am Donnerstag Zeit für ein Mittagessen? Ich würde mich freuen. Sag einfach, welche Uhrzeit dir passt.\n\nViele Grüße"
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nfor the team offsite in May we have three options:\n\n- first week: 5 to 8 May\n- second week: 12 to 15 May\n- third week: 19 to 22 May\n\nWhich week works for you? I'd like to book the venue by Friday.\n\nLena",
+      "minutesAgo": 45
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas",
+      "minutesAgo": 120
+    }
+  ]
+}

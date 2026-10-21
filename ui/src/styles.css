@@ -2048,6 +2048,7 @@ a.file:hover {
 input.big,
 label.stacked input,
 label.stacked textarea,
+.ai-key input,
 .server input {
   width: 100%;
   padding: 10px var(--s3);
@@ -2065,6 +2066,7 @@ input.big {
 input.big:focus,
 label.stacked input:focus,
 label.stacked textarea:focus,
+.ai-key input:focus,
 .server input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring);
@@ -3565,4 +3567,89 @@ button.tag.label:hover {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-fg);
+}
+
+/* Settings → AI. */
+.ai-key {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ai-key input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-key code {
+  flex: 1;
+  color: var(--muted);
+}
+
+.ai-settings .hint a {
+  color: var(--accent);
+}
+
+.ai-settings label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+}
+
+.ai-settings label.check input {
+  width: auto;
+  accent-color: var(--accent);
+}
+
+/* Write with AI: the line above the composer's text, tinted as what asks before sending is. */
+.write-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: var(--s3) var(--s6) 0;
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.write-bar > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.write-bar[aria-busy] > svg {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.write-bar input {
+  flex: 1;
+  min-width: 12em;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-md);
+}
+
+.write-quick {
+  display: flex;
+  gap: var(--s1);
+}
+
+.write-bar .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.composer textarea[readonly] {
+  color: var(--muted);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
 }
