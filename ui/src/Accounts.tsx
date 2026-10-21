@@ -1,0 +1,206 @@
+import { ArrowLeft, Plus, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, type Account } from './api'
+
+type Server = { host: string; port: number }
+type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean }
+type Step =
+  | { name: 'list' }
+  | { name: 'email' }
+  | { name: 'oauth'; email: string; provider: 'google' | 'microsoft'; state?: string; error?: string }
+  | { name: 'password'; email: string; discovery: Discovery }
+
+const PROVIDER = { google: 'Google', microsoft: 'Microsoft' }
+const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
+
+/** Adds an account from just its address: Google and Microsoft sign in in the browser, other hosts take a password. */
+export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]; onChanged: () => void; onClose?: () => void }) {
+  const [step, setStep] = useState<Step>(accounts.length ? { name: 'list' } : { name: 'email' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await work()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Waits for the browser sign-in to come back to the app.
+  useEffect(() => {
+    if (step.name !== 'oauth' || !step.state) return
+    const timer = setInterval(async () => {
+      const { status, error } = await api<{ status: string; error?: string }>(`oauth/${step.state}`)
+      if (status === 'waiting') return
+      clearInterval(timer)
+      if (status === 'done') finish()
+      else setStep({ ...step, state: undefined, error: error ?? 'The sign-in did not finish.' })
+    }, 1200)
+    return () => clearInterval(timer)
+  }, [step])
+
+  function finish() {
+    onChanged()
+    setStep({ name: 'list' })
+  }
+
+  const back = accounts.length ? () => setStep({ name: 'list' }) : undefined
+
+  return (
+    <div className={onClose ? 'scrim' : 'scrim welcome'}>
+      <div className="sheet accounts">
+        {onClose && accounts.length > 0 && (
+          <button className="icon close" onClick={onClose} title="Close  Esc">
+            <X size={16} />
+          </button>
+        )}
+        {step.name === 'list' && (
+          <>
+            <h2>Accounts</h2>
+            {accounts.map((a) => (
+              <div key={a.id} className="account-row">
+                <div>
+                  <div>{a.email}</div>
+                  <div className="muted small">
+                    {KIND[a.kind]}
+                    {a.name && ` · ${a.name}`}
+                  </div>
+                </div>
+                <button
+                  className="ghost"
+                  onClick={() => confirm(`Remove ${a.email} from Inbox? Its mail stays on the server.`) && run(async () => (await api(`accounts/${a.id}`, undefined, 'DELETE'), onChanged()))}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
+              <Plus size={15} /> Add account
+            </button>
+          </>
+        )}
+
+        {step.name === 'email' && (
+          <EmailStep
+            welcome={!accounts.length}
+            busy={busy}
+            onBack={back}
+            onSubmit={(email) =>
+              run(async () => {
+                const discovery = await api<Discovery>('discover', { email })
+                setStep(discovery.kind === 'password' ? { name: 'password', email, discovery } : { name: 'oauth', email, provider: discovery.kind })
+              })
+            }
+          />
+        )}
+
+        {step.name === 'oauth' && (
+          <>
+            <Back onClick={() => setStep({ name: 'email' })} />
+            <h2>{step.email}</h2>
+            {step.state ? (
+              <p className="muted">
+                <span className="spinner inline" /> Finish signing in with {PROVIDER[step.provider]} in your browser, then come back here.
+              </p>
+            ) : (
+              <>
+                <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Inbox never sees your password.</p>
+                {step.error && <div className="error">{step.error}</div>}
+                <button
+                  className="primary wide"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      const { state } = await api<{ state: string }>('oauth', { provider: step.provider, email: step.email })
+                      setStep({ ...step, state, error: undefined })
+                    })
+                  }
+                >
+                  Continue with {PROVIDER[step.provider]}
+                </button>
+              </>
+            )}
+          </>
+        )}
+
+        {step.name === 'password' && <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => (await api('accounts', fields), finish()))} />}
+
+        {error && <div className="error">{error}</div>}
+      </div>
+    </div>
+  )
+}
+
+function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy: boolean; onBack?: () => void; onSubmit: (email: string) => void }) {
+  const [email, setEmail] = useState('')
+  const submit = (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim()))
+  return (
+    <form onSubmit={submit}>
+      {onBack && <Back onClick={onBack} />}
+      <h2>{welcome ? 'Welcome to Inbox' : 'Add an account'}</h2>
+      <p className="muted">Enter your email address. Inbox finds out how to sign in.</p>
+      <input className="big" type="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button className="primary wide" disabled={busy || !email.includes('@')}>
+        {busy ? 'Looking it up…' : 'Continue'}
+      </button>
+    </form>
+  )
+}
+
+function PasswordStep({ step, busy, onBack, onSubmit }: { step: Extract<Step, { name: 'password' }>; busy: boolean; onBack: () => void; onSubmit: (fields: object) => void }) {
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [username, setUsername] = useState('')
+  const [imap, setImap] = useState(step.discovery.imap)
+  const [smtp, setSmtp] = useState(step.discovery.smtp)
+  const submit = (e: FormEvent) => (e.preventDefault(), onSubmit({ email: step.email, name, username, password, imap, smtp }))
+  const server = (value: Server, update: (s: Server) => void, label: string) => (
+    <div className="server">
+      <label>
+        <span>{label} server</span>
+        <input value={value.host} onChange={(e) => update({ ...value, host: e.target.value })} />
+      </label>
+      <label className="port">
+        <span>Port</span>
+        <input value={value.port} inputMode="numeric" onChange={(e) => update({ ...value, port: Number(e.target.value) || 0 })} />
+      </label>
+    </div>
+  )
+  return (
+    <form onSubmit={submit}>
+      <Back onClick={onBack} />
+      <h2>{step.email}</h2>
+      <label className="stacked">
+        <span>Your name, as recipients see it</span>
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label className="stacked">
+        <span>Password</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <details open={!step.discovery.found}>
+        <summary>{step.discovery.found ? 'Server settings (found automatically)' : 'Server settings — check them against your provider’s help page'}</summary>
+        {server(imap, setImap, 'IMAP')}
+        {server(smtp, setSmtp, 'SMTP')}
+        <label className="stacked">
+          <span>Username, if not the address</span>
+          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={step.email} />
+        </label>
+      </details>
+      <button className="primary wide" disabled={busy || !password}>
+        {busy ? 'Checking…' : 'Add account'}
+      </button>
+    </form>
+  )
+}
+
+const Back = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="back" onClick={onClick}>
+    <ArrowLeft size={16} /> Back
+  </button>
+)

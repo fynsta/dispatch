@@ -1,0 +1,57 @@
+import { app, safeStorage } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } }.
+// Its password or OAuth refresh token is stored apart, encrypted with a key macOS keeps in the Keychain.
+const file = (name) => join(app.getPath('userData'), name)
+
+function read(name, fallback) {
+  try {
+    return JSON.parse(readFileSync(file(name), 'utf8'))
+  } catch {
+    return fallback
+  }
+}
+
+function write(name, value) {
+  mkdirSync(app.getPath('userData'), { recursive: true })
+  writeFileSync(file(name), JSON.stringify(value, null, 2), { mode: 0o600 })
+}
+
+export const listAccounts = () => read('accounts.json', [])
+
+export function getAccount(id) {
+  const account = listAccounts().find((a) => a.id === id)
+  if (!account) throw new Error('That account no longer exists.')
+  return account
+}
+
+// Adding an address that is already set up replaces that account.
+export function saveAccount(account) {
+  const accounts = listAccounts()
+  const existing = accounts.find((a) => a.id === account.id || a.email === account.email)
+  const saved = { ...account, id: existing?.id ?? account.id ?? randomUUID() }
+  write('accounts.json', [...accounts.filter((a) => a !== existing), saved])
+  return saved
+}
+
+export function removeAccount(id) {
+  write('accounts.json', listAccounts().filter((a) => a.id !== id))
+  const { [id]: _, ...rest } = read('secrets.json', {})
+  write('secrets.json', rest)
+}
+
+export function getSecret(id) {
+  const sealed = read('secrets.json', {})[id]
+  if (!sealed) throw new Error('No password or sign-in is saved for this account.')
+  return safeStorage.decryptString(Buffer.from(sealed, 'base64'))
+}
+
+export function setSecret(id, secret) {
+  write('secrets.json', { ...read('secrets.json', {}), [id]: safeStorage.encryptString(secret).toString('base64') })
+}
+
+// OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
+export const oauthClients = () => read('oauth.json', {})

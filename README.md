@@ -1,36 +1,39 @@
 # Inbox
 
-A small native Mac mail client for IMAP and SMTP accounts, laid out like Gmail with the reading pane on the right: one inbox for all accounts, each account's folders below, search, stars, archive and Gmail's keyboard shortcuts. Mail stays on the server; nothing is cached on disk. Passwords and Microsoft sign-in tokens live in the login keychain.
+A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on the server.
 
-Built on [SwiftMail](https://github.com/Cocoanetics/SwiftMail) for IMAP and SMTP.
+Electron, with [ImapFlow](https://github.com/postalsys/imapflow), [Nodemailer](https://nodemailer.com) and [mailparser](https://github.com/nodemailer/mailparser) behind a React UI.
 
 ## Build
 
-Needs Xcode (the SwiftUI macros ship with it, not with the Command Line Tools).
-
 ```bash
-scripts/bundle.sh
+npm install
+npm run package
 ```
 
-This builds `~/Applications/Inbox.app`. The app is signed ad hoc, so after each rebuild macOS asks once whether Inbox may read its keychain items; choose *Always Allow*.
+This installs `~/Applications/Inbox.app`, signed ad hoc.
 
 ## Accounts
 
-Add accounts under *Inbox → Settings* (⌘,). The connection is tested before an account is saved.
+Type your address: Inbox signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. Every remote connection uses TLS; plain text is allowed only to `localhost`.
 
-**Gmail.** Create an [app password](https://myaccount.google.com/apppasswords) (needs 2-Step Verification) and enter it instead of your Google password.
+Google and Microsoft sign-in need the app registered with them once. Their IDs go in `~/Library/Application Support/Inbox/oauth.json`:
 
-**Microsoft 365.** Exchange Online accepts only OAuth, which needs an app registration in Microsoft Entra:
+```json
+{ "google": { "clientId": "…", "clientSecret": "…" }, "microsoft": { "clientId": "…" } }
+```
 
-1. In the [Entra admin center](https://entra.microsoft.com), open *App registrations → New registration*. Supported account types: *Accounts in any organizational directory*.
-2. Add the redirect URI `com.fynsta.inbox://oauth` under the platform *Mobile and desktop applications*.
-3. Under *API permissions*, add the delegated Microsoft Graph permissions `IMAP.AccessAsUser.All`, `SMTP.Send` and `offline_access`.
-4. Copy the *Application (client) ID* into the account form. Leave the tenant at `organizations`, or enter your organisation's domain.
+**Google.** In the [Google Cloud console](https://console.cloud.google.com), create a project and open *Google Auth Platform*. Under *Data access*, add the scope `https://mail.google.com/`; under *Clients*, create a *Desktop app* client and copy its ID and secret; under *Audience*, publish the app. Unpublished, Google ends every sign-in after seven days. Published but unverified, Google shows a warning at sign-in and allows 100 accounts in total.
 
-If your organisation blocks user consent, an admin has to grant it once. Sending also needs *Authenticated SMTP* enabled for the mailbox (Exchange admin center → mailbox → *Manage email apps*).
+**Microsoft.** In the [Entra admin center](https://entra.microsoft.com), open *App registrations → New registration* and allow accounts in any organisational directory and personal Microsoft accounts. Add the redirect URI `http://localhost/oauth/callback` on the *Mobile and desktop applications* platform, and the delegated permissions `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`, `openid`, `email` and `profile`. An organisation that only lets users approve verified apps needs its admin to approve Inbox once; sending also needs *Authenticated SMTP* enabled for the mailbox.
 
-**Other hosts** (IONOS, Strato, …): enter the IMAP and SMTP servers from the host's help pages. Port 993 and 465 use TLS from the start, any other port STARTTLS; plain text is allowed only to `localhost`. Sent mail is copied to the Sent folder over IMAP, which Gmail and Exchange do themselves.
+## Security
 
-## Keyboard
+Passwords and sign-in tokens are encrypted with a key macOS keeps in the Keychain. The window talks to a server on `127.0.0.1` that answers only requests carrying the token it was opened with. Mail is shown in a frame without scripts; links open in the browser.
 
-In the message list: `j`/`k` next and previous, `/` search, `e` archive, `#` delete, `s` star, `U` mark unread, `r` reply, `a` reply all, `f` forward, `c` compose. ⌘N new message, ⌘R refresh, ⌘↩ send.
+## Development
+
+```bash
+npm run backend   # the server alone, no window: prints the URL with its token
+npm run dev       # the UI with hot reload on http://localhost:5173/?token=…
+```

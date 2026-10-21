@@ -1,0 +1,42 @@
+{
+  "name": "inbox",
+  "productName": "Inbox",
+  "version": "0.2.0",
+  "description": "A keyboard-first mail client for IMAP accounts, Gmail and Microsoft 365.",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "backend": "INBOX_HEADLESS=1 electron .",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "typecheck": "tsc --noEmit -p ui",
+    "package": "scripts/package.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fynsta/mail.git"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.11.2",
+    "imapflow": "^2.5.9",
+    "mailparser": "^3.10.0",
+    "nodemailer": "^10.1.7"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@fontsource/montserrat": "^5.3.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^45.0.0",
+    "lucide-react": "^1.61.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

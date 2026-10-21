@@ -1,0 +1,51 @@
+import nodemailer from 'nodemailer'
+import addressparser from 'nodemailer/lib/addressparser'
+import MailComposer from 'nodemailer/lib/mail-composer'
+import { getSecret } from './accounts.js'
+import { isLocal, saveToSent } from './mail.js'
+import { accessToken } from './oauth.js'
+
+const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
+
+function transport(account, auth) {
+  const { host, port } = account.smtp
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    // Any other port must upgrade with STARTTLS, never fall back to plain text.
+    requireTLS: port !== 465 && !isLocal(host),
+    ignoreTLS: isLocal(host),
+    auth,
+  })
+}
+
+async function auth(account) {
+  return account.kind === 'password'
+    ? { user: account.username || account.email, pass: getSecret(account.id) }
+    : { type: 'OAuth2', user: account.email, accessToken: await accessToken(account) }
+}
+
+/** Logs in to the SMTP server with the given password without sending anything. */
+export const verify = (account, pass) => transport(account, { user: account.username || account.email, pass }).verify()
+
+export async function send(account, draft) {
+  const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
+  if (!recipients.length) throw new Error('Add at least one recipient.')
+  const raw = await new MailComposer({
+    from: { name: account.name, address: account.email },
+    to: draft.to,
+    cc: draft.cc,
+    bcc: draft.bcc,
+    subject: draft.subject,
+    text: draft.text,
+    inReplyTo: draft.inReplyTo,
+    references: draft.references,
+    attachments: (draft.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
+  })
+    .compile()
+    .build()
+  await transport(account, await auth(account)).sendMail({ envelope: { from: account.email, to: recipients }, raw })
+  // Gmail and Exchange file what SMTP sends into Sent themselves; other hosts need the copy appended.
+  if (account.kind === 'password') await saveToSent(account, raw)
+}

@@ -1,2 +1,2 @@
-.build/
-.swiftpm/
+node_modules/
+dist/

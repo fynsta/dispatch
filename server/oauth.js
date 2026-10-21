@@ -1,0 +1,108 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { getSecret, oauthClients, saveAccount, setSecret } from './accounts.js'
+import { googleServers, microsoftServers } from './discover.js'
+
+const PROVIDERS = {
+  google: {
+    title: 'Google',
+    authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
+    token: 'https://oauth2.googleapis.com/token',
+    scope: 'openid email profile https://mail.google.com/',
+    params: { access_type: 'offline', prompt: 'consent' },
+    // Google's desktop clients redirect to the loopback IP; Microsoft's to http://localhost.
+    host: '127.0.0.1',
+  },
+  microsoft: {
+    title: 'Microsoft',
+    authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    scope: 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send',
+    params: { prompt: 'select_account' },
+    host: 'localhost',
+  },
+}
+
+const signIns = new Map() // state → { provider, verifier, redirectUri, status, error, accountId }
+const accessTokens = new Map() // account id → { token, expires }
+
+function registration(provider) {
+  const client = oauthClients()[provider]
+  if (!client?.clientId) throw new Error(`${PROVIDERS[provider].title} sign-in is not set up yet; the README says how.`)
+  return client
+}
+
+/** The provider's sign-in page for this sign-in, which redirects back to this server on `port`. */
+export function startSignIn(provider, loginHint, port) {
+  const { authorize, scope, params, host } = PROVIDERS[provider]
+  const state = randomBytes(16).toString('base64url')
+  const verifier = randomBytes(32).toString('base64url')
+  const redirectUri = `http://${host}:${port}/oauth/callback`
+  const url = new URL(authorize)
+  url.search = new URLSearchParams({
+    client_id: registration(provider).clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    scope,
+    state,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    ...(loginHint && { login_hint: loginHint }),
+    ...params,
+  })
+  signIns.set(state, { provider, verifier, redirectUri, status: 'waiting' })
+  return { state, url: url.toString() }
+}
+
+export const signInStatus = (state) => signIns.get(state) ?? { status: 'unknown' }
+
+/** Redeems the code the provider redirected back with and saves the account it signs in to. */
+export async function finishSignIn({ state, code, error, error_description }) {
+  const signIn = signIns.get(state)
+  if (!signIn) throw new Error('This sign-in has expired. Start it again in Inbox.')
+  try {
+    if (error) throw new Error(error_description || error)
+    const tokens = await redeem(signIn.provider, {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: signIn.redirectUri,
+      code_verifier: signIn.verifier,
+    })
+    const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url'))
+    const email = (claims.email ?? claims.preferred_username).toLowerCase()
+    const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
+    const account = saveAccount({ ...servers, kind: signIn.provider, name: claims.name ?? '', email, username: email })
+    setSecret(account.id, tokens.refresh_token)
+    accessTokens.set(account.id, { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
+    Object.assign(signIn, { status: 'done', accountId: account.id })
+  } catch (e) {
+    Object.assign(signIn, { status: 'failed', error: e.message })
+    throw e
+  }
+}
+
+export async function accessToken(account) {
+  const cached = accessTokens.get(account.id)
+  if (cached && cached.expires > Date.now() + 60_000) return cached.token
+  const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id) })
+  // Microsoft rotates refresh tokens; the newest replaces the stored one.
+  if (tokens.refresh_token) setSecret(account.id, tokens.refresh_token)
+  accessTokens.set(account.id, { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
+  return tokens.access_token
+}
+
+async function redeem(provider, grant) {
+  const { clientId, clientSecret } = registration(provider)
+  const response = await fetch(PROVIDERS[provider].token, {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: clientId,
+      // Google's desktop clients have a secret that is not secret; Microsoft's public clients have none.
+      ...(clientSecret && { client_secret: clientSecret }),
+      ...(provider === 'microsoft' && { scope: PROVIDERS.microsoft.scope }),
+      ...grant,
+    }),
+  })
+  const tokens = await response.json()
+  if (!response.ok) throw new Error(tokens.error_description ?? tokens.error ?? 'The sign-in was refused.')
+  return tokens
+}

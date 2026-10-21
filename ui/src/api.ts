@@ -1,0 +1,70 @@
+export type Person = { name?: string; address?: string }
+export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string }
+export type Folder = { path: string; name: string; role: string | null }
+export type Summary = {
+  id: string
+  accountId: string
+  folder: string
+  uid: number
+  from: Person
+  to: Person[]
+  subject: string
+  date: string
+  seen: boolean
+  starred: boolean
+  snippet: string
+}
+export type Message = {
+  subject: string
+  from: Person
+  replyTo: Person[]
+  to: Person[]
+  cc: Person[]
+  date: string
+  messageId?: string
+  references: string[]
+  html: string | null
+  text: string
+  attachments: { index: number; filename: string; contentType: string; size: number }[]
+}
+export type Attachment = { filename: string; contentType: string; content: string; size: number }
+export type Draft = {
+  accountId: string
+  to: string
+  cc: string
+  bcc: string
+  subject: string
+  text: string
+  inReplyTo?: string
+  references?: string[]
+  attachments: Attachment[]
+}
+export type Cursor = Record<string, number>
+export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[] }
+
+// The window that opens the UI passes the server's token once in the URL; it is kept for the session and dropped from the address.
+const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''
+sessionStorage.setItem('token', token)
+history.replaceState(null, '', location.pathname)
+
+export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    method,
+    headers: { 'x-inbox-token': token, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`)
+  return data as T
+}
+
+export const query = (params: Record<string, string | number | undefined>) =>
+  new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
+
+export const attachmentUrl = (m: Summary, index: number) =>
+  `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index, token })}`
+
+export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })
+
+export const displayName = (p: Person) => p.name || p.address || 'Unknown'
+export const formatPerson = (p: Person) => (p.name ? `${p.name} <${p.address}>` : (p.address ?? ''))
