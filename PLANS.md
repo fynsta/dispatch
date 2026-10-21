@@ -41,3 +41,19 @@ In English, recorded on a Mac with a fresh test Gmail account:
 Google requires a paid assessment by an approved lab when an app accesses restricted data "from or through a third-party server". Dispatch has none, so by that wording it should be exempt. Google doesn't say so explicitly for apps that run only on the user's device, though. If Google asks anyway, point to the architecture above before paying for an assessment.
 
 Sources: [Restricted scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [App Identity & Branding](https://support.google.com/cloud/answer/13804963).
+
+## Save someone to your contacts
+
+**When:** after People and Outlook contacts have been used for a while; not started.
+
+**Why:** People lists everyone you've written to, but someone you've mailed and never saved stays only in Dispatch. One action, *Save to contacts* in the menu for a person, would put them in the address book your phone uses too, without Dispatch becoming a contacts editor.
+
+**What it would be:**
+
+- *Save to contacts* in the menu for someone who isn't a saved contact, asking which account when there are several Google or Microsoft ones. It writes their name and address, and their organisation where Dispatch knows it, as a new contact; it never changes or deletes one.
+- An optional permission per account, which its settings list and ask for, as Outlook contacts are: Google's `https://www.googleapis.com/auth/contacts` (in place of `contacts.readonly` for that account), Microsoft's `Contacts.ReadWrite`. Signing in doesn't ask for them.
+- IMAP accounts have no contacts to write to, unless their host offers CardDAV, which would come later if ever.
+
+**Before starting:** the Google scope justification above says Dispatch never changes the contacts; it would say Dispatch adds a contact when the user asks, and the demo video would show it. Adding `contacts` to *Data access* is a sensitive scope, so it goes through verification with the rest.
+
+**Not planned:** editing or deleting contacts, merging duplicates, or syncing both ways. Those would make Dispatch a contacts app, which it isn't meant to be.
