@@ -1,0 +1,224 @@
+import { simpleParser } from 'mailparser'
+import { describe, expect, it } from 'vitest'
+import { claimedSender, hintsOf, looksLike, readResults } from './phishing.js'
+
+const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
+const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
+const uni = { kind: 'password', email: 'me@uni-nord.ch', imap: { host: 'imap.uni-nord.ch' } }
+
+/** A message with these header lines above From, To and Subject, as a server delivers it. */
+const message = (headers, { from = 'Anna Schmidt <anna@example.org>', to = 'me@gmail.com', extra = [] } = {}) =>
+  simpleParser([...headers, `From: ${from}`, `To: ${to}`, ...extra, 'Subject: Hello', 'Message-ID: <1@example.org>', '', 'Hi.'].join('\r\n'))
+
+const hints = async (headers, options = {}, context = {}) => hintsOf(await message(headers, options), { account: gmail, ...context })
+
+// As Gmail writes its verdict on mail that arrives at mx.google.com.
+const google = (results) => [
+  'Delivered-To: me@gmail.com',
+  'Received: by 2002:a05:6a10:1234 with SMTP id x; Wed, 21 Oct 2026 01:02:03 -0700',
+  'Received: from mail.example.org (mail.example.org. [192.0.2.1]) by mx.google.com with ESMTPS id y; Wed, 21 Oct 2026 01:02:02 -0700',
+  `Authentication-Results: mx.google.com;\r\n       ${results.join(';\r\n       ')}`,
+]
+
+describe('authentication', () => {
+  it('says so when DMARC fails for the From domain', async () => {
+    const found = await hints(google(['dkim=none', 'spf=softfail (google.com: domain of transitioning x@random.ru) smtp.mailfrom=x@random.ru', 'dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=paypal.com']), {
+      from: 'PayPal <service@paypal.com>',
+    })
+    expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
+  })
+
+  it('says so when SPF fails for the From domain and no DKIM signature of it passes', async () => {
+    const results = ['spf=fail (google.com: domain of anna@example.org does not designate 203.0.113.9) smtp.mailfrom=anna@example.org', 'dmarc=none header.from=example.org']
+    expect(await hints(google(['dkim=fail header.i=@example.org', ...results]))).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+    expect(await hints(google(['dkim=pass header.i=@example.org header.s=s1', ...results]))).toEqual([])
+  })
+
+  it('says nothing when SPF fails only for another domain the message bounces to', async () => {
+    expect(await hints(google(['spf=fail smtp.mailfrom=bounces@esp.example.net', 'dkim=none', 'dmarc=none header.from=example.org']))).toEqual([])
+  })
+
+  it('believes only the topmost header the provider added, not one the sender wrote below it', async () => {
+    const forged = 'Authentication-Results: mx.google.com.evil.ru; dmarc=pass header.from=paypal.com'
+    const found = await hints([...google(['dkim=none', 'spf=fail smtp.mailfrom=paypal.com', 'dmarc=fail header.from=paypal.com']), forged], { from: 'PayPal <service@paypal.com>' })
+    expect(found).toEqual(['Your mail provider could not confirm that this came from paypal.com.'])
+    // A failing verdict another server wrote says nothing either.
+    expect(await hints(['Received: from x by mx.google.com', 'Authentication-Results: spam.example.net; dmarc=fail header.from=example.org'])).toEqual([])
+  })
+
+  it('reads Microsoft’s verdict, which has no authserv-id, and its composite authentication', async () => {
+    const results = (compauth) =>
+      `Authentication-Results: spf=fail (sender IP is 203.0.113.9) smtp.mailfrom=example.org; dkim=none (message not signed) header.d=none;dmarc=fail action=quarantine header.from=example.org;compauth=${compauth}`
+    expect(await hints([results('fail reason=000')], {}, { account: microsoft })).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+    expect(await hints([results('pass reason=130')], {}, { account: microsoft })).toEqual([])
+  })
+
+  it('reads the verdict of other hosts by their domain, or above every Received header', async () => {
+    const below = ['Received: from mx.uni-nord.ch by mailstore.uni-nord.ch', 'Authentication-Results: mx.uni-nord.ch; dmarc=fail header.from=example.org', 'Received: from x by mx.uni-nord.ch']
+    expect(await hints(below, {}, { account: uni })).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+    const onDelivery = ['Authentication-Results: rspamd.local; dmarc=fail header.from=example.org', 'Received: from x by mx.local']
+    expect(await hints(onDelivery, {}, { account: uni })).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+    const written = ['Received: from x by mx.uni-nord.ch', 'Authentication-Results: mx.attacker.example; dmarc=fail header.from=example.org']
+    expect(await hints(written, {}, { account: uni })).toEqual([])
+  })
+
+  it('flags failing mail even from people the user writes to', async () => {
+    const found = await hints(google(['dkim=none', 'spf=fail smtp.mailfrom=anna@example.org', 'dmarc=fail header.from=example.org']), {}, { known: new Set(['anna@example.org']) })
+    expect(found).toEqual(['Your mail provider could not confirm that this came from example.org.'])
+  })
+
+  it('reads results apart, without their comments', () => {
+    expect(readResults(' mx.google.com;\r\n dkim=pass (2048-bit key (rsa)) header.i=@Example.org header.s=s1; spf=fail smtp.mailfrom=a@b.ru')).toEqual({
+      authserv: 'mx.google.com',
+      results: [
+        { method: 'dkim', result: 'pass', props: { 'header.i': '@example.org', 'header.s': 's1' } },
+        { method: 'spf', result: 'fail', props: { 'smtp.mailfrom': 'a@b.ru' } },
+      ],
+    })
+    expect(readResults(' mx.example.net; none')).toEqual({ authserv: 'mx.example.net', results: [] })
+  })
+})
+
+describe('mail that is fine', () => {
+  it('says nothing about a mailing list’s mail, whose DKIM the list breaks and replaces', async () => {
+    const found = await hints(
+      [
+        ...google([
+          'dkim=fail header.i=@example.org',
+          'dkim=pass header.i=@lists.debian.org header.s=smtpauto',
+          'spf=pass (google.com: domain of bounce-debian-user=me=gmail.com@lists.debian.org) smtp.mailfrom="bounce-debian-user=me=gmail.com@lists.debian.org"',
+          'dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=example.org',
+        ]),
+        'List-Id: <debian-user.lists.debian.org>',
+        'List-Unsubscribe: <mailto:debian-user-request@lists.debian.org?subject=unsubscribe>',
+      ],
+      { extra: ['Reply-To: debian-user@lists.debian.org'] },
+    )
+    expect(found).toEqual([])
+  })
+
+  it('says nothing about a newsletter that passes and answers elsewhere', async () => {
+    const found = await hints(
+      [...google(['dkim=pass header.i=@news.shop.example', 'spf=pass smtp.mailfrom=bounce@em.shop.example', 'dmarc=pass (p=REJECT) header.from=news.shop.example']), 'List-Unsubscribe: <https://shop.example/u>'],
+      { from: 'Shop News <news@news.shop.example>', extra: ['Reply-To: help@zendesk.example'] },
+    )
+    expect(found).toEqual([])
+  })
+
+  it('says nothing about mail Gmail forwards to Microsoft, which rewrites the bounce address and keeps DKIM', async () => {
+    const found = await hints(
+      [
+        'Authentication-Results: spf=pass (sender IP is 209.85.220.41) smtp.mailfrom=gmail.com; dkim=pass (signature was verified) header.d=example.org;dmarc=pass action=none header.from=example.org;compauth=pass reason=100',
+        'Received: from mail-sor-f41.google.com (209.85.220.41) by AM0PR01.outlook.office365.com',
+      ],
+      {},
+      { account: microsoft },
+    )
+    expect(found).toEqual([])
+  })
+
+  it('says nothing about mail Microsoft forwards to Gmail, signed by its sender and sealed by Microsoft', async () => {
+    const found = await hints(
+      google([
+        'dkim=pass header.i=@example.org header.s=selector1',
+        'arc=pass (i=1 spf=pass spfdomain=example.org dkim=pass dkdomain=example.org dmarc=pass fromdomain=example.org)',
+        'spf=pass (google.com: domain of me+caf_=me=gmail.com@outlook.com designates 40.92.1.1 as permitted sender) smtp.mailfrom="me+caf_=me=gmail.com@outlook.com"',
+        'dmarc=pass (p=QUARANTINE sp=QUARANTINE dis=NONE) header.from=example.org',
+      ]),
+    )
+    expect(found).toEqual([])
+  })
+
+  it('says nothing about mail forwarded without a new bounce address, whose SPF fails but DKIM holds', async () => {
+    const found = await hints(google(['dkim=pass header.i=@example.org', 'spf=fail smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org']))
+    expect(found).toEqual([])
+  })
+
+  it('says nothing about mail without authentication results, nor about the brands themselves', async () => {
+    expect(await hints([])).toEqual([])
+    expect(await hints([], { from: 'Apple <no_reply@email.apple.com>' })).toEqual([])
+    expect(await hints([], { from: 'Microsoft account team <account-security-noreply@accountprotection.microsoft.com>' })).toEqual([])
+    expect(await hints([], { from: 'Amazon.de <versandbestaetigung@amazon.de>' })).toEqual([])
+  })
+})
+
+describe('the sender’s name', () => {
+  it('says so when a brand’s name comes from somewhere else', async () => {
+    expect(await hints([], { from: '"PayPal Support" <x@random.ru>' })).toEqual(["This says it's from PayPal, but it was sent from random.ru."])
+    expect(await hints([], { from: 'Apple ID Security Team <alert@mail.secure-login.example>' })).toEqual([
+      "This says it's from Apple ID, but it was sent from secure-login.example.",
+    ])
+  })
+
+  it('says so when an address or a domain in it is not the sender’s', async () => {
+    expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' })).toEqual(["This says it's from ceo@company.com, but it was sent from gmail.com."])
+    expect(await hints([], { from: '"Amazon.de Kundenservice" <x@random.ru>' })).toEqual(["This says it's from amazon.de, but it was sent from random.ru."])
+  })
+
+  it.each([
+    ['a name and its own address', '"anna@example.org" <anna@example.org>'],
+    ['a list that passes on mail', "'anna@example.org' via Founders <founders@googlegroups.com>"],
+    ['a brand among other words', 'MacRumors: Apple news <news@macrumors.com>'],
+    ['a person', 'Paula Ing <paula@example.org>'],
+  ])('says nothing about %s', async (_, from) => {
+    expect(await hints([], { from })).toEqual([])
+  })
+
+  it('says nothing about the names of people the user writes to', async () => {
+    expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' }, { known: new Set(['boss.private@gmail.com']) })).toEqual([])
+  })
+
+  it('names the brand as the sender spelled it', () => {
+    expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe(null)
+    expect(claimedSender('DHL Kundenservice', 'dhl-paket.example')).toBe('DHL')
+    expect(claimedSender('DHL Kundenservice', 'dhl.de')).toBe(null)
+  })
+})
+
+describe('lookalike domains', () => {
+  const written = new Set(['anna@company.com', 'ben@hu-berlin.de'])
+
+  it('says so when the domain looks like one the user writes to', async () => {
+    expect(await hints([], { from: 'Anna <anna@cornpany.com>' }, { known: written })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
+    expect(await hints([], { from: 'Anna <anna@company-com.de>' }, { known: written })).toEqual([])
+    expect(await hints([], { from: 'Anna <anna@compnay.com>' }, { known: written })).toEqual(["This was sent from compnay.com, which looks like company.com but isn't."])
+  })
+
+  it('says so for the domains phishing imitates most, also in letters of other alphabets', async () => {
+    expect(await hints([], { from: 'Service <service@paypa1.com>' })).toEqual(["This was sent from paypa1.com, which looks like paypal.com but isn't."])
+    expect(await hints([], { from: 'Service <service@xn--pypal-4ve.com>' })).toEqual(["This was sent from pаypal.com (xn--pypal-4ve.com), which looks like paypal.com but isn't."])
+  })
+
+  it('looks like the user’s own domain too', async () => {
+    expect(await hints([], { from: 'CEO <ceo@cornpany.com>' }, { own: ['me@company.com'] })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
+  })
+
+  it('says nothing about the same name elsewhere, or a name a letter apart', async () => {
+    expect(await hints([], { from: 'Anna <anna@company.de>' }, { known: written })).toEqual([])
+    expect(await hints([], { from: 'Tom <tom@tu-berlin.de>' }, { known: written })).toEqual([])
+    expect(await hints([], { from: 'Max <max@mail.de>' })).toEqual([])
+  })
+
+  it.each([
+    ['paypa1', 'paypal', true],
+    ['rnicrosoft', 'microsoft', true],
+    ['pyapal', 'paypal', true],
+    ['googgle', 'google', true],
+    ['pay-pal', 'paypal', true],
+    ['tu-berlin', 'hu-berlin', false],
+    ['mail', 'gmail', false],
+    ['abc', 'acb', false],
+  ])('takes %s for %s: %s', (a, b, alike) => {
+    expect(looksLike(a, b)).toBe(alike)
+  })
+})
+
+describe('Reply-To', () => {
+  it('says where replies would go only beside another reason', async () => {
+    expect(await hints([], { extra: ['Reply-To: anna.schmidt@random.ru'] })).toEqual([])
+    expect(await hints([], { from: '"PayPal" <x@random.ru>', extra: ['Reply-To: support@paypal-help.example'] })).toEqual([
+      "This says it's from PayPal, but it was sent from random.ru.",
+      'Replies would go to support@paypal-help.example, not to random.ru.',
+    ])
+  })
+})

@@ -1,4 +1,4 @@
-import { Eye, ImageOff, Moon, Paperclip, Sun } from 'lucide-react'
+import { Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
 import type { Bodies } from './bodies'
@@ -170,6 +170,16 @@ function MessageBody({
   const trusted = showImages || imagesFrom.includes(sender)
   return (
     <>
+      {message.hints && message.hints.length > 0 && (
+        <div className="caution" role="note" aria-label="Reasons to be careful">
+          <ShieldAlert size={15} className="caution-icon" />
+          <div>
+            {message.hints.map((hint) => (
+              <p key={hint}>{hint}</p>
+            ))}
+          </div>
+        </div>
+      )}
       {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} />}
       {message.html && !trusted && hasRemoteContent(message.html) && (
         <div className="images-off">

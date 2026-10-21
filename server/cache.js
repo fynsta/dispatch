@@ -283,6 +283,17 @@ export function count(accountId, path) {
   return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path).n
 }
 
+/** The addresses the messages in `places` ([{ account, path }]) went to, To and Cc, lowercased: from Sent, whom the user has written to. */
+export function recipients(places) {
+  const found = new Set()
+  if (!db) return found
+  const rows = db.prepare('SELECT to_text, cc_text FROM messages WHERE account = ? AND folder = ?')
+  for (const { account, path } of places) {
+    for (const row of rows.all(account, path)) for (const [, address] of `${row.to_text} ${row.cc_text}`.matchAll(/<([^<>\s]+@[^<>\s]+)>/g)) found.add(address.toLowerCase())
+  }
+  return found
+}
+
 /** The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them. */
 export function page(accountId, path, offset, limit) {
   if (!db) return []

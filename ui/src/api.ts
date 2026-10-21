@@ -42,6 +42,8 @@ export type Message = {
   unsubscribe: boolean
   /** The calendar invitation it carries, or an answer to one. */
   invite?: Invite | null
+  /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
+  hints?: string[]
 }
 export type Invite = {
   /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */

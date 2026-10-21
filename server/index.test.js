@@ -505,6 +505,13 @@ describe('a message', () => {
     })
   })
 
+  it('says why a message may not be from whom it says', async () => {
+    const phish = ['From: "PayPal Support" <x@random.ru>', 'To: me@example.com', 'Reply-To: help@paypal-help.example', 'Subject: Your account', '', 'Log in.'].join('\r\n')
+    mail.message.mockResolvedValue(await simpleParser(phish))
+    const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=8`)
+    expect(body.hints).toEqual(["This says it's from PayPal, but it was sent from random.ru.", 'Replies would go to help@paypal-help.example, not to random.ru.'])
+  })
+
   it('reads a message ahead of its opening without marking it read', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7&peek=1`)

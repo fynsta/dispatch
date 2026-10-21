@@ -170,6 +170,21 @@ describe('a message', () => {
     expect(fetched(server)).toEqual([])
   })
 
+  it('says above it why it may not be from whom it says', async () => {
+    const message = mail({ messageId: '<phish@test>' })
+    const hints = ["This says it's from PayPal, but it was sent from random.ru.", 'Replies would go to help@random.ru, not to random.ru.']
+    open([message], {}, { '<phish@test>': { hints } })
+    const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
+    expect(note).toHaveTextContent(hints[0])
+    expect(note).toHaveTextContent(hints[1])
+  })
+
+  it('says nothing of the kind about other mail', async () => {
+    open([mail({ subject: 'Hello' })])
+    await screen.findByText('Text of Hello')
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
   it('turns links in plain text into links, without the punctuation after them', async () => {
     const message = mail({ messageId: '<links@test>' })
     open([message], {}, { '<links@test>': { text: 'Read https://example.com/page. Or (http://example.org/a?b=1), not ftp://example.net.' } })

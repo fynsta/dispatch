@@ -27,7 +27,8 @@
     "html-to-text": "^10.0.1",
     "imapflow": "^2.5.9",
     "mailparser": "^3.10.0",
-    "nodemailer": "^10.1.7"
+    "nodemailer": "^10.1.7",
+    "tldts": "^7.4.19"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

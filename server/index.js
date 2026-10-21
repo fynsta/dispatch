@@ -10,6 +10,7 @@ import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mute from './mute.js'
+import { hintsOf } from './phishing.js'
 import { tokens } from './query.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import * as pictures from './pictures.js'
@@ -53,7 +54,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   }
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
-  if (keepCache) sync.start((accountId) => broadcast({ type: 'mail', accountId }))
+  // It may have brought mail the user sent, so whom they have written to is worked out again.
+  if (keepCache) sync.start((accountId) => ((written.at = 0), broadcast({ type: 'mail', accountId })))
 
   // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
   // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
@@ -207,6 +209,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const parsed = await mail.message(getAccount(account), folder, uid, { peek: peek === '1' })
     const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
     const invite = inviteOf(getAccount(account), parsed)
+    const hints = hintsOf(parsed, { account: getAccount(account), known: writtenTo(), own: listAccounts().map((a) => a.email) })
     res.json({
       subject: parsed.subject ?? '',
       from: people(parsed.from)[0] ?? {},
@@ -222,6 +225,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
       ...(invite && { invite }),
+      // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
+      ...(hints.length && { hints }),
       attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
     })
   })
@@ -526,6 +531,17 @@ async function find(account, path, q, deep) {
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
 function isOther(m, { split, senders = {} } = settings()) {
   return split !== false && (senders[m.from?.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
+}
+
+let written = { at: 0, addresses: new Set() }
+
+/** Whom the user has written to, from the Sent folders of every account in the copy, worked out again after a sync changed it. */
+function writtenTo() {
+  if (!cache.isOpen()) return new Set()
+  if (written.at) return written.addresses
+  const places = listAccounts().flatMap((a) => (cache.folderList(a.id) ?? []).filter((f) => f.role === 'sent').map((f) => ({ account: a.id, path: f.path })))
+  written = { at: Date.now(), addresses: cache.recipients(places) }
+  return written.addresses
 }
 
 /** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */

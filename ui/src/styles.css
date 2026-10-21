@@ -1003,6 +1003,29 @@ main {
   text-decoration: underline;
 }
 
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.caution p {
+  margin: 0;
+}
+
+.caution-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
 .avatar {
   position: relative;
   overflow: hidden;
