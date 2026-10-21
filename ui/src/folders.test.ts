@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Folder } from './api'
-import { folderName, sidebarFolders } from './folders'
+import { folderName, inOrder, moved, sidebarFolders } from './folders'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
-const listed = (list: Folder[]) => sidebarFolders(list).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
+const listed = (list: Folder[], order?: string[]) => sidebarFolders(list, order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
 
 describe('sidebarFolders', () => {
   it('lists the folders with a role first, in the order Gmail and Outlook use', () => {
@@ -28,5 +28,41 @@ describe('sidebarFolders', () => {
   it('starts a tree with a folder in one that is not listed, or that has a role', () => {
     const list = [folder('INBOX', 'inbox'), folder('INBOX.Receipts', null, 'INBOX'), folder('[Gmail]/Important', null, '[Gmail]')]
     expect(listed(list)).toEqual(['Inbox', 'Important', 'Receipts'])
+  })
+
+  it('keeps the order folders were dragged into among those beside them, with new ones after', () => {
+    const list = [
+      folder('INBOX', 'inbox'),
+      folder('Sent', 'sent'),
+      folder('Projects'),
+      folder('Clients'),
+      folder('Projects/Budget', null, 'Projects'),
+      folder('Projects/Venue', null, 'Projects'),
+      folder('Receipts'),
+    ]
+    expect(listed(list, ['Projects', 'Projects/Venue', 'Projects/Budget', 'INBOX', 'Clients', 'Sent'])).toEqual([
+      'Projects',
+      '  Venue',
+      '  Budget',
+      'Inbox',
+      'Clients',
+      'Sent',
+      'Receipts',
+    ])
+  })
+})
+
+describe('inOrder', () => {
+  it('puts what is in the order first, in it, and the rest after as it came', () => {
+    expect(inOrder(['a', 'b', 'c', 'd'], (k) => k, ['c', 'a'])).toEqual(['c', 'a', 'b', 'd'])
+    expect(inOrder(['a', 'b'], (k) => k)).toEqual(['a', 'b'])
+  })
+})
+
+describe('moved', () => {
+  it('moves a key to before or after another', () => {
+    expect(moved(['a', 'b', 'c', 'd'], 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
+    expect(moved(['a', 'b', 'c', 'd'], 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
+    expect(moved(['a', 'b'], 'a', 'z', true)).toEqual(['a', 'b'])
   })
 })

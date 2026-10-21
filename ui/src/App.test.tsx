@@ -86,6 +86,8 @@ function folderItems(name: string) {
   const section = [...document.querySelectorAll<HTMLElement>('.sidebar-account')].find((s) => s.querySelector('.account-head .name')?.textContent === name)
   return section ? [...section.querySelectorAll<HTMLElement>('.item')] : []
 }
+/** Drags over, or drops on, what is in the sidebar, as far down as `clientY`, which jsdom's drag events cannot carry. */
+const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number) => fireEvent(target, new MouseEvent(type, { bubbles: true, cancelable: true, clientY }))
 /** Clicks a folder in the sidebar, under the account named. */
 const openFolder = (name: string, folder = 'Inbox') => fireEvent.click(folderItems(name).find((item) => item.querySelector('.name')?.textContent === folder)!)
 
@@ -180,6 +182,17 @@ describe('sidebar', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
   })
 
+  it('shows the spinner, not the last folder, while a folder loads', async () => {
+    const server = await start(twoAccounts())
+    let answer = () => {}
+    server.on('GET messages', () => new Promise((resolve) => (answer = () => resolve({ messages: server.in('Sent', 'a2'), cursor: null, errors: [] }))))
+    openFolder('me@work.org', 'Sent')
+    await waitFor(() => expect(document.querySelector('.spinner')).not.toBeNull())
+    expect(rows()).toEqual([])
+    answer()
+    await waitFor(() => expect(document.querySelector('.spinner')).toBeNull())
+  })
+
   it('indents folders under the folder they are in', async () => {
     const server = inbox()
     server.folders.a1 = [
@@ -218,6 +231,44 @@ describe('sidebar', () => {
     fireEvent.click(toggle)
     expect(folderItems('me@example.com')).toHaveLength(8)
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: [] } })
+  })
+
+  it('reorders accounts by dragging them, and goes through them in that order with Tab', async () => {
+    const server = await start(twoAccounts())
+    const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account')
+    fireEvent.dragStart(work.querySelector('.account-head')!)
+    dragTo('dragover', home, 0)
+    expect(home).toHaveClass('drop-before')
+    dragTo('drop', home, 0)
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
+    expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
+    press('Tab')
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+  })
+
+  it('reorders folders among those beside them by dragging, and not into another account', async () => {
+    const server = await start(twoAccounts())
+    const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!
+    fireEvent.dragStart(named('me@example.com', 'Projects'))
+    dragTo('dragover', named('me@work.org', 'Sent'), 0)
+    expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-before')
+    dragTo('dragover', named('me@example.com', 'Snoozed'), 1)
+    expect(named('me@example.com', 'Snoozed')).toHaveClass('drop-after')
+    dragTo('drop', named('me@example.com', 'Snoozed'), 1)
+    expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Inbox', 'Snoozed', 'Projects', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash'])
+    expect(folderItems('me@work.org')[1]).toHaveTextContent('Snoozed')
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({
+      sidebar: { folders: { a1: ['INBOX', 'Snoozed', 'Projects', 'Drafts', 'Sent', 'Archive', 'Junk', 'Trash'] } },
+    })
+  })
+
+  it('lists accounts and folders in the order they were dragged into before', async () => {
+    const server = twoAccounts()
+    server.settings = { sidebar: { accounts: ['a2'], folders: { a1: ['Trash', 'INBOX'] } } }
+    await start(server)
+    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
+    expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
   it('hides with ⌃⌘S, and the toolbar then says where the list is', async () => {

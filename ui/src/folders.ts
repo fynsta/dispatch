@@ -16,19 +16,39 @@ const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 
 
 export const folderName = (f: Folder) => (f.role ? ROLE_NAMES[f.role] : f.name)
 
+/** The items in the order saved, those not in it after them in the order they came in. */
+export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {
+  const at = (item: T) => {
+    const i = order.indexOf(key(item))
+    return i < 0 ? order.length : i
+  }
+  return [...items].sort((a, b) => at(a) - at(b))
+}
+
+/** The keys with one moved to just before, or after, another. */
+export function moved(keys: string[], from: string, to: string, after: boolean): string[] {
+  const rest = keys.filter((k) => k !== from)
+  const at = rest.indexOf(to)
+  if (at < 0) return keys
+  return [...rest.slice(0, at + (after ? 1 : 0)), from, ...rest.slice(at + (after ? 1 : 0))]
+}
+
 /**
  * An account's folders as the sidebar lists them: those with a role first, in their order, then the user's own by name,
  * each under the folder it is in, with how deep it is. A folder in one that isn't listed, or that has a role, starts a tree of its own.
+ * Folders the user has dragged into an order keep it among the folders beside them.
  */
-export function sidebarFolders(list: Folder[]): { folder: Folder; depth: number }[] {
-  const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role)).map((folder) => ({ folder, depth: 0 }))
-  const own = list.filter((f) => !f.role || !ROLE_ORDER.includes(f.role))
+export function sidebarFolders(list: Folder[], order?: string[]): { folder: Folder; depth: number; parent: string | null }[] {
+  const hasRole = (f: Folder) => !!f.role && ROLE_ORDER.includes(f.role)
+  const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role))
+  const own = list.filter((f) => !hasRole(f))
   const paths = new Set(own.map((f) => f.path))
   const byName = (a: Folder, b: Folder) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-  const tree = (parent: string | null, depth: number): { folder: Folder; depth: number }[] =>
-    own
-      .filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent))
-      .sort(byName)
-      .flatMap((folder) => [{ folder, depth }, ...tree(folder.path, depth + 1)])
-  return [...roles, ...tree(null, 0)]
+  const children = (parent: string | null) => own.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
+  const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
+    inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
+      { folder, depth, parent },
+      ...(hasRole(folder) ? [] : tree(children(folder.path), depth + 1, folder.path)),
+    ])
+  return tree([...roles, ...children(null)], 0, null)
 }

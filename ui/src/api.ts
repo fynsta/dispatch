@@ -100,8 +100,8 @@ export type Settings = {
   split?: boolean
   /** Senders whose mail always goes under one split, by address. */
   senders?: Record<string, Split>
-  /** Whether the sidebar is hidden, and which accounts' folders it folds away. */
-  sidebar?: { hidden?: boolean; collapsed?: string[] }
+  /** Whether the sidebar is hidden, which accounts' folders it folds away, and the order accounts and folders were dragged into. */
+  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {

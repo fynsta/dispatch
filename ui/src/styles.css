@@ -474,6 +474,43 @@ kbd {
   opacity: 1;
 }
 
+/* Dragging an account or a folder: a line shows where it goes, and it fades where it was. */
+.sidebar .dragged {
+  opacity: 0.4;
+}
+
+.sidebar .item.drop-before,
+.sidebar .item.drop-after {
+  position: relative;
+}
+
+.sidebar .item.drop-before::after,
+.sidebar .item.drop-after::after {
+  content: '';
+  position: absolute;
+  left: var(--s2);
+  right: var(--s2);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.sidebar .item.drop-before::after {
+  top: -1px;
+}
+
+.sidebar .item.drop-after::after {
+  bottom: -1px;
+}
+
+.sidebar-account.drop-before {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+
+.sidebar-account.drop-after {
+  box-shadow: 0 2px 0 var(--accent);
+}
+
 .sidebar-add {
   flex: none;
   width: auto;

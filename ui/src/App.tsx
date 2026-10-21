@@ -55,7 +55,7 @@ import {
 } from './api'
 import { Composer, type Attaching } from './Composer'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
-import { folderName, ROLE_NAMES } from './folders'
+import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { IdentitySettings } from './Identities'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
@@ -124,11 +124,14 @@ const ZERO: { label: string; ago: number | null }[] = [
 ]
 
 export function App() {
-  const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [unordered, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
   const [settingsLoaded, setSettingsLoaded] = useState(false)
+  // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
+  const accountOrder = settings.sidebar?.accounts
+  const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
@@ -324,6 +327,10 @@ export function App() {
     setSelectedId(null)
     setReading(false)
     setChecked(new Set())
+    // The last view's mail makes way for the spinner, rather than standing in for this one until it loads.
+    setMessages([])
+    setHasMore(false)
+    cursor.current = null
     load().then(hideSplash)
   }, [accountIds, view, search, load])
 
@@ -1179,8 +1186,11 @@ export function App() {
           unread={unread}
           view={view}
           collapsed={sidebar.collapsed ?? []}
+          folderOrder={sidebar.folders ?? {}}
           onView={show}
           onCollapse={collapse}
+          onOrderAccounts={(ids) => saveSidebar({ accounts: ids })}
+          onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
           onSettings={(id) => setOverlay({ name: 'accounts', start: { name: 'settings', id } })}
           onAdd={() => setOverlay({ name: 'accounts', start: { name: 'email' } })}
           onHide={toggleSidebar}
