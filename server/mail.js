@@ -122,6 +122,8 @@ export async function folders(account) {
       path: f.path,
       name: f.name,
       role: f.path.toUpperCase() === 'INBOX' ? 'inbox' : (ROLES[f.specialUse] ?? (SNOOZED.includes(f.name) ? 'snoozed' : null)),
+      // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
+      parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
   folderCache.set(account.id, result)
   return result
@@ -312,12 +314,12 @@ async function snippet(m) {
   return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 
-/** The full message, parsed, which opening marks as read. */
-export function message(account, path, uid) {
+/** The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. */
+export function message(account, path, uid, { peek = false } = {}) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
     if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
-    if (!fetched.flags?.has('\\Seen')) await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+    if (!peek && !fetched.flags?.has('\\Seen')) await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
     return simpleParser(fetched.source)
   })
 }

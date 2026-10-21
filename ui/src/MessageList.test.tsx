@@ -114,8 +114,10 @@ describe('MessageList', () => {
   })
 
   it('tags conversations with their account where several show together', () => {
-    const { rows } = setup(threadsOf([message()]), { accountLabel: (id) => `label ${id}` })
-    expect(rows()[0].querySelector('.tag')?.textContent).toBe('label a')
+    const { rows } = setup(threadsOf([message()]), { accountTag: (id) => ({ label: `label ${id}`, hue: 145 }) })
+    const tag = rows()[0].querySelector('.tag') as HTMLElement
+    expect(tag.textContent).toBe('label a')
+    expect(tag.style.getPropertyValue('--hue')).toBe('145')
   })
 
   it('stars starred conversations', () => {

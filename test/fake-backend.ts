@@ -142,7 +142,8 @@ export class FakeServer {
     const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: init.body ? JSON.parse(String(init.body)) : undefined }
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
-    const handler = this.overrides.get(route) ?? this.routes[route]
+    // A route may end in :id, for any ID.
+    const handler = this.overrides.get(route) ?? this.routes[route] ?? this.routes[route.replace(/\/[^/]+$/, '/:id')]
     if (!handler) return answer(404, { error: `No route for ${route}` })
     try {
       call.result = (await handler(call)) ?? {}
@@ -193,6 +194,12 @@ export class FakeServer {
 
   private routes: Record<string, Handler> = {
     'GET accounts': () => this.accounts,
+    'PATCH accounts/:id': ({ path, body }) => {
+      const account = this.accounts.find((a) => a.id === path.split('/')[1])
+      if (!account) throw new Refusal('That account no longer exists.')
+      this.accounts = this.accounts.map((a) => (a === account ? { ...a, ...body } : a))
+      return this.accounts.find((a) => a.id === account.id)
+    },
     'GET folders': () => this.accounts.map((a) => ({ accountId: a.id, folders: this.foldersOf(a.id) })),
     'GET settings': () => this.settings,
     'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
@@ -214,7 +221,8 @@ export class FakeServer {
     'GET message': ({ params }) => {
       const m = this.find(params)
       if (!m) throw new Refusal('This message is gone; it may have been moved.')
-      this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
+      // Fetched ahead of being opened, a message stays unread.
+      if (params.get('peek') !== '1') this.mail = this.mail.map((x) => (x === m ? { ...x, seen: true } : x))
       return this.messageOf(m)
     },
     'GET attachments': ({ params }) => {

@@ -270,6 +270,21 @@ describe('accounts', () => {
     expect(listAccounts()).toEqual([])
   })
 
+  it('changes what is set for an account in Dispatch, and nothing else', async () => {
+    const one = account('one@example.com', { name: 'One' })
+    const { status, body } = await api(`accounts/${one.id}`, { label: 'Work', color: 35, name: 'One Person', email: 'evil@example.com' }, 'PATCH')
+    expect(status).toBe(200)
+    expect(body).toEqual({ id: one.id, kind: 'password', name: 'One Person', email: 'one@example.com', label: 'Work', color: 35 })
+    expect((await api('accounts')).body).toEqual([body])
+    expect(listAccounts()[0].imap).toEqual(one.imap)
+  })
+
+  it('cannot change an account that is gone', async () => {
+    const { status, body } = await api('accounts/missing', { label: 'Work' }, 'PATCH')
+    expect(status).toBe(500)
+    expect(body).toEqual({ error: 'That account no longer exists.' })
+  })
+
   it('removes an account and its secret', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
@@ -448,7 +463,7 @@ describe('a message', () => {
   it('reads a message for the reader', async () => {
     mail.message.mockResolvedValue(await simpleParser(report))
     const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7`)
-    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: false })
     expect(body).toEqual({
       subject: 'Report',
       from: { address: 'anna@example.com', name: 'Anna Schmidt' },
@@ -469,6 +484,13 @@ describe('a message', () => {
         { index: 1, filename: 'attachment-2', contentType: 'application/octet-stream', size: 3 },
       ],
     })
+  })
+
+  it('reads a message ahead of its opening without marking it read', async () => {
+    mail.message.mockResolvedValue(await simpleParser(report))
+    const { body } = await api(`message?account=${one.id}&folder=INBOX&uid=7&peek=1`)
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', '7', { peek: true })
+    expect(body.subject).toBe('Report')
   })
 
   it('leaves out the images HTML shows inline, keeping the other attachments’ places', async () => {

@@ -1,6 +1,8 @@
-import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { api, attachmentUrl, displayName, pictureUrl, query, type Account, type Message, type Person, type Summary } from './api'
+import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Moon, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Sun, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { attachmentUrl, displayName, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
+import type { Bodies } from './bodies'
+import { darken } from './dark'
 import type { ReplyKind } from './drafts'
 import { InviteCard } from './Invite'
 import { shortDate } from './MessageList'
@@ -14,6 +16,8 @@ type Props = {
   /** The whole conversation, oldest first, once it has been looked up; until then the thread's own messages. */
   conversation: Summary[] | null
   account?: Account
+  /** Where message bodies come from, at once for those fetched ahead. */
+  bodies: Bodies
   position: number
   total: number
   title: string
@@ -36,7 +40,7 @@ type Props = {
   onReply: (kind: ReplyKind) => void
 }
 
-export function Reader({ thread, conversation, account, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, ...actions }: Props) {
+export function Reader({ thread, conversation, account, bodies, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, ...actions }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -139,7 +143,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} />
+                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -159,27 +163,33 @@ export function Reader({ thread, conversation, account, position, total, title, 
   )
 }
 
-/** One message's body and attachments, fetched when it opens; fetching it marks it read. */
+/** One message's body and attachments, shown at once where it was fetched ahead, else fetched as it opens. */
 function MessageBody({
   summary,
+  bodies,
   imagesFrom,
   isOwn,
   onLoaded,
   onTrust,
 }: {
   summary: Summary
+  bodies: Bodies
   imagesFrom: string[]
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
 }) {
-  const [message, setMessage] = useState<Message | null>(null)
+  const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
   const [showImages, setShowImages] = useState(false)
+  const dark = useDarkScheme()
+  // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted.
+  const [original, setOriginal] = useState(false)
 
   useEffect(() => {
     let current = true
-    api<Message>(`message?${query({ account: summary.accountId, folder: summary.folder, uid: summary.uid })}`)
+    bodies
+      .get(summary)
       .then((m) => current && (setMessage(m), onLoaded(summary, m)))
       .catch((e) => current && setError(e.message))
     return () => {
@@ -214,7 +224,18 @@ function MessageBody({
           )}
         </div>
       )}
-      {message.html ? <MailFrame html={message.html} remote={trusted} /> : <div className="plain">{linkify(message.text)}</div>}
+      {message.html ? (
+        <div className="mail-frame">
+          <MailFrame html={message.html} remote={trusted} dark={dark && !original} />
+          {dark && (
+            <button className="colours" title={original ? 'Dark colors' : 'Original colors'} aria-label={original ? 'Dark colors' : 'Original colors'} onClick={() => setOriginal(!original)}>
+              {original ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="plain">{linkify(message.text)}</div>
+      )}
       {message.attachments.length > 0 && (
         <div className="files">
           {message.attachments.map((a) => (
@@ -255,28 +276,55 @@ export function Avatar({ person, small }: { person: Person; small?: boolean }) {
 const hasRemoteContent = (html: string) =>
   /\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|<link\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html)
 
+/** Whether the app shows in the dark scheme, which follows the system's as it changes. */
+function useDarkScheme() {
+  const [scheme] = useState(() => matchMedia('(prefers-color-scheme: dark)'))
+  const [dark, setDark] = useState(scheme.matches)
+  useEffect(() => {
+    const change = () => setDark(scheme.matches)
+    scheme.addEventListener('change', change)
+    return () => scheme.removeEventListener('change', change)
+  }, [scheme])
+  return dark
+}
+
 // Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
-// The frame cannot read the app's tokens, so its colours repeat the light ones from styles.css.
-const FRAME_STYLE = `<base target="_blank"><style>
-  body { margin: 0; padding: 28px 32px; font: 14px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: anywhere; }
+// The frame cannot read the app's tokens, so its colours repeat those of styles.css, light and dark.
+const frameStyle = (dark: boolean) => {
+  const [scheme, ink, page, link, line, muted] = dark
+    ? ['dark', '#e6ebee', '#12171b', '#8cadf8', '#283038', '#a3aeb5']
+    : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
+  return `<base target="_blank"><style>
+  :root { color-scheme: ${scheme}; }
+  body { margin: 0; padding: 28px 32px; font: 14px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: anywhere; }
   img { max-width: 100%; height: auto; }
-  a { color: #245acb; }
-  blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid #e2e7eb; color: #525e66; }
+  a { color: ${link}; }
+  blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
 </style>`
+}
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
 const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
-function MailFrame({ html, remote }: { html: string; remote: boolean }) {
+function MailFrame({ html, remote, dark }: { html: string; remote: boolean; dark: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
+  const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
+
+  /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box. */
+  function measure() {
+    const doc = frame.current?.contentDocument
+    if (!doc) return
+    const own = doc.documentElement.offsetHeight
+    setHeight(own < frame.current!.clientHeight ? own : doc.documentElement.scrollHeight)
+  }
 
   function fit() {
     const doc = frame.current?.contentDocument
     if (!doc) return
-    setHeight(doc.documentElement.scrollHeight)
+    measure()
     // Keys typed while the mail has focus still reach the app's shortcuts.
     doc.onkeydown = (e) => window.dispatchEvent(new KeyboardEvent('keydown', e))
-    for (const image of doc.images) image.onload = () => setHeight(doc.documentElement.scrollHeight)
+    for (const image of doc.images) image.onload = measure
   }
 
   return (
@@ -285,7 +333,7 @@ function MailFrame({ html, remote }: { html: string; remote: boolean }) {
       className="mail"
       title="Message"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={(remote ? '' : NOTHING_REMOTE) + FRAME_STYLE + html}
+      srcDoc={(remote ? '' : NOTHING_REMOTE) + frameStyle(dark) + page}
       style={{ height }}
       onLoad={fit}
     />

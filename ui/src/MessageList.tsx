@@ -1,5 +1,5 @@
 import { AlarmClock, Check, Star } from 'lucide-react'
-import { useEffect, useRef, type MouseEvent } from 'react'
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, type Person } from './api'
 import type { Thread } from './threads'
 
@@ -9,7 +9,8 @@ type Props = {
   checked: (thread: Thread) => boolean
   selecting: boolean
   isOwn: (person: Person) => boolean
-  accountLabel?: (accountId: string) => string
+  /** In All inboxes, the account each conversation is in, by the name and color it has in Dispatch. */
+  accountTag?: (accountId: string) => { label: string; hue: number }
   /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
   folderLabel?: (thread: Thread) => string | undefined
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
@@ -18,13 +19,15 @@ type Props = {
   hasMore: boolean
   empty: string
   onOpen: (index: number) => void
+  /** The pointer is on a conversation, which may be opened next. */
+  onHover?: (thread: Thread) => void
   onCheck: (index: number, event: MouseEvent) => void
   onMore: () => void
   onDone: (thread: Thread) => void
   onStar: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, folderLabel, wake, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -47,6 +50,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     <div className={selecting ? 'list selecting' : 'list'} ref={list}>
       {threads.map((t, i) => {
         const wakes = wake?.(t)
+        const tag = accountTag?.(t.accountId)
         return (
           <div
             key={t.id}
@@ -55,6 +59,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             data-checked={checked(t) || undefined}
             // ⌘-click picks a conversation, ⇧-click every one from the last picked.
             onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+            onMouseEnter={() => onHover?.(t)}
           >
             <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
               <span className="dot" />
@@ -67,10 +72,14 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="subject">{t.subject || '(no subject)'}</span>
               <span className="snippet">{t.latest.snippet}</span>
             </span>
-            {(accountLabel || folderLabel) && (
+            {(tag || folderLabel) && (
               <span className="tags">
                 {folderLabel?.(t) && <span className="tag">{folderLabel(t)}</span>}
-                {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
+                {tag && (
+                  <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
+                    {tag.label}
+                  </span>
+                )}
               </span>
             )}
             {t.starred && <Star className="star" size={13} />}

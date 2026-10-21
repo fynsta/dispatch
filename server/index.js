@@ -1,7 +1,7 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateSettings } from './accounts.js'
+import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
@@ -95,7 +95,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // The UI asks for the accounts after every change to them, which is when a new one starts being watched.
   app.get('/api/accounts', (req, res) => {
     watchAll()
-    res.json(listAccounts().map(({ id, kind, name, email }) => ({ id, kind, name, email })))
+    res.json(listAccounts().map(shown))
   })
 
   app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
@@ -110,6 +110,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     await mail.forget(saved.id)
     log.info('accounts: added', servers(saved))
     res.json(saved)
+  })
+
+  // Its label, color and the name recipients see; the rest changes only by adding the address again.
+  app.patch('/api/accounts/:id', (req, res) => {
+    const account = updateAccount(req.params.id, req.body)
+    log.info('accounts: changed', { account: account.id })
+    res.json(shown(account))
   })
 
   app.delete('/api/accounts/:id', async (req, res) => {
@@ -154,9 +161,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     })
   })
 
+  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
   app.get('/api/message', async (req, res) => {
-    const { account, folder, uid } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid)
+    const { account, folder, uid, peek } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid, { peek: peek === '1' })
     const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
     const invite = inviteOf(getAccount(account), parsed)
     res.json({
@@ -467,6 +475,9 @@ function perAccount(what, accounts, work) {
 
 /** Logs a saved draft that could not be deleted, which leaves a stale copy in Drafts. */
 const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
+
+/** An account as the UI sees it, without its servers. */
+const shown = ({ id, kind, name, email, label, color }) => ({ id, kind, name, email, label, color })
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 

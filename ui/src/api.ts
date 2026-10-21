@@ -1,6 +1,8 @@
 export type Person = { name?: string; address?: string }
-export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string }
-export type Folder = { path: string; name: string; role: string | null }
+/** `label` and `color` are what the user set in Dispatch: what to call the account, and its hue. */
+export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
+/** `parent` is the path of the folder it is in, which need not be listed. */
+export type Folder = { path: string; name: string; role: string | null; parent?: string | null }
 export type Summary = {
   id: string
   accountId: string
@@ -87,6 +89,8 @@ export type Settings = {
   split?: boolean
   /** Senders whose mail always goes under one split, by address. */
   senders?: Record<string, Split>
+  /** Whether the sidebar is hidden, and which accounts' folders it folds away. */
+  sidebar?: { hidden?: boolean; collapsed?: string[] }
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
 export type Scheduled = {
@@ -130,6 +134,31 @@ export const pictureUrl = (address: string) => `/api/picture?${query({ address, 
 export const events = () => new EventSource(`/api/events?${query({ token })}`)
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
+
+/** The colors an account can have, as hues, which the avatars' saturation and lightness make fit either scheme. */
+export const COLORS = [
+  { hue: 215, name: 'Blue' },
+  { hue: 185, name: 'Teal' },
+  { hue: 145, name: 'Green' },
+  { hue: 45, name: 'Yellow' },
+  { hue: 25, name: 'Orange' },
+  { hue: 355, name: 'Red' },
+  { hue: 320, name: 'Pink' },
+  { hue: 265, name: 'Purple' },
+]
+
+/** An account's hue: the one picked for it, else one of the colors chosen by its ID, so it stays the same. */
+export const hueOf = (a: Account) => a.color ?? COLORS[[...a.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % COLORS.length, 0)].hue
+
+/** What an account is called where there is room: its label, else its address. */
+export const accountName = (a: Account) => a.label || a.email
+
+/** What an account is called where there is little: its label, else its domain, or its address when another account shares the domain. */
+export function shortName(a: Account, accounts: Account[]) {
+  if (a.label) return a.label
+  const domain = a.email.split('@')[1]
+  return accounts.filter((b) => b.email.endsWith(`@${domain}`)).length > 1 ? a.email : domain
+}
 
 export const displayName = (p: Person) => p.name || p.address || 'Unknown'
 export const formatPerson = (p: Person) => (p.name ? `${p.name} <${p.address}>` : (p.address ?? ''))

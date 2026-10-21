@@ -148,16 +148,28 @@ describe('folders', () => {
       ],
     })
     expect(await mail.folders(imapAccount())).toEqual([
-      { path: 'INBOX', name: 'INBOX', role: 'inbox' },
-      { path: 'Sent', name: 'Sent', role: 'sent' },
-      { path: 'Drafts', name: 'Drafts', role: 'drafts' },
-      { path: 'Archive', name: 'Archive', role: 'archive' },
-      { path: 'Junk', name: 'Junk', role: 'spam' },
-      { path: 'Trash', name: 'Trash', role: 'trash' },
-      { path: 'Snoozed', name: 'Snoozed', role: 'snoozed' },
-      { path: 'Projects', name: 'Projects', role: null },
-      { path: 'Starred', name: 'Starred', role: 'starred' },
-      { path: 'All', name: 'All', role: 'all' },
+      { path: 'INBOX', name: 'INBOX', role: 'inbox', parent: null },
+      { path: 'Sent', name: 'Sent', role: 'sent', parent: null },
+      { path: 'Drafts', name: 'Drafts', role: 'drafts', parent: null },
+      { path: 'Archive', name: 'Archive', role: 'archive', parent: null },
+      { path: 'Junk', name: 'Junk', role: 'spam', parent: null },
+      { path: 'Trash', name: 'Trash', role: 'trash', parent: null },
+      { path: 'Snoozed', name: 'Snoozed', role: 'snoozed', parent: null },
+      { path: 'Projects', name: 'Projects', role: null, parent: null },
+      { path: 'Starred', name: 'Starred', role: 'starred', parent: null },
+      { path: 'All', name: 'All', role: 'all', parent: null },
+    ])
+  })
+
+  it('says which folder a folder is in', async () => {
+    host = new FakeHost('imap.example.com', {
+      folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],
+    })
+    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.parent])).toEqual([
+      ['INBOX', null],
+      ['Projects', null],
+      ['Projects/Pitch Night', 'Projects'],
+      ['Clients/Acme', 'Clients'],
     ])
   })
 
@@ -459,6 +471,14 @@ describe('message', () => {
     expect(parsed.subject).toBe('Hello')
     expect(parsed.text.trim()).toBe('Hi there.')
     expect([...host.messages('INBOX')[0].flags]).toEqual(['\\Seen'])
+  })
+
+  it('leaves a message unread when it is only fetched ahead', async () => {
+    host.add('INBOX', { subject: 'Hello' })
+    const parsed = await mail.message(imapAccount(), 'INBOX', 1, { peek: true })
+    expect(parsed.subject).toBe('Hello')
+    expect([...host.messages('INBOX')[0].flags]).toEqual([])
+    expect(host.called('messageFlagsAdd')).toHaveLength(0)
   })
 
   it('leaves a read message’s flags alone', async () => {
