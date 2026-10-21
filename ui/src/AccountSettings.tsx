@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
 import { AccountBadge } from './Sidebar'
 
@@ -10,7 +11,8 @@ export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' |
 const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /**
- * What Dispatch calls an account and its color, the name its mail is sent with, and its signature.
+ * What Dispatch calls an account and its color, the name its mail is sent with, its signature, and for Google and
+ * Microsoft, what they allow it.
  * Saved as the page closes, however it closes; `onSave` hears only what changed.
  */
 export function AccountSettings({
@@ -119,6 +121,13 @@ export function AccountSettings({
               Filters…
             </button>
           </div>
+        </div>
+      )}
+
+      {account.kind !== 'password' && (
+        <div className="stacked">
+          <span>What {KIND[account.kind]} allows Dispatch besides your mail</span>
+          <Permissions account={account} />
         </div>
       )}
 

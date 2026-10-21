@@ -12,7 +12,7 @@ import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
-import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
+import { finishSignIn, permissions, signInStatus, startSignIn } from './oauth.js'
 import { personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as rules from './rules.js'
@@ -112,12 +112,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.get('/oauth/callback', async (req, res) => {
     try {
-      await finishSignIn(req.query)
+      const { next } = await finishSignIn(req.query)
+      if (next) return res.redirect(next)
       // Signing in again may allow what the last sign-in didn't, such as reading contacts for their pictures.
-      pictures.forget(signInStatus(req.query.state).accountId)
-      identities.forget(signInStatus(req.query.state).accountId)
-      mailbox.forget(signInStatus(req.query.state).accountId)
-      res.send(notice('You are signed in. Close this tab and go back to Dispatch.'))
+      const { accountId } = signInStatus(req.query.state)
+      pictures.forget(accountId)
+      identities.forget(accountId)
+      mailbox.forget(accountId)
+      const without = (await leftOut(accountId)) ? ' Not everything Dispatch asked for was allowed: the account’s settings in Dispatch list what is missing, and ask for it again.' : ''
+      res.send(notice(`You are signed in.${without} Close this tab and go back to Dispatch.`))
     } catch (e) {
       res.status(400).send(notice(e.message))
     }
@@ -169,6 +172,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(shown(account))
   })
 
+  // What Google or Microsoft allows the account besides its mail.
+  app.get('/api/accounts/:id/permissions', async (req, res) => res.json(await permissions(getAccount(req.params.id))))
+
   app.delete('/api/accounts/:id', async (req, res) => {
     await mail.forget(req.params.id)
     await sync.stop(req.params.id)
@@ -183,8 +189,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
+  // `ask`: the IDs of permissions an account lacks, to sign in again for; see oauth.js.
   app.post('/api/oauth', (req, res) => {
-    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort)
+    const { state, url } = startSignIn(req.body.provider, req.body.email, listeningPort, req.body.ask)
     openExternal(url)
     res.json({ state, url })
   })
@@ -569,7 +576,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((error) => {
         if (!error) return
-        const why = error.access ? 'Sign in to it again, with ⌘K → Add account, to let Dispatch change Gmail’s settings.' : error.message
+        const why = error.access ? 'Google hasn’t allowed Dispatch to change Gmail’s settings; the account’s settings ask again.' : error.message
         broadcast({ type: 'notice', text: `${account.email}’s signature is saved in Dispatch, not in Gmail. ${why}` })
       })
     }
@@ -583,8 +590,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.use((error, req, res, next) => {
     // The path alone: the query has the token, and what was searched for.
     log.warn(`${req.method} ${req.path} failed`, { error })
-    // `access`: the provider has not allowed what was asked yet, as for an account added before Dispatch asked for it; signing in again may.
-    res.status(error.access ? 403 : 500).json({ error: error.message, ...(error.access && { access: error.access }) })
+    // `access`: the provider has not allowed `permission` (see oauth.js), as for an account added before Dispatch asked for
+    // it, or one whose owner or admin left it out; signing in again may allow it.
+    res.status(error.access ? 403 : 500).json({ error: error.message, ...(error.access && { access: error.access, permission: error.permission }) })
   })
 
   const listener = app.listen(port, '127.0.0.1')
@@ -647,6 +655,15 @@ async function byFolder(items, work) {
     results.push(await work(sourceOf(group[0].accountId), group[0].folder, group))
   }
   return results
+}
+
+/** Whether the provider left out a permission an account signed in with may have; those only an admin may allow aren't news. */
+async function leftOut(accountId) {
+  try {
+    return (await permissions(getAccount(accountId))).some((p) => !p.granted && !p.admin)
+  } catch {
+    return false
+  }
 }
 
 const notice = (text) =>

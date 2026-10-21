@@ -1,4 +1,5 @@
 import { listAccounts } from './accounts.js'
+import { PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
 
@@ -16,8 +17,7 @@ const FRESH = 6 * 3600_000
 const RETRY = 10 * 60_000
 const PEOPLE = 'https://people.googleapis.com/v1/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
-export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
-export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
+export { PHOTO_SCOPE, PROFILE_SCOPE }
 
 /** The picture of whoever has `address`, if an account knows one: { url } where Google has it, { type, data } from Microsoft. */
 export async function pictureOf(address) {

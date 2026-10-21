@@ -41,7 +41,8 @@ const mocks = vi.hoisted(() => {
       unschedule: fn(() => null),
     },
     oauth: {
-      finishSignIn: fn(async () => {}),
+      finishSignIn: fn(async () => ({})),
+      permissions: fn(async () => []),
       signInStatus: fn(() => ({ status: 'unknown' })),
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
     },
@@ -202,6 +203,36 @@ describe('sign-in', () => {
     expect(pictures.forget).toHaveBeenCalledWith('a1')
   })
 
+  it('goes on to the sign-in page the provider is asked again on', async () => {
+    oauth.finishSignIn.mockResolvedValue({ next: 'https://login.example.com/again' })
+    const response = await fetch(`${base}/oauth/callback?state=s1&error=access_denied`, { redirect: 'manual' })
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe('https://login.example.com/again')
+    expect(pictures.forget).not.toHaveBeenCalled()
+  })
+
+  it('says when the provider left something out, which the account’s settings ask for again', async () => {
+    saveAccount({ id: 'a1', kind: 'microsoft', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
+    oauth.permissions.mockResolvedValue([
+      { id: 'send', what: 'Send mail', granted: true, admin: false },
+      { id: 'pictures', what: 'Show colleagues’ pictures', granted: false, admin: true },
+    ])
+    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain('You are signed in. Close this tab')
+
+    oauth.permissions.mockResolvedValue([{ id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false }])
+    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain(
+      'You are signed in. Not everything Dispatch asked for was allowed: the account’s settings in Dispatch list what is missing, and ask for it again.',
+    )
+  })
+
+  it('lists what the provider allows an account', async () => {
+    saveAccount({ id: 'a1', kind: 'google', name: '', email: 'me@gmail.com', username: 'me@gmail.com', imap: {}, smtp: {} })
+    oauth.permissions.mockResolvedValue([{ id: 'settings', what: 'Change the auto-reply, filters and signatures', granted: false, admin: false }])
+    expect((await api('accounts/a1/permissions')).body).toEqual([{ id: 'settings', what: 'Change the auto-reply, filters and signatures', granted: false, admin: false }])
+    expect(oauth.permissions).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }))
+  })
+
   it('shows why a sign-in failed, as text', async () => {
     oauth.finishSignIn.mockRejectedValue(new Error('<script>alert(1)</script> refused'))
     const response = await fetch(`${base}/oauth/callback?state=s1&error=access_denied`)
@@ -213,9 +244,14 @@ describe('sign-in', () => {
 
   it('starts a sign-in in the browser, coming back to this port', async () => {
     const { body } = await api('oauth', { provider: 'google', email: 'me@gmail.com' })
-    expect(oauth.startSignIn).toHaveBeenCalledWith('google', 'me@gmail.com', port)
+    expect(oauth.startSignIn).toHaveBeenCalledWith('google', 'me@gmail.com', port, undefined)
     expect(caller.openExternal).toHaveBeenCalledWith('https://accounts.example.com/sign-in')
     expect(body).toEqual({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })
+  })
+
+  it('signs in again for what an account lacks', async () => {
+    await api('oauth', { provider: 'microsoft', email: 'me@work.org', ask: ['send', 'settings'] })
+    expect(oauth.startSignIn).toHaveBeenCalledWith('microsoft', 'me@work.org', port, ['send', 'settings'])
   })
 
   it('says how a sign-in stands, and nothing else about it', async () => {

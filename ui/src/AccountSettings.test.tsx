@@ -1,10 +1,29 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
 import type { Account } from './api'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }
+
+// The server, as fetch sees it: answers by method and path, and what was sent.
+let answers: Record<string, unknown>
+let sent: { key: string; body: unknown }[]
+beforeEach(() => {
+  answers = { 'GET accounts/a2/permissions': [] }
+  sent = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const key = `${init.method} ${url.replace(/^\/api\//, '')}`
+      const body = init.body ? JSON.parse(String(init.body)) : undefined
+      sent.push({ key, body })
+      return new Response(JSON.stringify(answers[key] ?? {}))
+    }),
+  )
+})
+afterEach(() => vi.unstubAllGlobals())
 
 function setup(account = work, signature = '') {
   const onSave = vi.fn()
@@ -72,5 +91,35 @@ describe('AccountSettings', () => {
     unmount()
     expect(onSave).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+
+  it('lists what Microsoft allows the account, and asks again for what it doesn’t', async () => {
+    answers['GET accounts/a2/permissions'] = [
+      { id: 'send', what: 'Send mail', granted: true, admin: false },
+      { id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false },
+      { id: 'pictures', what: 'Show colleagues’ pictures', granted: false, admin: true },
+    ]
+    answers['POST oauth'] = { state: 's1' }
+    answers['GET oauth/s1'] = { status: 'waiting' }
+    setup()
+    expect(await screen.findByText('Send mail')).toBeInTheDocument()
+    expect(screen.getByText('What Microsoft allows Dispatch besides your mail')).toBeInTheDocument()
+    expect(screen.getByText('Change the auto-reply and filters').closest('li')).toHaveClass('missing')
+    expect(screen.getByText('Send mail').closest('li')).toHaveClass('granted')
+    expect(screen.getByText(/only your organisation’s admin can allow it/)).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ask Microsoft again' }))
+    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['settings', 'pictures'] })
+    expect(await screen.findByRole('button', { name: 'Waiting for Microsoft…' })).toBeDisabled()
+  })
+
+  it('offers nothing to ask for when everything is allowed, and lists nothing for a password account', async () => {
+    answers['GET accounts/a2/permissions'] = [{ id: 'send', what: 'Send mail', granted: true, admin: false }]
+    const { unmount } = setup()
+    expect(await screen.findByText('Send mail')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ask Microsoft again/ })).not.toBeInTheDocument()
+    unmount()
+    setup(home)
+    expect(screen.queryByText(/allows Dispatch besides your mail/)).not.toBeInTheDocument()
+    expect(sent.filter((s) => s.key.includes('a1'))).toEqual([])
   })
 })

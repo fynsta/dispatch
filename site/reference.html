@@ -65,7 +65,10 @@ npm run package</code></pre>
             <p>Type your address and Dispatch works out the rest:</p>
             <ul>
               <li><strong>Gmail and Google Workspace</strong> sign in with Google.</li>
-              <li><strong>Microsoft 365 and Outlook.com</strong> sign in with Microsoft. Many organisations let users approve only the mail apps Microsoft lists, so their admin approves Dispatch once.</li>
+              <li>
+                <strong>Microsoft 365 and Outlook.com</strong> sign in with Microsoft. Many organisations let users approve only the mail apps Microsoft lists, so their admin
+                approves Dispatch once. Where the admin approved reading mail but not everything else, Dispatch signs in for mail alone and gets what else was approved.
+              </li>
               <li><strong>Any other host</strong> asks for a password, with its servers looked up in Thunderbird's provider database.</li>
             </ul>
             <p>
@@ -102,6 +105,12 @@ npm run package</code></pre>
             <p>
               Each account has a name in Dispatch and a color, which tag its mail in All inboxes, besides the name recipients see and its signature. They're set
               in Settings → Accounts, which the gear beside the account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, which asks which account next, opens on it.
+            </p>
+            <p>
+              A Google or Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
+              signatures, and showing people's pictures and who they are. You may have unticked one when signing in to Google, or your organisation's admin may not
+              have approved it. <strong>Ask Google again</strong> (or Microsoft) signs in for what is missing. The account works without them: what isn't allowed
+              says so when you try it, as when a mail server lacks a feature.
             </p>
             <p>
               <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon. A Gmail label's color is Gmail's, so it is the same there; other hosts' folders have
@@ -396,7 +405,7 @@ npm run package</code></pre>
             <p>
               Filters and the auto-reply are kept where your mail is: in Gmail, in Outlook, or on hosts that filter mail with Sieve (Dovecot's do: mailbox.org,
               Posteo, Uberspace and many more) in a Sieve script. So they work with Dispatch closed and show in your other mail apps. Signing in to Google or
-              Microsoft allows Dispatch to change them; an account added before it asked offers to sign in again.
+              Microsoft allows Dispatch to change them; where an account may not, they offer to sign in again.
             </p>
             <h3>Filters</h3>
             <p>

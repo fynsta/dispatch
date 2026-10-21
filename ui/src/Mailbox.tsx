@@ -1,12 +1,13 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { accountName, api, query, type Account, type Audience, type AutoReply, type AutoReplyState, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder } from './api'
+import { AllowAccess } from './Access'
 import { folderName } from './folders'
 
 /*
  * The mailbox's own settings, kept with its mail (see server/mailbox.js): its auto-reply, and the filters that sort new mail.
  * Each sheet works for one account or several at once: what it offers is what all of them can do, and saving goes to each.
- * Signing in to Gmail or Outlook allows changing them; an account added before Dispatch asked for that offers to sign in again.
+ * Signing in to Gmail or Outlook allows changing them; an account that may not offers to sign in again (see Access.tsx).
  */
 
 const KEEPER = { google: 'Gmail', microsoft: 'Outlook', sieve: 'your mail server', dispatch: 'Dispatch' }
@@ -25,49 +26,6 @@ function useLoaded<T>(path: string) {
   }, [path])
   useEffect(reload, [reload])
   return [loaded, setLoaded, reload] as const
-}
-
-/**
- * Signs in again, in the browser, for an account added before Dispatch asked to change its settings, and says when that
- * is done. A work account's organisation may have to approve it first.
- */
-export function AllowAccess({ account, onAllowed }: { account: Account; onAllowed: () => void }) {
-  const [state, setState] = useState<{ waiting?: string; error?: string }>({})
-
-  useEffect(() => {
-    if (!state.waiting) return
-    const timer = setInterval(async () => {
-      const { status, error } = await api<{ status: string; error?: string }>(`oauth/${state.waiting}`)
-      if (status === 'waiting') return
-      clearInterval(timer)
-      if (status === 'done') onAllowed()
-      setState(status === 'done' ? {} : { error: error ?? 'The sign-in did not finish.' })
-    }, 1200)
-    return () => clearInterval(timer)
-  }, [state.waiting])
-
-  async function allow() {
-    try {
-      const { state: waiting } = await api<{ state: string }>('oauth', { provider: account.kind, email: account.email })
-      setState({ waiting })
-    } catch (e) {
-      setState({ error: (e as Error).message })
-    }
-  }
-
-  const provider = account.kind === 'google' ? 'Google' : 'Microsoft'
-  return (
-    <div className="allow-access">
-      <p className="muted small">
-        This account was added before Dispatch asked {provider} to let it change the mailbox’s settings. Signing in again allows it.
-        {account.kind === 'microsoft' && ' At work or school, your organisation’s admin may have to approve it first.'}
-      </p>
-      <button type="button" className="primary" onClick={allow} disabled={Boolean(state.waiting)}>
-        {state.waiting ? `Waiting for ${provider}…` : `Sign in to ${provider} again`}
-      </button>
-      {state.error && <p className="error small">{state.error}</p>}
-    </div>
-  )
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

@@ -1,21 +1,24 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
-import { googleServers, microsoftServers } from './discover.js'
-import { GRAPH_SEND_SCOPE, MAILBOX_SCOPES } from './graph.js'
+import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
+import { GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
 // Signing in asks for it with mail, so a new account can change them at once.
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
 
+const GMAIL_SCOPE = 'https://mail.google.com/'
+
 const PROVIDERS = {
   google: {
     title: 'Google',
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     token: 'https://oauth2.googleapis.com/token',
-    // Contacts, read only, are for their pictures (see pictures.js); mail works without them, if someone unticks them.
-    scope: `openid email profile https://mail.google.com/ ${GMAIL_SETTINGS_SCOPE} https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly`,
-    params: { access_type: 'offline', prompt: 'consent' },
+    // Mail, which an account can't do without; what else it may do is in PERMISSIONS.
+    scope: `openid email profile ${GMAIL_SCOPE}`,
+    // Granted scopes stay granted when signing in again asks for others.
+    params: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
     // Google's desktop clients redirect to the loopback IP; Microsoft's to http://localhost.
     host: '127.0.0.1',
   },
@@ -24,15 +27,42 @@ const PROVIDERS = {
     authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
     scope: 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All',
-    // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. One sign-in
-    // consents to all of it; the refresh token gets a token for each.
-    alsoConsent: `${GRAPH_SEND_SCOPE} ${MAILBOX_SCOPES}`,
     params: { prompt: 'select_account' },
     host: 'localhost',
   },
 }
 
-const signIns = new Map() // state → { provider, verifier, redirectUri, status, error, accountId }
+/**
+ * What an account may do besides reading its mail, each with the scopes it takes. Signing in asks for those `atSignIn`,
+ * and an account works without any of them: what lacks one says so when used, and the account's settings list what is
+ * missing and ask for it again. Google lets people untick each; at work or school, Microsoft's are what the
+ * organisation's admin approved. `admin`: only an admin may allow it, so signing in leaves it out, lest the approval
+ * that mail needs wait on it (see pictures.js).
+ */
+export const PERMISSIONS = {
+  google: [
+    { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [GMAIL_SETTINGS_SCOPE], atSignIn: true },
+    // Contacts, read only, are for their pictures and who they are (see pictures.js).
+    {
+      id: 'contacts',
+      what: 'Show your contacts’ pictures and who they are',
+      scopes: ['https://www.googleapis.com/auth/contacts.readonly', 'https://www.googleapis.com/auth/contacts.other.readonly'],
+      atSignIn: true,
+    },
+  ],
+  microsoft: [
+    // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh
+    // token gets a token for each.
+    { id: 'send', what: 'Send mail', scopes: [GRAPH_SEND_SCOPE], atSignIn: true },
+    { id: 'settings', what: 'Change the auto-reply and filters', scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
+    { id: 'pictures', what: 'Show colleagues’ pictures', scopes: [PHOTO_SCOPE], admin: true },
+    { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
+  ],
+}
+
+const scopesOf = (provider, ids) => PERMISSIONS[provider].filter((p) => ids.includes(p.id)).flatMap((p) => p.scopes)
+
+const signIns = new Map() // state → { provider, loginHint, verifier, redirectUri, again, asked, fallback, status, error, accountId }
 const accessTokens = new Map() // account id and scope → { token, expires, scope }
 const tokenKey = (account, scope = '') => `${account.id} ${scope}`
 
@@ -42,38 +72,67 @@ function registration(provider) {
   return client
 }
 
-/** The provider's sign-in page for this sign-in, which redirects back to this server on `port`. */
-export function startSignIn(provider, loginHint, port) {
-  const { authorize, scope, alsoConsent, params, host } = PROVIDERS[provider]
+/**
+ * The provider's sign-in page for this sign-in, which redirects back to this server on `port`. It asks for mail and the
+ * PERMISSIONS asked for at sign-in, or with `ask`, a list of their IDs, for mail and those: to allow what an account lacks.
+ */
+export function startSignIn(provider, loginHint, port, ask) {
   const state = randomBytes(16).toString('base64url')
-  const verifier = randomBytes(32).toString('base64url')
-  const redirectUri = `http://${host}:${port}/oauth/callback`
+  const signIn = {
+    provider,
+    loginHint,
+    verifier: randomBytes(32).toString('base64url'),
+    redirectUri: `http://${PROVIDERS[provider].host}:${port}/oauth/callback`,
+    again: Boolean(ask),
+    asked: ask ?? PERMISSIONS[provider].filter((p) => p.atSignIn).map((p) => p.id),
+    // Where an organisation's admin approved mail but not all of the rest, Microsoft refuses the whole request; a new
+    // account then asks for mail alone, and what else the admin approved comes with it.
+    fallback: provider === 'microsoft' && !ask,
+    status: 'waiting',
+  }
+  signIns.set(state, signIn)
+  return { state, url: signInUrl(state, signIn) }
+}
+
+function signInUrl(state, { provider, loginHint, verifier, redirectUri, asked }) {
+  const { authorize, scope, params } = PROVIDERS[provider]
   const url = new URL(authorize)
   url.search = new URLSearchParams({
     client_id: registration(provider).clientId,
     response_type: 'code',
     redirect_uri: redirectUri,
-    scope: alsoConsent ? `${scope} ${alsoConsent}` : scope,
+    scope: [scope, ...scopesOf(provider, asked)].join(' '),
     state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
     ...(loginHint && { login_hint: loginHint }),
     ...params,
   })
-  signIns.set(state, { provider, verifier, redirectUri, status: 'waiting' })
-  return { state, url: url.toString() }
+  return url.toString()
 }
 
 export const signInStatus = (state) => signIns.get(state) ?? { status: 'unknown' }
 
-/** Redeems the code the provider redirected back with and saves the account it signs in to. */
+/**
+ * Redeems the code the provider redirected back with and saves the account it signs in to. Resolves to `{ next }`, a
+ * sign-in page to go on to, where Microsoft refused what a new account asked for and it asks for mail alone.
+ */
 export async function finishSignIn({ state, code, error, error_description }) {
   const signIn = signIns.get(state)
   if (!signIn) throw new Error('This sign-in has expired. Start it again in Dispatch.')
+  if (error && signIn.fallback) {
+    log.info('oauth: refused with everything asked for, asking for mail alone', { provider: signIn.provider, error })
+    Object.assign(signIn, { asked: [], fallback: false })
+    return { next: signInUrl(state, signIn) }
+  }
   try {
     // access_denied means nobody approved the access: the person cancelled, or an admin's approval is still pending.
     if (error === 'access_denied') {
-      throw new Error(`${PROVIDERS[signIn.provider].title} hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved.`)
+      throw new Error(
+        signIn.again
+          ? `${PROVIDERS[signIn.provider].title} hasn't allowed it. At work or school, your organisation's admin may have to approve it first.`
+          : `${PROVIDERS[signIn.provider].title} hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved.`,
+      )
     }
     if (error) throw new Error(error_description || error)
     const tokens = await redeem(signIn.provider, {
@@ -82,6 +141,10 @@ export async function finishSignIn({ state, code, error, error_description }) {
       redirect_uri: signIn.redirectUri,
       code_verifier: signIn.verifier,
     })
+    // Google lets people untick mail too, without which there is no account.
+    if (signIn.provider === 'google' && !(tokens.scope ?? '').split(' ').includes(GMAIL_SCOPE)) {
+      throw new Error('Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.')
+    }
     const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url'))
     const email = (claims.email ?? claims.preferred_username).toLowerCase()
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
@@ -92,6 +155,7 @@ export async function finishSignIn({ state, code, error, error_description }) {
     accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
     Object.assign(signIn, { status: 'done', accountId: account.id })
     log.info('oauth: signed in', { account: account.id, provider: signIn.provider })
+    return {}
   } catch (e) {
     Object.assign(signIn, { status: 'failed', error: e.message })
     log.warn('oauth: sign-in failed', { provider: signIn.provider, error: e })
@@ -118,6 +182,32 @@ export async function accessToken(account, scope) {
 export async function hasScope(account, scope) {
   await accessToken(account)
   return (accessTokens.get(tokenKey(account))?.scope ?? '').split(' ').includes(scope)
+}
+
+/** Whether the account may get a token for `scopes`: Microsoft refuses one with an AADSTS error until they are allowed. */
+export async function mayUse(account, scopes) {
+  try {
+    await accessToken(account, scopes.join(' '))
+    return true
+  } catch (error) {
+    if (/AADSTS\d+/.test(error.message)) return false
+    throw error
+  }
+}
+
+/**
+ * The account's PERMISSIONS: [{ id, what, granted, admin }], as the provider grants them now; none for a password account,
+ * and none an admin allows for a personal Microsoft account, which has no organisation.
+ */
+export async function permissions(account) {
+  const personal = account.kind === 'microsoft' && isPersonalMicrosoft(account.email)
+  const all = (PERMISSIONS[account.kind] ?? []).filter((p) => !(personal && p.admin))
+  // Google lists every scope with the one token, which the checks then share.
+  if (account.kind === 'google') await accessToken(account)
+  const granted = await Promise.all(
+    all.map(async (p) => (account.kind === 'google' ? (await Promise.all(p.scopes.map((s) => hasScope(account, s)))).every(Boolean) : mayUse(account, p.scopes))),
+  )
+  return all.map(({ id, what, admin = false }, i) => ({ id, what, admin, granted: granted[i] }))
 }
 
 async function redeem(provider, grant) {

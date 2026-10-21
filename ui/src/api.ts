@@ -3,6 +3,8 @@ import type { Appearance } from './appearance'
 export type Person = { name?: string; address?: string }
 /** `label` and `color` are what the user set in Dispatch: what to call the account, and its hue. */
 export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null }
+/** What Google or Microsoft allows an account besides its mail; `admin` where only an organisation's admin may allow it. */
+export type Permission = { id: string; what: string; granted: boolean; admin: boolean }
 /** A name and address an account sends from: its own, a Gmail "Send mail as" address, or one typed in. */
 export type Identity = { name: string; email: string; source: 'account' | 'google' | 'manual' }
 /**

@@ -3,6 +3,9 @@ export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
 // Signing in asks for these with mail.
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'
+// Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
+export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
+export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
 
 /**
  * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy

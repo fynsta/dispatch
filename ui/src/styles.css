@@ -2663,6 +2663,28 @@ summary {
   margin: 0 0 var(--s3);
 }
 
+.permissions ul {
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.permissions li {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.permissions li svg {
+  flex: none;
+  align-self: center;
+}
+
+.permissions li.missing svg {
+  color: var(--muted);
+}
+
 .mailbox-buttons {
   display: flex;
   gap: var(--s2);

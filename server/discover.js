@@ -6,8 +6,9 @@ const MICROSOFT_WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com
 const MICROSOFT_PERSONAL = { ...MICROSOFT_WORK, smtp: { host: 'smtp-mail.outlook.com', port: 587 } }
 const MICROSOFT_PERSONAL_DOMAINS = ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.de', 'hotmail.de']
 
-export const microsoftServers = (email) =>
-  MICROSOFT_PERSONAL_DOMAINS.includes(email.split('@')[1]?.toLowerCase()) ? MICROSOFT_PERSONAL : MICROSOFT_WORK
+/** Whether `email` is a personal Microsoft account, Outlook.com's, which belongs to no organisation. */
+export const isPersonalMicrosoft = (email) => MICROSOFT_PERSONAL_DOMAINS.includes(email.split('@')[1]?.toLowerCase())
+export const microsoftServers = (email) => (isPersonalMicrosoft(email) ? MICROSOFT_PERSONAL : MICROSOFT_WORK)
 export const googleServers = () => GOOGLE
 
 /** How to sign in to `email`: Google or Microsoft by their domain or mail servers, otherwise a password and the host's servers. */

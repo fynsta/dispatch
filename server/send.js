@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret } from './accounts.js'
+import { needsAccess } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import { sender } from './identities.js'
@@ -96,7 +97,11 @@ export async function send(account, draft) {
   if (!recipients.length) throw new Error('Add at least one recipient.')
   // Microsoft takes mail through Graph, which reads the recipients, Bcc included, from the message itself.
   if (account.kind === 'microsoft') {
-    await sendMime(await accessToken(account, GRAPH_SEND_SCOPE), await compose(account, draft, { keepBcc: true }))
+    const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
+      // AADSTS65001 and the like: the organisation's admin approved reading mail, not sending it.
+      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', 'Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.', 'send') : error
+    })
+    await sendMime(token, await compose(account, draft, { keepBcc: true }))
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
   }
   const raw = await compose(account, draft)

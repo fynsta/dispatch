@@ -5,9 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret } from './accounts.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
-import { accessToken, finishSignIn, hasScope, signInStatus, startSignIn } from './oauth.js'
+import { accessToken, finishSignIn, hasScope, permissions, signInStatus, startSignIn } from './oauth.js'
 
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
+const SETTINGS = 'https://www.googleapis.com/auth/gmail.settings.basic'
+const CONTACTS = 'https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly'
+// What Google grants with everything ticked; Microsoft says nothing of its other resources' scopes.
+const GRANTED = `openid https://www.googleapis.com/auth/userinfo.email https://mail.google.com/ ${SETTINGS} ${CONTACTS}`
 const idToken = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
 
 let replies
@@ -36,7 +40,7 @@ afterEach(() => {
   resetData()
   vi.unstubAllGlobals()
   vi.useRealTimers()
-  fetch.mockClear()
+  fetch.mockReset()
 })
 
 describe('startSignIn', () => {
@@ -62,7 +66,15 @@ describe('startSignIn', () => {
       login_hint: 'me@gmail.com',
       access_type: 'offline',
       prompt: 'consent',
+      include_granted_scopes: 'true',
     })
+  })
+
+  it('asks again for mail and what an account lacks', () => {
+    expect(paramsOf(startSignIn('google', 'me@gmail.com', 4517, ['settings']).url).scope).toBe(`openid email profile https://mail.google.com/ ${SETTINGS}`)
+    expect(paramsOf(startSignIn('microsoft', 'me@work.org', 4517, ['pictures', 'send']).url).scope).toBe(
+      `${MICROSOFT_SCOPE} ${GRAPH_SEND_SCOPE} https://graph.microsoft.com/ProfilePhoto.Read.All`,
+    )
   })
 
   it('opens Microsoft’s sign-in, which comes back to localhost and consents to Graph too, for sending and the mailbox’s settings', () => {
@@ -99,7 +111,7 @@ describe('signInStatus', () => {
 describe('finishSignIn', () => {
   it('redeems the code with the PKCE verifier and saves the Google account', async () => {
     const { state, url } = startSignIn('google', '', 4517)
-    reply({ id_token: idToken({ email: 'Me@Gmail.com', name: 'Me Myself' }), refresh_token: 'refresh-1', access_token: 'access-1', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ email: 'Me@Gmail.com', name: 'Me Myself' }), refresh_token: 'refresh-1', access_token: 'access-1', expires_in: 3600 })
     await finishSignIn({ state, code: 'the-code' })
 
     expect(fetch.mock.calls[0][0]).toBe('https://oauth2.googleapis.com/token')
@@ -129,13 +141,13 @@ describe('finishSignIn', () => {
 
   it('keeps the name and what else was set in Dispatch when the account signs in again', async () => {
     const first = startSignIn('google', '', 4517)
-    reply({ id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r1', access_token: 'a', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r1', access_token: 'a', expires_in: 3600 })
     await finishSignIn({ state: first.state, code: 'c' })
     const [account] = listAccounts()
     saveAccount({ ...account, name: 'Me', label: 'Personal', color: 160 })
 
     const again = startSignIn('google', '', 4517)
-    reply({ id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r2', access_token: 'a', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@gmail.com', name: 'Me Myself' }), refresh_token: 'r2', access_token: 'a', expires_in: 3600 })
     await finishSignIn({ state: again.state, code: 'c' })
     expect(listAccounts()).toEqual([expect.objectContaining({ id: account.id, name: 'Me', label: 'Personal', color: 160 })])
     expect(getSecret(account.id)).toBe('r2')
@@ -143,7 +155,7 @@ describe('finishSignIn', () => {
 
   it('keeps the access token it got, so the first connection needs no refresh', async () => {
     const { state } = startSignIn('google', '', 4517)
-    reply({ id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'fresh', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'fresh', expires_in: 3600 })
     await finishSignIn({ state, code: 'c' })
     expect(await accessToken(listAccounts()[0])).toBe('fresh')
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -151,7 +163,7 @@ describe('finishSignIn', () => {
 
   it('saves a personal Microsoft account by its preferred username, with the personal SMTP server', async () => {
     const { state } = startSignIn('microsoft', '', 4517)
-    reply({ id_token: idToken({ preferred_username: 'Me@Outlook.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ preferred_username: 'Me@Outlook.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
     await finishSignIn({ state, code: 'c' })
     expect(fetch.mock.calls[0][0]).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token')
     // Microsoft's public client has no secret; its token requests name the scope.
@@ -162,13 +174,27 @@ describe('finishSignIn', () => {
 
   it('saves a work Microsoft account with Microsoft 365’s servers', async () => {
     const { state } = startSignIn('microsoft', '', 4517)
-    reply({ id_token: idToken({ email: 'me@company.com', name: 'Me' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    reply({ scope: GRANTED, id_token: idToken({ email: 'me@company.com', name: 'Me' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
     await finishSignIn({ state, code: 'c' })
     expect(listAccounts()[0]).toMatchObject({ imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
   })
 
+  it('asks Microsoft for mail alone when it refuses everything a new account asked for, as where an admin approved only mail', async () => {
+    const { state, url } = startSignIn('microsoft', 'me@work.org', 4517)
+    const { next } = await finishSignIn({ state, error: 'access_denied', error_description: 'AADSTS65004: User declined to consent to access the app.' })
+    expect(paramsOf(next)).toEqual({ ...paramsOf(url), scope: MICROSOFT_SCOPE })
+    expect(signInStatus(state).status).toBe('waiting')
+    expect(fetch).not.toHaveBeenCalled()
+
+    reply({ id_token: idToken({ email: 'me@work.org' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    expect(await finishSignIn({ state, code: 'c' })).toEqual({})
+    expect(requests[0].body.code_verifier).toEqual(expect.any(String))
+    expect(listAccounts()).toEqual([expect.objectContaining({ email: 'me@work.org' })])
+  })
+
   it('says plainly that no access was given when the user cancelled or an admin has not approved yet', async () => {
     const { state } = startSignIn('microsoft', '', 4517)
+    await finishSignIn({ state, error: 'access_denied' })
     const plain = "Microsoft hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved."
     await expect(finishSignIn({ state, error: 'access_denied', error_description: 'AADSTS65004: User declined to consent to access the app.' })).rejects.toThrow(plain)
     expect(signInStatus(state)).toMatchObject({ status: 'failed', error: plain })
@@ -177,6 +203,20 @@ describe('finishSignIn', () => {
 
     const google = startSignIn('google', '', 4517)
     await expect(finishSignIn({ state: google.state, error: 'access_denied' })).rejects.toThrow("Google hasn't given Dispatch access.")
+  })
+
+  it('says what a refused sign-in for more meant, and asks for nothing less then', async () => {
+    const { state } = startSignIn('microsoft', 'me@work.org', 4517, ['settings'])
+    await expect(finishSignIn({ state, error: 'access_denied' })).rejects.toThrow(
+      "Microsoft hasn't allowed it. At work or school, your organisation's admin may have to approve it first.",
+    )
+  })
+
+  it('refuses a Google account whose mail was unticked, which Dispatch can’t do without', async () => {
+    const { state } = startSignIn('google', '', 4517)
+    reply({ scope: `openid ${SETTINGS}`, id_token: idToken({ email: 'me@gmail.com' }), refresh_token: 'r', access_token: 'a', expires_in: 3600 })
+    await expect(finishSignIn({ state, code: 'c' })).rejects.toThrow('Google hasn’t given Dispatch access to your mail, which it needs.')
+    expect(listAccounts()).toEqual([])
   })
 
   it('fails with the provider’s reason for other errors', async () => {
@@ -289,5 +329,44 @@ describe('accessToken', () => {
   it('fails without a stored refresh token', async () => {
     const a = saveAccount({ kind: 'google', name: '', email: 'nosecret@example.com', username: '', imap: {}, smtp: {} })
     await expect(accessToken(a)).rejects.toThrow('No password or sign-in is saved for this account.')
+  })
+})
+
+describe('permissions', () => {
+  const add = (kind) => {
+    const saved = saveAccount({ kind, name: '', email: `${kind}@example.com`, username: '', imap: {}, smtp: {} })
+    setSecret(saved.id, 'refresh')
+    return saved
+  }
+
+  it('has none for an account with a password', async () => {
+    expect(await permissions(add('password'))).toEqual([])
+  })
+
+  it('knows what Google granted, as its token lists them, all of a permission’s scopes or it isn’t', async () => {
+    reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${SETTINGS} https://www.googleapis.com/auth/contacts.readonly` })
+    expect(await permissions(add('google'))).toEqual([
+      { id: 'settings', what: 'Change the auto-reply, filters and signatures', admin: false, granted: true },
+      { id: 'contacts', what: 'Show your contacts’ pictures and who they are', admin: false, granted: false },
+    ])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks Microsoft for a token for each, which it refuses for what nobody allowed', async () => {
+    const account = add('microsoft')
+    fetch.mockImplementation(async (url, init) => {
+      const { scope } = Object.fromEntries(init.body)
+      if (scope === GRAPH_SEND_SCOPE) return { ok: true, status: 200, json: async () => ({ access_token: 'send', expires_in: 3600 }) }
+      return { ok: false, status: 400, json: async () => ({ error: 'invalid_grant', error_description: 'AADSTS65001: The user or administrator has not consented.' }) }
+    })
+    expect(await permissions(account)).toEqual([
+      { id: 'send', what: 'Send mail', admin: false, granted: true },
+      { id: 'settings', what: 'Change the auto-reply and filters', admin: false, granted: false },
+      { id: 'pictures', what: 'Show colleagues’ pictures', admin: true, granted: false },
+      { id: 'profiles', what: 'Show colleagues’ titles and departments', admin: true, granted: false },
+    ])
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings'])
+    fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
+    await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })
 })
