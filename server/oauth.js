@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, microsoftServers } from './discover.js'
+import { GRAPH_SEND_SCOPE } from './graph.js'
 
 const PROVIDERS = {
   google: {
@@ -16,14 +17,17 @@ const PROVIDERS = {
     title: 'Microsoft',
     authorize: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     token: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    scope: 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send',
+    scope: 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All',
+    // Sending goes through Graph, so mailboxes need no SMTP AUTH. One sign-in consents to both; the refresh token gets a token for each.
+    alsoConsent: GRAPH_SEND_SCOPE,
     params: { prompt: 'select_account' },
     host: 'localhost',
   },
 }
 
 const signIns = new Map() // state → { provider, verifier, redirectUri, status, error, accountId }
-const accessTokens = new Map() // account id → { token, expires }
+const accessTokens = new Map() // account id and scope → { token, expires }
+const tokenKey = (account, scope = '') => `${account.id} ${scope}`
 
 function registration(provider) {
   const client = oauthClients()[provider]
@@ -33,7 +37,7 @@ function registration(provider) {
 
 /** The provider's sign-in page for this sign-in, which redirects back to this server on `port`. */
 export function startSignIn(provider, loginHint, port) {
-  const { authorize, scope, params, host } = PROVIDERS[provider]
+  const { authorize, scope, alsoConsent, params, host } = PROVIDERS[provider]
   const state = randomBytes(16).toString('base64url')
   const verifier = randomBytes(32).toString('base64url')
   const redirectUri = `http://${host}:${port}/oauth/callback`
@@ -42,7 +46,7 @@ export function startSignIn(provider, loginHint, port) {
     client_id: registration(provider).clientId,
     response_type: 'code',
     redirect_uri: redirectUri,
-    scope,
+    scope: alsoConsent ? `${scope} ${alsoConsent}` : scope,
     state,
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
@@ -72,7 +76,7 @@ export async function finishSignIn({ state, code, error, error_description }) {
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
     const account = saveAccount({ ...servers, kind: signIn.provider, name: claims.name ?? '', email, username: email })
     setSecret(account.id, tokens.refresh_token)
-    accessTokens.set(account.id, { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
+    accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
     Object.assign(signIn, { status: 'done', accountId: account.id })
   } catch (e) {
     Object.assign(signIn, { status: 'failed', error: e.message })
@@ -80,13 +84,14 @@ export async function finishSignIn({ state, code, error, error_description }) {
   }
 }
 
-export async function accessToken(account) {
-  const cached = accessTokens.get(account.id)
+/** An access token for the account's mail servers, or with `scope` for another API its sign-in consented to. */
+export async function accessToken(account, scope) {
+  const cached = accessTokens.get(tokenKey(account, scope))
   if (cached && cached.expires > Date.now() + 60_000) return cached.token
-  const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id) })
+  const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id), ...(scope && { scope }) })
   // Microsoft rotates refresh tokens; the newest replaces the stored one.
   if (tokens.refresh_token) setSecret(account.id, tokens.refresh_token)
-  accessTokens.set(account.id, { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
+  accessTokens.set(tokenKey(account, scope), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
   return tokens.access_token
 }
 
