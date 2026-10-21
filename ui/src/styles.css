@@ -2756,15 +2756,17 @@ summary {
 .calendar-head {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s2) var(--s3);
   padding: var(--s3) var(--s4);
   border-bottom: 1px solid var(--line);
 }
 
+/* The title keeps its room, and the ways about go under it when the window is narrow. */
 .calendar-head h1 {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  max-width: 100%;
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--title);
@@ -2911,6 +2913,8 @@ summary {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  /* From the top, as an event too small for its text cuts what comes last, not its title. */
+  justify-content: flex-start;
   padding: 2px 6px;
   border-left: 3px solid var(--event);
   border-radius: var(--radius-sm);
@@ -2946,6 +2950,10 @@ summary {
 }
 
 .event-when {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
 }
 

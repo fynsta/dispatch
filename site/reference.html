@@ -43,6 +43,7 @@
               <li><a href="#writing">Writing</a></li>
               <li><a href="#search">Search</a></li>
               <li><a href="#mailbox">Filters and auto-reply</a></li>
+              <li><a href="#calendar">Calendar</a></li>
               <li><a href="#feeds">Feeds</a></li>
               <li><a href="#palette">The command palette</a></li>
               <li><a href="#keys">Keyboard shortcuts</a></li>
@@ -241,7 +242,10 @@ npm run package</code></pre>
             </p>
 
             <h3>Invitations</h3>
-            <p>A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.</p>
+            <p>
+              A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.
+              With your calendars shown, it also says what it clashes with, and <kbd>0</kbd> shows its day beside it.
+            </p>
           </div>
           <figure>
             <img src="images/invitation.webp" alt="An invitation to a design review on Thursday, 29 October, 3 to 4 PM in Room 3.14, with Yes, Maybe and No buttons." width="2000" height="1250" loading="lazy" />
@@ -452,6 +456,47 @@ npm run package</code></pre>
           </div>
         </section>
 
+        <section id="calendar">
+          <div class="section-heading"><h2>Calendar</h2></div>
+          <div class="prose">
+            <p>
+              <strong>Calendar</strong> in the sidebar, <kbd>G</kbd> <kbd>C</kbd> or <kbd>⌘K</kbd> → <strong>Calendar</strong> shows your calendars in place of the list: the
+              week, a day, or an agenda of the next two weeks.
+            </p>
+          </div>
+          <figure>
+            <img src="images/calendar.webp" alt="The week in the calendar: a daily standup, a design review, planning and lunch in blue for work, the dentist and climbing in green for personal." width="2000" height="1250" loading="lazy" />
+            <figcaption>The week, each calendar in its color.</figcaption>
+          </figure>
+          <div class="prose">
+            <ul>
+              <li><kbd>⌘1</kbd>, <kbd>⌘2</kbd> and <kbd>⌘3</kbd> switch between the day, the week and the agenda; <kbd>←</kbd> and <kbd>→</kbd> go back and ahead, and <kbd>T</kbd> to today.</li>
+              <li>
+                <kbd>J</kbd> and <kbd>K</kbd> go from event to event, and <kbd>↵</kbd> opens one: where it is, who comes and how they answered, what it says, and <strong>Join</strong>
+                for its Zoom, Meet or Teams link. <kbd>Esc</kbd> closes it.
+              </li>
+              <li>Each calendar has its color; events you said no to are struck through, and those you said maybe to are striped.</li>
+            </ul>
+            <h3>Setting calendars up</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, sets them up. An IMAP account's calendars come from its host's CalDAV server, as
+              iCloud, Fastmail, Nextcloud and most others keep them: <strong>Show its calendars</strong> finds the server where the host usually keeps it, or at an address you give.
+              Any calendar with an <code>.ics</code> or <code>webcal://</code> address, such as one of holidays or a team's, can be subscribed to there, or with
+              <kbd>⌘K</kbd> → <strong>Subscribe to a calendar</strong>.
+            </p>
+            <ul>
+              <li>Accounts' calendars are fetched every five minutes while Dispatch runs, and again as mail comes in, so an invitation shows in the calendar as soon as in the inbox. Subscriptions are fetched every hour.</li>
+              <li>Manage calendars names, colors and hides each one, fetches one now, says why one could not be fetched, and unsubscribes.</li>
+              <li>Google and Microsoft calendars are still to come.</li>
+            </ul>
+            <h3>The day beside the mail</h3>
+            <p>
+              <kbd>0</kbd> shows the day at the right, where the person panel is: today, or, reading an invitation, the invitation's day, with the time it asks for drawn
+              over what is already there. An invitation also says above the message what it clashes with.
+            </p>
+          </div>
+        </section>
+
         <section id="feeds">
           <div class="section-heading"><h2>Feeds</h2></div>
           <div class="prose">
@@ -512,6 +557,7 @@ npm run package</code></pre>
                   <li>Count mail from <em>sender</em> as Important / Other</li>
                   <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
                   <li>Show / Hide person panel <kbd>I</kbd></li>
+                  <li>Show / Hide the day <kbd>0</kbd></li>
                   <li>Write to <em>person</em></li>
                   <li>Edit a message waiting to be sent later</li>
                   <li>Stop waiting for a reply to a message</li>
@@ -523,6 +569,14 @@ npm run package</code></pre>
                   <li>Important mail <code>is:important</code></li>
                   <li>Other mail <code>is:other</code></li>
                   <li>All mail with <em>person</em> <code>with:</code></li>
+                </ul>
+                <h3>Calendar</h3>
+                <ul class="plain">
+                  <li>Calendar <kbd>G</kbd> <kbd>C</kbd></li>
+                  <li>Today <kbd>T</kbd>, Day <kbd>⌘1</kbd>, Week <kbd>⌘2</kbd>, Agenda <kbd>⌘3</kbd>, in the calendar</li>
+                  <li>Show / Hide the day <kbd>0</kbd></li>
+                  <li>Subscribe to a calendar</li>
+                  <li>Manage calendars</li>
                 </ul>
                 <h3>Feeds</h3>
                 <ul class="plain">
@@ -586,6 +640,7 @@ npm run package</code></pre>
                     <tr><td><kbd>I</kbd></td><td>Show / hide the person panel</td></tr>
                     <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next person</td></tr>
                     <tr><td><kbd>⇧I</kbd></td><td>Into the person panel, and out</td></tr>
+                    <tr><td><kbd>0</kbd></td><td>Show / hide the day</td></tr>
                     <tr><td><kbd>⌘,</kbd></td><td>Settings, and closes them</td></tr>
                     <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
                   </tbody>
@@ -593,6 +648,7 @@ npm run package</code></pre>
                 <h3>Go to</h3>
                 <table class="keys">
                   <tbody>
+                    <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Calendar</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>I</kbd></td><td>Inbox</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Starred</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>T</kbd></td><td>Sent</td></tr>
@@ -624,6 +680,16 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
                     <tr><td><kbd>C</kbd></td><td>Compose</td></tr>
                     <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
+                  </tbody>
+                </table>
+                <h3>In the calendar</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / ahead</td></tr>
+                    <tr><td><kbd>T</kbd></td><td>Today</td></tr>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous event</td></tr>
+                    <tr><td><kbd>Enter</kbd> <kbd>Esc</kbd></td><td>Open / close an event</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td><td>Day / week / agenda</td></tr>
                   </tbody>
                 </table>
                 <h3>In the composer</h3>

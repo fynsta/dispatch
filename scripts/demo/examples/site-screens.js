@@ -72,6 +72,15 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   await shot('settings')
   await back()
 
+  key('g')
+  key('c')
+  await sleep(1500)
+  seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
+  await shot('calendar')
+  key('g')
+  key('i')
+  await sleep(800)
+
   key('c')
   await sleep(600)
   await typeIn(field('To'), 'jonas', 10)

@@ -1,6 +1,41 @@
 {
   "account": { "name": "Mila Krause", "email": "mila@test.local" },
   "signature": "Mila",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Standup", "day": -3, "at": "09:30", "minutes": 15, "rrule": "FREQ=DAILY;COUNT=12" },
+        { "summary": "1:1 with Jonas", "day": 0, "at": "11:00", "minutes": 30, "location": "Jonas’s office" },
+        { "summary": "Design review", "day": 1, "at": "14:30", "minutes": 60, "location": "Room 4.12" },
+        {
+          "summary": "Q4 planning",
+          "day": 2,
+          "at": "10:00",
+          "minutes": 90,
+          "location": "Room 2.01",
+          "description": "Join: https://meet.google.com/abc-defg-hij\nAgenda: goals, budget, hiring.",
+          "organizer": "lena@test.local",
+          "attendees": [
+            { "name": "Lena Vogel", "address": "lena@test.local", "status": "ACCEPTED" },
+            { "name": "Jonas Weber", "address": "jonas@test.local", "status": "TENTATIVE" },
+            { "name": "Mila Krause", "address": "mila@test.local", "status": "ACCEPTED" }
+          ]
+        },
+        { "summary": "Lunch with Lena", "day": 3, "at": "12:30", "minutes": 60, "location": "Café Rosa" }
+      ]
+    },
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [
+        { "summary": "Dentist", "day": 0, "at": "16:00", "minutes": 45 },
+        { "summary": "Mum’s birthday", "day": 4 },
+        { "summary": "Climbing", "day": 1, "at": "18:30", "minutes": 120, "transparent": true }
+      ]
+    }
+  ],
   "messages": [
     { "from": "Mila Krause <mila@test.local>", "to": "Anna Schmidt <anna@northwind.test>", "folder": "Sent", "subject": "Slides for the pitch", "text": "Hi Anna,\n\nhere is the latest version of the slides.\n\nMila", "minutesAgo": 4300 },
     { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Re: Slides for the pitch", "text": "Thanks Mila, they look great. Two small notes on slide 4, I'll send them tomorrow.\n\nAnna", "minutesAgo": 4200, "seen": true },

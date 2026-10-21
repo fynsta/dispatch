@@ -1,9 +1,9 @@
-// Adds a test account to the demo backend and puts mail in its inbox, for scripts/demo/run.sh.
+// Adds a test account to the demo backend and puts mail in its inbox, and events in its calendars, for scripts/demo/run.sh.
 // What goes in is the default below, or DEMO_SEED, a JSON file of the same shape beside the driver (<driver>.seed.json).
 import { ImapFlow } from 'imapflow'
 import { readFileSync } from 'node:fs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_SEED } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_SEED } = process.env
 
 const seed = DEMO_SEED
   ? JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -41,11 +41,58 @@ for (let tries = 0; !account; tries++) {
 }
 if (seed.signature) await api('settings', { signatures: { [account.id]: seed.signature } })
 
+// Times in the seed are as the video is made: `day` days from today, at `at` (HH:MM) here, for `minutes`; or all day.
+const pad = (n) => String(n).padStart(2, '0')
+const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const dayOf = (date) => `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`
+function when({ day = 0, at, minutes = 60, days = 1 }) {
+  const today = new Date()
+  if (!at) return [`DTSTART;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + day))}`, `DTEND;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + day + days))}`]
+  const [h, m] = at.split(':').map(Number)
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + day, h, m)
+  return [`DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(+start + minutes * 60_000))}`]
+}
+const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+/** An event as iCalendar: { uid, summary, location, description, rrule, transparent, attendees: [address], organizer, status } and its time. */
+function vevent(e, method) {
+  const lines = [`UID:${e.uid ?? crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, ...when(e), `SUMMARY:${escape(e.summary)}`]
+  if (e.location) lines.push(`LOCATION:${escape(e.location)}`)
+  if (e.description) lines.push(`DESCRIPTION:${escape(e.description)}`)
+  if (e.rrule) lines.push(`RRULE:${e.rrule}`)
+  if (e.transparent) lines.push('TRANSP:TRANSPARENT')
+  if (e.organizer) lines.push(`ORGANIZER:mailto:${e.organizer}`)
+  for (const a of e.attendees ?? []) lines.push(`ATTENDEE;PARTSTAT=${a.status ?? 'NEEDS-ACTION'}${a.name ? `;CN=${a.name}` : ''}:mailto:${a.address}`)
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+}
+
+// Calendars go on Radicale, as another app would put them there: { name, color, events: [event] } each.
+if (seed.calendars?.length) {
+  const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
+  for (const [i, calendar] of seed.calendars.entries()) {
+    const path = new URL(`/${encodeURIComponent(email)}/calendar-${i}/`, DEMO_CALDAV)
+    const body = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>
+      <d:displayname>${calendar.name}</d:displayname><a:calendar-color>${calendar.color ?? '#1BADF8'}FF</a:calendar-color>
+      <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`
+    for (let tries = 0; ; tries++) {
+      const made = await fetch(path, { method: 'MKCALENDAR', headers: { ...auth, 'content-type': 'application/xml' }, body }).catch(() => null)
+      if (made?.status === 201) break
+      if (tries > 40) throw new Error(`Radicale did not make ${calendar.name}: ${made?.status}`)
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    for (const event of calendar.events ?? []) {
+      const put = await fetch(new URL(`${crypto.randomUUID()}.ics`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/calendar' }, body: vevent(event) })
+      if (!put.ok) throw new Error(`Radicale refused ${event.summary}: ${put.status}`)
+    }
+  }
+  await api(`accounts/${account.id}/calendar`, { url: DEMO_CALDAV })
+}
+
 const client = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: email, pass: 'pass' }, logger: false })
 await client.connect()
-// A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) as
-// parts beside its text, `attachments` (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a
-// later message's `replyTo` names to join its conversation.
+// A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
+// `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
+// (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
+// its conversation.
 const ids = {}
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
@@ -60,6 +107,7 @@ for (const m of seed.messages ?? []) {
   const parts = [['text/plain; charset=utf-8', m.text]]
   if (m.html) parts.push(['text/html; charset=utf-8', m.html])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
+  if (m.invite) parts.push(['text/calendar; charset=utf-8; method=REQUEST', vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, 'REQUEST')])
   const alternative =
     parts.length === 1
       ? [`Content-Type: ${parts[0][0]}`, '', crlf(m.text), '']
@@ -77,4 +125,4 @@ for (const m of seed.messages ?? []) {
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }
 await client.logout()
-console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s).`)
+console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s) and ${seed.calendars?.length ?? 0} calendar(s).`)

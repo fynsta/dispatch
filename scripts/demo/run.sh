@@ -3,7 +3,7 @@
 #
 #   scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js [demos/forgotten-attachment.mp4]
 #
-# Everything is throwaway and nothing shows on screen: Dovecot and Mailpit in Docker on free ports, a headless
+# Everything is throwaway and nothing shows on screen: Dovecot, Mailpit and Radicale in Docker on free ports, a headless
 # backend with a data folder of its own (never the real accounts), seeded with seed.mjs, and an offscreen window
 # that record.cjs films. Writes the .mp4, a contact sheet of stills beside it (-sheet.jpg) for checking the video
 # without watching it, and prints what the driver returned and what reached Mailpit. KEEP=1 keeps the work folder.
@@ -20,22 +20,24 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) port=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) port=$(free)
 token=demo-$RANDOM$RANDOM
 backend=
 
 cleanup() {
   [[ -n $backend ]] && kill $backend 2>/dev/null || true
-  docker rm -f $name-dovecot $name-mailpit >/dev/null 2>&1 || true
+  docker rm -f $name-dovecot $name-mailpit $name-radicale >/dev/null 2>&1 || true
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
 }
 trap cleanup EXIT INT TERM
 
-echo "Starting Dovecot (IMAP $imap) and Mailpit (SMTP $smtp, web $web)…"
+echo "Starting Dovecot (IMAP $imap), Mailpit (SMTP $smtp, web $web) and Radicale (CalDAV $dav)…"
 docker run -d --name $name-dovecot -p 127.0.0.1:$imap:31143 -e USER_PASSWORD=pass \
   -v "$PWD/test/dovecot.conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
 docker run -d --name $name-mailpit -p 127.0.0.1:$smtp:1025 -p 127.0.0.1:$web:8025 \
   -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 "${MAILPIT_IMAGE:-axllent/mailpit}" >/dev/null
+docker run -d --name $name-radicale -p 127.0.0.1:$dav:5232 \
+  -v "$PWD/test/radicale.conf:/config/config:ro" "${RADICALE_IMAGE:-tomsquest/docker-radicale}" >/dev/null
 
 echo "Building the UI…"
 npx vite build --logLevel error
@@ -47,7 +49,7 @@ for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sl
 
 seed=${driver:r}.seed.json
 [[ -f $seed ]] || seed=
-DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_SEED=$seed node scripts/demo/seed.mjs
+DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
 DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} \

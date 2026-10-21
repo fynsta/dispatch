@@ -1,6 +1,6 @@
 # Calendar
 
-A design for calendars in Dispatch, not yet built. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
+A design for calendars in Dispatch. Phase 1 is built for IMAP accounts' CalDAV calendars and subscriptions; Google and Microsoft, and everything after phase 1, are still to do. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
 
 ## Where events come from
 
