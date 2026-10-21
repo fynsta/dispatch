@@ -15,7 +15,7 @@ function openWindow() {
     minWidth: 720,
     minHeight: 480,
     titleBarStyle: 'hiddenInset',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#000323' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
   })
   // Links in mail open in the browser, never inside the app.

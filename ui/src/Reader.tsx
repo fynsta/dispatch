@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Forward, MailOpen, Paperclip, Reply, ReplyAll, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, attachmentUrl, displayName, query, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
 
@@ -109,17 +109,19 @@ export function Avatar({ person }: { person: Person }) {
   const initials = name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   const hue = [...(person.address ?? name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
   return (
-    <span className="avatar" style={{ background: `hsl(${hue} 70% 86%)` }}>
+    <span className="avatar" style={{ '--hue': hue } as CSSProperties}>
       {initials}
     </span>
   )
 }
 
 // Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
+// The frame cannot read the app's tokens, so its colours repeat the light ones from styles.css.
 const FRAME_STYLE = `<base target="_blank"><style>
-  body { margin: 0; padding: 28px 32px; font: 14px/1.55 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #000323; background: #fff; overflow-wrap: anywhere; }
+  body { margin: 0; padding: 28px 32px; font: 14px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: anywhere; }
   img { max-width: 100%; height: auto; }
-  blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid #a6ddff; color: #444; }
+  a { color: #245acb; }
+  blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid #e2e7eb; color: #525e66; }
 </style>`
 
 function MailFrame({ html }: { html: string }) {

@@ -162,4 +162,4 @@ async function byFolder(items, work) {
 }
 
 const notice = (text) =>
-  `<!doctype html><meta charset="utf-8"><title>Dispatch</title><body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#000323">${text.replace(/</g, '&lt;')}</body>`
+  `<!doctype html><meta charset="utf-8"><title>Dispatch</title><body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#192127">${text.replace(/</g, '&lt;')}</body>`
