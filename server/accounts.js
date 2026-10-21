@@ -72,7 +72,6 @@ export const oauthClients = () => read('oauth.json', {})
 
 // Preferences: { imagesFrom: [addresses whose mail shows remote images without asking],
 // signatures: { [account id]: text }, snippets: [{ name, text }],
-// split: false when the inbox is not split, senders: { [address]: 'important' | 'other' } that override the split,
 // folderColors: { [account id]: { [path]: color } } for hosts whose folders have none,
 // gmailSignatures: { [signature key]: Markdown } as Gmail last had each signature, see identities.js }.
 export const settings = () => read('settings.json', {})

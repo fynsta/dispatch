@@ -1376,16 +1376,6 @@ describe('settings', () => {
     await waitFor(() => expect(root()).toMatchObject({ theme: 'light', text: 'small' }))
   })
 
-  it('turns the split into Important and Other off', async () => {
-    const server = await start()
-    press(',', { metaKey: true })
-    const split = screen.getByRole('switch', { name: 'Sort the inbox into Important and Other' })
-    expect(split).toBeChecked()
-    fireEvent.click(split)
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ split: false })
-    expect(split).not.toBeChecked()
-  })
-
   it('gives Undo as long for a send as set', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()

@@ -141,13 +141,6 @@ npm run package</code></pre>
               with Reply, "2 of 30" and the way up and down the list beside them. Each button's tooltip names its key.
             </p>
 
-            <h3>Important and Other</h3>
-            <p>
-              Mail from people is Important; mail from lists, newsletters and machines (noreply addresses, automatic messages) is Other, unless someone writes back in
-              it. The inbox shows both; search for <code>is:important</code> or <code>is:other</code> to see one. <kbd>⌘K</kbd> counts a sender's mail as the other for good.
-              Only Important mail notifies. Settings → General turns the split off, and then all mail is Important.
-            </p>
-
             <h3>The person panel</h3>
             <p>
               Beside a conversation, a panel shows the person you'd answer: their picture, name and organisation, how much mail you've exchanged and when each of you
@@ -181,7 +174,7 @@ npm run package</code></pre>
           </figure>
           <div class="prose">
             <ul>
-              <li><strong>General</strong> makes Dispatch the default mail app, sets how long Undo has for a send, from 5 to 30 seconds, and turns the split into Important and Other on or off.</li>
+              <li><strong>General</strong> makes Dispatch the default mail app and sets how long Undo has for a send, from 5 to 30 seconds.</li>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; and comfortable or compact rows in the list.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Signatures and snippets</strong>, <strong>Send-as addresses</strong> and <strong>Feeds</strong> are as the sections below on them describe.</li>
@@ -306,13 +299,6 @@ npm run package</code></pre>
             <img src="images/snooze.webp" alt="The snooze picker over the inbox: Tomorrow, This weekend, Next week and Next month, each with its time, and a field to type one." width="2000" height="1250" loading="lazy" />
             <figcaption>Snooze, with a field that reads times as you'd say them.</figcaption>
           </figure>
-          <div class="prose">
-            <h3>Get me to zero</h3>
-            <p>
-              <kbd>⌘K</kbd> → <strong>Get me to zero</strong> marks done everything in the inbox from before a day, a week or a month, or all of it, with how much each would take. <kbd>Z</kbd>
-              brings it all back.
-            </p>
-          </div>
         </section>
 
         <section id="writing">
@@ -418,8 +404,6 @@ npm run package</code></pre>
                 <tr><td><code>"two words"</code></td><td>Exactly that phrase.</td></tr>
                 <tr><td><code>has:attachment</code></td><td>Mail with files.</td></tr>
                 <tr><td><code>is:unread</code></td><td>Unread mail. Also <code>is:read</code> and <code>is:starred</code>.</td></tr>
-                <tr><td><code>is:important</code></td><td>Mail from people.</td></tr>
-                <tr><td><code>is:other</code></td><td>Mail from lists, newsletters and machines.</td></tr>
                 <tr><td><code>before:2026-10-01</code></td><td>Mail from before a date. Also <code>after:</code>, and dates like <code>1.10.2026</code>.</td></tr>
                 <tr><td><code>older_than:2w</code></td><td>Mail older than two weeks. Also <code>newer_than:</code>, with <code>3d</code>, <code>6m</code>, <code>1y</code>.</td></tr>
                 <tr><td><code>in:sent</code></td><td>Only that folder. <code>in:anywhere</code> includes Spam and Trash.</td></tr>
@@ -533,7 +517,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/palette.webp" alt="The command palette over the inbox, listing Compose, Search, Undo, Select all, Move to folder, Snooze, Unsubscribe, Mute and Get me to zero, each with its key." width="2000" height="1250" loading="lazy" />
+            <img src="images/palette.webp" alt="The command palette over the inbox, listing Compose, the calendar's commands, Search, Undo, Select all and Move to folder, each with its key." width="2000" height="1250" loading="lazy" />
             <figcaption>The command palette.</figcaption>
           </figure>
           <div class="prose wide">
@@ -550,13 +534,11 @@ npm run package</code></pre>
                   <li>Unsnooze, in Snoozed</li>
                   <li>Unsubscribe <kbd>⌘U</kbd></li>
                   <li>Mute / Unmute <kbd>⇧M</kbd></li>
-                  <li>Get me to zero, in the inbox</li>
                   <li>Show original, reading</li>
                   <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
                   <li>Save as PDF, and Save this message as PDF, reading</li>
                   <li>Mark as spam / Not spam <kbd>!</kbd></li>
                   <li>Refresh</li>
-                  <li>Count mail from <em>sender</em> as Important / Other</li>
                   <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
                   <li>Show / Hide person panel <kbd>I</kbd></li>
                   <li>Show / Hide the day <kbd>0</kbd></li>
@@ -568,8 +550,6 @@ npm run package</code></pre>
               <div>
                 <h3>Search</h3>
                 <ul class="plain">
-                  <li>Important mail <code>is:important</code></li>
-                  <li>Other mail <code>is:other</code></li>
                   <li>All mail with <em>person</em> <code>with:</code></li>
                 </ul>
                 <h3>Calendar</h3>
@@ -750,7 +730,7 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
 
             <h3>Notifications</h3>
             <p>
-              Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification for Important mail while Dispatch is in the background. The
+              Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The
               notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same seconds in which
               <kbd>Z</kbd> in the window takes it back.
             </p>

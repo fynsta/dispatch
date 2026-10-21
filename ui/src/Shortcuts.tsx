@@ -79,7 +79,6 @@ const GROUPS: [string, [string, string][]][] = [
       ['"two words"', 'Exactly that'],
       ['has:attachment', 'With files'],
       ['is:unread', 'Also is:read, is:starred'],
-      ['is:other', 'Lists and machines; is:important, people'],
       ['before:2026-10-01', 'Also after:, 1.10.2026'],
       ['older_than:2w', 'Also newer_than: 3d 6m 1y'],
       ['in:sent', 'Only there; in:anywhere for all'],

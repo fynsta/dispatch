@@ -109,8 +109,6 @@ export class FakeServer {
   /** Sent messages that come back if nobody answers them. */
   reminders: Reminder[] = []
   muted: Muted[] = []
-  /** What "get me to zero" would mark done for each cutoff it is asked about. */
-  zeroCounts: number[] = [0, 0, 0, 0]
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
   desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean } = { quickLook: false, mailApp: null }
@@ -478,15 +476,6 @@ export class FakeServer {
     'POST unmute': ({ body }) => {
       const ids = (body.threads as { ids: string[] }[]).flatMap((t) => t.ids)
       this.muted = this.muted.filter((e) => !e.ids.some((id) => ids.includes(id)))
-    },
-    // Asked about cutoffs, how much each would take; else it marks done what is in the inbox from before `before`.
-    'POST zero': ({ body }) => {
-      if (body.cutoffs) return { counts: this.zeroCounts }
-      const items = this.mail
-        .filter((m) => m.folder === 'INBOX' && (!body.account || m.accountId === body.account) && (!body.before || m.date < body.before))
-        .map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
-      const undo = this.move(items, (accountId) => this.foldersOf(accountId).find((f) => f.role === 'archive')?.path)
-      return { done: items.length, undo }
     },
     'GET source': ({ params }) => {
       const m = this.find(params)

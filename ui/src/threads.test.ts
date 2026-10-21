@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Summary } from './api'
-import { threadsOf } from './threads'
+import type { Person, Summary } from './api'
+import { senderOf, threadsOf } from './threads'
 
 let uid = 0
 const message = (fields: Partial<Summary> = {}): Summary => {
@@ -94,5 +94,16 @@ describe('threadsOf', () => {
     const a = message({ uid: 5, id: 'a:INBOX:5', date: '2026-10-01T10:00:00.000Z' })
     const b = message({ uid: 6, id: 'a:INBOX:6', date: '2026-10-01T10:00:00.000Z' })
     expect(threadsOf([a, b]).map((t) => t.latest.uid)).toEqual([6, 5])
+  })
+})
+
+const me = { name: 'Me', address: 'me@example.com' }
+const isOwn = (p: Person) => p.address === me.address
+const thread = (...messages: Summary[]) => threadsOf(messages)[0]
+
+describe('senderOf', () => {
+  it('is whoever else wrote last, in lower case', () => {
+    const first = message({ from: { address: 'Anna@Example.com' } })
+    expect(senderOf(thread(first, message({ from: me, parents: [first.messageId!] })), isOwn)).toBe('anna@example.com')
   })
 })

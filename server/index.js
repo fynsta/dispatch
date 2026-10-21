@@ -25,7 +25,6 @@ import * as smtp from './send.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
-import * as zero from './zero.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
@@ -99,9 +98,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         if (!messages.length) return
         broadcast({ type: 'mail', accountId: account.id })
         calendarNews(account.id)
-        // Only mail that goes under Important in the split inbox notifies.
-        const important = messages.filter((m) => !isOther(m))
-        if (important.length) onNewMail?.(account, important)
+        onNewMail?.(account, messages)
         schedule.answered(account, messages)
       }, changed)
       if (swept.has(account.id)) return
@@ -434,15 +431,6 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
-  // "Get me to zero" in the inbox of `account`, or of all of them, and in `split` if one is given: with `cutoffs`,
-  // how much each would mark done; with `before`, or with neither for all of it, marking it done, as /api/move answers.
-  app.post('/api/zero', async (req, res) => {
-    const { account, split, cutoffs, before } = req.body
-    const accounts = account ? [getAccount(account)] : listAccounts()
-    if (cutoffs) return res.json({ counts: await zero.count(accounts, split, cutoffs) })
-    res.json(await zero.markDone(accounts, split, before ?? null))
-  })
-
   app.get('/api/scheduled', (req, res) => res.json(schedule.list()))
 
   app.get('/api/reminders', (req, res) => res.json(schedule.reminders()))
@@ -715,11 +703,6 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   await once(listener, 'listening')
   listeningPort = listener.address().port
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, move }
-}
-
-/** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
-function isOther(m, { split, senders = {} } = settings()) {
-  return split !== false && (senders[m.from?.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
 }
 
 let written = { at: 0, addresses: new Set() }

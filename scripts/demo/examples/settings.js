@@ -14,7 +14,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   await say('Settings, in one window', 1600)
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   seen.push(`⌘, opened: ${section()}`)
-  await say('General: mail links, how long Undo has for a send, the split inbox', 2600)
+  await say('General: mail links and how long Undo has for a send', 2600)
   await click(radio('20 seconds'))
   seen.push(`undo send: ${$('[role=radio][aria-checked=true]').textContent}`)
   await sleep(800)

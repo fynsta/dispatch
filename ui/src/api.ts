@@ -49,7 +49,7 @@ export type Summary = {
   seen: boolean
   starred: boolean
   draft: boolean
-  /** Whether it came through a list or a machine sent it, which puts it under Other in the split inbox. */
+  /** Whether it came through a list or a machine sent it. */
   bulk?: boolean
   snippet: string
   /** For a feed's item, the ID of its feed. */
@@ -121,7 +121,6 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
 export type Snippet = { name: string; text: string }
-export type Split = 'important' | 'other'
 export type Settings = {
   imagesFrom?: string[]
   /** By account ID, or by account ID and an identity's address, as `${accountId} ${email}`, for one that differs. */
@@ -129,10 +128,6 @@ export type Settings = {
   /** Addresses typed in to send from, by account ID. */
   identities?: Record<string, { name: string; email: string }[]>
   snippets?: Snippet[]
-  /** False when the inbox is not split into Important and Other. */
-  split?: boolean
-  /** Senders whose mail always goes under one split, by address. */
-  senders?: Record<string, Split>
   /** Whether the sidebar is hidden, which accounts' folders it folds away, and the order accounts and folders were dragged into. */
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
   /** Whether the person panel is hidden where there is room for it. */

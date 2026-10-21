@@ -388,25 +388,6 @@ export function pack(uids) {
 }
 
 /**
- * Every message in the inbox, as little as says what it is: { uid, messageId, date, from, bulk }, oldest first.
- * "Get me to zero" picks from it what to mark done.
- */
-export function inboxIndex(account) {
-  return inMailbox(account, 'INBOX', async (client) => {
-    await client.noop()
-    if (!client.mailbox.exists) return []
-    const fetched = await client.fetchAll('1:*', { uid: true, envelope: true, internalDate: true, headers: SUMMARY.headers })
-    return fetched.map((m) => ({
-      uid: m.uid,
-      messageId: m.envelope?.messageId ?? null,
-      date: new Date(m.internalDate ?? m.envelope?.date).toISOString(),
-      from: m.envelope?.from?.[0]?.address?.toLowerCase() ?? '',
-      bulk: isBulk(account, m),
-    }))
-  })
-}
-
-/**
  * The messages in the inbox with a UID above `uid`, as the copy keeps them, if its UIDVALIDITY is still `uidvalidity`;
  * else none. Answers with the inbox's UIDVALIDITY and UIDNEXT too, as strings and a number.
  */

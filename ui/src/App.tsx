@@ -63,7 +63,6 @@ import {
   type Saved,
   type Scheduled,
   type Settings,
-  type Split,
   type Summary,
 } from './api'
 import { Composer, type Attaching } from './Composer'
@@ -86,7 +85,7 @@ import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
 import { pdfName, printDocument } from './print'
 import { hideSplash } from './splash'
-import { senderOf, splitOf, splitTerm, threadsOf, type Thread } from './threads'
+import { senderOf, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
 import { Tooltip } from './Tooltip'
 import { When } from './When'
@@ -106,11 +105,8 @@ type Overlay =
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
   | { name: 'calendars' }
-  | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
-/** Where "get me to zero" marks done: the inbox of an account or of all of them. */
-type ZeroScope = { account?: string }
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
@@ -155,14 +151,6 @@ const roomForPerson = () => (document.querySelector('.content')?.clientWidth ?? 
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
 const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
-// The times "get me to zero" offers to mark done everything before.
-const ZERO: { label: string; ago: number | null }[] = [
-  { label: 'Older than a day', ago: 1 },
-  { label: 'Older than a week', ago: 7 },
-  { label: 'Older than a month', ago: 30 },
-  { label: 'All of it', ago: null },
-]
-
 export function App() {
   const [unordered, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
@@ -228,15 +216,8 @@ export function App() {
   const [dayShown, setDayShown] = useState<Date | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
 
-  const allThreads = useMemo(() => threadsOf(messages), [messages])
+  const threads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
-  // is:important and is:other are looked for here, among what the rest of the search finds, or in the list shown.
-  const { split: splitFilter, rest: serverQuery } = useMemo(() => splitTerm(search), [search])
-  const splitOfThread = (t: Thread, senders = settings.senders) => splitOf(t, senders, isOwn)
-  const threads = useMemo(
-    () => (splitFilter ? allThreads.filter((t) => splitOfThread(t) === splitFilter) : allThreads),
-    [allThreads, splitFilter, settings.senders, accounts],
-  )
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   const index = Math.max(0, found)
   const openThread = reading && found >= 0 ? threads[found] : null
@@ -334,7 +315,7 @@ export function App() {
           `messages?${query({
             account: view.account,
             folder: view.folder,
-            q: serverQuery || undefined,
+            q: search || undefined,
             cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
         )
@@ -352,7 +333,7 @@ export function App() {
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
         if (page.deeper && mode === 'replace') {
-          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, q: serverQuery, deep: 1 })}`)
+          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, q: search, deep: 1 })}`)
           if (id !== loadId.current) return
           setMessages((list) =>
             [...list, ...deeper.messages.filter((m) => !list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId)))].sort(newestFirst),
@@ -365,7 +346,7 @@ export function App() {
         if (id === loadId.current) setLoading(false)
       }
     },
-    [view, serverQuery, notify],
+    [view, search, notify],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load
@@ -429,10 +410,10 @@ export function App() {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if (!reading && !serverQuery) load('merge')
+      if (!reading && !search) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, serverQuery, load, refreshUnread, refreshScheduled])
+  }, [reading, search, load, refreshUnread, refreshScheduled])
 
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
@@ -451,7 +432,7 @@ export function App() {
       runCommand(event.id)
     } else if (event.type === 'mail') {
       refreshUnread()
-      if (!reading && !serverQuery) load('merge')
+      if (!reading && !search) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
       pendingOpen.current = { id: event.id }
@@ -492,12 +473,12 @@ export function App() {
     const pending = pendingOpen.current
     if (!pending) return
     const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && m.accountId === pending.accountId && m.messageId === pending.messageId)
-    const message = allThreads.flatMap((t) => t.messages).find(matches)
+    const message = threads.flatMap((t) => t.messages).find(matches)
     if (!message) return
     pendingOpen.current = null
     setSelectedId(message.id)
     setReading(true)
-  }, [allThreads])
+  }, [threads])
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {
@@ -726,39 +707,6 @@ export function App() {
       .then(() => notify(counted(list.length, 'unmuted')))
       .catch((e) => notify(e.message))
       .finally(refreshMuted)
-  }
-
-  /** "Get me to zero": offers to mark done what is in the inbox from before a day, a week or a month, or all of it. */
-  function getToZero() {
-    const scope = { account: view.account }
-    const where = 'the inbox'
-    const cutoffs = ZERO.map((z) => (z.ago === null ? null : new Date(Date.now() - z.ago * 24 * 3600_000).toISOString()))
-    setOverlay({ name: 'zero', where, scope, cutoffs })
-    api<{ counts: number[] }>('zero', { ...scope, cutoffs })
-      // The counts show if the choice is still open.
-      .then(({ counts }) => setOverlay((o) => (o?.name === 'zero' && o.cutoffs === cutoffs ? { ...o, counts } : o)))
-      .catch((e) => notify(e.message))
-  }
-
-  async function markAllDone(scope: ZeroScope, before: string | null, expected?: number) {
-    if (expected === 0) return notify('Nothing to mark done')
-    notify('Marking done…', false, 60_000)
-    try {
-      const { done, undo } = await api<{ done: number; undo: Moved[] }>('zero', { ...scope, before })
-      remember({
-        run: async () => {
-          await api('restore', { moves: undo })
-          latestLoad.current()
-          refreshUnread()
-          notify(counted(done, 'moved back'))
-        },
-      })
-      load()
-      refreshUnread()
-      notify(done ? `${done} marked done. Zero!` : 'Nothing to mark done', done > 0)
-    } catch (e) {
-      notify((e as Error).message)
-    }
   }
 
   function showOriginal() {
@@ -1464,21 +1412,6 @@ export function App() {
     notify(`Images from ${address} will show`)
   }
 
-  function saveSenders(senders: Record<string, Split>) {
-    setSettings((s) => ({ ...s, senders }))
-    api('settings', { senders }).catch((e) => notify(e.message))
-  }
-
-  /** Counts a sender's mail as Important or Other from now on, and Z takes it back. Searching for the other, their conversations leave the list. */
-  function sortSender(address: string, to: Split) {
-    const before = settings.senders ?? {}
-    const after = { ...before, [address]: to }
-    if (splitFilter) setSelectedId(nextAfter(new Set(threads.filter((t) => splitOfThread(t, after) !== splitFilter)))?.latest.id ?? null)
-    saveSenders(after)
-    remember({ run: () => (saveSenders(before), notify('Undone')) })
-    notify(`Mail from ${address} counts as ${to === 'important' ? 'Important' : 'Other'}`, true)
-  }
-
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return openCalendar()
@@ -1710,7 +1643,6 @@ export function App() {
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
-  const otherSide: Split = current && splitOfThread(current) === 'other' ? 'important' : 'other'
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
   // What the toolbar's actions apply to, in the list.
   const listed = openThread ? [] : targets()
@@ -1747,7 +1679,6 @@ export function App() {
             : []),
           { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
           { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: '⇧M', run: () => toggleMute(targets()) },
-          ...(viewRole === 'inbox' && !search ? [{ id: 'zero', label: 'Get me to zero', group: 'Actions', run: getToZero }] : []),
           ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
           { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
         ]
@@ -1773,15 +1704,6 @@ export function App() {
         ]
       : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
-    ...(!inFeeds
-      ? [
-          { id: 'search-important', label: 'Important mail', group: 'Search', keys: 'is:important', run: () => searchFor('is:important') },
-          { id: 'search-other', label: 'Other mail', group: 'Search', keys: 'is:other', run: () => searchFor('is:other') },
-        ]
-      : []),
-    ...(sender && mailOnly
-      ? [{ id: 'sort-sender', label: `Count mail from ${sender} as ${otherSide === 'important' ? 'Important' : 'Other'}`, group: 'Actions', run: () => sortSender(sender, otherSide) }]
-      : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
     ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: 'I', run: togglePerson }] : []),
     ...(openThread && shownPerson
@@ -2133,18 +2055,6 @@ export function App() {
           accounts={accounts}
           onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
           onChanged={() => (refreshCalendars(), refreshAccounts())}
-          onClose={() => setOverlay(null)}
-        />
-      )}
-      {overlay?.name === 'zero' && (
-        <Palette
-          commands={ZERO.map((z, i) => ({
-            id: `zero:${i}`,
-            label: z.label,
-            group: overlay.counts ? `${overlay.counts[i]} message${overlay.counts[i] === 1 ? '' : 's'}` : 'Counting…',
-            run: () => markAllDone(overlay.scope, overlay.cutoffs[i], overlay.counts?.[i]),
-          }))}
-          placeholder={`Mark done in ${overlay.where}…`}
           onClose={() => setOverlay(null)}
         />
       )}

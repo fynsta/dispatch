@@ -43,7 +43,6 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     return () => observer.disconnect()
   }, [hasMore, onMore])
 
-  // Searching for is:important or is:other can find nothing in what has loaded and more further down, which the end of the list goes on to load.
   if (!threads.length && (loading || !hasMore)) return <div className="empty">{loading ? <span className="spinner" /> : empty}</div>
 
   return (

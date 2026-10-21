@@ -95,7 +95,7 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
-/** How Dispatch works for every account: mail links, how long Undo has for a send, and the split inbox. Saved as each changes. */
+/** How Dispatch works for every account: mail links and how long Undo has for a send. Saved as each changes. */
 export function GeneralSettings({
   settings,
   mailApp,
@@ -135,9 +135,7 @@ export function GeneralSettings({
         How long <kbd>Z</kbd> can take a message back after you send it, also a reply from a notification.
       </Hint>
 
-      <Switch label="Sort the inbox into Important and Other" checked={settings.split !== false} onChange={(split) => onSave({ split })} />
-      <Hint>Mail from lists, newsletters and machines is Other, and only Important mail notifies. Off, all mail is Important.</Hint>
-    </div>
+          </div>
   )
 }
 
