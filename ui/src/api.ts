@@ -139,6 +139,8 @@ export type Settings = {
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */
   feeds?: boolean
   appearance?: Appearance
+  /** The keyboard shortcuts given other keys than their own in Settings → Shortcuts, by shortcut; see keys.ts. */
+  keys?: Record<string, string[]>
 }
 /** A file someone and you sent each other, with the message it came with. */
 export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }

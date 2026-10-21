@@ -4,6 +4,7 @@ import { displayName, type Account, type Person, type PersonFile, type PersonInf
 import { shortDate } from './MessageList'
 import { Avatar, hueFor, size } from './Reader'
 import { AccountBadge } from './Sidebar'
+import { titled, useKey } from './keys'
 
 /** A line of the panel the keys go up and down while they are in it: a conversation, or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
@@ -53,6 +54,7 @@ type Props = {
 
 /** Who the other person in the conversation is, and what you have to do with each other, beside the reader; see PERSON.md. */
 export function PersonPanel({ person, people, info, rows, accounts, isOwn, selected, over, always, onPerson, onWrite, onSearch, onOpen, onCopy, onQuickLook, onMenu }: Props) {
+  const key = useKey()
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
   const firstName = name.split(/\s+/)[0]
@@ -78,7 +80,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
             <button
               key={p.address}
               className={p.address?.toLowerCase() === address ? 'on' : undefined}
-              title={`${displayName(p)}  [ ]`}
+              title={titled(displayName(p), [key('person-previous'), key('person-next')].filter(Boolean).join(' ') || undefined)}
               aria-label={displayName(p)}
               aria-pressed={p.address?.toLowerCase() === address}
               onClick={() => onPerson(p)}
@@ -91,7 +93,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       )}
 
       {onMenu ? (
-        <button className="profile" title={`What to do with ${firstName}  .`} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
+        <button className="profile" title={titled(`What to do with ${firstName}`, key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
           <Avatar person={{ name, address }} large />
           <h2>{name}</h2>
         </button>
@@ -124,7 +126,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           <Mails size={14} /> All mail
         </button>
         {onMenu && (
-          <button className="more" title="More  ." aria-label={`More for ${firstName}`} aria-haspopup="menu" onClick={menu}>
+          <button className="more" title={titled('More', key('person-menu'))} aria-label={`More for ${firstName}`} aria-haspopup="menu" onClick={menu}>
             <Ellipsis size={14} />
           </button>
         )}

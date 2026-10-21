@@ -414,7 +414,7 @@ describe('what prints', () => {
     const c = control()
     open(conversation(), { control: c })
     expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Count me in'])
-    act(() => void c.current!.key(new KeyboardEvent('keydown', { key: 'p' })))
+    act(() => void c.current!.act('previous-message'))
     expect(c.current!.printable(true).messages.map((m) => m.snippet)).toEqual(['Do you have time?'])
   })
 

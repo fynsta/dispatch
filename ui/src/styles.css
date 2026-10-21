@@ -3399,3 +3399,84 @@ summary {
 .calendar-server input {
   flex: 1;
 }
+
+/* Settings → Shortcuts: each shortcut, its keys beside it. */
+.key-settings h3 {
+  margin: var(--s6) 0 var(--s1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--faint);
+}
+
+.key-tools {
+  display: flex;
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+
+.key-tools input {
+  flex: 1;
+  min-width: 0;
+}
+
+.key-said {
+  min-height: 1.5em;
+  margin: var(--s2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: 34px;
+  border-bottom: 1px solid var(--line);
+}
+
+.key-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.key-chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+.key-chip .icon {
+  opacity: 0;
+}
+
+.key-row:hover .key-chip .icon,
+.key-chip .icon:focus-visible {
+  opacity: 1;
+}
+
+.key-settings button.key {
+  padding: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.key-settings button.key kbd {
+  min-width: 26px;
+  font-size: var(--text-xs);
+}
+
+.key-settings button.key[data-recording] kbd {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.shortcuts .change-keys {
+  position: absolute;
+  top: var(--s6);
+  right: var(--s6);
+}

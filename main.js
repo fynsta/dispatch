@@ -108,18 +108,32 @@ function alert(text) {
   notification.show()
 }
 
+// The keys given other shortcuts in Settings → Shortcuts, by shortcut, as the UI keeps them; see ui/src/keys.ts.
+let keys = {}
+
+/** A key as the UI writes it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as "G I" has none. */
+function acceleratorOf(key) {
+  if (!key || key.includes(' ')) return undefined
+  const words = { '⌃': 'Ctrl', '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Cmd' }
+  const named = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }
+  const mods = /^[⌃⌥⇧⌘]*/.exec(key)[0]
+  const rest = key.slice(mods.length)
+  return [...[...mods].map((m) => words[m]), named[rest] ?? rest].join('+')
+}
+
 /**
  * The menu bar: the standard App, Edit and Window menus, and Dispatch's own commands, which the window runs as its
  * palette would. The window sees every key first and handles its own, so a shortcut that reaches the menu is one it
  * left alone, such as C typed into the composer: only a click on the item runs the command. The menu's own keys, such
- * as ⌘R for Refresh, are ones the window never handles, and run it either way.
+ * as ⌘R for Refresh, are ones the window never handles, and run it either way, as long as they have ⌘ or ⌃. Each item
+ * shows the key of its shortcut, `accelerator` unless Settings → Shortcuts gave it others.
  */
 function setMenu() {
-  const command = (label, id, accelerator, own = false) => ({
-    label,
-    accelerator,
-    click: (item, window, event) => (event?.triggeredByAccelerator && !own) || show({ type: 'command', id }),
-  })
+  const command = (label, id, accelerator, own = false) => {
+    const key = id in keys ? acceleratorOf(keys[id].find((k) => !k.includes(' '))) : accelerator
+    const commanded = /Cmd|Ctrl/.test(key ?? '')
+    return { label, accelerator: key, click: (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || show({ type: 'command', id }) }
+  }
   const separator = { type: 'separator' }
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -179,7 +193,7 @@ function setMenu() {
           command('Unsubscribe', 'unsubscribe', 'Cmd+U'),
           command('Mark as Spam', 'spam', '!'),
           separator,
-          command('Show Original', 'source'),
+          command('Show Original', 'source', 'Alt+Cmd+U'),
         ],
       },
       { role: 'windowMenu' },
@@ -280,11 +294,18 @@ app.whenReady().then(async () => {
     onNewMail: headless ? undefined : notify,
     onAlert: headless ? undefined : alert,
     // Making the default needs the app's own bundle: run from the repository it would be Electron's.
-    // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow.
+    // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.
     // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so.
     desktop: headless
       ? { pdf, print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined }
-      : { quickLook, mailApp: app.isPackaged ? mailApp : undefined, theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'), print, pdf },
+      : {
+          quickLook,
+          mailApp: app.isPackaged ? mailApp : undefined,
+          theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
+          keys: (changed) => ((keys = changed ?? {}), setMenu()),
+          print,
+          pdf,
+        },
     keepLog: true,
     keepCache: true,
   })

@@ -84,12 +84,14 @@ import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, SettingsWindow, type Section } from './Settings'
+import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu, Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
 import { pdfName, printDocument } from './print'
+import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, titled } from './keys'
 import { hideSplash } from './splash'
 import { senderOf, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
@@ -134,7 +136,19 @@ type FolderSize = { folders: number; messages: number }
 type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
-const GO_KEYS: Record<string, string> = { c: 'calendar', i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
+// The folders the Go to shortcuts go to, by their role.
+const GO_TO: Record<string, string> = {
+  calendar: 'calendar',
+  inbox: 'inbox',
+  'go-starred': 'starred',
+  'go-sent': 'sent',
+  'go-drafts': 'drafts',
+  'go-snoozed': 'snoozed',
+  'go-archive': 'archive',
+  'go-all': 'all',
+  'go-spam': 'spam',
+  'go-trash': 'trash',
+}
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
@@ -147,8 +161,6 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages ? 'It holds no messages' : account.kind === 'google' ? `Its ${counting(messages, 'message')} stay in All mail` : `${counting(messages, 'message')} will be deleted`
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
-// In the calendar, only the keys that do not act on mail go on to the window's: compose, search, shortcuts and G.
-const CALENDAR_KEYS = new Set(['c', '/', '?', 'g'])
 // How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
 const ROOM_FOR_PERSON = 928
 /** Whether the person panel fits beside the conversation, or shows over it. */
@@ -165,6 +177,14 @@ export function App() {
   // Unread feed items, in all feeds (INBOX) and in each, by its ID.
   const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
+  const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
+  /** A shortcut's first key, for the hints beside what it does. */
+  const k = (id: string) => keymap[id]?.[0]
+  /** A hint at the window's foot: the first key of each shortcut, and what they do; nothing if none has a key. */
+  const hint = (label: string, ...ids: string[]) => {
+    const keys = ids.map(k).filter((key) => key !== undefined)
+    return keys.length > 0 && <span>{keys.map((key) => <kbd key={key}>{key}</kbd>).flatMap((el, i) => (i ? [' ', el] : [el]))} {label}</span>
+  }
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
   const accountOrder = settings.sidebar?.accounts
@@ -194,7 +214,8 @@ export function App() {
   const [bodies] = useState(bodyStore)
   // The conversation the pointer is on, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
-  const awaitingGo = useRef(false)
+  // The first key of a sequence pressed, such as G, while the next is awaited.
+  const sequence = useRef<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const undos = useRef<Undo[]>([])
   const anchor = useRef<number | null>(null)
@@ -1554,188 +1575,189 @@ export function App() {
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
 
-  function onKey(key: string): boolean {
-    switch (key) {
-      case 'j':
-      case 'ArrowDown':
-        step(1)
+  /** Runs a shortcut, by its ID in keys.ts; returns whether it was one here. One the palette has runs as it would. */
+  function runShortcut(id: string): boolean {
+    if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
+    if (GO_TO[id]) return goTo(GO_TO[id]), true
+    switch (id) {
+      case 'next':
+      case 'previous':
+        step(id === 'next' ? 1 : -1)
         return true
-      case 'k':
-      case 'ArrowUp':
-        step(-1)
+      case 'select-next':
+      case 'select-previous':
+        if (!openThread) extend(id === 'select-next' ? 1 : -1)
         return true
-      case 'J':
-        if (!openThread) extend(1)
-        return true
-      case 'K':
-        if (!openThread) extend(-1)
-        return true
-      case 'x':
+      case 'select':
         if (!openThread) check(index)
         return true
-      case 'Enter':
-      case 'o':
+      case 'select-all':
+        if (!openThread) setChecked(new Set(threads.map((t) => t.id)))
+        return true
+      case 'open':
         if (!openThread) open(index)
         return true
-      case 'u':
-      case 'Escape':
-        if (key === 'Escape' && checked.size && !openThread) setChecked(new Set())
-        else if (openThread) setReading(false)
+      case 'back':
+        if (openThread) setReading(false)
         else if (search) closeSearch()
         else return false
         return true
-      case 'e':
+      case 'next-message':
+      case 'previous-message':
+      case 'page-down':
+      case 'page-up':
+      case 'open-all':
+        return Boolean(openThread && reader.current?.act(id))
+      case 'palette':
+        setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
+        return true
+      case 'settings':
+        setOverlay((o) => (o?.name === 'settings' ? null : { name: 'settings', section: 'general' }))
+        return true
+      case 'done':
         markDone(targets())
         return true
-      case '#':
+      case 'delete':
         move(targets(), 'trash', counted(targets().length, 'deleted'))
         return true
-      case '!':
+      case 'spam':
         spam(targets())
         return true
-      case 'v':
+      case 'move':
         chooseFolder(targets())
         return true
-      case 's':
+      case 'star':
         star(targets())
         return true
-      case 'h':
+      case 'snooze':
         snooze(targets())
         return true
-      case 'U':
+      case 'read':
         toggleRead(targets())
         return true
-      case 'M':
+      case 'mute':
         toggleMute(targets())
         return true
-      case 'z':
+      case 'unsubscribe':
+        unsubscribe(targets())
+        return true
+      case 'undo':
         undoLast()
         return true
-      case 'r':
-        reply('reply')
+      case 'reply':
+      case 'reply-all':
+      case 'forward':
+        reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : 'forward')
         return true
-      case 'a':
-        reply('all')
-        return true
-      case 'f':
-        reply('forward')
-        return true
-      case 'c':
+      case 'compose':
         compose()
         return true
-      case '/':
+      case 'search':
         openSearch()
         return true
-      case '?':
+      case 'shortcuts':
         setOverlay({ name: 'shortcuts' })
         return true
-      case '0':
+      case 'day-panel':
         toggleDay()
         return true
-      case 'i':
+      case 'person-panel':
         if (openThread) togglePerson()
         return Boolean(openThread)
-      case 'I':
+      case 'person-into':
         if (!openThread || !shownPerson) return false
         if (!personVisible || !roomForPerson()) setPersonOver(true)
         setPersonRow(0)
         return true
-      case '[':
-      case ']':
-        stepPerson(key === ']' ? 1 : -1)
+      case 'person-previous':
+      case 'person-next':
+        stepPerson(id === 'person-next' ? 1 : -1)
         return Boolean(openThread)
-      case '.':
+      case 'person-menu':
         if (openThread && !isFeed(openThread)) openPersonMenu(shownPerson)
         return Boolean(openThread)
-      case 'g':
-        awaitingGo.current = true
-        setTimeout(() => (awaitingGo.current = false), 1500)
-        return true
+      case 'print':
+        if (openThread && desktop.print) print('print')
+        return Boolean(openThread && desktop.print)
     }
-    return false
+    const command = commandsRef.current.find((c) => c.id === id)
+    command?.run()
+    return Boolean(command)
   }
 
   // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
   useLayoutEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const pressed = keyOf(e)
+      if (!pressed) return
+      // The second key of a sequence, such as I after G, finishes it, whatever it is.
+      const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
+      sequence.current = null
+      const place = calendarOpen ? 'calendar' : openThread ? 'reading' : 'list'
+      const ctrl = asCommand(key)
+      const found = lookup(keymap, key, place) ?? (ctrl && lookup(keymap, ctrl, place))
+      const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
+      // With ⌘ or ⌃, the palette opens over anything, settings over anything but the composer, and the sidebar from a field too.
+      if (found === 'palette' && (commanded(key) || !(composing || inField))) {
         e.preventDefault()
-        setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
+        runShortcut(found)
         return
       }
       // The composer and dialogs handle their own keys.
       if (composing || !accounts?.length) return
-      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      if (found === 'settings' && commanded(key)) {
         e.preventDefault()
-        setOverlay((o) => (o?.name === 'settings' ? null : { name: 'settings', section: 'general' }))
+        runShortcut(found)
         return
       }
       if (overlay) {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
-      if (e.metaKey && e.ctrlKey && e.key.toLowerCase() === 's') {
+      if (inField && !(found === 'sidebar' && commanded(key))) return
+      if (key === 'Tab' || key === '⇧Tab') {
         e.preventDefault()
-        toggleSidebar()
+        if (!openThread && !calendarOpen) cycleInbox(e.shiftKey ? -1 : 1)
         return
       }
-      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return
-      if (calendarOpen && e.metaKey && !e.ctrlKey && !e.altKey && ['1', '2', '3'].includes(e.key)) {
+      if (found === 'sequence') {
         e.preventDefault()
-        calendarView.current?.setMode((['day', 'week', 'agenda'] as const)[Number(e.key) - 1])
+        sequence.current = key
+        setTimeout(() => sequence.current === key && (sequence.current = null), 1500)
         return
       }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
-        // What ⌘A and ⌘U act on is mail, which the calendar hides; ⌘Z still takes back the last change.
-        if (calendarOpen && e.key.toLowerCase() !== 'z') return
-        const shortcut = e.key.toLowerCase()
-        if (shortcut === 'a' && !openThread) setChecked(new Set(threads.map((t) => t.id)))
-        else if (shortcut === 'z') undoLast()
-        else if (shortcut === 'u') unsubscribe(targets())
-        else if (shortcut === 'p' && openThread && desktop.print) print('print')
-        else return
+      if (key.includes(' ')) {
         e.preventDefault()
+        if (found) runShortcut(found)
         return
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'Tab') {
-        e.preventDefault()
-        if (!openThread) cycleInbox(e.shiftKey ? -1 : 1)
-        return
-      }
-      if (awaitingGo.current) {
-        awaitingGo.current = false
-        if (e.key === 'p') show({ account: CONTACTS })
-        else if (GO_KEYS[e.key]) goTo(GO_KEYS[e.key])
-        e.preventDefault()
-        return
-      }
-      const key = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
       if (calendarOpen) {
-        if (calendarView.current?.key(key) || (CALENDAR_KEYS.has(key) && onKey(key))) e.preventDefault()
+        if (key === 'Esc' ? calendarView.current?.act('calendar-close') : found && runShortcut(found)) e.preventDefault()
         return
       }
       // In the person panel, after ⇧I, its keys come first.
-      if (openThread && personRow !== null && onPersonKey(key)) {
+      const typed = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
+      if (openThread && personRow !== null && onPersonKey(typed)) {
         e.preventDefault()
         return
       }
-      if (openThread && personOver && key === 'Escape') {
+      if (openThread && personOver && key === 'Esc') {
         e.preventDefault()
         setPersonOver(false)
         return
       }
-      if (inContacts && !openThread && onContactsKey(key)) {
+      // In People, its own keys come first.
+      if (inContacts && !openThread && onContactsKey(typed)) {
         e.preventDefault()
         return
       }
-      // N, P, O and Space move about the conversation being read.
-      if (openThread && reader.current?.key(e)) {
+      if (key === 'Esc') {
+        if (checked.size && !openThread) setChecked(new Set())
+        else if (!runShortcut('back')) return
         e.preventDefault()
         return
       }
-      // Shift with a letter is its capital, whatever the keyboard reports.
-      if (onKey(key)) e.preventDefault()
+      if (found && runShortcut(found)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -1770,37 +1792,37 @@ export function App() {
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
   const commands: Command[] = [
-    { id: 'compose', label: 'Compose', group: 'Actions', keys: 'C', run: compose },
-    { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: 'G C', run: openCalendar },
+    { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
+    { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: k('calendar'), run: openCalendar },
     ...(calendarOpen
       ? [
-          { id: 'calendar-today', label: 'Today', group: 'Calendar', keys: 'T', run: () => calendarView.current?.today() },
-          { id: 'calendar-day', label: 'Day', group: 'Calendar', keys: '⌘1', run: () => calendarView.current?.setMode('day') },
-          { id: 'calendar-week', label: 'Week', group: 'Calendar', keys: '⌘2', run: () => calendarView.current?.setMode('week') },
-          { id: 'calendar-agenda', label: 'Agenda', group: 'Calendar', keys: '⌘3', run: () => calendarView.current?.setMode('agenda') },
+          { id: 'calendar-today', label: 'Today', group: 'Calendar', keys: k('calendar-today'), run: () => calendarView.current?.today() },
+          { id: 'calendar-day', label: 'Day', group: 'Calendar', keys: k('calendar-day'), run: () => calendarView.current?.setMode('day') },
+          { id: 'calendar-week', label: 'Week', group: 'Calendar', keys: k('calendar-week'), run: () => calendarView.current?.setMode('week') },
+          { id: 'calendar-agenda', label: 'Agenda', group: 'Calendar', keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
         ]
-      : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: '0', run: toggleDay }]),
+      : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: k('day-panel'), run: toggleDay }]),
     { id: 'subscribe-calendar', label: 'Subscribe to a calendar', group: 'Calendar', run: () => setOverlay({ name: 'subscribe-calendar' }) },
     { id: 'manage-calendars', label: 'Manage calendars', group: 'Calendar', run: () => setOverlay({ name: 'calendars' }) },
-    { id: 'search', label: 'Search', group: 'Actions', keys: '/', run: openSearch },
-    { id: 'undo', label: 'Undo', group: 'Actions', keys: 'Z', run: undoLast },
-    { id: 'select-all', label: 'Select all', group: 'Actions', keys: '⌘A', run: () => setChecked(new Set(threads.map((t) => t.id))) },
+    { id: 'search', label: 'Search', group: 'Actions', keys: k('search'), run: openSearch },
+    { id: 'undo', label: 'Undo', group: 'Actions', keys: k('undo'), run: undoLast },
+    { id: 'select-all', label: 'Select all', group: 'Actions', keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
     ...(mailOnly
       ? [
-          { id: 'move', label: 'Move to folder', group: 'Actions', keys: 'V', run: () => chooseFolder(targets()) },
-          { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: 'H', run: () => snooze(targets()) },
+          { id: 'move', label: 'Move to folder', group: 'Actions', keys: k('move'), run: () => chooseFolder(targets()) },
+          { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: k('snooze'), run: () => snooze(targets()) },
           ...(viewRole === 'snoozed'
             ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
             : []),
-          { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: '⌘U', run: () => unsubscribe(targets()) },
-          { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: '⇧M', run: () => toggleMute(targets()) },
+          { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: k('unsubscribe'), run: () => unsubscribe(targets()) },
+          { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: k('mute'), run: () => toggleMute(targets()) },
           ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
-          { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
+          { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: k('spam'), run: () => spam(targets()) },
         ]
       : []),
     ...(openThread && desktop.print
       ? [
-          { id: 'print', label: 'Print', group: 'Actions', keys: '⌘P', run: () => print('print') },
+          { id: 'print', label: 'Print', group: 'Actions', keys: k('print'), run: () => print('print') },
           ...(openConversationLength > 1 ? [{ id: 'print-message', label: 'Print this message', group: 'Actions', run: () => print('print', true) }] : []),
         ]
       : []),
@@ -1819,11 +1841,12 @@ export function App() {
         ]
       : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
-    { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
-    ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: 'I', run: togglePerson }] : []),
+    { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: k('sidebar'), run: toggleSidebar },
+    ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
     ...(shownPerson ? personCommands(shownPerson) : []),
-    { id: 'settings', label: 'Settings', group: 'Settings', keys: '⌘,', run: () => openSettings('general') },
+    { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
+    { id: 'shortcut-settings', label: 'Change keyboard shortcuts', group: 'Settings', run: () => openSettings('shortcuts') },
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     {
       id: 'account-settings',
@@ -1853,7 +1876,7 @@ export function App() {
     { id: 'rename-folder', label: 'Rename folder', group: 'Folders', run: () => renameFolder() },
     { id: 'move-folder', label: 'Move folder', group: 'Folders', run: () => moveFolder() },
     { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run: () => deleteFolder() },
-    { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
+    { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
       label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
@@ -1866,8 +1889,8 @@ export function App() {
       group: `Back ${timeOf(new Date(r.at))} if nobody answers`,
       run: () => cancelReminder(r.id),
     })),
-    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => setView({}) },
-    { id: 'contacts', label: 'People', group: 'All accounts', keys: 'G P', run: () => show({ account: CONTACTS }) },
+    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: k('inbox'), run: () => setView({}) },
+    { id: 'contacts', label: 'People', group: 'All accounts', keys: k('contacts'), run: () => show({ account: CONTACTS }) },
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -1886,6 +1909,7 @@ export function App() {
   commandsRef.current = commands
 
   return (
+    <Keys.Provider value={keymap}>
     <div className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}>
       {!sidebar.hidden && (
         <Sidebar
@@ -1915,39 +1939,39 @@ export function App() {
       )}
       <div className="content">
         <header className="top">
-          {sidebar.hidden && <Action icon={<PanelLeftOpen size={16} />} label="Show sidebar" keys="⌃⌘S" onClick={toggleSidebar} />}
+          {sidebar.hidden && <Action icon={<PanelLeftOpen size={16} />} label="Show sidebar" keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
           <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? 'Calendar' : title}</h1>
           {sidebar.hidden && !search && subtitle && !calendarOpen && <span className="where-in muted">{subtitle}</span>}
           {calendarOpen ? null : openThread ? (
             <div className="actions">
-              <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys="U" onClick={() => setReading(false)} />
+              <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys={k('back')} onClick={() => setReading(false)} />
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys="E" onClick={() => move([openThread], 'archive', 'Marked done')} />}
-              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={() => star([openThread])} />
-              <Action icon={<Mail size={16} />} label="Mark unread" keys="⇧U" onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys={k('done')} onClick={() => move([openThread], 'archive', 'Marked done')} />}
+              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys={k('snooze')} onClick={() => snooze([openThread])} />}
+              <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys={k('star')} onClick={() => star([openThread])} />
+              <Action icon={<Mail size={16} />} label="Mark unread" keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <>
-                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={() => chooseFolder([openThread])} />
+                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} onClick={() => chooseFolder([openThread])} />
                   <Action
                     icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
                     label={isMuted(openThread) ? 'Unmute' : 'Mute'}
-                    keys="⇧M"
+                    keys={k('mute')}
                     onClick={() => toggleMute([openThread])}
                   />
                 </>
               )}
-              {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={() => unsubscribe([openThread])} />}
-              {mailOnly && <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={() => spam([openThread])} />}
-              <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={() => move([openThread], 'trash', 'Deleted')} />
+              {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys={k('unsubscribe')} onClick={() => unsubscribe([openThread])} />}
+              {mailOnly && <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />}
+              <Action icon={<Trash2 size={16} />} label="Delete" keys={k('delete')} onClick={() => move([openThread], 'trash', 'Deleted')} />
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
               {mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
-                  <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => reply('reply')} />
-                  <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => reply('all')} />
-                  <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => reply('forward')} />
+                  <Action icon={<Reply size={16} />} label="Reply" keys={k('reply')} onClick={() => reply('reply')} />
+                  <Action icon={<ReplyAll size={16} />} label="Reply all" keys={k('reply-all')} onClick={() => reply('all')} />
+                  <Action icon={<Forward size={16} />} label="Forward" keys={k('forward')} onClick={() => reply('forward')} />
                 </span>
               )}
             </div>
@@ -1967,23 +1991,23 @@ export function App() {
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
               {picked > 0 && <span className="picked">{picked} selected</span>}
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys="E" disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
-              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" disabled={!current} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys="S" disabled={!current} onClick={() => star(listed)} />
+              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
+              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
+              <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys={k('star')} disabled={!current} onClick={() => star(listed)} />
               <Action
                 icon={marksRead ? <MailOpen size={16} /> : <Mail size={16} />}
                 label={marksRead ? 'Mark read' : 'Mark unread'}
-                keys="⇧U"
+                keys={k('read')}
                 disabled={!current}
                 onClick={() => toggleRead(listed)}
               />
               {mailOnly && (
                 <>
-                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" disabled={!current} onClick={() => chooseFolder(listed)} />
-                  <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" disabled={!current} onClick={() => spam(listed)} />
+                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
+                  <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
                 </>
               )}
-              <Action icon={<Trash2 size={16} />} label="Delete" keys="#" disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
+              <Action icon={<Trash2 size={16} />} label="Delete" keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
             </div>
           )}
           <span className="spacer" />
@@ -1992,9 +2016,9 @@ export function App() {
               <span className="position">
                 {index + 1} of {threads.length}
               </span>
-              <Action icon={<ChevronUp size={16} />} label="Previous" keys="K" disabled={index === 0} onClick={() => step(-1)} />
-              <Action icon={<ChevronDown size={16} />} label="Next" keys="J" disabled={index === threads.length - 1} onClick={() => step(1)} />
-              <Action icon={<PanelRight size={16} />} label={personVisible ? 'Hide person' : 'Show person'} keys="I" onClick={togglePerson} />
+              <Action icon={<ChevronUp size={16} />} label="Previous" keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
+              <Action icon={<ChevronDown size={16} />} label="Next" keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+              <Action icon={<PanelRight size={16} />} label={personVisible ? 'Hide person' : 'Show person'} keys={k('person-panel')} onClick={togglePerson} />
             </div>
           )}
           {searchText !== null ? (
@@ -2020,10 +2044,10 @@ export function App() {
               </button>
             </form>
           ) : (
-            <Action icon={<Search size={16} />} label="Search" keys="/" onClick={openSearch} />
+            <Action icon={<Search size={16} />} label="Search" keys={k('search')} onClick={openSearch} />
           )}
-          <Action icon={<CommandIcon size={16} />} label="Commands" keys="⌘K" className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
-          <button className="compose" title="Compose  C" aria-label="Compose" onClick={compose}>
+          <Action icon={<CommandIcon size={16} />} label="Commands" keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
+          <button className="compose" title={titled('Compose', k('compose'))} aria-label="Compose" onClick={compose}>
             <SquarePen size={15} />
             <span className="dispensable">Compose</span>
           </button>
@@ -2133,32 +2157,32 @@ export function App() {
 
         {calendarOpen ? (
           <footer className="hints">
-            <span><kbd>⌘K</kbd> Commands</span>
-            <span><kbd>←</kbd> <kbd>→</kbd> Back, ahead</span>
-            <span><kbd>T</kbd> Today</span>
-            <span><kbd>J</kbd> <kbd>K</kbd> Events</span>
-            <span><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> Day, week, agenda</span>
-            <span><kbd>?</kbd> Shortcuts</span>
+            {hint('Commands', 'palette')}
+            {hint('Back, ahead', 'calendar-back', 'calendar-ahead')}
+            {hint('Today', 'calendar-today')}
+            {hint('Events', 'calendar-next', 'calendar-previous')}
+            {hint('Day, week, agenda', 'calendar-day', 'calendar-week', 'calendar-agenda')}
+            {hint('Shortcuts', 'shortcuts')}
           </footer>
         ) : inContacts && !openThread ? (
           <footer className="hints">
-            <span><kbd>⌘K</kbd> Commands</span>
+            {hint('Commands', 'palette')}
             <span><kbd>C</kbd> Write</span>
             <span><kbd>↵</kbd> All mail</span>
             <span><kbd>.</kbd> Actions</span>
             <span><kbd>/</kbd> Find</span>
-            <span><kbd>?</kbd> Shortcuts</span>
+            {hint('Shortcuts', 'shortcuts')}
           </footer>
         ) : (
           <footer className="hints">
-            <span><kbd>⌘K</kbd> Commands</span>
-            <span><kbd>C</kbd> Compose</span>
-            <span><kbd>E</kbd> Done</span>
-            {mailOnly && <span><kbd>H</kbd> Snooze</span>}
-            <span><kbd>X</kbd> Select</span>
-            <span><kbd>Z</kbd> Undo</span>
-            <span><kbd>/</kbd> Search</span>
-            <span><kbd>?</kbd> Shortcuts</span>
+            {hint('Commands', 'palette')}
+            {hint('Compose', 'compose')}
+            {hint('Done', 'done')}
+            {mailOnly && hint('Snooze', 'snooze')}
+            {hint('Select', 'select')}
+            {hint('Undo', 'undo')}
+            {hint('Search', 'search')}
+            {hint('Shortcuts', 'shortcuts')}
           </footer>
         )}
       </div>
@@ -2175,7 +2199,7 @@ export function App() {
         />
       )}
       {overlay?.name === 'when' && <When title={overlay.title} choices={overlay.choices} onPick={overlay.onPick} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'shortcuts' && <Shortcuts onClose={() => setOverlay(null)} onChange={() => openSettings('shortcuts')} />}
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && (
@@ -2233,6 +2257,7 @@ export function App() {
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
           {overlay.section === 'general' && <GeneralSettings settings={settings} mailApp={desktop.mailApp} onMakeDefault={makeDefaultMailApp} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} onChange={(appearance) => saveSettings({ appearance })} />}
+          {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
             <Accounts
               accounts={accounts}
@@ -2275,7 +2300,7 @@ export function App() {
           {toast.text}
           {toast.undo && (
             <button onClick={() => (setToast(null), undoLast())}>
-              Undo <kbd>Z</kbd>
+              Undo {k('undo') && <kbd>{k('undo')}</kbd>}
             </button>
           )}
         </div>
@@ -2283,5 +2308,6 @@ export function App() {
       {personMenu && <ContextMenu x={personMenu.x} y={personMenu.y} items={personCommands(personMenu.person)} onClose={() => setPersonMenu(null)} />}
       <Tooltip />
     </div>
+    </Keys.Provider>
   )
 }

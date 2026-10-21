@@ -2,6 +2,7 @@ import { AlarmClock, Check, MailOpen, Star } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import type { Thread } from './threads'
+import { titled, useKey } from './keys'
 
 type Props = {
   threads: Thread[]
@@ -28,6 +29,7 @@ type Props = {
 }
 
 export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
+  const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -60,7 +62,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
             onMouseEnter={() => onHover?.(t)}
           >
-            <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
+            <button className="pick" title={titled('Select', key('select'))} aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
               <span className="dot" />
               <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
             </button>
@@ -90,17 +92,17 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="date">{shortDate(t.date)}</span>
             )}
             <span className="quick" onClick={(e) => e.stopPropagation()}>
-              <button title="Star  S" onClick={() => onStar(t)}>
+              <button title={titled('Star', key('star'))} onClick={() => onStar(t)}>
                 <Star size={15} className={t.starred ? 'star' : undefined} />
               </button>
               {/* Feed items are never done, only read. */}
               {t.accountId !== FEEDS ? (
-                <button title="Done  E" onClick={() => onDone(t)}>
+                <button title={titled('Done', key('done'))} onClick={() => onDone(t)}>
                   <Check size={15} />
                 </button>
               ) : (
                 !t.seen && (
-                  <button title="Mark read  E" onClick={() => onDone(t)}>
+                  <button title={titled('Mark read', key('done'))} onClick={() => onDone(t)}>
                     <MailOpen size={15} />
                   </button>
                 )

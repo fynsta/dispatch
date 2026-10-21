@@ -473,7 +473,7 @@ describe('the menu bar', () => {
       'Mute or Unmute': 'Shift+M',
       Unsubscribe: 'Cmd+U',
       'Mark as Spam': '!',
-      'Show Original': undefined,
+      'Show Original': 'Alt+Cmd+U',
       'Keyboard Shortcuts': '?',
     })
   })
@@ -497,6 +497,18 @@ describe('the menu bar', () => {
     await launch()
     for (const [label, item] of Object.entries(items())) if (label !== 'Refresh') item.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).not.toHaveBeenCalled()
+  })
+
+  it('shows the keys Settings → Shortcuts gave, and none for a sequence or for a shortcut without one', async () => {
+    await launch()
+    fake.options.desktop.keys({ compose: ['N'], mute: [], search: ['G S', '⌥⌘F'], refresh: ['⇧⌘R'] })
+    const keys = (label) => items()[label].accelerator
+    expect([keys('Compose'), keys('Mute or Unmute'), keys('Search'), keys('Refresh'), keys('Snooze…')]).toEqual(['N', undefined, 'Alt+Cmd+F', 'Shift+Cmd+R', 'H'])
+    // A key without ⌘ is the window's, even the menu's own command's.
+    fake.options.desktop.keys({ refresh: ['R'] })
+    items().Refresh.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    expect(fake.tell).not.toHaveBeenCalled()
+    fake.options.desktop.keys(undefined)
   })
 
   it('runs its own keys, which the window leaves alone: ⌘R refreshes', async () => {

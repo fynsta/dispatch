@@ -184,13 +184,13 @@ describe('Microsoft calendars', () => {
 })
 
 describe('the day beside the mail', () => {
-  it('shows today with 0, in the person panel’s place, and hides it again', async () => {
+  it('shows today with D, in the person panel’s place, and hides it again', async () => {
     await start()
-    press('0')
+    press('d')
     const panel = await screen.findByRole('complementary', { name: 'Day' })
     expect(panel).toHaveTextContent('Today')
     await waitFor(() => expect(within(panel).getByText('Planning')).toBeTruthy())
-    press('0')
+    press('d')
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull())
   })
 })

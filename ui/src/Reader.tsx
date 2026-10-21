@@ -8,6 +8,7 @@ import type { ReplyKind } from './drafts'
 import { InviteCard } from './Invite'
 import { shortDate } from './MessageList'
 import type { Thread } from './threads'
+import { titled, useKey } from './keys'
 
 /**
  * What the app asks of the reader: to take the keys it knows, which message they are on, and what to print: the
@@ -15,7 +16,8 @@ import type { Thread } from './threads'
  * images show.
  */
 export type ReaderControl = {
-  key: (e: KeyboardEvent) => boolean
+  /** Runs one of the shortcuts for reading, by its ID (see keys.ts); returns whether it was one. */
+  act: (id: string) => boolean
   focused: () => Summary | undefined
   printable: (one?: boolean) => { messages: Summary[]; images: (summary: Summary, message: Message) => boolean }
 }
@@ -45,6 +47,7 @@ type Props = {
 }
 
 export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
+  const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -74,12 +77,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   }
 
   if (control) control.current = {
-    key(e) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return false
-      if (e.key === 'n' || e.key === 'p') go(e.key === 'n' ? 1 : -1)
-      else if (e.key === 'o') openAll()
+    act(id) {
+      if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
+      else if (id === 'open-all') openAll()
       // Space pages through the conversation, ⇧Space back.
-      else if (e.key === ' ') root.current?.parentElement?.scrollBy({ top: (e.shiftKey ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
+      else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
       else return false
       return true
     },
@@ -132,7 +134,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   }
                 >
                   {onPerson ? (
-                    <button className="avatar-button" title={`About ${displayName(m.from)}  I`} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
+                    <button className="avatar-button" title={titled(`About ${displayName(m.from)}`, key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
                       <Avatar person={m.from} />
                     </button>
                   ) : (
@@ -169,7 +171,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         {/* A feed's item is no account's mail, and has nobody to answer. */}
         {thread.accountId !== FEEDS && (
           <button className="reply-hint" onClick={() => onReply('reply')}>
-            Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>
+            Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … {key('reply') && <kbd>{key('reply')}</kbd>}
           </button>
         )}
       </article>

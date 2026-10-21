@@ -4,6 +4,7 @@ import type { Account, CalendarInfo } from './api'
 import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { DayColumn, EventDetail, Hours, useOccurrences } from './CalendarView'
+import { titled, useKey } from './keys'
 
 const HOUR = 48
 
@@ -28,6 +29,7 @@ export function DayPanel({
   onDay: (day: Date) => void
   onClose: () => void
 }) {
+  const key = useKey()
   const [open, setOpen] = useState<Occurrence | null>(null)
   const from = startOfDay(day)
   const to = addDays(day, 1)
@@ -55,7 +57,7 @@ export function DayPanel({
           <ChevronRight size={15} />
         </button>
         <span className="spacer" />
-        <button className="icon" aria-label="Hide the day" title="Hide the day  0" onClick={onClose}>
+        <button className="icon" aria-label="Hide the day" title={titled('Hide the day', key('day-panel'))} onClick={onClose}>
           <X size={15} />
         </button>
       </div>

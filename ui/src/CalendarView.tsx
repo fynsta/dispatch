@@ -3,6 +3,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, u
 import { api, query, type Account, type CalendarEvent, type CalendarInfo } from './api'
 import { daysOf, isAllDay, layoutDay, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
+import { titled, useKey } from './keys'
 import { linkify } from './Reader'
 
 // An hour of the grid is this tall, in pixels; the grid opens at the hour before now, or at eight.
@@ -178,8 +179,8 @@ export function EventDetail({ id, color, onClose }: { id: string; color: string;
 }
 
 export type CalendarHandle = {
-  /** Acts on a key the calendar knows; returns whether it did. */
-  key: (key: string) => boolean
+  /** Runs one of the calendar's shortcuts, by its ID (see keys.ts); returns whether it did anything. */
+  act: (id: string) => boolean
   setMode: (mode: Mode) => void
   today: () => void
 }
@@ -232,33 +233,34 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
   }
 
   useImperativeHandle(ref, () => ({
-    key(key) {
-      switch (key) {
-        case 'ArrowLeft':
+    act(id) {
+      switch (id) {
+        case 'calendar-back':
           setAnchor((a) => step(mode, a, -1))
           return true
-        case 'ArrowRight':
+        case 'calendar-ahead':
           setAnchor((a) => step(mode, a, 1))
           return true
-        case 't':
+        case 'calendar-today':
           setAnchor(startOfDay(new Date()))
           return true
-        case 'j':
-        case 'ArrowDown':
+        case 'calendar-next':
           move(1)
           return true
-        case 'k':
-        case 'ArrowUp':
+        case 'calendar-previous':
           move(-1)
           return true
-        case 'Enter':
-        case 'o':
+        case 'calendar-open':
           if (selected) setOpen(selected)
           return Boolean(selected)
-        case 'Escape':
-        case 'u':
+        case 'calendar-close':
           if (!open) return false
           setOpen(null)
+          return true
+        case 'calendar-day':
+        case 'calendar-week':
+        case 'calendar-agenda':
+          changeMode(id.slice('calendar-'.length) as Mode)
           return true
         default:
           return false
@@ -268,6 +270,7 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
     today: () => setAnchor(startOfDay(new Date())),
   }))
 
+  const key = useKey()
   const openOne = (o: Occurrence) => (setSelected(o.id), setOpen(o.id))
   const opened = open ? list.find((o) => o.id === open) : null
   const shown = calendars.filter((c) => !c.hidden)
@@ -277,19 +280,19 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
       <div className="calendar-head">
         <h1>{titleOf(mode, days)}</h1>
         <div className="calendar-nav">
-          <button className="icon" title="Back  ←" aria-label="Back" onClick={() => setAnchor((a) => step(mode, a, -1))}>
+          <button className="icon" title={titled('Back', key('calendar-back'))} aria-label="Back" onClick={() => setAnchor((a) => step(mode, a, -1))}>
             <ChevronLeft size={16} />
           </button>
-          <button className="ghost" title="Today  T" onClick={() => setAnchor(startOfDay(new Date()))}>
+          <button className="ghost" title={titled('Today', key('calendar-today'))} onClick={() => setAnchor(startOfDay(new Date()))}>
             Today
           </button>
-          <button className="icon" title="Ahead  →" aria-label="Ahead" onClick={() => setAnchor((a) => step(mode, a, 1))}>
+          <button className="icon" title={titled('Ahead', key('calendar-ahead'))} aria-label="Ahead" onClick={() => setAnchor((a) => step(mode, a, 1))}>
             <ChevronRight size={16} />
           </button>
         </div>
         <div className="segmented" role="group" aria-label="View">
-          {(['day', 'week', 'agenda'] as Mode[]).map((m, i) => (
-            <button key={m} aria-pressed={mode === m} title={`${m[0].toUpperCase()}${m.slice(1)}  ⌘${i + 1}`} onClick={() => changeMode(m)}>
+          {(['day', 'week', 'agenda'] as Mode[]).map((m) => (
+            <button key={m} aria-pressed={mode === m} title={titled(m[0].toUpperCase() + m.slice(1), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
               {m[0].toUpperCase() + m.slice(1)}
             </button>
           ))}

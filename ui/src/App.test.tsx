@@ -633,6 +633,17 @@ describe('triage', () => {
     await toasted('Moved back')
   })
 
+  it('runs the keys Settings → Shortcuts gave, and the hints say them', async () => {
+    const server = inbox()
+    server.settings = { keys: { done: ['Y'] } }
+    await start(server)
+    press('e')
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(header().getByRole('button', { name: 'Done' })).toHaveAttribute('title', 'Done  Y')
+    press('y')
+    expect(server.requests('POST move')[0].body.to).toBe('archive')
+  })
+
   it('marks a whole conversation done', async () => {
     const server = await start()
     press('j')

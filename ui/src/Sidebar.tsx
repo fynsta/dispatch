@@ -4,6 +4,7 @@ import { accountName, CONTACTS, FEEDS, hueOf, type Account, type Folder } from '
 import { FeedIcon } from './Feeds'
 import { folderName, moved, sidebarFolders } from './folders'
 import type { Command } from './Palette'
+import { titled, useKey } from './keys'
 
 /** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
 export type View = { account?: string; folder?: string }
@@ -99,6 +100,7 @@ export function Sidebar({
   onManageCalendars,
   onHide,
 }: Props) {
+  const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const openMenu = (e: MouseEvent, accountId: string, path?: string) => {
     const items = folderMenu?.(accountId, path) ?? []
@@ -183,7 +185,7 @@ export function Sidebar({
   return (
     <nav className="sidebar" aria-label="Accounts">
       <div className="sidebar-top">
-        <button className="icon" title="Hide sidebar  ⌃⌘S" aria-label="Hide sidebar" onClick={onHide}>
+        <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
           <PanelLeftClose size={16} />
         </button>
       </div>
@@ -191,7 +193,7 @@ export function Sidebar({
         {accounts.length > 1 && item({}, 'All inboxes', Inbox, total)}
         {/* Calendar and People, beside the mail rather than in an account. */}
         <div className="sidebar-calendar">
-          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title="Calendar  G C" onClick={onCalendar}>
+          <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
             <CalendarDays size={15} />
             <span className="name">Calendar</span>
           </button>
@@ -199,7 +201,7 @@ export function Sidebar({
             <Settings2 size={13} />
           </button>
         </div>
-        {item({ account: CONTACTS }, 'People', Users, 0, 0, 'People  G P')}
+        {item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
         {accounts.map((a) => {
           const open = !collapsed.includes(a.id)
           const name = accountName(a)

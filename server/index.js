@@ -35,7 +35,8 @@ import { unsubscribe } from './unsubscribe.js'
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
  * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, and `theme(theme)`
- * shows the window light, dark or as the system is, as Settings → Appearance says. `print(html, allowed, title)` shows
+ * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
+ * bar the keys Settings → Shortcuts gave its commands. `print(html, allowed, title)` shows
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
  * the addresses in `allowed`.
  */
@@ -47,6 +48,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // Later lines name accounts by ID; these say which servers each one is.
   listAccounts().forEach((account) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
+  desktop?.keys?.(settings().keys)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change, and
@@ -677,6 +679,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const before = settings().signatures
     updateSettings(req.body)
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
+    if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('feeds' in req.body) fetchFeeds()
     res.json(shownSettings())
     if (!req.body.signatures) return

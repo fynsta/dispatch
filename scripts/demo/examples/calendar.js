@@ -10,10 +10,10 @@ async ({ sleep, $, say, press, keydown, click, button, row }) => {
   }
 
   await say('A calendar in Dispatch', 1800)
-  await press('0', () => key('0'))
+  await press('D', () => key('d'))
   await waitFor(() => $('.day-panel .event'))
   seen.push(`day panel: ${texts('.day-panel-head strong')} with ${texts('.day-panel .event-title')}`)
-  await say('0 shows today beside the mail, from the account’s CalDAV calendars', 2600)
+  await say('D shows today beside the mail, from the account’s CalDAV calendars', 2600)
 
   await say('An invitation says what it clashes with')
   await click(row(/Team offsite planning/))
@@ -21,7 +21,7 @@ async ({ sleep, $, say, press, keydown, click, button, row }) => {
   seen.push(`invite: ${$('.invite-clash')?.textContent ?? 'no clash shown'}`)
   seen.push(`day panel now: ${texts('.day-panel-head strong')}, proposed: ${$('.event.proposed') ? 'drawn' : 'missing'}`)
   await say('…and the day beside it is the invitation’s, its time drawn over what is there', 3200)
-  await press('0', () => key('0'))
+  await press('D', () => key('d'))
   await sleep(400)
   await press('U', () => key('u'))
   await sleep(500)
