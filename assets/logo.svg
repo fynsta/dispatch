@@ -2,5 +2,5 @@
   <!-- Dispatch: a "D" that is also an envelope, its flap pointing forward. Cobalt #245acb and white, from the app's design tokens.
        Plain filled shapes on the 120 px grid of Google's logo size; the tile fills the square, and icon.svg insets it for macOS. -->
   <rect width="1024" height="1024" rx="228" fill="#245acb"/>
-  <path fill="#ffffff" d="M273.07 273.07H537.6A238.93 238.93 0 0 1 537.6 750.93H273.07A25.6 25.6 0 0 1 247.47 725.33V699.73L563.2 512L247.47 324.27V298.67A25.6 25.6 0 0 1 273.07 273.07ZM247.47 384L462.74 512L247.47 640Z"/>
+  <path fill="#ffffff" d="M290.19 273.07H537.6A238.93 238.93 0 0 1 537.6 750.93H290.19L568.63 533.27A27 27 0 0 0 568.63 490.73ZM247.47 308.21L508.16 512L247.47 715.79Z"/>
 </svg>
