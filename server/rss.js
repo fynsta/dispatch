@@ -205,8 +205,24 @@ export function readArticle(page, url) {
   }
   const html = content.body.innerHTML
   const text = textFromHtml(html)
-  return text ? { html, text } : null
+  return text ? { html, text, title: article.title ?? '' } : null
 }
+
+/**
+ * Whether an article found on a page is the item's, rather than what else the page has: most of the words the feed sent
+ * for it are in the article. A page that gathers news from elsewhere, as Techmeme's do, holds the item in a line or two,
+ * and what reads as the article there is a list of something else. When the feed sent no more than a few words, such as
+ * "Comments", it is the item's title that the page's title or its article has to say.
+ */
+export function isAbout(article, { title, text }) {
+  const words = (value) => [...new Set(value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])]
+  const said = words(text)
+  const byTitle = said.length < FEW
+  const expected = (byTitle ? words(title) : said).slice(0, 60)
+  const found = new Set(words(byTitle ? `${article.title}\n${article.text}` : article.text))
+  return expected.filter((w) => found.has(w)).length >= expected.length / 2
+}
+const FEW = 8
 
 /** Plain text of HTML: what a preview and search read. */
 export function textFromHtml(html) {

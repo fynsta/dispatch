@@ -90,7 +90,11 @@ const feedSource = {
   email: 'Feeds',
   kind: 'feeds',
   folders: async () => feeds.folders(),
-  page: async (path, at) => feeds.page(path, at),
+  // The first page of a folder fetches its feeds, as a mail folder syncs; see feeds.soon.
+  page: async (path, at) => {
+    if (at == null) feeds.soon(path).catch(() => {})
+    return feeds.page(path, at)
+  },
   search: async (path, q) => ({ messages: feeds.search(path, q) }),
   message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
   // An item is a conversation of its own.

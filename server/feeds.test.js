@@ -111,6 +111,45 @@ describe('following feeds', () => {
     expect(subjects(feeds.page(id).messages)).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1'])
   })
 
+  it('fetches the feeds a folder shows as it is opened, unless they were fetched a moment ago, and tells what they brought', async () => {
+    pages['/a.xml'] = { body: rss(2, 1, 'A') }
+    pages['/b.xml'] = { body: rss(2, 1, 'B') }
+    const a = await feeds.subscribe(`${base}/a.xml`)
+    await feeds.subscribe(`${base}/b.xml`)
+    let told = 0
+    feeds.start(() => told++)
+    try {
+      pages['/a.xml'] = { body: rss(3, 1, 'A') }
+      pages['/b.xml'] = { body: rss(4, 1, 'B') }
+      asked = []
+      // Just followed, they were fetched a moment ago.
+      expect(await feeds.soon(a.id)).toBe(0)
+      expect(asked).toEqual([])
+      const later = Date.now() + 3 * 60_000
+      expect(await feeds.soon(a.id, later)).toBe(1)
+      expect(asked.map((x) => x.path)).toEqual(['/a.xml'])
+      expect(told).toBe(1)
+      // All feeds fetches the others; the one just fetched waits.
+      const db = new DatabaseSync(join(dir, 'feeds.db'))
+      db.prepare('UPDATE feeds SET checked = ? WHERE url = ?').run(new Date(Date.now() - 3 * 60_000).toISOString(), `${base}/b.xml`)
+      db.close()
+      expect(await feeds.soon('INBOX')).toBe(2)
+      expect(asked.map((x) => x.path)).toEqual(['/a.xml', '/b.xml'])
+      expect(told).toBe(2)
+    } finally {
+      feeds.stop()
+    }
+  })
+
+  it('fetches a feed asked for twice at once only once', async () => {
+    pages['/feed.xml'] = { body: rss(1) }
+    const { id } = await feeds.subscribe(`${base}/feed.xml`)
+    pages['/feed.xml'] = { body: rss(2) }
+    asked = []
+    expect(await Promise.all([feeds.refresh(id), feeds.refresh(id)])).toEqual([1, 1])
+    expect(asked).toHaveLength(1)
+  })
+
   it('remembers why a feed could not be fetched, until it can be again', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     const { id } = await feeds.subscribe(`${base}/feed.xml`)
@@ -184,7 +223,7 @@ describe('feed items as messages', () => {
     pages['/posts/3'] = {
       type: 'text/html; charset=utf-8',
       body: `<html><head><title>Post 3</title></head><body><nav><a href="/">Home</a></nav>
-        <article><h1>Post 3</h1><p>${words}</p><p><img src="/pictures/3.png" alt="A picture"> <a href="more">More</a></p><p>${words}</p></article>
+        <article><h1>Post 3</h1><p>Words of post 3. ${words}</p><p><img src="/pictures/3.png" alt="A picture"> <a href="more">More</a></p><p>${words}</p></article>
         <footer>Footer</footer></body></html>`,
     }
     const [three] = feeds.page('INBOX').messages
@@ -211,6 +250,26 @@ describe('feed items as messages', () => {
     expect((await feeds.message(two.uid)).html).toBe('<p>Words of post 2</p>')
     await feeds.message(two.uid)
     expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(1)
+  })
+
+  it('keeps what the feed sent when the page is about something else, as a page gathering news from elsewhere is', async () => {
+    const other = 'Featured podcasts, with an episode every week and the people who host them. '.repeat(20)
+    pages['/posts/3'] = { type: 'text/html', body: `<html><body><p>Words of post 3</p><div id="podcasts"><h2>Featured podcasts</h2><p>${other}</p><p>${other}</p></div></body></html>` }
+    const [three] = feeds.page('INBOX').messages
+    expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3</p>')
+    expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
+  })
+
+  it('shows the article of an item the feed gave no more than a title and a word, when the page says that title', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three, two] = feeds.page('INBOX').messages
+    db.prepare("UPDATE items SET html = '<a>Comments</a>', text = 'Comments' WHERE uid IN (?, ?)").run(three.uid, two.uid)
+    db.close()
+    const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
+    pages['/posts/3'] = { type: 'text/html', body: `<html><head><title>Post 3</title></head><body><article><p>${words}</p><p>${words}</p></article></body></html>` }
+    pages['/posts/2'] = { type: 'text/html', body: `<html><head><title>Something else</title></head><body><article><p>${words}</p><p>${words}</p></article></body></html>` }
+    expect((await feeds.message(three.uid)).html).toContain('Feeds keep the web open')
+    expect((await feeds.message(two.uid)).html).toBe('<a>Comments</a>')
   })
 
   it('tries the page again the next time when it could not be reached', async () => {
@@ -359,6 +418,35 @@ describe('the database', () => {
       ['Done before', true],
     ])
     expect(feeds.unread()).toEqual({ INBOX: 1, f1: 1 })
+  })
+
+  it('forgets articles kept that were not their items’, and keeps the others', () => {
+    feeds.close()
+    const file = join(mkdtempSync(join(tmpdir(), 'dispatch-feeds-')), 'feeds.db')
+    const old = new DatabaseSync(file)
+    const feed = 'Meta expects its capital spending to rise next year, and forecasts revenue above estimates for the quarter'
+    old.exec(`CREATE TABLE feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT, etag TEXT, last_modified TEXT,
+      checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT, added TEXT NOT NULL, icon BLOB, icon_type TEXT, icon_checked TEXT);
+      CREATE TABLE items (uid INTEGER PRIMARY KEY AUTOINCREMENT, feed TEXT NOT NULL, key TEXT NOT NULL,
+        title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0, article TEXT, article_checked TEXT,
+        UNIQUE (feed, key));
+      CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
+      CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
+      CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
+      INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://news.example/feed', 'News', '2026-10-01T00:00:00Z');
+      INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
+        ('f1', 'a', 'Meta raises spending', '2026-10-01T00:00:00Z', '<p>${feed}</p>', 'Featured podcasts every week', '<p>Featured podcasts every week</p>', '2026-10-01T00:00:00Z'),
+        ('f1', 'b', 'Meta raises spending', '2026-10-02T00:00:00Z', '<p>${feed}</p>', '${feed} and more', '<p>${feed} and more</p>', '2026-10-02T00:00:00Z');
+      PRAGMA user_version = 3;`)
+    old.close()
+    feeds.open(join(file, '..'))
+    const db = new DatabaseSync(file)
+    expect(db.prepare('SELECT key, article IS NOT NULL AS kept, text FROM items ORDER BY key').all().map((r) => ({ ...r }))).toEqual([
+      { key: 'a', kept: 0, text: feed },
+      { key: 'b', kept: 1, text: `${feed} and more` },
+    ])
+    db.close()
   })
 
   it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {

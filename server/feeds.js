@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
 import { ago, day, tokens } from './query.js'
-import { feedLinks, iconLinks, readArticle, readFeed, readOpml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 
 /*
  * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
@@ -18,7 +18,7 @@ import { feedLinks, iconLinks, readArticle, readFeed, readOpml, toOpml } from '.
  */
 
 export const ID = 'feeds'
-const VERSION = 3
+const VERSION = 4
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -54,7 +54,8 @@ const SCHEMA = `
     INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
   END;
 `
-// The changes from each version to the next, run in order on a database of an older one: [`SQL that makes version 2`, …].
+// The changes from each version to the next, run in order on a database of an older one: [`SQL that makes version 2`, …],
+// or a function given the database where SQL alone cannot say it.
 const MIGRATIONS = [
   // 2: the sites' icons.
   'ALTER TABLE feeds ADD COLUMN icon BLOB; ALTER TABLE feeds ADD COLUMN icon_type TEXT; ALTER TABLE feeds ADD COLUMN icon_checked TEXT;',
@@ -65,10 +66,21 @@ const MIGRATIONS = [
    CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
    CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
    ALTER TABLE items ADD COLUMN article TEXT; ALTER TABLE items ADD COLUMN article_checked TEXT;`,
+  // 4: an article kept that is not the item's, such as the podcasts on a Techmeme page, goes, and the item says what the feed sent.
+  (db) => {
+    const forget = db.prepare('UPDATE items SET article = NULL, text = ? WHERE uid = ?')
+    for (const row of db.prepare('SELECT uid, title, html, article FROM items WHERE article IS NOT NULL').all()) {
+      const text = textFromHtml(row.html ?? '')
+      // The page's title is not kept; an item the feed gave only a title is left as it is.
+      if (!isAbout({ title: row.title, text: textFromHtml(row.article) }, { title: row.title, text })) forget.run(text, row.uid)
+    }
+  },
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
 const EVERY = 5 * 60_000
+// Opening a feed fetches it, unless it was fetched this recently: the list, open, loads again every minute.
+const RECENT = 2 * 60_000
 const LONGEST = 24 * 3600_000
 // A new feed shows this many of its newest items; the older ones it lists are only remembered, so they never come.
 const FIRST = 10
@@ -107,7 +119,7 @@ export function open(dir = app.getPath('userData')) {
   if (version < VERSION) {
     inTransaction(() => {
       if (version === 0) db.exec(SCHEMA)
-      else MIGRATIONS.slice(version - 1, VERSION - 1).forEach((sql) => db.exec(sql))
+      else MIGRATIONS.slice(version - 1, VERSION - 1).forEach((change) => (typeof change === 'function' ? change(db) : db.exec(change)))
       db.exec(`PRAGMA user_version = ${VERSION}`)
     })
   }
@@ -369,8 +381,16 @@ function save(feedId, items, hidden = () => false) {
 /** Newest first; items without a date keep their place in the feed, which lists the newest first. */
 const byDate = (items) => items.map((item, i) => ({ item, i })).sort((a, b) => (b.item.date && a.item.date ? b.item.date.localeCompare(a.item.date) : 0) || a.i - b.i).map((x) => x.item)
 
+// Feeds being fetched, by ID, so that a feed asked for again while it is fetched waits for that fetch.
+const refreshing = new Map()
+
 /** Fetches a feed again and saves what is new in it; returns how many new items show. */
-export async function refresh(id) {
+export function refresh(id) {
+  if (!refreshing.has(id)) refreshing.set(id, fetchFeed(id).finally(() => refreshing.delete(id)))
+  return refreshing.get(id)
+}
+
+async function fetchFeed(id) {
   const feed = feedOf(id)
   if (!feed) return 0
   const key = `feeds ${id}`
@@ -394,10 +414,12 @@ export async function refresh(id) {
 }
 
 let timer = null
+let told = () => {}
 
 /** Fetches each feed when it is due, one at a time, and calls `onNew` when any brought something. */
 export function start(onNew) {
   if (timer) return
+  told = onNew
   let busy = false
   const round = async () => {
     if (busy) return
@@ -424,6 +446,26 @@ export function start(onNew) {
 export function stop() {
   clearInterval(timer)
   timer = null
+  told = () => {}
+}
+
+/**
+ * Fetches the feeds a folder shows as it is opened, as mail syncs a folder then, unless they were fetched in the last
+ * two minutes: one feed, or all of them, a few at a time. What they bring is told as `start` tells it; the folder shows what
+ * is kept meanwhile. Resolves to how many new items show.
+ */
+export async function soon(path, now = Date.now()) {
+  const due = data()
+    .prepare('SELECT id, checked FROM feeds')
+    .all()
+    .filter((f) => (ALL.includes(path) || f.id === path) && !(f.checked && Date.parse(f.checked) + RECENT > now))
+  let shown = 0
+  const work = async () => {
+    for (let next = due.shift(); next; next = due.shift()) shown += await refresh(next.id)
+  }
+  await Promise.all(Array.from({ length: 4 }, work))
+  if (shown) told()
+  return shown
 }
 
 /** Read items older than KEEP go, but for their key, so that their feed does not bring them again. */
@@ -444,6 +486,9 @@ export function folders() {
     ...list().map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error, icon: f.icon })),
   ]
 }
+
+// The folders that show every feed.
+const ALL = ['INBOX', 'unread', 'starred']
 
 /** What a folder shows, as SQL over `items`. */
 function inFolder(path) {
@@ -468,7 +513,7 @@ export function page(path, at) {
  * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
  */
 export function search(path, text, now = new Date()) {
-  const where = [['INBOX', 'unread', 'starred'].includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
+  const where = [ALL.includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
   for (const token of tokens(text).filter((t) => t.key !== 'in')) {
     const condition = term(token, now)
     if (condition) where.push(token.negated ? { sql: `NOT (${condition.sql})`, params: condition.params } : condition)
@@ -572,7 +617,7 @@ export async function message(uid, { peek = false } = {}) {
 const fetching = new Map()
 
 /**
- * Fetches the page an item links to and keeps the article on it, when it is more than the feed sent, with its text for
+ * Fetches the page an item links to and keeps the article on it, when it is more than the feed sent and about the same, with its text for
  * search. A page that cannot be read is not tried again; one that cannot be reached is, the next time the item opens.
  */
 function fetchArticle(row) {
@@ -581,7 +626,8 @@ function fetchArticle(row) {
       try {
         const page = await get(row.link, { accept: ACCEPT_PAGE })
         const article = readArticle(page.body, page.url)
-        const more = article && article.text.length > row.text.length * LONGER
+        // What a page that is not the item's own has as its article is something else, and the feed's item stays.
+        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row)
         const now = new Date().toISOString()
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
         else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)
