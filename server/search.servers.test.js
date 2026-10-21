@@ -59,6 +59,11 @@ describe('search against Dovecot', () => {
     expect(await search('budget Q2')).toEqual(['Budget for Q2'])
   })
 
+  // Dovecot's index leaves out words such as "for", which alone then find nothing.
+  it('finds words that the index leaves out as they were typed together', async () => {
+    expect(await search('budget for Q3')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
+  })
+
   it('reads terms', async () => {
     expect(await search('from:anna')).toEqual(['Budget for Q2', 'Budget for Q3'])
     expect(await search('to:ben')).toEqual(['Re: Budget for Q3'])

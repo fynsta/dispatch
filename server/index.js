@@ -173,7 +173,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       text: parsed.text ?? '',
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
-      invite,
+      ...(invite && { invite }),
       // An invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
       attachments: parsed.attachments
         .map((a, index) => ({ index, filename: a.filename, contentType: a.contentType, size: a.size, related: a.related }))
@@ -305,7 +305,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(await zero.markDone(accounts, split, before ?? null))
   })
 
-  app.get('/api/scheduled', (req, res) => res.json({ ...schedule.list(), reminders: schedule.reminders() }))
+  app.get('/api/scheduled', (req, res) => res.json(schedule.list()))
+
+  app.get('/api/reminders', (req, res) => res.json(schedule.reminders()))
 
   // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
   app.post('/api/snooze', async (req, res) => {
@@ -413,7 +415,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */
 function isOther(m, { split, senders = {} } = settings()) {
-  return split !== false && (senders[m.from.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
+  return split !== false && (senders[m.from?.address?.toLowerCase()] ?? (m.bulk ? 'other' : 'important')) === 'other'
 }
 
 /** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */

@@ -53,8 +53,17 @@ describe('criteria', () => {
     expect(criteria('in:sent')).toEqual({ all: true })
   })
 
-  it('looks for each word anywhere, all of them', () => {
-    expect(criteria('quarterly budget')).toEqual({ text: 'quarterly', or: [{ text: 'budget' }] })
+  it('looks for each word anywhere, all of them, or for the words as typed', () => {
+    expect(criteria('quarterly budget')).toEqual({ or: [{ text: 'quarterly', or: [{ text: 'budget' }] }, { text: 'quarterly budget' }] })
+    expect(criteria('budget')).toEqual({ text: 'budget' })
+  })
+
+  it('keeps phrases, negated words and terms out of the words typed together', () => {
+    expect(criteria('"exact words" plan')).toEqual({ text: 'exact words', or: [{ text: 'plan' }] })
+    expect(criteria('done with -this from:anna')).toEqual({
+      not: { not: { or: [{ text: 'done', or: [{ text: 'with' }] }, { text: 'done with' }] } },
+      or: [{ not: { text: 'this' }, or: [{ from: 'anna' }] }],
+    })
   })
 
   it('turns terms into IMAP keys', () => {

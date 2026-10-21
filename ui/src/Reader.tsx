@@ -19,8 +19,8 @@ type Props = {
   title: string
   imagesFrom: string[]
   spamLabel: string
-  muted: boolean
-  control: RefObject<ReaderControl | null>
+  muted?: boolean
+  control?: RefObject<ReaderControl | null>
   onBack: () => void
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
@@ -32,7 +32,7 @@ type Props = {
   onUnread: () => void
   onSpam: () => void
   onMove: () => void
-  onMute: () => void
+  onMute?: () => void
   onReply: (kind: ReplyKind) => void
 }
 
@@ -63,7 +63,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
     setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
   }
 
-  control.current = {
+  if (control) control.current = {
     key(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return false
       if (e.key === 'n' || e.key === 'p') go(e.key === 'n' ? 1 : -1)
@@ -112,7 +112,7 @@ export function Reader({ thread, conversation, account, position, total, title, 
         <Action icon={<Star size={16} className={thread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={actions.onStar} />
         <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={actions.onUnread} />
         <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={actions.onMove} />
-        <Action icon={muted ? <Bell size={16} /> : <BellOff size={16} />} label={muted ? 'Unmute' : 'Mute'} keys="⇧M" onClick={actions.onMute} />
+        {actions.onMute && <Action icon={muted ? <Bell size={16} /> : <BellOff size={16} />} label={muted ? 'Unmute' : 'Mute'} keys="⇧M" onClick={actions.onMute} />}
         {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={actions.onUnsubscribe} />}
         <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={actions.onSpam} />
         <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={actions.onTrash} />

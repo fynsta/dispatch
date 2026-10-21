@@ -15,6 +15,7 @@ import {
   type Moved,
   type Muted,
   type Page,
+  type Reminder,
   type Person,
   type Saved,
   type Scheduled,
@@ -81,7 +82,7 @@ const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
-const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId, subject: t.subject })
+const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 // The times "get me to zero" offers to mark done everything before.
 const ZERO: { label: string; ago: number | null }[] = [
   { label: 'Older than a day', ago: 1 },
@@ -95,7 +96,8 @@ export function App() {
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
-  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [], reminders: [] })
+  const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
+  const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
   // Which split of the inbox shows, in the inbox of all accounts.
@@ -175,6 +177,9 @@ export function App() {
   const refreshScheduled = useCallback(() => {
     api<Scheduled>('scheduled')
       .then(setScheduled)
+      .catch(() => {})
+    api<Reminder[]>('reminders')
+      .then(setReminders)
       .catch(() => {})
   }, [])
 
@@ -419,7 +424,7 @@ export function App() {
     const request = snoozing
       ? api<{ undo: Moved[] }>('snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
       : muting
-        ? api<{ undo: Moved[] }>('mute', { threads: list.map(conversationOf) }).finally(refreshMuted)
+        ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })) }).finally(refreshMuted)
         : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
     remember({
       run: async () => {
@@ -964,7 +969,7 @@ export function App() {
       group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
       run: () => editScheduled(s.id),
     })),
-    ...(scheduled.reminders ?? []).map((r) => ({
+    ...reminders.map((r) => ({
       id: `remind:${r.id}`,
       label: `Stop waiting for a reply to “${r.subject || '(no subject)'}”`,
       group: `Back ${timeOf(new Date(r.at))} if nobody answers`,
@@ -1045,7 +1050,7 @@ export function App() {
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-              placeholder="Search, or try from:anna has:attachment in:sent"
+              placeholder={accounts.some((a) => a.kind === 'google') ? 'Search (Gmail syntax works)' : 'Search'}
             />
             <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
               <X size={14} />
@@ -1109,7 +1114,16 @@ export function App() {
             wake={viewRole === 'snoozed' ? wakeOf : undefined}
             loading={loading}
             hasMore={hasMore}
-            empty={search ? 'Nothing matches.' : splitting ? (split === 'important' ? 'All done. Nothing important is waiting.' : 'Nothing in Other.') : `All done. ${title} is empty.`}
+            empty={
+              search
+                ? 'Nothing matches.'
+                : // With mail under the other split, this one says what it is that is done.
+                  splitting && allThreads.length
+                  ? split === 'important'
+                    ? 'All done. Nothing important is waiting.'
+                    : 'Nothing in Other.'
+                  : `All done. ${title} is empty.`
+            }
             onOpen={open}
             onCheck={onCheck}
             onMore={loadMore}

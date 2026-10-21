@@ -121,10 +121,14 @@ function all(list) {
 
 /** The query, without its `in:` terms, as an ImapFlow search query. */
 export function criteria(text, now = new Date()) {
-  const list = tokens(text).flatMap((token) => {
-    if (token.key === 'in') return []
+  const terms = tokens(text).filter((token) => token.key !== 'in')
+  const list = terms.map((token) => {
     const c = criterion(token, now) ?? { text: token.raw.replace(/^-/, '') }
-    return [token.negated ? { not: c } : c]
+    return token.negated ? { not: c } : c
   })
+  // Hosts with a full-text index, Dovecot's among them, leave out words such as "with" and "this", so that each word
+  // alone finds nothing; the words as they were typed together still find what has them.
+  const words = list.filter((c, i) => !terms[i].key && !terms[i].negated && !terms[i].raw.startsWith('"'))
+  if (words.length > 1) list.splice(0, list.length, { or: [all(words), { text: words.map((w) => w.text).join(' ') }] }, ...list.filter((c) => !words.includes(c)))
   return list.length ? all(list) : { all: true }
 }
