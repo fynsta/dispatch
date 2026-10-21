@@ -1,0 +1,85 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { raw, seeder, serversReady, testAccount } from '../test/mail-servers.js'
+import * as mail from './mail.js'
+
+let account
+let client
+
+const put = async (folder, message, flags = ['\\Seen']) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
+const subjects = (messages) => messages.map((m) => m.subject).sort()
+const search = (query, path = 'INBOX') => mail.search(account, path, query).then(subjects)
+
+beforeAll(async () => {
+  await serversReady()
+  account = testAccount()
+  client = await seeder(account)
+  await put('INBOX', { subject: 'Budget for Q3', from: 'Anna Schmidt <anna@example.com>', date: new Date('2026-10-10T09:00:00Z') }, [])
+  await put('INBOX', { subject: 'Lunch?', from: 'Ben Okafor <ben@example.com>', date: new Date('2026-10-12T09:00:00Z') })
+  await put('Archive', { subject: 'Budget for Q2', from: 'Anna Schmidt <anna@example.com>', date: new Date('2026-07-01T09:00:00Z') })
+  await put('Sent', { subject: 'Re: Budget for Q3', from: `Me <${account.email}>`, to: 'Ben Okafor <ben@example.com>', date: new Date('2026-10-11T09:00:00Z') })
+  await put('Trash', { subject: 'Old budget', date: new Date('2026-01-01T09:00:00Z') })
+  // A message with a file is multipart/mixed, which has:attachment looks for.
+  await client.append(
+    'INBOX',
+    [
+      'From: Carla <carla@example.com>',
+      `To: ${account.email}`,
+      'Subject: The contract',
+      'Message-ID: <contract@test.local>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="b"',
+      '',
+      '--b',
+      'Content-Type: text/plain',
+      '',
+      'Attached.',
+      '--b',
+      'Content-Type: application/pdf; name="contract.pdf"',
+      'Content-Disposition: attachment; filename="contract.pdf"',
+      '',
+      'JVBERi0=',
+      '--b--',
+      '',
+    ].join('\r\n'),
+    ['\\Seen'],
+  )
+})
+
+afterAll(async () => {
+  await mail.forget(account.id)
+  await client.logout()
+})
+
+describe('search against Dovecot', () => {
+  it('looks in the inbox, Done and Sent, not in Trash', async () => {
+    expect(await search('budget')).toEqual(['Budget for Q2', 'Budget for Q3', 'Re: Budget for Q3'])
+  })
+
+  it('needs every word', async () => {
+    expect(await search('budget Q2')).toEqual(['Budget for Q2'])
+  })
+
+  it('reads terms', async () => {
+    expect(await search('from:anna')).toEqual(['Budget for Q2', 'Budget for Q3'])
+    expect(await search('to:ben')).toEqual(['Re: Budget for Q3'])
+    expect(await search('is:unread')).toEqual(['Budget for Q3'])
+    expect(await search('has:attachment')).toEqual(['The contract'])
+    expect(await search('budget before:2026-10-01')).toEqual(['Budget for Q2'])
+    expect(await search('budget -from:anna')).toEqual(['Re: Budget for Q3'])
+  })
+
+  it('looks only where in: says', async () => {
+    expect(await search('budget in:done')).toEqual(['Budget for Q2'])
+    expect(await search('budget in:trash')).toEqual(['Old budget'])
+    expect(await search('budget -in:sent')).toEqual(['Budget for Q2', 'Budget for Q3'])
+    expect(await search('in:anywhere budget')).toEqual(['Budget for Q2', 'Budget for Q3', 'Old budget', 'Re: Budget for Q3'])
+  })
+
+  it('looks in the folder being looked at too', async () => {
+    expect(await search('old', 'Trash')).toEqual(['Old budget'])
+  })
+
+  it('says so for a folder there is not', async () => {
+    await expect(search('in:receipts')).rejects.toThrow('has no folder “receipts”')
+  })
+})

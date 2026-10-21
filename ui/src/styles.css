@@ -490,6 +490,11 @@ main {
   color: var(--faint);
 }
 
+.tags {
+  display: flex;
+  gap: var(--s1);
+}
+
 .tag {
   font-size: var(--text-xs);
   font-weight: 500;

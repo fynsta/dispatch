@@ -3,6 +3,7 @@ import { simpleParser } from 'mailparser'
 import { getSecret, woken } from './accounts.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
+import { criteria as toCriteria, scope } from './query.js'
 
 const PAGE = 50
 const ROLES = {
@@ -163,15 +164,43 @@ export function page(account, path, end) {
   })
 }
 
-/** Gmail is searched with its own query syntax across All Mail; other hosts with IMAP's text search in the folder. */
+/**
+ * Searches, newest first, in the folders the query's `in:` names, or else in the folder `path` and wherever else mail is kept:
+ * All Mail on Gmail, which reads the query itself; Inbox, Done and Sent elsewhere, where query.js makes IMAP SEARCH of it.
+ * A message in two of the folders shows once, from the first, so what is in the folder being looked at acts from there.
+ */
 export async function search(account, path, query) {
   const google = account.kind === 'google'
-  const folder = google ? ((await folderFor(account, 'all')) ?? path) : path
-  return inMailbox(account, folder, async (client) => {
-    const uids = (await client.search(google ? { gmraw: query } : { text: query }, { uid: true })) || []
-    if (!uids.length) return []
-    return summaries(account, folder, await client.fetchAll(uids.slice(-PAGE).join(','), SUMMARY, { uid: true }))
+  const list = folderCache.get(account.id) ?? (await folders(account))
+  const { places, without, text } = scope(query)
+  const named = (place) =>
+    list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
+  // Each folder with what Gmail has to be told besides: it has no Done folder, only mail out of the inbox.
+  const where = (places ?? [null]).flatMap((place) => {
+    if (!place) return [path, ...(google ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
+    if (google && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox' }]
+    // All Mail on Gmail has everything but Spam and Trash.
+    if (place === 'anywhere') return list.filter((f) => (google ? ['all', 'spam', 'trash'].includes(f.role) : f.role !== 'starred')).map((f) => ({ path: f.path }))
+    const folder = named(place)
+    if (!folder) throw new Error(`${account.email} has no folder “${place}”.`)
+    return [{ path: folder.path }]
   })
+  const ruledOut = new Set(without.map((place) => named(place)?.path))
+  const found = []
+  for (const { path: folder, also } of where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i)) {
+    const raw = [text, also].filter(Boolean).join(' ')
+    const criteria = google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text)
+    found.push(
+      ...(await inMailbox(account, folder, async (client) => {
+        const uids = (await client.search(criteria, { uid: true })) || []
+        return uids.length ? summaries(account, folder, await client.fetchAll(uids.slice(-PAGE).join(','), SUMMARY, { uid: true })) : []
+      })),
+    )
+  }
+  const seen = new Set()
+  return found
+    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
 }
 
 /**

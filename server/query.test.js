@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { criteria, day, scope, tokens } from './query.js'
+
+const NOW = new Date('2026-10-21T10:00:00Z')
+
+describe('tokens', () => {
+  it('splits words, phrases and terms, each perhaps negated', () => {
+    expect(tokens('budget from:anna "next week" -is:unread subject:"Q3 plan"')).toEqual([
+      { negated: false, key: null, value: 'budget', raw: 'budget' },
+      { negated: false, key: 'from', value: 'anna', raw: 'from:anna' },
+      { negated: false, key: null, value: 'next week', raw: '"next week"' },
+      { negated: true, key: 'is', value: 'unread', raw: '-is:unread' },
+      { negated: false, key: 'subject', value: 'Q3 plan', raw: 'subject:"Q3 plan"' },
+    ])
+  })
+
+  it('reads a phrase left open to the end', () => {
+    expect(tokens('"left open')).toEqual([{ negated: false, key: null, value: 'left open', raw: '"left open' }])
+  })
+})
+
+describe('scope', () => {
+  it('takes in: out of the query, as roles where it names one', () => {
+    expect(scope('invoice in:sent in:Done -in:spam')).toEqual({ places: ['sent', 'archive'], without: ['spam'], text: 'invoice' })
+  })
+
+  it('keeps a folder name it does not know as it is', () => {
+    expect(scope('in:Receipts').places).toEqual(['Receipts'])
+  })
+
+  it('names no places without in:', () => {
+    expect(scope('from:anna')).toEqual({ places: null, without: [], text: 'from:anna' })
+  })
+})
+
+describe('day', () => {
+  it('reads ISO, slashed and German dates as the start of that day', () => {
+    expect(day('2026-10-01')).toEqual(new Date(2026, 9, 1))
+    expect(day('2026/10/01')).toEqual(new Date(2026, 9, 1))
+    expect(day('1.10.2026')).toEqual(new Date(2026, 9, 1))
+    expect(day('1.10.26')).toEqual(new Date(2026, 9, 1))
+  })
+
+  it('refuses days that do not exist', () => {
+    expect(day('2026-02-30')).toBeNull()
+    expect(day('yesterday')).toBeNull()
+  })
+})
+
+describe('criteria', () => {
+  it('searches all mail for an empty query', () => {
+    expect(criteria('')).toEqual({ all: true })
+    expect(criteria('in:sent')).toEqual({ all: true })
+  })
+
+  it('looks for each word anywhere, all of them', () => {
+    expect(criteria('quarterly budget')).toEqual({ text: 'quarterly', or: [{ text: 'budget' }] })
+  })
+
+  it('turns terms into IMAP keys', () => {
+    expect(criteria('from:anna subject:"Q3 plan"')).toEqual({ from: 'anna', or: [{ subject: 'Q3 plan' }] })
+    expect(criteria('is:unread')).toEqual({ seen: false })
+    expect(criteria('is:starred')).toEqual({ flagged: true })
+    expect(criteria('has:attachment')).toEqual({ header: { 'content-type': 'multipart/mixed' } })
+  })
+
+  it('counts Cc and Bcc as whom a message is to, as Gmail does', () => {
+    const to = { or: [{ to: 'ben' }, { cc: 'ben' }, { bcc: 'ben' }] }
+    expect(criteria('to:ben')).toEqual(to)
+    // An OR beside another term goes in twice turned round, which leaves room for the next.
+    expect(criteria('to:ben invoice')).toEqual({ not: { not: to }, or: [{ text: 'invoice' }] })
+  })
+
+  it('reads dates and ages', () => {
+    expect(criteria('before:2026-10-01')).toEqual({ before: new Date(2026, 9, 1) })
+    expect(criteria('after:1.10.2026')).toEqual({ since: new Date(2026, 9, 1) })
+    expect(criteria('older_than:2w', NOW)).toEqual({ before: new Date('2026-10-07T10:00:00Z') })
+    expect(criteria('newer_than:3d', NOW)).toEqual({ since: new Date('2026-10-18T10:00:00Z') })
+  })
+
+  it('turns a term round with a leading minus', () => {
+    expect(criteria('-from:noreply -is:unread')).toEqual({ not: { from: 'noreply' }, or: [{ not: { seen: false } }] })
+  })
+
+  it('searches for what is not a term as text', () => {
+    expect(criteria('label:work')).toEqual({ text: 'label:work' })
+    expect(criteria('before:someday')).toEqual({ text: 'before:someday' })
+    expect(criteria('-has:rocket')).toEqual({ not: { text: 'has:rocket' } })
+  })
+})

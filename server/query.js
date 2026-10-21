@@ -1,0 +1,130 @@
+/*
+ * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
+ *   from:  to:  cc:  bcc:  subject:  has:attachment  is:unread  is:read  is:starred
+ *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent
+ * each of them turned around by a leading -. Gmail reads all of it itself; other hosts get it as IMAP SEARCH.
+ * `in:` says which folders to look in, for every host.
+ */
+
+const DAY = 24 * 3600_000
+const UNITS = { d: DAY, w: 7 * DAY, m: 30 * DAY, y: 365 * DAY }
+// What `in:` may name, as the role of the folder it means.
+const PLACES = {
+  inbox: 'inbox',
+  sent: 'sent',
+  drafts: 'drafts',
+  draft: 'drafts',
+  done: 'archive',
+  archive: 'archive',
+  archived: 'archive',
+  trash: 'trash',
+  bin: 'trash',
+  spam: 'spam',
+  junk: 'spam',
+  snoozed: 'snoozed',
+  starred: 'starred',
+  all: 'anywhere',
+  anywhere: 'anywhere',
+}
+
+/** The query in pieces: { negated, key, value, raw }, `key` null for a plain word or phrase. */
+export function tokens(text) {
+  const found = []
+  for (const match of text.matchAll(/(-?)(?:([a-z_]+):)?(?:"([^"]*)"?|(\S+))/gi)) {
+    const [raw, minus, key, quoted, bare] = match
+    const value = quoted ?? bare ?? ''
+    if (!value && !key) continue
+    found.push({ negated: Boolean(minus), key: key?.toLowerCase() ?? null, value, raw })
+  }
+  return found
+}
+
+/**
+ * Takes the `in:` terms out of a query: `places` are the roles or folder names they named (null for none),
+ * `without` those they ruled out, and `text` the rest of the query.
+ */
+export function scope(text) {
+  const places = []
+  const without = []
+  const rest = []
+  for (const token of tokens(text)) {
+    if (token.key !== 'in' || !token.value) rest.push(token.raw)
+    else (token.negated ? without : places).push(PLACES[token.value.toLowerCase()] ?? token.value)
+  }
+  return { places: places.length ? places : null, without, text: rest.join(' ') }
+}
+
+/** A day as people write it: 2026-10-01, 2026/10/01, 1.10.2026 or 1.10.26; its start, in local time. */
+export function day(value) {
+  let match = value.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/)
+  if (match) return valid(+match[1], +match[2], +match[3])
+  match = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/)
+  if (match) return valid(match[3].length === 2 ? 2000 + +match[3] : +match[3], +match[2], +match[1])
+  return null
+}
+
+function valid(year, month, date) {
+  const result = new Date(year, month - 1, date)
+  return result.getMonth() === month - 1 && result.getDate() === date ? result : null
+}
+
+/** `older_than:` and `newer_than:`: 3d, 2w, 6m, 1y back from now. */
+function ago(value, now) {
+  const match = value.match(/^(\d+)([dwmy])$/i)
+  return match ? new Date(now.getTime() - +match[1] * UNITS[match[2].toLowerCase()]) : null
+}
+
+/** One term as an ImapFlow search query, or null for one that is not a term (then it is searched for as text). */
+function criterion({ key, value }, now) {
+  if (!value) return null
+  switch (key) {
+    case null:
+      return { text: value }
+    case 'from':
+    case 'cc':
+    case 'bcc':
+    case 'subject':
+      return { [key]: value }
+    // As in Gmail, whom a message is to includes its Cc and Bcc.
+    case 'to':
+      return { or: [{ to: value }, { cc: value }, { bcc: value }] }
+    // A message with attachments is, nearly always, multipart/mixed.
+    case 'has':
+      return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
+    case 'is': {
+      const flag = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }[value.toLowerCase()]
+      return flag ?? null
+    }
+    case 'before':
+    case 'after':
+    case 'since': {
+      const date = day(value)
+      return date && (key === 'before' ? { before: date } : { since: date })
+    }
+    case 'older_than':
+    case 'newer_than': {
+      const date = ago(value, now)
+      return date && (key === 'older_than' ? { before: date } : { since: date })
+    }
+  }
+  return null
+}
+
+/** Every one of `list`. ImapFlow has no AND: each next one goes in a one-armed OR, which passes it through as it is. */
+function all(list) {
+  return list.reduceRight((next, c) => {
+    if (!next) return c
+    // A term that is an OR itself leaves no room for the next one beside it, so it goes in twice turned round.
+    return { ...('or' in c ? { not: { not: c } } : c), or: [next] }
+  }, null)
+}
+
+/** The query, without its `in:` terms, as an ImapFlow search query. */
+export function criteria(text, now = new Date()) {
+  const list = tokens(text).flatMap((token) => {
+    if (token.key === 'in') return []
+    const c = criterion(token, now) ?? { text: token.raw.replace(/^-/, '') }
+    return [token.negated ? { not: c } : c]
+  })
+  return list.length ? all(list) : { all: true }
+}

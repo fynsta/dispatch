@@ -117,6 +117,10 @@ export function App() {
   latestView.current = viewKey
   const emailOf = (id?: string) => accounts?.find((a) => a.id === id)?.email ?? ''
   const roleOf = (accountId: string, path: string) => folders[accountId]?.find((f) => f.path === path)?.role ?? null
+  const folderLabelOf = (accountId: string, path: string) => {
+    const folder = folders[accountId]?.find((f) => f.path === path)
+    return folder ? folderName(folder) : path
+  }
   const viewRole = view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox'
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
 
@@ -853,7 +857,7 @@ export function App() {
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-              placeholder={accounts.some((a) => a.kind === 'google') ? 'Search (Gmail syntax works)' : 'Search'}
+              placeholder="Search, or try from:anna has:attachment in:sent"
             />
             <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
               <X size={14} />
@@ -910,6 +914,7 @@ export function App() {
             selecting={picked > 0}
             isOwn={isOwn}
             accountLabel={accounts.length > 1 && !view.account ? (id) => label(accounts.find((a) => a.id === id)!) : undefined}
+            folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
             wake={viewRole === 'snoozed' ? wakeOf : undefined}
             loading={loading}
             hasMore={hasMore}

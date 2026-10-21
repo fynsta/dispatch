@@ -10,6 +10,8 @@ type Props = {
   selecting: boolean
   isOwn: (person: Person) => boolean
   accountLabel?: (accountId: string) => string
+  /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
+  folderLabel?: (thread: Thread) => string | undefined
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
   wake?: (thread: Thread) => string | undefined
   loading: boolean
@@ -22,7 +24,7 @@ type Props = {
   onStar: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, wake, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, folderLabel, wake, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -64,7 +66,12 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="subject">{t.subject || '(no subject)'}</span>
               <span className="snippet">{t.latest.snippet}</span>
             </span>
-            {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
+            {(accountLabel || folderLabel) && (
+              <span className="tags">
+                {folderLabel?.(t) && <span className="tag">{folderLabel(t)}</span>}
+                {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
+              </span>
+            )}
             {t.starred && <Star className="star" size={13} />}
             {wakes ? (
               <span className="date wakes" title={`Comes back ${wakes}`}>
