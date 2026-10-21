@@ -323,6 +323,15 @@ describe('mail links', () => {
     expect(fake.tell).toHaveBeenCalledWith({ type: 'mailto', url: 'MAILTO:anna@example.com' })
   })
 
+  it('hands Dispatch’s own links to the window, also the one that launched it', async () => {
+    await launch({ before: () => fake.appHandlers['open-url']({ preventDefault() {} }, 'dispatch://search?q=lunch') })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'link', url: 'dispatch://search?q=lunch' })
+    const event = { preventDefault: vi.fn() }
+    fake.appHandlers['open-url'](event, 'DISPATCH://compose?to=anna@example.com')
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'DISPATCH://compose?to=anna@example.com' })
+  })
+
   it('leaves other links alone', async () => {
     await launch()
     const event = { preventDefault: vi.fn() }

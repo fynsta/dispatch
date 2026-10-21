@@ -11,18 +11,20 @@ const headless = process.env.DISPATCH_HEADLESS === '1'
 app.setName('Dispatch')
 let origin
 let server
-// A mail link that launched Dispatch comes before the server is up, and is written once it is.
-let mailto = null
+// A link that launched Dispatch comes before the server is up, and is opened once it is.
+let launchedBy = null
 // Notifications are kept until they close: one that is collected takes its buttons' handlers with it.
 const notifications = new Set()
 
 // Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes; it becomes the
 // default only when asked to, from ⌘K, since macOS has the user confirm that and it is theirs to choose.
+// dispatch: links are its own, for Shortcuts and scripts; the window reads them, and they only ever open something.
 app.on('open-url', (event, url) => {
-  if (!/^mailto:/i.test(url)) return
+  const type = /^mailto:/i.test(url) ? 'mailto' : /^dispatch:/i.test(url) ? 'link' : null
+  if (!type) return
   event.preventDefault()
-  if (server) show({ type: 'mailto', url })
-  else mailto = url
+  if (server) show({ type, url })
+  else launchedBy = { type, url }
 })
 
 /** Brings a window forward, opening one if none is, and hands the UI `event`, which waits for it to have loaded. */
@@ -218,8 +220,8 @@ app.whenReady().then(async () => {
     return
   }
   setMenu()
-  show(mailto && { type: 'mailto', url: mailto })
-  mailto = null
+  show(launchedBy)
+  launchedBy = null
   app.on('activate', () => BrowserWindow.getAllWindows().length || openWindow())
 })
 

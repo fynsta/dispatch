@@ -56,6 +56,7 @@ import {
 import { Composer, type Attaching } from './Composer'
 import { blankDraft, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
+import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
@@ -63,7 +64,7 @@ import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
-import { parseMailto } from './mailto'
+import { parseMailto, type MailLink } from './mailto'
 import { hideSplash } from './splash'
 import { senderOf, splitOf, splitTerm, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
@@ -93,8 +94,9 @@ type ServerEvent =
   | { type: 'open'; id: string }
   | { type: 'scheduled' }
   | { type: 'notice'; text: string }
-  // From the Mac app: a mail link opened, a reply typed into a notification, and a command picked in the menu bar.
+  // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
   | { type: 'mailto'; url: string }
+  | { type: 'link'; url: string }
   | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
   | { type: 'command'; id: string }
 /** What the Mac app offers beyond the browser; see /api/desktop. */
@@ -126,6 +128,7 @@ const ZERO: { label: string; ago: number | null }[] = [
 export function App() {
   const [unordered, setAccounts] = useState<Account[] | null>(null)
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
+  const [foldersLoaded, setFoldersLoaded] = useState(false)
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
   const [settingsLoaded, setSettingsLoaded] = useState(false)
@@ -204,6 +207,7 @@ export function App() {
   const refreshFolders = useCallback(async () => {
     const result = await api<{ accountId: string; email?: string; folders?: Folder[]; error?: string }[]>('folders')
     setFolders(Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!])))
+    setFoldersLoaded(true)
     result.filter((r) => r.error).forEach((r) => notify(`${r.email}: ${r.error}`))
   }, [notify])
 
@@ -349,15 +353,17 @@ export function App() {
     return () => clearInterval(timer)
   }, [reading, serverQuery, load, refreshUnread, refreshScheduled])
 
-  // What the Mac app asks for waits until there are accounts to write from, and their signatures.
+  // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
-  const ready = Boolean(accounts?.length) && settingsLoaded
+  const ready = Boolean(accounts?.length) && settingsLoaded && foldersLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   onEvent.current = (event) => {
-    if ((event.type === 'mailto' || event.type === 'reply' || event.type === 'command') && !ready) {
+    if ((event.type === 'mailto' || event.type === 'link' || event.type === 'reply' || event.type === 'command') && !ready) {
       waiting.current.push(event)
     } else if (event.type === 'mailto') {
       writeTo(event.url)
+    } else if (event.type === 'link') {
+      openLink(event.url)
     } else if (event.type === 'reply') {
       replyFromNotification(event.item, event.text)
     } else if (event.type === 'command') {
@@ -755,12 +761,30 @@ export function App() {
   /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
   function writeTo(url: string) {
     const id = view.account ?? accounts?.[0]?.id
-    if (!id) return
-    const { body, ...fields } = parseMailto(url)
+    if (id) writeLink(id, undefined, parseMailto(url))
+  }
+
+  function writeLink(accountId: string, from: string | undefined, { body, ...fields }: MailLink) {
     if (composing) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
     setOverlay(null)
-    const draft = blankDraft(id, settings.signatures?.[id])
+    const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
     setComposing({ draft: { ...draft, ...fields, text: body + draft.text } })
+  }
+
+  /** A dispatch: link, from Shortcuts or a script: the composer, a search or a folder, which leaves a message being written alone. */
+  function openLink(url: string) {
+    const link = parseLink(url)
+    if (!link) return notify(`Dispatch does not know the link ${url}.`, false, 6000)
+    const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: view.account })
+    if ('error' in target) return notify(target.error, false, 6000)
+    if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
+    if (composing) return notify('Send or close this message first.', false, 6000)
+    setReading(false)
+    if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
+    setOverlay(null)
+    setView(target.view)
+    if (target.search) searchFor(target.search)
+    else closeSearch()
   }
 
   /** A reply typed into a notification: written above the quote, as R would, and sent as the composer sends. */

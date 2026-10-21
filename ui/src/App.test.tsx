@@ -1444,6 +1444,61 @@ describe('from the Mac app', () => {
     expect(field('Subject')).toHaveValue('Plans')
   })
 
+  it('writes from the send-as address a dispatch: link names, with its signature', async () => {
+    const server = twoAccounts()
+    server.sendAs = { a2: [{ name: 'Team', email: 'team@work.org', source: 'google' }] }
+    server.settings = { signatures: { a1: 'Me', 'a2 team@work.org': 'The team' } }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET identities')).toHaveLength(1))
+    emit({ type: 'link', url: 'dispatch://compose?to=anna@example.com&subject=Plans&body=Hi&from=team@work.org' })
+    await waitFor(() => expect(field('From')).toHaveValue('a2 team@work.org'))
+    expect(field('To')).toHaveValue('anna@example.com')
+    expect(field('Subject')).toHaveValue('Plans')
+    expect(body()).toHaveValue('Hi\n\n-- \nThe team')
+    // Only the composer opens: what is sent is still the user's to send.
+    expect(server.requests('POST send')).toHaveLength(0)
+  })
+
+  it('searches for a dispatch: link, in the account it names', async () => {
+    const server = await start(twoAccounts())
+    emit({ type: 'link', url: 'dispatch://search?q=news&account=me@work.org' })
+    await waitFor(() => expect(title()).toBe('Search'))
+    expect(searchField()).toHaveValue('news')
+    expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('news')
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
+  })
+
+  it('opens the folder a dispatch: link names, and every inbox again', async () => {
+    const server = await start(twoAccounts())
+    emit({ type: 'link', url: 'dispatch://open?account=me@work.org&folder=sent' })
+    await waitFor(() => expect(title()).toBe('Sent'))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a2')
+    emit({ type: 'link', url: 'dispatch://open' })
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBeNull()
+  })
+
+  it('opens a dispatch: link that came before the folders had loaded', async () => {
+    const server = twoAccounts()
+    server.install()
+    render(<App />)
+    emit({ type: 'link', url: 'dispatch://open?account=me@work.org&folder=Projects' })
+    await waitFor(() => expect(title()).toBe('Projects'))
+  })
+
+  it('says what it cannot open from a dispatch: link, and keeps the message being written', async () => {
+    await start()
+    emit({ type: 'link', url: 'dispatch://compose?from=someone@else.org' })
+    await toasted('There is no account or address someone@else.org to write from.')
+    emit({ type: 'link', url: 'dispatch://send?to=anna@example.com' })
+    await toasted('Dispatch does not know the link dispatch://send?to=anna@example.com.')
+    press('c')
+    fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
+    emit({ type: 'link', url: 'dispatch://open?folder=sent' })
+    await toasted('Send or close this message first.')
+    expect(field('Subject')).toHaveValue('Plans')
+  })
+
   it('sends a reply typed into a notification after the usual delay, which Z takes back', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = await start()

@@ -17,6 +17,10 @@ A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsof
 - **Recipients.** To, Cc and Bcc suggest the people you write to and hear from.
 - **New mail.** Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same five seconds in which `Z` in the window takes it back.
 - **Mail links.** Dispatch opens `mailto:` links in the composer, with To, Cc, Bcc, Subject and the body filled in, also when the link starts it. ⌘K → Make Dispatch the default mail app makes it the app macOS opens them in.
+- **Shortcuts.** `dispatch:` links open the composer, a search or a folder, so Shortcuts' Open URLs, Raycast, Alfred or `open` in a script can start them. A link only ever opens something; what to send stays yours to send. `account` and `from` take an address, or an account's name in Dispatch; `folder` takes a folder's name, path or role, such as `sent` or `done`. Without `folder`, `open` shows the account's inbox, or all of them.
+  - `dispatch://compose?to=anna@example.com&cc=…&bcc=…&subject=Lunch%3F&body=…&from=me@work.com`
+  - `dispatch://search?q=from%3Aanna+has%3Aattachment&account=me@work.com`
+  - `dispatch://open?account=me@work.com&folder=Projects%2FAcme`
 - **Menu bar.** Compose, Search, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay the window's: `C` typed in the composer stays a letter.
 - **Quick Look.** The eye beside an attachment, or `Space` on it, shows it in Quick Look without saving it anywhere you'd have to clean up.
 - **Snooze.** `H` puts a conversation away until later today, tomorrow, the weekend, next week or a time you type (“fri 3pm”, “in 2 hours”, “3.11.”). It waits in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. `G` `H` shows what is snoozed and when it comes back.
