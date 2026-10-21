@@ -6,7 +6,7 @@ import type { Bodies } from './bodies'
 import { darken } from './dark'
 import type { ReplyKind } from './drafts'
 import { InviteCard } from './Invite'
-import { shortDate } from './MessageList'
+import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { titled, useKey } from './keys'
 
@@ -32,6 +32,10 @@ type Props = {
   bodies: Bodies
   imagesFrom: string[]
   muted?: boolean
+  /** On Gmail, the labels the conversation has, each with its color if it has one. */
+  labels?: { name: string; color?: string }[]
+  /** A label clicked, to show its list. */
+  onLabel?: (path: string) => void
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
@@ -46,7 +50,7 @@ type Props = {
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -113,6 +117,9 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         <h1>
           {thread.subject || '(no subject)'}
           {muted && <span className="tag">Muted</span>}
+          {labels.map((l) => (
+            <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
+          ))}
         </h1>
         <div className="conversation">
           {list.map((m, i) => {

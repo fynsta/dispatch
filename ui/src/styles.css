@@ -3523,3 +3523,46 @@ summary {
   gap: var(--s3);
   padding: var(--s1) 0;
 }
+
+/* A Gmail label on a conversation, tinted with its color where it has one. */
+.tag.label {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.tag.label {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+button.tag.label:hover {
+  opacity: 0.8;
+}
+
+.tag.label[style] {
+  background: color-mix(in srgb, var(--label) 22%, transparent);
+  color: color-mix(in srgb, var(--label) 60%, var(--fg));
+}
+
+.palette-item > span.check {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1.5px solid var(--faint);
+  border-radius: 4px;
+}
+
+.palette-item > span.check + span {
+  flex: 1;
+}
+
+.palette-item > span.check[data-on] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}

@@ -7,7 +7,7 @@ import { saveAccount } from './accounts.js'
 import * as cache from './cache.js'
 
 const { mail } = vi.hoisted(() => ({
-  mail: { setFlag: vi.fn(), move: vi.fn(), restore: vi.fn(), discardDraft: vi.fn(), folderFor: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
+  mail: { setFlag: vi.fn(), move: vi.fn(), restore: vi.fn(), discardDraft: vi.fn(), label: vi.fn(), folderFor: vi.fn(), reconnect: vi.fn(), uidFor: vi.fn() },
 }))
 vi.mock('./mail.js', () => mail)
 
@@ -158,6 +158,16 @@ describe('while it cannot be reached', () => {
     expect(outbox.list().waiting.at(-1).what).toBe('Delete a draft')
   })
 
+  it('labels a conversation in the copy, and says what waits', async () => {
+    cache.put(account.id, 'INBOX', [record(3, 'Flights', { threadId: 't3', labels: ['Work'] })])
+    await goOffline()
+    await outbox.label(account, [{ threadId: 't3', ids: [] }], { add: ['Travel'], remove: ['Work'] }, ['Flights'])
+    expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Travel'])
+    expect(outbox.list().waiting.at(-1).what).toBe('Label “Flights” Travel; Take Work off “Flights”')
+    outbox.cancel(outbox.list().waiting.at(-1).id)
+    expect(cache.page(account.id, 'INBOX', 0, 50).find((m) => m.uid === 3).labels).toEqual(['Work'])
+  })
+
   it('calls off a flag by setting it back', async () => {
     await goOffline()
     outbox.cancel(outbox.list().waiting[0].id)
@@ -182,6 +192,15 @@ describe('once the server answers again', () => {
     expect(outbox.list()).toEqual({ offline: [], waiting: [] })
     expect(notices().at(-1)).toBe('me@example.com is back. What you did offline is done.')
     expect(events).toContainEqual({ type: 'mail', accountId: account.id })
+  })
+
+  it('labels what was labelled offline', async () => {
+    await goOffline()
+    await outbox.label(account, [{ threadId: 't3', ids: [] }, { threadId: 't4', ids: [] }], { add: ['Travel'], remove: [] })
+    expect(outbox.list().waiting.at(-1).what).toBe('Label 2 conversations Travel')
+    mail.reconnect.mockResolvedValue()
+    await expect(outbox.flush(account.id)).resolves.toBe(2)
+    expect(mail.label).toHaveBeenCalledWith(account, [{ threadId: 't3', ids: [] }, { threadId: 't4', ids: [] }], expect.objectContaining({ add: ['Travel'], remove: [] }))
   })
 
   it('finds by Message-ID what a host without UIDPLUS moved', async () => {

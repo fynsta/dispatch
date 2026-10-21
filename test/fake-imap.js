@@ -118,6 +118,8 @@ export class FakeHost {
     this.refuseMove = false
     this.failConnect = 0
     this.down = false
+    // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
+    this.gmail = folders.some((f) => f.specialUse === '\\All')
     for (const folder of folders) this.addFolder(folder)
     hosts.set(name, this)
   }
@@ -153,7 +155,7 @@ export class FakeHost {
   put(path, message) {
     const box = this.box(path)
     const prevCount = box.messages.length
-    const copy = { ...message, uid: box.nextUid++, flags: new Set(message.flags), labels: new Set(message.labels) }
+    const copy = { ...message, uid: box.nextUid++, flags: new Set(message.flags), labels: this.gmail ? message.labels : new Set(message.labels) }
     box.messages.push(copy)
     this.announce(box, prevCount)
     return copy
@@ -278,6 +280,7 @@ export class FakeImapFlow extends EventEmitter {
     if (query.envelope) result.envelope = m.envelope
     if (query.internalDate) result.internalDate = m.internalDate
     if (query.threadId && m.threadId) result.threadId = m.threadId
+    if (query.labels && this.host.gmail) result.labels = new Set(m.labels)
     if (query.source) result.source = m.source
     if (query.headers) {
       const lines = fieldsOf(m.source).filter((f) => query.headers.includes(f.name)).flatMap((f) => f.lines)
@@ -338,7 +341,20 @@ export class FakeImapFlow extends EventEmitter {
 
   async messageFlagsRemove(range, flags, options = {}) {
     this.record('messageFlagsRemove', range, flags, options)
-    for (const { m } of this.resolve(range, options.uid)) flags.forEach((f) => m.flags.delete(f))
+    for (const { m } of this.resolve(range, options.uid)) {
+      if (!options.useLabels) {
+        flags.forEach((f) => m.flags.delete(f))
+        continue
+      }
+      // A label taken off takes the message out of that label's folder.
+      for (const label of flags) {
+        m.labels.delete(label)
+        const path = label === '\\Inbox' ? 'INBOX' : label
+        if (!this.host.mailboxes.has(path)) continue
+        const there = this.host.messages(path)
+        for (const copy of there.filter((c) => c.labels === m.labels)) there.splice(there.indexOf(copy), 1)
+      }
+    }
     return true
   }
 

@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   SquarePen,
   Star,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react'
@@ -169,6 +170,10 @@ const ROOM_FOR_PERSON = 928
 const roomForPerson = () => (document.querySelector('.content')?.clientWidth ?? 0) >= ROOM_FOR_PERSON
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
+/** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
+const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
+/** The labels of the user's own a conversation's messages have, by their folders' paths. */
+const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
 const conversationOf = (t: Thread) => ({ items: t.messages.map(itemOf), ids: idsOf(t.messages), threadId: t.latest.threadId })
 export function App() {
@@ -291,11 +296,14 @@ export function App() {
     toastTimer.current = setTimeout(() => setToast(null), duration)
   }, [])
 
+  /** Lists every account's folders again, and resolves to them, by account. */
   const refreshFolders = useCallback(async () => {
     const result = await api<{ accountId: string; email?: string; folders?: Folder[]; error?: string }[]>('folders')
-    setFolders(Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!])))
+    const listed = Object.fromEntries(result.filter((r) => r.folders).map((r) => [r.accountId, r.folders!]))
+    setFolders(listed)
     setFoldersLoaded(true)
     result.filter((r) => r.error).forEach((r) => notify(`${r.email}: ${r.error}`))
+    return listed
   }, [notify])
 
   const refreshAccounts = useCallback(async () => {
@@ -1049,6 +1057,116 @@ export function App() {
     setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…', typed })
   }
 
+  const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
+  /** A Gmail account's labels of the user's own: its folders without a role, which on Gmail are labels, but Gmail's own. */
+  const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
+  /** Labels as the list and the reader show them: by path, as Gmail names a label in another, in their colors. */
+  const shownLabels = (accountId: string, paths: string[]) =>
+    paths.map((path) => ({ name: path, color: folders[accountId]?.find((f) => f.path === path)?.color }))
+
+  /**
+   * L: the palette, listing the account's labels with a check by those the conversations have; picking one puts it on them,
+   * or takes it off if all have it, and the palette stays for the next. A name no label has yet makes that label.
+   * `known` is the folders as just listed, before they show.
+   */
+  function chooseLabels(list: Thread[], known = folders) {
+    if (!list.length || feedsCannot(list, 'labelled')) return
+    const accountIds = new Set(list.map((t) => t.accountId))
+    if (accountIds.size > 1) return notify('Pick conversations from one account to label them.')
+    const [accountId] = accountIds
+    if (!isGmail(accountId)) return notify('Only Gmail has labels. V moves conversations to a folder.')
+    const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
+    const commands = labelFolders(accountId, known).map((f) => {
+      const on = list.filter((t) => labelled(t).includes(f.path)).length
+      const all = on === list.length
+      return {
+        id: f.path,
+        label: f.path,
+        group: nameOf(accountId),
+        checked: all ? true : on ? ('some' as const) : false,
+        // Taking off the label being looked at takes them out of the list, and the palette with them.
+        run: () => relabel(list, all ? { add: [], remove: [f.path] } : { add: [f.path], remove: [] }).then((now) => (all && view.folder === f.path) || chooseLabels(now, known)),
+      }
+    })
+    const typed = (name: string) =>
+      labelFolders(accountId, known).some((f) => f.path.toLowerCase() === name.toLowerCase())
+        ? null
+        : {
+            id: 'new-label',
+            label: `New label “${name}”`,
+            group: nameOf(accountId),
+            run: async () => {
+              try {
+                const { path } = await api<{ path: string }>('folders', { accountId, name, parent: null })
+                const listed = await refreshFolders()
+                chooseLabels(await relabel(list, { add: [path], remove: [] }), listed)
+              } catch (e) {
+                notify((e as Error).message)
+              }
+            },
+          }
+    setOverlay({ name: 'palette', commands, placeholder: 'Label as…', typed })
+  }
+
+  /**
+   * Puts Gmail labels on conversations and takes others off, in the list and the reader at once and then on the server, and
+   * lets Z put each conversation's labels back as they were. Taking off the label being looked at takes them out of its list.
+   * Resolves to the conversations as they are now.
+   */
+  async function relabel(list: Thread[], change: { add: string[]; remove: string[] }, { undoable = true } = {}): Promise<Thread[]> {
+    const accountId = list[0].accountId
+    const before = new Map(list.map((t) => [t, labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)]))
+    const threadIds = new Set(list.map((t) => t.latest.threadId).filter(Boolean))
+    const ids = new Set(list.flatMap((t) => t.messages.map((m) => m.id)))
+    const touched = (m: Summary) => ids.has(m.id) || (m.accountId === accountId && m.threadId != null && threadIds.has(m.threadId))
+    const after = (m: Summary): Summary =>
+      touched(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...change.add])].filter((l) => !change.remove.includes(l)).sort() } : m
+    const leaving = view.account === accountId && change.remove.includes(view.folder ?? '')
+    const labelledIn = viewKey
+    if (leaving) {
+      const next = nextAfter(new Set(list))
+      setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
+      setSelectedId(next?.latest.id ?? null)
+      setChecked(new Set())
+    } else {
+      setMessages((ms) => ms.map(after))
+    }
+    setConversation((c) => c && { ...c, messages: c.messages.map(after) })
+    const send = (threads: Thread[], { add, remove }: typeof change) =>
+      api('labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
+    const request = send(list, change)
+    const which = list.length > 1 ? `${list.length} conversations` : null
+    const done = change.add.length
+      ? `Labelled ${which ? `${which} ` : ''}${change.add.join(', ')}`
+      : `Took ${change.remove.join(', ')} off${which ? ` ${which}` : ''}`
+    if (undoable) {
+      remember({
+        run: async () => {
+          await request
+          // Each conversation gets back what it had: what was added and not on it before goes, what went and was on it comes back.
+          const groups = Map.groupBy(list, (t) => {
+            const had = before.get(t)!
+            return JSON.stringify({ add: change.remove.filter((l) => had.includes(l)), remove: change.add.filter((l) => !had.includes(l)) })
+          })
+          for (const [key, threads] of groups) {
+            const back = JSON.parse(key) as typeof change
+            if (back.add.length || back.remove.length) await relabel(threads, back, { undoable: false })
+          }
+          if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
+          notify(which ? `${which} labelled as before` : 'Labelled as before')
+        },
+      })
+      notify(done, true)
+    }
+    try {
+      await request
+    } catch (e) {
+      notify((e as Error).message)
+      load()
+    }
+    return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
+  }
+
   async function reply(kind: ReplyKind) {
     const thread = current
     if (thread && feedsCannot([thread], kind === 'forward' ? 'forwarded' : 'answered')) return
@@ -1636,6 +1754,12 @@ export function App() {
     setView(next)
   }
 
+  /** A label clicked in the list or the reader: its list, as the sidebar shows it. */
+  function showLabel(accountId: string, path: string) {
+    setReading(false)
+    show({ account: accountId, folder: path })
+  }
+
   function trust(address: string) {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
@@ -1728,6 +1852,9 @@ export function App() {
         return true
       case 'move':
         chooseFolder(targets())
+        return true
+      case 'label':
+        chooseLabels(targets())
         return true
       case 'star':
         star(targets())
@@ -1891,6 +2018,8 @@ export function App() {
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
   // What only mail can do leaves the toolbar and the palette among feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
+  // L labels conversations of Gmail accounts: the one open, or else the one shown or, in All inboxes, any.
+  const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : accounts.some((a) => a.kind === 'google'))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
@@ -1935,6 +2064,7 @@ export function App() {
     ...(mailOnly
       ? [
           { id: 'move', label: 'Move to folder', group: 'Actions', keys: k('move'), run: () => chooseFolder(targets()) },
+          ...(labelling ? [{ id: 'label', label: 'Label', group: 'Actions', keys: k('label'), run: () => chooseLabels(targets()) }] : []),
           { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: k('snooze'), run: () => snooze(targets()) },
           ...(viewRole === 'snoozed'
             ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
@@ -2087,6 +2217,7 @@ export function App() {
               {mailOnly && (
                 <>
                   <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} onClick={() => chooseFolder([openThread])} />
+                  {isGmail(openThread.accountId) && <Action icon={<Tag size={16} />} label="Label" keys={k('label')} onClick={() => chooseLabels([openThread])} />}
                   <Action
                     icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
                     label={isMuted(openThread) ? 'Unmute' : 'Mute'}
@@ -2137,6 +2268,7 @@ export function App() {
               {mailOnly && (
                 <>
                   <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
+                  {labelling && <Action icon={<Tag size={16} />} label="Label" keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
                   <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
                 </>
               )}
@@ -2199,6 +2331,8 @@ export function App() {
               bodies={bodies}
               imagesFrom={settings.imagesFrom ?? []}
               muted={isMuted(openThread)}
+              labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
+              onLabel={(path) => showLabel(openThread.accountId, path)}
               control={reader}
               // Fetched without being marked read, a message is marked read as it shows.
               onLoaded={(summary, message) => {
@@ -2242,6 +2376,8 @@ export function App() {
               isOwn={isOwn}
               accountTag={accounts.length > 1 && !view.account ? (id) => tagOf(accounts.find((a) => a.id === id)!) : undefined}
               folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
+              labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
+              onLabel={(t, path) => showLabel(t.accountId, path)}
               wake={viewRole === 'snoozed' ? wakeOf : undefined}
               loading={loading}
               hasMore={hasMore}

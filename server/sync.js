@@ -177,17 +177,22 @@ async function sync(account, syncer, path) {
   return changes
 }
 
-/** Brings the flags kept up to date: what changed since `state.modseq` with CONDSTORE, else those of the newest messages. */
+/**
+ * Brings the flags kept up to date, and on Gmail the labels: what changed since `state.modseq` with CONDSTORE, else those of
+ * the newest messages.
+ */
 async function changedFlags(account, client, path, state, modseq, uids) {
   if (!uids.length) return 0
+  const query = { uid: true, flags: true, labels: account.kind === 'google' }
   let fetched
   if (modseq && state.modseq && client.enabled.has('CONDSTORE')) {
     if (modseq === state.modseq) return 0
-    fetched = await client.fetchAll('1:*', { uid: true, flags: true }, { uid: true, changedSince: BigInt(state.modseq) })
+    fetched = await client.fetchAll('1:*', query, { uid: true, changedSince: BigInt(state.modseq) })
   } else {
-    fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), { uid: true, flags: true }, { uid: true })
+    fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
-  return cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, m.flags])))
+  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, m.flags])))
+  return flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)])))
 }
 
 /** Fetches the plain text of recent messages that have none kept yet, up to BODIES of them; returns how many. */

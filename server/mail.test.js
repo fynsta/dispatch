@@ -754,6 +754,65 @@ describe('restore', () => {
   })
 })
 
+describe('labels', () => {
+  /** A Gmail conversation of two messages, in the inbox and All Mail, the first also labelled Work. */
+  function conversation() {
+    gmail.addFolder({ path: 'Work' })
+    gmail.addFolder({ path: 'Travel' })
+    const [first, second] = gmail.add('[Gmail]/All Mail', [
+      { messageId: '<1@x>', threadId: 't1', labels: ['\\Inbox', 'Work'] },
+      { messageId: '<2@x>', threadId: 't1', labels: ['\\Inbox'] },
+    ])
+    gmail.put('INBOX', first)
+    gmail.put('INBOX', second)
+    gmail.put('Work', first)
+    gmail.add('[Gmail]/All Mail', [{ messageId: '<3@x>', threadId: 't2' }])
+  }
+
+  it('lists a Gmail message with its own labels, not Gmail’s', async () => {
+    conversation()
+    const { messages } = await mail.page(gmailAccount(), 'INBOX')
+    expect(messages.map((m) => m.labels)).toEqual([['Work'], []])
+  })
+
+  it('lists no labels where the host has none', async () => {
+    host.add('INBOX', [{}])
+    const { messages } = await mail.page(imapAccount(), 'INBOX')
+    expect(messages[0]).not.toHaveProperty('labels')
+  })
+
+  it('puts labels on every message of a conversation, found in All Mail by its thread, without moving it', async () => {
+    conversation()
+    const account = gmailAccount()
+    await mail.label(account, [{ threadId: 't1', ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
+    expect(gmail.called('messageFlagsAdd').at(-1).args).toEqual(['1:2', ['Travel'], { uid: true, useLabels: true }])
+    expect(gmail.called('messageFlagsAdd').at(-1).path).toBe('[Gmail]/All Mail')
+    expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<1@x>', '<2@x>'])
+    expect(gmail.messages('INBOX')).toHaveLength(2)
+    expect(gmail.messages('Work')).toHaveLength(1)
+    expect(gmail.called('messageMove')).toHaveLength(0)
+  })
+
+  it('takes a label off, which takes the conversation out of its folder only', async () => {
+    conversation()
+    await mail.label(gmailAccount(), [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
+    expect(gmail.messages('Work')).toEqual([])
+    expect(gmail.messages('INBOX')).toHaveLength(2)
+    expect([...gmail.messages('INBOX')[0].labels]).toEqual(['\\Inbox'])
+  })
+
+  it('finds a conversation without a thread ID by its Message-IDs', async () => {
+    gmail.addFolder({ path: 'Travel' })
+    gmail.add('[Gmail]/All Mail', [{ messageId: '<1@x>' }, { messageId: '<2@x>' }])
+    await mail.label(gmailAccount(), [{ threadId: null, ids: ['<2@x>'] }], { add: ['Travel'], remove: [] })
+    expect(gmail.messages('Travel').map((m) => m.envelope.messageId)).toEqual(['<2@x>'])
+  })
+
+  it('has no labels for hosts with folders', async () => {
+    await expect(mail.label(imapAccount(), [{ threadId: null, ids: ['<1@x>'] }], { add: ['Work'] })).rejects.toThrow('has folders, not labels')
+  })
+})
+
 describe('sent mail and drafts', () => {
   const raw = Buffer.from(rawMessage({ subject: 'Written' }))
 

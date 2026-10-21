@@ -14,6 +14,10 @@ type Props = {
   accountTag?: (accountId: string) => { label: string; hue: number }
   /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
   folderLabel?: (thread: Thread) => string | undefined
+  /** On Gmail, the labels a conversation has but the one being looked at, by name, each with its color if it has one. */
+  labels?: (thread: Thread) => { name: string; color?: string }[]
+  /** A label clicked, to show its list; by its folder's path, which is its name. */
+  onLabel?: (thread: Thread, path: string) => void
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
   wake?: (thread: Thread) => string | undefined
   loading: boolean
@@ -28,7 +32,7 @@ type Props = {
   onStar: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -52,6 +56,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
       {threads.map((t, i) => {
         const wakes = wake?.(t)
         const tag = accountTag?.(t.accountId)
+        const labelled = labels?.(t) ?? []
         return (
           <div
             key={t.id}
@@ -73,8 +78,11 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="subject">{t.subject || '(no subject)'}</span>
               <span className="snippet">{t.latest.snippet}</span>
             </span>
-            {(tag || folderLabel) && (
+            {(tag || folderLabel || labelled.length > 0) && (
               <span className="tags">
+                {labelled.map((l) => (
+                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(t, l.name))} />
+                ))}
                 {folderLabel?.(t) && <span className="tag">{folderLabel(t)}</span>}
                 {tag && (
                   <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
@@ -146,4 +154,21 @@ export function shortDate(iso: string) {
   if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' })
+}
+
+/** A Gmail label on a conversation, in its color, as Gmail shows it; with `onClick`, a button that shows the label's list. */
+export function Label({ name, color, onClick }: { name: string; color?: string; onClick?: () => void }) {
+  const style = color ? ({ '--label': color } as CSSProperties) : undefined
+  if (!onClick) return <span className="tag label" style={style}>{name}</span>
+  return (
+    <button
+      className="tag label"
+      style={style}
+      title={`Show ${name}`}
+      // A click on a row opens its conversation; on its label, the label's list instead.
+      onClick={(e) => (e.stopPropagation(), onClick())}
+    >
+      {name}
+    </button>
+  )
 }

@@ -53,6 +53,8 @@ export type Summary = {
   draft: boolean
   /** Whether it came through a list or a machine sent it. */
   bulk?: boolean
+  /** On Gmail, the labels of the user's own it has, by their folders' paths. */
+  labels?: string[]
   snippet: string
   /** For a feed's item, the ID of its feed. */
   feed?: string

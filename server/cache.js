@@ -13,9 +13,13 @@ import { ago, day, tokens } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 2
+const VERSION = 3
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
-const MIGRATIONS = { 1: 'ALTER TABLE messages ADD COLUMN files TEXT' }
+const MIGRATIONS = {
+  1: 'ALTER TABLE messages ADD COLUMN files TEXT',
+  // Gmail's labels: the next sync of each folder with CONDSTORE fetches the flags, and labels, of all its messages again.
+  2: "ALTER TABLE messages ADD COLUMN labels TEXT; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
+}
 const SCHEMA = `
   CREATE TABLE folders (
     account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
@@ -35,6 +39,8 @@ const SCHEMA = `
     body TEXT,
     -- The attachments' names, sizes and types, as JSON, null until fetched; only mail with attachments has them.
     files TEXT,
+    -- Gmail's labels of the user's own, by their folders' paths, as JSON; null elsewhere.
+    labels TEXT,
     UNIQUE (account, folder, uid)
   );
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
@@ -182,13 +188,13 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
-       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files)
+       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -223,6 +229,7 @@ export function put(accountId, path, records) {
         m.snippet ?? '',
         m.body ?? null,
         m.files ? JSON.stringify(m.files) : null,
+        m.labels ? JSON.stringify(m.labels) : null,
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -312,6 +319,44 @@ export function putFlags(accountId, path, flags) {
   })
 }
 
+/** Brings Gmail's labels up to date from the server's FETCH X-GM-LABELS, `labels` mapping UIDs to their own labels; returns how many changed. */
+export function putLabels(accountId, path, labels) {
+  if (!db || !labels.size) return 0
+  const set = db.prepare('UPDATE messages SET labels = ? WHERE account = ? AND folder = ? AND uid = ? AND labels IS NOT ?')
+  return inTransaction(() => {
+    let changed = 0
+    for (const [uid, list] of labels) changed += Number(set.run(JSON.stringify(list), accountId, path, uid, JSON.stringify(list)).changes)
+    return changed
+  })
+}
+
+/**
+ * Adds labels to conversations and takes others off, in every folder the copy has their messages in, as mail.label does on
+ * Gmail; each conversation is { threadId, ids }. A label taken off takes them out of that label's folder.
+ */
+export function label(accountId, conversations, { add = [], remove = [] }) {
+  if (!db || !conversations.length) return
+  const rows = db.prepare(
+    `SELECT rowid, folder, labels FROM messages WHERE account = ? AND (thread_id = ? OR message_id IN (SELECT value FROM json_each(?)))`,
+  )
+  const set = db.prepare('UPDATE messages SET labels = ? WHERE rowid = ?')
+  const drop = db.prepare('DELETE FROM messages WHERE rowid = ?')
+  inTransaction(() => {
+    for (const { threadId = null, ids = [] } of conversations) {
+      for (const row of rows.all(accountId, threadId, JSON.stringify(threadId ? [] : ids))) {
+        if (remove.includes(row.folder)) {
+          drop.run(row.rowid)
+          continue
+        }
+        const now = new Set(JSON.parse(row.labels ?? '[]'))
+        add.forEach((l) => now.add(l))
+        remove.forEach((l) => now.delete(l))
+        set.run(JSON.stringify([...now].sort()), row.rowid)
+      }
+    }
+  })
+}
+
 /** Removes messages of a folder, which the server no longer has there. */
 export function remove(accountId, path, uids) {
   if (!db || !uids.length) return
@@ -320,7 +365,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -552,6 +597,7 @@ function summary(row) {
     starred: Boolean(row.starred),
     draft: Boolean(row.draft),
     bulk: Boolean(row.bulk),
+    ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,
   }
 }

@@ -431,6 +431,15 @@ export class FakeServer {
       const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && i.folder === m.folder && i.uid === m.uid)
       this.mail = this.mail.map((m) => (flagged(m) ? { ...m, [name]: body.value } : m))
     },
+    // Gmail labels: on every message of each conversation, by its thread ID or its messages' IDs; one taken off takes them out of its folder.
+    'POST labels': ({ body }) => {
+      const inIt = (m: Summary) =>
+        m.accountId === body.accountId &&
+        body.conversations.some((c: { threadId: string | null; ids: string[] }) => (c.threadId ? m.threadId === c.threadId : c.ids.includes(m.messageId ?? '')))
+      this.mail = this.mail
+        .filter((m) => !(inIt(m) && body.remove.includes(m.folder)))
+        .map((m) => (inIt(m) ? { ...m, labels: [...new Set([...(m.labels ?? []), ...body.add])].filter((l) => !body.remove.includes(l)).sort() } : m))
+    },
     'POST move': ({ body }) => {
       const to = typeof body.to === 'string' ? { role: body.to } : body.to
       return { undo: this.move(body.items, (accountId) => to.path ?? this.foldersOf(accountId).find((f) => f.role === to.role)?.path) }

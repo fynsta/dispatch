@@ -440,6 +440,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   }
   app.post('/api/move', async (req, res) => res.json({ undo: await move(req.body.items, req.body.to) }))
 
+  // Adds Gmail labels to conversations, { threadId, ids, subject } each, and takes others off, by their folders' paths.
+  app.post('/api/labels', async (req, res) => {
+    const account = getAccount(req.body.accountId)
+    const conversations = (req.body.conversations ?? []).map(({ threadId = null, ids = [] }) => ({ threadId, ids }))
+    const change = { add: req.body.add ?? [], remove: req.body.remove ?? [] }
+    await outbox.label(account, conversations, change, (req.body.conversations ?? []).map((c) => c.subject ?? ''))
+    // The folders of the labels added have the conversations now, which their copies get by syncing.
+    for (const path of change.add) if (cache.folder(account.id, path)) sync.soon(account, path)
+    res.json({})
+  })
+
   app.get('/api/muted', (req, res) => res.json(mute.list()))
 
   // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move.

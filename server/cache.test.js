@@ -311,13 +311,66 @@ describe('attachments in the copy', () => {
   it('takes over a copy of the version before, without syncing it again', () => {
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
     cache.close()
-    // Version 1 was this, without the attachments' names.
+    // Version 1 was this, without the attachments' names, or Gmail's labels.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN files; PRAGMA user_version = 1')
+    db.exec('ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; PRAGMA user_version = 1')
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
+  })
+})
+
+describe('Gmail labels in the copy', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [record({ uid: 1, threadId: 't1', labels: ['Work'] })])
+    cache.put('a', '[Gmail]/All Mail', [record({ uid: 11, messageId: '<m1@example.com>', threadId: 't1', labels: ['Work'] }), record({ uid: 12, threadId: 't1', labels: [] })])
+    cache.put('a', 'Work', [record({ uid: 21, messageId: '<m1@example.com>', threadId: 't1', labels: ['Work'] })])
+    cache.put('a', 'Sent', [record({ uid: 31 })])
+  })
+  const labels = (path) => cache.page('a', path, 0, 50).map((m) => m.labels)
+
+  it('keeps each message’s labels, and none where the host has no labels', () => {
+    expect(labels('INBOX')).toEqual([['Work']])
+    expect(cache.page('a', 'Sent', 0, 50)[0]).not.toHaveProperty('labels')
+  })
+
+  it('puts labels on every message of a conversation in every folder, and takes one off with its folder', () => {
+    cache.label('a', [{ threadId: 't1', ids: [] }], { add: ['Travel', 'Family'], remove: [] })
+    expect(labels('INBOX')).toEqual([['Family', 'Travel', 'Work']])
+    expect(labels('[Gmail]/All Mail')).toEqual([['Family', 'Travel'], ['Family', 'Travel', 'Work']])
+    cache.label('a', [{ threadId: 't1', ids: [] }], { add: [], remove: ['Work'] })
+    expect(labels('INBOX')).toEqual([['Family', 'Travel']])
+    expect(cache.page('a', 'Work', 0, 50)).toEqual([])
+  })
+
+  it('finds a conversation without a thread ID by its messages’ IDs', () => {
+    cache.label('a', [{ threadId: null, ids: ['<m31@example.com>'] }], { add: ['Travel'], remove: [] })
+    expect(labels('Sent')).toEqual([['Travel']])
+  })
+
+  it('brings labels up to date from the server, and counts what changed', () => {
+    expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Work']]]))).toBe(0)
+    expect(cache.putLabels('a', 'INBOX', new Map([[1, ['Travel']]]))).toBe(1)
+    expect(labels('INBOX')).toEqual([['Travel']])
+  })
+
+  it('keeps the labels of a message moved or copied', () => {
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 5 }])
+    expect(labels('Archive')).toEqual([['Work']])
+  })
+
+  it('takes over a copy of the version before, and fetches all flags and labels at the next sync', () => {
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '900', complete: true })
+    cache.saveFolder('a', 'Sent', { uidvalidity: '1', modseq: null, complete: true })
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('ALTER TABLE messages DROP COLUMN labels; PRAGMA user_version = 2')
+    db.close()
+    cache.open(dir)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])
+    expect(cache.folder('a', 'INBOX').modseq).toBe('1')
+    expect(cache.folder('a', 'Sent').modseq).toBeNull()
   })
 })
 

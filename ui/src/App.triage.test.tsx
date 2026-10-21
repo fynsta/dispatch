@@ -133,3 +133,105 @@ describe('reminders', () => {
     expect(server.reminders).toEqual([])
   })
 })
+
+describe('labels', () => {
+  const gmail = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
+  function labelled() {
+    const server = new FakeServer({
+      accounts: [gmail],
+      mail: [
+        mail({ accountId: 'g1', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }),
+        mail({ accountId: 'g1', subject: 'Lunch?', messageId: '<lunch@test>', threadId: 't2', from: ben, labels: [], date: day(9) }),
+      ],
+    })
+    server.folders.g1 = [
+      { path: 'INBOX', name: 'Inbox', role: 'inbox' },
+      { path: '[Gmail]/All Mail', name: 'All Mail', role: 'all' },
+      { path: '[Gmail]/Important', name: 'Important', role: null },
+      { path: 'Travel', name: 'Travel', role: null },
+      { path: 'Work', name: 'Work', role: null, color: '#16a766' },
+    ]
+    return server
+  }
+  const labelsOf = (subject: string) =>
+    [...[...document.querySelectorAll('.row')].find((r) => r.querySelector('.subject')?.textContent === subject)!.querySelectorAll('.tag.label')].map((t) => t.textContent)
+  const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('.check[data-on]') ? '✓' : '·'} ${i.querySelector('span:not(.check)')?.textContent}`)
+
+  it('shows a conversation’s labels, and L puts more on it without moving it; Z takes them off again', async () => {
+    const server = await start(labelled())
+    expect(labelsOf('Flights to Lisbon')).toEqual(['Work'])
+    press('j')
+    press('l')
+    expect(screen.getByPlaceholderText('Label as…')).toBeInTheDocument()
+    // Gmail's own folders are no labels to choose.
+    expect(choices()).toEqual(['· Travel', '✓ Work'])
+    fireEvent.click(within(document.querySelector<HTMLElement>('.palette')!).getByText('Travel'))
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
+    expect(server.requests('POST labels')[0].body).toEqual({
+      accountId: 'g1',
+      conversations: [{ threadId: 't1', ids: ['<fl@test>'], subject: 'Flights to Lisbon' }],
+      add: ['Travel'],
+      remove: [],
+    })
+    expect(labelsOf('Flights to Lisbon')).toEqual(['Travel', 'Work'])
+    expect(subjects()).toEqual(['Lunch?', 'Flights to Lisbon'])
+    // The palette stays, for the next label.
+    expect(choices()).toEqual(['✓ Travel', '✓ Work'])
+    fireEvent.click(within(document.querySelector<HTMLElement>('.palette')!).getByText('Work'))
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(2))
+    expect(server.requests('POST labels')[1].body).toMatchObject({ add: [], remove: ['Work'] })
+    expect(labelsOf('Flights to Lisbon')).toEqual(['Travel'])
+    press('Escape')
+    press('z')
+    await waitFor(() => expect(labelsOf('Flights to Lisbon')).toEqual(['Travel', 'Work']))
+    expect(server.requests('POST labels')[2].body).toMatchObject({ add: ['Work'], remove: [] })
+  })
+
+  it('starts the list afresh for the next label after one picked by typing', async () => {
+    const server = await start(labelled())
+    press('j')
+    press('l')
+    await userEvent.type(screen.getByPlaceholderText('Label as…'), 'Trav')
+    fireEvent.keyDown(screen.getByPlaceholderText('Label as…'), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
+    await waitFor(() => expect(choices()).toEqual(['✓ Travel', '✓ Work']))
+    expect(screen.getByPlaceholderText('Label as…')).toHaveValue('')
+  })
+
+  it('makes a label by a name no label has, and puts it on', async () => {
+    const server = await start(labelled())
+    press('j')
+    press('j')
+    press('l')
+    await userEvent.type(screen.getByPlaceholderText('Label as…'), 'Receipts')
+    fireEvent.keyDown(screen.getByPlaceholderText('Label as…'), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST labels')).toHaveLength(1))
+    expect(server.requests('POST folders')[0].body).toMatchObject({ accountId: 'g1', name: 'Receipts' })
+    expect(server.requests('POST labels')[0].body).toMatchObject({ conversations: [expect.objectContaining({ threadId: 't1' })], add: ['Receipts'] })
+    // The list for the next label has it, checked.
+    await waitFor(() => expect(choices()).toEqual(['· Travel', '✓ Work', '✓ Receipts']))
+  })
+
+  it('shows a label’s list when its label is clicked, in a row or above the conversation read', async () => {
+    const server = labelled()
+    server.mail.push(mail({ accountId: 'g1', folder: 'Work', subject: 'Flights to Lisbon', messageId: '<fl@test>', threadId: 't1', from: anna, labels: ['Work'], date: day(8) }))
+    await start(server)
+    fireEvent.click(within(document.querySelector<HTMLElement>('.row .tags')!).getByRole('button', { name: 'Work' }))
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('folder')).toBe('Work'))
+    await waitFor(() => expect(subjects()).toEqual(['Flights to Lisbon']))
+    // In Work, the row shows no Work; read, the conversation does, and the click shows the list without it open.
+    expect(labelsOf('Flights to Lisbon')).toEqual([])
+    fireEvent.click(document.querySelector('.row')!)
+    await waitFor(() => expect(document.querySelector('.page h1 .tag.label')).toBeTruthy())
+    fireEvent.click(within(document.querySelector<HTMLElement>('.page h1')!).getByRole('button', { name: 'Work' }))
+    await waitFor(() => expect(document.querySelector('.reader')).toBeNull())
+    expect(subjects()).toEqual(['Flights to Lisbon'])
+  })
+
+  it('says where there are folders, not labels', async () => {
+    await start()
+    press('j')
+    press('l')
+    await waitFor(() => expect(toast()).toHaveTextContent('Only Gmail has labels'))
+  })
+})

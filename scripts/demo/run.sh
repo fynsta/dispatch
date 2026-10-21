@@ -13,6 +13,8 @@
 # (CUTS=0 keeps them): see record.cjs.
 # Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
+# GMAIL=1 films a Gmail account instead, which Dovecot can't be: the backend runs with an IMAP host in memory and Google's
+# APIs answered on this Mac (scripts/demo/gmail/), seeded from the driver's .seed.json; nothing is sent.
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -35,6 +37,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+seed=${driver:r}.seed.json
+[[ -f $seed ]] || seed=
+
+if [[ ${GMAIL:-} != 1 ]]; then
 echo "Starting Dovecot (IMAP $imap), Mailpit (SMTP $smtp, web $web) and Radicale (CalDAV $dav)…"
 docker run -d --name $name-dovecot -p 127.0.0.1:$imap:31143 -e USER_PASSWORD=pass \
   -v "$PWD/test/dovecot.conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
@@ -42,18 +48,23 @@ docker run -d --name $name-mailpit -p 127.0.0.1:$smtp:1025 -p 127.0.0.1:$web:802
   -e MP_SMTP_AUTH_ACCEPT_ANY=1 -e MP_SMTP_AUTH_ALLOW_INSECURE=1 "${MAILPIT_IMAGE:-axllent/mailpit}" >/dev/null
 docker run -d --name $name-radicale -p 127.0.0.1:$dav:5232 \
   -v "$PWD/test/radicale.conf:/config/config:ro" "${RADICALE_IMAGE:-tomsquest/docker-radicale}" >/dev/null
+fi
 
 echo "Building the UI…"
 npx vite build --logLevel error
 
 echo "Starting a headless backend on $port…"
+if [[ ${GMAIL:-} == 1 ]]; then
+  mkdir -p "$work/data"
+  TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_SEED=${seed:?GMAIL=1 needs the driver’s .seed.json} \
+    node --import ./scripts/demo/gmail/hooks.mjs scripts/demo/gmail/backend.mjs >"$work/backend.log" 2>&1 &
+else
 DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+fi
 backend=$!
 for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done
 
-seed=${driver:r}.seed.json
-[[ -f $seed ]] || seed=
-DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_SEED=$seed node scripts/demo/seed.mjs
+[[ ${GMAIL:-} == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
 DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
@@ -61,11 +72,11 @@ DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$d
 
 scripts/demo/encode.sh "$work/frames" "$out"
 
-echo "Mail that reached Mailpit:"
+[[ ${GMAIL:-} == 1 ]] || { echo "Mail that reached Mailpit:"
 curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
   let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
     for (const m of JSON.parse(s).messages.reverse())
       console.log(`  to ${m.To.map((t) => t.Address).join(", ")}: "${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
-  })'
+  })'; }
 echo "Video: $out"
 echo "Stills: ${out:r}-sheet.jpg"

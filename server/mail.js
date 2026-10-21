@@ -21,13 +21,15 @@ const ROLES = {
 // The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
-// and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in.
+// and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in,
+// and Gmail which labels it has.
 export const SUMMARY = {
   uid: true,
   flags: true,
   envelope: true,
   internalDate: true,
   threadId: true,
+  labels: true,
   headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
@@ -452,12 +454,16 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
       draft: m.flags?.has('\\Draft') ?? false,
+      ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(account, m),
       snippet: await snippet(m),
       ...(full && { cc: m.envelope?.cc ?? [], bcc: m.envelope?.bcc ?? [], attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? '') }),
     })),
   )
 }
+
+/** The labels of the user's own of a Gmail message, by their folders' paths: not Gmail's \\Inbox, \\Important and the like. */
+export const ownLabels = (labels) => [...labels].filter((l) => !l.startsWith('\\')).sort()
 
 function isBulk(account, m) {
   const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
@@ -563,6 +569,29 @@ export async function move(account, path, messages, to) {
     cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
     return { accountId: account.id, from: destination, to: path, messages: moved }
   })
+}
+
+/**
+ * Adds Gmail labels to conversations and takes others off, by their folders' paths, without moving them: each conversation,
+ * { threadId, ids }, is found in All Mail by Gmail's thread ID or else its messages' Message-IDs, so every message of it
+ * gets them, as Gmail labels a conversation. A label taken off takes the conversation out of that label's folder.
+ */
+export async function label(account, conversations, { add = [], remove = [] }) {
+  if (account.kind !== 'google') throw new Error(`${account.email} has folders, not labels.`)
+  const all = await folderFor(account, 'all')
+  if (!all) throw new Error(`${account.email} has no All Mail.`)
+  await inMailbox(account, all, async (client) => {
+    const uids = []
+    for (const { threadId, ids = [] } of conversations) {
+      const byId = ids.filter(Boolean).map((id) => ({ header: { 'message-id': id } }))
+      const query = threadId ? { threadId } : byId.length > 1 ? { or: byId } : byId[0]
+      if (query) uids.push(...((await client.search(query, { uid: true })) || []))
+    }
+    if (!uids.length) return
+    if (add.length) answered(client, await client.messageFlagsAdd(pack(uids), add, { uid: true, useLabels: true }))
+    if (remove.length) answered(client, await client.messageFlagsRemove(pack(uids), remove, { uid: true, useLabels: true }))
+  })
+  cache.label(account.id, conversations, { add, remove })
 }
 
 /** Moves messages back to where `move` took them from, and returns their UIDs there as { was, uid }. */

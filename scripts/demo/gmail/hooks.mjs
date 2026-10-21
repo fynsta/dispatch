@@ -1,0 +1,13 @@
+// Loaded with node --import before backend.mjs: Dispatch's server with the stand-ins its tests use, Electron's
+// (test/electron.js) and an IMAP host in memory (test/fake-imap.js), which can be Gmail, as Dovecot can't.
+import { register } from 'node:module'
+
+const stand = { electron: '../../../test/electron.js', imapflow: '../../../test/fake-imap.js' }
+register(
+  `data:text/javascript,${encodeURIComponent(`
+    const stand = ${JSON.stringify(Object.fromEntries(Object.entries(stand).map(([name, path]) => [name, new URL(path, import.meta.url).href])))}
+    export async function resolve(specifier, context, next) {
+      return stand[specifier] ? { url: stand[specifier], shortCircuit: true } : next(specifier, context)
+    }
+  `)}`,
+)

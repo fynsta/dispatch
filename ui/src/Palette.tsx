@@ -1,7 +1,8 @@
-import { Search } from 'lucide-react'
+import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
-export type Command = { id: string; label: string; group: string; keys?: string; run: () => void }
+/** `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
+export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; run: () => void }
 
 /**
  * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.
@@ -69,6 +70,11 @@ export function Palette({
         <div className="palette-list" ref={list}>
           {matches.map((c, i) => (
             <div key={c.id} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => run(c)}>
+              {c.checked !== undefined && (
+                <span className="check" data-on={c.checked || undefined}>
+                  {c.checked === true ? <Check size={13} strokeWidth={3} /> : c.checked === 'some' ? <Minus size={13} strokeWidth={3} /> : null}
+                </span>
+              )}
               <span>{c.label}</span>
               <span className="muted small">{c.group}</span>
               {c.keys && <kbd>{c.keys}</kbd>}

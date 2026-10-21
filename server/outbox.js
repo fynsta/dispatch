@@ -16,6 +16,8 @@ import * as reach from './reach.js'
  *     undoing a move the server did: the record mail.move returned, each message waiting in `to` under `stand`.
  *   { id, at, kind: 'discard', accountId, folder, uid }
  *     a saved draft that goes.
+ *   { id, at, kind: 'label', accountId, conversations: [{ threadId, ids }], add, remove, subjects }
+ *     Gmail labels added to conversations and taken off, as mail.label takes them.
  * The copy (cache.js) changes at once, so lists, search and conversations show it done; sync.js does all that waits for
  * an account before it syncs it, or the server's state from before would come back. Once an account is offline, or has
  * something waiting, what the user does waits too, behind it; so things are done in the order they were done.
@@ -124,6 +126,14 @@ export async function restore(account, move) {
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
+/** Adds Gmail labels to conversations and takes others off, as mail.label does, now or once the server answers. */
+export async function label(account, conversations, { add = [], remove = [] }, subjects = []) {
+  if (!conversations.length || (!add.length && !remove.length)) return
+  if (await now(account, () => mail.label(account, conversations, { add, remove }))) return
+  cache.label(account.id, conversations, { add, remove })
+  keep({ kind: 'label', accountId: account.id, conversations, add, remove, subjects })
+}
+
 /** Deletes a saved draft ({ folder, uid }), now or once the server answers. */
 export async function discard(account, saved) {
   if (!saved?.uid) return
@@ -143,6 +153,8 @@ export function cancel(id) {
   const { accountId } = action
   let back = []
   if (action.kind === 'flag') cache.setFlag(accountId, action.folder, action.uids, action.flag, !action.value)
+  // Messages a label taken off took out of its folder come back with the folder's next sync.
+  if (action.kind === 'label') cache.label(accountId, action.conversations, { add: action.remove, remove: action.add })
   if (action.kind === 'move' && action.destination !== action.folder) {
     const pairs = (kept) => action.messages.filter((m) => Boolean(m.kept) === kept && m.uid != null).map((m) => ({ from: m.uid, to: m.was }))
     cache.copy(accountId, action.destination, action.folder, pairs(false))
@@ -263,6 +275,8 @@ async function replay(account, action) {
   if (action.kind === 'flag') {
     const uids = action.uids.filter((uid) => uid > 0)
     if (uids.length) await mail.setFlag(account, action.folder, uids, action.flag, action.value)
+  } else if (action.kind === 'label') {
+    await mail.label(account, action.conversations, action)
   } else if (action.kind === 'discard') {
     if (action.uid > 0) await mail.discardDraft(account, { folder: action.folder, uid: action.uid })
   } else if (action.kind === 'move') {
@@ -305,13 +319,19 @@ function settle(accountId, folder, stand, uid) {
   )
 }
 
+const counted = (n) => (n === 1 ? 'a conversation' : `${n} conversations`)
 const subjectsOf = (account, path, uids) => cache.described(account.id, path, uids).map((m) => m.subject)
 
 /** What an action does, in a few words, as the UI lists it and notices tell of it. */
 function describe(action) {
-  const n = action.kind === 'restore' ? action.move.messages.length : action.kind === 'discard' ? 1 : (action.uids ?? action.messages).length
+  const n = action.kind === 'restore' ? action.move.messages.length : action.kind === 'discard' ? 1 : (action.uids ?? action.messages ?? action.conversations).length
   const which = action.subjects?.length === 1 && n === 1 ? `“${action.subjects[0] || '(no subject)'}”` : n === 1 ? 'a message' : `${n} messages`
   if (action.kind === 'flag') return FLAG_NAMES[action.flag][action.value ? 0 : 1](which)
+  if (action.kind === 'label') {
+    const names = (list) => list.map((l) => l.split('/').at(-1)).join(', ')
+    const what = action.conversations.length === 1 && action.subjects?.length === 1 ? `“${action.subjects[0] || '(no subject)'}”` : counted(action.conversations.length)
+    return [action.add.length && `Label ${what} ${names(action.add)}`, action.remove.length && `Take ${names(action.remove)} off ${what}`].filter(Boolean).join('; ')
+  }
   if (action.kind === 'discard') return 'Delete a draft'
   if (action.kind === 'restore') return `Move ${which} back`
   if (action.destination === action.folder) return `Delete ${which} for good`

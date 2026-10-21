@@ -59,6 +59,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('read', 'Mark read / unread', '⇧U'),
   act('mute', 'Mute / unmute', '⇧M'),
   act('move', 'Move to folder', 'V'),
+  act('label', 'Label (Gmail)', 'L'),
   act('spam', 'Spam / not spam', '!'),
   act('unsubscribe', 'Unsubscribe', '⌘U'),
   shortcut('Act', ANYWHERE)('undo', 'Undo', 'Z', '⌘Z'),

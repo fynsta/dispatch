@@ -136,6 +136,19 @@ npm run package</code></pre>
               <kbd>V</kbd> makes a folder too: type a name no folder has, and <kbd>↵</kbd> on <strong>New folder</strong> makes it and moves the conversation there.
             </p>
 
+            <h3>Gmail labels</h3>
+            <p>
+              A Gmail conversation can have several labels at once, as in Gmail. They show beside its subject in the list, in their colors, but for the label you
+              are looking at, and above the conversation as you read it. Click one to see the label's list, as the sidebar shows it.
+            </p>
+            <p>
+              <kbd>L</kbd>, <kbd>⌘K</kbd> → <strong>Label</strong>, or Label in the toolbar lists the account's labels, with a check by those the conversation has
+              (a dash where only some of the picked ones have it). Picking one puts it on every message of the conversation, or takes it off if it has it, and the
+              conversation stays where it is; the list stays open for the next label, and <kbd>Esc</kbd> closes it. Type a name no label has, and <kbd>↵</kbd> on
+              <strong>New label</strong> makes it and puts it on. Taking off the label you are looking at takes the conversation out of it. <kbd>Z</kbd> puts each
+              conversation's labels back as they were. <kbd>V</kbd> still moves, as Gmail's Move to does: out of the label it is in, into the other.
+            </p>
+
             <h3>Toolbar</h3>
             <p>
               Above the list, a box picks all and the buttons act on what is picked, or else on the selected conversation. Reading, they act on the conversation,
@@ -308,17 +321,18 @@ npm run package</code></pre>
                 <tr><td><kbd>S</kbd></td><td><strong>Star</strong> or unstar.</td></tr>
                 <tr><td><kbd>⇧U</kbd></td><td><strong>Mark read or unread.</strong></td></tr>
                 <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name; a name no folder has makes that folder.</td></tr>
+                <tr><td><kbd>L</kbd></td><td><strong>Label</strong>, on Gmail: puts labels on it and takes them off, without moving it. See Gmail labels.</td></tr>
                 <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
                 <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.</td></tr>
                 <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.</td></tr>
-                <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, star or read change, and a send for five seconds after it, or as long as Settings → General says. <kbd>⌘Z</kbd> does the same.</td></tr>
+                <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, label, star or read change, and a send for five seconds after it, or as long as Settings → General says. <kbd>⌘Z</kbd> does the same.</td></tr>
               </tbody>
             </table>
 
             <h3>Many at once</h3>
             <p>
               <kbd>X</kbd> picks a conversation, <kbd>⇧J</kbd> and <kbd>⇧K</kbd> extend the pick down and up, <kbd>⌘A</kbd> picks all. <kbd>E</kbd>, <kbd>#</kbd>,
-              <kbd>S</kbd>, <kbd>⇧U</kbd>, <kbd>V</kbd> and <kbd>!</kbd> then act on all of them.
+              <kbd>S</kbd>, <kbd>⇧U</kbd>, <kbd>V</kbd>, <kbd>L</kbd> and <kbd>!</kbd> then act on all of them.
             </p>
 
             <h3>Snooze</h3>
@@ -563,6 +577,7 @@ npm run package</code></pre>
                   <li>Undo <kbd>Z</kbd></li>
                   <li>Select all <kbd>⌘A</kbd></li>
                   <li>Move to folder <kbd>V</kbd></li>
+                  <li>Label <kbd>L</kbd>, on Gmail</li>
                   <li>Snooze, or Snooze until another time <kbd>H</kbd></li>
                   <li>Unsnooze, in Snoozed</li>
                   <li>Unsubscribe <kbd>⌘U</kbd></li>
@@ -702,6 +717,7 @@ npm run package</code></pre>
                     <tr><td><kbd>S</kbd></td><td>Star</td></tr>
                     <tr><td><kbd>⇧U</kbd></td><td>Mark read / unread</td></tr>
                     <tr><td><kbd>V</kbd></td><td>Move to folder</td></tr>
+                    <tr><td><kbd>L</kbd></td><td>Label (Gmail)</td></tr>
                     <tr><td><kbd>!</kbd></td><td>Spam / not spam</td></tr>
                     <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
                     <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
@@ -805,7 +821,7 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
               mail, and the first lines of older mail, without formatting or attachments.
             </p>
             <p>
-              What you do meanwhile shows done at once and waits on your Mac: Done, Delete, moves, stars, read and unread, <kbd>Z</kbd>, and sending, which goes once
+              What you do meanwhile shows done at once and waits on your Mac: Done, Delete, moves, Gmail labels, stars, read and unread, <kbd>Z</kbd>, and sending, which goes once
               the server answers. A cloud beside the account in the sidebar says it is offline; clicking it lists each change that waits,
               to call it off, and Try again now asks the server at once. <kbd>⌘K</kbd> lists them too, with mail waiting to be sent, to edit.
             </p>
