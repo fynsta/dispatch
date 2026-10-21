@@ -1,0 +1,73 @@
+# Calendar
+
+A design for calendars in Dispatch, not yet built. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
+
+## Where events come from
+
+Each source of calendars is a small provider module with one shape, as [sources.js](server/sources.js) has for mail and feeds:
+
+```
+{ calendars(), changes(calendarId, cursor) → { upserts, deletes, cursor },
+  create(cal, event), update(cal, id, patch, { etag, which: 'one' | 'all' }), remove(…), respond(cal, id, answer) }
+```
+
+| Source | Protocol | Incremental sync | Consent |
+|---|---|---|---|
+| Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for only when Calendar is turned on (`include_granted_scopes`) |
+| Microsoft | Graph `calendarView/delta` | delta link | `Calendars.ReadWrite`, kept apart from mail as `ProfilePhoto.Read.All` is, so mail never waits on it |
+| Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](server/discover.js) |
+| Subscriptions (`webcal://`, `.ics` addresses) | HTTP GET with ETag, as feeds are | The whole file | None |
+
+What that means for the order of work:
+
+- Google's calendar scopes are sensitive, not restricted, but they have to join *Data Access* and the justification in [PLANS.md](PLANS.md) before verification is submitted.
+- Microsoft's `Calendars.ReadWrite` needs the same admin approval at work and school as mail does. So CalDAV, subscriptions and Google come first.
+
+## Storage: `calendars.db`
+
+A copy, as the mail cache is: the servers have the events, so it can be built again, and it stays out of Time Machine. Only the list of subscriptions is Dispatch's own, and it is kept in the settings.
+
+- `calendars`: `id`, `source`, `remote_id`, `name`, `color`, `writable`, `hidden`, `cursor`.
+- `events`: what Dispatch reads of an event (`uid`, `summary`, `location`, `description`, `start`, `end`, `all_day`, `tzid`, `rrule`, `status`, `organizer`, `attendees` as JSON, `my_answer`, `meeting_url`), its `etag`, and the event as it came (iCalendar or the provider's JSON), so that a change sends back what Dispatch does not understand.
+- `occurrences`: `(calendar, event, instance_key, start_utc, end_utc, all_day)`, by start. The UI reads only these.
+- An FTS table over title, location and description, so search finds events too.
+
+**Repeating events.** Google (`singleEvents`) and Graph (`calendarView`) list each occurrence themselves. For CalDAV and subscriptions, a new `server/recur.js` works them out from `RRULE`, `RDATE`, `EXDATE` and the occurrences a `RECURRENCE-ID` changes: DAILY, WEEKLY, MONTHLY and YEARLY with INTERVAL, COUNT, UNTIL, BYDAY, BYMONTHDAY, BYMONTH and BYSETPOS. It fills six months back to eighteen ahead, and further when the view goes past that. It is written here rather than taken from a package, as the feed and invitation parsers are, and tested against RFC 5545's examples.
+
+**One parser.** `components()`, `time()` and the time zone rules move from `invite.js` to `ical.js`, which invitations, subscriptions and CalDAV share.
+
+**Times** are kept as UTC instants with the zone they were given in; all-day events as dates. They show in this Mac's zone, and the editor names the event's own zone when it is another.
+
+**Sync** runs at start, every five minutes, and at once when IDLE brings in an invitation, so the event is there as soon as the mail.
+
+## What the user sees
+
+- **Calendar view.** In the sidebar, `G then C`, or ⌘K → Calendar. It takes the place of the list and the reader: a week (the default), a day, or an agenda. `⌘1`, `⌘2` and `⌘3` switch between them, `←` and `→` go a period back and ahead, `T` to today. In the agenda, `J` and `K` go from event to event, `↵` opens one, `#` deletes it, and `Y`, `M` and `N` answer an invitation.
+- **Day panel.** `0`, as in Superhuman, shows the day in a narrow column at the right, beside the mail, where the person panel otherwise is. Reading an invitation, it shows that day, with the event drawn over what is already there.
+- **Invitations.** The card says what the event clashes with. Once the account's calendar is connected, Yes, Maybe and No answer through the provider, which also marks the event in the user's own calendar, as an answer by mail does not. Without a calendar, they answer by mail as today.
+- **New event.** `B` anywhere, or `C` in the calendar, takes one line, such as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa", read by [times.ts](ui/src/times.ts) and shown as it is read, as [When.tsx](ui/src/When.tsx) does; `↵` makes it. `Tab` opens the whole editor: the calendar, the time zone, guests through [AddressInput](ui/src/AddressInput.tsx), and a Meet or Teams link where the provider offers one.
+- **Guests.** Google (`sendUpdates=all`) and Graph invite them themselves. A CalDAV server that schedules (RFC 6638) does too; otherwise Dispatch sends an iMIP REQUEST the way the account sends mail, from a `requestFor()` beside `replyTo()`.
+- **Moving events.** Dragging moves an event or changes how long it is; a repeating one asks whether to change this one or all of them.
+- **Reminders.** A notification comes before each event, when the event asks for one or else ten minutes before, with Join when it has a Zoom, Meet or Teams link. It goes the way mail's notifications do.
+- **Commands.** ⌘K → New event, Subscribe to a calendar, Manage calendars (to show, hide and color them), and Turn on Calendar for… in an account's settings.
+- **Links.** `dispatch://calendar?date=…` and `dispatch://event?title=…&start=…`. As with mail, a link only opens the editor with the event filled in; it never makes one.
+- **Colors.** A calendar has its provider's color, or else its account's.
+
+## Testing
+
+- Unit tests for `recur.js` against RFC 5545's examples, and for `ical.js` reading and writing back.
+- Stand-ins for Google and Graph beside `test/fake-imap.js`.
+- Radicale in Docker beside Dovecot and Mailpit, in `test/servers.sh` and `scripts/demo/run.sh`.
+- A demo driver, `calendar.js`, whose seed fills Radicale as well as the inbox.
+
+## Phases
+
+1. **Reading.** `ical.js`, `recur.js` and `calendars.db`; subscriptions and CalDAV first, since Radicale tests both on this Mac. The week, day and agenda views, the day panel, and clashes on invitations. Then Google, and Microsoft once it is allowed.
+2. **Writing.** The one-line new event and the editor, moving and deleting, and answering invitations through the provider.
+3. **Guests, reminders and links.** Inviting guests by iMIP, notifications with Join, and `dispatch:` links.
+
+Each phase adds what it brings to the README and to `site/reference.html`.
+
+## Open question: EventKit instead of Graph
+
+A small Swift helper could read and write the Mac's Calendar through EventKit. That reaches Exchange through Apple's own app registration, which organisations usually already allow, without waiting for an admin. It costs a native binary to package, macOS asking for access to calendars, and depends on the accounts being set up in Calendar. The direct providers stay the main way; EventKit is worth adding if Microsoft's approvals don't come.
