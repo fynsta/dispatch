@@ -1,0 +1,78 @@
+@font-face {
+  font-family: Montserrat;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/montserrat-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/montserrat-latin-700-normal.woff2) format('woff2');
+}
+
+:root {
+  --bg: #ffffff;
+  --fg: #000323;
+  --muted: #5d6280;
+  --line: #e8ecf3;
+  --link: #1c6fb0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000323;
+    --fg: #eef4fb;
+    --muted: #9ba7c4;
+    --line: #12194a;
+    --link: #a6ddff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.6 Montserrat, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4rem 1rem 5rem;
+}
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+h2 {
+  font-size: 1rem;
+  margin: 2.5rem 0 0.5rem;
+}
+p,
+li {
+  margin: 0 0 0.75rem;
+}
+ul {
+  padding-left: 1.25rem;
+}
+a {
+  color: var(--link);
+}
+code {
+  font-size: 0.875em;
+}
+.lead {
+  font-size: 1.125rem;
+  color: var(--muted);
+}
+footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
