@@ -1,0 +1,42 @@
+# Plans
+
+Work for later, with what is already known about it.
+
+## Verify Dispatch's mail access with Google
+
+**When:** before Dispatch goes to more than a few people. Not needed for personal use.
+
+**Why:** Dispatch asks for `https://mail.google.com/`, a restricted scope. Until Google has verified that access, everyone who signs in sees "Google hasn't verified this app" and has to click through *Advanced → Go to Dispatch (unsafe)*, and the project may sign in at most 100 accounts over its lifetime.
+
+**Where things stand (21 October 2026):** Google Cloud project `example-project`, app *Dispatch*, user type External, published. Branding is verified: the stamp logo (`assets/logo-120.png`), [dispatch.fynnstarke.com](https://dispatch.fynnstarke.com/) as homepage, its privacy policy (with Google's Limited Use statement) and terms, and `fynnstarke.com` verified in Search Console. What's missing is the data access verification.
+
+**Steps,** in Google Auth Platform → *Verification Center* → data access:
+
+1. Check that *Data Access* declares exactly the scopes Dispatch requests: `openid`, `email`, `profile` and `https://mail.google.com/`.
+2. Choose the application type that fits a mail client.
+3. Justify the scope (draft below).
+4. Record the demo video (outline below), upload it to YouTube as *Unlisted* and submit the link.
+5. Add up to three documentation links, e.g. the homepage and the privacy policy.
+6. Answer Google's questions. Expect several weeks, and possibly a request for a security assessment (below).
+
+Once verified, Google re-verifies every 12 months, and adding a restricted scope can require it again.
+
+### Scope justification (draft)
+
+> Dispatch is a desktop mail client for macOS. It connects from the user's Mac directly to Gmail over IMAP (`imap.gmail.com`) and SMTP (`smtp.gmail.com`), authenticating with XOAUTH2. Gmail's IMAP and SMTP servers accept only the `https://mail.google.com/` scope; the narrower Gmail API scopes do not work with these protocols. Dispatch uses the access to show the user's mail, to search, mark, star, move, archive and delete messages, and to send mail the user writes, all at the user's request. There is no Dispatch server: mail, tokens and account data never leave the user's Mac, and the refresh token is stored encrypted with a key kept in the macOS Keychain. `openid`, `email` and `profile` give the name and address that label the account and appear on outgoing mail.
+
+### Demo video (outline)
+
+In English, recorded on a Mac with a fresh test Gmail account:
+
+1. Open Dispatch, type the Gmail address, click *Continue with Google*.
+2. In the browser, show the address bar with the OAuth client ID in the URL and the consent screen with the name *Dispatch* and its logo. Grant access, and show "You are signed in".
+3. Back in Dispatch: the inbox loads. Open a message, search, star, archive and delete one, so each use of the scope is visible.
+4. Write and send a message, then show it arrived in Gmail's Sent folder on the web.
+5. Remove the account in Dispatch, and show that access can also be withdrawn under Google Account → *Third-party apps and services*.
+
+### Security assessment (CASA)
+
+Google requires a paid assessment by an approved lab when an app accesses restricted data "from or through a third-party server". Dispatch has none, so by that wording it should be exempt. Google doesn't say so explicitly for apps that run only on the user's device, though. If Google asks anyway, point to the architecture above before paying for an assessment.
+
+Sources: [Restricted scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [App Identity & Branding](https://support.google.com/cloud/answer/13804963).
