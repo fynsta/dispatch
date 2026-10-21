@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
 import { ago, day, tokens } from './query.js'
-import { feedLinks, iconLinks, readFeed, readOpml, toOpml } from './rss.js'
+import { feedLinks, iconLinks, readArticle, readFeed, readOpml, toOpml } from './rss.js'
 
 /*
  * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
@@ -13,11 +13,12 @@ import { feedLinks, iconLinks, readFeed, readOpml, toOpml } from './rss.js'
  * database is kept in backups, and a new version of it changes the tables it has rather than starting again.
  *
  * To the rest of Dispatch the feeds are one more source of messages (see sources.js), with folders of their own:
- * all feeds (INBOX), Unread, Starred, each feed (by its ID), and Done. An item is in one feed and, until it is done, in INBOX.
+ * all feeds (INBOX), Unread, Starred, and each feed (by its ID). An item stays in its feed and in INBOX, read or not, until
+ * it is deleted or forgotten.
  */
 
 export const ID = 'feeds'
-const VERSION = 2
+const VERSION = 3
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -32,13 +33,15 @@ const SCHEMA = `
     -- The item's ID in its feed, by which it is known when the feed lists it again.
     key TEXT NOT NULL,
     title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
-    seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0,
+    seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0,
     -- Deleted, or never shown: kept only so that the feed does not bring it again.
     gone INTEGER NOT NULL DEFAULT 0,
+    -- The whole article from the page it links to, fetched as it is first opened, and when that was tried.
+    article TEXT, article_checked TEXT,
     UNIQUE (feed, key)
   );
-  CREATE INDEX items_by_date ON items (gone, done, date DESC, uid DESC);
-  CREATE INDEX items_by_feed ON items (feed, gone, done, date DESC, uid DESC);
+  CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
+  CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
   CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
   CREATE TRIGGER items_added AFTER INSERT ON items BEGIN
     INSERT INTO item_text (rowid, title, author, text) VALUES (new.uid, new.title, new.author, new.text);
@@ -55,10 +58,17 @@ const SCHEMA = `
 const MIGRATIONS = [
   // 2: the sites' icons.
   'ALTER TABLE feeds ADD COLUMN icon BLOB; ALTER TABLE feeds ADD COLUMN icon_type TEXT; ALTER TABLE feeds ADD COLUMN icon_checked TEXT;',
+  // 3: no Done, only read and unread, so what was done is read and back in its feed; and the whole articles.
+  `UPDATE items SET seen = 1 WHERE done = 1;
+   DROP INDEX items_by_date; DROP INDEX items_by_feed;
+   ALTER TABLE items DROP COLUMN done;
+   CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
+   CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
+   ALTER TABLE items ADD COLUMN article TEXT; ALTER TABLE items ADD COLUMN article_checked TEXT;`,
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
-const EVERY = 30 * 60_000
+const EVERY = 5 * 60_000
 const LONGEST = 24 * 3600_000
 // A new feed shows this many of its newest items; the older ones it lists are only remembered, so they never come.
 const FIRST = 10
@@ -66,7 +76,8 @@ const FIRST = 10
 const FIRST_IMPORTED = 3
 // An icon is looked for again after a week, and may be this large.
 const ICON_AGAIN = 7 * 24 * 3600_000
-const ICON_LARGEST = 256 * 1024// Done and read items go after this long, unless they are starred.
+const ICON_LARGEST = 256 * 1024
+// Read items go after this long, unless they are starred.
 const KEEP = 30 * 24 * 3600_000
 const PAGE = 50
 const FOUND = 200
@@ -74,6 +85,9 @@ const TIMEOUT = 20_000
 const LARGEST = 5 * 1024 * 1024
 const AGENT = 'Dispatch (feed reader; +https://dispatch.fynnstarke.com)'
 const ACCEPT = 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.1'
+const ACCEPT_PAGE = 'text/html, application/xhtml+xml;q=0.9, */*;q=0.1'
+// An article no longer than what the feed sent, or not much longer, adds nothing: the feed sent it whole.
+const LONGER = 1.2
 
 let db = null
 
@@ -277,13 +291,15 @@ async function findFeed(url) {
 // --- Fetching
 
 /** Fetches a feed or page, as text in the charset it says it has; with what was last fetched, `unchanged` when it has not changed. */
-async function get(url, { etag, lastModified } = {}) {
+async function get(url, { etag, lastModified, accept = ACCEPT } = {}) {
   const res = await fetch(url, {
-    headers: { 'user-agent': AGENT, accept: ACCEPT, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
+    headers: { 'user-agent': AGENT, accept, ...(etag && { 'if-none-match': etag }), ...(lastModified && { 'if-modified-since': lastModified }) },
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
+    const message = error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`
+    // Not an answer, which a later try may get.
+    throw Object.assign(new Error(message), { unreachable: true })
   })
   if (res.status === 304) return { unchanged: true, url: res.url || url, etag, lastModified }
   if (!res.ok) throw new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`)
@@ -335,7 +351,7 @@ function decode(bytes, type) {
 /** Saves the items a feed listed that are not yet kept; `hidden` ones only as known. Returns how many new ones show. */
 function save(feedId, items, hidden = () => false) {
   const insert = db.prepare(
-    `INSERT INTO items (feed, key, title, author, date, link, html, text, seen, done, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO items (feed, key, title, author, date, link, html, text, seen, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (feed, key) DO NOTHING`,
   )
   const now = Date.now()
@@ -344,7 +360,7 @@ function save(feedId, items, hidden = () => false) {
   byDate(items).reverse().forEach((item, i) => {
     const hide = hidden(item)
     const date = item.date ?? new Date(now + i).toISOString()
-    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0, hide ? 1 : 0)
+    const { changes } = insert.run(feedId, item.key, item.title, item.author, date, item.link, hide ? null : item.html, hide ? '' : item.text, hide ? 1 : 0, hide ? 1 : 0)
     if (changes && !hide) shown++
   })
   return shown
@@ -410,33 +426,31 @@ export function stop() {
   timer = null
 }
 
-/** Done and read items older than KEEP go, but for their key, so that their feed does not bring them again. */
+/** Read items older than KEEP go, but for their key, so that their feed does not bring them again. */
 export function forgetOld(now = Date.now()) {
   data()
-    .prepare("UPDATE items SET gone = 1, html = NULL, text = '' WHERE gone = 0 AND done = 1 AND seen = 1 AND starred = 0 AND date < ?")
+    .prepare("UPDATE items SET gone = 1, html = NULL, text = '', article = NULL WHERE gone = 0 AND seen = 1 AND starred = 0 AND date < ?")
     .run(new Date(now - KEEP).toISOString())
 }
 
 // --- The feeds as a source of messages (see sources.js)
 
-/** The folders: all feeds as the inbox, what is unread and what is starred in them, then each feed, and Done. */
+/** The folders: all feeds as the inbox, what is unread and what is starred in them, then each feed. */
 export function folders() {
   return [
     { path: 'INBOX', name: 'All feeds', role: 'inbox' },
     { path: 'unread', name: 'Unread', role: 'unread' },
     { path: 'starred', name: 'Starred', role: 'starred' },
     ...list().map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error, icon: f.icon })),
-    { path: 'done', name: 'Done', role: 'archive' },
   ]
 }
 
 /** What a folder shows, as SQL over `items`. */
 function inFolder(path) {
   if (path === 'starred') return { sql: 'gone = 0 AND starred = 1', params: [] }
-  if (path === 'unread') return { sql: 'gone = 0 AND done = 0 AND seen = 0', params: [] }
-  if (path === 'done') return { sql: 'gone = 0 AND done = 1', params: [] }
-  if (path === 'INBOX') return { sql: 'gone = 0 AND done = 0', params: [] }
-  return { sql: 'gone = 0 AND done = 0 AND feed = ?', params: [path] }
+  if (path === 'unread') return { sql: 'gone = 0 AND seen = 0', params: [] }
+  if (path === 'INBOX') return { sql: 'gone = 0', params: [] }
+  return { sql: 'gone = 0 AND feed = ?', params: [path] }
 }
 
 const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url FROM items JOIN feeds ON feeds.id = items.feed'
@@ -454,7 +468,7 @@ export function page(path, at) {
  * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
  */
 export function search(path, text, now = new Date()) {
-  const where = [['INBOX', 'unread', 'starred', 'done'].includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
+  const where = [['INBOX', 'unread', 'starred'].includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
   for (const token of tokens(text).filter((t) => t.key !== 'in')) {
     const condition = term(token, now)
     if (condition) where.push(token.negated ? { sql: `NOT (${condition.sql})`, params: condition.params } : condition)
@@ -524,10 +538,18 @@ function summary(row, path) {
   }
 }
 
-/** An item as the reader shows a message, with the page it links to; opening it marks it read, unless `peek`. */
-export function message(uid, { peek = false } = {}) {
-  const row = data().prepare(`${SELECT} WHERE uid = ? AND gone = 0`).get(Number(uid))
+/**
+ * An item as the reader shows a message, with the page it links to; opening it marks it read, unless `peek`. The first time,
+ * the whole article is fetched from that page, and shows in place of what the feed sent when it is more.
+ */
+export async function message(uid, { peek = false } = {}) {
+  const find = () => data().prepare(`${SELECT} WHERE uid = ? AND gone = 0`).get(Number(uid))
+  let row = find()
   if (!row) throw new Error('This item is gone.')
+  if (row.link && !row.article_checked) {
+    await fetchArticle(row)
+    row = find() ?? row
+  }
   if (!peek && !row.seen) db.prepare('UPDATE items SET seen = 1 WHERE uid = ?').run(row.uid)
   return {
     subject: row.title,
@@ -538,12 +560,41 @@ export function message(uid, { peek = false } = {}) {
     date: row.date,
     messageId: `<${row.uid}@${ID}.dispatch.invalid>`,
     references: [],
-    html: row.html,
+    html: row.article ?? row.html,
     text: row.text,
     unsubscribe: false,
     attachments: [],
     link: row.link,
   }
+}
+
+// Articles being fetched, by item, so that opening one while it is fetched ahead waits for that rather than fetching again.
+const fetching = new Map()
+
+/**
+ * Fetches the page an item links to and keeps the article on it, when it is more than the feed sent, with its text for
+ * search. A page that cannot be read is not tried again; one that cannot be reached is, the next time the item opens.
+ */
+function fetchArticle(row) {
+  if (!fetching.has(row.uid)) {
+    const work = (async () => {
+      try {
+        const page = await get(row.link, { accept: ACCEPT_PAGE })
+        const article = readArticle(page.body, page.url)
+        const more = article && article.text.length > row.text.length * LONGER
+        const now = new Date().toISOString()
+        if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
+        else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)
+      } catch (error) {
+        log.warn('feeds: could not fetch an article', { feed: row.feed, error })
+        if (!error.unreachable) data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(new Date().toISOString(), row.uid)
+      } finally {
+        fetching.delete(row.uid)
+      }
+    })()
+    fetching.set(row.uid, work)
+  }
+  return fetching.get(row.uid)
 }
 
 /** Sets `seen` or `starred` on items. */
@@ -554,29 +605,27 @@ export function setFlag(uids, flag, value) {
   inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, Number(uid))))
 }
 
-// Where items go: Done, back to their feed (the inbox), or away for good. Starred is a view, and the feeds have no other folders.
-const MOVES = { archive: 'done', inbox: 'INBOX', trash: 'trash' }
-
-/** Moves items from `path` to a folder by role, and returns how to undo it, as mail.move does; their UIDs stay as they are. */
+/**
+ * Deletes items, the only move there is: an item stays in its feed, read or not, and Starred and Unread are views of them.
+ * Returns how to undo it, as mail.move does; their UIDs stay as they are.
+ */
 export function move(path, items, to) {
-  const destination = (to.path === 'INBOX' ? 'INBOX' : to.path === 'done' ? 'done' : null) ?? MOVES[to.role]
-  if (!destination) throw new Error('Feed items can only be marked done, moved back or deleted.')
-  if (destination === path) return null
-  const update = data().prepare(destination === 'trash' ? 'UPDATE items SET gone = 1 WHERE uid = ?' : 'UPDATE items SET done = ? WHERE uid = ?')
-  inTransaction(() => items.forEach((item) => (destination === 'trash' ? update.run(Number(item.uid)) : update.run(destination === 'done' ? 1 : 0, Number(item.uid)))))
-  return { accountId: ID, from: destination, to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
+  if (to.role !== 'trash') throw new Error('Feed items can only be marked read or deleted.')
+  const update = data().prepare('UPDATE items SET gone = 1 WHERE uid = ?')
+  inTransaction(() => items.forEach((item) => update.run(Number(item.uid))))
+  return { accountId: ID, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }
 }
 
-/** Undoes a move: the items are as they were in the folder `to` they were moved from. */
-export function restore({ to, messages }) {
-  const update = data().prepare('UPDATE items SET gone = 0, done = ? WHERE uid = ?')
-  inTransaction(() => messages.forEach((m) => update.run(to === 'done' ? 1 : 0, Number(m.was))))
+/** Undoes a deletion: the items are back where they were. */
+export function restore({ messages }) {
+  const update = data().prepare('UPDATE items SET gone = 0 WHERE uid = ?')
+  inTransaction(() => messages.forEach((m) => update.run(Number(m.was))))
   return messages.map((m) => ({ was: m.was, uid: m.was }))
 }
 
 /** How many items are unread, in all feeds (INBOX) and in each, by its ID. */
 export function unread() {
-  const rows = data().prepare('SELECT feed, count(*) AS n FROM items WHERE gone = 0 AND done = 0 AND seen = 0 GROUP BY feed').all()
+  const rows = data().prepare('SELECT feed, count(*) AS n FROM items WHERE gone = 0 AND seen = 0 GROUP BY feed').all()
   return { INBOX: rows.reduce((sum, r) => sum + r.n, 0), ...Object.fromEntries(rows.map((r) => [r.feed, r.n])) }
 }
 

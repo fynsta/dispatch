@@ -1016,8 +1016,8 @@ describe('feeds', () => {
     if (req.url !== '/feed.xml') return res.writeHead(404).end()
     res.writeHead(200, { 'content-type': 'application/rss+xml' }).end(
       `<rss><channel><title>Site</title>
-        <item><title>Older</title><guid>1</guid><link>https://site.example/1</link><pubDate>Mon, 19 Oct 2026 08:00:00 GMT</pubDate><description>One</description></item>
-        <item><title>Newer</title><guid>2</guid><link>https://site.example/2</link><pubDate>Tue, 20 Oct 2026 08:00:00 GMT</pubDate><description>Two</description></item>
+        <item><title>Older</title><guid>1</guid><link>http://${req.headers.host}/posts/1</link><pubDate>Mon, 19 Oct 2026 08:00:00 GMT</pubDate><description>One</description></item>
+        <item><title>Newer</title><guid>2</guid><link>http://${req.headers.host}/posts/2</link><pubDate>Tue, 20 Oct 2026 08:00:00 GMT</pubDate><description>Two</description></item>
       </channel></rss>`,
     )
   })
@@ -1045,7 +1045,6 @@ describe('feeds', () => {
           { path: 'unread', name: 'Unread', role: 'unread' },
           { path: 'starred', name: 'Starred', role: 'starred' },
           { path: feed.id, name: 'Site', role: null, url: feedUrl, error: null, icon: null },
-          { path: 'done', name: 'Done', role: 'archive' },
         ],
       },
     ])
@@ -1061,14 +1060,14 @@ describe('feeds', () => {
     expect(mail.page).toHaveBeenCalledTimes(1)
 
     const [newer] = page.messages
-    expect((await api(`message?account=feeds&folder=${feed.id}&uid=${newer.uid}`)).body).toMatchObject({ subject: 'Newer', text: 'Two', link: 'https://site.example/2' })
+    expect((await api(`message?account=feeds&folder=${feed.id}&uid=${newer.uid}`)).body).toMatchObject({ subject: 'Newer', text: 'Two', link: feedUrl.replace('feed.xml', 'posts/2') })
     expect((await api('unread')).body.feeds).toEqual({ INBOX: 1, [feed.id]: 1 })
 
     const item = { accountId: 'feeds', folder: feed.id, uid: newer.uid, messageId: newer.messageId }
     await api('flag', { items: [item], flag: 'starred', value: true })
     expect((await api('messages?account=feeds&folder=starred')).body.messages.map((m) => m.subject)).toEqual(['Newer'])
 
-    const { body: moved } = await api('move', { items: [item], to: 'archive' })
+    const { body: moved } = await api('move', { items: [item], to: 'trash' })
     expect((await api(`messages?account=feeds&folder=${feed.id}`)).body.messages.map((m) => m.subject)).toEqual(['Older'])
     expect((await api('restore', { moves: moved.undo })).body).toEqual({ restored: [{ accountId: 'feeds', folder: feed.id, was: newer.uid, uid: newer.uid }] })
     expect((await api(`messages?account=feeds&folder=${feed.id}&q=newer`)).body.messages.map((m) => m.subject)).toEqual(['Newer'])

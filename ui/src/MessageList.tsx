@@ -1,6 +1,6 @@
-import { AlarmClock, Check, Star } from 'lucide-react'
+import { AlarmClock, Check, MailOpen, Star } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
-import { displayName, type Person } from './api'
+import { displayName, FEEDS, type Person } from './api'
 import type { Thread } from './threads'
 
 type Props = {
@@ -94,9 +94,18 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <button title="Star  S" onClick={() => onStar(t)}>
                 <Star size={15} className={t.starred ? 'star' : undefined} />
               </button>
-              <button title="Done  E" onClick={() => onDone(t)}>
-                <Check size={15} />
-              </button>
+              {/* Feed items are never done, only read. */}
+              {t.accountId !== FEEDS ? (
+                <button title="Done  E" onClick={() => onDone(t)}>
+                  <Check size={15} />
+                </button>
+              ) : (
+                !t.seen && (
+                  <button title="Mark read  E" onClick={() => onDone(t)}>
+                    <MailOpen size={15} />
+                  </button>
+                )
+              )}
             </span>
           </div>
         )

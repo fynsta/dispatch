@@ -65,7 +65,7 @@ export function FeedSettings({ onSubscribe, onChanged, onClose }: { onSubscribe:
           <X size={16} />
         </button>
         <h2>Feeds</h2>
-        <p className="muted small">Fetched every half hour while Dispatch runs, and kept on this Mac. Done and read items go after a month.</p>
+        <p className="muted small">Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</p>
 
         {feeds === null && !error && <span className="spinner" />}
         {feeds?.length === 0 && <p className="muted">You follow no feeds yet.</p>}

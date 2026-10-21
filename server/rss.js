@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
+import { Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
+import { parseHTML } from 'linkedom'
 
 // Reads feeds as RSS 2.0 (and RSS 1.0), Atom and JSON Feed write them, into one shape:
 // { title, siteUrl, icon, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
@@ -176,6 +178,34 @@ function* linkTags(html) {
   for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
     yield (name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v !== undefined)
   }
+}
+
+/**
+ * The article a web page at `url` carries, without its site's menus, sidebars and footer, as { html, text }; or null when
+ * there is none to find. Its links and images point where they did on the page.
+ */
+export function readArticle(page, url) {
+  const { document } = parseHTML(page)
+  const article = new Readability(document).parse()
+  if (!article?.content) return null
+  const { document: content } = parseHTML(`<!doctype html><html><body>${article.content}</body></html>`)
+  const absolute = (value) => {
+    try {
+      return new URL(value, url).href
+    } catch {
+      return value
+    }
+  }
+  for (const [selector, name] of [['a[href]', 'href'], ['img[src]', 'src'], ['source[src]', 'src'], ['video[poster]', 'poster']]) {
+    for (const element of content.querySelectorAll(selector)) element.setAttribute(name, absolute(element.getAttribute(name)))
+  }
+  for (const element of content.querySelectorAll('[srcset]')) {
+    const set = element.getAttribute('srcset').split(',').map((part) => part.trim().replace(/^\S+/, absolute))
+    element.setAttribute('srcset', set.join(', '))
+  }
+  const html = content.body.innerHTML
+  const text = textFromHtml(html)
+  return text ? { html, text } : null
 }
 
 /** Plain text of HTML: what a preview and search read. */

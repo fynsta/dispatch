@@ -659,6 +659,18 @@ export function App() {
     flag(affected, 'seen', on, counted(list.length, on ? 'marked read' : 'marked unread'))
   }
 
+  /** E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed. */
+  function markDone(list: Thread[]) {
+    if (!list.some(isFeed)) return move(list, 'archive', counted(list.length, 'marked done'))
+    setChecked(new Set())
+    flag(
+      list.flatMap((t) => t.messages.filter((m) => !m.seen)),
+      'seen',
+      true,
+      counted(list.length, 'marked read'),
+    )
+  }
+
   const isMuted = (t: Thread) =>
     muted.some(
       (e) =>
@@ -1299,7 +1311,7 @@ export function App() {
         else return false
         return true
       case 'e':
-        move(targets(), 'archive', counted(targets().length, 'marked done'))
+        markDone(targets())
         return true
       case '#':
         move(targets(), 'trash', counted(targets().length, 'deleted'))
@@ -1470,7 +1482,6 @@ export function App() {
           { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
         ]
       : []),
-    ...(viewRole === 'archive' && inFeeds ? [{ id: 'undone', label: 'Move back to its feed', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved back')) }] : []),
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },
     { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
     { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => setOverlay({ name: 'feeds' }) },
@@ -1581,7 +1592,7 @@ export function App() {
             <div className="actions">
               <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys="U" onClick={() => setReading(false)} />
               <span className="divider" />
-              <Action icon={<Check size={16} />} label="Done" keys="E" onClick={() => move([openThread], 'archive', 'Marked done')} />
+              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys="E" onClick={() => move([openThread], 'archive', 'Marked done')} />}
               {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={() => star([openThread])} />
               <Action icon={<Mail size={16} />} label="Mark unread" keys="⇧U" onClick={() => toggleRead([{ ...openThread, seen: true }])} />
@@ -1614,7 +1625,7 @@ export function App() {
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
               {picked > 0 && <span className="picked">{picked} selected</span>}
               <span className="divider" />
-              <Action icon={<Check size={16} />} label="Done" keys="E" disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />
+              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys="E" disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
               {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys="H" disabled={!current} onClick={() => snooze(listed)} />}
               <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys="S" disabled={!current} onClick={() => star(listed)} />
               <Action
@@ -1720,7 +1731,7 @@ export function App() {
               onHover={(t) => ((hovered.current = t), fetchAhead())}
               onCheck={onCheck}
               onMore={loadMore}
-              onDone={(t) => move([t], 'archive', 'Marked done')}
+              onDone={(t) => markDone([t])}
               onStar={(t) => star([t])}
             />
           )}

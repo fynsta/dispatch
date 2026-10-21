@@ -42,7 +42,7 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
-  /** The feeds' folders, once one is followed: all feeds, Unread, Starred, each feed, and Done. */
+  /** The feeds' folders, once one is followed: all feeds, Unread, Starred, then each feed. */
   feedFolders?: Folder[]
   /** Unread items in all feeds (INBOX) and in each, by its ID. */
   feedUnread: Record<string, number>
@@ -209,10 +209,10 @@ export function Sidebar({
   )
 }
 
-const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, unread: CircleDot, starred: Star, archive: Check }
+const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, unread: CircleDot, starred: Star }
 
 /**
- * The feeds, below the accounts and set apart from them: all feeds, Unread and Starred, each feed, and Done. Its head
+ * The feeds, below the accounts and set apart from them: all feeds, Unread and Starred, then a line, then each feed. Its head
  * subscribes to another and manages them, where an account's opens its settings. A feed whose last fetch failed says so,
  * and why on hover. How many are unread shows by Unread, which is what the number counts, and by each feed.
  */
@@ -251,21 +251,32 @@ function FeedsSection({
           <Settings2 size={13} />
         </button>
       </div>
-      {open &&
-        (folders ?? []).map((f) =>
-          f.role === 'inbox'
-            ? item({ account: FEEDS }, f.name, Rss)
-            : item(
+      {open && (
+        <>
+          {(folders ?? [])
+            .filter((f) => f.role)
+            .map((f) =>
+              f.role === 'inbox'
+                ? item({ account: FEEDS }, f.name, Rss)
+                : item({ account: FEEDS, folder: f.path }, f.name, FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
+            )}
+          <hr className="feeds-divider" />
+          {(folders ?? [])
+            .filter((f) => !f.role)
+            .map((f) =>
+              item(
                 { account: FEEDS, folder: f.path },
                 f.name,
-                f.role ? FEED_ICONS[f.role] || Rss : <FeedIcon id={f.path} icon={f.icon} />,
-                f.role === 'unread' ? unread.INBOX : f.role ? 0 : unread[f.path],
+                <FeedIcon id={f.path} icon={f.icon} />,
+                unread[f.path],
                 0,
                 f.error ? `${f.url}\n${f.error}` : f.url,
                 undefined,
                 Boolean(f.error),
               ),
-        )}
+            )}
+        </>
+      )}
     </section>
   )
 }

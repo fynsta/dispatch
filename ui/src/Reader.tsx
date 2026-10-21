@@ -186,7 +186,8 @@ function MessageBody({
       </div>
     )
   const sender = message.from.address?.toLowerCase() ?? ''
-  const trusted = showImages || imagesFrom.includes(sender)
+  // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
+  const trusted = showImages || summary.accountId === FEEDS || imagesFrom.includes(sender)
   // A feed is known by its address, which is long; its site's name says which it is.
   const senderName = /^https?:/.test(sender) ? hostOf(sender) : sender
   return (

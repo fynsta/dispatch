@@ -1409,7 +1409,11 @@ describe('feeds', () => {
   it('lists the feeds below the accounts, each with its unread items, apart from all inboxes', async () => {
     await start(withFeed())
     expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'Feeds'])
-    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Done']))
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1']))
+    // A line sets the views of every feed apart from the feeds.
+    const divider = sidebar()!.querySelector('.sidebar-feeds .feeds-divider')!
+    expect(divider.previousElementSibling).toHaveTextContent('Starred')
+    expect(divider.nextElementSibling).toHaveTextContent('A Blog')
     expect(subjects()).not.toContain('New post')
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
@@ -1429,7 +1433,7 @@ describe('feeds', () => {
     await toasted('Subscribed to news.example')
     expect(server.requests('POST feeds')[0].body).toEqual({ url: 'https://news.example/' })
     await waitFor(() => expect(title()).toBe('news.example'))
-    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'news.example', 'Done'])
+    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'news.example'])
   })
 
   it('says why a feed could not be subscribed to, and lets the address be changed', async () => {
@@ -1451,8 +1455,8 @@ describe('feeds', () => {
     press('Enter')
     const link = await screen.findByRole('link', { name: /Read on blog\.example/ })
     expect(link).toHaveAttribute('href', 'https://blog.example/new')
-    for (const name of ['Snooze', 'Move to folder', 'Mute', 'Spam', 'Reply']) expect(header().queryByRole('button', { name })).toBeNull()
-    expect(header().getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    for (const name of ['Done', 'Snooze', 'Move to folder', 'Mute', 'Spam', 'Reply']) expect(header().queryByRole('button', { name })).toBeNull()
+    expect(header().getByRole('button', { name: 'Mark unread' })).toBeInTheDocument()
     expect(screen.queryByText(/^Reply to/)).toBeNull()
     expect(screen.queryByText(/undisclosed recipients/)).toBeNull()
     // A feed is nobody to show beside it.
@@ -1463,17 +1467,32 @@ describe('feeds', () => {
     await toasted('Feed items can’t be snoozed.')
   })
 
-  it('marks an item done, and Z brings it back to its feed', async () => {
+  it('never marks an item done: E marks it read, and it stays in its feed', async () => {
     const server = await start(withFeed())
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    expect(header().queryByRole('button', { name: 'Done' })).toBeNull()
+    expect(rows()[0].querySelector('[title="Done  E"]')).toBeNull()
     press('e')
-    await toasted('Marked done')
-    expect(server.requests('POST move')[0].body).toMatchObject({ items: [{ accountId: 'feeds', folder: 'f1' }], to: 'archive' })
-    expect(subjects()).toEqual(['Old post'])
-    press('z')
-    await toasted('Moved back')
+    await toasted('Marked read')
+    expect(server.requests('POST flag')[0].body).toMatchObject({ items: [{ accountId: 'feeds', folder: 'f1' }], flag: 'seen', value: true })
+    expect(server.requests('POST move')).toEqual([])
     expect(subjects()).toEqual(['New post', 'Old post'])
+    press('z')
+    await toasted('Undone')
+    expect(server.requests('POST flag')[1].body).toMatchObject({ flag: 'seen', value: false })
+  })
+
+  it('shows a feed item’s images without asking', async () => {
+    const server = withFeed()
+    server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The post</p><img src="https://blog.example/picture.png">', link: 'https://blog.example/new' })
+    await start(server)
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('Enter')
+    const frame = await waitFor(() => document.querySelector<HTMLIFrameElement>('.mail-frame iframe')!)
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame.getAttribute('srcdoc')).not.toContain('Content-Security-Policy')
   })
 
   it('unsubscribes from the feed shown, from the palette', async () => {
@@ -1493,7 +1512,7 @@ describe('feeds', () => {
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     server.feeds[0].icon = '2026-10-21T10:00:00.000Z'
     await start(server)
-    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Plain', 'Done']))
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Plain']))
     const [, , , blogRow, plainRow] = folderItems('Feeds')
     expect(blogRow.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
     expect(plainRow.querySelector('img')).toBeNull()
@@ -1522,7 +1541,7 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('DELETE feeds/f1')).toHaveLength(1))
     // The feed shown has gone; all feeds show in its place.
     await waitFor(() => expect(title()).toBe('All feeds'))
-    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Down', 'Done'])
+    expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Down'])
   })
 
   it('follows the feeds of an OPML file, and says what it could not', async () => {
@@ -1535,7 +1554,7 @@ describe('feeds', () => {
     await userEvent.upload(sheet().getByLabelText('OPML file'), opml)
     expect(await sheet().findByRole('status')).toHaveTextContent('Subscribed to 2 feeds. 1 you follow already. 1 could not be fetched:Gone (gone.example answered 404 Not Found.)')
     expect(server.requests('POST feeds/opml')[0].body).toEqual({ text: 'Reader' })
-    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Reader 1', 'Reader 2', 'Done']))
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread', 'Starred', 'Reader 1', 'Reader 2']))
     expect(sheet().getByRole('link', { name: 'Export OPML' })).toHaveAttribute('href', expect.stringMatching(/^\/api\/feeds\/opml\?/))
   })
 

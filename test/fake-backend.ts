@@ -113,7 +113,7 @@ export class FakeServer {
   errors: { email: string; error: string }[] = []
   /** How unsubscribing from the list a message came through goes. */
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
-  /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, or in 'done' once done. */
+  /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
   feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null }[] = []
   /** What importing an OPML file does; the feeds it adds are named after the file's text. */
   imported: Imported = { added: 0, known: 0, failed: [] }
@@ -161,7 +161,6 @@ export class FakeServer {
         { path: 'unread', name: 'Unread', role: 'unread' },
         { path: 'starred', name: 'Starred', role: 'starred' },
         ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
-        { path: 'done', name: 'Done', role: 'archive' },
       ]
     return this.folders[accountId] ?? FOLDERS
   }
@@ -266,7 +265,7 @@ export class FakeServer {
     'GET contacts': () => this.contacts,
     'GET unread': () => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
-      const items = this.mail.filter((m) => m.accountId === FEEDS && m.folder !== 'done' && !m.seen)
+      const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)
       const feeds = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
       return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, feeds }
     },
@@ -296,8 +295,8 @@ export class FakeServer {
       const account = params.get('account')
       const folder = params.get('folder') ?? 'INBOX'
       const q = params.get('q')?.toLowerCase()
-      // All feeds is every feed's items not yet done; Unread and Starred are views of them.
-      const feedView: Record<string, (m: Summary) => boolean> = { INBOX: (m) => m.folder !== 'done', unread: (m) => m.folder !== 'done' && !m.seen, starred: (m) => m.starred }
+      // All feeds is every feed's items; Unread and Starred are views of them.
+      const feedView: Record<string, (m: Summary) => boolean> = { INBOX: () => true, unread: (m) => !m.seen, starred: (m) => m.starred }
       const inView = (m: Summary) => (account === FEEDS && feedView[folder] ? feedView[folder](m) : m.folder === folder)
       const messages = this.mail
         .filter((m) => (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))

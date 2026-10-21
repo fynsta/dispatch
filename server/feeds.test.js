@@ -38,7 +38,7 @@ afterEach(() => feeds.close())
 function rss(to, from = 1, title = 'Example') {
   const items = []
   for (let n = to; n >= from; n--) {
-    items.push(`<item><title>Post ${n}</title><link>https://example.com/${n}</link><guid>post-${n}</guid>
+    items.push(`<item><title>Post ${n}</title><link>${base}/posts/${n}</link><guid>post-${n}</guid>
       <pubDate>${new Date(Date.UTC(2026, 9, n, 8)).toUTCString()}</pubDate><description>&lt;p&gt;Words of post ${n}&lt;/p&gt;</description></item>`)
   }
   // The site is the test server, which a feed's icon is looked for on.
@@ -104,7 +104,7 @@ describe('following feeds', () => {
     expect(subjects(feeds.page(id).messages)).toEqual(['Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
     // An item the feed lists again is the one kept, whatever was done with it.
     const [five] = feeds.page(id).messages
-    feeds.move(id, [five], { role: 'archive' })
+    feeds.move(id, [five], { role: 'trash' })
     expect(await feeds.refresh(id)).toBe(0)
     pages['/feed.xml'] = { body: rss(5), etag: '"v3"' }
     expect(await feeds.refresh(id)).toBe(0)
@@ -170,52 +170,82 @@ describe('feed items as messages', () => {
     })
   })
 
-  it('reads an item with the page it links to, which marks it read unless peeked at', () => {
+  it('reads an item with the page it links to, which marks it read unless peeked at', async () => {
     const [three] = feeds.page('INBOX').messages
-    expect(feeds.message(three.uid, { peek: true })).toMatchObject({ subject: 'Post 3', html: '<p>Words of post 3</p>', link: 'https://example.com/3', attachments: [] })
+    expect(await feeds.message(three.uid, { peek: true })).toMatchObject({ subject: 'Post 3', html: '<p>Words of post 3</p>', link: `${base}/posts/3`, attachments: [] })
     expect(feeds.page('INBOX').messages[0].seen).toBe(false)
-    feeds.message(three.uid)
+    await feeds.message(three.uid)
     expect(feeds.page('INBOX').messages[0].seen).toBe(true)
     expect(feeds.unread()).toEqual({ INBOX: 2, [feed.id]: 2 })
   })
 
-  it('lists what is unread in all feeds, and leaves out what is done', () => {
-    const [three, two, one] = feeds.page('INBOX').messages
-    feeds.setFlag([two.uid], 'seen', true)
-    feeds.move('INBOX', [one], { role: 'archive' })
-    expect(subjects(feeds.page('unread').messages)).toEqual(['Post 3'])
-    expect(subjects(feeds.search('unread', 'post'))).toEqual(['Post 3', 'Post 2', 'Post 1'])
-    // Done from Unread, and back.
-    const done = feeds.move('unread', [three], { role: 'archive' })
-    expect(feeds.page('unread').messages).toEqual([])
-    feeds.restore(done)
-    expect(subjects(feeds.page('unread').messages)).toEqual(['Post 3'])
-    expect(feeds.folders().map((f) => f.name)).toEqual(['All feeds', 'Unread', 'Starred', 'Example', 'Done'])
+  it('shows the whole article from the page an item links to, fetched once, as it is first opened', async () => {
+    const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
+    pages['/posts/3'] = {
+      type: 'text/html; charset=utf-8',
+      body: `<html><head><title>Post 3</title></head><body><nav><a href="/">Home</a></nav>
+        <article><h1>Post 3</h1><p>${words}</p><p><img src="/pictures/3.png" alt="A picture"> <a href="more">More</a></p><p>${words}</p></article>
+        <footer>Footer</footer></body></html>`,
+    }
+    const [three] = feeds.page('INBOX').messages
+    const read = await feeds.message(three.uid)
+    expect(read.html).toContain('Feeds keep the web open')
+    expect(read.html).not.toContain('Footer')
+    // Its pictures and links still point at the site.
+    expect(read.html).toContain(`src="${base}/pictures/3.png"`)
+    expect(read.html).toContain(`href="${base}/posts/more"`)
+    // Search finds what only the article says.
+    expect(subjects(feeds.search('INBOX', 'anyone'))).toEqual(['Post 3'])
+    await feeds.message(three.uid)
+    expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
-  it('stars, marks done and deletes, and undoes each as mail is', () => {
+  it('keeps what the feed sent when the page has no more, or there is no page', async () => {
+    pages['/posts/3'] = { type: 'text/html', body: '<html><body><article><p>Words of post 3</p></article></body></html>' }
+    const [three, two] = feeds.page('INBOX').messages
+    expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3</p>')
+    await feeds.message(three.uid)
+    expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
+
+    // Post 2's page answers 404, which is an answer: it is not asked for again.
+    expect((await feeds.message(two.uid)).html).toBe('<p>Words of post 2</p>')
+    await feeds.message(two.uid)
+    expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(1)
+  })
+
+  it('tries the page again the next time when it could not be reached', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three] = feeds.page('INBOX').messages
+    db.prepare('UPDATE items SET link = ? WHERE uid = ?').run('http://127.0.0.1:1/nowhere', three.uid)
+    expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3</p>')
+    expect(db.prepare('SELECT article_checked FROM items WHERE uid = ?').get(three.uid).article_checked).toBeNull()
+    db.close()
+  })
+
+  it('lists what is unread in all feeds, while what is read stays in its feed', () => {
+    const [, two] = feeds.page('INBOX').messages
+    feeds.setFlag([two.uid], 'seen', true)
+    expect(subjects(feeds.page('unread').messages)).toEqual(['Post 3', 'Post 1'])
+    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    expect(subjects(feeds.search('unread', 'post'))).toEqual(['Post 3', 'Post 2', 'Post 1'])
+    expect(feeds.unread()).toEqual({ INBOX: 2, [feed.id]: 2 })
+    expect(feeds.folders().map((f) => f.name)).toEqual(['All feeds', 'Unread', 'Starred', 'Example'])
+  })
+
+  it('stars and deletes, and undoes each as mail is, but moves nowhere else', async () => {
     const [three, two, one] = feeds.page(feed.id).messages
     feeds.setFlag([two.uid], 'starred', true)
     expect(subjects(feeds.page('starred').messages)).toEqual(['Post 2'])
 
-    const done = feeds.move(feed.id, [three], { role: 'archive' })
-    expect(done).toEqual({ accountId: 'feeds', from: 'done', to: feed.id, messages: [{ was: three.uid, uid: three.uid, messageId: three.messageId }] })
-    expect(subjects(feeds.page('done').messages)).toEqual(['Post 3'])
-    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 2', 'Post 1'])
-    expect(feeds.restore(done)).toEqual([{ was: three.uid, uid: three.uid }])
-    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
-
     const deleted = feeds.move('INBOX', [one], { role: 'trash' })
+    expect(deleted).toEqual({ accountId: 'feeds', from: 'trash', to: 'INBOX', messages: [{ was: one.uid, uid: one.uid, messageId: one.messageId }] })
     expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2'])
-    expect(() => feeds.message(one.uid)).toThrow('This item is gone.')
-    feeds.restore(deleted)
+    await expect(feeds.message(one.uid)).rejects.toThrow('This item is gone.')
+    expect(feeds.restore(deleted)).toEqual([{ was: one.uid, uid: one.uid }])
     expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
 
-    // Done back to the feed, and nowhere else.
-    feeds.move(feed.id, [one], { role: 'archive' })
-    feeds.move('done', [one], { role: 'inbox' })
-    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
-    expect(() => feeds.move(feed.id, [one], { role: 'spam' })).toThrow('Feed items can only be marked done, moved back or deleted.')
+    for (const role of ['archive', 'spam', 'inbox']) expect(() => feeds.move(feed.id, [three], { role })).toThrow('Feed items can only be marked read or deleted.')
   })
 
   it('searches words, feeds and flags', () => {
@@ -230,15 +260,16 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.search('INBOX', 'from:nobody', now))).toEqual([])
   })
 
-  it('lets done and read items go after a month, but never brings them again', async () => {
-    const [, , one] = feeds.page('INBOX').messages
-    feeds.setFlag([one.uid], 'seen', true)
-    feeds.move('INBOX', [one], { role: 'archive' })
-    // Post 1 is from 1 October; by 15 November it has been done and read for more than a month.
+  it('lets read items go after a month, unless starred, but never brings them again', async () => {
+    const [three, two, one] = feeds.page('INBOX').messages
+    feeds.setFlag([one.uid, two.uid], 'seen', true)
+    feeds.setFlag([two.uid], 'starred', true)
+    // Post 1 is from 1 October; by 15 November it has been read for more than a month. Post 3 is not read.
     feeds.forgetOld(new Date('2026-10-20T00:00:00Z').getTime())
-    expect(subjects(feeds.page('done').messages)).toEqual(['Post 1'])
+    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2', 'Post 1'])
     feeds.forgetOld(new Date('2026-11-15T00:00:00Z').getTime())
-    expect(subjects(feeds.page('done').messages)).toEqual([])
+    expect(subjects(feeds.page(feed.id).messages)).toEqual(['Post 3', 'Post 2'])
+    expect(three.seen).toBe(false)
     await feeds.refresh(feed.id)
     expect(subjects(feeds.page('INBOX').messages)).toEqual(['Post 3', 'Post 2'])
   })
@@ -309,12 +340,25 @@ describe('the database', () => {
     const old = new DatabaseSync(file)
     old.exec(`CREATE TABLE feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT, etag TEXT, last_modified TEXT,
       checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT, added TEXT NOT NULL);
+      CREATE TABLE items (uid INTEGER PRIMARY KEY AUTOINCREMENT, feed TEXT NOT NULL, key TEXT NOT NULL,
+        title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (feed, key));
+      CREATE INDEX items_by_date ON items (gone, done, date DESC, uid DESC);
+      CREATE INDEX items_by_feed ON items (feed, gone, done, date DESC, uid DESC);
       INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://old.example/feed', 'Old', '2026-10-01T00:00:00Z');
+      INSERT INTO items (feed, key, title, date, text, done) VALUES ('f1', 'a', 'Done before', '2026-10-01T00:00:00Z', 'A', 1), ('f1', 'b', 'Not done', '2026-10-02T00:00:00Z', 'B', 0);
       PRAGMA user_version = 1;`)
     old.close()
     feeds.open(join(file, '..'))
     expect(feeds.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null }])
     expect(feeds.icon('f1')).toBeNull()
+    // There is no Done any more: what was done is read, and in its feed.
+    expect(feeds.page('f1').messages.map((m) => [m.subject, m.seen])).toEqual([
+      ['Not done', false],
+      ['Done before', true],
+    ])
+    expect(feeds.unread()).toEqual({ INBOX: 1, f1: 1 })
   })
 
   it('is not made again by a newer Dispatch’s file, which this one cannot read', () => {
