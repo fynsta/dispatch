@@ -1,4 +1,4 @@
-import { answers, getAccount, listAccounts } from './accounts.js'
+import { answers, getAccount, listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
 import * as feeds from './feeds.js'
 import { readInvite, inviteText } from './invite.js'
@@ -18,8 +18,14 @@ import * as sync from './sync.js'
 
 export const FEEDS = feeds.ID
 
-/** Every source: the mail accounts, then the feeds once one is followed. */
-export const all = () => [...listAccounts().map(mailSource), ...(feeds.list().length ? [feedSource] : [])]
+/**
+ * Whether feeds are on, in Settings → Feeds: off until turned on there, but on for whoever followed feeds before there was
+ * the switch, so that theirs do not vanish.
+ */
+export const feedsOn = () => settings().feeds ?? feeds.list().length > 0
+
+/** Every source: the mail accounts, then the feeds once they are on and one is followed. */
+export const all = () => [...listAccounts().map(mailSource), ...(feedsOn() && feeds.list().length ? [feedSource] : [])]
 
 /** The source with this ID; an account that no longer exists throws. */
 export const sourceOf = (id) => (id === FEEDS ? feedSource : mailSource(getAccount(id)))

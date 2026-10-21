@@ -146,7 +146,7 @@ describe('sidebar', () => {
     expect(all).toHaveAttribute('aria-current')
     await waitFor(() => expect(all).toHaveTextContent('All inboxes3'))
     // The feeds come last, to subscribe to one from.
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org', 'Feeds'])
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
     expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
@@ -250,7 +250,7 @@ describe('sidebar', () => {
     dragTo('dragover', home, 0)
     expect(home).toHaveClass('drop-before')
     dragTo('drop', home, 0)
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com', 'Feeds'])
+    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
     expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
     press('Tab')
@@ -277,7 +277,7 @@ describe('sidebar', () => {
     const server = twoAccounts()
     server.settings = { sidebar: { accounts: ['a2'], folders: { a1: ['Trash', 'INBOX'] } } }
     await start(server)
-    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com', 'Feeds']))
+    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
@@ -1235,7 +1235,9 @@ describe('settings', () => {
   })
 
   it('opens on the section a command, the menu or the sidebar names', async () => {
-    await start(twoAccounts())
+    const server = twoAccounts()
+    server.settings.feeds = true
+    await start(server)
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
     expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
     press('Escape')
@@ -1499,6 +1501,46 @@ describe('feeds', () => {
     return server
   }
   const feedItems = () => folderItems('Feeds').map((item) => item.textContent)
+  /** The inbox, with feeds turned on in Settings, and none followed yet. */
+  function feedsOn() {
+    const server = inbox()
+    server.settings.feeds = true
+    return server
+  }
+  const accountHeads = () => [...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)
+
+  it('has no feeds until Settings turns them on, and none again once turned off', async () => {
+    const server = await start()
+    expect(accountHeads()).toEqual(['me@example.com'])
+    press('k', { metaKey: true })
+    const palette = screen.getByPlaceholderText('Type a command or folder…')
+    await userEvent.type(palette, 'feed')
+    expect(screen.queryByText('Subscribe to a feed')).toBeNull()
+    await userEvent.type(palette, '{Enter}')
+    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true })
+    await waitFor(() => expect(accountHeads()).toEqual(['me@example.com', 'Feeds']))
+    expect(screen.getByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    await waitFor(() => expect(accountHeads()).toEqual(['me@example.com']))
+  })
+
+  it('leaves the feed shown for the inbox when feeds are turned off', async () => {
+    const server = withFeed()
+    server.settings.feeds = true
+    await start(server)
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    await waitFor(() => expect(title()).toBe('Inbox'))
+    expect(accountHeads()).toEqual(['me@example.com'])
+  })
 
   it('lists the feeds below the accounts, each with its unread items, apart from all inboxes', async () => {
     await start(withFeed())
@@ -1520,7 +1562,7 @@ describe('feeds', () => {
   })
 
   it('subscribes to a feed from the sidebar, and shows it', async () => {
-    const server = await start()
+    const server = await start(feedsOn())
     expect(feedItems()).toEqual([])
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Subscribe to a feed' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Feed or site address' }), 'https://news.example/{Enter}')
@@ -1531,7 +1573,7 @@ describe('feeds', () => {
   })
 
   it('says why a feed could not be subscribed to, and lets the address be changed', async () => {
-    await start()
+    await start(feedsOn())
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'subscribe to a feed{Enter}')
     const field = screen.getByRole('textbox', { name: 'Feed or site address' })
@@ -1639,7 +1681,7 @@ describe('feeds', () => {
   })
 
   it('follows the feeds of an OPML file, and says what it could not', async () => {
-    const server = await start()
+    const server = await start(feedsOn())
     server.imported = { added: 2, known: 1, failed: [{ url: 'https://gone.example/rss', title: 'Gone', error: 'gone.example answered 404 Not Found.' }] }
     press('k', { metaKey: true })
     await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'manage feeds{Enter}')

@@ -84,7 +84,7 @@ function Choice<T extends string | number>({ label, value, options, onChange }: 
   )
 }
 
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="switch">
       <span>{label}</span>
@@ -93,7 +93,7 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
   )
 }
 
-const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
+export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
 /** How Dispatch works for every account: mail links, how long Undo has for a send, and the split inbox. Saved as each changes. */
 export function GeneralSettings({

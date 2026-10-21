@@ -42,6 +42,8 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
+  /** Whether feeds are on, in Settings → Feeds; off, they are not in the sidebar at all. */
+  feeds: boolean
   /** The feeds' folders, once one is followed: all feeds, Unread, Starred, then each feed. */
   feedFolders?: Folder[]
   /** Unread items in all feeds (INBOX) and in each, by its ID. */
@@ -70,6 +72,7 @@ export function Sidebar({
   accounts,
   folders,
   unread,
+  feeds,
   feedFolders,
   feedUnread,
   view,
@@ -192,15 +195,17 @@ export function Sidebar({
             </section>
           )
         })}
-        <FeedsSection
-          folders={feedFolders}
-          unread={feedUnread}
-          open={!collapsed.includes(FEEDS)}
-          item={item}
-          onCollapse={() => onCollapse(FEEDS)}
-          onSubscribe={onSubscribe}
-          onManage={onManageFeeds}
-        />
+        {feeds && (
+          <FeedsSection
+            folders={feedFolders}
+            unread={feedUnread}
+            open={!collapsed.includes(FEEDS)}
+            item={item}
+            onCollapse={() => onCollapse(FEEDS)}
+            onSubscribe={onSubscribe}
+            onManage={onManageFeeds}
+          />
+        )}
       </div>
       <button className="sidebar-add" onClick={onAdd}>
         <Plus size={15} /> Add account

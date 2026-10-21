@@ -18,7 +18,7 @@ import * as pictures from './pictures.js'
 import * as rules from './rules.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
-import { all as allSources, FEEDS, filesOf, inviteOf, sourceOf } from './sources.js'
+import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
 import * as zero from './zero.js'
@@ -56,11 +56,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
     onUnread?.(total)
     // The feeds count apart, in all of them and in each: the Dock's count is mail's.
-    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])), feeds: feeds.unread() }
+    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])), feeds: feedsOn() ? feeds.unread() : {} }
   }
 
-  // Feeds are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
-  feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS }))
+  // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
+  const fetchFeeds = () => (feedsOn() ? feeds.start(() => broadcast({ type: 'mail', accountId: FEEDS })) : feeds.stop())
+  fetchFeeds()
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
   // It may have brought mail the user sent, so whom they have written to is worked out again.
@@ -534,7 +535,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(await personOf(address))
   })
 
-  app.get('/api/settings', (req, res) => res.json(settings()))
+  // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
+  const shownSettings = () => ({ ...settings(), feeds: feedsOn() })
+  app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, and whether it opens mail links ('default'), could ('other'), or cannot (null).
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
@@ -560,7 +563,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const before = settings().signatures
     updateSettings(req.body)
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
-    res.json(settings())
+    if ('feeds' in req.body) fetchFeeds()
+    res.json(shownSettings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {
       identities.pushSignatures(account, before, req.body.signatures).then((error) => {

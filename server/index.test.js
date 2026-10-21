@@ -867,8 +867,8 @@ describe('counts, people and settings', () => {
       if (a.id === three.id) throw new Error('offline')
       return a.id === one.id ? 3 : 4
     })
-    // The feeds count apart, and not in the Dock.
-    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, feeds: { INBOX: 0 } })
+    // The feeds count apart, once on, and not in the Dock.
+    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, feeds: {} })
     expect(caller.onUnread).toHaveBeenCalledWith(7)
   })
 
@@ -931,9 +931,9 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    expect((await api('settings')).body).toEqual({})
-    expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'] })
-    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
+    expect((await api('settings')).body).toEqual({ feeds: false })
+    expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], feeds: false })
+    expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], feeds: false })
     expect(settings()).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }] })
   })
 })
@@ -1049,6 +1049,23 @@ describe('feeds', () => {
       },
     ])
     expect((await api('feeds', { url: feedUrl })).body).toEqual({ error: 'You already follow Site.' })
+  })
+
+  it('has feeds off until Settings turns them on, but on for whoever followed feeds before', async () => {
+    const one = account('one@example.com')
+    mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])
+    expect((await api('settings')).body.feeds).toBe(false)
+    // Feeds followed before there was the switch keep showing.
+    await api('feeds', { url: feedUrl })
+    expect((await api('settings')).body.feeds).toBe(true)
+
+    expect((await api('settings', { feeds: false })).body.feeds).toBe(false)
+    expect((await api('folders')).body.map((f) => f.accountId)).toEqual([one.id])
+    expect((await api('unread')).body.feeds).toEqual({})
+    // What they brought is kept, for when they are on again.
+    expect((await api('settings', { feeds: true })).body.feeds).toBe(true)
+    expect((await api('folders')).body.map((f) => f.accountId)).toEqual([one.id, 'feeds'])
+    expect((await api('unread')).body.feeds).toMatchObject({ INBOX: 2 })
   })
 
   it('lists, reads, flags and moves feed items through the same routes as mail, but leaves them out of all inboxes', async () => {

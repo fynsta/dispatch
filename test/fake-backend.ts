@@ -154,6 +154,11 @@ export class FakeServer {
     return this
   }
 
+  /** Whether feeds are on: as set in Settings, else as the server works it out, on where feeds are followed. */
+  feedsOn() {
+    return this.settings.feeds ?? this.feeds.length > 0
+  }
+
   foldersOf(accountId: string): Folder[] {
     if (accountId === FEEDS)
       return [
@@ -232,8 +237,8 @@ export class FakeServer {
       this.accounts = this.accounts.map((a) => (a === account ? { ...a, ...body } : a))
       return this.accounts.find((a) => a.id === account.id)
     },
-    'GET folders': () => [...this.accounts.map((a) => a.id), ...(this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id) })),
-    'GET settings': () => this.settings,
+    'GET folders': () => [...this.accounts.map((a) => a.id), ...(this.feedsOn() && this.feeds.length ? [FEEDS] : [])].map((id) => ({ accountId: id, folders: this.foldersOf(id) })),
+    'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
     'POST quicklook': () => ({}),
@@ -248,7 +253,7 @@ export class FakeServer {
           ],
         ]),
       ),
-    'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
+    'POST settings': ({ body }) => ((this.settings = { ...this.settings, ...body }), { ...this.settings, feeds: this.feedsOn() }),
     'GET filters': ({ params }) => this.filtersOf(params.get('account')!),
     'POST filters': ({ body }) => {
       const { accountId, rule } = body as { accountId: string; rule: Omit<Filter, 'id'> }

@@ -2,6 +2,7 @@ import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload } from 'luci
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api, feedIconUrl, opmlUrl, type Feed, type Imported } from './api'
 import { shortDate } from './MessageList'
+import { Hint, Switch } from './Settings'
 
 /** A feed's site's icon, or the feeds' own where it has none. */
 export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | null; size?: number }) {
@@ -11,10 +12,25 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 }
 
 /**
- * The feeds followed: each to rename, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
- * and to bring others from another reader's OPML file, or take these to one; in Settings. `onChanged` hears of every change.
+ * Settings → Feeds: whether there are feeds at all, off until turned on; and once on, the feeds followed. Off, they leave
+ * the sidebar and the palette and are not fetched, but what they brought is kept for when they are on again.
  */
-export function FeedSettings({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
+export function FeedSettings({ on, onTurn, onSubscribe, onChanged }: { on: boolean; onTurn: (on: boolean) => void; onSubscribe: () => void; onChanged: () => void }) {
+  return (
+    <div className="feeds">
+      <h2>Feeds</h2>
+      <Switch label="Follow RSS, Atom and JSON feeds" checked={on} onChange={onTurn} />
+      <Hint>Below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</Hint>
+      {on && <FeedList onSubscribe={onSubscribe} onChanged={onChanged} />}
+    </div>
+  )
+}
+
+/**
+ * The feeds followed: each to rename, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
+ * and to bring others from another reader's OPML file, or take these to one. `onChanged` hears of every change.
+ */
+function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const [feeds, setFeeds] = useState<Feed[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -59,9 +75,7 @@ export function FeedSettings({ onSubscribe, onChanged }: { onSubscribe: () => vo
   }
 
   return (
-    <div className="feeds">
-      <h2>Feeds</h2>
-      <p className="muted small">Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</p>
+    <>
 
       {feeds === null && !error && <span className="spinner" />}
       {feeds?.length === 0 && <p className="muted">You follow no feeds yet.</p>}
@@ -141,6 +155,6 @@ export function FeedSettings({ onSubscribe, onChanged }: { onSubscribe: () => vo
           </a>
         )}
       </div>
-    </div>
+    </>
   )
 }

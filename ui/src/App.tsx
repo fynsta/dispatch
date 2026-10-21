@@ -1011,6 +1011,18 @@ export function App() {
 
   const saveWriting = (changes: Pick<Settings, 'signatures' | 'snippets'>) => saveSettings(changes)
 
+  /** Settings → Feeds: turns the feeds on or off; their folders come or go once the server has it. */
+  async function turnFeeds(on: boolean) {
+    setSettings((s) => ({ ...s, feeds: on }))
+    try {
+      await api('settings', { feeds: on })
+    } catch (e) {
+      return notify((e as Error).message)
+    }
+    refreshFolders().catch(() => {})
+    refreshUnread()
+  }
+
   /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
   function openSettings(section: Section, start?: Extract<Overlay, { name: 'settings' }>['start']) {
     setOverlay({ name: 'settings', section, start })
@@ -1498,8 +1510,13 @@ export function App() {
         ]
       : []),
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },
-    { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
-    { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('feeds') },
+    // Off, the feeds' commands give way to the one that turns them on.
+    ...(settings.feeds
+      ? [
+          { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
+          { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('feeds') },
+        ]
+      : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
     ...(!inFeeds
       ? [
@@ -1583,6 +1600,7 @@ export function App() {
           accounts={accounts}
           folders={folders}
           unread={unread}
+          feeds={settings.feeds === true}
           feedFolders={folders[FEEDS]}
           feedUnread={feedUnread}
           view={view}
@@ -1848,6 +1866,8 @@ export function App() {
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'feeds' && (
             <FeedSettings
+              on={settings.feeds === true}
+              onTurn={turnFeeds}
               onSubscribe={() => setOverlay({ name: 'subscribe' })}
               onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
             />

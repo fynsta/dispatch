@@ -123,6 +123,8 @@ export type Settings = {
   person?: { hidden?: boolean }
   /** How many seconds Z can take a message back after Send; 5 unless set. */
   undoSend?: number
+  /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */
+  feeds?: boolean
   appearance?: Appearance
 }
 /** A file someone and you sent each other, with the message it came with. */
