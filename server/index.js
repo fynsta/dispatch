@@ -2,15 +2,18 @@ import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
+import * as cache from './cache.js'
 import { discover } from './discover.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mute from './mute.js'
+import { tokens } from './query.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import * as pictures from './pictures.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
+import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
 import * as zero from './zero.js'
 
@@ -18,12 +21,14 @@ import * as zero from './zero.js'
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
  * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
- * With `keepLog` it writes what it does to the log in the app data folder (see log.js); tests leave it off.
+ * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
+ * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, keepLog }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
+  if (keepCache) cache.open()
   // Later lines name accounts by ID; these say which servers each one is.
   listAccounts().forEach((account) => log.info('account', servers(account)))
 
@@ -39,11 +44,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) }
   }
 
-  // Every account keeps a connection idling in its inbox, which reports mail as it arrives. Mail for muted conversations
-  // goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
+  // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy.
+  if (keepCache) sync.start((accountId) => broadcast({ type: 'mail', accountId }))
+
+  // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
+  // Mail for muted conversations goes straight to Done, both as it arrives and, once per account, what came while Dispatch was not running.
   const swept = new Set()
+  const synced = new Set()
   const watchAll = () =>
     listAccounts().forEach((account) => {
+      if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
+      const changed = (account) => sync.soon(account, 'INBOX')
       mail.watch(account, async (account, arrived) => {
         const messages = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
         unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
@@ -53,7 +64,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         const important = messages.filter((m) => !isOther(m))
         if (important.length) onNewMail?.(account, important)
         schedule.answered(account, messages)
-      })
+      }, changed)
       if (swept.has(account.id)) return
       swept.add(account.id)
       mute
@@ -108,6 +119,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const saved = saveAccount(account)
     setSecret(saved.id, password)
     await mail.forget(saved.id)
+    await sync.stop(saved.id)
+    synced.delete(saved.id)
     log.info('accounts: added', servers(saved))
     res.json(saved)
   })
@@ -121,6 +134,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.delete('/api/accounts/:id', async (req, res) => {
     await mail.forget(req.params.id)
+    await sync.stop(req.params.id)
+    synced.delete(req.params.id)
+    // Its mail goes from this Mac with it.
+    cache.forget(req.params.id)
     pictures.forget(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
@@ -142,22 +159,28 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(await perAccount('folders', listAccounts(), async (account) => ({ accountId: account.id, folders: await mail.folders(account) })))
   })
 
-  // A view is an account's folder, or with no folder the inboxes of one account or of all of them.
+  // A view is an account's folder, or with no folder the inboxes of one account or of all of them. A folder whose copy is
+  // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
+  // copy too, with `deeper` when the server may find more, in mail older than the plain text kept, which `deep` asks it for.
   app.get('/api/messages', async (req, res) => {
-    const { account, folder, q } = req.query
+    const { account, folder, q, deep } = req.query
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
     const accounts = account ? [getAccount(account)] : listAccounts()
     const sources = accounts.filter((a) => !cursor || cursor[a.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (a) => {
       const path = folder ?? 'INBOX'
-      if (q) return { accountId: a.id, messages: await mail.search(a, path, q), next: null }
-      return { accountId: a.id, ...(await mail.page(a, path, cursor?.[a.id])) }
+      if (q) return { accountId: a.id, ...(await find(a, path, q, Boolean(deep))), next: null }
+      const at = cursor?.[a.id]
+      if (at == null) sync.soon(a, path)
+      if (cache.folder(a.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return { accountId: a.id, ...kept(a, path, at) }
+      return { accountId: a.id, ...(await mail.page(a, path, at)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
     res.json({
       messages: results.flatMap((r) => r.messages ?? []).sort((a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid),
       cursor: Object.keys(next).length ? next : null,
       errors: results.filter((r) => r.error),
+      ...(results.some((r) => r.deeper) && { deeper: true }),
     })
   })
 
@@ -215,7 +238,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
   app.post('/api/conversation', async (req, res) => {
     const { accountId, folder, threadId, ids } = req.body
-    res.json(await mail.conversation(getAccount(accountId), folder, { threadId, ids: ids ?? [] }))
+    const account = getAccount(accountId)
+    const folders = cache.isOpen() ? await mail.conversationFolders(account, folder) : []
+    if (folders.length && folders.every((path) => cache.folder(account.id, path)?.complete)) return res.json(cache.conversation(account.id, folders, { threadId, ids: ids ?? [] }))
+    res.json(await mail.conversation(account, folder, { threadId, ids: ids ?? [] }))
   })
 
   // A saved draft, to carry on writing it.
@@ -418,6 +444,30 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   await once(listener, 'listening')
   listeningPort = listener.address().port
   return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast }
+}
+
+const PAGE = 50
+
+/** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */
+function kept(account, path, at) {
+  const offset = at ? Number(String(at).slice('cache:'.length)) : 0
+  const messages = cache.page(account.id, path, offset, PAGE)
+  return { messages, next: messages.length === PAGE ? `cache:${offset + PAGE}` : null }
+}
+
+/**
+ * Searches an account's mail: in the copy, once its inbox is complete there, in every folder but Spam and Trash unless
+ * `in:` says otherwise; else on the server. The copy keeps the plain text of recent mail only, so a search for words is
+ * `deeper`: the server can find them in older mail, which with `deep` it is asked for.
+ */
+async function find(account, path, q, deep) {
+  if (!cache.folder(account.id, 'INBOX')?.complete) return { messages: await mail.search(account, path, q) }
+  const places = await mail.searchFolders(account, path, q, { wide: true })
+  const known = places.filter((p) => cache.folder(account.id, p.path))
+  // A folder the copy does not keep, such as a Gmail label, is the server's to search, all of it.
+  const all = known.length < places.length
+  if (deep) return { messages: await mail.search(account, path, all ? q : `${q} before:${sync.textSince()}`) }
+  return { messages: cache.search(account.id, known, q), deeper: all || tokens(q).some((t) => !t.key) }
 }
 
 /** Whether mail goes under Other in the split inbox: bulk mail, unless its sender was set to Important; and mail from senders set to Other. */

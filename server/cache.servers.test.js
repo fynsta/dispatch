@@ -1,0 +1,203 @@
+// The copy of mail on this Mac against Dovecot: how sync.js fills it, how mail.js keeps it in step, and how the backend reads it.
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { eventually, raw, seeder, serversReady, testAccount } from '../test/mail-servers.js'
+import * as cache from './cache.js'
+import { startServer } from './index.js'
+import * as mail from './mail.js'
+import * as sync from './sync.js'
+
+const TOKEN = 'test-token'
+const YEAR = 365 * 24 * 3600_000
+let base
+let account
+let client
+const events = []
+let stream
+
+async function api(path, body) {
+  const response = await fetch(`${base}/api/${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'x-dispatch-token': TOKEN, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error)
+  return data
+}
+
+const query = (params) => new URLSearchParams(params).toString()
+const put = async (folder, message, flags = ['\\Seen']) => (await client.append(folder, raw({ to: account.email, ...message }), flags, message.date)).uid
+const subjects = (messages) => messages.map((m) => m.subject).sort()
+const kept = (path) => subjects(cache.page(account.id, path, 0, 500))
+// Removes a message the way another mail app would, which Dispatch hears of only from the server.
+async function expunge(folder, uid) {
+  const lock = await client.getMailboxLock(folder)
+  try {
+    await client.messageDelete(String(uid), { uid: true })
+  } finally {
+    lock.release()
+  }
+}
+
+beforeAll(async () => {
+  await serversReady()
+  account = testAccount()
+  client = await seeder(account)
+  await put('INBOX', { subject: 'Budget for Q3', id: '<budget@test.local>', date: new Date(Date.now() - 3 * 24 * 3600_000), body: 'The quarterly numbers are in.' }, [])
+  await put('INBOX', { subject: 'Lunch?', from: 'Ben Okafor <ben@example.com>', date: new Date(Date.now() - 2 * 24 * 3600_000) })
+  await put('Sent', { subject: 'Re: Budget for Q3', from: `Me <${account.email}>`, to: 'Ben Okafor <ben@example.com>', id: '<budget-reply@test.local>', parents: ['<budget@test.local>'], date: new Date(Date.now() - 24 * 3600_000) })
+  await put('Archive', { subject: 'Budget for 2024', date: new Date(Date.now() - 2 * YEAR), body: 'Ancient figures.' })
+  await put('Trash', { subject: 'Old budget', date: new Date(Date.now() - 30 * 24 * 3600_000) })
+
+  const staticDir = mkdtempSync(join(tmpdir(), 'dispatch-ui-'))
+  writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
+  const { url } = await startServer({ port: 0, token: TOKEN, staticDir, openExternal() {}, keepCache: true })
+  base = new URL(url).origin
+  const response = await fetch(`${base}/api/events?token=${TOKEN}`)
+  stream = response.body.getReader()
+  ;(async () => {
+    const decoder = new TextDecoder()
+    for (;;) {
+      const { value, done } = await stream.read().catch(() => ({ done: true }))
+      if (done) return
+      for (const line of decoder.decode(value).split('\n')) if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)))
+    }
+  })()
+  // Starting, the backend syncs every account; this waits for it.
+  await sync.everything(account)
+})
+
+afterAll(async () => {
+  await stream?.cancel().catch(() => {})
+  await sync.stopAll()
+  await mail.forget(account.id)
+  await client.logout()
+  cache.close()
+})
+
+describe('the copy of mail against Dovecot', () => {
+  it('copies every folder, with the plain text of recent mail', async () => {
+    expect(kept('INBOX')).toEqual(['Budget for Q3', 'Lunch?'])
+    expect(kept('Sent')).toEqual(['Re: Budget for Q3'])
+    expect(kept('Archive')).toEqual(['Budget for 2024'])
+    expect(cache.folder(account.id, 'INBOX')).toMatchObject({ complete: true, uidvalidity: expect.any(String), modseq: expect.any(String) })
+    expect(cache.search(account.id, [{ path: 'INBOX' }], 'quarterly').map((m) => m.subject)).toEqual(['Budget for Q3'])
+    // Mail older than a year keeps its headers only.
+    expect(cache.search(account.id, [{ path: 'Archive' }], 'ancient')).toEqual([])
+    expect(cache.search(account.id, [{ path: 'Archive' }], 'budget')).toHaveLength(1)
+  })
+
+  it('follows what changed on the server: new mail, flags and what went', async () => {
+    const [lunch] = cache.page(account.id, 'INBOX', 0, 50)
+    const added = await put('INBOX', { subject: 'Offsite plans' }, [])
+    const lock = await client.getMailboxLock('INBOX')
+    try {
+      await client.messageFlagsAdd(String(lunch.uid), ['\\Flagged'], { uid: true })
+    } finally {
+      lock.release()
+    }
+    await expunge('Sent', cache.page(account.id, 'Sent', 0, 1)[0].uid)
+    // The connection idling in the inbox may have started the sync already; either way, this one comes after it.
+    await sync.soon(account, 'INBOX')
+    await sync.soon(account, 'Sent')
+    expect(cache.page(account.id, 'INBOX', 0, 50).map((m) => [m.uid, m.subject, m.starred])).toEqual([
+      [added, 'Offsite plans', false],
+      [lunch.uid, 'Lunch?', true],
+      [expect.any(Number), 'Budget for Q3', false],
+    ])
+    expect(kept('Sent')).toEqual([])
+    // Nothing changed since, so the next sync has nothing to do.
+    expect(await sync.soon(account, 'INBOX')).toBe(0)
+  })
+
+  it('changes with what Dispatch does on the server', async () => {
+    const offsite = cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Offsite plans')
+    await mail.setFlag(account, 'INBOX', [offsite.uid], '\\Seen', true)
+    expect(cache.page(account.id, 'INBOX', 0, 1)[0].seen).toBe(true)
+    const undo = await mail.move(account, 'INBOX', [{ uid: offsite.uid, messageId: offsite.messageId }], { role: 'archive' })
+    expect(kept('INBOX')).not.toContain('Offsite plans')
+    expect(cache.page(account.id, 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toContainEqual([undo.messages[0].uid, 'Offsite plans'])
+    const [back] = await mail.restore(account, undo)
+    expect(cache.page(account.id, 'INBOX', 0, 1).map((m) => [m.uid, m.subject])).toEqual([[back.uid, 'Offsite plans']])
+    expect(kept('Archive')).toEqual(['Budget for 2024'])
+    // The server agrees.
+    expect(await sync.soon(account, 'INBOX')).toBe(0)
+    expect(await sync.soon(account, 'Archive')).toBe(0)
+  })
+
+  it('starts a folder again when its UIDs mean other messages', async () => {
+    await client.mailboxCreate('Projects')
+    await put('Projects', { subject: 'First' })
+    await sync.soon(account, 'Projects')
+    const before = cache.folder(account.id, 'Projects').uidvalidity
+    await client.mailboxDelete('Projects')
+    // Dovecot's UIDVALIDITY is the second the folder was made in.
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await client.mailboxCreate('Projects')
+    await put('Projects', { subject: 'Second' })
+    await sync.soon(account, 'Projects')
+    expect(cache.folder(account.id, 'Projects').uidvalidity).not.toBe(before)
+    expect(kept('Projects')).toEqual(['Second'])
+  })
+
+  // In a folder no connection idles in, Dispatch hears of a change only when it syncs.
+  it('lists a folder from the copy, and again once the sync the list started has changed it', async () => {
+    const list = async () => subjects((await api(`messages?${query({ account: account.id, folder: 'Projects' })}`)).messages)
+    await expunge('Projects', cache.page(account.id, 'Projects', 0, 1)[0].uid)
+    events.length = 0
+    expect(await list()).toEqual(['Second'])
+    await eventually(() => events.some((e) => e.type === 'mail' && e.accountId === account.id))
+    expect(await list()).toEqual([])
+  })
+
+  it('hears of new mail in the inbox as it arrives', async () => {
+    await put('INBOX', { subject: 'Heard while idling' }, [])
+    await eventually(() => kept('INBOX').includes('Heard while idling'))
+  })
+
+  it('pages through a folder from the copy', async () => {
+    for (let i = 0; i < 55; i++) await put('Junk', { subject: `Offer ${i}`, date: new Date(Date.now() - i * 60_000) })
+    await sync.soon(account, 'Junk')
+    const first = await api(`messages?${query({ account: account.id, folder: 'Junk' })}`)
+    expect(first.messages).toHaveLength(50)
+    expect(first.cursor).toEqual({ [account.id]: 'cache:50' })
+    const second = await api(`messages?${query({ account: account.id, folder: 'Junk', cursor: JSON.stringify(first.cursor) })}`)
+    expect(second.messages.map((m) => m.subject)).toEqual(['Offer 50', 'Offer 51', 'Offer 52', 'Offer 53', 'Offer 54'])
+    expect(second.cursor).toBeNull()
+  })
+
+  it('finds a conversation in the copy, with the reply in Sent', async () => {
+    await put('Sent', { subject: 'Re: Budget for Q3', from: account.email, id: '<budget-reply-2@test.local>', parents: ['<budget@test.local>'] })
+    await sync.soon(account, 'Sent')
+    const found = await api('conversation', { accountId: account.id, folder: 'INBOX', ids: ['<budget@test.local>'] })
+    expect(found.map((m) => [m.folder, m.messageId])).toEqual([
+      ['INBOX', '<budget@test.local>'],
+      ['Sent', '<budget-reply-2@test.local>'],
+    ])
+  })
+
+  it('searches every folder but Spam and Trash in the copy, and older mail on the server', async () => {
+    const found = await api(`messages?${query({ q: 'budget' })}`)
+    expect(subjects(found.messages)).toEqual(['Budget for 2024', 'Budget for Q3', 'Re: Budget for Q3'])
+    expect(found.deeper).toBe(true)
+    expect(subjects((await api(`messages?${query({ q: 'from:anna is:unread' })}`)).messages)).toEqual(['Budget for Q3', 'Heard while idling'])
+    expect((await api(`messages?${query({ q: 'from:anna' })}`)).deeper).toBeUndefined()
+    expect(subjects((await api(`messages?${query({ q: 'budget in:trash' })}`)).messages)).toEqual(['Old budget'])
+    // The words of mail older than the plain text kept are the server's to find.
+    expect(subjects((await api(`messages?${query({ q: 'ancient' })}`)).messages)).toEqual([])
+    expect(subjects((await api(`messages?${query({ q: 'ancient', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
+    expect(subjects((await api(`messages?${query({ q: 'budget', deep: 1 })}`)).messages)).toEqual(['Budget for 2024'])
+  })
+
+  it('forgets an account’s mail with the account', async () => {
+    const other = testAccount('Other')
+    await sync.everything(other)
+    expect(cache.folder(other.id, 'INBOX')).not.toBeNull()
+    await fetch(`${base}/api/accounts/${other.id}`, { method: 'DELETE', headers: { 'x-dispatch-token': TOKEN } })
+    expect(cache.folder(other.id, 'INBOX')).toBeNull()
+    expect(cache.folderList(other.id)).toBeNull()
+  })
+})

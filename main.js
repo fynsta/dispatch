@@ -72,6 +72,7 @@ app.whenReady().then(async () => {
     onNewMail: headless ? undefined : (account, messages) => notify(account, messages, broadcast),
     onAlert: headless ? undefined : alert,
     keepLog: true,
+    keepCache: true,
   })
   origin = url
   if (headless) {

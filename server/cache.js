@@ -1,0 +1,439 @@
+import { app } from 'electron'
+import { execFile } from 'node:child_process'
+import { chmodSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { woken } from './accounts.js'
+import { ago, day, tokens } from './query.js'
+
+/*
+ * The copy of mail kept on this Mac, in cache/mail.db in the app data folder (see CACHE.md): per account, folder and UID,
+ * what the list shows of a message, its plain text where it is recent, and a full-text index of both. sync.js fills it
+ * from the servers, and mail.js changes it as it changes the servers; until `open`, as in most tests, nothing is kept.
+ */
+
+// A copy of another version is dropped and synced again: all of it comes back from the servers.
+const VERSION = 1
+const SCHEMA = `
+  CREATE TABLE folders (
+    account TEXT NOT NULL, path TEXT NOT NULL, uidvalidity TEXT, modseq TEXT,
+    -- 1 once every message's headers are here; until then the list shows what is.
+    complete INTEGER NOT NULL DEFAULT 0, synced TEXT,
+    PRIMARY KEY (account, path)
+  );
+  -- Each account's folders as mail.folders last listed them, for when its server cannot be reached.
+  CREATE TABLE lists (account TEXT PRIMARY KEY, folders TEXT NOT NULL);
+  CREATE TABLE messages (
+    account TEXT NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL,
+    message_id TEXT, thread_id TEXT, parents TEXT NOT NULL, sender TEXT NOT NULL, recipients TEXT NOT NULL,
+    from_text TEXT NOT NULL, to_text TEXT NOT NULL, cc_text TEXT NOT NULL, bcc_text TEXT NOT NULL, people TEXT NOT NULL,
+    subject TEXT NOT NULL, date TEXT NOT NULL, seen INTEGER NOT NULL, starred INTEGER NOT NULL, draft INTEGER NOT NULL,
+    bulk INTEGER NOT NULL, attachment INTEGER NOT NULL, snippet TEXT NOT NULL,
+    -- The plain text, null until fetched; only recent mail has it.
+    body TEXT,
+    UNIQUE (account, folder, uid)
+  );
+  CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
+  CREATE INDEX messages_by_id ON messages (account, message_id);
+  CREATE INDEX messages_by_thread ON messages (account, thread_id);
+  CREATE TABLE refs (message INTEGER NOT NULL, account TEXT NOT NULL, ref TEXT NOT NULL);
+  CREATE INDEX refs_by_ref ON refs (account, ref);
+  CREATE INDEX refs_by_message ON refs (message);
+  CREATE VIRTUAL TABLE text USING fts5 (subject, people, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+  CREATE TRIGGER messages_added AFTER INSERT ON messages BEGIN
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
+  END;
+  CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+    DELETE FROM refs WHERE message = old.rowid;
+  END;
+  CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+    INSERT INTO text (rowid, subject, people, body) VALUES (new.rowid, new.subject, new.people, new.body);
+  END;
+`
+// The most a search answers with, per account.
+const FOUND = 200
+
+let db = null
+
+/** Opens the copy, in `dir` or the app data folder, making it the first time. */
+export function open(dir = join(app.getPath('userData'), 'cache')) {
+  if (db) return
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = join(dir, 'mail.db')
+  db = new DatabaseSync(file)
+  chmodSync(file, 0o600)
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
+  if (db.prepare('PRAGMA user_version').get().user_version !== VERSION) {
+    const tables = db.prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'text_%'").all()
+    db.exec('BEGIN')
+    for (const { name, type } of tables) db.exec(`DROP ${type.toUpperCase()} IF EXISTS "${name}"`)
+    db.exec(SCHEMA)
+    db.exec(`PRAGMA user_version = ${VERSION}`)
+    db.exec('COMMIT')
+  }
+  // Everything here comes back from the servers, so it stays out of Time Machine.
+  if (process.platform === 'darwin') execFile('tmutil', ['addexclusion', dir], () => {})
+}
+
+/** Closes the copy; afterwards nothing is kept until it opens again. */
+export function close() {
+  db?.close()
+  db = null
+}
+
+export const isOpen = () => Boolean(db)
+
+function inTransaction(work) {
+  db.exec('BEGIN')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}
+
+/** What was last synced of a folder: { uidvalidity, modseq, complete, synced }, or null before its first sync. */
+export function folder(accountId, path) {
+  if (!db) return null
+  const row = db.prepare('SELECT uidvalidity, modseq, complete, synced FROM folders WHERE account = ? AND path = ?').get(accountId, path)
+  return row ? { ...row, complete: Boolean(row.complete) } : null
+}
+
+export function saveFolder(accountId, path, { uidvalidity = null, modseq = null, complete = false }) {
+  db?.prepare(
+    `INSERT INTO folders (account, path, uidvalidity, modseq, complete, synced) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (account, path) DO UPDATE SET uidvalidity = excluded.uidvalidity, modseq = excluded.modseq, complete = excluded.complete, synced = excluded.synced`,
+  ).run(accountId, path, uidvalidity, modseq, complete ? 1 : 0, new Date().toISOString())
+}
+
+/** Drops a folder's copy, as when its UIDVALIDITY changed and its UIDs mean other messages now. */
+export function dropFolder(accountId, path) {
+  if (!db) return
+  inTransaction(() => {
+    db.prepare('DELETE FROM messages WHERE account = ? AND folder = ?').run(accountId, path)
+    db.prepare('DELETE FROM folders WHERE account = ? AND path = ?').run(accountId, path)
+  })
+}
+
+/** Everything kept of an account, removed with it. */
+export function forget(accountId) {
+  if (!db) return
+  inTransaction(() => {
+    db.prepare('DELETE FROM messages WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM folders WHERE account = ?').run(accountId)
+    db.prepare('DELETE FROM lists WHERE account = ?').run(accountId)
+  })
+}
+
+/** An account's folders as last listed, or null. */
+export function folderList(accountId) {
+  const row = db?.prepare('SELECT folders FROM lists WHERE account = ?').get(accountId)
+  return row ? JSON.parse(row.folders) : null
+}
+
+export function saveFolderList(accountId, list) {
+  db?.prepare('INSERT INTO lists (account, folders) VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET folders = excluded.folders').run(accountId, JSON.stringify(list))
+}
+
+/** The UIDs kept of a folder. */
+export function uids(accountId, path) {
+  if (!db) return []
+  return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ?').all(accountId, path).map((r) => r.uid)
+}
+
+const people = (list = []) => list.map((p) => [p.name, p.address && `<${p.address}>`].filter(Boolean).join(' ')).join(', ')
+
+/**
+ * Keeps messages of a folder, as mail.js summarises them with their cc, bcc and whether they have attachments,
+ * and with `body` their plain text. A message kept already is brought up to date; its plain text stays unless given.
+ */
+export function put(accountId, path, records) {
+  if (!db || !records.length) return
+  const upsert = db.prepare(
+    `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
+       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
+       sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
+       bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
+       starred = excluded.starred, draft = excluded.draft, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
+       body = coalesce(excluded.body, body)
+     RETURNING rowid`,
+  )
+  const unref = db.prepare('DELETE FROM refs WHERE message = ?')
+  const ref = db.prepare('INSERT INTO refs (message, account, ref) VALUES (?, ?, ?)')
+  inTransaction(() => {
+    for (const m of records) {
+      const from = people([m.from])
+      const to = people(m.to)
+      const cc = people(m.cc)
+      const bcc = people(m.bcc)
+      const { rowid } = upsert.get(
+        accountId,
+        path,
+        m.uid,
+        m.messageId ?? null,
+        m.threadId ?? null,
+        JSON.stringify(m.parents ?? []),
+        JSON.stringify(m.from ?? {}),
+        JSON.stringify(m.to ?? []),
+        from,
+        to,
+        cc,
+        bcc,
+        [from, to, cc, bcc].filter(Boolean).join(', '),
+        m.subject ?? '',
+        m.date,
+        m.seen ? 1 : 0,
+        m.starred ? 1 : 0,
+        m.draft ? 1 : 0,
+        m.bulk ? 1 : 0,
+        m.attachment ? 1 : 0,
+        m.snippet ?? '',
+        m.body ?? null,
+      )
+      unref.run(rowid)
+      for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
+    }
+  })
+}
+
+/** The recent messages of a folder whose plain text is not kept yet, newest first, by UID. */
+export function wantingBodies(accountId, path, since, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND body IS NULL AND date >= ? ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, since, limit)
+    .map((r) => r.uid)
+}
+
+/** Keeps the plain text of messages, `bodies` mapping UIDs to it; a message without any keeps ''. */
+export function putBodies(accountId, path, bodies) {
+  if (!db || !bodies.size) return
+  const set = db.prepare('UPDATE messages SET body = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => bodies.forEach((body, uid) => set.run(body, accountId, path, uid)))
+}
+
+const FLAGS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft' }
+
+/** Sets or clears a flag of messages, as the server now has it; returns how many changed. */
+export function setFlag(accountId, path, uids, flag, value) {
+  const column = FLAGS[flag]
+  if (!db || !column || !uids.length) return 0
+  const set = db.prepare(`UPDATE messages SET ${column} = ? WHERE account = ? AND folder = ? AND uid = ? AND ${column} != ?`)
+  return inTransaction(() => uids.reduce((sum, uid) => sum + Number(set.run(value ? 1 : 0, accountId, path, uid, value ? 1 : 0).changes), 0))
+}
+
+/** Brings flags up to date from the server's FETCH FLAGS, `flags` mapping UIDs to their Set of flags; returns how many changed. */
+export function putFlags(accountId, path, flags) {
+  if (!db || !flags.size) return 0
+  const set = db.prepare(
+    'UPDATE messages SET seen = ?, starred = ?, draft = ? WHERE account = ? AND folder = ? AND uid = ? AND (seen, starred, draft) IS NOT (?, ?, ?)',
+  )
+  return inTransaction(() => {
+    let changed = 0
+    for (const [uid, list] of flags) {
+      const values = ['\\Seen', '\\Flagged', '\\Draft'].map((f) => (list.has(f) ? 1 : 0))
+      changed += Number(set.run(...values, accountId, path, uid, ...values).changes)
+    }
+    return changed
+  })
+}
+
+/** Removes messages of a folder, which the server no longer has there. */
+export function remove(accountId, path, uids) {
+  if (!db || !uids.length) return
+  const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => uids.forEach((uid) => drop.run(accountId, path, uid)))
+}
+
+const COLUMNS =
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body'
+
+/**
+ * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
+ * with `keep` false they leave `from`. A pair without a UID in `to` only leaves; the next sync of `to` brings it.
+ */
+export function copy(accountId, from, to, pairs, { keep = false } = {}) {
+  if (!db || !pairs.length) return
+  const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const clone = db.prepare(`INSERT INTO messages (account, folder, uid, ${COLUMNS}) SELECT account, ?, ?, ${COLUMNS} FROM messages WHERE rowid = ? RETURNING rowid`)
+  const refs = db.prepare('INSERT INTO refs (message, account, ref) SELECT ?, account, ref FROM refs WHERE message = ?')
+  inTransaction(() => {
+    for (const pair of pairs) {
+      const source = find.get(accountId, from, pair.from)
+      if (source && pair.to && (from !== to || pair.to !== pair.from)) {
+        drop.run(accountId, to, pair.to)
+        refs.run(clone.get(to, pair.to, source.rowid).rowid, source.rowid)
+      }
+      if (!keep) drop.run(accountId, from, pair.from)
+    }
+  })
+}
+
+/** How many messages a folder's copy has. */
+export function count(accountId, path) {
+  if (!db) return 0
+  return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path).n
+}
+
+/** The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them. */
+export function page(accountId, path, offset, limit) {
+  if (!db) return []
+  const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?').all(accountId, path, limit, offset)
+  return withWoke(accountId, rows.map(summary))
+}
+
+/**
+ * The messages of a conversation in `folders`: those with the host's thread ID `threadId`, or else those that have or
+ * answer one of the Message-IDs `ids`, and those that have or answer theirs, as far as replies to replies go. A message in
+ * two of the folders shows once, from the first; oldest first.
+ */
+export function conversation(accountId, folders, { threadId, ids = [] }) {
+  if (!db) return []
+  const inFolders = `folder IN (${folders.map(() => '?').join(', ')})`
+  let rows
+  if (threadId) {
+    rows = db.prepare(`SELECT * FROM messages WHERE account = ? AND thread_id = ? AND ${inFolders}`).all(accountId, threadId, ...folders)
+  } else {
+    const found = new Map()
+    const known = new Set(ids)
+    let frontier = [...known]
+    for (let round = 0; frontier.length && round < 10 && found.size < 500; round++) {
+      const list = frontier.map(() => '?').join(', ')
+      const more = db
+        .prepare(
+          `SELECT rowid, * FROM messages WHERE account = ? AND ${inFolders}
+             AND (message_id IN (${list}) OR rowid IN (SELECT message FROM refs WHERE account = ? AND ref IN (${list})))`,
+        )
+        .all(accountId, ...folders, ...frontier, accountId, ...frontier)
+      frontier = []
+      for (const row of more) {
+        if (found.has(row.rowid)) continue
+        found.set(row.rowid, row)
+        for (const id of [row.message_id, ...JSON.parse(row.parents)]) if (id && !known.has(id)) (known.add(id), frontier.push(id))
+      }
+    }
+    rows = [...found.values()]
+  }
+  return withWoke(accountId, once(rows.map(summary), folders)).sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+}
+
+/** Messages in several folders once each, from the folder that comes first in `folders`. */
+function once(messages, folders) {
+  const rank = (m) => folders.indexOf(m.folder)
+  const seen = new Set()
+  return messages
+    .toSorted((a, b) => rank(a) - rank(b))
+    .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
+}
+
+/**
+ * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
+ * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:
+ * and bcc: in a name or address, subject: in the subject, has:attachment, is:, before:, after:, older_than:, newer_than:,
+ * each turned around by a leading -. Newest first, a message in two of the folders once, from the first.
+ */
+export function search(accountId, places, text, now = new Date()) {
+  if (!db || !places.length) return []
+  const folders = places.map((p) => p.path)
+  // A folder's mail, or with `outOf` only what is not in that folder as well.
+  const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
+  const where = ['account = ?', `(${inPlace.join(' OR ')})`]
+  const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path]))]
+  for (const token of tokens(text).filter((t) => t.key !== 'in')) {
+    const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
+    where.push(token.negated ? `NOT (${condition.sql})` : condition.sql)
+    params.push(...condition.params)
+  }
+  const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, FOUND * folders.length)
+  return withWoke(accountId, once(rows.map(summary), folders))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
+    .slice(0, FOUND)
+}
+
+const like = (value) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
+const contains = (column, value) => ({ sql: `${column} LIKE ? ESCAPE '\\'`, params: [like(value)] })
+
+/** Words, or a phrase, as FTS5 reads them: each quoted, so that nothing in them is FTS syntax; with `prefix` each may go on. */
+function words(text, prefix) {
+  const list = text.replace(/^"|"$/g, '').match(/[\p{L}\p{N}]+/gu) ?? []
+  if (!list.length) return { sql: '1', params: [] }
+  const match = prefix ? list.map((w) => `"${w}"*`).join(' ') : `"${list.join(' ')}"`
+  return { sql: 'rowid IN (SELECT rowid FROM text WHERE text MATCH ?)', params: [match] }
+}
+
+/** One of query.js's terms as SQL, or null for one that is not a term (then it is searched for as words). */
+function term({ key, value, raw }, now) {
+  if (!value) return null
+  switch (key) {
+    case null:
+      return words(value, !raw.replace(/^-/, '').startsWith('"'))
+    case 'from':
+      return contains('from_text', value)
+    case 'cc':
+      return contains('cc_text', value)
+    case 'bcc':
+      return contains('bcc_text', value)
+    case 'subject':
+      return contains('subject', value)
+    // As in Gmail, whom a message is to includes its Cc and Bcc.
+    case 'to':
+      return { sql: "(to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\' OR bcc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
+    case 'has':
+      return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
+    case 'is': {
+      const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
+      return flag ? { sql: flag, params: [] } : null
+    }
+    case 'before':
+    case 'after':
+    case 'since': {
+      const date = day(value)
+      return date && { sql: key === 'before' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
+    }
+    case 'older_than':
+    case 'newer_than': {
+      const date = ago(value, now)
+      return date && { sql: key === 'older_than' ? 'date < ?' : 'date >= ?', params: [date.toISOString()] }
+    }
+  }
+  return null
+}
+
+/** A kept message as the list shows it, as mail.js summarises one. */
+function summary(row) {
+  return {
+    id: `${row.account}:${row.folder}:${row.uid}`,
+    accountId: row.account,
+    folder: row.folder,
+    uid: row.uid,
+    messageId: row.message_id,
+    parents: JSON.parse(row.parents),
+    threadId: row.thread_id,
+    from: JSON.parse(row.sender),
+    to: JSON.parse(row.recipients),
+    subject: row.subject,
+    date: row.date,
+    woke: null,
+    seen: Boolean(row.seen),
+    starred: Boolean(row.starred),
+    draft: Boolean(row.draft),
+    bulk: Boolean(row.bulk),
+    snippet: row.snippet,
+  }
+}
+
+/** When messages came back from snoozing, which is kept apart from them, as for those fetched live. */
+function withWoke(accountId, messages) {
+  const list = woken().filter((w) => w.accountId === accountId)
+  if (!list.length) return messages
+  const at = new Map(list.map((w) => [`${w.folder}\n${w.messageId}`, w.at]))
+  return messages.map((m) => ({ ...m, woke: at.get(`${m.folder}\n${m.messageId}`) ?? null }))
+}

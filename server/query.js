@@ -69,7 +69,7 @@ function valid(year, month, date) {
 }
 
 /** `older_than:` and `newer_than:`: 3d, 2w, 6m, 1y back from now. */
-function ago(value, now) {
+export function ago(value, now) {
   const match = value.match(/^(\d+)([dwmy])$/i)
   return match ? new Date(now.getTime() - +match[1] * UNITS[match[2].toLowerCase()]) : null
 }

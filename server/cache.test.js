@@ -1,0 +1,257 @@
+import { mkdtempSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { addWoken } from './accounts.js'
+import * as cache from './cache.js'
+
+let dir
+let made = 0
+
+// A message as mail.summaries gives it with `full`, from a few fields.
+function record({ uid = ++made, subject = 'Hello', from = { name: 'Anna Schmidt', address: 'anna@example.com' }, date = '2026-10-01T10:00:00.000Z', ...rest } = {}) {
+  return { uid, messageId: `<m${uid}@example.com>`, parents: [], threadId: null, from, to: [{ name: 'Me', address: 'me@example.com' }], cc: [], bcc: [], subject, date, seen: true, starred: false, draft: false, bulk: false, attachment: false, snippet: '', ...rest }
+}
+const subjects = (messages) => messages.map((m) => m.subject).sort()
+const search = (query, places = [{ path: 'INBOX' }, { path: 'Archive' }, { path: 'Sent' }]) => subjects(cache.search('a', places, query, new Date('2026-10-21T12:00:00Z')))
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'dispatch-cache-'))
+  cache.open(dir)
+})
+
+afterEach(() => cache.close())
+
+describe('the copy of mail', () => {
+  it('keeps nothing until it is open', () => {
+    cache.close()
+    cache.put('a', 'INBOX', [record()])
+    expect(cache.page('a', 'INBOX', 0, 50)).toEqual([])
+    expect(cache.folder('a', 'INBOX')).toBeNull()
+  })
+
+  it('is the user’s file alone', () => {
+    expect(statSync(join(dir, 'mail.db')).mode & 0o777).toBe(0o600)
+  })
+
+  it('lists a folder newest first, a page at a time, as the list shows messages', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Old', date: '2026-10-01T10:00:00.000Z' }), record({ uid: 2, subject: 'New', date: '2026-10-02T10:00:00.000Z' })])
+    cache.put('a', 'Archive', [record({ uid: 3, subject: 'Done' })])
+    const [first, second] = cache.page('a', 'INBOX', 0, 50)
+    expect(first).toEqual({
+      id: 'a:INBOX:2',
+      accountId: 'a',
+      folder: 'INBOX',
+      uid: 2,
+      messageId: '<m2@example.com>',
+      parents: [],
+      threadId: null,
+      from: { name: 'Anna Schmidt', address: 'anna@example.com' },
+      to: [{ name: 'Me', address: 'me@example.com' }],
+      subject: 'New',
+      date: '2026-10-02T10:00:00.000Z',
+      woke: null,
+      seen: true,
+      starred: false,
+      draft: false,
+      bulk: false,
+      snippet: '',
+    })
+    expect(second.subject).toBe('Old')
+    expect(cache.page('a', 'INBOX', 1, 50).map((m) => m.uid)).toEqual([1])
+    expect(cache.page('b', 'INBOX', 0, 50)).toEqual([])
+  })
+
+  it('brings a message up to date and keeps its plain text', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, body: 'the quarterly numbers' })])
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Changed', seen: false })])
+    expect(cache.page('a', 'INBOX', 0, 50)).toMatchObject([{ subject: 'Changed', seen: false }])
+    expect(search('quarterly')).toEqual(['Changed'])
+  })
+
+  it('says when messages came back from snoozing', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1 })])
+    addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<m1@example.com>', at: '2026-10-20T08:00:00.000Z' })
+    expect(cache.page('a', 'INBOX', 0, 50)[0].woke).toBe('2026-10-20T08:00:00.000Z')
+  })
+
+  it('sets flags, and counts what changed', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, seen: false }), record({ uid: 2, seen: true })])
+    expect(cache.setFlag('a', 'INBOX', [1, 2], '\\Seen', true)).toBe(1)
+    expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Flagged'])], [2, new Set(['\\Seen'])]]))).toBe(1)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
+  })
+
+  it('moves messages to another folder under their UIDs there, and drops those whose UID is not known', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Kept', body: 'budget', parents: ['<x@example.com>'] }), record({ uid: 2, subject: 'Unknown' })])
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 11 }, { from: 2 }])
+    expect(cache.page('a', 'INBOX', 0, 50)).toEqual([])
+    expect(cache.page('a', 'Archive', 0, 50).map((m) => [m.uid, m.subject])).toEqual([[11, 'Kept']])
+    // What was found of it is found there now.
+    expect(search('budget')).toEqual(['Kept'])
+    expect(cache.conversation('a', ['Archive'], { ids: ['<x@example.com>'] }).map((m) => m.uid)).toEqual([11])
+  })
+
+  it('copies, keeping the message where it was, in place of one there with that UID', () => {
+    cache.put('a', 'All', [record({ uid: 5, subject: 'In All Mail' })])
+    cache.put('a', 'INBOX', [record({ uid: 9, subject: 'Stale' })])
+    cache.copy('a', 'All', 'INBOX', [{ from: 5, to: 9 }], { keep: true })
+    expect(subjects(cache.page('a', 'All', 0, 50))).toEqual(['In All Mail'])
+    expect(subjects(cache.page('a', 'INBOX', 0, 50))).toEqual(['In All Mail'])
+    expect(search('stale', [{ path: 'INBOX' }])).toEqual([])
+  })
+
+  it('removes messages, a folder and an account', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1 }), record({ uid: 2 })])
+    cache.put('a', 'Archive', [record({ uid: 3 })])
+    cache.put('b', 'INBOX', [record({ uid: 4 })])
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', complete: true })
+    cache.saveFolderList('a', [{ path: 'INBOX', role: 'inbox' }])
+    cache.remove('a', 'INBOX', [1])
+    expect(cache.uids('a', 'INBOX')).toEqual([2])
+    cache.dropFolder('a', 'INBOX')
+    expect(cache.uids('a', 'INBOX')).toEqual([])
+    expect(cache.folder('a', 'INBOX')).toBeNull()
+    cache.forget('a')
+    expect(cache.uids('a', 'Archive')).toEqual([])
+    expect(cache.folderList('a')).toBeNull()
+    expect(cache.uids('b', 'INBOX')).toEqual([4])
+    expect(search('hello')).toEqual([])
+  })
+
+  it('remembers how far each folder synced', () => {
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '120' })
+    expect(cache.folder('a', 'INBOX')).toMatchObject({ uidvalidity: '7', modseq: '120', complete: false })
+    cache.saveFolder('a', 'INBOX', { uidvalidity: '7', modseq: '130', complete: true })
+    expect(cache.folder('a', 'INBOX')).toMatchObject({ modseq: '130', complete: true })
+  })
+
+  it('finds recent messages without their plain text, newest first', () => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, date: '2025-01-01T00:00:00.000Z' }),
+      record({ uid: 2, date: '2026-10-01T00:00:00.000Z' }),
+      record({ uid: 3, date: '2026-10-02T00:00:00.000Z' }),
+      record({ uid: 4, date: '2026-10-03T00:00:00.000Z', body: 'kept' }),
+    ])
+    expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([3, 2])
+    cache.putBodies('a', 'INBOX', new Map([[3, ''], [2, 'text']]))
+    expect(cache.wantingBodies('a', 'INBOX', '2026-01-01T00:00:00.000Z', 10)).toEqual([])
+  })
+
+  it('starts again when the copy was made by another version', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1 })])
+    cache.close()
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('PRAGMA user_version = 999')
+    db.close()
+    cache.open(dir)
+    expect(cache.uids('a', 'INBOX')).toEqual([])
+    cache.put('a', 'INBOX', [record({ uid: 2, subject: 'Fresh' })])
+    expect(search('fresh')).toEqual(['Fresh'])
+  })
+})
+
+describe('conversations in the copy', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [
+      record({ uid: 1, subject: 'Plan', messageId: '<1@x>', date: '2026-10-01T10:00:00.000Z' }),
+      // A reply to a reply, which names only the message it answers.
+      record({ uid: 3, subject: 'Re: Plan', messageId: '<3@x>', parents: ['<2@x>'], date: '2026-10-03T10:00:00.000Z' }),
+      record({ uid: 4, subject: 'Other', messageId: '<4@x>' }),
+    ])
+    cache.put('a', 'Sent', [
+      record({ uid: 7, subject: 'Re: Plan', messageId: '<2@x>', parents: ['<1@x>'], date: '2026-10-02T10:00:00.000Z' }),
+      // The same message in two folders shows once, from the first.
+      record({ uid: 8, subject: 'Plan', messageId: '<1@x>', date: '2026-10-01T10:00:00.000Z' }),
+    ])
+  })
+
+  it('follows replies to replies, oldest first', () => {
+    expect(cache.conversation('a', ['INBOX', 'Sent'], { ids: ['<1@x>'] }).map((m) => m.id)).toEqual(['a:INBOX:1', 'a:Sent:7', 'a:INBOX:3'])
+    expect(cache.conversation('a', ['INBOX', 'Sent'], { ids: ['<3@x>', '<2@x>'] })).toHaveLength(3)
+  })
+
+  it('looks only in the folders it is given', () => {
+    expect(cache.conversation('a', ['INBOX'], { ids: ['<1@x>'] }).map((m) => m.uid)).toEqual([1])
+  })
+
+  it('goes by the host’s thread ID where there is one', () => {
+    cache.put('a', 'All', [record({ uid: 20, threadId: 'T1', subject: 'One' }), record({ uid: 21, threadId: 'T1', subject: 'Two' }), record({ uid: 22, threadId: 'T2' })])
+    expect(subjects(cache.conversation('a', ['All'], { threadId: 'T1' }))).toEqual(['One', 'Two'])
+  })
+})
+
+describe('search in the copy', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [
+      record({ subject: 'Budget for Q3', date: '2026-10-10T09:00:00.000Z', seen: false, body: 'Numbers attached for the café.' }),
+      record({ subject: 'Lunch?', from: { name: 'Ben Okafor', address: 'ben@example.com' }, date: '2026-10-12T09:00:00.000Z', starred: true }),
+      record({ subject: 'The contract', from: { name: 'Carla', address: 'carla@example.com' }, attachment: true, cc: [{ name: 'Dana', address: 'dana@example.com' }] }),
+    ])
+    cache.put('a', 'Archive', [record({ subject: 'Budget for Q2', date: '2026-07-01T09:00:00.000Z' })])
+    cache.put('a', 'Sent', [record({ subject: 'Re: Budget for Q3', from: { name: 'Me', address: 'me@example.com' }, to: [{ name: 'Ben Okafor', address: 'ben@example.com' }], date: '2026-10-11T09:00:00.000Z' })])
+    cache.put('a', 'Trash', [record({ subject: 'Old budget', date: '2026-01-01T09:00:00.000Z' })])
+    cache.put('b', 'INBOX', [record({ subject: 'Budget elsewhere' })])
+  })
+
+  it('needs every word, each also as the start of a longer one', () => {
+    expect(search('budget')).toEqual(['Budget for Q2', 'Budget for Q3', 'Re: Budget for Q3'])
+    expect(search('budget q2')).toEqual(['Budget for Q2'])
+    expect(search('budg')).toEqual(['Budget for Q2', 'Budget for Q3', 'Re: Budget for Q3'])
+    // Words such as "for" count, where Dovecot's index leaves them out.
+    expect(search('budget for q3')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
+  })
+
+  it('finds phrases as written, in the plain text too, without accents', () => {
+    expect(search('"for Q3"')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
+    expect(search('"Q3 for"')).toEqual([])
+    expect(search('cafe')).toEqual(['Budget for Q3'])
+  })
+
+  it('reads terms', () => {
+    expect(search('from:anna')).toEqual(['Budget for Q2', 'Budget for Q3'])
+    expect(search('from:okafor')).toEqual(['Lunch?'])
+    expect(search('to:ben')).toEqual(['Re: Budget for Q3'])
+    expect(search('to:dana')).toEqual(['The contract'])
+    expect(search('cc:dana')).toEqual(['The contract'])
+    expect(search('subject:lunch')).toEqual(['Lunch?'])
+    expect(search('is:unread')).toEqual(['Budget for Q3'])
+    expect(search('is:starred')).toEqual(['Lunch?'])
+    expect(search('has:attachment')).toEqual(['The contract'])
+    expect(search('budget before:2026-10-01')).toEqual(['Budget for Q2'])
+    expect(search('budget after:1.10.2026')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
+    expect(search('budget older_than:1m')).toEqual(['Budget for Q2'])
+    expect(search('newer_than:10d -subject:budget')).toEqual(['Lunch?'])
+  })
+
+  it('turns terms and words around with -', () => {
+    expect(search('budget -from:anna')).toEqual(['Re: Budget for Q3'])
+    expect(search('budget -q2')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
+    expect(search('-is:read')).toEqual(['Budget for Q3'])
+  })
+
+  it('searches for an unknown term as words, and takes FTS syntax as words', () => {
+    cache.put('a', 'INBOX', [record({ subject: 'Ticket label:urgent NEAR OR the end' })])
+    expect(search('label:urgent')).toEqual(['Ticket label:urgent NEAR OR the end'])
+    expect(search('NEAR OR "the')).toEqual(['Ticket label:urgent NEAR OR the end'])
+    expect(search('100%_')).toEqual([])
+  })
+
+  it('looks in the folders it is given, and in All Mail only at what is not in the inbox when told', () => {
+    expect(search('budget', [{ path: 'Trash' }])).toEqual(['Old budget'])
+    cache.put('a', 'All', [record({ uid: 100, subject: 'Budget for Q3', messageId: '<inbox@x>' }), record({ uid: 101, subject: 'Archived budget' })])
+    cache.put('a', 'INBOX', [record({ uid: 102, subject: 'Budget for Q3', messageId: '<inbox@x>' })])
+    expect(search('budget', [{ path: 'All', outOf: 'INBOX' }])).toEqual(['Archived budget'])
+  })
+
+  it('shows a message in two folders once, from the first', () => {
+    cache.put('a', 'Archive', [record({ uid: 200, subject: 'Twice', messageId: '<twice@x>' })])
+    cache.put('a', 'INBOX', [record({ uid: 201, subject: 'Twice', messageId: '<twice@x>' })])
+    expect(cache.search('a', [{ path: 'INBOX' }, { path: 'Archive' }], 'twice').map((m) => m.id)).toEqual(['a:INBOX:201'])
+  })
+
+  it('finds everything with no terms, newest first', () => {
+    expect(cache.search('a', [{ path: 'Sent' }, { path: 'Archive' }], '').map((m) => m.subject)).toEqual(['Re: Budget for Q3', 'Budget for Q2'])
+  })
+})

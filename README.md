@@ -1,6 +1,6 @@
 # Dispatch
 
-A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split into Important and Other and by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on the server.
+A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsoft 365 and any IMAP host: one inbox across accounts, split into Important and Other and by account, a command palette (⌘K) for every action and folder, and Superhuman's shortcuts (`?` lists them). Mail stays on your servers, with a copy on this Mac that lists, conversations and search read first, so they open at once.
 
 - **Accounts and folders.** The sidebar lists all inboxes together, then each account with its folders, your own nested as they are on the server. `⌃⌘S` hides it, and each account's inbox then gets a tab above the list, beside Important and Other.
 - **Account settings.** Each account has a name in Dispatch and a color, which tag its mail in All inboxes, besides the name recipients see and its signature. They're set from the gear beside the account in the sidebar, or ⌘K → Settings for….
@@ -16,7 +16,7 @@ A keyboard-first Mac mail client in the style of Superhuman, for Gmail, Microsof
 - **Snooze.** `H` puts a conversation away until later today, tomorrow, the weekend, next week or a time you type (“fri 3pm”, “in 2 hours”, “3.11.”). It waits in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. `G` `H` shows what is snoozed and when it comes back.
 - **Send later.** `⌘⇧↵` in the composer sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next starts; ⌘K lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
 - **Remind me.** `⌘⇧H` in the composer picks when a message comes back if nobody has answered it by then. A reply from someone ends the reminder; otherwise the message returns from Sent to the top of the inbox, unread, with a notification. ⌘K lists what waits for a reply.
-- **Search.** `/` searches the folder you are in and Inbox, Done and Sent (All Mail on Gmail) with Gmail's operators on every host: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`/`after:`, `older_than:`, `in:sent` to look only there, and `-` to leave out. `?` lists them.
+- **Search.** `/` searches every folder but Spam and Trash in every account, in the copy on this Mac, and the servers for words in mail older than a year, with Gmail's operators on every host: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `before:`/`after:`, `older_than:`, `in:sent` to look only there, and `-` to leave out. `?` lists them.
 - **Invitations.** A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.
 - **Unsubscribe.** `⌘U` unsubscribes from the list a conversation came through the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done.
 - **Signatures and snippets.** Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type `;` and its name, with `{first_name}` filled in from the first recipient. Both are set under ⌘K → Signatures and snippets; a signature also in its account's settings.
@@ -50,6 +50,8 @@ Google and Microsoft sign-in need the app registered with them once. Their IDs g
 ## Security
 
 Passwords and sign-in tokens are encrypted with a key macOS keeps in the Keychain. The window talks to a server on `127.0.0.1` that answers only requests carrying the token it was opened with. Mail is shown in a frame without scripts; links open in the browser. The frame loads nothing from the web, so tracking pixels learn nothing, until you show a message's images or allow them for its sender. A one-click unsubscribe is never sent to this Mac or its network. Pictures of people come from Google and Microsoft, through your accounts, and nowhere else.
+
+The copy of your mail is kept in `~/Library/Application Support/Dispatch/cache/`: the headers of every message and the text of the last year's, not HTML or attachments. It comes from your servers and goes nowhere else, and leaves with an account when you remove it. Dispatch does not encrypt it, as its text has to be searchable; FileVault encrypts it with the rest of the disk, the file is yours alone, and it stays out of Time Machine. [CACHE.md](CACHE.md) says how it is kept and synced.
 
 ## Logs
 

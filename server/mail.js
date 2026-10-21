@@ -1,6 +1,7 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
 import { getSecret, woken } from './accounts.js'
+import * as cache from './cache.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
 import { criteria as toCriteria, scope } from './query.js'
@@ -20,7 +21,7 @@ const ROLES = {
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
 // and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in.
-const SUMMARY = {
+export const SUMMARY = {
   uid: true,
   flags: true,
   envelope: true,
@@ -43,6 +44,9 @@ async function credentials(account) {
     ? { user: account.username || account.email, pass: getSecret(account.id) }
     : { user: account.email, accessToken: await accessToken(account) }
 }
+
+/** A connection of its own, beside the one requests share, as sync.js keeps for syncing. */
+export const connection = (account, options) => connect(account, undefined, options)
 
 async function connect(account, auth, options) {
   const { host, port } = account.imap
@@ -115,7 +119,16 @@ async function inMailbox(account, path, work) {
 const folderCache = new Map() // account id → folders
 
 export async function folders(account) {
-  const list = await (await imap(account)).list()
+  let list
+  try {
+    list = await (await imap(account)).list()
+  } catch (error) {
+    // Without the server, the folders the copy of its mail has, as they were last listed.
+    const kept = cache.folderList(account.id)
+    if (!kept) throw error
+    folderCache.set(account.id, kept)
+    return kept
+  }
   const result = list
     .filter((f) => !f.flags.has('\\Noselect') && !f.flags.has('\\NonExistent'))
     .map((f) => ({
@@ -126,6 +139,7 @@ export async function folders(account) {
       parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
   folderCache.set(account.id, result)
+  cache.saveFolderList(account.id, result)
   return result
 }
 
@@ -175,23 +189,9 @@ export function page(account, path, end) {
  */
 export async function search(account, path, query) {
   const google = account.kind === 'google'
-  const list = folderCache.get(account.id) ?? (await folders(account))
-  const { places, without, text } = scope(query)
-  const named = (place) =>
-    list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
-  // Each folder with what Gmail has to be told besides: it has no Done folder, only mail out of the inbox.
-  const where = (places ?? [null]).flatMap((place) => {
-    if (!place) return [path, ...(google ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
-    if (google && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox' }]
-    // All Mail on Gmail has everything but Spam and Trash.
-    if (place === 'anywhere') return list.filter((f) => (google ? ['all', 'spam', 'trash'].includes(f.role) : f.role !== 'starred')).map((f) => ({ path: f.path }))
-    const folder = named(place)
-    if (!folder) throw new Error(`${account.email} has no folder “${place}”.`)
-    return [{ path: folder.path }]
-  })
-  const ruledOut = new Set(without.map((place) => named(place)?.path))
+  const { text } = scope(query)
   const found = []
-  for (const { path: folder, also } of where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i)) {
+  for (const { path: folder, also } of await searchFolders(account, path, query)) {
     const raw = [text, also].filter(Boolean).join(' ')
     found.push(...(await findIn(account, folder, google ? (raw ? { gmraw: raw } : { all: true }) : toCriteria(text))))
   }
@@ -202,21 +202,52 @@ export async function search(account, path, query) {
 }
 
 /**
+ * Where a search looks: the folders the query's `in:` names, or else the folder `path` and, `wide`, every other folder
+ * but Spam and Trash, as the copy on this Mac can; else All Mail on Gmail, Inbox, Done and Sent elsewhere.
+ * Each is { path, also, outOf }, `also` what Gmail has to be told besides: it has no Done folder, only mail out of the inbox,
+ * which is the mail of All Mail that is not also in the folder `outOf`.
+ */
+export async function searchFolders(account, path, query, { wide = false } = {}) {
+  const google = account.kind === 'google'
+  const list = folderCache.get(account.id) ?? (await folders(account))
+  const { places, without } = scope(query)
+  const named = (place) =>
+    list.find((f) => f.role === place) ?? list.find((f) => [f.name, f.path].some((n) => n.toLowerCase() === place.toLowerCase()))
+  // All Mail on Gmail has everything but Spam and Trash; Starred elsewhere is a view of other folders.
+  const kept = list.filter((f) => (google ? f.role === 'all' : !['starred', 'spam', 'trash'].includes(f.role)))
+  const binned = list.filter((f) => ['spam', 'trash'].includes(f.role))
+  const where = (places ?? [null]).flatMap((place) => {
+    if (!place && wide) return [{ path }, ...kept.map((f) => ({ path: f.path }))]
+    if (!place) return [path, ...(google ? ['all'] : ['inbox', 'archive', 'sent']).map((role) => named(role)?.path)].map((p) => ({ path: p }))
+    if (google && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
+    if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
+    const folder = named(place)
+    if (!folder) throw new Error(`${account.email} has no folder “${place}”.`)
+    return [{ path: folder.path }]
+  })
+  const ruledOut = new Set(without.map((place) => named(place)?.path))
+  return where.filter((w, i) => w.path && !ruledOut.has(w.path) && where.findIndex((v) => v.path === w.path) === i)
+}
+
+/**
  * The whole conversation a thread in `path` belongs to, oldest first: found by Gmail's or the host's thread ID,
  * or else by the Message-IDs `ids` its messages have and refer to. Beside the folder itself it looks in All Mail on Gmail,
  * and elsewhere in Sent and Archive, where the replies and the earlier messages are.
  */
 export async function conversation(account, path, { threadId, ids }) {
-  const google = account.kind === 'google'
-  const others = google ? ['all'] : ['sent', 'archive']
-  const paths = [path, ...(await Promise.all(others.map((role) => folderFor(account, role))))].filter(Boolean)
   const found = []
-  for (const folder of new Set(paths)) found.push(...(await inConversation(account, folder, { threadId, ids })))
+  for (const folder of await conversationFolders(account, path)) found.push(...(await inConversation(account, folder, { threadId, ids })))
   // A message in the folder and in All Mail, or in two folders, shows once, from where it was found first.
   const seen = new Set()
   return found
     .filter((m) => !m.messageId || (!seen.has(m.messageId) && seen.add(m.messageId)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
+}
+
+/** Where a conversation in `path` is looked for: there, and in All Mail on Gmail, elsewhere in Sent and Archive. */
+export async function conversationFolders(account, path) {
+  const others = account.kind === 'google' ? ['all'] : ['sent', 'archive']
+  return [...new Set([path, ...(await Promise.all(others.map((role) => folderFor(account, role))))].filter(Boolean))]
 }
 
 /** The messages of a conversation that are in `folder`, found by its thread ID or the Message-IDs `ids` its messages have and answer. */
@@ -265,7 +296,11 @@ export function inboxIndex(account) {
   })
 }
 
-function summaries(account, folder, fetched) {
+/**
+ * Messages as the list shows them. With `full`, as the copy on this Mac keeps them, also with whom they were copied to,
+ * and whether they have attachments: a message with attachments is, nearly always, multipart/mixed.
+ */
+export function summaries(account, folder, fetched, { full = false } = {}) {
   const wokeAt = new Map(woken().filter((w) => w.accountId === account.id && w.folder === folder).map((w) => [w.messageId, w.at]))
   return Promise.all(
     fetched.map(async (m) => ({
@@ -289,6 +324,7 @@ function summaries(account, folder, fetched) {
       draft: m.flags?.has('\\Draft') ?? false,
       bulk: isBulk(account, m),
       snippet: await snippet(m),
+      ...(full && { cc: m.envelope?.cc ?? [], bcc: m.envelope?.bcc ?? [], attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? '') }),
     })),
   )
 }
@@ -303,15 +339,18 @@ function references(m) {
   return header.match(/<[^<>\s]+>/g) ?? []
 }
 
-async function snippet(m) {
+const snippet = async (m) => (await bodyText(m)).replace(/\s+/g, ' ').trim().slice(0, 240)
+
+/** The plain text of a message fetched with the start of its body, as SUMMARY and BODY fetch it. */
+export async function bodyText(m) {
   const text = m.bodyParts?.values().next().value
   if (!text) return ''
   // The content-type headers tell the parser how the truncated body is encoded and split into parts.
   // Some servers leave out the blank line that ends them, without which the body would read as more headers.
   const headers = (m.headers?.toString() ?? '').trimEnd()
   const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text])).catch(() => null)
-  // HTML mail's text names its images and links in brackets, which say nothing in a preview; a mailto link's is the bare address.
-  return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240)
+  // HTML mail's text names its images and links in brackets, which say nothing; a mailto link's is the bare address.
+  return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 }
 
 /** The full message, parsed, which opening marks as read. */
@@ -319,7 +358,10 @@ export function message(account, path, uid) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
     if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
-    if (!fetched.flags?.has('\\Seen')) await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+    if (!fetched.flags?.has('\\Seen')) {
+      await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+      cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
+    }
     return simpleParser(fetched.source)
   })
 }
@@ -345,10 +387,11 @@ export function listHeaders(account, path, uid) {
 /** Brings this connection's view of `path` up to date: a message that the watching connection saw arrive is not in it until then. */
 export const refresh = (account, path) => inMailbox(account, path, (client) => client.noop())
 
-export function setFlag(account, path, uids, flag, value) {
-  return inMailbox(account, path, (client) =>
+export async function setFlag(account, path, uids, flag, value) {
+  await inMailbox(account, path, (client) =>
     value ? client.messageFlagsAdd(pack(uids), [flag], { uid: true }) : client.messageFlagsRemove(pack(uids), [flag], { uid: true }),
   )
+  cache.setFlag(account.id, path, uids.map(Number), flag, value)
 }
 
 /**
@@ -362,12 +405,16 @@ export async function move(account, path, messages, to) {
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
     if (destination === path) {
-      if (to.role === 'trash') await client.messageDelete(uids, { uid: true })
+      if (to.role === 'trash') {
+        await client.messageDelete(uids, { uid: true })
+        cache.remove(account.id, path, messages.map((m) => m.uid))
+      }
       return null
     }
     const { uidMap } = moveResult(await client.messageMove(uids, destination, { uid: true }))
     // Hosts without UIDPLUS do not say where the messages went; restore then finds them by Message-ID.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
+    cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
     return { accountId: account.id, from: destination, to: path, messages: moved }
   })
 }
@@ -384,16 +431,18 @@ export async function restore(account, { from, to, messages }) {
     const uids = pack(present.map((m) => m.uid))
     if (label) {
       await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true })
-      return present.map((m) => ({ was: m.was, messageId: m.messageId }))
+      return present.map((m) => ({ was: m.was, from: m.uid, messageId: m.messageId }))
     }
     const { uidMap } = moveResult(await client.messageMove(uids, to, { uid: true }))
-    return present.map((m) => ({ was: m.was, uid: uidMap?.get(m.uid), messageId: m.messageId }))
+    return present.map((m) => ({ was: m.was, from: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
     await inMailbox(account, to, async (client) => {
       for (const m of restored) m.uid ??= await uidOf(client, m.messageId)
     })
   }
+  // With a label the message stays in All Mail as well.
+  cache.copy(account.id, from, to, restored.map((m) => ({ from: m.from, to: m.uid })), { keep: Boolean(label) })
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
 }
 
@@ -471,6 +520,7 @@ export async function discardDraft(account, { folder, uid }) {
   const moved = await inMailbox(account, folder, (client) =>
     trash ? client.messageMove(String(uid), trash, { uid: true }) : client.messageDelete(String(uid), { uid: true }),
   )
+  cache.remove(account.id, folder, [Number(uid)])
   const inTrash = trash && moved ? moved.uidMap?.get(uid) : undefined
   if (inTrash) await inMailbox(account, trash, (client) => client.messageDelete(String(inTrash), { uid: true }))
 }
@@ -506,8 +556,11 @@ export async function contacts(account) {
 
 const watchers = new Map() // account id → { client, timer, failures }
 
-/** Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there. */
-export function watch(account, onNew) {
+/**
+ * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there;
+ * `onChange` hears of every change the server announces there: mail that arrives or goes, and flags.
+ */
+export function watch(account, onNew, onChange) {
   if (watchers.has(account.id)) return
   const watcher = { client: null, timer: null, failures: 0 }
   watchers.set(account.id, watcher)
@@ -533,7 +586,10 @@ export function watch(account, onNew) {
       watcher.client = client
       watcher.failures = 0
       client.on('close', () => retry())
+      client.on('expunge', () => onChange?.(account))
+      client.on('flags', () => onChange?.(account))
       client.on('exists', ({ count, prevCount }) => {
+        onChange?.(account)
         if (count <= prevCount) return
         queue = queue
           .then(async () => {

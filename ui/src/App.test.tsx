@@ -721,6 +721,20 @@ describe('search and the palette', () => {
     await waitFor(() => expect(subjects()).toHaveLength(3))
   })
 
+  it('adds what the servers find in older mail to what the copy on this Mac found', async () => {
+    const server = await start()
+    const old = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
+    server.on('GET messages', ({ params }) => {
+      if (params.get('deep')) return { messages: [old, server.mail.find((m) => m.subject === 'Lunch on Friday?')], cursor: null, errors: [] }
+      return { messages: server.mail.filter((m) => m.subject === 'Lunch on Friday?'), cursor: null, errors: [], deeper: true }
+    })
+    press('/')
+    await userEvent.type(screen.getByPlaceholderText('Search'), 'lunch{Enter}')
+    // A message both found shows once.
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?', 'Lunch in 2024']))
+    expect(server.requests('GET messages').at(-1)!.params.get('deep')).toBe('1')
+  })
+
   it('says when nothing matches', async () => {
     await start()
     press('/')

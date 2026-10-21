@@ -80,8 +80,10 @@
           <div class="section-heading"><h2>What Dispatch stores</h2></div>
           <div class="prose">
             <p>
-              Your mail stays on Google's servers; Dispatch fetches messages when you open them and keeps no copy of your mailbox. On your Mac, in
-              <code>~/Library/Application Support/Dispatch</code>, Dispatch keeps your name, your address, your mail servers and the sign-in token Google issues.
+              Your mail stays on Google's servers. So that your mail lists and searches quickly, Dispatch keeps a copy of part of it on your Mac only, in
+              <code>~/Library/Application Support/Dispatch/cache</code>: the sender, recipients, subject, date and flags of each message, and the text of the last
+              year's mail, but not attachments. It is not sent anywhere else, and it is left out of Time Machine backups. Messages themselves are fetched when you open them.
+              Also in <code>~/Library/Application Support/Dispatch</code>, Dispatch keeps your name, your address, your mail servers and the sign-in token Google issues.
               The token is encrypted with a key macOS keeps in your Keychain. Your contacts' addresses and pictures are kept in memory while Dispatch runs, and
               the pictures it has shown in its cache.
             </p>
@@ -107,7 +109,7 @@
           <div class="section-heading"><h2>Removing your data</h2></div>
           <div class="prose">
             <p>
-              Remove the account in Dispatch to delete its stored details and token from your Mac. To withdraw Dispatch's access at Google, remove it under
+              Remove the account in Dispatch to delete its stored details, token and the copy of its mail from your Mac. To withdraw Dispatch's access at Google, remove it under
               <a href="https://myaccount.google.com/connections">Third-party apps and services</a> in your Google account.
             </p>
           </div>

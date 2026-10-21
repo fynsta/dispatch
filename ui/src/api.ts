@@ -102,8 +102,10 @@ export type Scheduled = {
 export type Reminder = { id: string; at: string; accountId: string; to: string; subject: string }
 /** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */
 export type Muted = { accountId: string; threadId: string | null; ids: string[] }
-export type Cursor = Record<string, number>
-export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[] }
+/** Where each account's next page starts: a message number on the server, or `cache:` and how many loaded from the copy. */
+export type Cursor = Record<string, number | string>
+/** `deeper` when the server may find more for a search than the copy on this Mac did, which `deep` asks it for. */
+export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[]; deeper?: boolean }
 
 // The window that opens the UI passes the server's token once in the URL; it is kept for the session and dropped from the address.
 const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''
