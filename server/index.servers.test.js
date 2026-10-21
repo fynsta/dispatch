@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { delivered, deliveredRaw, eventually, IMAP, PASSWORD, raw, seeder, serversReady, SMTP } from '../test/mail-servers.js'
+import { CALDAV, delivered, deliveredRaw, eventually, IMAP, PASSWORD, raw, seeder, serversReady, SMTP } from '../test/mail-servers.js'
 import { startServer } from './index.js'
 
 const TOKEN = 'test-token'
@@ -64,7 +64,7 @@ describe('the backend against Dovecot and Mailpit', () => {
   it('adds an account after logging in to both servers', async () => {
     account = await api('accounts', { email: ` ${email.toUpperCase()} `, name: 'E2E Test', username: '', password: PASSWORD, imap: IMAP, smtp: SMTP })
     expect(account).toMatchObject({ kind: 'password', email, name: 'E2E Test' })
-    expect(await api('accounts')).toEqual([{ id: account.id, kind: 'password', name: 'E2E Test', email }])
+    expect(await api('accounts')).toEqual([{ id: account.id, kind: 'password', name: 'E2E Test', email, calendar: null }])
     client = await seeder(account)
   })
 
@@ -263,5 +263,24 @@ describe('the backend against Dovecot and Mailpit', () => {
     const { id } = await api('schedule', { draft, at: new Date(Date.now() + 3_600_000).toISOString() })
     expect(await api('unschedule', { id })).toEqual(draft)
     await expect(api('unschedule', { id })).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('shows the account’s calendars from its CalDAV server, and no longer', async () => {
+    const auth = { authorization: `Basic ${Buffer.from(`${email}:${PASSWORD}`).toString('base64')}` }
+    const path = `/${encodeURIComponent(email)}/work/`
+    await fetch(new URL(path, CALDAV), { method: 'MKCALENDAR', headers: auth })
+    const tomorrow = new Date(Date.now() + 86_400_000)
+    const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VEVENT', 'UID:offsite', `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(tomorrow)}`, `DTEND:${stamp(new Date(+tomorrow + 3600_000))}`, 'SUMMARY:Offsite', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+    await fetch(new URL(`${path}offsite.ics`, CALDAV), { method: 'PUT', headers: { ...auth, 'content-type': 'text/calendar' }, body: ics })
+
+    const shown = await api(`accounts/${account.id}/calendar`, { url: CALDAV })
+    expect(shown.calendar).toBe(new URL(`/${encodeURIComponent(email)}/`, CALDAV).href)
+    expect((await api('calendars')).map((c) => [c.name, c.source, c.writable])).toEqual([['work', account.id, true]])
+    const span = query({ from: new Date().toISOString(), to: new Date(Date.now() + 2 * 86_400_000).toISOString() })
+    expect((await api(`occurrences?${span}`)).map((o) => o.summary)).toEqual(['Offsite'])
+
+    expect((await api(`accounts/${account.id}/calendar`, undefined, 'DELETE')).calendar).toBeNull()
+    expect(await api('calendars')).toEqual([])
   })
 })

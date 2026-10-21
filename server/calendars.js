@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.js'
+import * as caldav from './caldav.js'
 import { calendarOf, first, readEvent, text } from './ical.js'
 import * as log from './log.js'
 import { expand } from './recur.js'
@@ -59,7 +60,10 @@ const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 export const SUBSCRIPTION = 'subscription'
 
 let db = null
-const kinds = { [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges } }
+const kinds = {
+  [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
+  caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes },
+}
 
 /** Lets accounts of a kind ('caldav', …) bring their calendars: `of(account)` says whether one has any, `source` is as above. */
 export function addSource(kind, of, source) {
@@ -421,7 +425,8 @@ export async function refresh(id) {
   if (!kind || !owner) return false
   const key = `calendars ${id}`
   try {
-    const changed = apply(calendar, await kinds[kind].changes(owner, calendar))
+    const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE calendar = ?').all(id).map((r) => [r.href, r.etag]))
+    const changed = apply(calendar, await kinds[kind].changes(owner, { ...calendar, etags }))
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed
   } catch (error) {
@@ -431,11 +436,11 @@ export async function refresh(id) {
   }
 }
 
-/** Asks each account that has calendars which ones, so that new ones show and removed ones go. */
-async function discover() {
+/** Asks each account that has calendars, or the one `source` names, which ones, so that new ones show and removed ones go. */
+async function discover(source) {
   owners.clear()
-  subscriptionRows(calendarChoices().subscriptions)
-  for (const account of listAccounts()) {
+  if (!source) subscriptionRows(calendarChoices().subscriptions)
+  for (const account of listAccounts().filter((a) => !source || a.id === source)) {
     const kind = Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(account))
     if (!kind) continue
     try {
@@ -476,9 +481,12 @@ export function start(onChange) {
   timer.unref?.()
 }
 
-/** Fetches now what may have changed: one source's calendars, such as an account's when an invitation comes, or all of them. */
-export async function refreshNow(source) {
-  if (!source) await discover()
+/**
+ * Fetches now what may have changed: one source's calendars, such as an account's when an invitation comes, or all of them.
+ * With `list`, or for all of them, asks first which calendars there are.
+ */
+export async function refreshNow(source, { list = !source } = {}) {
+  if (list) await discover(source)
   let changed = false
   for (const { id } of data().prepare(`SELECT id FROM calendars${source ? ' WHERE source = ?' : ''}`).all(...(source ? [source] : []))) changed = (await refresh(id)) || changed
   return changed

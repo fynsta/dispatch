@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import * as cache from './cache.js'
+import * as caldav from './caldav.js'
 import * as calendars from './calendars.js'
 import { discover } from './discover.js'
 import * as feeds from './feeds.js'
@@ -545,6 +546,26 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ new: shown })
   })
 
+  // Shows a password account's calendars, from its host's CalDAV server at `url` or where the host usually keeps it; and no longer.
+  app.post('/api/accounts/:id/calendar', async (req, res) => {
+    const account = getAccount(req.params.id)
+    if (account.kind !== 'password') return res.status(400).json({ error: 'Dispatch shows the calendars of IMAP accounts only, for now.' })
+    const url = await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
+    const saved = saveAccount({ ...account, calendar: { url } })
+    log.info('calendars: shown for an account', { account: account.id })
+    await calendars.refreshNow(account.id, { list: true })
+    broadcast({ type: 'calendar' })
+    res.json(shown(saved))
+  })
+
+  app.delete('/api/accounts/:id/calendar', (req, res) => {
+    const { calendar: _, ...account } = getAccount(req.params.id)
+    calendars.forget(account.id)
+    const saved = saveAccount({ ...account, calendar: null })
+    broadcast({ type: 'calendar' })
+    res.json(shown(saved))
+  })
+
   // The calendars shown (see calendars.js), following one by its address, and naming, coloring and hiding them.
   app.get('/api/calendars', (req, res) => res.json(calendars.list()))
 
@@ -736,7 +757,8 @@ function perAccount(what, accounts, work) {
 const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
 
 /** An account as the UI sees it, without its servers. */
-const shown = ({ id, kind, name, email, label, color }) => ({ id, kind, name, email, label, color })
+// `calendar` is the address of the account's calendars, once they are shown.
+const shown = ({ id, kind, name, email, label, color, calendar }) => ({ id, kind, name, email, label, color, calendar: calendar?.url ?? null })
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 
