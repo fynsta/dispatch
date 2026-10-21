@@ -2681,6 +2681,12 @@ summary {
   align-self: center;
 }
 
+.permissions li button {
+  margin-left: auto;
+  flex: none;
+  padding: 2px var(--s3);
+}
+
 .permissions li.missing svg {
   color: var(--muted);
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
@@ -95,9 +95,15 @@ describe('AccountSettings', () => {
 
   it('lists what Microsoft allows the account, and asks again for what it doesn’t', async () => {
     answers['GET accounts/a2/permissions'] = [
-      { id: 'send', what: 'Send mail', granted: true, admin: false },
-      { id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false },
-      { id: 'pictures', what: 'Show colleagues’ pictures', granted: false, admin: true },
+      { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: true, admin: false },
+      {
+        id: 'settings',
+        what: 'Change the auto-reply and filters',
+        scopes: ['https://graph.microsoft.com/MailboxSettings.ReadWrite', 'https://graph.microsoft.com/Mail.ReadBasic'],
+        granted: false,
+        admin: false,
+      },
+      { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], granted: false, admin: true },
     ]
     answers['POST oauth'] = { state: 's1' }
     answers['GET oauth/s1'] = { status: 'waiting' }
@@ -106,17 +112,37 @@ describe('AccountSettings', () => {
     expect(screen.getByText('What Microsoft allows Dispatch besides your mail')).toBeInTheDocument()
     expect(screen.getByText('Change the auto-reply and filters').closest('li')).toHaveClass('missing')
     expect(screen.getByText('Send mail').closest('li')).toHaveClass('granted')
+    expect(screen.getByText('Change the auto-reply and filters')).toHaveAttribute(
+      'title',
+      'https://graph.microsoft.com/MailboxSettings.ReadWrite, https://graph.microsoft.com/Mail.ReadBasic',
+    )
     expect(screen.getByText(/only your organisation’s admin can allow it/)).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Ask Microsoft again' }))
-    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['settings', 'pictures'] })
+    expect(screen.getAllByRole('button', { name: 'Ask' })).toHaveLength(2)
+    const user = userEvent.setup()
+    await user.click(within(screen.getByText('Change the auto-reply and filters').closest('li')!).getByRole('button', { name: 'Ask' }))
+    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['settings'] })
+    // Only the button that asked waits; the others can't ask meanwhile.
     expect(await screen.findByRole('button', { name: 'Waiting for Microsoft…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Ask Microsoft for all of them' })).toBeDisabled()
+  })
+
+  it('asks for every one missing at once', async () => {
+    answers['GET accounts/a2/permissions'] = [
+      { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: false, admin: false },
+      { id: 'settings', what: 'Change the auto-reply and filters', scopes: ['https://graph.microsoft.com/Mail.ReadBasic'], granted: false, admin: false },
+    ]
+    answers['POST oauth'] = { state: 's1' }
+    answers['GET oauth/s1'] = { status: 'waiting' }
+    setup()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ask Microsoft for all of them' }))
+    expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['send', 'settings'] })
   })
 
   it('offers nothing to ask for when everything is allowed, and lists nothing for a password account', async () => {
-    answers['GET accounts/a2/permissions'] = [{ id: 'send', what: 'Send mail', granted: true, admin: false }]
+    answers['GET accounts/a2/permissions'] = [{ id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], granted: true, admin: false }]
     const { unmount } = setup()
     expect(await screen.findByText('Send mail')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Ask Microsoft again/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ask/ })).not.toBeInTheDocument()
     unmount()
     setup(home)
     expect(screen.queryByText(/allows Dispatch besides your mail/)).not.toBeInTheDocument()

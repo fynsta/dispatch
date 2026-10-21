@@ -196,7 +196,7 @@ export async function mayUse(account, scopes) {
 }
 
 /**
- * The account's PERMISSIONS: [{ id, what, granted, admin }], as the provider grants them now; none for a password account,
+ * The account's PERMISSIONS: [{ id, what, scopes, granted, admin }], as the provider grants them now; none for a password account,
  * and none an admin allows for a personal Microsoft account, which has no organisation.
  */
 export async function permissions(account) {
@@ -207,7 +207,7 @@ export async function permissions(account) {
   const granted = await Promise.all(
     all.map(async (p) => (account.kind === 'google' ? (await Promise.all(p.scopes.map((s) => hasScope(account, s)))).every(Boolean) : mayUse(account, p.scopes))),
   )
-  return all.map(({ id, what, admin = false }, i) => ({ id, what, admin, granted: granted[i] }))
+  return all.map(({ id, what, scopes, admin = false }, i) => ({ id, what, scopes, admin, granted: granted[i] }))
 }
 
 async function redeem(provider, grant) {

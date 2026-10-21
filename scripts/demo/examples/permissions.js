@@ -1,7 +1,7 @@
 // A work account whose admin approved mail but not the mailbox's settings: the account's settings list what Microsoft
-// allows, the auto-reply says it isn't allowed, and Ask Microsoft again asks for it. The demo can't sign in to
+// allows, the auto-reply says it isn't allowed, and its Ask button asks for it. The demo can't sign in to
 // Microsoft, so the page's requests for that account are answered here, as the server would answer them.
-async ({ sleep, $, say, press, keydown, setValue, click }) => {
+async ({ sleep, $, say, press, keydown, setValue, pointAt, click }) => {
   const seen = []
   const work = { id: 'work', kind: 'microsoft', name: 'Mila Krause', email: 'mila@fieldwork.de' }
   const allowed = { send: true, settings: false, pictures: false, profiles: false }
@@ -34,10 +34,10 @@ async ({ sleep, $, say, press, keydown, setValue, click }) => {
     }
     if (path === `accounts/${work.id}/permissions`) {
       return json([
-        { id: 'send', what: 'Send mail', admin: false, granted: allowed.send },
-        { id: 'settings', what: 'Change the auto-reply and filters', admin: false, granted: allowed.settings },
-        { id: 'pictures', what: 'Show colleagues’ pictures', admin: true, granted: allowed.pictures },
-        { id: 'profiles', what: 'Show colleagues’ titles and departments', admin: true, granted: allowed.profiles },
+        { id: 'send', what: 'Send mail', scopes: ['https://graph.microsoft.com/Mail.Send'], admin: false, granted: allowed.send },
+        { id: 'settings', what: 'Change the auto-reply and filters', scopes: ['https://graph.microsoft.com/MailboxSettings.ReadWrite', 'https://graph.microsoft.com/Mail.ReadBasic'], admin: false, granted: allowed.settings },
+        { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: allowed.pictures },
+        { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: allowed.profiles },
       ])
     }
     if (path === 'autoreply' && query.get('account') === work.id) {
@@ -53,6 +53,7 @@ async ({ sleep, $, say, press, keydown, setValue, click }) => {
   await say('Adding a work account whose admin approved mail, not everything', 2000)
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   await sleep(700)
+  await click(inSheet(/^\s*Accounts$/))
   await click(inSheet(/Add account/))
   await sleep(400)
   // An email field has no caret for typeIn to type at.
@@ -68,6 +69,14 @@ async ({ sleep, $, say, press, keydown, setValue, click }) => {
   await sleep(2400)
   seen.push(`permissions: ${list().join(' | ')}`)
   await say('Mail and sending work; the auto-reply wasn’t approved', 2400)
+  await say('Hovering one names its exact scopes')
+  const settingsRow = [...document.querySelectorAll('.permissions li')].find((li) => /auto-reply/.test(li.textContent))
+  await pointAt(settingsRow.querySelector('span'))
+  settingsRow.querySelector('span').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+  await sleep(1200)
+  seen.push(`tip: ${$('.tooltip')?.textContent ?? 'none'}`)
+  await sleep(1800)
+  settingsRow.querySelector('span').dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
 
   await say('Trying the auto-reply says so, as a server without one would')
   await click(inSheet(/Auto-reply…/))
@@ -77,14 +86,17 @@ async ({ sleep, $, say, press, keydown, setValue, click }) => {
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)
 
-  await say('Once the admin approves it, Ask Microsoft again')
+  await say('Once the admin approves it, Ask beside it asks again')
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   await sleep(700)
+  await click(inSheet(/^\s*Accounts$/))
   await click(inSheet(/mila@fieldwork\.de/))
   await sleep(600)
   $('.permissions')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   await sleep(900)
-  await click(inSheet(/Ask Microsoft again/))
+  seen.push(`buttons: ${[...document.querySelectorAll('.permissions button')].map((b) => b.textContent).join(' | ')}`)
+  const settingsAsk = [...document.querySelectorAll('.permissions li')].find((li) => /auto-reply/.test(li.textContent)).querySelector('button')
+  await click(settingsAsk)
   seen.push(`asked for: ${JSON.stringify(asked.at(-1))}`)
   await sleep(3200)
   seen.push(`permissions now: ${list().join(' | ')}`)

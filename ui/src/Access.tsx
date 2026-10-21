@@ -12,7 +12,8 @@ const PROVIDER = { google: 'Google', microsoft: 'Microsoft', password: '' }
 
 /** Signs in again, in the browser, asking for the permissions `ask` names; `onDone` once that sign-in is done. */
 function useSignInAgain(account: Account, onDone: () => void) {
-  const [state, setState] = useState<{ waiting?: string; error?: string }>({})
+  // `asking`: the permissions the sign-in that is `waiting` asks for.
+  const [state, setState] = useState<{ waiting?: string; asking?: string[]; error?: string }>({})
 
   useEffect(() => {
     if (!state.waiting) return
@@ -29,7 +30,7 @@ function useSignInAgain(account: Account, onDone: () => void) {
   async function ask(permissions: string[]) {
     try {
       const { state: waiting } = await api<{ state: string }>('oauth', { provider: account.kind, email: account.email, ask: permissions })
-      setState({ waiting })
+      setState({ waiting, asking: permissions })
     } catch (e) {
       setState({ error: (e as Error).message })
     }
@@ -65,8 +66,14 @@ export function Permissions({ account }: { account: Account }) {
       .then((p) => (setPermissions(p), setFailed('')))
       .catch((e) => setFailed(e.message))
   useEffect(() => void load(), [account.id])
-  const { waiting, error, ask } = useSignInAgain(account, load)
+  const { waiting, asking, error, ask } = useSignInAgain(account, load)
   const provider = PROVIDER[account.kind]
+  /** A button that asks for `ids`, which says so while that sign-in waits. */
+  const askButton = (ids: string[], label: string, className: string, tip?: string) => (
+    <button type="button" className={className} onClick={() => ask(ids)} disabled={Boolean(waiting)} title={tip}>
+      {waiting && asking?.join() === ids.join() ? `Waiting for ${provider}…` : label}
+    </button>
+  )
 
   if (failed) return <p className="error small">{failed}</p>
   if (!permissions) return <span className="spinner" />
@@ -77,18 +84,23 @@ export function Permissions({ account }: { account: Account }) {
         {permissions.map((p) => (
           <li key={p.id} className={p.granted ? 'granted' : 'missing'}>
             {p.granted ? <Check size={14} aria-label="Allowed" /> : <X size={14} aria-label="Not allowed" />}
-            <span>
+            {/* Hovering names the scopes, as the provider's consent page and an admin's approval do. */}
+            <span title={p.scopes.join(', ')}>
               {p.what}
               {!p.granted && p.admin && <span className="muted small"> · only your organisation’s admin can allow it</span>}
             </span>
+            {!p.granted && askButton([p.id], 'Ask', 'ghost small', `Ask ${provider} for this`)}
           </li>
         ))}
       </ul>
       {missing.length > 0 && (
         <>
-          <button type="button" className="ghost" onClick={() => ask(missing.map((p) => p.id))} disabled={Boolean(waiting)}>
-            {waiting ? `Waiting for ${provider}…` : `Ask ${provider} again`}
-          </button>
+          {missing.length > 1 &&
+            askButton(
+              missing.map((p) => p.id),
+              `Ask ${provider} for all of them`,
+              'ghost',
+            )}
           {account.kind === 'microsoft' && <p className="muted small hint">At work or school, your organisation’s admin decides; Microsoft offers to ask them.</p>}
         </>
       )}

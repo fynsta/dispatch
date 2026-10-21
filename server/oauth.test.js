@@ -346,8 +346,8 @@ describe('permissions', () => {
   it('knows what Google granted, as its token lists them, all of a permission’s scopes or it isn’t', async () => {
     reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${SETTINGS} https://www.googleapis.com/auth/contacts.readonly` })
     expect(await permissions(add('google'))).toEqual([
-      { id: 'settings', what: 'Change the auto-reply, filters and signatures', admin: false, granted: true },
-      { id: 'contacts', what: 'Show your contacts’ pictures and who they are', admin: false, granted: false },
+      { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [SETTINGS], admin: false, granted: true },
+      { id: 'contacts', what: 'Show your contacts’ pictures and who they are', scopes: CONTACTS.split(' '), admin: false, granted: false },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
   })
@@ -360,10 +360,16 @@ describe('permissions', () => {
       return { ok: false, status: 400, json: async () => ({ error: 'invalid_grant', error_description: 'AADSTS65001: The user or administrator has not consented.' }) }
     })
     expect(await permissions(account)).toEqual([
-      { id: 'send', what: 'Send mail', admin: false, granted: true },
-      { id: 'settings', what: 'Change the auto-reply and filters', admin: false, granted: false },
-      { id: 'pictures', what: 'Show colleagues’ pictures', admin: true, granted: false },
-      { id: 'profiles', what: 'Show colleagues’ titles and departments', admin: true, granted: false },
+      { id: 'send', what: 'Send mail', scopes: [GRAPH_SEND_SCOPE], admin: false, granted: true },
+      {
+        id: 'settings',
+        what: 'Change the auto-reply and filters',
+        scopes: ['https://graph.microsoft.com/MailboxSettings.ReadWrite', 'https://graph.microsoft.com/Mail.ReadBasic'],
+        admin: false,
+        granted: false,
+      },
+      { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: false },
+      { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
     ])
     expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
