@@ -2,7 +2,20 @@
 // and /api/events as a stand-in that tests push events into.
 import { act } from '@testing-library/react'
 import { vi } from 'vitest'
-import { formatPerson, type Account, type Contact, type Draft, type Folder, type Message, type Moved, type Scheduled, type Settings, type Summary } from '../ui/src/api'
+import {
+  formatPerson,
+  type Account,
+  type Contact,
+  type Draft,
+  type Folder,
+  type Message,
+  type Moved,
+  type Muted,
+  type Reminder,
+  type Scheduled,
+  type Settings,
+  type Summary,
+} from '../ui/src/api'
 
 /** A request the UI made, and what it was answered. */
 export type Call = { method: string; path: string; params: URLSearchParams; body: any; result?: any }
@@ -77,6 +90,11 @@ export class FakeServer {
   drafts = new Map<string, Draft>()
   scheduled: Scheduled = { snoozed: [], sends: [] }
   scheduledDrafts = new Map<string, Draft>()
+  /** Sent messages that come back if nobody answers them. */
+  reminders: Reminder[] = []
+  muted: Muted[] = []
+  /** What "get me to zero" would mark done for each cutoff it is asked about. */
+  zeroCounts: number[] = [0, 0, 0, 0]
   settings: Settings = {}
   contacts: Contact[] = []
   /** Accounts that fail to list their messages. */
@@ -262,6 +280,36 @@ export class FakeServer {
     },
     'POST send': () => ({}),
     'POST unsubscribe': ({ body }) => this.unsubscribe(body),
+    'GET reminders': () => this.reminders,
+    'POST unremind': ({ body }) => {
+      if (!this.reminders.some((r) => r.id === body.id)) throw new Refusal('That reminder has gone already.', 404)
+      this.reminders = this.reminders.filter((r) => r.id !== body.id)
+    },
+    'GET muted': () => this.muted,
+    'POST mute': ({ body }) => {
+      const threads = body.threads as { items: Item[]; ids: string[]; threadId: string | null }[]
+      this.muted.push(...threads.map((t) => ({ accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids] })))
+      const archive = (accountId: string) => this.foldersOf(accountId).find((f) => f.role === 'archive')?.path
+      return { undo: threads.flatMap((t) => this.move(t.items, archive)) }
+    },
+    'POST unmute': ({ body }) => {
+      const ids = (body.threads as { ids: string[] }[]).flatMap((t) => t.ids)
+      this.muted = this.muted.filter((e) => !e.ids.some((id) => ids.includes(id)))
+    },
+    // Asked about cutoffs, how much each would take; else it marks done what is in the inbox from before `before`.
+    'POST zero': ({ body }) => {
+      if (body.cutoffs) return { counts: this.zeroCounts }
+      const items = this.mail
+        .filter((m) => m.folder === 'INBOX' && (!body.account || m.accountId === body.account) && (!body.before || m.date < body.before))
+        .map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
+      const undo = this.move(items, (accountId) => this.foldersOf(accountId).find((f) => f.role === 'archive')?.path)
+      return { done: items.length, undo }
+    },
+    'GET source': ({ params }) => {
+      const m = this.find(params)
+      if (!m) throw new Refusal('This message is gone; it may have been moved.')
+      return { source: `Subject: ${m.subject}\r\n\r\nText of ${m.subject}` }
+    },
   }
 }
 

@@ -160,7 +160,7 @@ describe('mail against Dovecot', () => {
     const restored = await mail.restore(account, undo)
     expect(restored).toEqual([{ was: uid, uid: expect.any(Number) }])
     expect(restored[0].uid).not.toBe(uid)
-    expect(await mail.search(account, 'Archive', 'Done with this')).toEqual([])
+    expect(await mail.search(account, 'Archive', 'Done with this in:done')).toEqual([])
     expect((await mail.search(account, 'INBOX', 'Done with this')).map((m) => m.uid)).toEqual([restored[0].uid])
   })
 

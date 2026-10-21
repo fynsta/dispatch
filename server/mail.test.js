@@ -276,6 +276,7 @@ describe('summaries', () => {
       seen: true,
       starred: true,
       draft: false,
+      bulk: false,
       snippet: 'See you there.',
     })
   })
@@ -349,31 +350,43 @@ describe('summaries', () => {
 })
 
 describe('search', () => {
-  it('searches the folder’s text on an IMAP host', async () => {
-    host.add('INBOX', [{ subject: 'Lunch on Friday' }, { subject: 'Invoice' }, { body: 'about lunch' }])
-    host.add('Archive', { subject: 'Lunch last year' })
+  it('searches the folder, the inbox, Done and Sent on an IMAP host, newest first', async () => {
+    host.add('INBOX', [{ subject: 'Lunch on Friday', date: day(1) }, { subject: 'Invoice', date: day(2) }, { body: 'about lunch', date: day(3) }])
+    host.add('Archive', { subject: 'Lunch last year', date: day(2) })
+    host.add('Junk', { subject: 'Lunch deals' })
     const account = imapAccount()
     const found = await mail.search(account, 'INBOX', 'lunch')
     expect(found.map((m) => [m.folder, m.uid])).toEqual([
-      ['INBOX', 1],
       ['INBOX', 3],
+      ['Archive', 1],
+      ['INBOX', 1],
     ])
-    expect(host.called('search')[0].args[0]).toEqual({ text: 'lunch' })
+    expect(host.called('search').map((c) => [c.path, c.args[0]])).toEqual([
+      ['INBOX', { text: 'lunch' }],
+      ['Archive', { text: 'lunch' }],
+      ['Sent', { text: 'lunch' }],
+    ])
   })
 
-  it('searches Gmail’s All Mail with Gmail’s own syntax', async () => {
-    gmail.add('INBOX', { subject: 'In the inbox' })
-    gmail.add('[Gmail]/All Mail', [{ subject: 'Lunch' }, { subject: 'Other' }])
+  it('searches Gmail’s inbox and All Mail with Gmail’s own syntax, a message in both once, from the inbox', async () => {
+    gmail.add('INBOX', [{ subject: 'Lunch today', messageId: '<today@x>' }, { subject: 'In the inbox' }])
+    gmail.add('[Gmail]/All Mail', [{ subject: 'Lunch today', messageId: '<today@x>' }, { subject: 'Lunch' }, { subject: 'Other' }])
     const found = await mail.search(gmailAccount(), 'INBOX', 'lunch')
-    expect(found.map((m) => [m.folder, m.subject])).toEqual([['[Gmail]/All Mail', 'Lunch']])
-    expect(gmail.called('search')[0]).toMatchObject({ path: '[Gmail]/All Mail', args: [{ gmraw: 'lunch' }, { uid: true }] })
+    expect(found.map((m) => [m.folder, m.subject]).sort()).toEqual([
+      ['INBOX', 'Lunch today'],
+      ['[Gmail]/All Mail', 'Lunch'],
+    ])
+    expect(gmail.called('search').map((c) => [c.path, ...c.args])).toEqual([
+      ['INBOX', { gmraw: 'lunch' }, { uid: true }],
+      ['[Gmail]/All Mail', { gmraw: 'lunch' }, { uid: true }],
+    ])
   })
 
-  it('returns the newest 50 matches', async () => {
+  it('returns the newest 50 matches of a folder', async () => {
     host.add('INBOX', Array.from({ length: 60 }, () => ({ subject: 'Match' })))
     const found = await mail.search(imapAccount(), 'INBOX', 'match')
     expect(found).toHaveLength(50)
-    expect(found[0].uid).toBe(11)
+    expect([found[0].uid, found.at(-1).uid]).toEqual([60, 11])
   })
 
   it('finds nothing without fetching', async () => {

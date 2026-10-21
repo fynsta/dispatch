@@ -110,10 +110,11 @@ describe('starting', () => {
 })
 
 describe('splits', () => {
-  it('splits the inbox by account, labelled by domain, with unread counts', async () => {
+  it('splits the inbox into Important and Other, and by account, labelled by domain, with unread counts', async () => {
     await start(twoAccounts())
     const splits = within(document.querySelector('nav.splits') as HTMLElement)
-    await waitFor(() => expect(splits.getByRole('button', { name: 'All 3' })).toHaveClass('on'))
+    await waitFor(() => expect(splits.getByRole('button', { name: 'Important 3' })).toHaveClass('on'))
+    expect(splits.getByRole('button', { name: 'Other' })).toBeInTheDocument()
     expect(splits.getByRole('button', { name: 'example.com 2' })).toBeInTheDocument()
     expect(splits.getByRole('button', { name: 'work.org 1' })).toBeInTheDocument()
     expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
