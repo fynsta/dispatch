@@ -1,26 +1,70 @@
 // Films Dispatch in an offscreen window, which never shows on screen, while a driver script acts in the page.
 // Run by scripts/demo/run.sh with DEMO_URL (the backend's page, with its token), DEMO_DRIVER and DEMO_FRAMES.
-// Frames go to DEMO_FRAMES as numbered JPEGs, 25 a second; what the driver returns is printed, so a run can check
-// the state it showed. A driver that throws fails the run. With DEMO_SHOTS, each shot(name) the driver takes is saved
-// there as <name>.png; DEMO_THEME (light or dark) and DEMO_SCALE (2 for Retina) set how the app looks.
+// Frames go to DEMO_FRAMES as numbered JPEGs, 25 a second of the video; what the driver returns is printed, so a run
+// can check the state it showed. The page runs DEMO_SPEED times (3 unless set) faster than the video plays, its timers,
+// clock and animations, and frames are taken as much more often, so a video films in a fraction of its length.
+// Painting that fast needs the GPU; the JPEGs are made in windows beside this one, as the frames come.
+// Where the driver only waits, as for a message to send or a PDF to be made, the picture still for more than a second
+// is cut (DEMO_CUTS=0 keeps it); while a helper acts, such as say() holding a caption, every frame is kept.
+// A driver that throws fails the run. With DEMO_SHOTS, each shot(name) the driver takes is saved there as <name>.png;
+// DEMO_THEME (light or dark) and DEMO_SCALE (2 for Retina) set how the app looks.
 // A video fills the main display's work area, as Dispatch would when used full screen; shots stay 1280×800, the
 // website's size. DEMO_WIDTH and DEMO_HEIGHT set another.
 // Downloads, such as Save as PDF, go to DEMO_SAVES without a save dialog, and so do the PDFs the backend writes there in
 // place of printing (DISPATCH_PRINT_TO); each PDF that lands there is handed to the page, its first page as an image.
-const { app, BrowserWindow, nativeImage, nativeTheme, screen } = require('electron')
+const { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen } = require('electron')
 const fs = require('fs')
 const path = require('path')
 
-const { DEMO_URL, DEMO_DRIVER, DEMO_FRAMES, DEMO_SHOTS, DEMO_THEME, DEMO_SCALE, DEMO_WIDTH, DEMO_HEIGHT } = process.env
+const { DEMO_URL, DEMO_DRIVER, DEMO_FRAMES, DEMO_SHOTS, DEMO_THEME, DEMO_SCALE, DEMO_WIDTH, DEMO_HEIGHT, DEMO_SPEED, DEMO_CUTS } = process.env
 const DEMO_SAVES = process.env.DEMO_SAVES || path.join(DEMO_FRAMES, '..', 'saved')
 fs.mkdirSync(DEMO_SAVES, { recursive: true })
 fs.rmSync(DEMO_FRAMES, { recursive: true, force: true })
 fs.mkdirSync(DEMO_FRAMES, { recursive: true })
 if (DEMO_SHOTS) fs.mkdirSync(DEMO_SHOTS, { recursive: true })
 app.dock?.hide()
-app.disableHardwareAcceleration()
 // A profile of its own each run: Chromium remembers a page's zoom by host, and a SCALE=2 run would zoom the next ones.
 app.setPath('userData', path.join(DEMO_FRAMES, '..', 'recorder'))
+
+/**
+ * Put in the page before its scripts, as a string: runs its timers, clock and animation frames `speed` times faster.
+ * Animations and transitions are sped up apart from this, through the DevTools protocol.
+ */
+function fastClock(speed) {
+  const real = performance.now.bind(performance)
+  const origin = real()
+  const now = () => origin + (real() - origin) * speed
+  const epoch = Date.now() - origin
+  const RealDate = Date
+  const timeout = setTimeout
+  const interval = setInterval
+  const frame = requestAnimationFrame
+  performance.now = now
+  window.Date = class Date extends RealDate {
+    constructor(...args) {
+      super(...(args.length ? args : [epoch + now()]))
+    }
+    static now = () => Math.floor(epoch + now())
+    static [Symbol.hasInstance] = (d) => d instanceof RealDate
+  }
+  window.setTimeout = (fn, ms = 0, ...args) => timeout(fn, ms / speed, ...args)
+  window.setInterval = (fn, ms = 0, ...args) => interval(fn, ms / speed, ...args)
+  window.requestAnimationFrame = (fn) => frame((t) => fn(origin + (t - origin) * speed))
+}
+
+/** A hidden window that makes the JPEG of each frame it is sent, and says when it has. */
+async function encoder() {
+  const win = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false } })
+  const listen = () => {
+    const { ipcRenderer, nativeImage } = require('electron')
+    ipcRenderer.on('demo-encode', (_e, bitmap, size, file) => {
+      require('fs').writeFileSync(file, nativeImage.createFromBitmap(bitmap, size).toJPEG(90))
+      ipcRenderer.send('demo-encoded')
+    })
+  }
+  await win.loadURL(`data:text/html,<script>(${encodeURIComponent(listen)})()</script>`)
+  return win
+}
 
 app.whenReady().then(async () => {
   if (DEMO_THEME) nativeTheme.themeSource = DEMO_THEME
@@ -34,14 +78,31 @@ app.whenReady().then(async () => {
   console.log(`Filming at ${width}×${height}${scale > 1 ? ` (×${scale})` : ''}.`)
   const options = { width: width * scale, height: height * scale, show: false, webPreferences: { offscreen: true, zoomFactor: scale } }
   const win = new BrowserWindow(options)
-  win.webContents.setFrameRate(30)
+  const speed = Number(DEMO_SPEED || 3)
+  win.webContents.setFrameRate(Math.min(240, Math.ceil(30 * speed)))
+  const debug = win.webContents.debugger
+  debug.attach()
+  // A page first, so that there is one to put the clock in before Dispatch's own.
+  await win.loadURL('about:blank')
+  if (speed !== 1) {
+    await debug.sendCommand('Page.enable')
+    await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fastClock})(${speed})` })
+  }
   let latest = null
-  win.webContents.on('paint', (_e, _dirty, image) => (latest = image))
+  // When the picture last changed. A blinking caret paints a sliver, and doesn't count.
+  let changed = Date.now()
+  win.webContents.on('paint', (_e, dirty, image) => {
+    latest = image
+    if (dirty.width > 4 * scale && dirty.height > 4 * scale) changed = Date.now()
+  })
+  let acting = 0
   win.webContents.on('console-message', (event) => {
     const shot = /^demo-shot:([\w-]+)$/.exec(event.message ?? '')
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
     const network = /^demo-network:(on|off)$/.exec(event.message ?? '')
     if (network) switchNetwork(network[1] === 'on').then(() => win.webContents.executeJavaScript('window.demo.networked()'))
+    const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
+    if (act) acting = Number(act[1])
   })
   // Never a save dialog: it would open on the user's screen.
   win.webContents.session.on('will-download', (_e, item) => item.setSavePath(path.join(DEMO_SAVES, item.getFilename())))
@@ -68,12 +129,43 @@ app.whenReady().then(async () => {
   }, 250)
   await win.loadURL(DEMO_URL)
   win.webContents.setZoomFactor(scale)
+  if (speed !== 1) {
+    await debug.sendCommand('Animation.enable')
+    await debug.sendCommand('Animation.setPlaybackRate', { playbackRate: speed })
+  }
   // The first sync and the splash take a moment.
   await new Promise((r) => setTimeout(r, 2500))
+  // A frame every 40 ms of the page's time. One taken late is the one it should have been, so the video keeps time.
+  const every = 40 / speed
+  const stillFor = DEMO_CUTS === '0' ? Infinity : 1000 / speed
+  const frame = (n) => path.join(DEMO_FRAMES, `${String(n).padStart(5, '0')}.jpg`)
+  // Making a JPEG takes longer than a frame lasts at speed: windows beside this one make them, each in a process of its own.
+  const encoders = await Promise.all([1, 2, 3].map(encoder))
+  let encoding = 0
+  ipcMain.on('demo-encoded', () => encoding--)
+  // A frame the same as one before is a copy of that one's file, once it is made.
+  const copies = []
   let n = 0
+  let cut = 0
+  let due = Date.now()
+  let first = 0
+  let of = null
   const timer = setInterval(() => {
-    if (latest) fs.writeFileSync(path.join(DEMO_FRAMES, `${String(n++).padStart(5, '0')}.jpg`), latest.toJPEG(90))
-  }, 40)
+    for (const now = Date.now(); latest && due <= now; due += every) {
+      if (!acting && now - changed > stillFor) {
+        cut++
+        continue
+      }
+      if (of === latest) copies.push([first, n])
+      else {
+        ;[first, of] = [n, latest]
+        encoding++
+        encoders[n % encoders.length].webContents.send('demo-encode', latest.toBitmap(), latest.getSize(), frame(n))
+      }
+      n++
+    }
+  }, every / 2)
+  const start = Date.now()
   let failed = false
   try {
     const helpers = fs.readFileSync(path.join(__dirname, 'helpers.js'), 'utf8')
@@ -86,7 +178,10 @@ app.whenReady().then(async () => {
   }
   clearInterval(timer)
   clearInterval(watcher)
-  console.log(`Recorded ${n} frames (${(n / 25).toFixed(1)} s).`)
+  while (encoding) await new Promise((r) => setTimeout(r, 50))
+  for (const [from, to] of copies) fs.linkSync(frame(from), frame(to))
+  const seconds = (frames) => (frames / 25).toFixed(1)
+  console.log(`Recorded ${n} frames (${seconds(n)} s) in ${((Date.now() - start) / 1000).toFixed(1)} s${cut ? `, ${seconds(cut)} s of waiting cut` : ''}.`)
   app.exit(failed ? 1 : 0)
 })
 

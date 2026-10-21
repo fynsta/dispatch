@@ -1,9 +1,23 @@
 // What a driver acts with, put in the page as window.demo before it runs: captions and the keys pressed drawn over
 // the app, a pointer that moves to what it clicks, typing a character at a time, and the composer's fields.
 // Keys are dispatched as KeyboardEvents; ↵ on a focused button is a click, as synthetic keys don't press buttons.
+// While a helper acts, record.cjs films every frame; in the driver's other waits, a picture that stays still for long is cut.
 window.demo = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const $ = (selector) => document.querySelector(selector)
+
+  let acting = 0
+  /** `fn`, filmed in full while it runs, as a caption held to be read is. */
+  const act =
+    (fn) =>
+    async (...args) => {
+      console.log(`demo-acting:${++acting}`)
+      try {
+        return await fn(...args)
+      } finally {
+        console.log(`demo-acting:${--acting}`)
+      }
+    }
 
   const layer = document.createElement('div')
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;font-family:-apple-system,sans-serif'
@@ -164,5 +178,8 @@ window.demo = (() => {
   }
   const networked = () => switched?.()
 
-  return { sleep, $, say, press, shot, keydown, keyHere, setValue, typeIn, reveal, pointAt, click, button, row, field, body, top, pickFiles, saved, nextPdf, showPage, network, networked }
+  return {
+    ...{ sleep, $, shot, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act },
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, showPage }).map(([name, fn]) => [name, act(fn)])),
+  }
 })()

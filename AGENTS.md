@@ -38,6 +38,12 @@ on screen) while a driver script acts in it, and cleans everything up. It writes
 and `demos/<driver>-sheet.jpg`, a contact sheet with a still every 3 seconds, and prints what the driver returned and
 the mail that reached Mailpit.
 
+Filming takes a third of the video's length: the page runs three times as fast as the video plays (its timers, clock
+and animations) while frames are taken three times as often. `SPEED=1` films in real time, `SPEED=2` at twice. Where
+the driver only waits (`sleep`, `nextPdf`) and the picture stays still for over a second, as while a message sends or a
+PDF is made, the rest of the wait is cut; while a helper acts (`say` holding a caption, `press`, `typeIn`, `click`)
+every frame is kept, and `act(fn)` does the same for a driver's own step. `CUTS=0` keeps every wait.
+
 To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
@@ -65,6 +71,8 @@ Things that trip drivers up:
   save without asking, both into the work folder's `saved/`. `nextPdf()` waits for the next one, and `showPage(pdf)`
   shows its first page over the app (`showPage(null)` hides it).
 - Sending waits five seconds for Undo: wait about 6.5 s at the end, or the last message never goes.
+- The driver's waits pass at the page's speed, but the mail servers and the backend keep real time: wait for what the
+  backend does by its result (`nextPdf`, a row that shows) rather than for a fixed time, or try `SPEED=1` if it misses.
 - Pick an address suggestion (↵ in the field) rather than leaving the list open over the next field.
 - `KEEP=1` keeps the work folder with the frames and `backend.log`; `scripts/demo/encode.sh <frames> <out.mp4>`
   re-encodes. Without ffmpeg installed, encoding runs ffmpeg in Docker.
