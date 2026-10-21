@@ -64,6 +64,10 @@ export async function finishSignIn({ state, code, error, error_description }) {
   const signIn = signIns.get(state)
   if (!signIn) throw new Error('This sign-in has expired. Start it again in Dispatch.')
   try {
+    // access_denied means nobody approved the access: the person cancelled, or an admin's approval is still pending.
+    if (error === 'access_denied') {
+      throw new Error(`${PROVIDERS[signIn.provider].title} hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved.`)
+    }
     if (error) throw new Error(error_description || error)
     const tokens = await redeem(signIn.provider, {
       grant_type: 'authorization_code',
