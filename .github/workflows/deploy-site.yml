@@ -1,0 +1,44 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/deploy-site.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy site/ to dispatch.fynnstarke.com
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check site/
+        run: test -s site/index.html
+
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DISPATCH_DEPLOY_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo 'dispatch.fynnstarke.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJmKev37PpoF5twDE6W65otB21L8t5AACaYGFYvtk6nV' > ~/.ssh/known_hosts
+
+      # The server only lets this key upload into /var/www/dispatch (rrsync -wo).
+      # favicon.svg is protected because it lives on the server, not in site/.
+      - name: Upload site/
+        run: |
+          rsync -rlp --checksum --delete --filter='protect favicon.svg' --chmod=D755,F644 --itemize-changes \
+            -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes" \
+            site/ dispatch-deploy@dispatch.fynnstarke.com:
