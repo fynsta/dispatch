@@ -29,10 +29,9 @@ async function auth(account) {
 /** Logs in to the SMTP server with the given password without sending anything. */
 export const verify = (account, pass) => transport(account, { user: account.username || account.email, pass }).verify()
 
-export async function send(account, draft) {
-  const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
-  if (!recipients.length) throw new Error('Add at least one recipient.')
-  const raw = await new MailComposer({
+/** The message as MIME; a draft keeps its Bcc line, which a sent message must not show. */
+export async function compose(account, draft, { keepBcc = false } = {}) {
+  const message = new MailComposer({
     from: { name: account.name, address: account.email },
     to: draft.to,
     cc: draft.cc,
@@ -42,9 +41,15 @@ export async function send(account, draft) {
     inReplyTo: draft.inReplyTo,
     references: draft.references,
     attachments: (draft.attachments ?? []).map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
-  })
-    .compile()
-    .build()
+  }).compile()
+  message.keepBcc = keepBcc
+  return message.build()
+}
+
+export async function send(account, draft) {
+  const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
+  if (!recipients.length) throw new Error('Add at least one recipient.')
+  const raw = await compose(account, draft)
   await transport(account, await auth(account)).sendMail({ envelope: { from: account.email, to: recipients }, raw })
   // Gmail and Exchange file what SMTP sends into Sent themselves; other hosts need the copy appended.
   if (account.kind === 'password') await saveToSent(account, raw)

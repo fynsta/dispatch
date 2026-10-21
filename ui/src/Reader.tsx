@@ -1,39 +1,43 @@
-import { ArrowLeft, Check, Forward, MailOpen, Paperclip, Reply, ReplyAll, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, FolderInput, Forward, ImageOff, MailOpen, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { api, attachmentUrl, displayName, query, type Message, type Person, type Summary } from './api'
+import { api, attachmentUrl, displayName, query, type Account, type Message, type Person, type Summary } from './api'
 import type { ReplyKind } from './drafts'
+import { shortDate } from './MessageList'
+import type { Thread } from './threads'
 
 type Props = {
-  summary: Summary
+  thread: Thread
+  /** The whole conversation, oldest first, once it has been looked up; until then the thread's own messages. */
+  conversation: Summary[] | null
+  account?: Account
   position: number
   total: number
   title: string
+  imagesFrom: string[]
+  spamLabel: string
   onBack: () => void
-  onLoaded: (message: Message) => void
+  onLoaded: (summary: Summary, message: Message) => void
+  onTrust: (address: string) => void
   onDone: () => void
   onTrash: () => void
   onStar: () => void
   onUnread: () => void
+  onSpam: () => void
+  onMove: () => void
   onReply: (kind: ReplyKind) => void
 }
 
-export function Reader({ summary, position, total, title, onBack, onLoaded, onDone, onTrash, onStar, onUnread, onReply }: Props) {
-  const [message, setMessage] = useState<Message | null>(null)
-  const [error, setError] = useState<string | null>(null)
+export function Reader({ thread, conversation, account, position, total, title, imagesFrom, spamLabel, onBack, onLoaded, onTrust, ...actions }: Props) {
+  const list = conversation ?? thread.messages
+  // Unread messages and the newest one start open; the others show as a line each, opened by a click.
+  const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
+  const [toggled, setToggled] = useState(new Map<string, boolean>())
+  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m === list.at(-1))
+  const toggle = (m: Summary) => setToggled((t) => new Map(t).set(m.id, !isOpen(m)))
 
-  useEffect(() => {
-    let current = true
-    setMessage(null)
-    setError(null)
-    api<Message>(`message?${query({ account: summary.accountId, folder: summary.folder, uid: summary.uid })}`)
-      .then((m) => current && (setMessage(m), onLoaded(m)))
-      .catch((e) => current && setError(e.message))
-    return () => {
-      current = false
-    }
-  }, [summary.id])
+  const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
+  const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
 
-  const recipients = message ? [...message.to, ...message.cc] : summary.to
   return (
     <div className="reader">
       <div className="bar">
@@ -44,76 +48,132 @@ export function Reader({ summary, position, total, title, onBack, onLoaded, onDo
           {position} of {total}
         </span>
         <span className="spacer" />
-        <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => onReply('reply')} />
-        <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => onReply('all')} />
-        <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => onReply('forward')} />
+        <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => actions.onReply('reply')} />
+        <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => actions.onReply('all')} />
+        <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => actions.onReply('forward')} />
         <span className="divider" />
-        <Action icon={<Check size={16} />} label="Done" keys="E" onClick={onDone} />
-        <Action icon={<Star size={16} className={summary.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={onStar} />
-        <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={onUnread} />
-        <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={onTrash} />
+        <Action icon={<Check size={16} />} label="Done" keys="E" onClick={actions.onDone} />
+        <Action icon={<Star size={16} className={thread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={actions.onStar} />
+        <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={actions.onUnread} />
+        <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={actions.onMove} />
+        <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={actions.onSpam} />
+        <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={actions.onTrash} />
       </div>
       <article className="page">
-        <h1>{summary.subject || '(no subject)'}</h1>
-        <div className="meta">
-          <Avatar person={message?.from ?? summary.from} />
-          <div className="who">
-            <div>
-              <strong>{displayName(message?.from ?? summary.from)}</strong>{' '}
-              <span className="muted">{(message?.from ?? summary.from).address}</span>
-            </div>
-            <div className="muted small">to {recipients.map(displayName).join(', ') || 'undisclosed recipients'}</div>
-          </div>
-          <time className="muted small">{new Date(summary.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+        <h1>{thread.subject || '(no subject)'}</h1>
+        <div className="conversation">
+          {list.map((m) =>
+            isOpen(m) ? (
+              <section key={m.id} className="message">
+                <div className="meta" onClick={list.length > 1 ? () => toggle(m) : undefined} data-toggles={list.length > 1 || undefined}>
+                  <Avatar person={m.from} />
+                  <div className="who">
+                    <div>
+                      <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong> <span className="muted">{m.from.address}</span>
+                      {m.draft && <span className="draft-tag">Draft</span>}
+                    </div>
+                    <div className="muted small">to {m.to.map(displayName).join(', ') || 'undisclosed recipients'}</div>
+                  </div>
+                  <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                </div>
+                <MessageBody summary={m} imagesFrom={imagesFrom} onLoaded={onLoaded} onTrust={onTrust} />
+              </section>
+            ) : (
+              <button key={m.id} className="message folded" onClick={() => toggle(m)}>
+                <Avatar person={m.from} small />
+                <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>
+                <span className="snippet">{m.draft ? 'Draft' : m.snippet}</span>
+                <time className="muted small">{shortDate(m.date)}</time>
+              </button>
+            ),
+          )}
         </div>
-        {error ? (
-          <div className="error">{error}</div>
-        ) : !message ? (
-          <div className="empty small-empty">
-            <span className="spinner" />
-          </div>
-        ) : message.html ? (
-          <MailFrame html={message.html} />
-        ) : (
-          <div className="plain">{linkify(message.text)}</div>
-        )}
-        {message && message.attachments.length > 0 && (
-          <div className="files">
-            {message.attachments.map((a) => (
-              <a key={a.index} className="file" href={attachmentUrl(summary, a.index)} download={a.filename}>
-                <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
-              </a>
-            ))}
-          </div>
-        )}
-        {message && (
-          <button className="reply-hint" onClick={() => onReply('reply')}>
-            Reply to {displayName(message.from)} … <kbd>R</kbd>
-          </button>
-        )}
+        <button className="reply-hint" onClick={() => actions.onReply('reply')}>
+          Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>
+        </button>
       </article>
     </div>
   )
 }
 
+/** One message's body and attachments, fetched when it opens; fetching it marks it read. */
+function MessageBody({ summary, imagesFrom, onLoaded, onTrust }: { summary: Summary; imagesFrom: string[]; onLoaded: Props['onLoaded']; onTrust: Props['onTrust'] }) {
+  const [message, setMessage] = useState<Message | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [showImages, setShowImages] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    api<Message>(`message?${query({ account: summary.accountId, folder: summary.folder, uid: summary.uid })}`)
+      .then((m) => current && (setMessage(m), onLoaded(summary, m)))
+      .catch((e) => current && setError(e.message))
+    return () => {
+      current = false
+    }
+  }, [summary.id])
+
+  if (error) return <div className="error">{error}</div>
+  if (!message)
+    return (
+      <div className="empty small-empty">
+        <span className="spinner" />
+      </div>
+    )
+  const sender = message.from.address?.toLowerCase() ?? ''
+  const trusted = showImages || imagesFrom.includes(sender)
+  return (
+    <>
+      {message.html && !trusted && hasRemoteContent(message.html) && (
+        <div className="images-off">
+          <ImageOff size={15} />
+          <span>Images are off, so the sender can't see that you opened this.</span>
+          <span className="spacer" />
+          <button className="link" onClick={() => setShowImages(true)}>
+            Show images
+          </button>
+          {sender && (
+            <button className="link" onClick={() => onTrust(sender)}>
+              Always from {sender}
+            </button>
+          )}
+        </div>
+      )}
+      {message.html ? <MailFrame html={message.html} remote={trusted} /> : <div className="plain">{linkify(message.text)}</div>}
+      {message.attachments.length > 0 && (
+        <div className="files">
+          {message.attachments.map((a) => (
+            <a key={a.index} className="file" href={attachmentUrl(summary, a.index)} download={a.filename}>
+              <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
+            </a>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 function Action({ icon, label, keys, onClick }: { icon: ReactNode; label: string; keys: string; onClick: () => void }) {
   return (
-    <button className="icon" title={`${label}  ${keys}`} onClick={onClick}>
+    <button className="icon" title={`${label}  ${keys}`} aria-label={label} onClick={onClick}>
       {icon}
     </button>
   )
 }
 
-export function Avatar({ person }: { person: Person }) {
+export function Avatar({ person, small }: { person: Person; small?: boolean }) {
   const name = displayName(person)
   const initials = name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   const hue = [...(person.address ?? name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
   return (
-    <span className="avatar" style={{ '--hue': hue } as CSSProperties}>
+    <span className={small ? 'avatar small' : 'avatar'} style={{ '--hue': hue } as CSSProperties}>
       {initials}
     </span>
   )
 }
+
+/** Whether mail would load anything from the web: images, backgrounds, styles or fonts, any of which can tell the sender it was opened. */
+const hasRemoteContent = (html: string) =>
+  /\b(?:src|srcset|background|poster)\s*=\s*["']?\s*(?:https?:)?\/\/|url\(\s*["']?\s*(?:https?:)?\/\/|<link\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:)?\/\//i.test(html)
 
 // Mail is shown with its own styles in a frame without scripts; links open in a new window, which the app hands to the browser.
 // The frame cannot read the app's tokens, so its colours repeat the light ones from styles.css.
@@ -123,8 +183,10 @@ const FRAME_STYLE = `<base target="_blank"><style>
   a { color: #245acb; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid #e2e7eb; color: #525e66; }
 </style>`
+// Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
+const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
-function MailFrame({ html }: { html: string }) {
+function MailFrame({ html, remote }: { html: string; remote: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
 
@@ -143,7 +205,7 @@ function MailFrame({ html }: { html: string }) {
       className="mail"
       title="Message"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={FRAME_STYLE + html}
+      srcDoc={(remote ? '' : NOTHING_REMOTE) + FRAME_STYLE + html}
       style={{ height }}
       onLoad={fit}
     />

@@ -1,16 +1,41 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, saveAccount, setSecret } from './accounts.js'
+import { getAccount, listAccounts, removeAccount, saveAccount, setSecret, settings, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
 import * as mail from './mail.js'
 import { finishSignIn, signInStatus, startSignIn } from './oauth.js'
 import * as smtp from './send.js'
 
-/** Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI. */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread }) {
+/**
+ * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
+ * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too.
+ */
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail }) {
   const app = express()
   let listeningPort
+
+  // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives.
+  const listeners = new Set()
+  const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
+
+  async function unreadCounts() {
+    const counts = await perAccount(listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
+    const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
+    onUnread?.(total)
+    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) }
+  }
+
+  // Every account keeps a connection idling in its inbox, which reports mail as it arrives.
+  const watchAll = () =>
+    listAccounts().forEach((account) =>
+      mail.watch(account, (account, messages) => {
+        broadcast({ type: 'mail', accountId: account.id })
+        onNewMail?.(account, messages)
+        unreadCounts().catch(() => {})
+      }),
+    )
+  watchAll()
 
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   app.use((req, res, next) => (/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
@@ -27,7 +52,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token ? next() : res.status(401).json({ error: 'Not authorised.' })))
   app.use(express.json({ limit: '50mb' }))
 
-  app.get('/api/accounts', (req, res) => res.json(listAccounts().map(({ id, kind, name, email }) => ({ id, kind, name, email }))))
+  app.get('/api/events', (req, res) => {
+    res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
+    listeners.add(res)
+    req.on('close', () => listeners.delete(res))
+  })
+
+  // The UI asks for the accounts after every change to them, which is when a new one starts being watched.
+  app.get('/api/accounts', (req, res) => {
+    watchAll()
+    res.json(listAccounts().map(({ id, kind, name, email }) => ({ id, kind, name, email })))
+  })
 
   app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
 
@@ -104,6 +139,49 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     })
   })
 
+  // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
+  app.post('/api/conversation', async (req, res) => {
+    const { accountId, folder, threadId, ids } = req.body
+    res.json(await mail.conversation(getAccount(accountId), folder, { threadId, ids: ids ?? [] }))
+  })
+
+  // A saved draft, to carry on writing it.
+  app.get('/api/draft', async (req, res) => {
+    const { account, folder, uid } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid)
+    const list = (field) => [field].flat().filter(Boolean).map((a) => a.text).join(', ')
+    res.json({
+      accountId: account,
+      to: list(parsed.to),
+      cc: list(parsed.cc),
+      bcc: list(parsed.bcc),
+      subject: parsed.subject ?? '',
+      text: (parsed.text ?? '').replace(/\n$/, ''),
+      inReplyTo: parsed.inReplyTo,
+      references: [parsed.references].flat().filter(Boolean),
+      attachments: parsed.attachments
+        .filter((a) => !a.related)
+        .map((a) => ({ filename: a.filename ?? 'attachment', contentType: a.contentType, size: a.size, content: a.content.toString('base64') })),
+      saved: { accountId: account, folder, uid: Number(uid) },
+    })
+  })
+
+  // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now.
+  app.post('/api/drafts', async (req, res) => {
+    const { saved, ...draft } = req.body
+    const account = getAccount(draft.accountId)
+    const raw = await smtp.compose(account, draft, { keepBcc: true })
+    // A draft moved to another account by its From line leaves the old account's Drafts.
+    if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
+    const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
+    res.json({ accountId: account.id, ...location })
+  })
+
+  app.post('/api/drafts/discard', async (req, res) => {
+    await mail.discardDraft(getAccount(req.body.accountId), req.body)
+    res.json({})
+  })
+
   app.get('/api/attachment', async (req, res) => {
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
@@ -113,26 +191,57 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   app.post('/api/flag', async (req, res) => {
     const flag = { seen: '\\Seen', starred: '\\Flagged' }[req.body.flag]
-    await byFolder(req.body.items, (account, folder, uids) => mail.setFlag(account, folder, uids, flag, req.body.value))
+    await byFolder(req.body.items, (account, folder, items) => mail.setFlag(account, folder, items.map((item) => item.uid), flag, req.body.value))
     res.json({})
   })
 
+  // Moves messages to the folder with a role ('archive', 'trash', 'spam', 'inbox') or to { path }, and returns how to undo it.
   app.post('/api/move', async (req, res) => {
-    await byFolder(req.body.items, (account, folder, uids) => mail.move(account, folder, uids, req.body.to))
-    res.json({})
+    const to = typeof req.body.to === 'string' ? { role: req.body.to } : req.body.to
+    const moves = await byFolder(req.body.items, (account, folder, items) => mail.move(account, folder, items, to))
+    res.json({ undo: moves.filter(Boolean) })
+  })
+
+  // Undoes moves: returns, for each message, its folder and its new UID there.
+  app.post('/api/restore', async (req, res) => {
+    const restored = []
+    for (const move of req.body.moves) {
+      const messages = await mail.restore(getAccount(move.accountId), move)
+      restored.push(...messages.map((m) => ({ accountId: move.accountId, folder: move.to, ...m })))
+    }
+    res.json({ restored })
   })
 
   app.post('/api/send', async (req, res) => {
-    const { accountId, ...draft } = req.body
+    const { accountId, saved, ...draft } = req.body
     await smtp.send(getAccount(accountId), draft)
+    // Once sent, the draft it was saved as goes.
+    if (saved) await mail.discardDraft(getAccount(saved.accountId), saved).catch(() => {})
     res.json({})
   })
 
-  app.get('/api/unread', async (req, res) => {
-    const counts = await perAccount(listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
-    const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
-    onUnread?.(total)
-    res.json({ total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])) })
+  app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
+
+  // People to suggest as recipients, the most written to first.
+  app.get('/api/contacts', async (req, res) => {
+    const accounts = listAccounts()
+    const own = new Set(accounts.map((a) => a.email))
+    const people = new Map()
+    for (const result of await perAccount(accounts, async (account) => ({ people: await mail.contacts(account) }))) {
+      for (const person of result.people ?? []) {
+        if (own.has(person.address)) continue
+        const known = people.get(person.address)
+        people.set(person.address, known ? { ...known, name: known.name || person.name, weight: known.weight + person.weight } : person)
+      }
+    }
+    res.json([...people.values()].sort((a, b) => b.weight - a.weight))
+  })
+
+  app.get('/api/settings', (req, res) => res.json(settings()))
+
+  app.post('/api/settings', (req, res) => {
+    updateSettings(req.body)
+    res.json(settings())
   })
 
   // Only the app's own scripts run; mail, shown in a frame without scripts, may load images and styles from anywhere.
@@ -145,7 +254,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const listener = app.listen(port, '127.0.0.1')
   await once(listener, 'listening')
   listeningPort = listener.address().port
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}` }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast }
 }
 
 /** Runs `work` for every account at once; an account that fails reports its error and leaves the others' results. */
@@ -153,12 +262,13 @@ function perAccount(accounts, work) {
   return Promise.all(accounts.map((account) => work(account).catch((e) => ({ accountId: account.id, email: account.email, error: e.message }))))
 }
 
-/** Runs `work` once per account and folder for the messages `items` names. */
+/** Runs `work` once per account and folder for the messages `items` names, and returns what each run returned. */
 async function byFolder(items, work) {
-  const groups = Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`)
-  for (const group of groups.values()) {
-    await work(getAccount(group[0].accountId), group[0].folder, group.map((item) => item.uid))
+  const results = []
+  for (const group of Map.groupBy(items, (item) => `${item.accountId}\n${item.folder}`).values()) {
+    results.push(await work(getAccount(group[0].accountId), group[0].folder, group))
   }
+  return results
 }
 
 const notice = (text) =>

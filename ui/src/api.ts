@@ -6,12 +6,16 @@ export type Summary = {
   accountId: string
   folder: string
   uid: number
+  messageId: string | null
+  parents: string[]
+  threadId: string | null
   from: Person
   to: Person[]
   subject: string
   date: string
   seen: boolean
   starred: boolean
+  draft: boolean
   snippet: string
 }
 export type Message = {
@@ -38,7 +42,14 @@ export type Draft = {
   inReplyTo?: string
   references?: string[]
   attachments: Attachment[]
+  /** Where the draft is saved in its account's Drafts folder, once it is. */
+  saved?: Saved
 }
+export type Saved = { accountId: string; folder: string; uid: number | null }
+/** How to undo a move: the messages, now in `from`, go back to `to`. */
+export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
+export type Contact = { name: string; address: string; weight: number }
+export type Settings = { imagesFrom?: string[] }
 export type Cursor = Record<string, number>
 export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[] }
 
@@ -64,7 +75,10 @@ export const query = (params: Record<string, string | number | undefined>) =>
 export const attachmentUrl = (m: Summary, index: number) =>
   `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index, token })}`
 
-export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })
+/** The server's news as it happens: new mail, and a notification clicked. */
+export const events = () => new EventSource(`/api/events?${query({ token })}`)
+
+export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 
 export const displayName = (p: Person) => p.name || p.address || 'Unknown'
 export const formatPerson = (p: Person) => (p.name ? `${p.name} <${p.address}>` : (p.address ?? ''))

@@ -14,9 +14,10 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account):
     const header = [`From: ${formatPerson(message.from)}`, `Date: ${when(message)}`, `Subject: ${message.subject}`, `To: ${list(message.to)}`]
     return { ...draft, subject: prefixed('Fwd:', message.subject), text: `\n\n---------- Forwarded message ----------\n${header.join('\n')}\n\n${message.text}` }
   }
-  const sender = message.replyTo.length ? message.replyTo : [message.from]
-  const isOwnOrSender = (p: Person) =>
-    p.address?.toLowerCase() === account.email.toLowerCase() || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())
+  const own = (p: Person) => p.address?.toLowerCase() === account.email.toLowerCase()
+  // Answering your own message writes again to the people it went to.
+  const sender = own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
+  const isOwnOrSender = (p: Person) => own(p) || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())
   const quote = message.text.split('\n').map((line) => `> ${line}`).join('\n')
   return {
     ...draft,

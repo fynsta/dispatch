@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, Notification, shell } from 'electron'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './server/index.js'
 
@@ -29,16 +29,39 @@ function openWindow() {
     shell.openExternal(url)
   })
   window.loadURL(origin)
+  return window
+}
+
+/** A notification per new message while Dispatch is in the background; one for all of them when many come at once. */
+function notify(account, messages, broadcast) {
+  if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+  const shown =
+    messages.length > 3
+      ? [{ title: `${messages.length} new messages`, body: account.email }]
+      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || '(no subject)', id: m.id }))
+  for (const { title, body, id } of shown) {
+    const notification = new Notification({ title, body, silent: false })
+    // Clicking brings Dispatch forward and opens the message.
+    notification.on('click', () => {
+      const window = BrowserWindow.getAllWindows()[0] ?? openWindow()
+      window.show()
+      window.focus()
+      if (id) broadcast({ type: 'open', id })
+    })
+    notification.show()
+  }
 }
 
 app.whenReady().then(async () => {
   if (headless) app.dock?.hide()
-  const { url } = await startServer({
+  const { url, broadcast } = await startServer({
     port: headless ? 4517 : 0,
     token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
     onUnread: (count) => app.dock?.setBadge(count ? String(count) : ''),
+    // Without a window there is nothing for a notification to bring forward.
+    onNewMail: headless ? undefined : (account, messages) => notify(account, messages, broadcast),
   })
   origin = url
   if (headless) {

@@ -1,21 +1,26 @@
 import { Check, Star } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { displayName, type Summary } from './api'
+import { useEffect, useRef, type MouseEvent } from 'react'
+import { displayName, type Person } from './api'
+import type { Thread } from './threads'
 
 type Props = {
-  messages: Summary[]
+  threads: Thread[]
   index: number
+  checked: (thread: Thread) => boolean
+  selecting: boolean
+  isOwn: (person: Person) => boolean
   accountLabel?: (accountId: string) => string
   loading: boolean
   hasMore: boolean
   empty: string
   onOpen: (index: number) => void
+  onCheck: (index: number, event: MouseEvent) => void
   onMore: () => void
-  onDone: (message: Summary) => void
-  onStar: (message: Summary) => void
+  onDone: (thread: Thread) => void
+  onStar: (thread: Thread) => void
 }
 
-export function MessageList({ messages, index, accountLabel, loading, hasMore, empty, onOpen, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountLabel, loading, hasMore, empty, onOpen, onCheck, onMore, onDone, onStar }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -31,26 +36,38 @@ export function MessageList({ messages, index, accountLabel, loading, hasMore, e
     return () => observer.disconnect()
   }, [hasMore, onMore])
 
-  if (!messages.length) return <div className="empty">{loading ? <span className="spinner" /> : empty}</div>
+  if (!threads.length) return <div className="empty">{loading ? <span className="spinner" /> : empty}</div>
 
   return (
-    <div className="list" ref={list}>
-      {messages.map((m, i) => (
-        <div key={m.id} className={`row${m.seen ? '' : ' unread'}`} data-selected={i === index || undefined} onClick={() => onOpen(i)}>
-          <span className="dot" />
-          <span className="sender">{displayName(m.from)}</span>
-          <span className="line">
-            <span className="subject">{m.subject || '(no subject)'}</span>
-            <span className="snippet">{m.snippet}</span>
+    <div className={selecting ? 'list selecting' : 'list'} ref={list}>
+      {threads.map((t, i) => (
+        <div
+          key={t.id}
+          className={`row${t.seen ? '' : ' unread'}`}
+          data-selected={i === index || undefined}
+          data-checked={checked(t) || undefined}
+          // ⌘-click picks a conversation, ⇧-click every one from the last picked.
+          onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+        >
+          <button className="pick" title="Select  X" aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
+            <span className="dot" />
+            <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
+          </button>
+          <span className="sender">
+            <People thread={t} isOwn={isOwn} />
           </span>
-          {accountLabel && <span className="tag">{accountLabel(m.accountId)}</span>}
-          {m.starred && <Star className="star" size={13} />}
-          <span className="date">{shortDate(m.date)}</span>
+          <span className="line">
+            <span className="subject">{t.subject || '(no subject)'}</span>
+            <span className="snippet">{t.latest.snippet}</span>
+          </span>
+          {accountLabel && <span className="tag">{accountLabel(t.accountId)}</span>}
+          {t.starred && <Star className="star" size={13} />}
+          <span className="date">{shortDate(t.date)}</span>
           <span className="quick" onClick={(e) => e.stopPropagation()}>
-            <button title="Star  S" onClick={() => onStar(m)}>
-              <Star size={15} className={m.starred ? 'star' : undefined} />
+            <button title="Star  S" onClick={() => onStar(t)}>
+              <Star size={15} className={t.starred ? 'star' : undefined} />
             </button>
-            <button title="Done  E" onClick={() => onDone(m)}>
+            <button title="Done  E" onClick={() => onDone(t)}>
               <Check size={15} />
             </button>
           </span>
@@ -58,6 +75,29 @@ export function MessageList({ messages, index, accountLabel, loading, hasMore, e
       ))}
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>
     </div>
+  )
+}
+
+/** Who is in a conversation: one name, two, or the first and the last with how many messages; a draft shows whom it is to. */
+function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => boolean }) {
+  if (thread.latest.draft) {
+    return (
+      <>
+        <span className="draft-tag">Draft</span> {thread.latest.to.map(displayName).join(', ')}
+      </>
+    )
+  }
+  const names: string[] = []
+  for (const m of thread.messages) {
+    const name = isOwn(m.from) ? 'me' : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
+    if (!names.includes(name)) names.push(name)
+  }
+  const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
+  return (
+    <>
+      {shown}
+      {thread.messages.length > 1 && <span className="number">{thread.messages.length}</span>}
+    </>
   )
 }
 

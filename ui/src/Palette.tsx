@@ -3,8 +3,18 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
 export type Command = { id: string; label: string; group: string; keys?: string; run: () => void }
 
-/** ⌘K: every action and folder, found by typing a few letters of its name. */
-export function Palette({ commands, initial = '', onClose }: { commands: Command[]; initial?: string; onClose: () => void }) {
+/** ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to. */
+export function Palette({
+  commands,
+  initial = '',
+  placeholder = 'Type a command or folder…',
+  onClose,
+}: {
+  commands: Command[]
+  initial?: string
+  placeholder?: string
+  onClose: () => void
+}) {
   const [text, setText] = useState(initial)
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
@@ -39,7 +49,7 @@ export function Palette({ commands, initial = '', onClose }: { commands: Command
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Search size={16} />
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a command or folder…" />
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
         </label>
         <div className="palette-list" ref={list}>
           {matches.map((c, i) => (

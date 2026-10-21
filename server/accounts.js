@@ -55,3 +55,7 @@ export function setSecret(id, secret) {
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
 export const oauthClients = () => read('oauth.json', {})
+
+// Preferences: { imagesFrom: [addresses whose mail shows remote images without asking] }.
+export const settings = () => read('settings.json', {})
+export const updateSettings = (changes) => write('settings.json', { ...settings(), ...changes })
