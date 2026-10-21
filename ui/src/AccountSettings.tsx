@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
+import { CertificateSettings } from './Certificate'
 import { AccountBadge } from './Sidebar'
 
 type Fields = { label: string; name: string; color: number; signature: string }
@@ -12,7 +13,7 @@ const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /**
  * What Dispatch calls an account and its color, the name its mail is sent with, its signature, and for Google and
- * Microsoft, what they allow it.
+ * Microsoft, what they allow it, and its S/MIME certificate.
  * Saved as the page closes, however it closes; `onSave` hears only what changed.
  */
 export function AccountSettings({
@@ -22,6 +23,7 @@ export function AccountSettings({
   onSave,
   onMailbox,
   onRemove,
+  onCertificate,
 }: {
   account: Account
   accounts: Account[]
@@ -30,6 +32,8 @@ export function AccountSettings({
   /** Opens the account's auto-reply or filters, which are kept with its mail. */
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
+  /** Once a certificate is added or removed, or signing with it turned on or off. */
+  onCertificate?: () => void
 }) {
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
   const [fields, setFields] = useState(initial)
@@ -123,6 +127,11 @@ export function AccountSettings({
           </div>
         </div>
       )}
+
+      <div className="stacked">
+        <span>Certificate (S/MIME)</span>
+        <CertificateSettings account={account} onChanged={onCertificate} />
+      </div>
 
       {account.kind !== 'password' && (
         <div className="stacked">

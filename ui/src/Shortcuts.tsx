@@ -48,6 +48,7 @@ const GROUPS: [string, Line[]][] = [
       ['⌘↵', 'Send'],
       ['⌘⇧↵', 'Send later'],
       ['⌘⇧H', 'Remind me if nobody answers'],
+      ['⌘⇧S', 'Send signed / unsigned'],
     ],
   ],
   [

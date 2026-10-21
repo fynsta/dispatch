@@ -1,0 +1,365 @@
+import { execFile } from 'node:child_process'
+import { constants, createDecipheriv, createHash, createPrivateKey, createPublicKey, privateDecrypt, randomBytes, webcrypto, X509Certificate } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import * as asn1js from 'asn1js'
+import forge from 'node-forge'
+import addressparser from 'nodemailer/lib/addressparser'
+import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
+import * as pkijs from 'pkijs'
+
+/**
+ * S/MIME: checking the signature of mail that comes signed, opening mail encrypted to a certificate the user has given
+ * Dispatch, and signing what they send with it.
+ *
+ * An identity is a certificate with its private key, as a .p12 file holds them: { certificates: [DER, leaf first],
+ * key: PKCS#8 DER }. Whether a signer's certificate is to be trusted is for macOS to say, as it does for Mail, with
+ * the authorities of the user's own certificates trusted too: colleagues' certificates mostly come from the same one.
+ */
+
+pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto }))
+
+const OID = {
+  data: '1.2.840.113549.1.7.1',
+  signedData: '1.2.840.113549.1.7.2',
+  envelopedData: '1.2.840.113549.1.7.3',
+  authEnvelopedData: '1.2.840.113549.1.9.16.1.23',
+  contentType: '1.2.840.113549.1.9.3',
+  messageDigest: '1.2.840.113549.1.9.4',
+  signingTime: '1.2.840.113549.1.9.5',
+  rsaEncryption: '1.2.840.113549.1.1.1',
+  rsaesOaep: '1.2.840.113549.1.1.7',
+}
+
+const CIPHERS = {
+  '2.16.840.1.101.3.4.1.2': 'aes-128-cbc',
+  '2.16.840.1.101.3.4.1.22': 'aes-192-cbc',
+  '2.16.840.1.101.3.4.1.42': 'aes-256-cbc',
+  '1.2.840.113549.3.7': 'des-ede3-cbc',
+}
+
+const HASHES = { '1.3.14.3.2.26': 'sha1', '2.16.840.1.101.3.4.2.1': 'sha256', '2.16.840.1.101.3.4.2.2': 'sha384', '2.16.840.1.101.3.4.2.3': 'sha512' }
+
+const arrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
+
+/** A message or MIME part split where its headers end: its header lines, each with its folded continuations, and its body. */
+function entity(raw) {
+  const at = raw.subarray(0, 2).toString() === '\r\n' ? -2 : raw.indexOf('\r\n\r\n')
+  if (at === -1) return { headers: raw.toString('latin1').split('\r\n').filter(Boolean), body: Buffer.alloc(0) }
+  const headers = []
+  for (const line of raw.subarray(0, Math.max(at, 0)).toString('latin1').split('\r\n')) {
+    if (/^[ \t]/.test(line) && headers.length) headers[headers.length - 1] += `\r\n${line}`
+    else if (line) headers.push(line)
+  }
+  return { headers, body: raw.subarray(at + 4) }
+}
+
+const nameOf = (line) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
+const valueOf = (headers, name) => {
+  const line = headers.find((l) => nameOf(l) === name)
+  return line ? line.slice(line.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim() : ''
+}
+const isContent = (line) => nameOf(line).startsWith('content-')
+
+/** A part's body as bytes, undoing its transfer encoding. */
+function decoded(headers, body) {
+  const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
+  return encoding === 'base64' ? Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64') : body
+}
+
+/** Some clients end the lines of what they encrypt or sign opaquely with LF alone; a message's lines end with CRLF. */
+const crlf = (buffer) => (buffer.includes('\r\n') ? buffer : Buffer.from(buffer.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))
+
+/** The message with its content, the headers that say what it is and its body, swapped for `inner`'s. */
+function withContent(headers, inner) {
+  const { headers: innerHeaders, body } = entity(crlf(inner))
+  const head = [...headers.filter((l) => !isContent(l)), ...innerHeaders.filter(isContent)]
+  return Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`, 'latin1'), body])
+}
+
+/** The first part of a multipart/signed body, exactly as it was signed, and the signature part after it. */
+function signedParts(body, boundary) {
+  const delimiter = Buffer.from(`\r\n--${boundary}`)
+  const first = Buffer.concat([Buffer.from('\r\n'), body]).indexOf(delimiter)
+  if (first === -1) return null
+  const start = body.indexOf('\r\n', first) + 2
+  const end = body.indexOf(delimiter, start)
+  if (end === -1) return null
+  const after = body.indexOf('\r\n', end + 2) + 2
+  const close = body.indexOf(delimiter, after)
+  return { content: body.subarray(start, end), signature: body.subarray(after, close === -1 ? body.length : close) }
+}
+
+/** The addresses a certificate is for, from its subject alternative names and the email address in its subject. */
+export function addressesOf(der) {
+  const cert = new X509Certificate(der)
+  const fromNames = [...(cert.subjectAltName ?? '').matchAll(/email:([^,\s]+)/gi)].map((m) => m[1])
+  const fromSubject = [...cert.subject.matchAll(/emailAddress=([^\n,]+)/gi)].map((m) => m[1])
+  return [...new Set([...fromNames, ...fromSubject].map((a) => a.trim().toLowerCase()))]
+}
+
+const nameIn = (der) => new X509Certificate(der).subject.match(/(?:^|\n)CN=([^\n]+)/)?.[1]?.trim() ?? null
+
+const pem = (der) => `-----BEGIN CERTIFICATE-----\n${der.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`
+
+const trustedBefore = new Map()
+
+/**
+ * Whether macOS trusts the certificate `chain` (DER, leaf first) for mail at the time `at`, as Mail would: with the
+ * authorities it trusts, or else with those of the user's own certificates, `anchors`. It fetches nothing from the network.
+ */
+export async function trusts(chain, at, anchors = []) {
+  if (process.platform !== 'darwin') return false
+  const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${at.toISOString().slice(0, 10)} ${anchors.length}`
+  if (trustedBefore.has(key)) return trustedBefore.get(key)
+  const folder = await mkdtemp(join(tmpdir(), 'dispatch-smime-'))
+  try {
+    const files = async (prefix, list) =>
+      Promise.all(list.map(async (der, i) => {
+        const path = join(folder, `${prefix}${i}.pem`)
+        await writeFile(path, pem(der))
+        return path
+      }))
+    const certs = (await files('c', chain)).flatMap((path) => ['-c', path])
+    const date = ['-d', at.toISOString().slice(0, 19).replace('T', '-')]
+    const run = (args) => promisify(execFile)('/usr/bin/security', ['verify-cert', '-p', 'smime', '-L', '-q', ...date, ...certs, ...args]).then(() => true, () => false)
+    const trusted = (await run([])) || (anchors.length > 0 && (await run((await files('r', anchors)).flatMap((path) => ['-r', path]))))
+    trustedBefore.set(key, trusted)
+    return trusted
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+const day = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/**
+ * Checks the CMS signature `der` over `content`, or over the content it carries when that is not given, for mail from
+ * `from`. Says who signed it, and what is wrong if anything is: { address, name, ok, problem }, and the signed content.
+ */
+async function checkSignature(der, content, from, anchors) {
+  let signed
+  try {
+    const info = pkijs.ContentInfo.fromBER(arrayBuffer(der))
+    if (info.contentType !== OID.signedData) throw new Error('not signed data')
+    signed = new pkijs.SignedData({ schema: info.content })
+  } catch {
+    return { result: { ok: false, problem: 'Its signature can’t be read.' } }
+  }
+  const carried = content ?? octets(signed.encapContentInfo.eContent)
+  let verified
+  try {
+    verified = await signed.verify({ signer: 0, data: content ? arrayBuffer(content) : undefined, extendedMode: true, checkChain: false })
+  } catch (failure) {
+    verified = failure
+  }
+  const signer = verified?.signerCertificate
+  if (!signer) return { result: { ok: false, problem: 'It was signed with a certificate that isn’t in the message.' }, content: carried }
+  const leaf = Buffer.from(signer.toSchema().toBER())
+  const addresses = addressesOf(leaf)
+  const result = { address: addresses[0] ?? null, name: nameIn(leaf), ok: false }
+  const problem = (text) => ({ result: { ...result, problem: text }, content: carried })
+  if (!verified.signatureVerified) return problem('It was changed after it was signed.')
+  const cert = new X509Certificate(leaf)
+  const at = signingTime(signed.signerInfos[0]) ?? new Date()
+  if (at > new Date(cert.validTo)) return problem(`Its certificate had expired, on ${day(new Date(cert.validTo))}.`)
+  if (at < new Date(cert.validFrom)) return problem('Its certificate wasn’t valid yet when it was signed.')
+  if (from && !addresses.includes(from)) return problem(`It was signed by ${addresses[0] ?? 'someone else'}, not by ${from}.`)
+  const others = (signed.certificates ?? []).filter((c) => c instanceof pkijs.Certificate).map((c) => Buffer.from(c.toSchema().toBER())).filter((c) => !c.equals(leaf))
+  if (!(await trusts([leaf, ...others], at, anchors))) return problem('Its certificate isn’t from an authority this Mac trusts.')
+  return { result: { ...result, ok: true }, content: carried }
+}
+
+function signingTime(signerInfo) {
+  const attribute = signerInfo?.signedAttrs?.attributes.find((a) => a.type === OID.signingTime)
+  return attribute?.values[0]?.toDate?.() ?? null
+}
+
+/** The bytes of an OCTET STRING, which BER may split into pieces. */
+function octets(value) {
+  if (!value) return Buffer.alloc(0)
+  if (value.idBlock.isConstructed) return Buffer.concat(value.valueBlock.value.map(octets))
+  return Buffer.from(value.valueBlock.valueHexView)
+}
+
+const isOurs = (recipient, cert) => {
+  const id = recipient.rid
+  if (id instanceof pkijs.IssuerAndSerialNumber) return cert.issuer.isEqual(id.issuer) && cert.serialNumber.isEqual(id.serialNumber)
+  const keyId = cert.extensions?.find((e) => e.extnID === '2.5.29.14')
+  return Boolean(keyId) && octets(asn1js.fromBER(keyId.extnValue.valueBlock.valueHexView).result).equals(octets(id))
+}
+
+/** The content of the CMS EnvelopedData `der`, opened with whichever of `keys` it was encrypted for, or why it can't be. */
+function decrypt(der, keys) {
+  const info = pkijs.ContentInfo.fromBER(arrayBuffer(der))
+  if (info.contentType === OID.authEnvelopedData) return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+  const enveloped = new pkijs.EnvelopedData({ schema: info.content })
+  for (const { certificates, key } of keys) {
+    const cert = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
+    const recipient = enveloped.recipientInfos.find((r) => r.variant === 1 && isOurs(r.value, cert))?.value
+    if (!recipient) continue
+    const wrapped = Buffer.from(recipient.encryptedKey.valueBlock.valueHexView)
+    const algorithm = recipient.keyEncryptionAlgorithm.algorithmId
+    let secret
+    if (algorithm === OID.rsaEncryption) {
+      // Node refuses PKCS #1 v1.5 decryption, which nearly all mail apps encrypt keys with, where its OpenSSL is old.
+      const privateKey = forge.pki.privateKeyFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(key.toString('binary'))))
+      secret = Buffer.from(privateKey.decrypt(wrapped.toString('binary'), 'RSAES-PKCS1-V1_5'), 'binary')
+    } else if (algorithm === OID.rsaesOaep) {
+      const params = recipient.keyEncryptionAlgorithm.algorithmParams
+      const hash = params ? HASHES[new pkijs.RSAESOAEPParams({ schema: params }).hashAlgorithm.algorithmId] : 'sha1'
+      secret = privateDecrypt({ key: createPrivateKey({ key, format: 'der', type: 'pkcs8' }), padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: hash }, wrapped)
+    } else return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+    const content = enveloped.encryptedContentInfo
+    const cipher = CIPHERS[content.contentEncryptionAlgorithm.algorithmId]
+    if (!cipher) return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+    const iv = octets(content.contentEncryptionAlgorithm.algorithmParams)
+    const decipher = createDecipheriv(cipher, secret, iv)
+    return { content: Buffer.concat([decipher.update(Buffer.from(content.getEncryptedContent())), decipher.final()]) }
+  }
+  return { problem: keys.length ? 'It was encrypted for a certificate that isn’t in Dispatch.' : 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in the account’s settings.' }
+}
+
+/**
+ * Opens the S/MIME layers of the message `source`: checks a signature, and decrypts with `keys`, the user's identities.
+ * Returns the message as it reads inside them, with the outer headers, and what was found: `security` is null for mail
+ * neither signed nor encrypted, else { signed?: { address, name, ok, problem? }, encrypted?: { ok, problem? } }.
+ */
+export async function open(source, { keys = [], anchors = [] } = {}) {
+  let raw = source
+  const security = {}
+  for (let layer = 0; layer < 4; layer++) {
+    const { headers, body } = entity(raw)
+    const type = parseHeaderValue(valueOf(headers, 'content-type') || 'text/plain')
+    const kind = type.value.toLowerCase()
+    const from = addressparser(valueOf(headers, 'from'), { flatten: true })[0]?.address?.toLowerCase()
+    if (kind === 'multipart/signed' && /pkcs7-signature/i.test(type.params.protocol ?? '')) {
+      const parts = type.params.boundary && signedParts(body, type.params.boundary)
+      if (!parts) break
+      const signature = entity(parts.signature)
+      const { result } = await checkSignature(decoded(signature.headers, signature.body), parts.content, from, anchors)
+      security.signed ??= result
+      raw = withContent(headers, parts.content)
+    } else if (/^application\/(x-)?pkcs7-mime$/.test(kind)) {
+      const der = decoded(headers, body)
+      let contentType
+      try {
+        contentType = pkijs.ContentInfo.fromBER(arrayBuffer(der)).contentType
+      } catch {
+        break
+      }
+      if (contentType === OID.signedData) {
+        const { result, content } = await checkSignature(der, null, from, anchors)
+        security.signed ??= result
+        if (!content?.length) break
+        raw = withContent(headers, content)
+      } else {
+        if (security.encrypted) break
+        let opened
+        try {
+          opened = decrypt(der, keys)
+        } catch {
+          opened = { problem: 'It couldn’t be decrypted.' }
+        }
+        security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
+        if (!opened.content) break
+        raw = withContent(headers, opened.content)
+      }
+    } else break
+  }
+  return { source: raw, security: Object.keys(security).length ? security : null }
+}
+
+/**
+ * Signs the message `raw`, as MailComposer builds it, with `identity`: its content goes, as it is, into the first part
+ * of a multipart/signed, with the signature as the second, and its other headers stay outside.
+ */
+export async function sign(raw, { certificates, key }) {
+  // MailComposer ends some lines with LF alone, which every server turns into CRLF: signed so, the signature would break.
+  const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
+  const content = Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body])
+  const leaf = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
+  const attribute = (type, value) => new pkijs.Attribute({ type, values: [value] })
+  const signed = new pkijs.SignedData({
+    version: 1,
+    encapContentInfo: new pkijs.EncapsulatedContentInfo({ eContentType: OID.data }),
+    signerInfos: [
+      new pkijs.SignerInfo({
+        version: 1,
+        sid: new pkijs.IssuerAndSerialNumber({ issuer: leaf.issuer, serialNumber: leaf.serialNumber }),
+        signedAttrs: new pkijs.SignedAndUnsignedAttributes({
+          type: 0,
+          attributes: [
+            attribute(OID.contentType, new asn1js.ObjectIdentifier({ value: OID.data })),
+            attribute(OID.signingTime, new asn1js.UTCTime({ valueDate: new Date() })),
+            attribute(OID.messageDigest, new asn1js.OctetString({ valueHex: arrayBuffer(createHash('sha256').update(content).digest()) })),
+          ],
+        }),
+      }),
+    ],
+    certificates: certificates.map((der) => pkijs.Certificate.fromBER(arrayBuffer(der))),
+  })
+  const publicKey = new X509Certificate(certificates[0]).publicKey
+  const algorithm = publicKey.asymmetricKeyType === 'ec'
+    ? { name: 'ECDSA', namedCurve: { prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }[publicKey.asymmetricKeyDetails.namedCurve] }
+    : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }
+  const privateKey = await webcrypto.subtle.importKey('pkcs8', key, algorithm, false, ['sign'])
+  await signed.sign(privateKey, 0, 'SHA-256', arrayBuffer(content))
+  const der = Buffer.from(new pkijs.ContentInfo({ contentType: OID.signedData, content: signed.toSchema(true) }).toSchema().toBER())
+  const boundary = `----=_smime_${randomBytes(12).toString('hex')}`
+  const outer = [
+    ...headers.filter((l) => !isContent(l)),
+    `Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256;\r\n boundary="${boundary}"`,
+  ]
+  return Buffer.concat([
+    Buffer.from(`${outer.join('\r\n')}\r\n\r\nThis is a signed message.\r\n\r\n--${boundary}\r\n`, 'latin1'),
+    content,
+    Buffer.from(
+      [
+        `\r\n--${boundary}`,
+        'Content-Type: application/pkcs7-signature; name="smime.p7s"',
+        'Content-Transfer-Encoding: base64',
+        'Content-Disposition: attachment; filename="smime.p7s"',
+        'Content-Description: S/MIME Cryptographic Signature',
+        '',
+        der.toString('base64').match(/.{1,76}/g).join('\r\n'),
+        `--${boundary}--`,
+        '',
+      ].join('\r\n'),
+    ),
+  ])
+}
+
+/**
+ * The identity in the .p12 file `p12`, opened with `password`: its certificates (DER, the one for its key first), its
+ * key (PKCS#8 DER), and what the certificate says: the addresses it is for, the name in it and when it expires.
+ */
+export function readIdentity(p12, password) {
+  let pfx
+  try {
+    pfx = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(forge.util.createBuffer(p12.toString('binary'))), false, password ?? '')
+  } catch (error) {
+    throw new Error(/password|MAC|Invalid/i.test(error.message) ? 'That password doesn’t open this file.' : 'This isn’t a certificate file Dispatch can read.')
+  }
+  const der = (asn1) => Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary')
+  const bags = (type) => pfx.getBags({ bagType: type })[type] ?? []
+  const keyBag = [...bags(forge.pki.oids.pkcs8ShroudedKeyBag), ...bags(forge.pki.oids.keyBag)][0]
+  if (!keyBag) throw new Error('This file has a certificate but not its private key.')
+  const key = keyBag.key ? der(forge.pki.wrapRsaPrivateKey(forge.pki.privateKeyToAsn1(keyBag.key))) : der(keyBag.asn1)
+  const certs = bags(forge.pki.oids.certBag).map((bag) => (bag.cert ? der(forge.pki.certificateToAsn1(bag.cert)) : der(bag.asn1)))
+  const spki = (k) => k.export({ type: 'spki', format: 'der' })
+  const ownKey = spki(createPublicKey(createPrivateKey({ key, format: 'der', type: 'pkcs8' })))
+  const leaf = certs.find((c) => spki(new X509Certificate(c).publicKey).equals(ownKey))
+  if (!leaf) throw new Error('This file’s private key doesn’t belong to any certificate in it.')
+  const cert = new X509Certificate(leaf)
+  return {
+    certificates: [leaf, ...certs.filter((c) => !c.equals(leaf))],
+    key,
+    addresses: addressesOf(leaf),
+    name: nameIn(leaf),
+    issuer: cert.issuer.match(/(?:^|\n)(?:O|CN)=([^\n]+)/)?.[1]?.trim() ?? null,
+    expires: new Date(cert.validTo).toISOString(),
+  }
+}

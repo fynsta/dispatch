@@ -24,6 +24,23 @@ afterEach(() => {
 })
 
 describe('a body', () => {
+  it('of mail signed or encrypted is let go of when a certificate changes, and the rest kept', async () => {
+    const [plain, secured] = [mail(), mail()]
+    const server = new FakeServer({ accounts: [me], mail: [plain, secured] }).install()
+    server.on('GET message', ({ params }: Call) => ({
+      subject: '',
+      html: null,
+      text: '',
+      attachments: [],
+      ...(Number(params.get('uid')) === secured.uid && { security: { encrypted: { ok: false, problem: 'No certificate.' } } }),
+    }))
+    const bodies = bodyStore()
+    await Promise.all([bodies.get(plain), bodies.get(secured)])
+    bodies.forgetSecured()
+    expect(bodies.ready(plain)).toBeDefined()
+    expect(bodies.ready(secured)).toBeUndefined()
+  })
+
   it('is fetched once, without marking it read, and kept', async () => {
     const message = mail()
     const server = new FakeServer({ accounts: [me], mail: [message] }).install()

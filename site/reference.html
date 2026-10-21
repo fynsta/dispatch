@@ -308,6 +308,21 @@ npm run package</code></pre>
             <img src="images/phishing.webp" alt="A message from “PayPal Support” at paypa1-billing.test, with a red note above it: This says it's from PayPal, but it was sent from paypa1-billing.test." width="2000" height="1250" loading="lazy" />
             <figcaption>A sender whose name claims PayPal.</figcaption>
           </figure>
+          <div class="prose">
+            <h3>Signed and encrypted mail</h3>
+            <p>
+              Mail signed with S/MIME says above it who signed it, once Dispatch has checked that it wasn't changed on the way, that the certificate was valid
+              when it was signed and is for the address the mail is from, and that it comes from an authority macOS trusts, or the one your own certificate
+              comes from. When one of those doesn't hold, a note says which: someone changed the message, it was signed by someone else, the certificate had
+              expired, or nobody vouches for it.
+            </p>
+            <p>
+              Add your certificate in the account's settings, from the <code>.p12</code> file your school or company gives you, or Keychain Access exports, and
+              its password. Mail encrypted to you then opens as any other, and what you send from its address goes signed. The composer's Signed button, or
+              <kbd>⌘⇧S</kbd>, sends a message unsigned; turning off <em>Sign new mail with it</em> in the account's settings makes that the default. Decrypted
+              mail is shown, never kept on this Mac, so its words aren't found by search. Encrypting what you send, and PGP, are still to come.
+            </p>
+          </div>
         </section>
 
         <section id="triage">
@@ -802,6 +817,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘↵</kbd></td><td>Send</td></tr>
                     <tr><td><kbd>⌘⇧↵</kbd></td><td>Send later</td></tr>
                     <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
+                    <tr><td><kbd>⌘⇧S</kbd></td><td>Send signed / unsigned</td></tr>
                     <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
                     <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
@@ -892,7 +908,7 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords are kept safe in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
+              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and your certificate's private key, are kept safe with a key in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>
           </div>

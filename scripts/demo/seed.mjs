@@ -95,7 +95,8 @@ await client.connect()
 // A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
 // (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
-// its conversation.
+// its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
+// for mail signed or encrypted.
 const ids = {}
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
@@ -106,7 +107,7 @@ for (const m of seed.messages ?? []) {
   if (m.cc) headers.push(`Cc: ${m.cc}`)
   if (m.replyTo) headers.push(`In-Reply-To: ${thread.at(-1)}`, `References: ${thread.join(' ')}`)
   headers.push(...(m.headers ?? []))
-  const crlf = (text) => text.replace(/\r?\n/g, '\r\n')
+  const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')
   const parts = [['text/plain; charset=utf-8', m.text]]
   if (m.html) parts.push(['text/html; charset=utf-8', m.html])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
@@ -123,7 +124,7 @@ for (const m of seed.messages ?? []) {
     '',
     Buffer.from(a.text ?? '').toString('base64'),
   ])
-  const body = files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
+  const body = m.mime ? [m.mime] : files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
   const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : [])]
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }

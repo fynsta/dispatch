@@ -1,11 +1,12 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
-import { getSecret, woken } from './accounts.js'
+import { getSecret, smimeIdentities, woken } from './accounts.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
+import * as smime from './smime.js'
 
 const PAGE = 50
 const ROLES = {
@@ -505,7 +506,10 @@ export async function bodyText(m) {
   return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 }
 
-/** The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. */
+/**
+ * The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
+ * or encrypted with S/MIME is parsed as it reads inside, and `security` says what smime.js found; null for other mail.
+ */
 export function message(account, path, uid, { peek = false } = {}) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
@@ -514,7 +518,9 @@ export function message(account, path, uid, { peek = false } = {}) {
       await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
       cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
     }
-    return simpleParser(fetched.source)
+    const keys = smimeIdentities()
+    const { source, security } = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+    return Object.assign(await simpleParser(source), { security })
   })
 }
 

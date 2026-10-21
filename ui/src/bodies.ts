@@ -11,9 +11,12 @@ export type Bodies = {
   get: (m: Summary) => Promise<Message>
   /** Fetches bodies in the background, one at a time and in this order, in place of those asked for before and not begun yet. */
   ahead: (ms: Summary[]) => void
+  /** Lets go of mail signed or encrypted with S/MIME, which reads otherwise once a certificate is added or removed. */
+  forgetSecured: () => void
 }
 
-// A message's body never changes under its UID, so what is kept stays right; past this many characters the least recently used go.
+// A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it; past this
+// many characters the least recently used go.
 const LIMIT = 20_000_000
 
 export function bodyStore(limit = LIMIT): Bodies {
@@ -72,6 +75,13 @@ export function bodyStore(limit = LIMIT): Bodies {
     ahead(ms) {
       waiting = ms.filter((m, i) => !kept.has(m.id) && ms.findIndex((n) => n.id === m.id) === i)
       next()
+    },
+    forgetSecured() {
+      for (const [id, e] of kept) {
+        if (!e.message?.security) continue
+        kept.delete(id)
+        used -= e.size
+      }
     },
   }
 }

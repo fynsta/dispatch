@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
-import { getSecret } from './accounts.js'
+import { getSecret, smimeIdentity } from './accounts.js'
 import { needsAccess } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
@@ -10,6 +10,7 @@ import { sender } from './identities.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
+import * as smime from './smime.js'
 
 const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
 
@@ -53,15 +54,18 @@ function withImageParts(html) {
 /**
  * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
  * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
- * to carry on writing, and its Bcc line, which a sent message must not show.
+ * to carry on writing, and its Bcc line, which a sent message must not show. A message to be `sign`ed is signed with the
+ * account's certificate, which must be for the address it is from; a draft never is.
  */
 export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
   // An image deleted from the text goes from the message too.
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
+  const from = await sender(account, draft.from)
+  const identity = draft.sign && !forDrafts ? signingIdentity(account, from.address) : null
   const message = new MailComposer({
-    from: await sender(account, draft.from),
+    from,
     to: draft.to,
     cc: draft.cc,
     bcc: draft.bcc,
@@ -83,9 +87,20 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     ],
     // The answer to an invitation goes as a calendar part beside the text, which calendars read.
     icalEvent: draft.icalEvent,
+    // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
+    ...(identity && { textEncoding: 'quoted-printable' }),
   }).compile()
   message.keepBcc = keepBcc || forDrafts
-  return message.build()
+  const raw = await message.build()
+  return identity ? smime.sign(raw, identity) : raw
+}
+
+/** The account's certificate, to sign mail from `address` with; an error says why there is none. */
+function signingIdentity(account, address) {
+  const identity = smimeIdentity(account.id)
+  if (!identity) throw new Error(`${account.email} has no certificate to sign with. Add one in its settings, or send it unsigned.`)
+  if (!identity.addresses.includes(address.toLowerCase())) throw new Error(`The certificate is for ${identity.addresses.join(', ')}, so it can’t sign mail from ${address}. Send it unsigned.`)
+  return identity
 }
 
 /**

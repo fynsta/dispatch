@@ -1198,6 +1198,43 @@ main {
   margin: 0;
 }
 
+/* An account's S/MIME certificate, in its settings. */
+.certificate-what {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  margin: 0 0 var(--s2);
+}
+
+.certificate-what svg {
+  flex: none;
+  align-self: center;
+  color: var(--accent);
+}
+
+.certificate .check {
+  margin: var(--s2) 0;
+}
+
+/* Who signed a message, and that it was encrypted, when that holds. */
+.secured {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  font-size: var(--text-sm);
+}
+
+.secured > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.secured svg {
+  color: var(--accent);
+}
+
 .caution-icon {
   flex: none;
   margin-top: 2px;

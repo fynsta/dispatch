@@ -266,7 +266,7 @@ describe('the account list', () => {
   })
 
   it('removes an account from its settings once you confirm', async () => {
-    serve({ 'DELETE /api/accounts/1': () => ({ body: {} }), 'GET /api/accounts/1/permissions': () => ({ body: [] }) })
+    serve({ 'DELETE /api/accounts/1': () => ({ body: {} }), 'GET /api/accounts/1/permissions': () => ({ body: [] }), 'GET /api/accounts/1/smime': () => ({ body: null }) })
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
     const onChanged = vi.fn()
@@ -277,7 +277,10 @@ describe('the account list', () => {
     await user.type(screen.getByLabelText('Name in Dispatch'), 'Gone soon')
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     expect(confirm).toHaveBeenCalledWith('Remove me@gmail.com from Dispatch? Its mail stays on the server.')
-    expect(requests).toEqual([{ method: 'GET', path: '/api/accounts/1/permissions', body: undefined }])
+    expect(requests).toEqual([
+      { method: 'GET', path: '/api/accounts/1/smime', body: undefined },
+      { method: 'GET', path: '/api/accounts/1/permissions', body: undefined },
+    ])
     requests.length = 0
     confirm.mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Remove account' }))

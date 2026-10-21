@@ -1,7 +1,7 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, listAccounts, removeAccount, removeSmime, saveAccount, saveAnswer, saveSmime, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
@@ -27,6 +27,7 @@ import * as reach from './reach.js'
 import * as rules from './rules.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
+import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import { unsubscribe } from './unsubscribe.js'
@@ -209,6 +210,23 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   // What Google or Microsoft allows the account besides its mail.
   app.get('/api/accounts/:id/permissions', async (req, res) => res.json(await permissions(getAccount(req.params.id))))
+
+  // The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: added from a .p12 file and
+  // its password, signing new mail or not by default, and removed.
+  app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
+  app.post('/api/accounts/:id/smime', (req, res) => {
+    const account = getAccount(req.params.id)
+    const identity = readIdentity(Buffer.from(req.body.file ?? '', 'base64'), req.body.password ?? '')
+    if (!identity.addresses.length) return res.status(400).json({ error: 'This certificate isn’t for an email address, so it can’t sign mail.' })
+    log.info('smime: added', { account: account.id, expires: identity.expires })
+    res.json(saveSmime(account.id, identity))
+  })
+  app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
+  app.delete('/api/accounts/:id/smime', (req, res) => {
+    removeSmime(getAccount(req.params.id).id)
+    log.info('smime: removed', { account: req.params.id })
+    res.json({})
+  })
 
   app.delete('/api/accounts/:id', async (req, res) => {
     await mail.forget(req.params.id)
@@ -934,7 +952,11 @@ const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete
 
 /** An account as the UI sees it, without its servers. */
 // `calendar` is the address of the account's calendars, once they are shown.
-const shown = ({ id, kind, name, email, label, color, calendar }) => ({ id, kind, name, email, label, color, calendar: calendar?.url ?? null })
+// With the addresses its S/MIME certificate is for, and whether it signs new mail, which the composer starts from.
+const shown = ({ id, kind, name, email, label, color, calendar }) => {
+  const smime = smimeInfo(id)
+  return { id, kind, name, email, label, color, calendar: calendar?.url ?? null, smime: smime && { addresses: smime.addresses, sign: smime.sign } }
+}
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 

@@ -3,9 +3,29 @@ import type { Appearance } from './appearance'
 export type Person = { name?: string; address?: string }
 /**
  * `label` and `color` are what the user set in Dispatch: what to call the account, and its hue; `calendar` the address of
- * its calendars, once Dispatch shows them.
+ * its calendars, once Dispatch shows them; `smime` the addresses its S/MIME certificate is for, and whether new mail from them
+ * is signed, once it has one.
  */
-export type Account = { id: string; kind: 'google' | 'microsoft' | 'password'; name: string; email: string; label?: string; color?: number | null; calendar?: string | null }
+export type Account = {
+  id: string
+  kind: 'google' | 'microsoft' | 'password'
+  name: string
+  email: string
+  label?: string
+  color?: number | null
+  calendar?: string | null
+  smime?: { addresses: string[]; sign: boolean } | null
+}
+/** An account's S/MIME certificate: the addresses it is for, the name in it, who issued it, when it expires. */
+export type Certificate = { addresses: string[]; name: string | null; issuer: string | null; expires: string; sign: boolean }
+/**
+ * What S/MIME says of a message: who signed it, and whether the signature holds, and whether it was encrypted and could
+ * be opened; `problem` says what is wrong, in a sentence.
+ */
+export type Security = {
+  signed?: { address: string | null; name: string | null; ok: boolean; problem?: string }
+  encrypted?: { ok: boolean; problem?: string }
+}
 /**
  * What Google or Microsoft allows an account besides its mail, by the provider's `scopes` for it; `admin` where only an
  * organisation's admin may allow it.
@@ -77,6 +97,8 @@ export type Message = {
   invite?: Invite | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
+  /** For mail signed or encrypted with S/MIME, what that says. */
+  security?: Security
   /** For a feed's item, the page it is about. */
   link?: string | null
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
@@ -121,6 +143,8 @@ export type Draft = {
   saved?: Saved
   /** When the message comes back to the inbox if nobody has answered it by then. */
   remind?: string
+  /** Whether it goes signed with the account's certificate, where not as the account's settings say. */
+  sign?: boolean
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */

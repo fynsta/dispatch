@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
@@ -146,6 +146,33 @@ describe('AccountSettings', () => {
     unmount()
     setup(home)
     expect(screen.queryByText(/allows Dispatch besides your mail/)).not.toBeInTheDocument()
-    expect(sent.filter((s) => s.key.includes('a1'))).toEqual([])
+    expect(sent.filter((s) => s.key === 'GET accounts/a1/permissions')).toEqual([])
+  })
+
+  describe('certificate', () => {
+    it('adds a certificate from its file and password, and shows what it is', async () => {
+      answers['GET accounts/a2/smime'] = null
+      answers['POST accounts/a2/smime'] = { addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z', sign: true }
+      const user = userEvent.setup()
+      setup()
+      await user.click(await screen.findByRole('button', { name: 'Add certificate…' }))
+      await user.upload(screen.getByLabelText('Certificate file'), new File(['p12'], 'me.p12', { type: 'application/x-pkcs12' }))
+      await user.type(screen.getByLabelText('Password for me.p12'), 'secret')
+      await user.click(screen.getByRole('button', { name: 'Add certificate' }))
+      expect(await screen.findByText(/Me Myself · me@work.org/)).toHaveTextContent('from Work Authority, until 21 October 2027')
+      expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ file: btoa('p12'), password: 'secret' })
+      expect(screen.getByLabelText('Sign new mail with it')).toBeChecked()
+    })
+
+    it('turns signing off, and says when the certificate is for another address', async () => {
+      answers['GET accounts/a2/smime'] = { addresses: ['me@home.org'], name: null, issuer: null, expires: '2027-10-21T00:00:00.000Z', sign: true }
+      answers['PATCH accounts/a2/smime'] = { ...(answers['GET accounts/a2/smime'] as object), sign: false }
+      const user = userEvent.setup()
+      setup()
+      expect(await screen.findByText(/only mail from me@home.org can be signed with it/)).toBeInTheDocument()
+      await user.click(screen.getByLabelText('Sign new mail with it'))
+      expect(sent.find((s) => s.key === 'PATCH accounts/a2/smime')?.body).toEqual({ sign: false })
+      await waitFor(() => expect(screen.getByLabelText('Sign new mail with it')).not.toBeChecked())
+    })
   })
 })

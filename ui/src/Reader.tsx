@@ -1,6 +1,6 @@
-import { ExternalLink, Eye, ImageOff, Moon, Paperclip, ShieldAlert, Sun } from 'lucide-react'
+import { ExternalLink, Eye, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
+import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
@@ -193,6 +193,46 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   )
 }
 
+/**
+ * Who signed a message and that it was encrypted, in a quiet line while all holds; what doesn't hold, a signature or what
+ * couldn't be decrypted, as a caution.
+ */
+export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
+  const problems = [
+    signed && !signed.ok && `The signature doesn’t hold. ${signed.problem}`,
+    encrypted && !encrypted.ok && `This message is encrypted, and Dispatch can’t open it. ${encrypted.problem}`,
+  ].filter((p): p is string => Boolean(p))
+  return (
+    <>
+      {problems.length > 0 && (
+        <div className="caution" role="note" aria-label="Signature and encryption">
+          <ShieldAlert size={15} className="caution-icon" />
+          <div>
+            {problems.map((problem) => (
+              <p key={problem}>{problem}</p>
+            ))}
+          </div>
+        </div>
+      )}
+      {(signed?.ok || encrypted?.ok) && (
+        <div className="secured" role="note" aria-label="Signature and encryption">
+          {signed?.ok && (
+            <span title={signed.address ?? undefined}>
+              <ShieldCheck size={14} /> Signed by {signed.name ?? signed.address}
+              {signed.name && signed.address && <span className="muted"> · {signed.address}</span>}
+            </span>
+          )}
+          {encrypted?.ok && (
+            <span>
+              <Lock size={13} /> Encrypted
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 /** One message's body and attachments, shown at once where it was fetched ahead, else fetched as it opens. */
 function MessageBody({
   summary,
@@ -260,6 +300,7 @@ function MessageBody({
           </div>
         </div>
       )}
+      {message.security && <SecurityNote security={message.security} />}
       {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} />}
       {message.html && !trusted && hasRemoteContent(message.html) && (
         <div className="images-off">

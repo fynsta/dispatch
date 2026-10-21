@@ -2581,6 +2581,8 @@ export function App() {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
+              // Signed and encrypted mail reads otherwise with a certificate, or without.
+              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
           {overlay.section === 'writing' && <WritingSettings accounts={accounts} settings={settings} onSave={saveWriting} />}

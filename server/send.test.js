@@ -1,7 +1,9 @@
 import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { saveAccount, setSecret, updateSettings } from './accounts.js'
+import { anchor, authority } from '../test/smime.js'
+import { saveAccount, saveSmime, setSecret, updateSettings } from './accounts.js'
+import { open, readIdentity } from './smime.js'
 
 const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
   const transport = { sendMail: vi.fn(async () => ({})), verify: vi.fn(async () => true) }
@@ -34,6 +36,42 @@ beforeEach(() => vi.clearAllMocks())
 afterEach(() => resetData())
 
 describe('compose', () => {
+  describe('signed', () => {
+    const ca = authority()
+    const me = readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), '')
+
+    it('signs a message with the account’s certificate, so it opens as from the account, unchanged', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      const raw = await compose(mine, draft({ sign: true, text: 'Hi Anna,  \n**see** you   ' }))
+      expect(raw.toString()).toContain('Content-Type: multipart/signed; protocol="application/pkcs7-signature"')
+      const { source, security } = await open(raw, { anchors: [anchor(ca)] })
+      expect(security.signed).toEqual({ address: 'me@example.com', name: 'Me Myself', ok: true })
+      expect((await simpleParser(source)).text).toBe('Hi Anna,\nsee you')
+    })
+
+    it('signs a message whose lines all end with CRLF, as servers pass it on, so its signature survives the way there', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      const raw = await compose(mine, draft({ sign: true, text: 'Thanks Lena, see you there!\n\n-- \nMe', quote: '<div>On Monday, Lena wrote:<blockquote>Hi,<br>the agenda.</blockquote></div>' }))
+      expect(raw.toString()).not.toMatch(/[^\r]\n/)
+      expect((await open(raw, { anchors: [anchor(ca)] })).security.signed.ok).toBe(true)
+    })
+
+    it('never signs a draft', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      expect((await compose(mine, draft({ sign: true }), { forDrafts: true })).toString()).not.toContain('multipart/signed')
+    })
+
+    it('says why it can’t sign: no certificate, or one for another address', async () => {
+      await expect(compose(account(), draft({ sign: true }))).rejects.toThrow('me@example.com has no certificate to sign with.')
+      const other = account({ email: 'other@example.com' })
+      saveSmime(other.id, me)
+      await expect(compose(other, draft({ sign: true }))).rejects.toThrow('The certificate is for me@example.com, so it can’t sign mail from other@example.com.')
+    })
+  })
+
   it('writes the message from the account', async () => {
     const parsed = await simpleParser(await compose(account(), draft({ cc: 'Ben <ben@example.com>' })))
     expect(parsed.from.value).toEqual([{ name: 'Me Myself', address: 'me@example.com' }])

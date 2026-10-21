@@ -1,4 +1,4 @@
-import { BellRing, Clock, Paperclip, Quote, Sparkles, TextCursorInput, X } from 'lucide-react'
+import { BellRing, Clock, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
@@ -234,6 +234,13 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     }))
   }
 
+  // Mail from an address the account's certificate is for goes signed, unless the account's settings or the user say not.
+  const smime = accounts.find((a) => a.id === draft.accountId)?.smime
+  const fromAddress = (draft.from ?? accounts.find((a) => a.id === draft.accountId)?.email ?? '').toLowerCase()
+  const canSign = Boolean(smime?.addresses.includes(fromAddress))
+  const signing = canSign && (draft.sign ?? smime!.sign)
+  const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
+
   function addressed() {
     if ([draft.to, draft.cc, draft.bcc].some((field) => field.includes('@'))) return true
     setError('Add at least one recipient.')
@@ -280,14 +287,14 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
-    onSend({ ...draft, saved: saved.current })
+    onSend({ ...draft, ...(canSign && { sign: signing }), saved: saved.current })
   }
 
   async function sendLater(at: Date) {
     if (arriving.length) return setQueued({ then: 'later', at })
     await save(draft)
     done.current = true
-    onSendLater({ ...draft, saved: saved.current }, at)
+    onSendLater({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }, at)
   }
 
   // Snippets: `;` and the start of a name, at the start of a word, offers the snippets with that name.
@@ -398,6 +405,7 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
     else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
+    else if (e.key.toLowerCase() === 's' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleSign()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -596,6 +604,11 @@ export function Composer({ draft: initial, attaching, accounts, identities = {},
           {ai && (
             <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title="Write with AI  ⌘J">
               <Sparkles size={15} /> Write with AI
+            </button>
+          )}
+          {canSign && (
+            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={signing ? 'Send it unsigned  ⌘⇧S' : 'Sign it with your certificate  ⌘⇧S'}>
+              {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? 'Signed' : 'Unsigned'}
             </button>
           )}
           <span className="spacer" />

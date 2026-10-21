@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { Reader, type ReaderControl } from './Reader'
+import { Reader, SecurityNote, type ReaderControl } from './Reader'
 import { threadsOf } from './threads'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
@@ -433,5 +433,28 @@ describe('what prints', () => {
     const c = control()
     open([message], { control: c, imagesFrom: ['news@shop.example'] })
     expect(c.current!.printable().images(message, { from: shop } as Message)).toBe(true)
+  })
+})
+
+describe('signed and encrypted mail', () => {
+  it('says quietly who signed it and that it was encrypted, while that holds', () => {
+    render(<SecurityNote security={{ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true }, encrypted: { ok: true } }} />)
+    expect(screen.getByRole('note')).toHaveTextContent('Signed by Alice Example · alice@example.test Encrypted')
+    expect(document.querySelector('.caution')).toBeNull()
+  })
+
+  it('cautions when a signature doesn’t hold, or the message can’t be opened', () => {
+    render(
+      <SecurityNote
+        security={{
+          signed: { address: 'alice@example.test', name: null, ok: false, problem: 'It was changed after it was signed.' },
+          encrypted: { ok: false, problem: 'It was encrypted for a certificate that isn’t in Dispatch.' },
+        }}
+      />,
+    )
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'The signature doesn’t hold. It was changed after it was signed.This message is encrypted, and Dispatch can’t open it. It was encrypted for a certificate that isn’t in Dispatch.',
+    )
+    expect(document.querySelector('.secured')).toBeNull()
   })
 })

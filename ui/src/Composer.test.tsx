@@ -126,6 +126,31 @@ describe('sending', () => {
   })
 })
 
+describe('signing', () => {
+  const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
+  const sign = () => screen.queryByRole('button', { name: /Signed|Unsigned/ })
+
+  it('signs mail from an address the account’s certificate is for, unless ⌘⇧S says not', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
+    expect(sign()).toHaveTextContent('Signed')
+    expect(sign()).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(body(), { key: 'S', metaKey: true, shiftKey: true })
+    expect(sign()).toHaveTextContent('Unsigned')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: false })))
+  })
+
+  it('starts unsigned where the account’s settings say so, and offers nothing without a certificate for the address', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [{ ...signer, smime: { addresses: ['me@example.com'], sign: false } }] })
+    await userEvent.setup().click(sign()!)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: true })))
+    cleanup()
+    open({}, { accounts: [{ ...signer, smime: { addresses: ['other@example.com'], sign: true } }] })
+    expect(sign()).not.toBeInTheDocument()
+  })
+})
+
 describe('sending later', () => {
   it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
     const { server, onSendLater, onSend } = open({ subject: 'Hi' })

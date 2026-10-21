@@ -54,6 +54,7 @@ export function updateAccount(id, { label, color, name }) {
 export function removeAccount(id) {
   write('accounts.json', listAccounts().filter((a) => a.id !== id))
   removeSecret(id)
+  removeSmime(id)
 }
 
 export function getSecret(id) {
@@ -72,6 +73,51 @@ export const hasSecret = (id) => Boolean(read('secrets.json', {})[id])
 export function removeSecret(id) {
   const { [id]: _, ...rest } = read('secrets.json', {})
   write('secrets.json', rest)
+}
+
+// S/MIME certificates, at most one per account, as smime.js reads them from a .p12 file: { [account id]: { certificates:
+// [base64 DER, its own first], addresses, name, issuer, expires, sign (whether new mail from it is signed), key: its private
+// key, sealed as the passwords are } }.
+const certificates = () => read('smime.json', {})
+
+/** What the account's certificate says, and whether its mail is signed, without the certificate and key; null without one. */
+export function smimeInfo(id) {
+  const saved = certificates()[id]
+  if (!saved) return null
+  const { certificates: _, key, ...info } = saved
+  return info
+}
+
+/** The account's certificates and private key, as smime.js signs and decrypts with them, or null. */
+export function smimeIdentity(id) {
+  const saved = certificates()[id]
+  if (!saved) return null
+  return {
+    ...saved,
+    certificates: saved.certificates.map((c) => Buffer.from(c, 'base64')),
+    key: Buffer.from(safeStorage.decryptString(Buffer.from(saved.key, 'base64')), 'base64'),
+  }
+}
+
+/** Every account's identity, which mail encrypted to any of them opens with. */
+export const smimeIdentities = () => Object.keys(certificates()).map(smimeIdentity)
+
+export function saveSmime(id, { certificates: certs, key, addresses, name, issuer, expires }) {
+  const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), key: safeStorage.encryptString(key.toString('base64')).toString('base64') }
+  write('smime.json', { ...certificates(), [id]: saved })
+  return smimeInfo(id)
+}
+
+export function setSmimeSigning(id, sign) {
+  const all = certificates()
+  if (!all[id]) throw new Error('This account has no certificate.')
+  write('smime.json', { ...all, [id]: { ...all[id], sign: Boolean(sign) } })
+  return smimeInfo(id)
+}
+
+export function removeSmime(id) {
+  const { [id]: _, ...rest } = certificates()
+  write('smime.json', rest)
 }
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.

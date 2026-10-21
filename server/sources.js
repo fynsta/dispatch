@@ -81,6 +81,8 @@ function mailSource(account) {
         ...(invite && { invite }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
         ...(hints.length && { hints }),
+        // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
+        ...(parsed.security && { security: parsed.security }),
         attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
       }
     },
