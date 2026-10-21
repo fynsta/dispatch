@@ -73,8 +73,8 @@ export function colorOf(calendar: CalendarInfo | undefined, accounts: Account[] 
 }
 
 /**
- * The calendars shown: those of Google accounts, and of IMAP accounts, which Dispatch finds on their host's CalDAV server,
- * once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
+ * The calendars shown: those of Google and Microsoft accounts, and of IMAP accounts, which Dispatch finds on their host's
+ * CalDAV server, once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
  * unfollow.
  */
 export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: { accounts: Account[]; onSubscribe: () => void; onChanged: () => void; onClose: () => void }) {
@@ -84,7 +84,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
   const [confirming, setConfirming] = useState<string | null>(null)
   // The account whose calendar server is being asked for, and the address typed for it.
   const [asking, setAsking] = useState<{ id: string; url: string } | null>(null)
-  // The Google account that has to sign in again before its calendars show.
+  // The Google or Microsoft account that has to sign in again before its calendars show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
 
@@ -187,8 +187,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
   )
 
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
-  const withCalendars = shown.filter((a) => a.kind !== 'microsoft')
-  const microsoft = shown.some((a) => a.kind === 'microsoft')
+
 
   return (
     <div className="scrim" onMouseDown={onClose}>
@@ -200,7 +199,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
         <p className="muted small">Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.</p>
         {calendars === null && !error && <span className="spinner" />}
 
-        {withCalendars.map((account) => {
+        {shown.map((account) => {
           const own = calendars?.filter((c) => c.source === account.id) ?? []
           return (
             <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
@@ -213,7 +212,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
                     Stop showing its calendars
                   </button>
                 </>
-              ) : account.kind === 'google' ? (
+              ) : account.kind !== 'password' ? (
                 <>
                   <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
                     <CalendarDays size={15} /> Show its calendars
@@ -235,8 +234,6 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
             </section>
           )
         })}
-
-        {microsoft && <p className="muted small">Dispatch doesn’t show Microsoft calendars yet.</p>}
 
         <section className="calendar-group">
           <h3>Subscriptions</h3>

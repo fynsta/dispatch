@@ -6,6 +6,9 @@ export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadW
 // Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
+// The calendars (see mscal.js), to read now and to answer invitations in later. Signing in does not ask for it, so the
+// approval organisations are asked for mail stays as it was; showing an account's calendars asks for it.
+export const CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite'
 
 /**
  * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy

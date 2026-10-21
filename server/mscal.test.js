@@ -1,0 +1,149 @@
+import { mkdtempSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const oauth = vi.hoisted(() => ({ accessToken: vi.fn(async () => 'token'), hasScope: vi.fn(async () => true), GOOGLE_CALENDAR_SCOPES: [], GMAIL_SETTINGS_SCOPE: 'settings' }))
+vi.mock('./oauth.js', () => oauth)
+
+const { saveAccount, saveCalendarChoices } = await import('./accounts.js')
+const calendars = await import('./calendars.js')
+const mscal = await import('./mscal.js')
+const { CALENDAR_SCOPE } = await import('./graph.js')
+
+// Graph as the tests have it: the calendars, and each one's occurrences in two pages, then a delta link that lists what
+// `changes` says came since it; a link in `gone` is one Graph no longer knows.
+let list
+let occurrences
+let changes
+let gone
+let asked
+let base
+const server = createServer((req, res) => {
+  const url = new URL(req.url, base)
+  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
+  const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  if (url.pathname === '/me/calendars') return send(200, { value: list })
+  const delta = url.searchParams.get('delta')
+  if (delta && gone.has(delta)) return send(410, { error: { code: 'SyncStateNotFound', message: 'The sync state is gone.' } })
+  if (delta) return send(200, { value: changes[delta] ?? [], '@odata.deltaLink': `${base}/delta?delta=${delta}%2B` })
+  const match = url.pathname.match(/^\/me\/calendars\/([^/]+)\/calendarView\/delta$/)
+  if (!match) return send(404, { error: { code: 'NotFound', message: 'Not found' } })
+  const id = decodeURIComponent(match[1])
+  const all = occurrences[id] ?? []
+  if (!url.searchParams.get('page')) return send(200, { value: all.slice(0, 1), '@odata.nextLink': `${url.href}&page=2` })
+  return send(200, { value: all.slice(1), '@odata.deltaLink': `${base}/delta?delta=${encodeURIComponent(id)}-1` })
+})
+
+beforeAll(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  base = `http://127.0.0.1:${server.address().port}`
+  mscal.useGraph(base)
+})
+afterAll(() => server.close())
+
+const HOUR = 3600_000
+const soon = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR
+// Graph's times, in UTC as asked for: no zone, seven places after the second.
+const graphTime = (ms) => ({ dateTime: new Date(ms).toISOString().replace('Z', '0000').replace('.000', '.'), timeZone: 'UTC' })
+const day = (ms) => new Date(ms).toLocaleDateString('sv')
+const account = { id: 'm1', kind: 'microsoft', email: 'me@northwind.test', name: 'Me', calendar: { url: 'https://graph.microsoft.com/v1.0' }, imap: {}, smtp: {} }
+
+const weekly = (n, extra = {}) => ({
+  id: `standup-${n}`,
+  iCalUId: 'standup@outlook',
+  type: 'occurrence',
+  subject: 'Standup',
+  originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString(),
+  start: graphTime(soon + n * 7 * 24 * HOUR),
+  end: graphTime(soon + n * 7 * 24 * HOUR + HOUR / 4),
+  isAllDay: false,
+  showAs: 'busy',
+  organizer: { emailAddress: { name: 'Anna', address: 'anna@northwind.test' } },
+  attendees: [{ emailAddress: { name: 'Anna', address: 'anna@northwind.test' }, status: { response: 'accepted' } }],
+  responseStatus: { response: 'tentativelyAccepted' },
+  onlineMeeting: { joinUrl: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting' },
+  ...extra,
+})
+const lunch = { id: 'lunch', iCalUId: 'lunch@outlook', type: 'singleInstance', subject: 'Lunch; with Lena, Jonas', start: graphTime(soon + 3 * HOUR), end: graphTime(soon + 4 * HOUR), isAllDay: false, showAs: 'free', location: { displayName: 'Café Rosa' }, bodyPreview: 'See you there.', isOrganizer: true, responseStatus: { response: 'organizer' } }
+const trip = { id: 'trip', iCalUId: 'trip@outlook', type: 'singleInstance', subject: 'Trip', isAllDay: true, start: { dateTime: `${day(soon + 2 * 24 * HOUR)}T00:00:00.0000000`, timeZone: 'UTC' }, end: { dateTime: `${day(soon + 4 * 24 * HOUR)}T00:00:00.0000000`, timeZone: 'UTC' }, showAs: 'oof' }
+
+beforeEach(() => {
+  list = [
+    { id: 'AAMk-cal', name: 'Calendar', hexColor: '#e74856', canEdit: true },
+    { id: 'AAMk-team', name: 'Team', hexColor: '', canEdit: false },
+  ]
+  occurrences = { 'AAMk-cal': [weekly(0), weekly(1, { type: 'exception', subject: 'Standup, later', start: graphTime(soon + 7 * 24 * HOUR + 2 * HOUR), end: graphTime(soon + 7 * 24 * HOUR + 2.25 * HOUR) }), lunch, trip], 'AAMk-team': [] }
+  changes = {}
+  gone = new Set()
+  asked = []
+  oauth.accessToken.mockImplementation(async () => 'token')
+  saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
+  calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
+  saveAccount(account)
+})
+afterEach(() => calendars.close())
+
+const found = (from = soon - HOUR, to = soon + 30 * 24 * HOUR) => calendars.between(from, to)
+const summaries = (...span) => found(...span).map((o) => o.summary)
+
+describe('Microsoft calendars', () => {
+  it('asks Graph with a token for the calendars of their own, in UTC', async () => {
+    expect(await mscal.calendars(account)).toEqual([
+      { remote: 'AAMk-cal', name: 'Calendar', color: '#e74856', writable: true },
+      { remote: 'AAMk-team', name: 'Team', color: null, writable: false },
+    ])
+    expect(oauth.accessToken).toHaveBeenCalledWith(account, CALENDAR_SCOPE)
+    expect(asked[0]).toMatchObject({ auth: 'Bearer token', prefer: expect.stringContaining('outlook.timezone="UTC"') })
+  })
+
+  it('shows every page of occurrences over the span, with how the account answered and the link to join', async () => {
+    await calendars.refreshNow()
+    expect(calendars.list().map((c) => [c.name, c.source, c.color, c.writable])).toEqual([
+      ['Calendar', 'm1', '#e74856', true],
+      ['Team', 'm1', null, false],
+    ])
+    const span = asked.find((a) => a.path.endsWith('/calendarView/delta')).params
+    expect(Date.parse(span.endDateTime) - Date.parse(span.startDateTime)).toBeGreaterThan(700 * 24 * HOUR)
+    expect(summaries()).toEqual(['Standup', 'Lunch; with Lena, Jonas', 'Trip', 'Standup, later'])
+    const [standup, lunchFound, tripFound, later] = found()
+    expect(standup).toMatchObject({ start: new Date(soon).toISOString(), answer: 'tentative', repeats: true, busy: true })
+    expect(later.start).toBe(new Date(soon + 7 * 24 * HOUR + 2 * HOUR).toISOString())
+    expect(lunchFound).toMatchObject({ busy: false, location: 'Café Rosa', answer: null })
+    expect(tripFound).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR), end: day(soon + 4 * 24 * HOUR) })
+    expect(calendars.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
+    expect(calendars.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
+  })
+
+  it('takes in what the delta link says changed: a moved occurrence, and those removed or cancelled', async () => {
+    await calendars.refreshNow()
+    changes['AAMk-cal-1'] = [{ ...lunch, subject: 'Lunch, moved', start: graphTime(soon + 5 * HOUR), end: graphTime(soon + 6 * HOUR) }, { id: 'trip', '@removed': { reason: 'deleted' } }, { ...weekly(0), isCancelled: true }]
+    expect(await calendars.refreshNow('m1')).toBe(true)
+    expect(asked.some((a) => a.params.delta === 'AAMk-cal-1')).toBe(true)
+    expect(summaries()).toEqual(['Lunch, moved', 'Standup, later'])
+  })
+
+  it('fetches all of it again when Graph no longer knows the delta link', async () => {
+    await calendars.refreshNow()
+    gone.add('AAMk-cal-1')
+    occurrences['AAMk-cal'] = [trip]
+    await calendars.refreshNow('m1')
+    expect(summaries()).toEqual(['Trip'])
+  })
+
+  it('asks to sign in again, for the account or its admin to allow the calendars, while Microsoft refuses the token', async () => {
+    oauth.accessToken.mockRejectedValue(new Error('AADSTS65001: The user or administrator has not consented to use the application.'))
+    await expect(mscal.checkAccess(account)).rejects.toMatchObject({ access: 'microsoft', message: expect.stringMatching(/^Dispatch may not read this account’s calendars yet\. Sign in again to allow it; at work or school/) })
+    // Something else going wrong says so.
+    oauth.accessToken.mockRejectedValue(new Error('Could not reach Microsoft.'))
+    await expect(mscal.checkAccess(account)).rejects.not.toHaveProperty('access')
+  })
+
+  it('leaves Microsoft accounts whose calendars are not shown alone', async () => {
+    saveAccount({ ...account, calendar: null })
+    await calendars.refreshNow()
+    expect(calendars.list()).toEqual([])
+    expect(asked).toEqual([])
+  })
+})

@@ -92,6 +92,11 @@ describe('startSignIn', () => {
     expect(paramsOf(startSignIn('google', '', 4517).url)).not.toHaveProperty('login_hint')
   })
 
+  it('asks Microsoft for the calendars only when showing them asks for them, so that what admins approve for mail stays the same', () => {
+    expect(paramsOf(startSignIn('microsoft', '', 4517).url).scope).not.toContain('Calendars')
+    expect(paramsOf(startSignIn('microsoft', '', 4517, ['calendars']).url).scope).toMatch(/ https:\/\/graph\.microsoft\.com\/Calendars\.ReadWrite$/)
+  })
+
   it('makes a new state for every sign-in', () => {
     expect(startSignIn('google', '', 4517).state).not.toBe(startSignIn('google', '', 4517).state)
   })
@@ -371,8 +376,10 @@ describe('permissions', () => {
       },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: false },
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
+      { id: 'calendars', what: 'Show your calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite'], admin: false, granted: false },
     ])
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings'])
+    // A personal account has no admin to ask, and may allow its calendars itself.
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'calendars'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

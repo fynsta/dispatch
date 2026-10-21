@@ -6,13 +6,15 @@ import { DatabaseSync } from 'node:sqlite'
 import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
+import * as mscal from './mscal.js'
 import { calendarOf, first, readEvent, text } from './ical.js'
 import * as log from './log.js'
 import { expand } from './recur.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
- * or webcal:// address), and the calendars of accounts: from their host's CalDAV server (see caldav.js), or Google's (gcal.js). Like the copy of mail, this
+ * or webcal:// address), and the calendars of accounts: from their host's CalDAV server (see caldav.js), Google's (gcal.js) or
+ * Microsoft's (mscal.js). Like the copy of mail, this
  * comes back from where it came from, so a new version of it starts again; which calendars the user follows, and how
  * they name, color and hide them, is kept apart in calendars.json (see accounts.js).
  *
@@ -66,6 +68,7 @@ const kinds = {
   [SUBSCRIPTION]: { calendars: subscriptionCalendars, changes: subscriptionChanges },
   caldav: { of: caldav.of, calendars: caldav.calendars, changes: caldav.changes },
   google: { of: gcal.of, calendars: gcal.calendars, changes: gcal.changes },
+  microsoft: { of: mscal.of, calendars: mscal.calendars, changes: mscal.changes },
 }
 
 /** Lets accounts of a kind ('caldav', …) bring their calendars: `of(account)` says whether one has any, `source` is as above. */

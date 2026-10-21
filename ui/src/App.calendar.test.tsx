@@ -161,6 +161,28 @@ describe('managing calendars', () => {
   })
 })
 
+describe('Microsoft calendars', () => {
+  it('sign in again asking for the calendars, which every Microsoft sign-in does not', async () => {
+    const work = { ...account('m1', 'me@northwind.test', 'Me'), kind: 'microsoft' as const }
+    const server = withCalendar()
+    server.accounts.push(work)
+    server.on('POST accounts/m1/calendar', () => {
+      throw Object.assign(new Refusal('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.', 403), { access: 'microsoft' })
+    })
+    server.on('POST oauth', () => ({ state: 'waiting' }))
+    server.on('GET oauth/waiting', () => ({ status: 'waiting' }))
+    await start(server)
+    press('k', { metaKey: true })
+    fireEvent.click(await screen.findByText('Manage calendars'))
+    const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
+    const group = within(sheet).getByRole('heading', { name: 'me@northwind.test' }).parentElement!
+    fireEvent.click(within(group).getByRole('button', { name: /Show its calendars/ }))
+    expect(await within(group).findByText(/your organisation’s admin may have to approve it first/, { selector: '.allow-access p' })).toBeTruthy()
+    fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Microsoft again' }))
+    await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'microsoft', email: 'me@northwind.test', ask: ['calendars'] }))
+  })
+})
+
 describe('the day beside the mail', () => {
   it('shows today with 0, in the person panel’s place, and hides it again', async () => {
     await start()

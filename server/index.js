@@ -6,6 +6,7 @@ import * as cache from './cache.js'
 import * as caldav from './caldav.js'
 import * as calendars from './calendars.js'
 import * as gcal from './gcal.js'
+import * as mscal from './mscal.js'
 import { discover } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
@@ -15,7 +16,7 @@ import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
-import { finishSignIn, permissions, signInStatus, startSignIn } from './oauth.js'
+import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
 import { personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as rules from './rules.js'
@@ -547,12 +548,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ new: shown })
   })
 
-  // Shows an account's calendars: a Google account's from Google, once it has allowed Dispatch them; an IMAP account's from its
+  // Shows an account's calendars: a Google or Microsoft account's from its provider, once it has allowed Dispatch them; an IMAP account's from its
   // host's CalDAV server at `url` or where the host usually keeps it. And no longer.
   app.post('/api/accounts/:id/calendar', async (req, res) => {
     const account = getAccount(req.params.id)
-    if (account.kind === 'microsoft') return res.status(400).json({ error: 'Dispatch doesn’t show Microsoft calendars yet.' })
-    const url = account.kind === 'google' ? await gcal.checkAccess(account) : await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
+    const url =
+      account.kind === 'google' ? await gcal.checkAccess(account) : account.kind === 'microsoft' ? await mscal.checkAccess(account) : await caldav.find(account, String(req.body.url ?? '').trim() || undefined)
     const saved = saveAccount({ ...account, calendar: { url } })
     log.info('calendars: shown for an account', { account: account.id })
     await calendars.refreshNow(account.id, { list: true })
@@ -773,10 +774,15 @@ async function byFolder(items, work) {
   return results
 }
 
-/** Whether the provider left out a permission an account signed in with may have; those only an admin may allow aren't news. */
+/**
+ * Whether the provider left out a permission an account signed in with may have; those only an admin may allow aren't
+ * news, nor are those signing in doesn't ask for, such as Microsoft's calendars.
+ */
 async function leftOut(accountId) {
   try {
-    return (await permissions(getAccount(accountId))).some((p) => !p.granted && !p.admin)
+    const account = getAccount(accountId)
+    const asked = new Set(PERMISSIONS[account.kind].filter((p) => p.atSignIn).map((p) => p.id))
+    return (await permissions(account)).some((p) => !p.granted && !p.admin && asked.has(p.id))
   } catch {
     return false
   }

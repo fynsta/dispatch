@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
@@ -40,7 +40,8 @@ const PROVIDERS = {
  * and an account works without any of them: what lacks one says so when used, and the account's settings list what is
  * missing and ask for it again. Google lets people untick each; at work or school, Microsoft's are what the
  * organisation's admin approved. `admin`: only an admin may allow it, so signing in leaves it out, lest the approval
- * that mail needs wait on it (see pictures.js).
+ * that mail needs wait on it (see pictures.js). Microsoft's calendars are left out of signing in for the same reason, though
+ * people may allow them where their organisation lets them.
  */
 export const PERMISSIONS = {
   google: [
@@ -61,6 +62,7 @@ export const PERMISSIONS = {
     { id: 'settings', what: 'Change the auto-reply and filters', scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
     { id: 'pictures', what: 'Show colleagues’ pictures', scopes: [PHOTO_SCOPE], admin: true },
     { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
+    { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
   ],
 }
 

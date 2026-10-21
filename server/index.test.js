@@ -47,6 +47,11 @@ const mocks = vi.hoisted(() => {
     },
     oauth: {
       finishSignIn: fn(async () => ({})),
+      // As oauth.js has them, as far as which signing in asks for.
+      PERMISSIONS: {
+        google: [{ id: 'settings', atSignIn: true }, { id: 'contacts', atSignIn: true }, { id: 'calendars', atSignIn: true }],
+        microsoft: [{ id: 'send', atSignIn: true }, { id: 'settings', atSignIn: true }, { id: 'pictures', admin: true }, { id: 'calendars' }],
+      },
       permissions: fn(async () => []),
       signInStatus: fn(() => ({ status: 'unknown' })),
       startSignIn: fn(() => ({ state: 'state-1', url: 'https://accounts.example.com/sign-in' })),
@@ -223,6 +228,10 @@ describe('sign-in', () => {
       { id: 'send', what: 'Send mail', granted: true, admin: false },
       { id: 'pictures', what: 'Show colleagues’ pictures', granted: false, admin: true },
     ])
+    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain('You are signed in. Close this tab')
+
+    // Calendars, which signing in doesn't ask Microsoft for, aren't left out.
+    oauth.permissions.mockResolvedValue([{ id: 'calendars', what: 'Show your calendars', granted: false, admin: false }])
     expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain('You are signed in. Close this tab')
 
     oauth.permissions.mockResolvedValue([{ id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false }])
