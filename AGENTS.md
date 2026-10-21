@@ -34,8 +34,9 @@ scripts/demo/run.sh scripts/demo/examples/forgotten-attachment.js
 
 `run.sh` starts Dovecot and Mailpit in Docker on free ports, a headless backend with a throwaway data folder, seeds a
 test account with mail, films the app in an offscreen window as large as the main display's work area (nothing shows
-on screen) while a driver script acts in it, and cleans everything up. It writes `demos/<driver>.mp4` (ignored by git) and `demos/<driver>-sheet.jpg`, a
-contact sheet with a still every 3 seconds, and prints what the driver returned and the mail that reached Mailpit.
+on screen) while a driver script acts in it, and cleans everything up. It writes `demos/<driver>.mp4` (ignored by git)
+and `demos/<driver>-sheet.jpg`, a contact sheet with a still every 3 seconds, and prints what the driver returned and
+the mail that reached Mailpit.
 
 To show your change:
 
@@ -51,9 +52,8 @@ To show your change:
 4. Send the user the `.mp4` and say in a line what it shows.
 
 For stills instead, such as the screenshots on the website, a driver calls `shot('<name>')` and `SHOTS=<folder>` saves
-each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look. Stills are 1280×800; `WIDTH` and `HEIGHT` set
-another size for stills or videos. `site-screens.js` takes the
-website's.
+each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look. Stills are
+1280×800, videos the screen's size; `WIDTH` and `HEIGHT` set another. `site-screens.js` takes the website's.
 
 Things that trip drivers up:
 
