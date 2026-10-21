@@ -4,6 +4,11 @@ Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local serv
 mailparser) and a React UI (`ui/`). The README describes every feature in plain prose about what the user sees; a
 new feature gets a bullet there in the same voice.
 
+The website's reference, `site/reference.html` (served at dispatch.fynnstarke.com/reference.html), describes every
+feature, shortcut, palette command and link for people using Dispatch. A change to any of these updates it in the same
+commit: a new section or line in the same voice, the shortcut tables, the palette list. A change that shows in a
+screenshot there retakes it with `scripts/demo/examples/site-screens.js`. Pushing `site/` to `main` deploys it.
+
 ## Git
 
 - No merge commits. Bring a branch up to date by rebasing it onto `main`, and land it on `main` as a fast-forward, so history stays one straight line.
