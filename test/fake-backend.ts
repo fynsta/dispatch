@@ -6,8 +6,10 @@ import {
   FEEDS,
   formatPerson,
   type Account,
+  type AutoReply,
   type Contact,
   type Draft,
+  type Filter,
   type Folder,
   type Identity,
   type Imported,
@@ -104,6 +106,9 @@ export class FakeServer {
   /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
   sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
+  /** Each account's filters, which Dispatch keeps for it, and its auto-reply, as its mail server has it. */
+  filters: Record<string, Filter[]> = {}
+  autoReplies: Record<string, AutoReply> = {}
   /** Accounts that fail to list their messages. */
   errors: { email: string; error: string }[] = []
   /** How unsubscribing from the list a message came through goes. */
@@ -129,6 +134,15 @@ export class FakeServer {
   /** The requests made to `route`, as "POST move". */
   requests(route: string) {
     return this.calls.filter((c) => `${c.method} ${c.path}` === route)
+  }
+
+  private filtersOf(accountId: string) {
+    return { where: 'dispatch', when: ['from', 'to', 'subject', 'words', 'attachment'], then: ['folder', 'archive', 'read', 'star', 'trash'], rules: this.filters[accountId] ?? [], foreign: [] }
+  }
+
+  private autoReplyOf(accountId: string) {
+    const value = this.autoReplies[accountId] ?? { enabled: false, subject: '', text: '', start: null, end: null, audience: 'all' }
+    return { where: 'sieve', audiences: ['all', 'organisation'], schedule: true, value }
   }
 
   install() {
@@ -236,6 +250,18 @@ export class FakeServer {
         ]),
       ),
     'POST settings': ({ body }) => (this.settings = { ...this.settings, ...body }),
+    'GET filters': ({ params }) => this.filtersOf(params.get('account')!),
+    'POST filters': ({ body }) => {
+      const { accountId, rule } = body as { accountId: string; rule: Omit<Filter, 'id'> }
+      this.filters[accountId] = [...(this.filters[accountId] ?? []), { id: `f${this.nextUid++}`, ...rule }]
+      return this.filtersOf(accountId)
+    },
+    'GET autoreply': ({ params }) => this.autoReplyOf(params.get('account')!),
+    'PUT autoreply': ({ body }) => {
+      const { accountId, ...reply } = body as AutoReply & { accountId: string }
+      this.autoReplies[accountId] = reply
+      return this.autoReplyOf(accountId)
+    },
     'GET scheduled': () => this.scheduled,
     'GET contacts': () => this.contacts,
     'GET unread': () => {

@@ -66,7 +66,7 @@ import { FeedSettings } from './Feeds'
 import { folderName, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
-import { AutoReplySheet, FiltersSheet } from './Mailbox'
+import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
@@ -91,13 +91,15 @@ type Overlay =
   | { name: 'accounts'; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'writing' }
   | { name: 'identities' }
-  | { name: 'autoreply'; accountId: string }
-  | { name: 'filters'; accountId: string }
+  | { name: 'autoreply'; accountIds: string[] }
+  | { name: 'filters'; accountIds?: string[] }
+  | { name: 'new-filter'; accountIds: string[] }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'feeds' }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
+const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 /** Where "get me to zero" marks done: the inbox of an account or of all of them. */
 type ZeroScope = { account?: string }
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
@@ -218,7 +220,7 @@ export function App() {
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
-  const accountOf = (id: string) => accounts?.find((a) => a.id === id)
+  const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
   const nameOf = (id?: string) => {
     const account = accounts?.find((a) => a.id === id)
     return account ? accountName(account) : ''
@@ -805,6 +807,22 @@ export function App() {
         { id: 'color:none', label: 'No color', group: where, run: () => set(null) },
       ],
       placeholder: `Color for ${folder.name}…`,
+    })
+  }
+
+  /**
+   * The step after a command that acts on accounts: which one, or with `all` all of them too. With one account to pick
+   * from there is no step.
+   */
+  function chooseAccounts(placeholder: string, onPick: (list: Account[]) => void, { all = false, among = accounts ?? [] } = {}) {
+    if (among.length === 1) return onPick(among)
+    setOverlay({
+      name: 'palette',
+      commands: [
+        ...(all ? [{ id: 'accounts:all', label: 'All accounts', group: `${among.length} accounts`, run: () => onPick(among) }] : []),
+        ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: a.label ? a.email : KIND_NAMES[a.kind], run: () => onPick([a]) })),
+      ],
+      placeholder,
     })
   }
 
@@ -1485,21 +1503,39 @@ export function App() {
         ]
       : []),
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
+    {
+      id: 'account-settings',
+      label: 'Account settings',
+      group: 'Settings',
+      run: () => chooseAccounts('Settings for…', ([a]) => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } })),
+    },
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
     { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
-    ...accounts.map((a) => ({
-      id: `settings:${a.id}`,
-      label: `Settings for ${accountName(a)}`,
-      group: 'Settings',
-      run: () => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } }),
-    })),
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
     { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => setOverlay({ name: 'identities' }) },
-    ...accounts.flatMap((a) => [
-      { id: `autoreply:${a.id}`, label: `Auto-reply for ${accountName(a)}`, group: 'Settings', run: () => setOverlay({ name: 'autoreply', accountId: a.id }) },
-      { id: `filters:${a.id}`, label: `Filters for ${accountName(a)}`, group: 'Settings', run: () => setOverlay({ name: 'filters', accountId: a.id }) },
-      ...(a.kind === 'password' ? [] : [{ id: `allow:${a.id}`, label: `Allow changes to settings for ${accountName(a)}`, group: 'Settings', run: () => allowSettings(a) }]),
-    ]),
+    {
+      id: 'autoreply',
+      label: 'Auto-reply',
+      group: 'Settings',
+      run: () => chooseAccounts('Auto-reply for…', (list) => setOverlay({ name: 'autoreply', accountIds: list.map((a) => a.id) }), { all: true }),
+    },
+    { id: 'filters', label: 'Filters', group: 'Settings', run: () => setOverlay({ name: 'filters' }) },
+    {
+      id: 'new-filter',
+      label: 'New filter',
+      group: 'Settings',
+      run: () => chooseAccounts('New filter for…', (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
+    },
+    ...(accounts.some((a) => a.kind !== 'password')
+      ? [
+          {
+            id: 'allow-settings',
+            label: 'Allow changes to settings',
+            group: 'Settings',
+            run: () => chooseAccounts('Allow changes to settings of…', ([a]) => allowSettings(a), { among: accounts.filter((a) => a.kind !== 'password') }),
+          },
+        ]
+      : []),
     { id: 'folder-color', label: 'Folder color', group: 'Settings', run: chooseFolderColor },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
@@ -1772,22 +1808,37 @@ export function App() {
       {overlay?.name === 'identities' && (
         <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} onClose={() => setOverlay(null)} />
       )}
-      {overlay?.name === 'autoreply' && accountOf(overlay.accountId) && (
+      {overlay?.name === 'autoreply' && (
         <AutoReplySheet
-          account={accountOf(overlay.accountId)!}
-          onSaved={(reply) => notify(reply.enabled ? 'Auto-reply on' : 'Auto-reply off')}
+          accounts={accountsOf(overlay.accountIds)}
+          all={accounts}
+          onSaved={(reply, count) => notify(`Auto-reply ${reply.enabled ? 'on' : 'off'}${count > 1 ? ` for ${count} accounts` : ''}`)}
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'filters' && accountOf(overlay.accountId) && (
-        <FiltersSheet account={accountOf(overlay.accountId)!} folders={folders[overlay.accountId] ?? []} onClose={() => setOverlay(null)} />
+      {overlay?.name === 'filters' && (
+        <FiltersSheet
+          accounts={overlay.accountIds ? accountsOf(overlay.accountIds) : accounts}
+          folders={folders}
+          onNew={(a) => setOverlay({ name: 'new-filter', accountIds: [a.id] })}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'new-filter' && (
+        <NewFilterSheet
+          accounts={accountsOf(overlay.accountIds)}
+          all={accounts}
+          folders={folders}
+          onSaved={(count) => notify(count > 1 ? `Filter added to ${count} accounts` : 'Filter added')}
+          onClose={() => setOverlay(null)}
+        />
       )}
       {overlay?.name === 'accounts' && (
         <Accounts
           accounts={accounts}
           start={overlay.start}
           signatures={settings.signatures ?? {}}
-          onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountId } : { name: 'filters', accountId })}
+          onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
           onSave={saveAccount}
           onChanged={refreshAccounts}
           onClose={() => setOverlay(null)}

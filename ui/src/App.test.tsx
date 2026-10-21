@@ -91,6 +91,14 @@ const dragTo = (type: 'dragover' | 'drop', target: HTMLElement, clientY: number)
 /** Clicks a folder in the sidebar, under the account named. */
 const openFolder = (name: string, folder = 'Inbox') => fireEvent.click(folderItems(name).find((item) => item.querySelector('.name')?.textContent === folder)!)
 
+/** ⌘K, the command's label, Enter: the first command it matches runs. */
+function runCommand(label: string) {
+  press('k', { metaKey: true })
+  const input = screen.getByPlaceholderText('Type a command or folder…')
+  fireEvent.change(input, { target: { value: label } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+}
+
 async function toasted(text: string | RegExp) {
   await waitFor(() => expect(toast()).toHaveTextContent(text))
 }
@@ -347,12 +355,12 @@ describe('account settings', () => {
     expect(server.requests('POST settings')).toHaveLength(0)
   })
 
-  it('opens from the palette, for each account', async () => {
+  it('opens from the palette, which asks for which account next', async () => {
     await start(twoAccounts())
-    press('k', { metaKey: true })
-    fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'settings for' } })
-    expect(paletteItems().filter((label) => label.startsWith('Settings for'))).toEqual(['Settings for me@example.com', 'Settings for me@work.org'])
-    fireEvent.click(palette().getByText('Settings for me@work.org'))
+    runCommand('Account settings')
+    expect(screen.getByPlaceholderText('Settings for…')).toHaveValue('')
+    expect(paletteItems()).toEqual(['me@example.com', 'me@work.org'])
+    fireEvent.click(palette().getByText('me@work.org'))
     expect(screen.getByRole('heading', { name: 'me@work.org' })).toBeInTheDocument()
   })
 
@@ -1752,5 +1760,44 @@ describe('from the Mac app', () => {
     expect(server.requests('POST quicklook')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid, index: 2 })
     fireEvent.keyDown(screen.getByRole('link', { name: /q3\.pdf/ }), { key: ' ' })
     await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(2))
+  })
+})
+
+describe('mailbox settings', () => {
+  it('lists every account’s filters under Filters, each under its name', async () => {
+    const server = twoAccounts()
+    server.filters = { a2: [{ id: 'f1', when: { from: 'shop.com' }, then: { archive: true } }] }
+    await start(server)
+    runCommand('Filters')
+    expect(await screen.findByText('Mail from shop.com → archive')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['me@example.com', 'me@work.org'])
+  })
+
+  it('makes a new filter for all accounts at once', async () => {
+    const server = await start(twoAccounts())
+    runCommand('New filter')
+    expect(paletteItems()).toEqual(['All accounts', 'me@example.com', 'me@work.org'])
+    fireEvent.click(palette().getByText('All accounts'))
+    expect(await screen.findByRole('heading', { name: 'New filter for all accounts' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: 'newsletter@' } })
+    fireEvent.click(screen.getByLabelText('Archive it'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to 2 accounts' }))
+    await toasted('Filter added to 2 accounts')
+    expect(server.requests('POST filters').map((r) => r.body)).toEqual([
+      { accountId: 'a1', rule: { when: { from: 'newsletter@' }, then: { archive: true } } },
+      { accountId: 'a2', rule: { when: { from: 'newsletter@' }, then: { archive: true } } },
+    ])
+  })
+
+  it('sets the auto-reply of the one account there is without asking which', async () => {
+    const server = await start()
+    runCommand('Auto-reply')
+    expect(screen.getByRole('heading', { name: /^Auto-reply for / })).toBeInTheDocument()
+    fireEvent.click(await screen.findByLabelText('Send an auto-reply'))
+    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Away.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await toasted('Auto-reply on')
+    expect(server.requests('PUT autoreply')).toHaveLength(1)
   })
 })
