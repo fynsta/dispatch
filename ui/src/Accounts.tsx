@@ -1,6 +1,8 @@
-import { ArrowLeft, Plus, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, type Account } from './api'
+import { AccountSettings, type AccountChanges } from './AccountSettings'
+import { accountName, api, type Account } from './api'
+import { AccountBadge } from './Sidebar'
 
 type Server = { host: string; port: number }
 type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean }
@@ -9,13 +11,28 @@ type Step =
   | { name: 'email' }
   | { name: 'oauth'; email: string; provider: 'google' | 'microsoft'; state?: string; error?: string }
   | { name: 'password'; email: string; discovery: Discovery }
+  | { name: 'settings'; id: string }
 
 const PROVIDER = { google: 'Google', microsoft: 'Microsoft' }
 const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
-/** Adds an account from just its address: Google and Microsoft sign in in the browser, other hosts take a password. */
-export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]; onChanged: () => void; onClose?: () => void }) {
-  const [step, setStep] = useState<Step>(accounts.length ? { name: 'list' } : { name: 'email' })
+type Props = {
+  accounts: Account[]
+  /** Where the sheet opens: adding an account, or one account's settings; else the list of them. */
+  start?: Extract<Step, { name: 'email' | 'settings' }>
+  signatures?: Record<string, string>
+  onSave?: (accountId: string, changes: AccountChanges) => void
+  onChanged: () => void
+  onClose?: () => void
+}
+
+/**
+ * The accounts and each one's settings. Adds an account from just its address: Google and Microsoft sign in in the browser,
+ * other hosts take a password; its settings follow, to name it.
+ */
+export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onChanged, onClose }: Props) {
+  const [home] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
+  const [step, setStep] = useState<Step>(home)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -35,21 +52,24 @@ export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]
   useEffect(() => {
     if (step.name !== 'oauth' || !step.state) return
     const timer = setInterval(async () => {
-      const { status, error } = await api<{ status: string; error?: string }>(`oauth/${step.state}`)
+      const { status, error, accountId } = await api<{ status: string; error?: string; accountId?: string }>(`oauth/${step.state}`)
       if (status === 'waiting') return
       clearInterval(timer)
-      if (status === 'done') finish()
+      if (status === 'done') finish(accountId)
       else setStep({ ...step, state: undefined, error: error ?? 'The sign-in did not finish.' })
     }, 1200)
     return () => clearInterval(timer)
   }, [step])
 
-  function finish() {
+  function finish(accountId?: string) {
     onChanged()
-    setStep({ name: 'list' })
+    setStep(accountId ? { name: 'settings', id: accountId } : { name: 'list' })
   }
 
   const back = accounts.length ? () => setStep({ name: 'list' }) : undefined
+  // Leaving an account's settings goes back to the list, if the sheet opened on it.
+  const leave = home.name === 'list' || !onClose ? () => setStep({ name: 'list' }) : onClose
+  const editing = step.name === 'settings' ? accounts.find((a) => a.id === step.id) : undefined
 
   return (
     <div className={onClose ? 'scrim' : 'scrim welcome'}>
@@ -63,21 +83,18 @@ export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]
           <>
             <h2>Accounts</h2>
             {accounts.map((a) => (
-              <div key={a.id} className="account-row">
+              <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
+                <AccountBadge account={a} />
                 <div>
-                  <div>{a.email}</div>
+                  <div>{accountName(a)}</div>
                   <div className="muted small">
+                    {a.label ? `${a.email} · ` : ''}
                     {KIND[a.kind]}
                     {a.name && ` · ${a.name}`}
                   </div>
                 </div>
-                <button
-                  className="ghost"
-                  onClick={() => confirm(`Remove ${a.email} from Dispatch? Its mail stays on the server.`) && run(async () => (await api(`accounts/${a.id}`, undefined, 'DELETE'), onChanged()))}
-                >
-                  Remove
-                </button>
-              </div>
+                <ChevronRight size={16} className="muted" />
+              </button>
             ))}
             <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
               <Plus size={15} /> Add account
@@ -128,7 +145,32 @@ export function Accounts({ accounts, onChanged, onClose }: { accounts: Account[]
           </>
         )}
 
-        {step.name === 'password' && <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => (await api('accounts', fields), finish()))} />}
+        {step.name === 'password' && (
+          <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
+        )}
+
+        {step.name === 'settings' &&
+          (editing ? (
+            <>
+              {home.name === 'list' && <Back onClick={leave} />}
+              <AccountSettings
+                key={editing.id}
+                account={editing}
+                accounts={accounts}
+                signature={signatures[editing.id] ?? ''}
+                onSave={(changes) => onSave(editing.id, changes)}
+                onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
+              />
+              <button className="primary wide" onClick={leave}>
+                Done
+              </button>
+            </>
+          ) : (
+            // A new account shows once the list of them has been asked for again.
+            <div className="empty small-empty">
+              <span className="spinner" />
+            </div>
+          ))}
 
         {error && <div className="error">{error}</div>}
       </div>

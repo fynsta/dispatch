@@ -4,12 +4,16 @@ import { AddressInput } from './AddressInput'
 import { api, type Account, type Attachment, type Draft, type Saved, type Snippet } from './api'
 import { signatureBlock, swapSignature } from './drafts'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
-import { MailFrame } from './Reader'
+import { MailFrame, useDarkScheme } from './Reader'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
 
+/** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
+export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
+
 type Props = {
   draft: Draft
+  attaching?: Attaching
   accounts: Account[]
   signatures: Record<string, string>
   snippets: Snippet[]
@@ -22,13 +26,18 @@ type Props = {
   onClose: (saved?: Saved) => void
 }
 
+/** What was asked for while a forward's files were on their way, to do once they are in. */
+type Queued = { then: 'send' | 'close' } | { then: 'later'; at: Date }
+
 /** A `;` and the start of a snippet's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
 
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
-export function Composer({ draft: initial, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
+export function Composer({ draft: initial, attaching, accounts, signatures, snippets, error: initialError = '', onSend, onSendLater, onClose }: Props) {
   const [draft, setDraft] = useState(initial)
+  const [arriving, setArriving] = useState(attaching?.names ?? [])
+  const [queued, setQueued] = useState<Queued | null>(null)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
@@ -40,6 +49,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const files = useRef<HTMLInputElement>(null)
   const caret = useRef<[number, number] | null>(null)
   const [showQuote, setShowQuote] = useState(false)
+  const dark = useDarkScheme()
   // A new message's body starts above its signature, not below it, wherever focus comes from.
   const placed = useRef(Boolean(initial.saved))
   // The draft is saved to the account's Drafts folder two seconds after each change, one save at a time.
@@ -47,6 +57,8 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
   const lastSaved = useRef(contentOf(initial))
   const saving = useRef(Promise.resolve())
   const done = useRef(false)
+  const latest = useRef(draft)
+  latest.current = draft
 
   // A reply starts at the top of the body, above the quote.
   useEffect(() => {
@@ -55,6 +67,34 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
     body.current?.focus()
     body.current?.setSelectionRange(0, 0)
   }, [])
+
+  useEffect(() => {
+    let closed = false
+    attaching?.files.then((files) => {
+      if (closed) return
+      setArriving([])
+      // What was asked for meanwhile is dropped: nothing goes without its files unless asked for again.
+      if (files instanceof Error) {
+        setQueued(null)
+        return setError(`The attachments could not be added: ${files.message}`)
+      }
+      // A forward nobody has touched is still as it started once its files are in, with nothing new to save.
+      const untouched = !saved.current && contentOf(latest.current) === lastSaved.current
+      if (untouched) lastSaved.current = contentOf({ ...latest.current, attachments: [...files, ...latest.current.attachments] })
+      setDraft((d) => ({ ...d, attachments: [...files, ...d.attachments] }))
+    })
+    return () => {
+      closed = true
+    }
+  }, [])
+
+  useEffect(() => {
+    if (arriving.length || !queued) return
+    setQueued(null)
+    if (queued.then === 'send') send()
+    else if (queued.then === 'later') sendLater(queued.at)
+    else close()
+  }, [arriving, queued])
 
   // After a snippet or formatting goes in, the caret goes where it says.
   useLayoutEffect(() => {
@@ -104,12 +144,14 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
 
   async function send() {
     if (!addressed()) return
+    if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
     onSend({ ...draft, saved: saved.current })
   }
 
   async function sendLater(at: Date) {
+    if (arriving.length) return setQueued({ then: 'later', at })
     await save(draft)
     done.current = true
     onSendLater({ ...draft, saved: saved.current }, at)
@@ -176,6 +218,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
 
   /** Closing keeps the draft in Drafts. */
   async function close() {
+    if (arriving.length) return setQueued({ then: 'close' })
     await save(draft)
     done.current = true
     onClose(saved.current)
@@ -307,7 +350,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
             <button className="icon small" aria-label="Leave out the quoted message" title="Leave out the quoted message" onClick={() => setDraft(({ quote, ...d }) => d)}>
               <X size={12} />
             </button>
-            {showQuote && <MailFrame html={draft.quote} remote={false} />}
+            {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
           </div>
         )}
         {offered.length > 0 && (
@@ -328,8 +371,13 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
             ))}
           </div>
         )}
-        {draft.attachments.some((a) => !a.cid) && (
+        {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
           <div className="files">
+            {arriving.map((name, i) => (
+              <span key={`arriving ${i}`} className="file arriving" title="Attaching…">
+                <span className="spinner inline" /> {name}
+              </span>
+            ))}
             {draft.attachments.map((a, i) => !a.cid && (
               <span key={i} className="file">
                 <Paperclip size={14} /> {a.filename}
@@ -367,7 +415,7 @@ export function Composer({ draft: initial, accounts, signatures, snippets, error
           </button>
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           <span className="spacer" />
-          {status && <span className="muted small">{status}</span>}
+          {(queued || status) && <span className="muted small">{queued ? 'Waiting for the attachments…' : status}</span>}
           <button className="ghost" onClick={discard}>
             Discard
           </button>

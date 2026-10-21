@@ -157,6 +157,47 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(await folder('Drafts')).toEqual([])
   })
 
+  it('forwards a message with its file, which the saved draft and the sent message carry', async () => {
+    const pdf = Buffer.from('%PDF-1.4 signed')
+    await client.append(
+      'INBOX',
+      [
+        'From: Anna Schmidt <anna@example.com>',
+        `To: ${email}`,
+        'Subject: The contract',
+        'Message-ID: <contract@test.local>',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="mixed"',
+        '',
+        '--mixed',
+        'Content-Type: text/plain; charset=utf-8',
+        '',
+        'Signed and attached.',
+        '--mixed',
+        'Content-Type: application/pdf',
+        'Content-Disposition: attachment; filename="contract.pdf"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        pdf.toString('base64'),
+        '--mixed--',
+        '',
+      ].join('\r\n'),
+    )
+    const original = (await inbox()).find((m) => m.subject === 'The contract')
+    const attachments = await api(`attachments?${query({ account: account.id, folder: 'INBOX', uid: original.uid })}`)
+    expect(attachments).toEqual([{ filename: 'contract.pdf', contentType: 'application/pdf', size: pdf.length, content: pdf.toString('base64') }])
+
+    const subject = `Fwd: The contract ${Date.now()}`
+    const draft = { accountId: account.id, to: 'carla@example.com', cc: '', bcc: '', subject, text: 'See below.', attachments }
+    const saved = await api('drafts', draft)
+    expect((await api(`draft?${query({ account: account.id, folder: 'Drafts', uid: saved.uid })}`)).attachments).toEqual(attachments)
+    await api('send', { ...draft, saved })
+
+    const [sent] = await eventually(() => delivered(`subject:"${subject}"`).then((list) => list.length && list))
+    expect(sent.Attachments).toBe(1)
+    expect(await deliveredRaw(sent.ID)).toContain(pdf.toString('base64'))
+  })
+
   it('suggests the people written to', async () => {
     const people = await api('contacts')
     expect(people.map((p) => p.address)).toEqual(expect.arrayContaining(['carla@example.com', 'david@example.com', 'anna@example.com']))

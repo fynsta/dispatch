@@ -90,11 +90,11 @@ describe('adding the first account', () => {
     expect(container.querySelector('details')).toHaveAttribute('open')
   })
 
-  it('adds the account with what was entered, and shows the list', async () => {
+  it('adds the account with what was entered, then shows its settings to name it', async () => {
     serve({ 'POST /api/discover': () => ({ body: found }), 'POST /api/accounts': () => ({ body: { id: '9' } }) })
     const onChanged = vi.fn()
     const user = userEvent.setup()
-    render(<Accounts accounts={[]} onChanged={onChanged} />)
+    const { rerender } = render(<Accounts accounts={[]} onChanged={onChanged} />)
     await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
     await screen.findByLabelText('Password')
     expect(screen.getByRole('button', { name: 'Add account' })).toBeDisabled()
@@ -121,7 +121,11 @@ describe('adding the first account', () => {
       },
     })
     expect(onChanged).toHaveBeenCalledOnce()
-    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    // Until the list of accounts has it, there is nothing to show.
+    expect(document.querySelector('.small-empty .spinner')).not.toBeNull()
+    rerender(<Accounts accounts={[{ id: '9', kind: 'password', name: 'Me Myself', email: 'me@example.com' }]} onChanged={onChanged} />)
+    expect(screen.getByRole('heading', { name: 'me@example.com' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Name in Dispatch')).toHaveAttribute('placeholder', 'example.com')
   })
 
   it('shows why the server refused the account, and lets you try again', async () => {
@@ -184,9 +188,9 @@ describe('signing in with Google or Microsoft', () => {
     expect(screen.getByRole('button', { name: 'Continue with Microsoft' })).toBeInTheDocument()
   })
 
-  it('waits for the browser and shows the list once signed in', async () => {
+  it('waits for the browser, then goes on to the account once signed in', async () => {
     let status = 'waiting'
-    const { onChanged } = await toSignIn('google', () => ({ body: { status } }))
+    const { onChanged } = await toSignIn('google', () => ({ body: { status, accountId: status === 'done' ? '5' : undefined } }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
     await settle()
     expect(requests.at(-1)).toEqual({ method: 'POST', path: '/api/oauth', body: { provider: 'google', email: 'me@gmail.com' } })
@@ -197,7 +201,7 @@ describe('signing in with Google or Microsoft', () => {
     status = 'done'
     await act(() => vi.advanceTimersByTimeAsync(1200))
     expect(onChanged).toHaveBeenCalledOnce()
-    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(document.querySelector('.small-empty .spinner')).not.toBeNull()
     const polls = requests.filter((r) => r.path === '/api/oauth/s1').length
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(requests.filter((r) => r.path === '/api/oauth/s1')).toHaveLength(polls)
@@ -231,26 +235,65 @@ describe('signing in with Google or Microsoft', () => {
 })
 
 describe('the account list', () => {
-  it('lists the accounts by address, kind and name', () => {
-    const { container } = render(<Accounts accounts={accounts} onChanged={() => {}} onClose={() => {}} />)
-    expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['me@gmail.comGoogle · MeRemove', 'x@host.comIMAPRemove'])
+  it('lists the accounts by the name set for them, address, kind and sender name', () => {
+    const labelled = [{ ...accounts[0], label: 'Personal' }, accounts[1]]
+    const { container } = render(<Accounts accounts={labelled} onChanged={() => {}} onClose={() => {}} />)
+    expect([...container.querySelectorAll('.account-row')].map((row) => row.textContent)).toEqual(['PPersonalme@gmail.com · Google · Me', 'Hx@host.comIMAP'])
   })
 
-  it('removes an account once you confirm', async () => {
+  it("opens an account's settings, and goes back to the list, saving what changed", async () => {
+    const onSave = vi.fn()
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} signatures={{ 2: 'X' }} onSave={onSave} onChanged={() => {}} onClose={() => {}} />)
+    await user.click(screen.getByRole('button', { name: /x@host\.com/ }))
+    expect(screen.getByRole('heading', { name: 'x@host.com' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Signature')).toHaveValue('X')
+    await user.type(screen.getByLabelText('Name in Dispatch'), 'Host')
+    await user.click(screen.getByRole('button', { name: /Back/ }))
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    expect(onSave).toHaveBeenCalledWith('2', { account: { label: 'Host' }, signature: undefined })
+
+    await user.click(screen.getByRole('button', { name: /x@host\.com/ }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+  })
+
+  it("opens on one account's settings when asked, and closes when done", async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(<Accounts accounts={accounts} start={{ name: 'settings', id: '1' }} onChanged={() => {}} onClose={onClose} />)
+    expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('opens on adding an account when asked', () => {
+    render(<Accounts accounts={accounts} start={{ name: 'email' }} onChanged={() => {}} onClose={() => {}} />)
+    expect(screen.getByRole('heading', { name: 'Add an account' })).toBeInTheDocument()
+  })
+
+  it('removes an account from its settings once you confirm', async () => {
     serve({ 'DELETE /api/accounts/1': () => ({ body: {} }) })
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
     const onChanged = vi.fn()
+    const onSave = vi.fn()
     const user = userEvent.setup()
-    render(<Accounts accounts={accounts} onChanged={onChanged} />)
-    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    render(<Accounts accounts={accounts} onSave={onSave} onChanged={onChanged} />)
+    await user.click(screen.getByRole('button', { name: /me@gmail\.com/ }))
+    await user.type(screen.getByLabelText('Name in Dispatch'), 'Gone soon')
+    await user.click(screen.getByRole('button', { name: 'Remove account' }))
     expect(confirm).toHaveBeenCalledWith('Remove me@gmail.com from Dispatch? Its mail stays on the server.')
     expect(requests).toEqual([])
     confirm.mockReturnValue(true)
-    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    await user.click(screen.getByRole('button', { name: 'Remove account' }))
     await settle()
     expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: undefined }])
     expect(onChanged).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
+    // What was typed goes with the account.
+    expect(onSave).not.toHaveBeenCalled()
   })
 
   it('adds another account, with a way back to the list', async () => {

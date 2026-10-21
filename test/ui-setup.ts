@@ -17,6 +17,8 @@ class NoIntersections {
 }
 // Set for good rather than stubbed, so tests that unstub their own globals keep it.
 globalThis.IntersectionObserver ??= NoIntersections as unknown as typeof IntersectionObserver
+// The light scheme, as on a Mac set to it; a test of the dark one stubs matchMedia.
+window.matchMedia ??= (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
 
 // Real timers first, so a test that failed with fake ones cannot leave them to the next.
 afterEach(() => {

@@ -11,8 +11,10 @@
   --chip: #edf1f5;
   --selected: #e8eefb;
   --line: #e2e7eb;
+  --sidebar: #f6f8fa;
+  --sidebar-hover: #ebeff3;
   --scrim: rgba(25, 33, 39, 0.28);
-  /* HTML mail keeps a white page in both schemes, as its own styles expect. */
+  /* HTML mail's page: white, and in the dark scheme the reader's own, which dark.ts turns the mail's white into. */
   --paper: #ffffff;
 
   /* Text */
@@ -79,7 +81,10 @@
     --chip: #232b32;
     --selected: #1d2c45;
     --line: #283038;
+    --sidebar: #0e1215;
+    --sidebar-hover: #1c2329;
     --scrim: rgba(5, 8, 10, 0.55);
+    --paper: #12171b;
     --fg: #e6ebee;
     --muted: #a3aeb5;
     --faint: #8e99a0;
@@ -160,6 +165,17 @@ a {
 .app {
   height: 100%;
   display: flex;
+}
+
+/* Beside the sidebar: the header, the list or the reader, and the hints. */
+.content,
+.app > .empty {
+  flex: 1;
+  min-width: 0;
+}
+
+.content {
+  display: flex;
   flex-direction: column;
 }
 
@@ -187,7 +203,7 @@ kbd {
   color: var(--muted);
 }
 
-/* Header: view title, account splits, search, commands, compose. */
+/* Header: view title, account splits (with the sidebar hidden), search, commands, compose. */
 .top {
   height: 56px;
   flex: none;
@@ -198,7 +214,8 @@ kbd {
   -webkit-app-region: drag;
 }
 
-.electron .top {
+/* Without the sidebar, the header starts after the window's buttons. */
+.electron > .content:first-child .top {
   padding-left: 92px;
 }
 
@@ -256,6 +273,172 @@ kbd {
 
 .splits .on .count {
   color: var(--accent);
+}
+
+/* Sidebar: all inboxes, then each account with its folders. */
+.sidebar {
+  flex: none;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+/* The window's buttons sit at its top left; the rest of the strip moves the window. */
+.sidebar-top {
+  flex: none;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--s3);
+  -webkit-app-region: drag;
+}
+
+.sidebar-top button {
+  -webkit-app-region: no-drag;
+}
+
+.sidebar .icon:hover {
+  background: var(--sidebar-hover);
+}
+
+.sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 var(--s2) var(--s4);
+}
+
+.sidebar .item,
+.sidebar-add {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--s2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  text-align: left;
+}
+
+/* Folders line up under their account's name, the user's own indented under the folder they are in. */
+.sidebar-account .item {
+  padding-left: calc(29px + var(--depth, 0) * 14px);
+}
+
+.sidebar .item svg,
+.sidebar-add svg {
+  flex: none;
+}
+
+.sidebar .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar .item:hover,
+.sidebar-add:hover {
+  background: var(--sidebar-hover);
+  color: var(--fg);
+}
+
+.sidebar .item.on {
+  background: var(--selected);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.sidebar .item.on svg,
+.sidebar .item.on .count {
+  color: var(--accent);
+}
+
+.sidebar-account {
+  margin-top: var(--s4);
+}
+
+.sidebar-list > .item + .sidebar-account,
+.sidebar-account + .sidebar-account {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  margin-bottom: 2px;
+}
+
+.account-head .toggle {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s1);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.account-head .toggle:hover {
+  background: var(--sidebar-hover);
+}
+
+.account-head .chevron {
+  flex: none;
+  color: var(--faint);
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.account-head .toggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+/* An account's settings show on hover, or as they get focus from the keyboard. */
+.account-head .icon {
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+.account-head:hover .icon,
+.account-head .icon:focus-visible {
+  opacity: 1;
+}
+
+.sidebar-add {
+  flex: none;
+  width: auto;
+  height: 32px;
+  margin: var(--s2);
+}
+
+/* An account's initial on its color, in the avatars' tints. */
+.badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font: 700 10px/1 var(--font);
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+}
+
+.badge.large {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  font-size: 17px;
 }
 
 /* Picked conversations replace the splits with what can be done to all of them. */
@@ -505,6 +688,14 @@ main {
   white-space: nowrap;
 }
 
+.tag.account {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+}
+
 .star {
   color: var(--star);
   fill: var(--star);
@@ -729,7 +920,7 @@ main {
   text-overflow: ellipsis;
 }
 
-.message .mail,
+.message .mail-frame,
 .message .plain {
   margin-top: var(--s5);
 }
@@ -792,14 +983,44 @@ main {
   opacity: 1;
 }
 
+.mail-frame {
+  position: relative;
+  margin-top: var(--s6);
+}
+
 .mail {
   display: block;
   width: 100%;
-  margin-top: var(--s6);
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Original or dark colours for HTML mail in the dark scheme, shown while the pointer is on the mail. */
+.colours {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s2);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+
+.mail-frame:hover .colours,
+.colours:focus-visible {
+  opacity: 1;
+}
+
+.colours:hover {
+  color: var(--fg);
 }
 
 .plain {
@@ -830,6 +1051,14 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   text-decoration: none;
+}
+
+.file.arriving {
+  color: var(--muted);
+}
+
+.file .spinner.inline {
+  margin-right: 0;
 }
 
 a.file:hover {
@@ -866,6 +1095,9 @@ a.file:hover {
   font-size: 11.5px;
   color: var(--faint);
   border-top: 1px solid var(--line);
+  /* In a narrow window beside the sidebar, the last hints give way. */
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .hints kbd {
@@ -945,11 +1177,82 @@ a.file:hover {
 }
 
 .account-row {
+  width: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--s3) 0;
+  gap: var(--s3);
+  padding: var(--s3) var(--s2);
   border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.account-row > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-row:hover {
+  background: var(--hover);
+}
+
+/* One account's settings. */
+.account-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: var(--s2);
+}
+
+.account-title h2 {
+  margin: 0;
+}
+
+.account-settings textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.sheet .hint {
+  margin: 6px 0 0;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
+  color: var(--avatar-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--accent);
+}
+
+.danger-zone {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s6);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+.ghost.danger {
+  color: var(--danger);
+}
+
+.ghost.danger:hover {
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 input.big,
@@ -977,12 +1280,13 @@ label.stacked textarea:focus,
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-label.stacked {
+.stacked {
   display: block;
   margin-top: var(--s4);
 }
 
 label.stacked span,
+div.stacked > span,
 .server span {
   display: block;
   margin-bottom: 6px;

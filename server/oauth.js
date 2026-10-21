@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { getSecret, oauthClients, saveAccount, setSecret } from './accounts.js'
+import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, microsoftServers } from './discover.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
 import * as log from './log.js'
@@ -80,7 +80,9 @@ export async function finishSignIn({ state, code, error, error_description }) {
     const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url'))
     const email = (claims.email ?? claims.preferred_username).toLowerCase()
     const servers = signIn.provider === 'google' ? googleServers() : microsoftServers(email)
-    const account = saveAccount({ ...servers, kind: signIn.provider, name: claims.name ?? '', email, username: email })
+    // Signing in again keeps the name the account had, which may have been changed in Dispatch.
+    const name = listAccounts().find((a) => a.email === email)?.name || claims.name || ''
+    const account = saveAccount({ ...servers, kind: signIn.provider, name, email, username: email })
     setSecret(account.id, tokens.refresh_token)
     accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000 })
     Object.assign(signIn, { status: 'done', accountId: account.id })

@@ -1,7 +1,7 @@
 import express from 'express'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateSettings } from './accounts.js'
+import { answers, getAccount, listAccounts, removeAccount, saveAccount, saveAnswer, setSecret, settings, updateAccount, updateSettings } from './accounts.js'
 import { discover } from './discover.js'
 import { quoteOf } from './format.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
@@ -96,7 +96,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // The UI asks for the accounts after every change to them, which is when a new one starts being watched.
   app.get('/api/accounts', (req, res) => {
     watchAll()
-    res.json(listAccounts().map(({ id, kind, name, email }) => ({ id, kind, name, email })))
+    res.json(listAccounts().map(shown))
   })
 
   app.post('/api/discover', async (req, res) => res.json(await discover(req.body.email)))
@@ -111,6 +111,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     await mail.forget(saved.id)
     log.info('accounts: added', servers(saved))
     res.json(saved)
+  })
+
+  // Its label, color and the name recipients see; the rest changes only by adding the address again.
+  app.patch('/api/accounts/:id', (req, res) => {
+    const account = updateAccount(req.params.id, req.body)
+    log.info('accounts: changed', { account: account.id })
+    res.json(shown(account))
   })
 
   app.delete('/api/accounts/:id', async (req, res) => {
@@ -155,9 +162,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     })
   })
 
+  // With `peek`, the reader fetches a message before it is opened, and marks it read itself when it is.
   app.get('/api/message', async (req, res) => {
-    const { account, folder, uid } = req.query
-    const parsed = await mail.message(getAccount(account), folder, uid)
+    const { account, folder, uid, peek } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid, { peek: peek === '1' })
     const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
     const invite = inviteOf(getAccount(account), parsed)
     res.json({
@@ -175,12 +183,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       // mailparser gathers the List-* headers under 'list'.
       unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
       ...(invite && { invite }),
-      // An invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
-      attachments: parsed.attachments
-        .map((a, index) => ({ index, filename: a.filename, contentType: a.contentType, size: a.size, related: a.related }))
-        .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
-        .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` })),
+      attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
     })
+  })
+
+  // The files a message lists, with their content, for a forward of it to carry.
+  app.get('/api/attachments', async (req, res) => {
+    const { account, folder, uid } = req.query
+    const parsed = await mail.message(getAccount(account), folder, uid)
+    const files = filesOf(parsed, inviteOf(getAccount(account), parsed))
+    res.json(files.map((a) => ({ filename: a.filename, contentType: a.contentType, size: a.size, content: a.content.toString('base64') })))
   })
 
   // Answers an invitation in a message, accepted, tentative or declined, by mail to its organizer, which their calendar reads.
@@ -436,6 +448,17 @@ function inviteOf(account, parsed) {
   return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
 }
 
+/**
+ * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
+ * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
+ */
+function filesOf(parsed, invite) {
+  return parsed.attachments
+    .map((a, index) => ({ ...a, index }))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
+    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
+}
+
 /** A job's time, which must be one Date can read, or it would never come due. */
 const isTime = (at) => typeof at === 'string' && !Number.isNaN(Date.parse(at))
 
@@ -461,6 +484,9 @@ function perAccount(what, accounts, work) {
 
 /** Logs a saved draft that could not be deleted, which leaves a stale copy in Drafts. */
 const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
+
+/** An account as the UI sees it, without its servers. */
+const shown = ({ id, kind, name, email, label, color }) => ({ id, kind, name, email, label, color })
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })
 

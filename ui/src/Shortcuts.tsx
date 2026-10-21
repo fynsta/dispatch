@@ -11,6 +11,7 @@ const GROUPS: [string, [string, string][]][] = [
       ['O', 'Open or fold all, reading'],
       ['/', 'Search'],
       ['⌘K', 'Commands and folders'],
+      ['⌃⌘S', 'Show / hide the sidebar'],
     ],
   ],
   [
