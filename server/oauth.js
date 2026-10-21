@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { CALENDAR_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
@@ -62,6 +62,7 @@ export const PERMISSIONS = {
     { id: 'settings', what: 'Change the auto-reply and filters', scopes: MAILBOX_SCOPES.split(' '), atSignIn: true },
     { id: 'pictures', what: 'Show colleagues’ pictures', scopes: [PHOTO_SCOPE], admin: true },
     { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
+    { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: [CONTACTS_SCOPE] },
     { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
   ],
 }

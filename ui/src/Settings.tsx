@@ -217,7 +217,7 @@ export function ViewSettings({
         )}
       </Hint>
       <Switch label="People" checked={settings.people !== false} onChange={(people) => onSave({ people })} />
-      <Hint>Everyone you’ve written to and your Google contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.</Hint>
+      <Hint>Everyone you’ve written to and your Google and Outlook contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.</Hint>
       {blocked.length > 0 && (
         <div className="stacked">
           <span>Blocked</span>

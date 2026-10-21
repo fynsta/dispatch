@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
-import { forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf } from './pictures.js'
+import { CONTACTS_SCOPE } from './graph.js'
+import { forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, savedContacts } from './pictures.js'
 
 // Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
-// (by scope, in `refused` too), as before an admin allows them.
+// (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
+// `contactsAllowed`, as before people allow Contacts.Read.
 let refused
+let contactsAllowed
 const oauth = vi.hoisted(() => ({ accessToken: vi.fn() }))
 const tokenFor = async (account, scope) => {
   if (!scope) return `token-${account.email}`
-  expect([PHOTO_SCOPE, PROFILE_SCOPE]).toContain(scope)
+  expect([PHOTO_SCOPE, PROFILE_SCOPE, CONTACTS_SCOPE]).toContain(scope)
+  if (scope === CONTACTS_SCOPE) {
+    if (!contactsAllowed.has(account.email)) throw new Error('AADSTS65001: The user has not consented to use the application named ’Dispatch’.')
+    return `contacts-token-${account.email}`
+  }
   const refusal = refused.get(`${account.email} ${scope}`) ?? refused.get(account.email)
   if (refusal) throw refusal
   return `${scope === PHOTO_SCOPE ? 'photo' : 'profile'}-token-${account.email}`
@@ -26,9 +33,9 @@ let graphRequests
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
   if (host === 'graph.microsoft.com') {
-    const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile)-token-/, '')
+    const asker = init.headers.authorization.replace(/^Bearer (?:photo|profile|contacts)-token-/, '')
     const filter = searchParams.get('$filter')
-    const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '')
+    const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '') + (searchParams.get('$skip') ? ` skip ${searchParams.get('$skip')}` : '')
     graphRequests.push({ asker, path, select: searchParams.get('$select') })
     const known = graph[asker]?.[path] ?? (filter ? { json: { value: [] } } : 404)
     if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
@@ -57,6 +64,7 @@ beforeEach(() => {
   graph = {}
   graphRequests = []
   refused = new Map()
+  contactsAllowed = new Set()
   oauth.accessToken.mockImplementation(tokenFor)
   vi.stubGlobal('fetch', fetch)
 })
@@ -364,5 +372,36 @@ describe('who people are', () => {
     people['me@gmail.com'] = { connections: { connections: [{ names: [{ displayName: 'Paul' }], emailAddresses: [{ value: 'paul@northwind.test' }] }] } }
     graph['fynn@northwind.test'] = { 'users/paul@northwind.test': { json: { displayName: 'Paul Meier', jobTitle: 'Head of Events' } } }
     expect(await profileOf('paul@northwind.test')).toEqual({ name: 'Paul', title: 'Head of Events' })
+  })
+})
+
+describe('Outlook contacts', () => {
+  const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+
+  it('reads them whole, every page, once the account allows Contacts.Read, for People and who they are', async () => {
+    const me = microsoft('fynn@northwind.test')
+    contactsAllowed.add('fynn@northwind.test')
+    graph['fynn@northwind.test'] = {
+      'me/contacts': {
+        json: {
+          value: [{ displayName: 'Mara Köhler', companyName: 'Northwind', jobTitle: 'Designer', emailAddresses: [{ address: 'Mara@northwind.test' }, { address: 'mara@home.test' }] }],
+          '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/contacts?$skip=500',
+        },
+      },
+      'me/contacts skip 500': { json: { value: [{ displayName: 'Tom Becker', emailAddresses: [{ address: 'tom@becker.test' }, { name: 'no address' }] }] } },
+    }
+    const saved = await savedContacts()
+    expect([...saved.keys()]).toEqual(['mara@northwind.test', 'mara@home.test', 'tom@becker.test'])
+    expect(saved.get('mara@northwind.test')).toEqual({ name: 'Mara Köhler', addresses: ['mara@home.test'], organization: 'Northwind', title: 'Designer', department: undefined, saved: true })
+    expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
+    expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
+    expect(graphRequests[0].select).toBe('displayName,emailAddresses,companyName,jobTitle,department')
+  })
+
+  it('asks Graph for none until the account allows it, and has none to give', async () => {
+    microsoft('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'me/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } } }
+    expect((await savedContacts()).size).toBe(0)
+    expect(graphRequests.filter((r) => r.path === 'me/contacts')).toEqual([])
   })
 })

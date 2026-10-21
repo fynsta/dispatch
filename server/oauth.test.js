@@ -376,10 +376,11 @@ describe('permissions', () => {
       },
       { id: 'pictures', what: 'Show colleagues’ pictures', scopes: ['https://graph.microsoft.com/ProfilePhoto.Read.All'], admin: true, granted: false },
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
+      { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: ['https://graph.microsoft.com/Contacts.Read'], admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite'], admin: false, granted: false },
     ])
-    // A personal account has no admin to ask, and may allow its calendars itself.
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'calendars'])
+    // A personal account has no admin to ask, and may allow its contacts and calendars itself.
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

@@ -2,7 +2,7 @@
 
 A panel to the right of the conversation being read says who the other person is and what you have to do with each other, as Superhuman's does: their picture, name and organisation, your last conversations and the files you've sent each other, and a way to write to them or find all your mail with them. `ui/src/PersonPanel.tsx` draws it, `server/person.js` answers for it. The mockup it was designed from is [`design/person-panel.html`](design/person-panel.html), on the app's own `styles.css` and fonts; its buttons at the top (or `#narrow`, `#focus`, `#many` in the address) show a narrow window, the keys in the panel, and another person in the conversation.
 
-Everything in it comes from the copy of mail on this Mac ([CACHE.md](CACHE.md)), the Google contacts Dispatch already reads for pictures, and, for Microsoft colleagues, Graph's directory through `User.Read.All`. Nothing is looked up anywhere else.
+Everything in it comes from the copy of mail on this Mac ([CACHE.md](CACHE.md)), the Google contacts Dispatch already reads for pictures, a Microsoft account's Outlook contacts once it allows `Contacts.Read`, and, for Microsoft colleagues, Graph's directory through `User.Read.All`. Nothing is looked up anywhere else.
 
 ## Where it is
 
@@ -73,7 +73,7 @@ People can be turned off in Settings → Calendar and People (`settings.people`)
 
 ## People
 
-*People*, at the top of the sidebar beside Calendar, or `G P`, is a view of its own: everyone you have written to, in any account, and the contacts saved in Google accounts, one line each with their picture, name, address, organisation (or domain), how many messages you've exchanged and the date of the last. The one picked shows in the panel beside the list, which stays there however narrow the window. `J`/`K` go through them, `/` filters by every word typed in the name, address and organisation, `Enter` searches `with:` them, `C` writes to them, and `.`, a right-click or the *…* opens the menu above.
+*People*, at the top of the sidebar beside Calendar, or `G P`, is a view of its own: everyone you have written to, in any account, and the contacts saved in Google accounts and in Outlook, one line each with their picture, name, address, organisation (or domain), how many messages you've exchanged and the date of the last. The one picked shows in the panel beside the list, which stays there however narrow the window. `J`/`K` go through them, `/` filters by every word typed in the name, address and organisation, `Enter` searches `with:` them, `C` writes to them, and `.`, a right-click or the *…* opens the menu above.
 
 `GET /api/people` answers for it from the copy: who each of your accounts' messages (not in Spam, Trash or Drafts) is from and to, To and Cc, counted once per account by Message-ID. Someone is a contact once you have written to them, or if a Google account has them among its saved contacts; people who only ever wrote to you are left out, as they are mostly lists, receipts and strangers. Their name is the one their own From lines give most often, else the one you wrote to them under, else the contact's.
 
@@ -97,6 +97,7 @@ One route, `GET /api/person?address=`, answers with all of it, kept in the UI by
 - **Name.** The name they gave most often in their own From lines in the copy; else a contact's name; else the address.
 - **Picture.** `/api/picture`, as now.
 - **Other addresses, organisation, title.** Google contacts, through the scopes Dispatch has (`contacts.readonly`, `contacts.other.readonly`). `pictures.js` already reads every contact and other contact; it would ask for `names` and `organizations` beside `emailAddresses` and `photos`, and keep, by address, each person's name, other addresses and organisation. Other contacts (people mailed but not saved) have names and addresses only; that's Google's limit, not one to work around.
+- **Outlook contacts.** A Microsoft account's own contacts (`/me/contacts`, every page), with `Contacts.Read`: their names, other addresses, company, title and department, read whole and kept for hours as Google's are. Signing in doesn't ask for it, so mail's approval never waits on it; the account's settings list it and ask for it, and people may allow it themselves where the organisation lets them. They count as saved contacts in People, and stand in for who someone is after Google's contacts and before Graph's directory.
 - **Microsoft.** A colleague's name, title, department, company and other addresses from Graph's directory (`/users/{address}`, or by `mail` where the sign-in name differs), with a token for `User.Read.All`. `User.ReadBasic.All` would have been narrower, but Graph leaves titles and departments out of it. Like `ProfilePhoto.Read.All`, signing in never asks for it, so mail's approval doesn't wait on it: until an admin allows it, colleagues get their domain. Tested against a stand-in for Graph only, not a real tenant.
 - **Password accounts.** The copy only, which is most of it.
 

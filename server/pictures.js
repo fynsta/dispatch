@@ -1,5 +1,5 @@
 import { listAccounts } from './accounts.js'
-import { PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
+import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
 
@@ -12,6 +12,8 @@ import { accessToken } from './oauth.js'
 //   only with a token for ProfilePhoto.Read.All, and titles and departments with one for User.Read.All, which signing in
 //   doesn't ask for, so the admin approval that mail needs never depends on them: an admin allows them apart, and until then
 //   everyone keeps their initials, and colleagues their domain.
+//   Its own Outlook contacts, read whole like Google's once the account allows Contacts.Read, which people may allow
+//   themselves: their names, other addresses and organisations, for People and the person panel.
 // Password accounts have none to offer. What is found is kept for hours, what failed for minutes.
 const FRESH = 6 * 3600_000
 const RETRY = 10 * 60_000
@@ -46,6 +48,10 @@ export async function profileOf(address) {
     const { saved, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
+  for (const profiles of await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map(outlookContacts))) {
+    const { saved, ...profile } = profiles.get(address) ?? {}
+    if (saved !== undefined) found.push(profile)
+  }
   found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftProfile(a, address)))))
   const known = found.filter(Boolean)
   if (!known.length) return
@@ -53,12 +59,18 @@ export async function profileOf(address) {
   return Object.assign({}, ...known.toReversed().map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v && v.length !== 0))))
 }
 
-/** The contacts saved in Google accounts, by address, as profileOf gives each; the people only mailed are not among them. */
+/**
+ * The contacts saved in Google accounts and in Outlook, by address, as profileOf gives each; the people only mailed are not
+ * among them.
+ */
 export async function savedContacts() {
+  const accounts = listAccounts()
+  const lists = [
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))).map((p) => p.profiles),
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map(outlookContacts))),
+  ]
   const saved = new Map()
-  for (const { profiles } of await Promise.all(listAccounts().filter((a) => a.kind === 'google').map(googlePeople))) {
-    for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
-  }
+  for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
   return saved
 }
 
@@ -158,19 +170,25 @@ async function microsoftPicture(account, address) {
   return keep(`microsoft ${account.id} ${address}`, account, () => graphPicture(account, address), undefined)
 }
 
+/** A Microsoft account's Outlook contacts, by address, once it allows Contacts.Read; none until then. */
+async function outlookContacts(account) {
+  if (!(await keep(`contacts ${account.id}`, account, () => allowed(account, CONTACTS_SCOPE, 'Contacts.Read', 'signing in again'), false))) return new Map()
+  return keep(`outlook ${account.id}`, account, () => graphContacts(account), new Map())
+}
+
 async function microsoftProfile(account, address) {
   if (!(await keep(`profiles ${account.id}`, account, () => allowed(account, PROFILE_SCOPE, 'User.Read.All'), false))) return
   return keep(`profile ${account.id} ${address}`, account, () => graphProfile(account, address), undefined)
 }
 
-/** Whether Microsoft gives the account a token for `scope`; it refuses with an AADSTS error until an admin allows it. */
-async function allowed(account, scope, name) {
+/** Whether Microsoft gives the account a token for `scope`; it refuses with an AADSTS error until it is allowed, by `who`. */
+async function allowed(account, scope, name, who = 'an admin') {
   try {
     await accessToken(account, scope)
     return true
   } catch (error) {
     if (!/AADSTS\d+/.test(error.message)) throw error
-    log.info(`pictures: no ${name} for this account, which an admin can allow`, { account: account.id })
+    log.info(`pictures: no ${name} for this account, which ${who} can allow`, { account: account.id })
     return false
   }
 }
@@ -187,6 +205,35 @@ async function graphPicture(account, address) {
     throw new Error(error?.message ?? `Microsoft answered ${response.status}.`)
   }
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()) }
+}
+
+/** The contacts in the account's Outlook, each address of each with their name, organisation, title and department. */
+async function graphContacts(account) {
+  const token = await accessToken(account, CONTACTS_SCOPE)
+  const profiles = new Map()
+  let url = `${GRAPH}me/contacts?$select=displayName,emailAddresses,companyName,jobTitle,department&$top=500`
+  while (url) {
+    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+    for (const contact of body.value ?? []) {
+      const addresses = [...new Set((contact.emailAddresses ?? []).map((e) => e.address?.toLowerCase()).filter((a) => a?.includes('@')))]
+      for (const address of addresses) {
+        if (profiles.has(address)) continue
+        profiles.set(address, {
+          name: contact.displayName,
+          addresses: addresses.filter((a) => a !== address),
+          organization: contact.companyName,
+          title: contact.jobTitle,
+          department: contact.department,
+          saved: true,
+        })
+      }
+    }
+    url = body['@odata.nextLink']
+  }
+  log.info('pictures: looked up Outlook contacts', { account: account.id, people: profiles.size })
+  return profiles
 }
 
 /** A colleague as Graph knows them: their name, title, department and organisation, and their other addresses. */
