@@ -177,6 +177,7 @@ a {
 .content {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
 }
 
 .spacer {
@@ -203,14 +204,17 @@ kbd {
   color: var(--muted);
 }
 
-/* Header: view title, account splits (with the sidebar hidden), search, commands, compose. */
+/*
+ * Header: a toolbar, as in Gmail, of what can be done to the conversations picked or selected in the list,
+ * or to the one being read; then search, commands and compose. Its box lines up with the list's.
+ */
 .top {
   height: 56px;
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--s2);
-  padding: 0 var(--s5) 0 var(--s7);
+  padding: 0 var(--s5) 0 var(--s4);
   -webkit-app-region: drag;
 }
 
@@ -220,48 +224,108 @@ kbd {
 }
 
 .top button,
-.top input,
-.top nav {
+.top input {
   -webkit-app-region: no-drag;
 }
 
-.title {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s3);
-  margin-right: var(--s3);
-}
-
-.title h1 {
-  font: 800 var(--title)/1.2 var(--font-display);
-  letter-spacing: var(--display-tracking);
-  margin: 0;
-}
-
-.splits {
-  display: flex;
-  gap: var(--s1);
-}
-
-.splits button {
-  padding: 5px var(--s3);
-  border-radius: var(--pill);
-  color: var(--muted);
-  font-weight: 500;
+.top .actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  min-width: 0;
 }
 
-.splits button:hover {
+.top .group {
+  display: contents;
+}
+
+.top .icon,
+.pick-all,
+.compose {
+  flex: none;
+}
+
+/* A narrow window leaves out what has a key, first what has a place of its own besides. */
+@container (max-width: 860px) {
+  .top .optional {
+    display: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .top .dispensable {
+    display: none;
+  }
+
+  .compose {
+    padding: var(--s2) 10px;
+  }
+}
+
+.top .icon:disabled,
+.pick-all:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+/* Where the list is, shown only when the sidebar is hidden. */
+.where,
+.where-in {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where {
+  margin: 0 0 0 var(--s1);
+  font: 600 var(--text-md) / 1.2 var(--font);
+}
+
+.where-in {
+  margin-right: var(--s2);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.picked,
+.position {
+  margin: 0 var(--s2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pick-all {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+}
+
+.pick-all:hover {
   background: var(--hover);
-  color: var(--fg);
 }
 
-.splits button.on {
-  background: var(--chip);
-  color: var(--fg);
-  font-weight: 600;
+.pick-all .box {
+  display: grid;
+}
+
+.pick-all[aria-checked='true'] .box,
+.pick-all[aria-checked='mixed'] .box {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .count {
@@ -269,10 +333,6 @@ kbd {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--faint);
-}
-
-.splits .on .count {
-  color: var(--accent);
 }
 
 /* Sidebar: all inboxes, then each account with its folders. */
@@ -441,30 +501,6 @@ kbd {
   font-size: 17px;
 }
 
-/* Picked conversations replace the splits with what can be done to all of them. */
-.selection {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.selection > span {
-  margin-right: var(--s2);
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.selection strong {
-  color: var(--fg);
-}
-
-.selection .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: var(--s2);
-}
-
 .icon {
   width: 32px;
   height: 32px;
@@ -506,7 +542,8 @@ kbd {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  width: min(360px, 40vw);
+  flex: 0 1 360px;
+  min-width: 160px;
   padding: 0 6px 0 var(--s3);
   height: 34px;
   border-radius: var(--radius);
@@ -795,25 +832,6 @@ main {
   }
 }
 
-/* Reader: the message on a centred page. */
-.reader .bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  height: 44px;
-  padding: 0 var(--s5);
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-
-.reader .bar .muted {
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
 .back {
   display: inline-flex;
   align-items: center;
@@ -834,6 +852,7 @@ main {
   margin: 0 6px;
 }
 
+/* Reader: the message on a centred page. */
 .page {
   max-width: 820px;
   margin: 0 auto;
@@ -1051,6 +1070,11 @@ main {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   text-decoration: none;
+}
+
+.attachment {
+  display: inline-flex;
+  align-items: center;
 }
 
 .file.arriving {

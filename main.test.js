@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
-  const fake = { broadcast: vi.fn(), shell: { openExternal: vi.fn() } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() } }
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -10,14 +10,20 @@ const fake = vi.hoisted(() => {
     on: vi.fn((event, handler) => (fake.appHandlers[event] = handler)),
     quit: vi.fn(),
     dock: { hide: vi.fn(), setBadge: vi.fn() },
+    isPackaged: true,
+    isDefaultProtocolClient: vi.fn(() => false),
+    setAsDefaultProtocolClient: vi.fn(() => true),
   }
+  fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
-    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, appHandlers: {}, options: null })
-    for (const fn of [fake.broadcast, fake.shell.openExternal, fake.app.setName, fake.app.on, fake.app.quit, fake.app.dock.hide, fake.app.dock.setBadge]) fn.mockClear()
+    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null })
+    fake.app.isPackaged = true
+    const { broadcast, tell, move, shell, app, Menu } = fake
+    for (const fn of [broadcast, tell, move, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, move: fake.move }
   })
   return fake
 })
@@ -36,6 +42,7 @@ vi.mock('electron', () => {
       this.loadURL = vi.fn()
       this.show = vi.fn()
       this.focus = vi.fn()
+      this.previewFile = vi.fn()
       fake.windows.push(this)
     }
   }
@@ -54,20 +61,37 @@ vi.mock('electron', () => {
       this.shown = true
     }
   }
-  return { app: fake.app, BrowserWindow, Notification, nativeTheme: { shouldUseDarkColors: false }, shell: fake.shell }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: { shouldUseDarkColors: false }, shell: fake.shell }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
 
 const account = { id: 'a', email: 'me@example.com' }
-const message = (fields = {}) => ({ id: 'a:INBOX:1', from: { name: 'Anna', address: 'anna@example.com' }, subject: 'Lunch?', ...fields })
+const message = (fields = {}) => ({
+  id: 'a:INBOX:1',
+  accountId: 'a',
+  folder: 'INBOX',
+  uid: 1,
+  messageId: '<1@test>',
+  from: { name: 'Anna', address: 'anna@example.com' },
+  subject: 'Lunch?',
+  ...fields,
+})
+const item = { accountId: 'a', folder: 'INBOX', uid: 1, messageId: '<1@test>' }
+const buttons = { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }
 
-async function launch({ headless = false, token } = {}) {
+/** Starts main.js afresh; `before` runs once it has registered its handlers, before the app is ready. */
+async function launch({ headless = false, token, before } = {}) {
   vi.resetModules()
+  fake.appHandlers = {}
+  let ready
+  fake.app.whenReady = () => new Promise((resolve) => (ready = resolve))
   if (headless) process.env.DISPATCH_HEADLESS = '1'
   else delete process.env.DISPATCH_HEADLESS
   if (token) process.env.DISPATCH_TOKEN = token
   else delete process.env.DISPATCH_TOKEN
   await import('./main.js')
+  before?.()
+  ready()
   await vi.waitFor(() => expect(fake.options).not.toBeNull())
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
@@ -79,6 +103,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // Quick Look's files go.
+  fake.appHandlers['will-quit']?.()
   delete process.env.DISPATCH_HEADLESS
   delete process.env.DISPATCH_TOKEN
   vi.restoreAllMocks()
@@ -176,9 +202,9 @@ describe('new mail notifications', () => {
       message({ id: 'a:INBOX:3', from: {}, subject: 'Hi' }),
     ])
     expect(fake.notifications.map((n) => n.options)).toEqual([
-      { title: 'Anna', body: 'Lunch?', silent: false },
-      { title: 'ben@example.com', body: '(no subject)', silent: false },
-      { title: 'me@example.com', body: 'Hi', silent: false },
+      { title: 'Anna', body: 'Lunch?', silent: false, ...buttons },
+      { title: 'ben@example.com', body: '(no subject)', silent: false, ...buttons },
+      { title: 'me@example.com', body: 'Hi', silent: false, ...buttons },
     ])
     expect(fake.notifications.every((n) => n.shown)).toBe(true)
   })
@@ -209,7 +235,7 @@ describe('new mail notifications', () => {
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
     expect(fake.windows[0].focus).toHaveBeenCalled()
-    expect(fake.broadcast).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
   })
 
   it('opens a window to show the message in when none is open', async () => {
@@ -219,7 +245,8 @@ describe('new mail notifications', () => {
     fake.notifications[0].handlers.click()
     expect(fake.windows).toHaveLength(1)
     expect(fake.windows[0].show).toHaveBeenCalled()
-    expect(fake.broadcast).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
+    // The window is still loading: the server holds the message for it until it listens.
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'open', id: 'a:INBOX:1' })
   })
 
   it('opens no message from the notification for many', async () => {
@@ -227,7 +254,166 @@ describe('new mail notifications', () => {
     fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
     fake.notifications[0].handlers.click()
     expect(fake.windows[0].show).toHaveBeenCalled()
+    expect(fake.tell).not.toHaveBeenCalled()
+    expect(fake.notifications[0].options.actions).toBeUndefined()
+  })
+
+  it('marks the message done from its Done button, without the window', async () => {
+    await launch()
+    fake.options.onNewMail(account, [message()])
+    fake.windows[0].show.mockClear()
+    fake.notifications[0].handlers.action({ actionIndex: 0 })
+    expect(fake.move).toHaveBeenCalledWith([item], 'archive')
+    await vi.waitFor(() => expect(fake.broadcast).toHaveBeenCalledWith({ type: 'mail', accountId: 'a' }))
+    expect(fake.windows[0].show).not.toHaveBeenCalled()
+  })
+
+  it('says so when Done fails', async () => {
+    await launch()
+    fake.move.mockRejectedValueOnce(new Error('Connection lost'))
+    fake.options.onNewMail(account, [message()])
+    fake.notifications[0].handlers.action({ actionIndex: 0 })
+    await vi.waitFor(() => expect(fake.notifications[1]?.options).toEqual({ title: 'Dispatch', body: '“Lunch?” could not be marked done: Connection lost' }))
     expect(fake.broadcast).not.toHaveBeenCalled()
+  })
+
+  it('hands a reply typed into it to the window, which sends it, and ignores an empty one', async () => {
+    await launch()
+    fake.options.onNewMail(account, [message()])
+    fake.notifications[0].handlers.reply({ reply: '  ' })
+    expect(fake.tell).not.toHaveBeenCalled()
+    fake.notifications[0].handlers.reply({ reply: 'Sounds good' })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'reply', item, text: 'Sounds good' })
+    expect(fake.windows[0].show).toHaveBeenCalled()
+  })
+
+  it('keeps a notification until it closes, so its buttons still answer', async () => {
+    const { Notification } = await import('electron')
+    await launch()
+    fake.options.onNewMail(account, [message()])
+    const [notification] = fake.notifications
+    expect(notification).toBeInstanceOf(Notification)
+    expect(notification.handlers.close).toBeTypeOf('function')
+    notification.handlers.close()
+  })
+})
+
+describe('mail links', () => {
+  it('writes to a link opened while Dispatch runs', async () => {
+    await launch()
+    const event = { preventDefault: vi.fn() }
+    fake.appHandlers['open-url'](event, 'mailto:anna@example.com?subject=Hi')
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'mailto', url: 'mailto:anna@example.com?subject=Hi' })
+    expect(fake.windows[0].show).toHaveBeenCalled()
+  })
+
+  it('writes to the link that launched it, once its window is open', async () => {
+    await launch({ before: () => fake.appHandlers['open-url']({ preventDefault() {} }, 'mailto:anna@example.com') })
+    expect(fake.windows).toHaveLength(1)
+    expect(fake.tell).toHaveBeenCalledTimes(1)
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'mailto', url: 'mailto:anna@example.com' })
+  })
+
+  it('opens a window to write in when none is open', async () => {
+    await launch()
+    fake.windows.length = 0
+    fake.appHandlers['open-url']({ preventDefault() {} }, 'MAILTO:anna@example.com')
+    expect(fake.windows).toHaveLength(1)
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'mailto', url: 'MAILTO:anna@example.com' })
+  })
+
+  it('leaves other links alone', async () => {
+    await launch()
+    const event = { preventDefault: vi.fn() }
+    fake.appHandlers['open-url'](event, 'https://example.com/')
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(fake.tell).not.toHaveBeenCalled()
+  })
+
+  it('becomes the default mail app only when asked', async () => {
+    await launch()
+    expect(fake.app.setAsDefaultProtocolClient).not.toHaveBeenCalled()
+    const { mailApp } = fake.options.desktop
+    expect(mailApp.isDefault()).toBe(false)
+    expect(fake.app.isDefaultProtocolClient).toHaveBeenCalledWith('mailto')
+    mailApp.makeDefault()
+    expect(fake.app.setAsDefaultProtocolClient).toHaveBeenCalledWith('mailto')
+  })
+
+  it('cannot become it when run from the repository, which would make Electron the default', async () => {
+    fake.app.isPackaged = false
+    await launch()
+    expect(fake.options.desktop.mailApp).toBeUndefined()
+    expect(fake.options.desktop.quickLook).toBeTypeOf('function')
+  })
+
+  it('offers nothing of the Mac app headless', async () => {
+    await launch({ headless: true })
+    expect(fake.options.desktop).toBeUndefined()
+    expect(fake.menu).toBeNull()
+  })
+})
+
+describe('the menu bar', () => {
+  /** The menu items with a label, by it, across every menu. */
+  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label).map((i) => [i.label, i]))
+
+  it('keeps the standard menus, and lists Dispatch’s commands with their keys', async () => {
+    await launch()
+    expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['appMenu', 'File', 'editMenu', 'View', 'windowMenu', 'help'])
+    expect(Object.fromEntries(Object.entries(items()).map(([label, i]) => [label, i.accelerator]))).toEqual({
+      Compose: 'C',
+      Search: '/',
+      'Command Palette': 'CmdOrCtrl+K',
+      'Show or Hide Sidebar': 'Ctrl+Cmd+S',
+      'Keyboard Shortcuts': '?',
+    })
+  })
+
+  it('runs a command clicked in the window, as the palette would', async () => {
+    await launch()
+    items().Compose.click(null, fake.windows[0], { triggeredByAccelerator: false })
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'compose' })
+    items()['Keyboard Shortcuts'].click(null, undefined, {})
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'shortcuts' })
+    expect(fake.windows[0].show).toHaveBeenCalled()
+  })
+
+  it('leaves its keys to the window, which saw them first: C typed in the composer stays a letter', async () => {
+    await launch()
+    for (const item of Object.values(items())) item.click(null, fake.windows[0], { triggeredByAccelerator: true })
+    expect(fake.tell).not.toHaveBeenCalled()
+  })
+})
+
+describe('Quick Look', () => {
+  it('writes the attachment to a file of its own, under its name, and shows it', async () => {
+    const { readFileSync } = await import('node:fs')
+    await launch()
+    fake.options.desktop.quickLook('../q3 report.pdf', Buffer.from('%PDF'))
+    const [path, name] = fake.windows[0].previewFile.mock.calls[0]
+    expect(name).toBe('q3 report.pdf')
+    expect(path).toMatch(/dispatch-quicklook-[^/]+\/file-[^/]+\/q3 report\.pdf$/)
+    expect(readFileSync(path, 'utf8')).toBe('%PDF')
+    fake.options.desktop.quickLook('q3 report.pdf', Buffer.from('other'))
+    expect(fake.windows[0].previewFile.mock.calls[1][0]).not.toBe(path)
+    expect(readFileSync(path, 'utf8')).toBe('%PDF')
+  })
+
+  it('names a file that has only dots in its name', async () => {
+    await launch()
+    fake.options.desktop.quickLook('..', Buffer.from('x'))
+    expect(fake.windows[0].previewFile.mock.calls[0][1]).toBe('attachment')
+  })
+
+  it('removes the files when Dispatch quits', async () => {
+    const { existsSync } = await import('node:fs')
+    await launch()
+    fake.options.desktop.quickLook('a.txt', Buffer.from('x'))
+    const [path] = fake.windows[0].previewFile.mock.calls[0]
+    fake.appHandlers['will-quit']()
+    expect(existsSync(path)).toBe(false)
   })
 })
 

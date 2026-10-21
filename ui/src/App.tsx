@@ -1,4 +1,27 @@
-import { Check, Clock, Command as CommandIcon, FolderInput, MailOpen, PanelLeftOpen, Search, SquarePen, Star, Trash2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  Bell,
+  BellOff,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Command as CommandIcon,
+  FolderInput,
+  Forward,
+  Mail,
+  MailOpen,
+  MailX,
+  PanelLeftOpen,
+  Reply,
+  ReplyAll,
+  Search,
+  ShieldAlert,
+  SquarePen,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
@@ -17,6 +40,7 @@ import {
   type Cursor,
   type Draft,
   type Folder,
+  type Message,
   type Moved,
   type Muted,
   type Page,
@@ -37,8 +61,10 @@ import { Reader, type ReaderControl } from './Reader'
 import { Shortcuts } from './Shortcuts'
 import { Sidebar, type View } from './Sidebar'
 import { Source } from './Source'
+import { parseMailto } from './mailto'
 import { hideSplash } from './splash'
-import { senderOf, splitOf, threadsOf, type Thread } from './threads'
+import { senderOf, splitOf, splitTerm, threadsOf, type Thread } from './threads'
+import { Action, PickAll } from './Toolbar'
 import { Tooltip } from './Tooltip'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
@@ -53,13 +79,23 @@ type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'zero'; where: string; scope: ZeroScope; cutoffs: (string | null)[]; counts?: number[] }
   | null
-/** Where "get me to zero" marks done: the inbox of an account or of all of them, and perhaps only a split of it. */
-type ZeroScope = { account?: string; split?: Split }
+/** Where "get me to zero" marks done: the inbox of an account or of all of them. */
+type ZeroScope = { account?: string }
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
-type ServerEvent = { type: 'mail'; accountId: string } | { type: 'open'; id: string } | { type: 'scheduled' } | { type: 'notice'; text: string }
+type ServerEvent =
+  | { type: 'mail'; accountId: string }
+  | { type: 'open'; id: string }
+  | { type: 'scheduled' }
+  | { type: 'notice'; text: string }
+  // From the Mac app: a mail link opened, a reply typed into a notification, and a command picked in the menu bar.
+  | { type: 'mailto'; url: string }
+  | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
+  | { type: 'command'; id: string }
+/** What the Mac app offers beyond the browser; see /api/desktop. */
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 const GO_KEYS: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', h: 'snoozed', e: 'archive', a: 'all', '!': 'spam', '#': 'trash' }
@@ -89,12 +125,12 @@ export function App() {
   const [folders, setFolders] = useState<Record<string, Folder[]>>({})
   const [unread, setUnread] = useState<Record<string, number>>({})
   const [settings, setSettings] = useState<Settings>({})
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null })
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
   const [view, setView] = useState<View>({})
-  // Which split of the inbox shows, in the inbox of all accounts.
-  const [split, setSplit] = useState<Split>('important')
   const [searchText, setSearchText] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [messages, setMessages] = useState<Summary[]>([])
@@ -120,14 +156,18 @@ export function App() {
   const anchor = useRef<number | null>(null)
   const pendingOpen = useRef<string | null>(null)
   const reader = useRef<ReaderControl | null>(null)
+  const commandsRef = useRef<Command[]>([])
+  // Messages that came through a list, which the toolbar offers to unsubscribe from as the conversation is read.
+  const [listMail, setListMail] = useState<Set<string>>(new Set())
 
   const allThreads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
-  const splitting = settings.split !== false && !view.folder && !view.account && !search
+  // is:important and is:other are looked for here, among what the rest of the search finds, or in the list shown.
+  const { split: splitFilter, rest: serverQuery } = useMemo(() => splitTerm(search), [search])
   const splitOfThread = (t: Thread, senders = settings.senders) => splitOf(t, senders, isOwn)
   const threads = useMemo(
-    () => (splitting ? allThreads.filter((t) => splitOfThread(t) === split) : allThreads),
-    [allThreads, splitting, split, settings.senders, accounts],
+    () => (splitFilter ? allThreads.filter((t) => splitOfThread(t) === splitFilter) : allThreads),
+    [allThreads, splitFilter, settings.senders, accounts],
   )
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   const index = Math.max(0, found)
@@ -203,7 +243,7 @@ export function App() {
           `messages?${query({
             account: view.account,
             folder: view.folder,
-            q: search || undefined,
+            q: serverQuery || undefined,
             cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
         )
@@ -234,7 +274,7 @@ export function App() {
         if (id === loadId.current) setLoading(false)
       }
     },
-    [view, search, notify],
+    [view, serverQuery, notify],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load
@@ -250,6 +290,10 @@ export function App() {
     refreshMuted()
     api<Settings>('settings')
       .then(setSettings)
+      .catch(() => {})
+      .finally(() => setSettingsLoaded(true))
+    api<Desktop>('desktop')
+      .then(setDesktop)
       .catch(() => {})
   }, [refreshAccounts, refreshUnread, refreshScheduled, refreshMuted])
 
@@ -278,16 +322,27 @@ export function App() {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if (!reading && !search) load('merge')
+      if (!reading && !serverQuery) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, search, load, refreshUnread, refreshScheduled])
+  }, [reading, serverQuery, load, refreshUnread, refreshScheduled])
 
+  // What the Mac app asks for waits until there are accounts to write from, and their signatures.
+  const waiting = useRef<ServerEvent[]>([])
+  const ready = Boolean(accounts?.length) && settingsLoaded
   const onEvent = useRef<(event: ServerEvent) => void>(() => {})
   onEvent.current = (event) => {
-    if (event.type === 'mail') {
+    if ((event.type === 'mailto' || event.type === 'reply' || event.type === 'command') && !ready) {
+      waiting.current.push(event)
+    } else if (event.type === 'mailto') {
+      writeTo(event.url)
+    } else if (event.type === 'reply') {
+      replyFromNotification(event.item, event.text)
+    } else if (event.type === 'command') {
+      runCommand(event.id)
+    } else if (event.type === 'mail') {
       refreshUnread()
-      if (!reading && !search) load('merge')
+      if (!reading && !serverQuery) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
       pendingOpen.current = event.id
@@ -307,21 +362,18 @@ export function App() {
     source.onmessage = (e) => onEvent.current(JSON.parse(e.data))
     return () => source.close()
   }, [])
+  useEffect(() => {
+    if (ready) waiting.current.splice(0).forEach((event) => onEvent.current(event))
+  }, [ready])
 
   useEffect(() => {
     const id = pendingOpen.current
     const thread = id && allThreads.find((t) => t.messages.some((m) => m.id === id))
     if (!thread) return
     pendingOpen.current = null
-    if (splitting) setSplit(splitOfThread(thread))
     setSelectedId(id)
     setReading(true)
   }, [allThreads])
-
-  // Another split shows other conversations; none of them is picked.
-  useEffect(() => {
-    setChecked(new Set())
-  }, [split])
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {
@@ -540,10 +592,10 @@ export function App() {
       .finally(refreshMuted)
   }
 
-  /** "Get me to zero": offers to mark done what is in the inbox, or in the split, from before a day, a week or a month, or all of it. */
+  /** "Get me to zero": offers to mark done what is in the inbox from before a day, a week or a month, or all of it. */
   function getToZero() {
-    const scope = { account: view.account, split: splitting ? split : undefined }
-    const where = splitting ? (split === 'important' ? 'Important' : 'Other') : 'the inbox'
+    const scope = { account: view.account }
+    const where = 'the inbox'
     const cutoffs = ZERO.map((z) => (z.ago === null ? null : new Date(Date.now() - z.ago * 24 * 3600_000).toISOString()))
     setOverlay({ name: 'zero', where, scope, cutoffs })
     api<{ counts: number[] }>('zero', { ...scope, cutoffs })
@@ -676,6 +728,56 @@ export function App() {
     if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
+  /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
+  function writeTo(url: string) {
+    const id = view.account ?? accounts?.[0]?.id
+    if (!id) return
+    const { body, ...fields } = parseMailto(url)
+    if (composing) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
+    setOverlay(null)
+    const draft = blankDraft(id, settings.signatures?.[id])
+    setComposing({ draft: { ...draft, ...fields, text: body + draft.text } })
+  }
+
+  /** A reply typed into a notification: written above the quote, as R would, and sent as the composer sends. */
+  async function replyFromNotification(item: Extract<ServerEvent, { type: 'reply' }>['item'], text: string) {
+    const account = accounts?.find((a) => a.id === item.accountId)
+    if (!account) return
+    try {
+      const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
+      const draft = replyDraft('reply', message, account, settings.signatures?.[account.id])
+      send({ ...draft, text: text.trim() + draft.text })
+    } catch (e) {
+      notify(`The reply was not sent: ${(e as Error).message}`, false, 6000)
+    }
+  }
+
+  /** A command picked in the menu bar, as the palette runs it; the composer keeps its message, as it keeps its keys. */
+  function runCommand(id: string) {
+    if (id === 'palette') return setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
+    if (composing) return
+    setOverlay(null)
+    commandsRef.current.find((c) => c.id === id)?.run()
+  }
+
+  async function makeDefaultMailApp() {
+    try {
+      const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
+      setDesktop((d) => ({ ...d, mailApp }))
+      notify(mailApp === 'default' ? 'Mail links open in Dispatch now' : 'macOS asks whether mail links should open in Dispatch')
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  async function quickLook(summary: Summary, index: number) {
+    try {
+      await api('quicklook', { account: summary.accountId, folder: summary.folder, uid: summary.uid, index })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** Sends after a few seconds, in which Z brings the message back to the composer. */
   function send(draft: Draft) {
     setComposing(null)
@@ -788,22 +890,14 @@ export function App() {
     api('settings', { senders }).catch((e) => notify(e.message))
   }
 
-  /** Puts a sender's mail under one split from now on; their conversations leave the other one, and Z takes it back. */
+  /** Counts a sender's mail as Important or Other from now on, and Z takes it back. Searching for the other, their conversations leave the list. */
   function sortSender(address: string, to: Split) {
     const before = settings.senders ?? {}
     const after = { ...before, [address]: to }
-    setSelectedId(nextAfter(new Set(threads.filter((t) => splitOfThread(t, after) !== split)))?.latest.id ?? null)
+    if (splitFilter) setSelectedId(nextAfter(new Set(threads.filter((t) => splitOfThread(t, after) !== splitFilter)))?.latest.id ?? null)
     saveSenders(after)
     remember({ run: () => (saveSenders(before), notify('Undone')) })
-    notify(`Mail from ${address} goes under ${to === 'important' ? 'Important' : 'Other'}`, true)
-  }
-
-  function toggleSplit() {
-    const on = settings.split === false
-    setSettings((s) => ({ ...s, split: on }))
-    setSplit('important')
-    api('settings', { split: on }).catch((e) => notify(e.message))
-    notify(on ? 'The inbox is split into Important and Other' : 'The inbox is no longer split')
+    notify(`Mail from ${address} counts as ${to === 'important' ? 'Important' : 'Other'}`, true)
   }
 
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
@@ -825,33 +919,19 @@ export function App() {
     setSearch('')
   }
 
-  const short = (a: Account) => shortName(a, accounts ?? [])
-
-  /** The splits above the inbox: Important and Other across accounts, or else all of it, and each account's inbox. */
-  function splitTabs() {
-    const inAll = !view.account && !view.folder && !search
-    const unreadIn = (s: Split) => allThreads.filter((t) => !t.seen && splitOfThread(t) === s).length
-    const whole =
-      settings.split === false
-        ? [{ key: 'all', label: 'All', count: Object.values(unread).reduce((sum, n) => sum + n, 0), on: !view.account, go: () => setView({}) }]
-        : (['important', 'other'] as const).map((s) => ({
-            key: s,
-            label: s === 'important' ? 'Important' : 'Other',
-            // Only what is loaded is counted, so the counts show in the inbox of all accounts, which loads both.
-            count: inAll ? unreadIn(s) : 0,
-            on: inAll && split === s,
-            go: () => (setSplit(s), view.account && setView({})),
-          }))
-    const each = (accounts ?? []).length > 1 ? accounts!.map((a) => ({ key: a.id, label: short(a), count: unread[a.id] ?? 0, on: view.account === a.id, go: () => setView({ account: a.id }) })) : []
-    return [...whole, ...each]
+  function searchFor(text: string) {
+    setSearchText(text)
+    setSearch(text)
   }
 
-  /** Tab and ⇧Tab: the next or the previous split. */
-  function cycleSplit(delta: number) {
-    const tabs = splitTabs()
-    if (view.folder || search || tabs.length < 2) return
-    const at = tabs.findIndex((t) => t.on)
-    tabs[(at + delta + tabs.length) % tabs.length].go()
+  const short = (a: Account) => shortName(a, accounts ?? [])
+
+  /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
+  function cycleInbox(delta: number) {
+    if (view.folder || search || !accounts || accounts.length < 2) return
+    const inboxes: View[] = [{}, ...accounts.map((a) => ({ account: a.id }))]
+    const at = inboxes.findIndex((v) => v.account === view.account)
+    setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
 
   function onKey(key: string): boolean {
@@ -969,7 +1049,7 @@ export function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Tab') {
         e.preventDefault()
-        if (!openThread) cycleSplit(e.shiftKey ? -1 : 1)
+        if (!openThread) cycleInbox(e.shiftKey ? -1 : 1)
         return
       }
       if (awaitingGo.current) {
@@ -996,13 +1076,14 @@ export function App() {
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
   const title = search ? `Search` : folderOfView ? folderName(folderOfView) : 'Inbox'
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
-  const tabs = splitTabs()
-  // The sidebar has each account's inbox, so the header keeps Important and Other, for the inbox of all accounts.
-  const shownTabs = sidebar.hidden ? tabs : view.account ? [] : tabs.filter((t) => !accounts.some((a) => a.id === t.key))
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
-  const sender = splitting && current ? senderOf(current, isOwn) : undefined
-  const otherSplit: Split = split === 'important' ? 'other' : 'important'
+  const sender = current ? senderOf(current, isOwn) : undefined
+  const otherSide: Split = current && splitOfThread(current) === 'other' ? 'important' : 'other'
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
+  // What the toolbar's actions apply to, in the list.
+  const listed = openThread ? [] : targets()
+  const marksRead = listed.some((t) => !t.seen)
+  const fromList = Boolean(openThread && (openConversation ?? openThread.messages).some((m) => listMail.has(m.id)))
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
 
   const commands: Command[] = [
@@ -1021,10 +1102,13 @@ export function App() {
     ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
     { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: '!', run: () => spam(targets()) },
     { id: 'refresh', label: 'Refresh', group: 'Actions', run: () => (load(), refreshUnread()) },
+    { id: 'search-important', label: 'Important mail', group: 'Search', keys: 'is:important', run: () => searchFor('is:important') },
+    { id: 'search-other', label: 'Other mail', group: 'Search', keys: 'is:other', run: () => searchFor('is:other') },
     ...(sender
-      ? [{ id: 'sort-sender', label: `Put mail from ${sender} under ${otherSplit === 'important' ? 'Important' : 'Other'}`, group: 'Split inbox', run: () => sortSender(sender, otherSplit) }]
+      ? [{ id: 'sort-sender', label: `Count mail from ${sender} as ${otherSide === 'important' ? 'Important' : 'Other'}`, group: 'Actions', run: () => sortSender(sender, otherSide) }]
       : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: '⌃⌘S', run: toggleSidebar },
+    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => setOverlay({ name: 'accounts' }) },
     { id: 'add-account', label: 'Add account', group: 'Settings', run: () => setOverlay({ name: 'accounts', start: { name: 'email' } }) },
     ...accounts.map((a) => ({
@@ -1034,7 +1118,6 @@ export function App() {
       run: () => setOverlay({ name: 'accounts', start: { name: 'settings', id: a.id } }),
     })),
     { id: 'writing', label: 'Signatures and snippets', group: 'Settings', run: () => setOverlay({ name: 'writing' }) },
-    { id: 'split', label: settings.split === false ? 'Split the inbox into Important and Other' : 'Stop splitting the inbox', group: 'Settings', run: toggleSplit },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: '?', run: () => setOverlay({ name: 'shortcuts' }) },
     ...scheduled.sends.map((s) => ({
       id: `send:${s.id}`,
@@ -1048,8 +1131,7 @@ export function App() {
       group: `Back ${timeOf(new Date(r.at))} if nobody answers`,
       run: () => cancelReminder(r.id),
     })),
-    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => (setSplit('important'), setView({})) },
-    ...(settings.split === false ? [] : [{ id: 'other', label: 'Other', group: 'All accounts', keys: 'Tab', run: () => (setSplit('other'), setView({})) }]),
+    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: 'G I', run: () => setView({}) },
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -1059,6 +1141,7 @@ export function App() {
       })),
     ),
   ]
+  commandsRef.current = commands
 
   return (
     <div className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}>
@@ -1078,56 +1161,66 @@ export function App() {
       )}
       <div className="content">
         <header className="top">
-          {sidebar.hidden && (
-            <button className="icon" title="Show sidebar  ⌃⌘S" aria-label="Show sidebar" onClick={toggleSidebar}>
-              <PanelLeftOpen size={16} />
-            </button>
-          )}
-          <div className="title">
-            <h1>{title}</h1>
-            {subtitle && <span className="muted">{subtitle}</span>}
-          </div>
-          {picked > 0 ? (
-            <div className="selection">
-              <span>
-                <strong>{picked}</strong> selected
+          {sidebar.hidden && <Action icon={<PanelLeftOpen size={16} />} label="Show sidebar" keys="⌃⌘S" onClick={toggleSidebar} />}
+          {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
+          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{title}</h1>
+          {sidebar.hidden && !search && subtitle && <span className="where-in muted">{subtitle}</span>}
+          {openThread ? (
+            <div className="actions">
+              <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys="U" onClick={() => setReading(false)} />
+              <span className="divider" />
+              <Action icon={<Check size={16} />} label="Done" keys="E" onClick={() => move([openThread], 'archive', 'Marked done')} />
+              <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={() => snooze([openThread])} />
+              <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={() => star([openThread])} />
+              <Action icon={<Mail size={16} />} label="Mark unread" keys="⇧U" onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={() => chooseFolder([openThread])} />
+              <Action
+                icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
+                label={isMuted(openThread) ? 'Unmute' : 'Mute'}
+                keys="⇧M"
+                onClick={() => toggleMute([openThread])}
+              />
+              {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={() => unsubscribe([openThread])} />}
+              <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={() => spam([openThread])} />
+              <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={() => move([openThread], 'trash', 'Deleted')} />
+              {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
+              <span className="group optional">
+                <span className="divider" />
+                <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => reply('reply')} />
+                <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => reply('all')} />
+                <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => reply('forward')} />
               </span>
-              <button className="icon" title="Done  E" aria-label="Done" onClick={() => move(targets(), 'archive', counted(picked, 'marked done'))}>
-                <Check size={16} />
-              </button>
-              <button className="icon" title="Snooze  H" aria-label="Snooze" onClick={() => snooze(targets())}>
-                <Clock size={16} />
-              </button>
-              <button className="icon" title="Star  S" aria-label="Star" onClick={() => star(targets())}>
-                <Star size={16} />
-              </button>
-              <button className="icon" title="Mark read or unread  ⇧U" aria-label="Mark read or unread" onClick={() => toggleRead(targets())}>
-                <MailOpen size={16} />
-              </button>
-              <button className="icon" title="Move to folder  V" aria-label="Move to folder" onClick={() => chooseFolder(targets())}>
-                <FolderInput size={16} />
-              </button>
-              <button className="icon" title="Delete  #" aria-label="Delete" onClick={() => move(targets(), 'trash', counted(picked, 'deleted'))}>
-                <Trash2 size={16} />
-              </button>
-              <button className="link" onClick={() => setChecked(new Set())}>
-                Clear <kbd>Esc</kbd>
-              </button>
             </div>
           ) : (
-            shownTabs.length > 1 &&
-            !view.folder &&
-            !search && (
-              <nav className="splits">
-                {shownTabs.map((t) => (
-                  <button key={t.key} className={t.on ? 'on' : ''} onClick={t.go}>
-                    {t.label} {t.count > 0 && <span className="count">{t.count}</span>}
-                  </button>
-                ))}
-              </nav>
-            )
+            <div className="actions">
+              <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
+              {picked > 0 && <span className="picked">{picked} selected</span>}
+              <span className="divider" />
+              <Action icon={<Check size={16} />} label="Done" keys="E" disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />
+              <Action icon={<Clock size={16} />} label="Snooze" keys="H" disabled={!current} onClick={() => snooze(listed)} />
+              <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys="S" disabled={!current} onClick={() => star(listed)} />
+              <Action
+                icon={marksRead ? <MailOpen size={16} /> : <Mail size={16} />}
+                label={marksRead ? 'Mark read' : 'Mark unread'}
+                keys="⇧U"
+                disabled={!current}
+                onClick={() => toggleRead(listed)}
+              />
+              <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" disabled={!current} onClick={() => chooseFolder(listed)} />
+              <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" disabled={!current} onClick={() => spam(listed)} />
+              <Action icon={<Trash2 size={16} />} label="Delete" keys="#" disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
+            </div>
           )}
           <span className="spacer" />
+          {openThread && (
+            <div className="actions dispensable">
+              <span className="position">
+                {index + 1} of {threads.length}
+              </span>
+              <Action icon={<ChevronUp size={16} />} label="Previous" keys="K" disabled={index === 0} onClick={() => step(-1)} />
+              <Action icon={<ChevronDown size={16} />} label="Next" keys="J" disabled={index === threads.length - 1} onClick={() => step(1)} />
+            </div>
+          )}
           {searchText !== null ? (
             <form
               className="search"
@@ -1140,25 +1233,23 @@ export function App() {
               <Search size={15} />
               <input
                 autoFocus
+                aria-label="Search"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-                placeholder={accounts.some((a) => a.kind === 'google') ? 'Search (Gmail syntax works)' : 'Search'}
+                placeholder="Search, as in Gmail: from:, is:unread, is:other…"
               />
               <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
                 <X size={14} />
               </button>
             </form>
           ) : (
-            <button className="icon" title="Search  /" onClick={openSearch}>
-              <Search size={16} />
-            </button>
+            <Action icon={<Search size={16} />} label="Search" keys="/" onClick={openSearch} />
           )}
-          <button className="icon" title="Commands  ⌘K" onClick={() => setOverlay({ name: 'palette' })}>
-            <CommandIcon size={16} />
-          </button>
-          <button className="compose" title="Compose  C" onClick={compose}>
-            <SquarePen size={15} /> Compose
+          <Action icon={<CommandIcon size={16} />} label="Commands" keys="⌘K" className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
+          <button className="compose" title="Compose  C" aria-label="Compose" onClick={compose}>
+            <SquarePen size={15} />
+            <span className="dispensable">Compose</span>
           </button>
         </header>
 
@@ -1170,29 +1261,17 @@ export function App() {
               conversation={openConversation}
               account={accounts.find((a) => a.id === openThread.accountId)}
               bodies={bodies}
-              position={index + 1}
-              total={threads.length}
-              title={title}
               imagesFrom={settings.imagesFrom ?? []}
-              spamLabel={spamLabel}
               muted={isMuted(openThread)}
               control={reader}
-              onBack={() => setReading(false)}
               // Fetched without being marked read, a message is marked read as it shows.
-              onLoaded={(summary) => {
+              onLoaded={(summary, message) => {
+                if (message.unsubscribe) setListMail((ids) => new Set(ids).add(summary.id))
                 if (!summary.seen) flag([summary], 'seen', true)
               }}
               onTrust={trust}
-              onDone={() => move([openThread], 'archive', 'Marked done')}
-              onSnooze={() => snooze([openThread])}
-              onUnsubscribe={() => unsubscribe([openThread])}
-              onTrash={() => move([openThread], 'trash', 'Deleted')}
-              onStar={() => star([openThread])}
-              onUnread={() => toggleRead([{ ...openThread, seen: true }])}
-              onSpam={() => spam([openThread])}
-              onMove={() => chooseFolder([openThread])}
-              onMute={() => toggleMute([openThread])}
               onReply={reply}
+              onQuickLook={desktop.quickLook ? quickLook : undefined}
             />
           ) : (
             <MessageList
@@ -1206,16 +1285,7 @@ export function App() {
               wake={viewRole === 'snoozed' ? wakeOf : undefined}
               loading={loading}
               hasMore={hasMore}
-              empty={
-                search
-                  ? 'Nothing matches.'
-                  : // With mail under the other split, this one says what it is that is done.
-                    splitting && allThreads.length
-                    ? split === 'important'
-                      ? 'All done. Nothing important is waiting.'
-                      : 'Nothing in Other.'
-                    : `All done. ${title} is empty.`
-              }
+              empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
               onOpen={open}
               onHover={(t) => ((hovered.current = t), fetchAhead())}
               onCheck={onCheck}

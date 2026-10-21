@@ -21,21 +21,8 @@ function open(messages: Summary[], props: Partial<ComponentProps<typeof Reader>>
   for (const [id, body] of Object.entries(bodies)) server.bodies.set(id, body)
   prepare(server)
   const [thread] = threadsOf(messages.filter((m) => m.folder === 'INBOX'))
-  const actions = {
-    onBack: vi.fn(),
-    onLoaded: vi.fn(),
-    onTrust: vi.fn(),
-    onDone: vi.fn(),
-    onSnooze: vi.fn(),
-    onUnsubscribe: vi.fn(),
-    onTrash: vi.fn(),
-    onStar: vi.fn(),
-    onUnread: vi.fn(),
-    onSpam: vi.fn(),
-    onMove: vi.fn(),
-    onReply: vi.fn(),
-  }
-  render(<Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} position={2} total={5} title="Inbox" imagesFrom={[]} spamLabel="Spam" {...actions} {...props} />)
+  const actions = { onLoaded: vi.fn(), onTrust: vi.fn(), onReply: vi.fn() }
+  render(<Reader thread={thread} conversation={null} account={me} bodies={bodyStore()} imagesFrom={[]} {...actions} {...props} />)
   return { server, thread, ...actions }
 }
 
@@ -65,57 +52,6 @@ function conversation() {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
-})
-
-describe('the bar', () => {
-  it('goes back and says where in the list the conversation is', () => {
-    const { onBack } = open([mail()])
-    expect(screen.getByText('2 of 5')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Inbox/ }))
-    expect(onBack).toHaveBeenCalled()
-  })
-
-  it.each([
-    ['Reply', 'onReply', 'reply'],
-    ['Reply all', 'onReply', 'all'],
-    ['Forward', 'onReply', 'forward'],
-    ['Done', 'onDone', undefined],
-    ['Snooze', 'onSnooze', undefined],
-    ['Star', 'onStar', undefined],
-    ['Mark unread', 'onUnread', undefined],
-    ['Move to folder', 'onMove', undefined],
-    ['Spam', 'onSpam', undefined],
-    ['Delete', 'onTrash', undefined],
-  ] as const)('%s acts', (label, action, kind) => {
-    const actions = open([mail()])
-    fireEvent.click(screen.getByRole('button', { name: label }))
-    expect(actions[action]).toHaveBeenCalledTimes(1)
-    if (kind) expect(actions.onReply).toHaveBeenCalledWith(kind)
-  })
-
-  it('names the spam action as the app says', () => {
-    open([mail()], { spamLabel: 'Not spam' })
-    expect(screen.getByRole('button', { name: 'Not spam' })).toBeInTheDocument()
-  })
-
-  it('fills the star of a starred conversation', () => {
-    open([mail({ starred: true })])
-    expect(screen.getByRole('button', { name: 'Star' }).querySelector('.star')).toBeInTheDocument()
-  })
-
-  it('offers to unsubscribe once a message from a list has loaded', async () => {
-    const list = mail({ from: shop, messageId: '<news@test>' })
-    const { onUnsubscribe } = open([list], {}, { '<news@test>': { unsubscribe: true } })
-    expect(screen.queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: 'Unsubscribe' }))
-    expect(onUnsubscribe).toHaveBeenCalled()
-  })
-
-  it('does not offer to unsubscribe from mail that came through no list', async () => {
-    open([mail({ subject: 'Personal' })])
-    await screen.findByText('Text of Personal')
-    expect(screen.queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
-  })
 })
 
 describe('the conversation', () => {
@@ -271,6 +207,22 @@ describe('a message', () => {
     expect(screen.getByRole('link', { name: /report\.pdf/ })).toHaveTextContent('20 KB')
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveAttribute('href', expect.stringContaining('index=3'))
     expect(screen.getByRole('link', { name: /video\.mov/ })).toHaveTextContent('3.5 MB')
+  })
+
+  it('shows attachments in Quick Look with its button or Space, where the Mac app offers it', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const onQuickLook = vi.fn()
+    open([message], { onQuickLook }, { '<files@test>': { attachments: [{ index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Quick Look q3.csv' }))
+    expect(onQuickLook).toHaveBeenCalledWith(message, 1)
+    fireEvent.keyDown(screen.getByRole('link', { name: /q3\.csv/ }), { key: ' ' })
+    expect(onQuickLook).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no Quick Look in a browser', async () => {
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    await screen.findByRole('link', { name: /q3\.csv/ })
+    expect(screen.queryByRole('button', { name: /Quick Look/ })).toBeNull()
   })
 })
 

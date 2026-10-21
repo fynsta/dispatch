@@ -1,5 +1,5 @@
-import { ArrowLeft, Bell, BellOff, Check, Clock, FolderInput, Forward, ImageOff, MailOpen, MailX, Moon, Paperclip, Reply, ReplyAll, ShieldAlert, Star, Sun, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { Eye, ImageOff, Moon, Paperclip, Sun } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, pictureUrl, type Account, type Message, type Person, type Summary } from './api'
 import type { Bodies } from './bodies'
 import { darken } from './dark'
@@ -11,6 +11,7 @@ import type { Thread } from './threads'
 /** What the app asks of the reader: to take the keys it knows, and which message they are on. */
 export type ReaderControl = { key: (e: KeyboardEvent) => boolean; focused: () => Summary | undefined }
 
+/** A conversation to read; what can be done to it is in the app's toolbar. */
 type Props = {
   thread: Thread
   /** The whole conversation, oldest first, once it has been looked up; until then the thread's own messages. */
@@ -18,29 +19,17 @@ type Props = {
   account?: Account
   /** Where message bodies come from, at once for those fetched ahead. */
   bodies: Bodies
-  position: number
-  total: number
-  title: string
   imagesFrom: string[]
-  spamLabel: string
   muted?: boolean
   control?: RefObject<ReaderControl | null>
-  onBack: () => void
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
-  onDone: () => void
-  onSnooze: () => void
-  onUnsubscribe: () => void
-  onTrash: () => void
-  onStar: () => void
-  onUnread: () => void
-  onSpam: () => void
-  onMove: () => void
-  onMute?: () => void
   onReply: (kind: ReplyKind) => void
+  /** Shows an attachment in Quick Look, where the Mac app offers it. */
+  onQuickLook?: (summary: Summary, index: number) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, position, total, title, imagesFrom, spamLabel, muted, control, onBack, onLoaded, onTrust, ...actions }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, control, onLoaded, onTrust, onReply, onQuickLook }: Props) {
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
@@ -87,40 +76,11 @@ export function Reader({ thread, conversation, account, bodies, position, total,
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
-  // Unsubscribe shows once a message that came through a list has loaded.
-  const [fromList, setFromList] = useState(false)
-  const loaded: Props['onLoaded'] = (summary, message) => {
-    if (message.unsubscribe) setFromList(true)
-    onLoaded(summary, message)
-  }
-
   const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
   const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
 
   return (
     <div className="reader" ref={root}>
-      <div className="bar">
-        <button className="back" onClick={onBack} title="Back  U">
-          <ArrowLeft size={16} /> {title}
-        </button>
-        <span className="muted">
-          {position} of {total}
-        </span>
-        <span className="spacer" />
-        <Action icon={<Reply size={16} />} label="Reply" keys="R" onClick={() => actions.onReply('reply')} />
-        <Action icon={<ReplyAll size={16} />} label="Reply all" keys="A" onClick={() => actions.onReply('all')} />
-        <Action icon={<Forward size={16} />} label="Forward" keys="F" onClick={() => actions.onReply('forward')} />
-        <span className="divider" />
-        <Action icon={<Check size={16} />} label="Done" keys="E" onClick={actions.onDone} />
-        <Action icon={<Clock size={16} />} label="Snooze" keys="H" onClick={actions.onSnooze} />
-        <Action icon={<Star size={16} className={thread.starred ? 'star' : undefined} />} label="Star" keys="S" onClick={actions.onStar} />
-        <Action icon={<MailOpen size={16} />} label="Mark unread" keys="⇧U" onClick={actions.onUnread} />
-        <Action icon={<FolderInput size={16} />} label="Move to folder" keys="V" onClick={actions.onMove} />
-        {actions.onMute && <Action icon={muted ? <Bell size={16} /> : <BellOff size={16} />} label={muted ? 'Unmute' : 'Mute'} keys="⇧M" onClick={actions.onMute} />}
-        {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys="⌘U" onClick={actions.onUnsubscribe} />}
-        <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys="!" onClick={actions.onSpam} />
-        <Action icon={<Trash2 size={16} />} label="Delete" keys="#" onClick={actions.onTrash} />
-      </div>
       <article className="page">
         <h1>
           {thread.subject || '(no subject)'}
@@ -143,7 +103,7 @@ export function Reader({ thread, conversation, account, bodies, position, total,
                   </div>
                   <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={loaded} onTrust={onTrust} />
+                <MessageBody summary={m} bodies={bodies} imagesFrom={imagesFrom} isOwn={own} onLoaded={onLoaded} onTrust={onTrust} onQuickLook={onQuickLook} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -155,7 +115,7 @@ export function Reader({ thread, conversation, account, bodies, position, total,
             )
           })}
         </div>
-        <button className="reply-hint" onClick={() => actions.onReply('reply')}>
+        <button className="reply-hint" onClick={() => onReply('reply')}>
           Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … <kbd>R</kbd>
         </button>
       </article>
@@ -171,6 +131,7 @@ function MessageBody({
   isOwn,
   onLoaded,
   onTrust,
+  onQuickLook,
 }: {
   summary: Summary
   bodies: Bodies
@@ -178,6 +139,7 @@ function MessageBody({
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
+  onQuickLook: Props['onQuickLook']
 }) {
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
@@ -239,21 +201,26 @@ function MessageBody({
       {message.attachments.length > 0 && (
         <div className="files">
           {message.attachments.map((a) => (
-            <a key={a.index} className="file" href={attachmentUrl(summary, a.index)} download={a.filename}>
-              <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
-            </a>
+            <span key={a.index} className="attachment">
+              {/* Space on a file, as in the Finder, shows it in Quick Look. */}
+              <a
+                className="file"
+                href={attachmentUrl(summary, a.index)}
+                download={a.filename}
+                onKeyDown={(e) => onQuickLook && e.key === ' ' && (e.preventDefault(), e.stopPropagation(), onQuickLook(summary, a.index))}
+              >
+                <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
+              </a>
+              {onQuickLook && (
+                <button className="icon" title="Quick Look  Space" aria-label={`Quick Look ${a.filename}`} onClick={() => onQuickLook(summary, a.index)}>
+                  <Eye size={14} />
+                </button>
+              )}
+            </span>
           ))}
         </div>
       )}
     </>
-  )
-}
-
-function Action({ icon, label, keys, onClick }: { icon: ReactNode; label: string; keys: string; onClick: () => void }) {
-  return (
-    <button className="icon" title={`${label}  ${keys}`} aria-label={label} onClick={onClick}>
-      {icon}
-    </button>
   )
 }
 

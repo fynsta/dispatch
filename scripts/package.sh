@@ -3,9 +3,11 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
+# --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 npx electron-packager . Dispatch \
   --platform=darwin --arch="$(uname -m)" --out=dist/app --overwrite \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
+  --protocol=mailto --protocol-name='Mail link' \
   --ignore='^/(ui|scripts|site|assets|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 # The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
