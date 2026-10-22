@@ -407,6 +407,13 @@ describe('HTML mail', () => {
     expect(frame().getAttribute('srcdoc')).toContain(NO_REMOTE)
   })
 
+  it('sends no referrer from the frame, so images the user allows do not learn the local server', async () => {
+    const { message, bodies } = html('<p>Hi</p>')
+    open([message], {}, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(frame().getAttribute('srcdoc')).toContain('<meta name="referrer" content="no-referrer">')
+  })
+
   it('shows the images when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)

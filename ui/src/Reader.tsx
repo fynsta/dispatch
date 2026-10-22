@@ -556,7 +556,8 @@ const frameStyle = (dark: boolean, size: number) => {
   const [scheme, ink, page, link, line, muted] = dark
     ? ['dark', '#e6ebee', '#12171b', '#8cadf8', '#283038', '#a3aeb5']
     : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
-  return `<base target="_blank"><style>
+  // No referrer: images the user allows must not learn the local server's origin and port.
+  return `<base target="_blank"><meta name="referrer" content="no-referrer"><style>
   :root { color-scheme: ${scheme}; }
   /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
   body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
