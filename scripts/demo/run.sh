@@ -74,7 +74,7 @@ stub=$!
 [[ ${GMAIL:-} == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_AI=http://127.0.0.1:$aiport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"

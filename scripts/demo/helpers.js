@@ -62,7 +62,8 @@ window.demo = (() => {
   /** Sets an input's value so React sees the change, with the caret at `caret` by then, as typing leaves it. */
   function setValue(el, value, caret) {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
-    if (caret !== undefined) el.setSelectionRange?.(caret, caret)
+    // An email field has no caret to set, and throws when asked to.
+    if (caret !== undefined && el.type !== 'email') el.setSelectionRange?.(caret, caret)
     el.dispatchEvent(new (realm(el).Event)('input', { bubbles: true }))
   }
 

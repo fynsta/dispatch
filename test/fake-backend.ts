@@ -267,6 +267,12 @@ export class FakeServer {
 
   private routes: Record<string, Handler> = {
     'GET accounts': () => this.accounts,
+    'POST discover': () => ({ kind: 'password', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, found: true }),
+    'POST accounts': ({ body }) => {
+      const added = account(`a${this.accounts.length + 1}`, body.email, body.name)
+      this.accounts = [...this.accounts, added]
+      return added
+    },
     'PATCH accounts/:id': ({ path, body }) => {
       const account = this.accounts.find((a) => a.id === path.split('/')[1])
       if (!account) throw new Refusal('That account no longer exists.')

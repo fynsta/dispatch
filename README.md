@@ -71,7 +71,9 @@ This installs `~/Applications/Dispatch.app`, signed with your Apple Development 
 
 ## Accounts
 
-Type your address: Dispatch signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. Every remote connection uses TLS; plain text is allowed only to `localhost`.
+Type your address: Dispatch signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. Hosts that take something else from mail apps say so under the password field before you type it: iCloud, Yahoo, AOL and Fastmail an app password, with a link to where to make one, GMX and WEB.DE IMAP turned on first. When a server won't let Dispatch in, it says why in words: the password it refused, a server that isn't there or doesn't answer on that port, or one that speaks no TLS on it, and opens the server settings when they are what to check. Every remote connection uses TLS; plain text is allowed only to `localhost`.
+
+The first account's inbox opens with the few keys to get around with above it, `J` and `K`, `O`, `E`, `C`, `⌘K` and `?`, as they are set, and, if mail links open in another app, a button to open them in Dispatch; Got it puts it away for good.
 
 Google and Microsoft sign-in need the app registered with them once. Their IDs go in `~/Library/Application Support/Dispatch/oauth.json`:
 

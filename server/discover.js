@@ -23,11 +23,13 @@ export async function discover(email) {
   // Thunderbird's provider database knows the servers of most hosts, by the address's domain or its mail server's.
   const mxDomain = mx[0]?.split('.').slice(-2).join('.')
   const known = (await providerServers(domain)) ?? (mxDomain && (await providerServers(mxDomain)))
+  const note = passwordNote(known?.imap.host ?? `imap.${domain}`)
   return {
     kind: 'password',
     imap: known?.imap ?? { host: `imap.${domain}`, port: 993 },
     smtp: known?.smtp ?? { host: `smtp.${domain}`, port: 465 },
     found: Boolean(known),
+    ...(note && { note }),
   }
 }
 
@@ -42,4 +44,43 @@ async function providerServers(domain) {
   const imap = pick(provider?.incomingServer, 'imap')
   const smtp = pick(provider?.outgoingServer, 'smtp')
   return imap && smtp ? { imap, smtp } : null
+}
+
+// Hosts whose mail apps sign in with something other than the password their website takes, by their IMAP server.
+const PASSWORD_NOTES = [
+  { hosts: ['imap.mail.me.com'], note: 'iCloud takes an app-specific password here, not your Apple Account’s: make one in your Apple Account, under Sign-In and Security.', url: 'https://account.apple.com/' },
+  { hosts: ['imap.mail.yahoo.com'], note: 'Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.', url: 'https://login.yahoo.com/account/security' },
+  { hosts: ['imap.aol.com'], note: 'AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.', url: 'https://login.aol.com/account/security' },
+  { hosts: ['imap.fastmail.com'], note: 'Fastmail takes an app password here, not your usual one: make one in Fastmail’s settings, under Privacy & Security.' },
+  { hosts: ['imap.gmx.net', 'imap.gmx.com'], note: 'GMX lets mail apps in once IMAP is turned on: in GMX’s mail settings, under POP3 & IMAP.' },
+  { hosts: ['imap.web.de'], note: 'WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.' },
+]
+
+/** What to know about the password before signing in to the IMAP server `host`, as { note, url? }, or null. */
+export function passwordNote(host) {
+  const found = PASSWORD_NOTES.find((n) => n.hosts.includes(host?.trim().toLowerCase()))
+  return found ? { note: found.note, ...(found.url && { url: found.url }) } : null
+}
+
+/**
+ * What went wrong signing in to an account's IMAP or SMTP server (`which`), in words, from the error ImapFlow or Nodemailer
+ * gave: a refused password, a server that isn't there, doesn't answer, or speaks no TLS on that port. `servers` is set where
+ * the server settings are what to check.
+ */
+export function loginError(error, account, which) {
+  const { host, port } = account[which]
+  const name = which === 'imap' ? 'IMAP' : 'SMTP'
+  const said = `${error.code ?? ''} ${error.message ?? ''}`
+  const words = (text, servers = false) => Object.assign(new Error(text), { servers })
+  if (error.authenticationFailed || error.code === 'EAUTH') {
+    const hint = passwordNote(account.imap.host)?.note ?? 'Check it, and the username under Server settings; some hosts take an app password for mail apps.'
+    return words(`${host} did not take the password for ${account.username || account.email}. ${hint}`)
+  }
+  if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(said)) return words(`There is no ${name} server ${host}, or this Mac is offline. Check its name under Server settings.`, true)
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(said)) return words(`${host} shows a certificate this Mac doesn’t trust, so Dispatch won’t send it the password. Check the ${name} server’s name under Server settings.`, true)
+  if (/SSL|TLS|wrong version number/i.test(said))
+    return words(`${host} did not start a secure connection on port ${port}. ${name === 'IMAP' ? 'IMAP usually takes 993' : 'SMTP usually takes 465 or 587'}; check the port under Server settings.`, true)
+  if (/ECONNREFUSED|ETIMEDOUT|CONNECT_TIMEOUT|ECONNRESET|EHOSTUNREACH|ENETUNREACH|timeout/i.test(said))
+    return words(`${host} did not answer on port ${port}. Check the ${name} server and port under Server settings, or try again in a moment.`, true)
+  return words(`${host} would not let Dispatch in${error.message ? `: ${error.message}` : '.'}`, true)
 }

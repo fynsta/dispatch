@@ -50,6 +50,7 @@ describe('adding the first account', () => {
   it('welcomes you, with nowhere to go back to', () => {
     render(<Accounts accounts={[]} onChanged={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+    expect(screen.getByText(/Gmail or Google Workspace, Outlook or Microsoft 365, iCloud, or any host with IMAP/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
   })
 
@@ -142,6 +143,29 @@ describe('adding the first account', () => {
     expect(screen.getByText('Invalid credentials (Failure)')).toHaveClass('error')
     expect(screen.getByRole('button', { name: 'Add account' })).toBeEnabled()
     expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('opens the server settings when they are what to check', async () => {
+    serve({
+      'POST /api/discover': () => ({ body: found }),
+      'POST /api/accounts': () => ({ status: 400, body: { error: 'imap.example.com did not answer on port 993.', servers: true } }),
+    })
+    const user = userEvent.setup()
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    await user.type(await screen.findByLabelText('Password'), 'secret{Enter}')
+    expect(await screen.findByText('imap.example.com did not answer on port 993.')).toHaveClass('error')
+    expect(container.querySelector('details')).toHaveAttribute('open')
+  })
+
+  it('says before the password what the host takes in its place, with where to make it', async () => {
+    const note = { note: 'iCloud takes an app-specific password here.', url: 'https://account.apple.com/' }
+    serve({ 'POST /api/discover': () => ({ body: { ...found, note } }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@icloud.com{Enter}')
+    expect(await screen.findByText(/iCloud takes an app-specific password here\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open account.apple.com' })).toHaveAttribute('href', 'https://account.apple.com/')
   })
 
   it('shows why the address could not be looked up', async () => {

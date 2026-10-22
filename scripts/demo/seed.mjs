@@ -132,4 +132,7 @@ for (const m of seed.messages ?? []) {
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }
 await client.logout()
-console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s) and ${seed.calendars?.length ?? 0} calendar(s).`)
+// `welcome`: the mail stays on the servers, but Dispatch forgets the account, so the video starts as a first run does and
+// the driver adds it again, with the servers' ports from `demo.servers`.
+if (seed.welcome) await api(`accounts/${account.id}`, undefined, 'DELETE')
+console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s) and ${seed.calendars?.length ?? 0} calendar(s)${seed.welcome ? ', then took the account out of Dispatch' : ''}.`)

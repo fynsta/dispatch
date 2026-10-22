@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { resolveMx } = vi.hoisted(() => ({ resolveMx: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ resolveMx }))
 
-import { discover, googleServers, microsoftServers } from './discover.js'
+import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.js'
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -125,5 +125,56 @@ describe('servers by provider', () => {
     expect(microsoftServers('me@Hotmail.com')).toEqual(PERSONAL)
     expect(microsoftServers('me@company.com')).toEqual(WORK)
     expect(microsoftServers('nobody')).toEqual(WORK)
+  })
+})
+
+describe('passwordNote', () => {
+  it('says which hosts take an app password, or IMAP turned on, by their IMAP server', () => {
+    expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/' })
+    expect(passwordNote(' IMAP.GMX.NET ')?.note).toContain('IMAP is turned on')
+    expect(passwordNote('imap.example.com')).toBeNull()
+  })
+
+  it('comes with what discovery finds', async () => {
+    providers['icloud.com'] = config(server('incomingServer', 'imap', 'imap.mail.me.com', 993), server('outgoingServer', 'smtp', 'smtp.mail.me.com', 587, 'STARTTLS'))
+    expect((await discover('me@icloud.com')).note?.note).toContain('iCloud')
+    expect(await discover('me@example.com')).not.toHaveProperty('note')
+  })
+})
+
+describe('loginError', () => {
+  const account = { email: 'me@example.com', username: '', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } }
+  // The errors ImapFlow and Nodemailer give, as they gave them against Dovecot and Mailpit.
+  const said = (fields) => Object.assign(new Error(fields.message ?? ''), fields)
+
+  it('says a refused password in words, with what the host wants instead', () => {
+    expect(loginError(said({ message: 'Command failed', authenticationFailed: true }), account, 'imap')).toMatchObject({
+      message: 'imap.example.com did not take the password for me@example.com. Check it, and the username under Server settings; some hosts take an app password for mail apps.',
+      servers: false,
+    })
+    const icloud = { ...account, email: 'me@icloud.com', imap: { host: 'imap.mail.me.com', port: 993 }, smtp: { host: 'smtp.mail.me.com', port: 587 } }
+    expect(loginError(said({ message: 'Invalid login', code: 'EAUTH' }), icloud, 'smtp').message).toMatch(/^smtp\.mail\.me\.com did not take the password for me@icloud\.com\. iCloud takes an app-specific password/)
+  })
+
+  it('points at the server settings for a server that is not there, does not answer or speaks no TLS', () => {
+    expect(loginError(said({ message: 'getaddrinfo ENOTFOUND imap.example.com', code: 'ENOTFOUND' }), account, 'imap')).toMatchObject({
+      message: 'There is no IMAP server imap.example.com, or this Mac is offline. Check its name under Server settings.',
+      servers: true,
+    })
+    expect(loginError(said({ message: 'getaddrinfo ENOTFOUND smtp.example.com', code: 'EDNS' }), account, 'smtp').message).toMatch(/^There is no SMTP server smtp\.example\.com/)
+    expect(loginError(said({ name: 'AggregateError', code: 'ECONNREFUSED' }), account, 'imap').message).toBe(
+      'imap.example.com did not answer on port 993. Check the IMAP server and port under Server settings, or try again in a moment.',
+    )
+    expect(loginError(said({ message: 'Failed to establish connection in required time', code: 'CONNECT_TIMEOUT' }), account, 'imap').message).toMatch(/did not answer on port 993/)
+    expect(loginError(said({ message: 'Connection timeout', code: 'ETIMEDOUT' }), account, 'smtp').message).toMatch(/^smtp\.example\.com did not answer on port 465/)
+    expect(loginError(said({ message: 'error:0A0000C6:SSL routines:tls_get_more_records:packet length too long', code: 'ERR_SSL_PACKET_LENGTH_TOO_LONG' }), account, 'imap').message).toBe(
+      'imap.example.com did not start a secure connection on port 993. IMAP usually takes 993; check the port under Server settings.',
+    )
+    expect(loginError(said({ message: 'error:0A00010B:SSL routines:wrong version number', code: 'ESOCKET' }), account, 'smtp').message).toMatch(/SMTP usually takes 465 or 587/)
+    expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toMatch(/certificate this Mac doesn’t trust/)
+  })
+
+  it('names the host and what it said otherwise', () => {
+    expect(loginError(said({ message: 'Too many connections' }), account, 'imap').message).toBe('imap.example.com would not let Dispatch in: Too many connections')
   })
 })

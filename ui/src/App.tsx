@@ -78,6 +78,7 @@ import {
 import { Composer, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
+import { FirstSteps } from './FirstSteps'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
@@ -260,6 +261,8 @@ export function App() {
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
+  // The keys to get around with, over the inbox the first account brings, until put away.
+  const [firstSteps, setFirstSteps] = useState(false)
   const [composing, setComposing] = useState<{ draft: Draft; error?: string; attaching?: Attaching } | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const cursor = useRef<Cursor | null>(null)
@@ -2171,7 +2174,7 @@ export function App() {
       <div className="app">
         <div className="scrim welcome">
           <div className="sheet">
-            <Accounts accounts={[]} onChanged={refreshAccounts} />
+            <Accounts accounts={[]} onChanged={() => (setFirstSteps(true), refreshAccounts())} />
           </div>
         </div>
       </div>
@@ -2394,6 +2397,15 @@ export function App() {
       onDelete={(t) => move([t], 'trash', 'Deleted')}
     />
   )
+  const listShown =
+    firstSteps && !search && !inFeeds ? (
+      <div className="with-first-steps">
+        <FirstSteps keyOf={k} otherMailApp={desktop.mailApp === 'other'} onMakeDefault={makeDefaultMailApp} onClose={() => setFirstSteps(false)} />
+        {messageList}
+      </div>
+    ) : (
+      messageList
+    )
 
   return (
     <Keys.Provider value={keymap}>
@@ -2568,7 +2580,7 @@ export function App() {
 
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed'].filter(Boolean).join(' ')}>
         <div className="panes">
-        {besideList && <main className="listed">{messageList}</main>}
+        {besideList && <main className="listed">{listShown}</main>}
         {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
         <main>
           {calendarOpen ? (
@@ -2624,7 +2636,7 @@ export function App() {
               <span>{k('open') && <kbd>{k('open')}</kbd>} Open the selected conversation here</span>
             </div>
           ) : (
-            messageList
+            listShown
           )}
         </main>
         </div>

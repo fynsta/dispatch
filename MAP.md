@@ -22,7 +22,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 
 | Feature | Server | UI |
 | --- | --- | --- |
-| Accounts, adding, discovering servers | `accounts.js` (store, keychain secrets, settings), `discover.js` | `Accounts.tsx`, `AccountSettings.tsx` |
+| Accounts, adding, discovering servers, app-password notes, sign-in errors in words | `accounts.js` (store, keychain secrets, settings), `discover.js` (`passwordNote`, `loginError`) | `Accounts.tsx`, `AccountSettings.tsx` |
+| Getting around, over the first account's inbox | | `FirstSteps.tsx`, `App.tsx` (`firstSteps`) |
 | Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js` | `Access.tsx` |
 | IMAP connections, folders, flags, moves, drafts | `mail.js` (Outlook's mail folders from Graph's list in `apis.js`) | `App.tsx` (`star`, `markDone`, `chooseFolder`, …) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |

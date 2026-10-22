@@ -10,7 +10,7 @@ import { block, unblock } from './block.js'
 import * as calendars from './calendars.js'
 import * as gcal from './gcal.js'
 import * as mscal from './mscal.js'
-import { discover } from './discover.js'
+import { discover, loginError } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
 import * as identities from './identities.js'
@@ -215,8 +215,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/accounts', async (req, res) => {
     const { password, ...fields } = req.body
     const account = { ...fields, kind: 'password', email: fields.email.trim().toLowerCase() }
-    await mail.verify(account, password)
-    await smtp.verify(account, password)
+    // What refused it is said in words, and whether the server settings are what to check.
+    const check = (which, verify) => verify(account, password).catch((error) => {
+      log.warn('accounts: could not sign in', { ...servers(account), which, error })
+      throw loginError(error, account, which)
+    })
+    try {
+      await check('imap', mail.verify)
+      await check('smtp', smtp.verify)
+    } catch (error) {
+      return res.status(400).json({ error: error.message, servers: error.servers })
+    }
     const saved = saveAccount(account)
     setSecret(saved.id, password)
     await mail.forget(saved.id)

@@ -5,7 +5,8 @@ import { accountName, api, type Account } from './api'
 import { AccountBadge } from './Sidebar'
 
 type Server = { host: string; port: number }
-type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean }
+/** `note`: what the host takes in place of its usual password, such as an app password, and where to make it. */
+type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean; note?: { note: string; url?: string } }
 type Step =
   | { name: 'list' }
   | { name: 'email' }
@@ -37,14 +38,18 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // A server that isn't there or doesn't answer opens the server settings, to check them.
+  const [serversWrong, setServersWrong] = useState(false)
 
   async function run(work: () => Promise<void>) {
     setBusy(true)
     setError('')
+    setServersWrong(false)
     try {
       await work()
     } catch (e) {
       setError((e as Error).message)
+      if ((e as { servers?: boolean }).servers) setServersWrong(true)
     } finally {
       setBusy(false)
     }
@@ -141,7 +146,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       )}
 
       {step.name === 'password' && (
-        <PasswordStep step={step} busy={busy} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
+        <PasswordStep step={step} busy={busy} serversWrong={serversWrong} onBack={() => setStep({ name: 'email' })} onSubmit={(fields) => run(async () => finish((await api<Account>('accounts', fields)).id))} />
       )}
 
       {step.name === 'settings' &&
@@ -178,7 +183,14 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
     <form onSubmit={submit}>
       {onBack && <Back onClick={onBack} />}
       <h2>{welcome ? 'Welcome to Dispatch' : 'Add an account'}</h2>
-      <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
+      {welcome ? (
+        <p className="muted">
+          Start with your email address: Gmail or Google Workspace, Outlook or Microsoft 365, iCloud, or any host with IMAP. Dispatch finds out how to sign
+          in. Your mail stays on its servers, with a copy on this Mac so it opens at once.
+        </p>
+      ) : (
+        <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
+      )}
       <input className="big" type="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="primary wide" disabled={busy || !email.includes('@')}>
         {busy ? 'Looking it up…' : 'Continue'}
@@ -187,12 +199,19 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
   )
 }
 
-function PasswordStep({ step, busy, onBack, onSubmit }: { step: Extract<Step, { name: 'password' }>; busy: boolean; onBack: () => void; onSubmit: (fields: object) => void }) {
+type PasswordProps = { step: Extract<Step, { name: 'password' }>; busy: boolean; serversWrong: boolean; onBack: () => void; onSubmit: (fields: object) => void }
+
+function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordProps) {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [imap, setImap] = useState(step.discovery.imap)
   const [smtp, setSmtp] = useState(step.discovery.smtp)
+  const [serversShown, setServersShown] = useState(!step.discovery.found)
+  useEffect(() => {
+    if (serversWrong) setServersShown(true)
+  }, [serversWrong])
+  const { note } = step.discovery
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit({ email: step.email, name, username, password, imap, smtp }))
   const server = (value: Server, update: (s: Server) => void, label: string) => (
     <div className="server">
@@ -218,7 +237,20 @@ function PasswordStep({ step, busy, onBack, onSubmit }: { step: Extract<Step, { 
         <span>Password</span>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <details open={!step.discovery.found}>
+      {note && (
+        <p className="muted small password-note">
+          {note.note}
+          {note.url && (
+            <>
+              {' '}
+              <a href={note.url} target="_blank" rel="noreferrer">
+                Open {new URL(note.url).hostname}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+      <details open={serversShown} onToggle={(e) => setServersShown(e.currentTarget.open)}>
         <summary>{step.discovery.found ? 'Server settings (found automatically)' : 'Server settings — check them against your provider’s help page'}</summary>
         {server(imap, setImap, 'IMAP')}
         {server(smtp, setSmtp, 'SMTP')}

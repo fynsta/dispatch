@@ -291,8 +291,12 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for settings may.
-  if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), { access: data.access as Account['kind'] | undefined })
+  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for settings may. `servers`: a
+  // server being added isn't there or doesn't answer, so its settings are what to check.
+  if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
+      access: data.access as Account['kind'] | undefined,
+      servers: data.servers as boolean | undefined,
+    })
   return data as T
 }
 

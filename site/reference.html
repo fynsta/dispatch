@@ -72,17 +72,32 @@ npm run package</code></pre>
                 <strong>Microsoft 365 and Outlook.com</strong> sign in with Microsoft. Many organisations let users approve only the mail apps Microsoft lists, so their admin
                 approves Dispatch once. Where the admin approved reading mail but not everything else, Dispatch signs in for mail alone and gets what else was approved.
               </li>
-              <li><strong>Any other host</strong> asks for a password, with its servers looked up in Thunderbird's provider database.</li>
+              <li>
+                <strong>Any other host</strong> asks for a password, with its servers looked up in Thunderbird's provider database. iCloud, Yahoo, AOL and Fastmail take an
+                app password from mail apps rather than your usual one, and GMX and WEB.DE want IMAP turned on first; Dispatch says so under the password field, with a link
+                to where to make one.
+              </li>
             </ul>
+            <p>
+              When a server won't let Dispatch in, it says why: the password it refused, a server that isn't there or doesn't answer on that port, or one that speaks no
+              TLS on it. Where the server settings are what to check, they open.
+            </p>
             <p>
               Every connection uses TLS. More accounts are added from <strong>Add account</strong> at the bottom of the sidebar, or <kbd>⌘K</kbd> → <strong>Add account</strong>; <kbd>⌘,</kbd> →
               <strong>Accounts</strong> lists them.
             </p>
 
+            <h3>Your first inbox</h3>
+            <p>
+              Above the first account's inbox, <strong>Getting around</strong> lists the keys to start with: <kbd>J</kbd> <kbd>K</kbd> down and up the list, <kbd>O</kbd> to
+              open a conversation and <kbd>U</kbd> back, <kbd>E</kbd> for Done, <kbd>C</kbd> to write, <kbd>⌘K</kbd> for anything else by its name and <kbd>?</kbd> for every
+              shortcut. Keys you've changed show as you set them. <strong>Got it</strong> puts it away.
+            </p>
+
             <h3>Make it your mail app</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Make Dispatch the default mail app</strong>, or the button in Settings → General, makes it the app macOS opens <code>mailto:</code>
-              links in.
+              <kbd>⌘K</kbd> → <strong>Make Dispatch the default mail app</strong>, the button in Settings → General, or <strong>Open mail links in Dispatch</strong> under
+              Getting around makes it the app macOS opens <code>mailto:</code> links in.
             </p>
           </div>
         </section>

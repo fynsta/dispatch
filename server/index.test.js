@@ -73,7 +73,8 @@ vi.mock('./mail.js', () => mocks.mail)
 vi.mock('./send.js', () => mocks.smtp)
 vi.mock('./schedule.js', () => mocks.schedule)
 vi.mock('./oauth.js', () => mocks.oauth)
-vi.mock('./discover.js', () => mocks.discover)
+// Only looking an address up is mocked; what a refused sign-in is called stays as it is.
+vi.mock('./discover.js', async (importOriginal) => ({ ...(await importOriginal()), ...mocks.discover }))
 vi.mock('./pictures.js', () => mocks.pictures)
 vi.mock('./identities.js', () => mocks.identities)
 vi.mock('./unsubscribe.js', () => mocks.unsubscribe)
@@ -314,21 +315,21 @@ describe('accounts', () => {
     expect(mail.forget).toHaveBeenCalledWith(body.id)
   })
 
-  it('adds nothing when the password is refused', async () => {
-    mail.verify.mockRejectedValue(new Error('Invalid credentials'))
-    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: {}, smtp: {} })
-    expect(status).toBe(500)
-    expect(body).toEqual({ error: 'Invalid credentials' })
+  it('adds nothing when the password is refused, and says so in words', async () => {
+    mail.verify.mockRejectedValue(Object.assign(new Error('Command failed'), { authenticationFailed: true }))
+    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    expect(status).toBe(400)
+    expect(body).toEqual({ error: expect.stringMatching(/^imap\.example\.com did not take the password for me@example\.com\./), servers: false })
     expect(smtp.verify).not.toHaveBeenCalled()
     expect(listAccounts()).toEqual([])
     expect(dataFile('secrets.json')).toBeUndefined()
   })
 
-  it('adds nothing when SMTP refuses the password', async () => {
-    smtp.verify.mockRejectedValue(new Error('535 Authentication failed'))
-    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'wrong', imap: {}, smtp: {} })
-    expect(status).toBe(500)
-    expect(body.error).toBe('535 Authentication failed')
+  it('adds nothing when the SMTP server does not answer, and points at the server settings', async () => {
+    smtp.verify.mockRejectedValue(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))
+    const { status, body } = await api('accounts', { email: 'me@example.com', password: 'pass', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+    expect(status).toBe(400)
+    expect(body).toEqual({ error: 'smtp.example.com did not answer on port 465. Check the SMTP server and port under Server settings, or try again in a moment.', servers: true })
     expect(listAccounts()).toEqual([])
   })
 

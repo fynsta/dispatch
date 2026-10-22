@@ -57,7 +57,10 @@ afterAll(async () => {
 
 describe('the backend against Dovecot and Mailpit', () => {
   it('refuses an account whose password the server refuses, and saves none', async () => {
-    await expect(api('accounts', { email, name: 'E2E', username: '', password: 'wrong', imap: IMAP, smtp: SMTP })).rejects.toMatchObject({ status: 500 })
+    await expect(api('accounts', { email, name: 'E2E', username: '', password: 'wrong', imap: IMAP, smtp: SMTP })).rejects.toMatchObject({
+      status: 400,
+      message: expect.stringMatching(/^localhost did not take the password for e2e-.*\. Check it, and the username under Server settings/),
+    })
     expect(await api('accounts')).toEqual([])
   })
 

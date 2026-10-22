@@ -170,7 +170,9 @@ app.whenReady().then(async () => {
   try {
     const helpers = fs.readFileSync(path.join(__dirname, 'helpers.js'), 'utf8')
     const driver = fs.readFileSync(DEMO_DRIVER, 'utf8')
-    const result = await win.webContents.executeJavaScript(`${helpers}\n;(${driver.trim().replace(/;$/, '')})(window.demo).then(JSON.stringify)`)
+    // `servers`: the ports of the Dovecot and Mailpit in Docker, for a driver that adds the account itself.
+    const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null })
+    const result = await win.webContents.executeJavaScript(`${helpers}\n;(${driver.trim().replace(/;$/, '')})({ ...window.demo, servers: ${servers} }).then(JSON.stringify)`)
     console.log('Driver returned:', result)
   } catch (e) {
     failed = true

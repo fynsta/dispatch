@@ -123,6 +123,36 @@ describe('starting', () => {
     expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
   })
 
+  it('shows the keys to get around with over the inbox the first account brings, until put away', async () => {
+    const server = new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna })] })
+    server.desktop.mailApp = 'other'
+    await start(server)
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@example.com' } })
+    fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
+    fireEvent.submit(screen.getByLabelText('Password'))
+    const steps = await screen.findByRole('region', { name: 'Getting around' })
+    expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'JKDown and up the list',
+      'OOpen a conversation, and U back',
+      'EDone: out of the inbox, kept in Done',
+      'CWrite a message',
+      '⌘KAnything else, by its name',
+      '?Every shortcut',
+    ])
+    expect(await screen.findByText('Hello there')).toBeInTheDocument()
+    fireEvent.click(within(steps).getByRole('button', { name: 'Open mail links in Dispatch' }))
+    await waitFor(() => expect(within(steps).queryByRole('button', { name: 'Open mail links in Dispatch' })).toBeNull())
+    expect(server.requests('POST desktop/mail-app')).toHaveLength(1)
+    fireEvent.click(within(steps).getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByRole('region', { name: 'Getting around' })).toBeNull()
+  })
+
+  it('shows no keys to get around with to someone who has an account already', async () => {
+    await start()
+    expect(screen.queryByRole('region', { name: 'Getting around' })).toBeNull()
+  })
+
   it('loads the inbox, its messages grouped into conversations, newest first', async () => {
     const server = await start()
     expect(title()).toBe('Inbox')
