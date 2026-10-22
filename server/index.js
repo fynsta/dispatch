@@ -399,7 +399,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const length = about.lengths.includes(Number(req.query.length)) ? Number(req.query.length) : about.lengths[0]
       res.json({ length, lengths: about.lengths, times: booking.times(req.params.link, length) })
     })
-    const showLink = (req, res, { status = 200, error, form: given, start } = {}) => {
+    const showLink = (req, res, { status = 200, error, unreached, form: given, start } = {}) => {
       const id = req.params.link
       const about = booking.about(id)
       if (!about) return res.status(404).send(closedPage({ lang: lang(req) }))
@@ -408,7 +408,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const tz = zoneOr(String(asked.tz ?? ''), about.zone)
       const times = booking.times(id, length)
       const day = String(req.query.day ?? '')
-      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, askZone: !asked.tz, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, form: given }))
+      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, askZone: !asked.tz, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, unreached, form: given }))
     }
     app.get('/book/:link', (req, res) => showLink(req, res))
     app.post('/book/:link', form, async (req, res) => {
@@ -419,6 +419,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       } catch (error) {
         if (error.refused === 'closed') return res.status(410).send(closedPage({ lang: lang(req) }))
         if (error.refused === 'form') return showLink(req, res, { status: 400, error: 'form', form: given, start: given.start })
+        if (error.refused === 'address') return showLink(req, res, { status: 400, error: 'address', unreached: error.address, form: given, start: given.start })
         if (error.refused === 'taken') return showLink(req, res, { status: 409, error: 'taken', form: { tz: given.tz, length: given.length } })
         if (!error.refused) log.warn('booking: could not book', { error })
         showLink(req, res, { status: 503, error: 'later', form: { tz: given.tz, length: given.length } })

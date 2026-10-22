@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto'
+import { Resolver } from 'node:dns/promises'
 import { bookingData, saveBookingData } from './accounts.js'
 import { freeTimes, isFree, settled } from './availability.js'
 import * as log from './log.js'
@@ -20,6 +21,7 @@ import * as log from './log.js'
  *   remove(calendar, uid)           deletes it, telling the guests
  *   notice(text)                    tells the Mac
  *   mailOwner(calendar, mail)       mails { subject, text, replyTo } to the account the calendar is in, from itself
+ *   takesMail(domain)               whether mail can reach addresses there (`takesMail` below)
  */
 
 // Random letters that can't be mistaken for each other: no 0, 1, i, l or o.
@@ -53,6 +55,7 @@ let deps = {
   remove: async () => {},
   notice: () => {},
   mailOwner: async () => {},
+  takesMail: (domain) => takesMail(domain),
 }
 
 export function start(given) {
@@ -181,9 +184,28 @@ export function free(length, now = Date.now(), calendar = undefined) {
   }
 }
 
-/** Why a booking was refused, as the page says it: 'closed', 'taken', 'later' or 'form'. */
+/** Why a booking was refused, as the page says it: 'closed', 'taken', 'later', 'form' or 'address' (which no mail reaches). */
 const refused = (why, message = why) => Object.assign(new Error(message), { refused: why })
 const isAddress = (a) => typeof a === 'string' && a.length <= 254 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(a)
+
+/**
+ * Whether mail can reach addresses at `domain`: it has mail servers (MX), or, without, an address of its own that takes
+ * it in their place. A domain that doesn't exist, has neither, or says it takes no mail (an MX of '.') can't; when DNS
+ * doesn't answer, it may. DISPATCH_MAIL_DNS=none takes every domain, for the test servers' example.com.
+ */
+export async function takesMail(domain) {
+  if (process.env.DISPATCH_MAIL_DNS === 'none') return true
+  const dns = new Resolver({ timeout: 3000, tries: 2 })
+  const none = (error) => ['ENODATA', 'ENOTFOUND'].includes(error.code)
+  try {
+    const mx = await dns.resolveMx(domain)
+    return !(mx.length === 1 && ['', '.'].includes(mx[0].exchange))
+  } catch (error) {
+    if (!none(error)) return true
+  }
+  const found = await Promise.all([dns.resolve4(domain), dns.resolve6(domain)].map((p) => p.then((a) => a.length > 0, (error) => !none(error))))
+  return found.some(Boolean)
+}
 
 /** A name as it may go into a title: one line, no links, at most 60 characters. */
 export function cleanName(name) {
@@ -204,6 +226,13 @@ const whenText = (start, zone) =>
 /** A booking's time for a mail: "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
 const spanText = (start, end, zone) =>
   `${whenText(start, zone)}–${new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
+
+/** The first of `addresses` no mail can reach, by its domain; null when all can be. */
+async function firstUnreached(addresses) {
+  const domains = [...new Set(addresses.map((a) => a.split('@').pop()))]
+  const takes = new Map(await Promise.all(domains.map(async (d) => [d, await deps.takesMail(d)])))
+  return addresses.find((a) => !takes.get(a.split('@').pop())) ?? null
+}
 
 // Bookings are made one at a time, so that two people can't take the same time.
 let queue = Promise.resolve()
@@ -230,6 +259,8 @@ async function booking(id, form, now) {
   if (!name || !isAddress(address) || guests.length > MOST_GUESTS || !guests.every(isAddress)) throw refused('form')
   const length = Number(form.length)
   if (!link.lengths.includes(length)) throw refused('taken')
+  const unreached = await firstUnreached([address, ...guests])
+  if (unreached) throw Object.assign(refused('address'), { address: unreached })
   if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - 3600_000).length >= HOURLY) throw refused('later')
   const counting = Array.isArray(s.busyIn) ? s.busyIn : null
   if (!(await deps.refresh(counting)) || (link.calendar && !(await deps.refresh([link.calendar])))) throw refused('later', 'A calendar that counts could not be fetched.')

@@ -30,6 +30,8 @@ const GERMAN = {
   'Pick another.': 'Wähle eine andere.',
   'Try again later.': 'Versuche es später noch einmal.',
   'Please give your name and an email address, and at most two guests.': 'Bitte gib deinen Namen und eine E-Mail-Adresse an, und höchstens zwei Gäste.',
+  'No mail reaches {address}.': 'An {address} kommt keine E-Mail an.',
+  'Is it spelt right?': 'Ist sie richtig geschrieben?',
   'This link is closed.': 'Dieser Link ist geschlossen.',
   'It can’t be booked any more.': 'Darüber kann nicht mehr gebucht werden.',
   'Cancel this meeting?': 'Diesen Termin absagen?',
@@ -165,9 +167,9 @@ export const whenText = (lang, zone, start, end) =>
 
 /**
  * The page of an open link: the lengths, the days with free times, the times of the day picked, and, once a time is picked,
- * the form to book it. `error` says why the last booking was refused: 'taken', 'later' or 'form'.
+ * the form to book it. `error` says why the last booking was refused: 'taken', 'later', 'form' or 'address', for `unreached`, which no mail reaches.
  */
-export function linkPage({ lang, id, about, tz, length, day, start, times, error, form = {}, askZone = false }) {
+export function linkPage({ lang, id, about, tz, length, day, start, times, error, unreached, form = {}, askZone = false }) {
   const t = words(lang)
   const title = about.name ? t('Book time with {name}', { name: about.name }) : t('Book time')
   const here = (fields) => `/book/${encodeURIComponent(id)}${query({ tz, length, ...fields })}`
@@ -182,6 +184,7 @@ export function linkPage({ lang, id, about, tz, length, day, start, times, error
   if (chosen) {
     body += `<h2>${escape(lengthText(t, length))}</h2><div class="picked">${escape(whenText(lang, tz, chosen.start, chosen.end))}</div>`
     if (error === 'form') body += `<p class="error">${t('Please give your name and an email address, and at most two guests.')}</p>`
+    if (error === 'address') body += `<p class="error">${t('No mail reaches {address}.', { address: escape(unreached) })} ${t('Is it spelt right?')}</p>`
     body +=
       `<form class="book" method="post" action="/book/${encodeURIComponent(id)}">` +
       `<input type="hidden" name="start" value="${escape(chosen.start)}"><input type="hidden" name="length" value="${escape(length)}"><input type="hidden" name="tz" value="${escape(tz)}">` +

@@ -101,7 +101,8 @@ Dispatch's colours, light or dark as the browser is, in English or German as the
 - A time picked, a form: name, address, guests (at most two more addresses, optional), a note (optional). A link for
   one message has the address filled in when it went to one person.
 - Book: *You're booked. The invitation is on its way to anna@example.com.* If the time went meanwhile: *That time was
-  just taken*, and the times again.
+  just taken*, and the times again. If no mail can reach an address given, as at a domain that doesn't exist or has no
+  mail servers (test@test.com): *No mail reaches test@test.com. Is it spelt right?*, and the form as it was.
 - A closed or run-out link says so, and nothing else: not whose it was.
 - The cancel link opens a page that says which meeting and asks: *Cancel this meeting?* Only its button cancels, never
   opening the link, as the scanners in Outlook, Gmail and Apple Mail open every link in a mail before anyone reads it.
@@ -114,7 +115,10 @@ What `POST /book/<link>` does, one at a time per server, so two people can't tak
 1. Fetch now the calendars that count (`fetchNow`), then check the time against them and against the link's rules
    again: hours, days off, notice, how far ahead, the length, the day's limit. The page's times are only a help; a
    booking posted straight to the route is held to the same rules. If a calendar that counts can't be fetched, nothing
-   is booked and the page says *Try again later*: a booking is never made against calendars not seen.
+   is booked and the page says *Try again later*: a booking is never made against calendars not seen. Before that, each
+   address's domain is looked up (`takesMail`): one without mail servers (MX) or an address of its own in their place,
+   or whose MX says it takes no mail, is refused, so its invitation never bounces back to you; one DNS doesn't answer
+   for is taken.
 2. Make the event in *Booked in* with `calendars.create`, the booker and their guests as guests, the cancel link in its
    notes (below), and send the invitation it returns
    (`{ mail }`) from the account that owns the calendar, through the outbox, so it goes once the host answers.

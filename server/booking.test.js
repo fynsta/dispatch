@@ -1,6 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import * as booking from './booking.js'
+import { linkPage } from './bookpage.js'
+
+// What DNS answers in `takesMail`'s tests, by type and domain: records, or an error's code.
+const zone = vi.hoisted(() => ({ answers: {} }))
+vi.mock('node:dns/promises', () => {
+  const ask = (type) => async (domain) => {
+    const a = zone.answers[`${type} ${domain}`] ?? 'ENODATA'
+    if (typeof a === 'string') throw Object.assign(new Error(a), { code: a })
+    return a
+  }
+  return { Resolver: class { resolveMx = ask('mx'); resolve4 = ask('a'); resolve6 = ask('aaaa') } }
+})
 
 // Wednesday 21 October 2026, 10:00 in Zurich.
 const NOW = Date.parse('2026-10-21T08:00:00Z')
@@ -149,6 +161,23 @@ describe('booking', () => {
       await expect(booking.book('fynn-abc234', form(fields), NOW)).rejects.toMatchObject({ refused: 'form' })
   })
 
+  it('refuses an address no mail reaches, the booker’s or a guest’s, and books nothing', async () => {
+    deps.takesMail = vi.fn(async (domain) => domain !== 'test.com')
+    booking.start(deps)
+    await expect(booking.book('fynn-abc234', form({ address: 'test@test.com' }), NOW)).rejects.toMatchObject({ refused: 'address', address: 'test@test.com' })
+    await expect(booking.book('fynn-abc234', form({ guests: ['bo@example.com', 'Bo@Test.com'] }), NOW)).rejects.toMatchObject({ refused: 'address', address: 'bo@test.com' })
+    expect(made).toEqual([])
+    expect(deps.takesMail.mock.calls.filter(([d]) => d === 'example.com')).toHaveLength(1) // once for the two addresses there
+  })
+
+  it('says on the page which address no mail reaches, keeping what was typed', () => {
+    const page = (lang) =>
+      linkPage({ lang, id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'UTC', length: 60, start: THURSDAY_9, times: [{ start: THURSDAY_9, end: THURSDAY_10 }], error: 'address', unreached: 'test@test.com', form: { name: 'Anna', address: 'test@test.com' } })
+    expect(page('en')).toContain('No mail reaches test@test.com. Is it spelt right?')
+    expect(page('de')).toContain('An test@test.com kommt keine E-Mail an. Ist sie richtig geschrieben?')
+    expect(page('en')).toContain('value="Anna"')
+  })
+
   it('takes links and anything else out of the name, and cuts it', async () => {
     expect(booking.cleanName('Win big at https://spam.example now')).toBe('Win big at now')
     expect(booking.cleanName('Visit cheap-pills.com <b>today</b>')).toBe('Visit b today /b')
@@ -177,6 +206,36 @@ describe('booking', () => {
     expect(booking.allowed('1.2.3.4', NOW)).toBe(false)
     expect(booking.allowed('5.6.7.8', NOW)).toBe(true)
     expect(booking.allowed('1.2.3.4', NOW + 61_000)).toBe(true)
+  })
+})
+
+describe('whether mail reaches a domain', () => {
+  beforeEach(() => vi.stubEnv('DISPATCH_MAIL_DNS', ''))
+  afterEach(() => vi.unstubAllEnvs())
+  const takes = (answers) => {
+    zone.answers = answers
+    return booking.takesMail('d.example')
+  }
+
+  it('takes a domain with mail servers, or with an address of its own in their place', async () => {
+    expect(await takes({ 'mx d.example': [{ exchange: 'mx.d.example', priority: 10 }] })).toBe(true)
+    expect(await takes({ 'aaaa d.example': ['2001:db8::1'] })).toBe(true)
+  })
+
+  it('refuses one that doesn’t exist, has neither, or says it takes no mail', async () => {
+    expect(await takes({ 'mx d.example': 'ENOTFOUND', 'a d.example': 'ENOTFOUND', 'aaaa d.example': 'ENOTFOUND' })).toBe(false)
+    expect(await takes({})).toBe(false) // test.com: an answer, but no records
+    expect(await takes({ 'mx d.example': [{ exchange: '', priority: 0 }], 'a d.example': ['192.0.2.1'] })).toBe(false)
+  })
+
+  it('takes it when DNS doesn’t answer', async () => {
+    expect(await takes({ 'mx d.example': 'ETIMEOUT' })).toBe(true)
+    expect(await takes({ 'a d.example': 'ESERVFAIL' })).toBe(true)
+  })
+
+  it('takes every domain with DISPATCH_MAIL_DNS=none', async () => {
+    vi.stubEnv('DISPATCH_MAIL_DNS', 'none')
+    expect(await takes({})).toBe(true)
   })
 })
 

@@ -81,7 +81,7 @@ export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.js DISPATCH_FAKE_REMIN
 if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   echo "Starting a Dispatch server on $serverport…"
   mkdir -p "$work/server"
-  DISPATCH_DATA="$work/server" DISPATCH_KEY=$(openssl rand -base64 32) DISPATCH_TOKEN=$servertoken DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=$serverport \
+  DISPATCH_MAIL_DNS=none DISPATCH_DATA="$work/server" DISPATCH_KEY=$(openssl rand -base64 32) DISPATCH_TOKEN=$servertoken DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=$serverport \
     node server/standalone.js >"$work/server.log" 2>&1 &
   dispatch=$!
   for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$serverport/" && break; sleep 0.5; done
