@@ -272,7 +272,7 @@ describe('HTML mail', () => {
   ])('says images are off when it would load %s', async (_, body) => {
     const { message, bodies } = html(body)
     open([message], {}, bodies)
-    expect(await screen.findByText("Images are off, so the sender can't see that you opened this.")).toBeInTheDocument()
+    expect(await screen.findByText('Images are off to prevent tracking.')).toBeInTheDocument()
   })
 
   it.each([
@@ -290,7 +290,7 @@ describe('HTML mail', () => {
   it('shows the images when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)
-    fireEvent.click(await screen.findByRole('button', { name: 'Show images' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
     expect(screen.queryByText(/Images are off/)).toBeNull()
     expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
     expect(onTrust).not.toHaveBeenCalled()
@@ -299,14 +299,14 @@ describe('HTML mail', () => {
   it('trusts the sender for good when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)
-    fireEvent.click(await screen.findByRole('button', { name: 'Always from news@shop.example' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow sender' }))
     expect(onTrust).toHaveBeenCalledWith('news@shop.example')
   })
 
   it("trusts the sender's whole domain for good when asked", async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)
-    fireEvent.click(await screen.findByRole('button', { name: 'Always from shop.example' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow domain' }))
     expect(onTrust).toHaveBeenCalledWith('@shop.example')
   })
 
@@ -445,7 +445,7 @@ describe('what prints', () => {
     open([message], { control: c }, { '<html@test>': { html: '<img src="https://images.example.com/a.png">' } })
     const body = { from: shop } as Message
     expect(c.current!.printable().images(message, body)).toBe(false)
-    fireEvent.click(await screen.findByRole('button', { name: 'Show images' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show' }))
     expect(c.current!.printable().images(message, body)).toBe(true)
   })
 

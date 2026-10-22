@@ -66,7 +66,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const focused = found >= 0 ? found : list.length - 1
   const root = useRef<HTMLDivElement>(null)
   const scrollTo = useRef<string | null>(null)
-  // Messages whose images Show images showed, for now.
+  // Messages whose images Show showed, for now.
   const [imagesShown, setImagesShown] = useState(new Set<string>())
   // ⌘J: what AI says about the conversation, at its top.
   const [asking, setAsking] = useState(false)
@@ -281,8 +281,6 @@ function MessageBody({
     )
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
-  // A feed is known by its address, which is long; its site's name says which it is.
-  const senderName = /^https?:/.test(sender) ? hostOf(sender) : sender
   const domain = domainOf(sender)
   return (
     <>
@@ -306,19 +304,19 @@ function MessageBody({
       {message.html && !trusted && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />
-          <span>Images are off, so the sender can't see that you opened this.</span>
+          <span>Images are off to prevent tracking.</span>
           <span className="spacer" />
           <button className="link" onClick={onShowImages}>
-            Show images
+            Show
           </button>
           {sender && (
-            <button className="link" onClick={() => onTrust(sender)}>
-              Always from {senderName}
+            <button className="link" title={`Always show images from ${sender}`} onClick={() => onTrust(sender)}>
+              Allow sender
             </button>
           )}
           {domain && (
-            <button className="link" onClick={() => onTrust(`@${domain}`)}>
-              Always from {domain}
+            <button className="link" title={`Always show images from anyone at ${domain}`} onClick={() => onTrust(`@${domain}`)}>
+              Allow domain
             </button>
           )}
         </div>
