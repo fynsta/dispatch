@@ -18,6 +18,9 @@ export default {
   'Search and offline reading use what is kept: the text of every message, and its HTML with the images in its own parts. Older mail keeps its first lines, and search looks for it on the server. Longer takes more room on this Mac and more time to sync; shorter lets go of what is older at once.':
     'Suche und Lesen ohne Netz nutzen, was behalten wird: den Text jeder E-Mail und ihr HTML mit den Bildern aus ihren eigenen Teilen. Ältere E-Mails behalten ihre ersten Zeilen, und die Suche sucht sie auf dem Server. Länger braucht mehr Platz auf diesem Mac und mehr Zeit beim Abgleich; kürzer gibt Älteres sofort frei.',
   Settings: 'Einstellungen',
+  'Search settings': 'Einstellungen durchsuchen',
+  'Clear search': 'Suche leeren',
+  'No setting found.': 'Keine Einstellung gefunden.',
   'Close  Esc': 'Schließen  Esc',
   Language: 'Sprache',
   System: 'System',

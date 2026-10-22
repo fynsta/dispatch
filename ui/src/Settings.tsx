@@ -1,5 +1,5 @@
 import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
@@ -46,12 +46,84 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
 const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
 /**
+ * What the search field finds: each setting by the words it shows, in the section it is in, and `also` the words people
+ * look for it by that it doesn't show. `label` is the text to scroll to in the section, as shown.
+ */
+const INDEX: { label: string; section: Section; also?: string }[] = [
+  { label: phrase('Language'), section: 'general', also: 'english german deutsch' },
+  { label: phrase('Mail links'), section: 'general', also: 'default mail app mailto' },
+  { label: phrase('Open Dispatch when you log in'), section: 'general', also: 'login startup autostart' },
+  { label: phrase('Update Dispatch automatically'), section: 'general', also: 'version check for updates' },
+  { label: phrase('Number unread'), section: 'general', also: 'badge dock taskbar launcher icon dot' },
+  { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
+  { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
+  { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
+  { label: phrase('Mail from'), section: 'notifications', also: 'people everyone' },
+  { label: phrase('Play a sound'), section: 'notifications' },
+  { label: phrase('Tasks due today'), section: 'notifications', also: 'morning reminder' },
+  { label: phrase('Theme'), section: 'appearance', also: 'light dark' },
+  { label: phrase('Turn HTML mail dark in the dark theme'), section: 'appearance', also: 'dark mode' },
+  { label: phrase('Text size'), section: 'appearance', also: 'font small large' },
+  { label: phrase('Rows in the list'), section: 'appearance', also: 'density compact comfortable' },
+  { label: phrase('Open mail'), section: 'appearance', also: 'reading pane preview right below' },
+  { label: phrase('All accounts in the sidebar'), section: 'appearance', also: 'unified' },
+  { label: phrase('Shortcuts'), section: 'shortcuts', also: 'keys keyboard bindings rebind' },
+  { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
+  { label: phrase('Signing and encryption'), section: 'accounts', also: 'pgp s/mime certificate key' },
+  { label: phrase('Calendars'), section: 'calendars', also: 'subscriptions ics' },
+  { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists' },
+  { label: phrase('Check spelling as you type'), section: 'writing', also: 'spellcheck' },
+  { label: phrase('Signatures'), section: 'writing' },
+  { label: phrase('Snippets'), section: 'writing' },
+  { label: phrase('Templates'), section: 'writing' },
+  { label: phrase('Dictation'), section: 'writing', also: 'voice speech microphone whisper' },
+  { label: phrase('Send-as addresses'), section: 'identities', also: 'aliases identities from' },
+  { label: phrase('Saved searches'), section: 'searches', also: 'filters' },
+  { label: phrase('Splits of the inbox'), section: 'searches', also: 'split inbox tabs' },
+  { label: phrase('Calendar'), section: 'views', also: 'turn off' },
+  { label: phrase('People'), section: 'views', also: 'contacts' },
+  { label: phrase('Blocked'), section: 'views', also: 'unblock' },
+  { label: phrase('Address books'), section: 'views', also: 'carddav ldap contacts' },
+  { label: phrase('Feeds'), section: 'views', also: 'rss atom' },
+  { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
+  { label: phrase('Write with AI'), section: 'ai', also: 'anthropic openai google ollama key model' },
+]
+
+type Entry = (typeof INDEX)[number]
+const sectionLabel = (entry: Entry) => t(SECTIONS.find((s) => s.id === entry.section)!.label)
+
+/** The settings whose words, in the language shown or in English, hold each word of `query`; those named by it first. */
+export function findSettings(query: string): Entry[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const named = (e: Entry) => t(e.label).toLowerCase()
+  const hay = (e: Entry) => `${named(e)} ${e.label.toLowerCase()} ${e.also ?? ''} ${sectionLabel(e).toLowerCase()}`
+  return INDEX.filter((e) => words.every((w) => hay(e).includes(w))).sort((a, b) => Number(!named(a).includes(words[0])) - Number(!named(b).includes(words[0])))
+}
+
+/**
  * Settings, a window of sections: the sections down the side, ↑ and ↓ going through them, and the one picked, `children`,
  * beside them. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
  */
 export function SettingsWindow({ section, onSection, onClose, children }: { section: Section; onSection: (section: Section) => void; onClose: () => void; children: ReactNode }) {
   const tabs = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
+  const found = findSettings(query)
+
+  /** Opens the section a result is in and shows its setting there. */
+  function open(entry: Entry) {
+    setQuery('')
+    onSection(entry.section)
+    const text = t(entry.label)
+    setTimeout(() => {
+      const target = [...(panel.current?.querySelectorAll<HTMLElement>('h2, h3, span, label') ?? [])].find((el) => el.textContent?.trim() === text)
+      if (!target) return
+      target.scrollIntoView?.({ block: 'center' })
+      target.classList.add('found')
+      setTimeout(() => target.classList.remove('found'), 1600)
+    }, 50)
+  }
 
   // The keys go to the sections first, unless the section opened on a field of its own.
   useEffect(() => {
@@ -59,6 +131,7 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
   }, [])
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement) return
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
@@ -73,7 +146,53 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
       <div className="sheet settings" role="dialog" aria-label={t('Settings')} onMouseDown={(e) => e.stopPropagation()}>
         <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label={t('Settings')} onKeyDown={onKeyDown}>
           <div className="settings-title">{t('Settings')}</div>
-          {GROUPS.map(({ heading, sections }) => (
+          <div className="settings-search">
+            <Search size={15} />
+            <input
+              type="text"
+              role="searchbox"
+              value={query}
+              placeholder={t('Search settings')}
+              aria-label={t('Search settings')}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.nativeEvent.stopPropagation()
+                  setQuery('')
+                } else if (e.key === 'Enter' && found[0]) open(found[0])
+                else if (e.key === 'ArrowDown') {
+                  e.preventDefault()
+                  tabs.current?.querySelector<HTMLElement>('.settings-results button')?.focus()
+                }
+              }}
+            />
+            {query && (
+              <button className="icon" title={t('Clear search')} aria-label={t('Clear search')} onClick={() => setQuery('')}>
+                <X size={13} />
+              </button>
+            )}
+          </div>
+          {query.trim() ? (
+            <div className="settings-results" role="presentation">
+              {found.length ? (
+                found.map((entry) => {
+                  const Icon = SECTIONS.find((s) => s.id === entry.section)!.icon
+                  return (
+                    <button key={entry.label} onClick={() => open(entry)}>
+                      <Icon size={15} />
+                      <span>
+                        {t(entry.label)}
+                        <small>{sectionLabel(entry)}</small>
+                      </span>
+                    </button>
+                  )
+                })
+              ) : (
+                <p className="muted small">{t('No setting found.')}</p>
+              )}
+            </div>
+          ) : (
+            GROUPS.map(({ heading, sections }) => (
             <div key={heading ?? ''} role="presentation" className="settings-group">
               {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
               {sections.map(({ id, label, icon: Icon }) => (
@@ -90,7 +209,8 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
                 </button>
               ))}
             </div>
-          ))}
+          ))
+          )}
         </div>
         <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
           <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
