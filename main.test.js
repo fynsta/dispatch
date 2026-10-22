@@ -262,6 +262,43 @@ describe('links', () => {
   })
 })
 
+describe('links from mail', () => {
+  it('opens only web links in the browser', async () => {
+    await launch()
+    const [window] = fake.windows
+    for (const url of ['http://example.com/', 'https://example.com/']) {
+      expect(window.openHandler({ url })).toEqual({ action: 'deny' })
+      expect(fake.shell.openExternal).toHaveBeenLastCalledWith(url)
+    }
+    expect(fake.shell.openExternal).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts a message in Dispatch for a mailto: link, in both handlers, not in the browser', async () => {
+    await launch()
+    const [window] = fake.windows
+    window.openHandler({ url: 'mailto:anna@example.com?subject=Hi' })
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'mailto', url: 'mailto:anna@example.com?subject=Hi' })
+    const event = { preventDefault: vi.fn() }
+    window.handlers['will-navigate'](event, 'mailto:bob@example.com')
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'mailto', url: 'mailto:bob@example.com' })
+    expect(fake.shell.openExternal).not.toHaveBeenCalled()
+  })
+
+  it('ignores files, other apps’ schemes and what is no URL, in both handlers', async () => {
+    await launch()
+    const [window] = fake.windows
+    for (const url of ['file:///etc/passwd', 'smb://host/share', 'vnc://host', 'x-apple.systempreferences:com.apple.preference.security', 'ms-settings:privacy', 'javascript:alert(1)', 'dispatch://compose', 'not a url']) {
+      expect(window.openHandler({ url })).toEqual({ action: 'deny' })
+      const event = { preventDefault: vi.fn() }
+      window.handlers['will-navigate'](event, url)
+      expect(event.preventDefault).toHaveBeenCalled()
+    }
+    expect(fake.shell.openExternal).not.toHaveBeenCalled()
+    expect(fake.tell).not.toHaveBeenCalled()
+  })
+})
+
 describe('spelling', () => {
   /** Right-clicks in the window, and the menu that opens, if any. */
   function rightClick(window, params) {

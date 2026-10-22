@@ -108,16 +108,27 @@ function openWindow({ id = randomUUID(), link, told = false } = {}) {
   return window
 }
 
-/** Links in mail open in the browser, never inside the app. */
+/**
+ * Links in mail open in the browser, never inside the app, and only web links do: a mailto: link starts a message in
+ * Dispatch, and anything else (file:, smb:, vnc:, the settings of the system, a scheme another app registered) is
+ * ignored, as one click on it in a message would open that app or file.
+ */
+function openFromMail(url) {
+  if (!URL.canParse(url)) return
+  const { protocol } = new URL(url)
+  if (protocol === 'http:' || protocol === 'https:') shell.openExternal(url)
+  else if (protocol === 'mailto:') openLink(url)
+}
+
 function keepLinksOut(window) {
   window.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    openFromMail(url)
     return { action: 'deny' }
   })
   window.webContents.on('will-navigate', (event, url) => {
-    if (new URL(url).origin === new URL(origin).origin) return
+    if (URL.canParse(url) && new URL(url).origin === new URL(origin).origin) return
     event.preventDefault()
-    shell.openExternal(url)
+    openFromMail(url)
   })
 }
 
