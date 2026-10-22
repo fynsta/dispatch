@@ -2,3 +2,5 @@ node_modules/
 dist/
 # Videos scripts/demo records, to show what a change does.
 demos/
+# What Finder leaves in folders it has shown.
+.DS_Store
