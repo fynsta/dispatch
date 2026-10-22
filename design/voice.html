@@ -69,6 +69,13 @@
         text-overflow: ellipsis;
       }
 
+      /* What the strip says, rather than hears: it wraps rather than being cut off. */
+      .dictation .said {
+        flex: 1;
+        min-width: 14em;
+        color: var(--muted);
+      }
+
       .dictation .keys {
         flex: none;
         color: var(--muted);
@@ -238,8 +245,9 @@
         <button data-state="tidying">Tidying up, ⌘J</button>
         <button data-state="refused">Microphone refused</button>
         <button data-state="download">Language to download</button>
+        <button data-state="whisper">Windows, first ⌘D</button>
         <button data-state="settings">Settings → Writing</button>
-        <span class="note">A reply to Anna, started with ⌘D while reading her mail. Light or dark follows the system.</span>
+        <span class="note">A reply to Anna, started with ⌘D while reading her mail; Ctrl+D on Windows and Linux. Light or dark follows the system.</span>
       </div>
 
       <div class="window" data-view="composer">
@@ -283,9 +291,9 @@ Fynn</span></div>
             <!-- The strip, in each state. -->
             <div class="dictation" data-strip="tapped" style="--level: 0.6" role="status" aria-label="Dictation">
               <span class="listening" aria-hidden="true"></span>
-              <span class="language" title="Switch language  ⌥⌘D">EN</span>
+              <span class="language" title="Switch language  ⌘⇧D">EN</span>
               <span class="heard">I can bring the slides from last time and if Jonas wants to</span>
-              <span class="keys"><kbd>⌘D</kbd> stops <kbd>⌥⌘D</kbd> Deutsch</span>
+              <span class="keys"><kbd>⌘D</kbd> stops <kbd>⌘⇧D</kbd> Deutsch</span>
             </div>
 
             <div class="dictation" data-strip="held" data-held style="--level: 0.9" role="status" aria-label="Dictation" hidden>
@@ -297,7 +305,7 @@ Fynn</span></div>
 
             <div class="dictation" data-strip="stopped" role="status" aria-label="Dictation" hidden>
               <span data-icon="mic-off" data-size="14"></span>
-              <span class="heard" style="font-style: normal">38 words dictated. <kbd>⌘Z</kbd> takes them back.</span>
+              <span class="said">38 words dictated. <kbd>⌘Z</kbd> takes them back.</span>
               <button class="ghost small"><span data-icon="sparkles" data-size="14"></span> Tidy up <kbd>⌘J</kbd></button>
             </div>
 
@@ -315,9 +323,16 @@ Fynn</span></div>
 
             <div class="dictation" data-strip="download" role="status" hidden>
               <span data-icon="download" data-size="14"></span>
-              <span class="heard" style="font-style: normal">German needs a download of about 100 MB, once. Listening starts when it's done.</span>
+              <span class="said">German needs a download of about 100 MB, once. Listening starts when it's done.</span>
               <progress value="0.42"></progress>
               <span class="keys"><kbd>Esc</kbd> stops</span>
+            </div>
+
+            <div class="dictation" data-strip="whisper" role="status" hidden>
+              <span data-icon="download" data-size="14"></span>
+              <span class="said">Dictation on this computer needs a speech model, 574 MB, downloaded once. Nothing you say leaves this computer.</span>
+              <button class="ghost small">Download</button>
+              <button class="ghost small">Not now</button>
             </div>
 
             <div class="composer-foot">
@@ -344,12 +359,16 @@ Fynn</span></div>
             <input type="checkbox" checked />
           </div>
           <div class="row">
-            <div>Languages<p>The conversation's to begin with; <kbd>⌥⌘D</kbd> switches.</p></div>
+            <div>Languages<p>The conversation's to begin with; <kbd>⌘⇧D</kbd> switches.</p></div>
             <span class="muted small">English ✓ · German <button class="link">Download, 100 MB</button></span>
           </div>
           <div class="row">
             <div>Recognise speech with<p>On this Mac, nothing you say leaves it, also offline.</p></div>
-            <select><option>This Mac</option><option>OpenAI, your AI provider</option></select>
+            <select><option>This Mac</option><option>Whisper, also for mixed languages</option><option>OpenAI, your AI provider</option></select>
+          </div>
+          <div class="row">
+            <div>Whisper's model<p>Shown when Whisper is picked, and always on Windows and Linux.</p></div>
+            <select><option>Accurate, 574 MB</option><option>Fast, 190 MB</option></select>
           </div>
           <div class="row">
             <div>Tidy up what I dictate with AI<p>Takes out “ähm”, mends punctuation, writes it as How you write says.</p></div>
@@ -385,7 +404,7 @@ Fynn</span></div>
       const $ = (s) => document.querySelector(s)
       const $$ = (s) => [...document.querySelectorAll(s)]
       // Which message each state shows: what was final so far, all of it once stopped, or nothing yet.
-      const BODY = { tapped: 'listening', held: 'listening', stopped: 'stopped', tidying: 'tidying', refused: 'empty', download: 'empty' }
+      const BODY = { tapped: 'listening', held: 'listening', stopped: 'stopped', tidying: 'tidying', refused: 'empty', download: 'empty', whisper: 'empty' }
       const show = (state) => {
         const settings = state === 'settings'
         $('[data-view="composer"]').hidden = settings
@@ -404,7 +423,7 @@ Fynn</span></div>
           show(button.dataset.state)
         }
       }
-      // A state to open with: voice.html#held, #stopped, #tidying, #refused, #download or #settings.
+      // A state to open with: voice.html#held, #stopped, #tidying, #refused, #download, #whisper or #settings.
       ;($(`.states [data-state="${location.hash.slice(1)}"]`) ?? $('.states button')).click()
     </script>
   </body>

@@ -135,4 +135,4 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do), `test/fake-reminders.js` (the Reminders helper),
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js`.
 - Packaging: `scripts/package.sh` for the Mac; for Windows and Linux, electron-builder with `build` in `package.json`
-  (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md); dictation, designed and not built: [VOICE.md](VOICE.md). Design mockups: `design/`.
+  (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md); dictation on all three systems, designed and not built: [VOICE.md](VOICE.md). Design mockups: `design/`.
