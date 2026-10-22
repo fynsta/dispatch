@@ -208,7 +208,18 @@ export const peopleKeys = () => ({ smime: {}, pgp: {}, ...read('keys.json', {}) 
 export const savePeopleKeys = (keys) => write('keys.json', keys)
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
-export const oauthClients = () => read('oauth.json', {})
+// A copy built to send to someone (`npm run package:share`) carries oauth.json in its Resources, so it signs in with
+// Google and Microsoft without anyone putting the file in place; one in the app data still comes first.
+export const oauthClients = () => read('oauth.json', null) ?? bundledOauthClients()
+
+function bundledOauthClients() {
+  if (!process.resourcesPath) return {}
+  try {
+    return JSON.parse(readFileSync(join(process.resourcesPath, 'oauth.json'), 'utf8'))
+  } catch {
+    return {}
+  }
+}
 export const saveOauthClients = (clients) => write('oauth.json', clients)
 
 // Preferences: { imagesFrom: [addresses, and @domains, whose mail shows remote images without asking],

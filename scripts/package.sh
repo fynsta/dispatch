@@ -1,5 +1,6 @@
 #!/bin/zsh
-# Builds Dispatch.app and installs it in ~/Applications.
+# Builds Dispatch.app and installs it in ~/Applications. With --share it carries oauth.json in its Resources, so it
+# signs in with Google and Microsoft wherever it goes, and stays in dist/app for scripts/share-mac.sh to zip.
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
@@ -11,18 +12,27 @@ npm run helper
 scripts/build-speech.sh
 whisper=()
 [[ -x vendor/whisper/whisper-server ]] && whisper=(--extra-resource=vendor/whisper)
+share=()
+if [[ ${1:-} == --share ]]; then
+  oauth=~/Library/Application\ Support/Dispatch/oauth.json
+  [[ -f $oauth ]] || { echo "No $oauth: Google and Microsoft sign-in need it (see the README)." >&2; exit 1; }
+  mkdir -p dist/share
+  cp "$oauth" dist/share/oauth.json
+  share=(--extra-resource=dist/share/oauth.json)
+fi
 # --icon also finds assets/Dispatch.icon beside the .icns, the Liquid Glass icon macOS 26 draws; the .icns stays
 # for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
 # dispatch: links are Dispatch's own, for Shortcuts, Raycast and scripts.
+# Of dist/, only the UI goes into the app: the helpers go in as Resources, and the rest are builds and zips.
 npx electron-packager . Dispatch \
   --platform=darwin --arch="$(uname -m)" --out=dist/app --overwrite \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
-  --ignore='^/(ui|scripts|site|assets|native|vendor|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
+  --ignore='^/(ui|scripts|site|assets|native|vendor|\.claude)($|/)' --ignore='^/vite\.config\.ts$' --ignore='^/dist/(?!ui($|/))'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 # The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
 # an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,
@@ -36,6 +46,10 @@ if [[ -n $identity ]]; then
 else
   echo "No Apple Development certificate; signing ad hoc, so macOS will ask for the keychain again." >&2
   scripts/harden-mac.sh "$app" -
+fi
+if (( $#share )); then
+  echo "$PWD/$app"
+  exit
 fi
 rm -rf ~/Applications/Dispatch.app
 cp -R "$app" ~/Applications/

@@ -151,6 +151,23 @@ describe('settings', () => {
     expect(accounts.oauthClients()).toEqual({ google: { clientId: 'g' } })
   })
 
+  it("reads OAuth clients from the app's Resources when the app data has none", async () => {
+    const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const resources = mkdtempSync(join(tmpdir(), 'dispatch-resources-'))
+    writeFileSync(join(resources, 'oauth.json'), JSON.stringify({ microsoft: { clientId: 'm' } }))
+    process.resourcesPath = resources
+    try {
+      rmSync(join(userData, 'oauth.json'), { force: true })
+      expect(accounts.oauthClients()).toEqual({ microsoft: { clientId: 'm' } })
+      writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'g' } }))
+      expect(accounts.oauthClients()).toEqual({ google: { clientId: 'g' } })
+    } finally {
+      delete process.resourcesPath
+      rmSync(resources, { recursive: true })
+    }
+  })
+
   it('merges changes into the settings', () => {
     accounts.updateSettings({ imagesFrom: ['a@example.com'] })
     accounts.updateSettings({ snippets: [{ name: 'hi', text: 'Hello' }] })

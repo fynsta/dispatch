@@ -1,0 +1,47 @@
+Dispatch, a keyboard-first mail app for the Mac
+
+You need a Mac with Apple silicon (M1 or newer) and macOS 13 or later.
+
+
+1. Install it
+
+   Drag Dispatch.app into your Applications folder.
+
+
+2. Open it the first time
+
+   Dispatch isn't notarized by Apple yet, so macOS blocks it the first time:
+
+   - Double-click Dispatch. macOS says it can't check the app for malicious software. Click Done.
+   - Open System Settings → Privacy & Security, scroll down to "Dispatch was blocked…",
+     click Open Anyway and confirm with your password.
+
+   After that it opens normally.
+
+   If you'd rather use Terminal, run this once instead, then open Dispatch:
+
+       xattr -dr com.apple.quarantine /Applications/Dispatch.app
+
+
+3. Sign in
+
+   Type your address, and Dispatch signs in to your own mail: Gmail and Microsoft through
+   their sign-in page, other providers with your password.
+
+   Google might say it hasn't verified the app. Click Advanced, then Go to Dispatch.
+   A work or university Microsoft account may need its IT admin to allow Dispatch first.
+
+
+4. macOS asks for permissions
+
+   Dispatch asks for the Keychain (to keep your passwords safe), and later for the microphone
+   (dictation, ⌘D) and Reminders, but only when you first use them.
+
+
+5. Updates
+
+   This version doesn't update itself. When you get a new copy, replace Dispatch.app in
+   Applications. Your accounts and settings stay.
+
+Your mail stays on your Mac and with your mail provider. Nothing goes to me.
+Have fun, and tell me what you think!
