@@ -128,6 +128,28 @@ It holds the accounts' passwords and tokens to do that. Two consequences:
   awake.
 - *Microsoft:* Graph's change notifications can come to the service the same way, a subscription the devices renew.
 
+**Where it runs, and who pays.** The service is one small Node process with the same ImapFlow and Nodemailer code,
+so it can sit on a container host (Fly.io, Railway, a Hetzner box with Docker) without a machine to look after. It
+isn't a fit for serverless: IDLE needs a connection that stays open, though send later and snooze would do on timers.
+
+- *What it costs:* an account is one connection in IDLE, mostly idle, so memory sets the limit. By estimate, not
+  measured: a few hundred accounts on a 1 GB machine, a thousand or two on 4 GB, and beyond that accounts are shared
+  out between workers by id, with a small database for the job queue and the encrypted credentials. Bursts count more
+  than the average: a reconnect storm after a restart, or Monday's mail all at once, so reconnects are staggered and
+  the jobs run from a queue. The measuring is a task of its own: 500 to 1,000 IDLE connections against Dovecot.
+- *What it costs the user in trust:* the passwords and tokens leave the Mac, encrypted at rest with a key kept apart
+  from the database, and the service sees mail to run filters. So it is opt-in per account, and the Mac alone keeps
+  working as today.
+- *Paid:* hosting costs per account, and for Gmail the yearly CASA assessment, so the service is the natural thing to
+  charge for, and the app stays free. Free: Dispatch on the Mac, and on the phone, with snooze, send later, mute and
+  filters running when a device is awake, as now. Paid: the service on top, with push at once, and snooze, send later,
+  mute and filters running with every device asleep, and the settings kept in step between devices. Self-hosting the
+  same service from a Docker image stays possible for people who want it for nothing and run it themselves; it keeps
+  the paid plan honest, and answers anyone who won't hand over their passwords.
+- *What it needs besides:* a way to take payment and tell which accounts have paid, which is more to build and to run
+  (tax, refunds, a privacy policy that names the processor); and a decision whether the Google sign-in verification
+  and CASA are paid for from those fees.
+
 **How much:** one person working with agents, full-time weeks.
 
 | Piece | Weeks |
@@ -150,7 +172,9 @@ of its own. It's dead whenever the Mac sleeps.
 - Check which socket and SQLite plugins hold up (TLS with STARTTLS, FTS5), and whether ImapFlow runs over a socket
   shim or the IMAP layer needs writing against the plugin.
 - Decide whether Gmail goes through the service (CASA) or keeps to its own push.
-- Decide where the service runs and what it costs per account, and who may use it.
+- Decide where the service runs, whether it is a paid feature (and what stays free), and whether a self-hosted image
+  ships beside it.
+- Measure how many accounts one machine holds before pricing anything.
 - Demos: `scripts/demo/` films the Mac's window; the phone needs a driver of its own on the iOS Simulator.
 
 **Not planned:** an iPad layout (the phone's, wider, at first), Apple Watch, widgets.
