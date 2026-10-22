@@ -4618,6 +4618,28 @@ summary {
   flex: 1;
 }
 
+/* Address books: the form adding one, its fields above each other. */
+.address-book-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+
+.address-book-form h3 {
+  margin: 0;
+  font-size: var(--text);
+}
+
+.address-book-form .feed-actions {
+  margin-top: var(--s1);
+}
+
+.address-books .calendar-group .ghost {
+  display: flex;
+  margin-bottom: var(--s1);
+}
+
 /* Settings → Shortcuts: each shortcut, its keys beside it. */
 .key-settings h3 {
   margin: var(--s6) 0 var(--s1);

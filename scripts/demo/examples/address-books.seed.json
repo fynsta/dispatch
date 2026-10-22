@@ -1,0 +1,19 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "addressBook": [
+    { "name": "Clara Neumann", "email": "clara@neumann-design.test", "organization": "Neumann Design", "title": "Art Director" },
+    { "name": "Tobias Brandt", "email": "tobias.brandt@posteo.test", "organization": "Nord Rowing Club", "title": "Captain" },
+    { "name": "Oma Gerda", "email": "gerda.klein@web.test" }
+  ],
+  "directory": [
+    { "name": "Lena Kraus", "email": "lena.kraus@example.com", "title": "Platform Engineer", "department": "Engineering" },
+    { "name": "Lars Krämer", "email": "lars.kraemer@example.com", "title": "Head of Finance", "department": "Finance" },
+    { "name": "Leonie Kraft", "email": "leonie.kraft@example.com", "title": "Recruiter", "department": "People" }
+  ],
+  "messages": [
+    { "from": "Jonas Weber <jonas@northwind.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 3000, "seen": true },
+    { "from": "Mila Krause <mila@test.local>", "to": "Jonas Weber <jonas@northwind.test>", "folder": "Sent", "subject": "Re: Q3 numbers", "text": "Thanks Jonas, looks good.", "minutesAgo": 2900 },
+    { "from": "Lena Kraus <lena.kraus@example.com>", "subject": "Deploy on Friday", "text": "Hi Mila,\n\nare we still on for the deploy on Friday?\n\nLena", "minutesAgo": 90 }
+  ]
+}

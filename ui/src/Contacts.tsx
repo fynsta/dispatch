@@ -34,7 +34,7 @@ type Props = {
 
 /**
  * People, in the sidebar: everyone you have mail with, the last you wrote with first, and your saved contacts; the one picked shows in the person panel
- * beside. Typing filters them by name, address and organisation.
+ * beside. Typing filters them by name, address and organisation, and adds whom the company directories have for it.
  */
 export function Contacts({ contacts, total, filter, index, field, onFilter, onSelect, onOpen, onMenu }: Props) {
   const list = useRef<HTMLDivElement>(null)
@@ -94,8 +94,8 @@ export function Contacts({ contacts, total, filter, index, field, onFilter, onSe
                   <span className="muted">{c.address}</span>
                 </span>
                 <span className="place muted">{place}</span>
-                <span className="date" title={c.count ? t('{fromYou} from you, {fromThem} from them', { fromYou: c.fromYou, fromThem: c.fromThem }) : t('A saved contact')}>
-                  {c.count ? `${c.count} · ${shortDate(c.last!)}` : t('Saved')}
+                <span className="date" title={c.count ? t('{fromYou} from you, {fromThem} from them', { fromYou: c.fromYou, fromThem: c.fromThem }) : c.directory ? t('In a company directory') : t('A saved contact')}>
+                  {c.count ? `${c.count} · ${shortDate(c.last!)}` : c.directory && !c.saved ? t('Directory') : t('Saved')}
                 </span>
                 <button className="icon small more" title={t('Actions  .')} aria-label={t('Actions for {name}', { name: c.name || c.address })} onClick={menu(c, i)}>
                   <Ellipsis size={15} />

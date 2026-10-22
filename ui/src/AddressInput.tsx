@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { api, formatPerson, type Contact } from './api'
+import { api, formatPerson, type Contact, type DirectoryPerson } from './api'
 
 // The people to suggest, fetched once and again after ten minutes.
 let contacts: { at: number; list: Promise<Contact[]> } | null = null
@@ -28,7 +28,7 @@ function suggest(list: Contact[], text: string, taken: string) {
     .map(({ c }) => c)
 }
 
-/** A recipients field: comma-separated addresses, with people suggested as you type. */
+/** A recipients field: comma-separated addresses, with people suggested as you type, and then whom the company directories have. */
 export function AddressInput({
   value,
   onChange,
@@ -52,7 +52,27 @@ export function AddressInput({
 
   const cut = value.lastIndexOf(',') + 1
   const typed = value.slice(cut)
-  const matches = open ? suggest(people, typed, value.slice(0, cut).toLowerCase()) : []
+  const term = typed.trim()
+  // The directories are asked once typing pauses; the server answers none where there are no directories.
+  const [found, setFound] = useState<{ term: string; people: Contact[] }>({ term: '', people: [] })
+  useEffect(() => {
+    if (!open || term.length < 2 || term.includes('@') || found.term === term) return
+    let current = true
+    const timer = setTimeout(() => {
+      api<DirectoryPerson[]>(`directory?q=${encodeURIComponent(term)}`)
+        .then((list) => current && setFound({ term, people: list.map((p) => ({ name: p.name, address: p.addresses[0], weight: 0 })) }))
+        .catch(() => {})
+    }, 200)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [open, term])
+  const taken = value.slice(0, cut).toLowerCase()
+  const known = open ? suggest(people, typed, taken) : []
+  const matches = open
+    ? [...known, ...(found.term === term ? found.people.filter((p) => !taken.includes(p.address) && !known.some((k) => k.address === p.address)) : [])].slice(0, 8)
+    : []
 
   function pick(c: Contact) {
     onChange(`${value.slice(0, cut)}${cut ? ' ' : ''}${formatPerson(c)}, `)

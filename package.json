@@ -29,6 +29,7 @@
     "fast-xml-parser": "^5.11.2",
     "html-to-text": "^10.0.1",
     "imapflow": "^2.5.9",
+    "ldapts": "^9.2.0",
     "linkedom": "^0.18.14",
     "mailparser": "^3.10.0",
     "node-forge": "^1.4.0",

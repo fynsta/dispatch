@@ -1,9 +1,10 @@
 // Adds a test account to the demo backend and puts mail in its inbox, and events in its calendars, for scripts/demo/run.sh.
 // What goes in is the default below, or DEMO_SEED, a JSON file of the same shape beside the driver (<driver>.seed.json).
 import { ImapFlow } from 'imapflow'
+import { Client } from 'ldapts'
 import { readFileSync } from 'node:fs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_AI, DEMO_SEED } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_LDAP, DEMO_AI, DEMO_SEED } = process.env
 
 const seed = DEMO_SEED
   ? JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -91,6 +92,59 @@ if (seed.calendars?.length) {
     }
   }
   await api(`accounts/${account.id}/calendar`, { url: DEMO_CALDAV })
+}
+
+// `addressBook`: contacts on Radicale, in an address book of the account's, as a phone would keep them there; Dispatch
+// doesn't read it until the driver adds it. Each { name, email, organization, title }.
+if (seed.addressBook?.length) {
+  const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
+  const path = new URL(`/${encodeURIComponent(email)}/contacts/`, DEMO_CALDAV)
+  const body = `<?xml version="1.0"?><d:mkcol xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:set><d:prop>
+    <d:resourcetype><d:collection/><c:addressbook/></d:resourcetype><d:displayname>Contacts</d:displayname></d:prop></d:set></d:mkcol>`
+  for (let tries = 0; ; tries++) {
+    const made = await fetch(path, { method: 'MKCOL', headers: { ...auth, 'content-type': 'application/xml' }, body }).catch(() => null)
+    if (made?.status === 201) break
+    if (tries > 40) throw new Error(`Radicale did not make the address book: ${made?.status}`)
+    await new Promise((r) => setTimeout(r, 500))
+  }
+  for (const c of seed.addressBook) {
+    const [given, ...rest] = c.name.split(' ')
+    const card = ['BEGIN:VCARD', 'VERSION:3.0', `UID:${crypto.randomUUID()}`, `FN:${c.name}`, `N:${rest.join(' ')};${given};;;`, `EMAIL;TYPE=INTERNET:${c.email}`]
+    if (c.organization) card.push(`ORG:${escape(c.organization)}`)
+    if (c.title) card.push(`TITLE:${escape(c.title)}`)
+    const put = await fetch(new URL(`${crypto.randomUUID()}.vcf`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/vcard' }, body: [...card, 'END:VCARD'].join('\r\n') + '\r\n' })
+    if (!put.ok) throw new Error(`Radicale refused ${c.name}: ${put.status}`)
+  }
+}
+
+// `directory`: colleagues in OpenLDAP (test/ldap), under ou=people,dc=example,dc=com: { name, email, title, department }.
+if (seed.directory?.length) {
+  const client = new Client({ url: DEMO_LDAP })
+  for (let tries = 0; ; tries++) {
+    try {
+      await client.bind('cn=admin,dc=example,dc=com', 'secret')
+      break
+    } catch (e) {
+      if (tries > 40) throw e
+      await new Promise((r) => setTimeout(r, 500))
+    }
+  }
+  for (const p of seed.directory) {
+    const uid = p.email.split('@')[0]
+    const [given, ...rest] = p.name.split(' ')
+    await client.add(`uid=${uid},ou=people,dc=example,dc=com`, {
+      objectClass: ['inetOrgPerson'],
+      uid,
+      cn: p.name,
+      givenName: given,
+      sn: rest.join(' ') || given,
+      mail: p.email,
+      o: p.organization ?? 'Example GmbH',
+      ...(p.title && { title: p.title }),
+      ...(p.department && { ou: p.department }),
+    })
+  }
+  await client.unbind()
 }
 
 // Each mailbox a message goes to, by address: the account's, or with `account` one of the `others`.

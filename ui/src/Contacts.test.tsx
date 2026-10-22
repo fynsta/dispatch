@@ -46,12 +46,13 @@ const info = (c: Correspondent): PersonInfo => ({
   syncing: false,
 })
 
-async function start(settings = {}, accounts = [me]) {
+async function start(settings = {}, accounts = [me], routes: (server: FakeServer) => void = () => {}) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
   const server = new FakeServer({ accounts, mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
   server.on('GET settings', () => settings)
   server.on('GET people', () => people)
   server.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address'))!))
+  routes(server)
   server.install()
   render(<App />)
   await waitFor(() => expect(document.querySelector('.row')).toBeTruthy())
@@ -211,6 +212,51 @@ describe('saving someone to contacts', () => {
     await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'google', email: 'me@work.example', ask: ['save-contacts'] }))
     fireEvent.keyDown(sheet, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('address books', () => {
+  const directory = { id: 'b1', kind: 'ldap' as const, name: 'ldap.example.com', url: 'ldaps://ldap.example.com', username: null, account: null, base: 'dc=example,dc=com', added: day(1) }
+  const icloud = { id: 'b2', kind: 'carddav' as const, name: 'me@icloud.com', url: 'https://contacts.icloud.com/1/', username: 'me@icloud.com', account: null, base: null, added: day(1), count: 3, writable: true }
+
+  it('adds whom the directories have to what People is filtered by, and saves them to a CardDAV address book', async () => {
+    const server = await start({}, [me], (server) => {
+      server.on('GET address-books', () => [directory, icloud])
+      server.on('POST contacts/save', () => ({ saved: true }))
+    })
+    server.on('GET directory', ({ params }) =>
+      params.get('q') === 'kra'
+        ? [
+            { name: 'Lena Kraus', addresses: ['lena@example.com'], organization: 'Example GmbH', department: 'Platform', title: 'Engineer' },
+            // Someone People lists already isn't listed twice.
+            { name: 'Anna Schmidt', addresses: ['anna@acme.example'], organization: null, department: null, title: null },
+          ]
+        : [],
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^People/ }))
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    press('/')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'kra' } })
+    await waitFor(() => expect(rows()).toEqual(['Lena Kraus']))
+    expect(server.requests('GET directory').at(-1)!.params.get('q')).toBe('kra')
+    expect(document.querySelector('.row.contact .place')?.textContent).toBe('Engineer · Example GmbH')
+    expect(document.querySelector('.row.contact .date')?.textContent).toBe('Directory')
+
+    fireEvent.contextMenu(document.querySelector('.row.contact')!, { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Lena Kraus to contacts' }))
+    await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
+    expect(server.requests('POST contacts/save')[0].body).toEqual({ bookId: 'b2', address: 'lena@example.com', name: 'Lena Kraus', organization: 'Example GmbH' })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lena Kraus to me@icloud.com'))
+    expect(document.querySelector('.row.contact .date')?.textContent).toBe('Saved')
+  })
+
+  it('asks the directories nothing without one', async () => {
+    const server = await start({}, [me], (server) => server.on('GET address-books', () => [icloud]))
+    await openContacts()
+    press('/')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'kra' } })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(server.requests('GET directory')).toEqual([])
   })
 })
 

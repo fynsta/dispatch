@@ -74,8 +74,9 @@ export default {
     'Die Kalender deiner Konten und die, denen du folgst, in der Seitenleiste und der Befehlspalette, und der Tag neben den E-Mails. Ausgeschaltet werden sie nicht geladen und ihre Kurzbefehle tun nichts.',
   'Manage calendars': 'Kalender verwalten',
   People: 'Personen',
-  'Everyone you’ve written to and your Google and Outlook contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.':
-    'Alle, denen du geschrieben hast, und deine Google- und Outlook-Kontakte, in der Seitenleiste und der Befehlspalette. Die Personenleiste neben einer Unterhaltung bleibt so oder so.',
+  'Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.':
+    'Alle, denen du geschrieben hast, und deine Kontakte, in der Seitenleiste und der Befehlspalette. Die Personenleiste neben einer Unterhaltung bleibt so oder so.',
+  'Address books': 'Adressbücher',
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
   'Their mail goes to Trash, by a filter in each account, which Filters list too.': 'Ihre E-Mails landen im Papierkorb, durch einen Filter in jedem Konto, der auch unter „Filter“ steht.',

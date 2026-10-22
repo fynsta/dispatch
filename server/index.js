@@ -5,6 +5,7 @@ import { getAccount, listAccounts, removeAccount, removeSmime, saveAccount, save
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
+import * as addressBooks from './addressbooks.js'
 import * as caldav from './caldav.js'
 import { block, unblock } from './block.js'
 import * as calendars from './calendars.js'
@@ -305,6 +306,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     mailbox.forget(req.params.id)
     calendars.forget(req.params.id)
     outbox.forget(req.params.id)
+    addressBooks.removeFor(req.params.id)
     removeAccount(req.params.id)
     log.info('accounts: removed', { account: req.params.id })
     res.json({})
@@ -950,11 +952,39 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
 
-  // Save to contacts: adds someone to a Google or Microsoft account's contacts; see save-contact.js.
+  // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
   app.post('/api/contacts/save', async (req, res) => {
-    const { accountId, address, name, organization } = req.body
-    await saveContact(getAccount(accountId), { address, name, organization })
+    const { accountId, bookId, address, name, organization } = req.body
+    await saveContact(bookId ? { book: String(bookId) } : getAccount(accountId), { address, name, organization })
     res.json({ saved: true })
+  })
+
+  // Address books beside the accounts' contacts, CardDAV and LDAP, to add, read again and remove; see addressbooks.js.
+  // What they hold shows through People, the person panel and the suggestions, as the accounts' contacts do.
+  app.get('/api/address-books', (req, res) => res.json(addressBooks.list()))
+
+  // The contacts that come with Google and Microsoft accounts, as the same sheet lists them: how many, or what went wrong,
+  // or that the account hasn't allowed them; and reading an account's again.
+  app.get('/api/account-contacts', async (req, res) => res.json(await pictures.accountContacts()))
+
+  app.post('/api/account-contacts/:id/refresh', async (req, res) => res.json(await pictures.readContactsAgain(getAccount(req.params.id))))
+
+  app.post('/api/address-books', async (req, res) => {
+    const { kind, url, username, password, base, account } = req.body
+    res.json(await addressBooks.add({ kind, url, username, password, base, account }))
+  })
+
+  app.post('/api/address-books/:id/refresh', async (req, res) => res.json(await addressBooks.refresh(req.params.id)))
+
+  app.delete('/api/address-books/:id', (req, res) => {
+    addressBooks.remove(req.params.id)
+    res.json({})
+  })
+
+  // The people in the LDAP directories whose name or address has every word typed, for suggestions and People's filter.
+  app.get('/api/directory', async (req, res) => {
+    const text = String(req.query.q ?? '').trim()
+    res.json(text.length < 2 ? [] : await addressBooks.search(text))
   })
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.

@@ -177,8 +177,9 @@ app.whenReady().then(async () => {
   try {
     const helpers = fs.readFileSync(path.join(__dirname, 'helpers.js'), 'utf8')
     const driver = fs.readFileSync(DEMO_DRIVER, 'utf8')
-    // `servers`: the ports of the Dovecot and Mailpit in Docker, for a driver that adds the account itself.
-    const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null })
+    // `servers`: the ports of the Dovecot and Mailpit in Docker, for a driver that adds the account itself, and the addresses
+    // of Radicale and OpenLDAP, for one that adds address books.
+    const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null, dav: process.env.DEMO_DAV || null, ldap: process.env.DEMO_LDAP || null })
     // `demoProviders`: whether Google's and Microsoft's stand-ins are there, with PROVIDERS=1, for consent().
     const result = await win.webContents.executeJavaScript(`window.demoProviders = ${Boolean(process.env.DEMO_PROVIDERS)}\n;${helpers}\n;(${driver.trim().replace(/;$/, '')})({ ...window.demo, servers: ${servers} }).then(JSON.stringify)`)
     console.log('Driver returned:', result)

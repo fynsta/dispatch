@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto'
+import { addressBooks, getAccount, removeSecret, saveAddressBooks, setSecret } from './accounts.js'
+import * as carddav from './carddav.js'
+import { hostOf } from './dav.js'
+import * as ldap from './ldap.js'
+import * as log from './log.js'
+
+/*
+ * Address books beside the accounts' own contacts: CardDAV ones (iCloud, Fastmail, Nextcloud…), whose people count as saved
+ * contacts as Google's and Outlook's do, and company LDAP directories, searched as recipients are typed and People is
+ * filtered, and asked who has an address for the person panel. pictures.js asks here as it asks Google and Microsoft.
+ * A CardDAV book is read whole and kept for hours, as Google's contacts are; what a directory answered, for an hour.
+ */
+
+const FRESH = 6 * 3600_000
+const RETRY = 10 * 60_000
+const LOOKUP = 3600_000
+
+const read = new Map() // CardDAV book id → { value: Promise<{ books, contacts }>, until }
+const status = new Map() // book id → { count, error, checked }
+const looked = new Map() // `${book id} ${address}` → { value: Promise, until }
+
+/**
+ * The address books as Settings shows them, without their passwords: each with how many people it had (`count`), whether
+ * Save to contacts may add to it (`writable`), or what went wrong (`error`), once it was read.
+ */
+export function list() {
+  return addressBooks().map(({ id, kind, name, url, username, account, base, added }) => ({ id, kind, name, url, username: username ?? null, account: account ?? null, base: base ?? null, added, ...status.get(id) }))
+}
+
+const shown = (id) => list().find((b) => b.id === id)
+
+/**
+ * Adds an address book, once it answers: CardDAV at `url`, or found from the address signed in with, signing in as `username`
+ * with `password` or as the password account `account`; or an LDAP directory at `url`, under `base` or the one it names,
+ * signed in as `username` or anonymously. The same one added again replaces it.
+ */
+export async function add({ kind, url = '', username = '', password = '', base = '', account = null }) {
+  url = String(url).trim()
+  username = String(username).trim()
+  base = String(base).trim()
+  if (kind !== 'carddav' && kind !== 'ldap') throw new Error('An address book is CardDAV or LDAP.')
+  if (kind === 'ldap' && !url) throw new Error('Give the directory’s server, such as ldaps://ldap.example.com.')
+  if (kind === 'carddav' && !account && !(username && password)) throw new Error('Give the username and password the contacts server signs in with.')
+  if (kind === 'ldap' && !/^ldaps?:\/\//i.test(url)) url = `ldaps://${url}`
+  const owner = account ? getAccount(account) : null
+  // The same sign-in at a CardDAV host, or the same directory, is the same book.
+  const same = addressBooks().find((b) => b.kind === kind && (owner ? b.account === owner.id : !b.account && b.username === (username || null) && (kind === 'carddav' || b.url === url)))
+  const book = { id: same?.id ?? `book-${randomUUID()}`, kind, username: owner ? null : username || null, account: owner?.id ?? null, base: base || null }
+  // Tried with the new password before it replaces the one kept.
+  const trial = { ...book, id: `${book.id}-trying` }
+  if (password) setSecret(trial.id, password)
+  try {
+    if (kind === 'carddav') {
+      book.url = await carddav.find(trial, url || undefined)
+      book.name = owner?.email ?? username
+    } else {
+      book.url = url
+      book.base = (await ldap.check({ ...trial, url: book.url })).base
+      book.name = hostOf(book.url.replace(/^ldaps?/i, 'http'))
+    }
+  } finally {
+    removeSecret(trial.id)
+  }
+  if (password) setSecret(book.id, password)
+  else if (kind === 'ldap' && !username) removeSecret(book.id)
+  const saved = { ...book, added: same?.added ?? new Date().toISOString() }
+  saveAddressBooks(same ? addressBooks().map((b) => (b.id === same.id ? saved : b)) : [...addressBooks(), saved])
+  forget(book.id)
+  log.info('address books: added one', { kind })
+  if (kind === 'carddav') await contactsOf(saved)
+  else status.set(book.id, { checked: new Date().toISOString() })
+  return shown(book.id)
+}
+
+/** Stops reading an address book, and forgets its password. */
+export function remove(id) {
+  saveAddressBooks(addressBooks().filter((b) => b.id !== id))
+  removeSecret(id)
+  forget(id)
+  status.delete(id)
+}
+
+/** The address books that sign in as `accountId`, which go with it. */
+export function removeFor(accountId) {
+  for (const book of addressBooks()) if (book.account === accountId) remove(book.id)
+}
+
+/** Reads a book again now: a CardDAV book's people, or whether a directory answers. */
+export async function refresh(id) {
+  const book = addressBooks().find((b) => b.id === id)
+  if (!book) throw new Error('That address book is no longer there.')
+  forget(id)
+  if (book.kind === 'carddav') await contactsOf(book)
+  else
+    await ldap.check(book).then(
+      () => status.set(id, { checked: new Date().toISOString() }),
+      (error) => status.set(id, { checked: new Date().toISOString(), error: error.message }),
+    )
+  return shown(id)
+}
+
+function forget(id) {
+  read.delete(id)
+  for (const key of looked.keys()) if (key.split(' ')[0] === id) looked.delete(key)
+}
+
+/** A CardDAV book's address books and people, kept for hours; none for minutes when it can't be read. */
+function contactsOf(book) {
+  const entry = read.get(book.id)
+  if (entry && (!entry.until || entry.until > Date.now())) return entry.value
+  const failures = `address book ${book.id}`
+  const fresh = {
+    value: carddav.contacts(book).then(
+      (value) => {
+        fresh.until = Date.now() + FRESH
+        status.set(book.id, { count: new Set(value.contacts.flatMap((c) => c.addresses)).size, writable: value.books.some((b) => b.writable), checked: new Date().toISOString() })
+        if (log.recovered(failures)) log.info('address books: working again', { book: book.id })
+        return value
+      },
+      (error) => {
+        fresh.until = Date.now() + RETRY
+        status.set(book.id, { checked: new Date().toISOString(), error: error.message })
+        log.failing(failures, 'address books: could not read one', { book: book.id, error })
+        return { books: [], contacts: [] }
+      },
+    ),
+  }
+  read.set(book.id, fresh)
+  return fresh.value
+}
+
+const cardBooks = () => addressBooks().filter((b) => b.kind === 'carddav')
+const directories = () => addressBooks().filter((b) => b.kind === 'ldap')
+
+/** The people in CardDAV books, by address, as pictures.js keeps profiles: saved contacts, with their pictures. */
+export async function saved() {
+  const people = new Map()
+  for (const { contacts } of await Promise.all(cardBooks().map(contactsOf))) {
+    for (const card of contacts) {
+      for (const address of card.addresses) {
+        if (people.has(address)) continue
+        people.set(address, {
+          name: card.name,
+          addresses: card.addresses.filter((a) => a !== address),
+          organization: card.organization,
+          title: card.title,
+          department: card.department,
+          photo: card.photo,
+          saved: true,
+        })
+      }
+    }
+  }
+  return people
+}
+
+// Pictures are asked for by every row of a list: a directory is asked a few at a time, not by a connection for each.
+const AT_ONCE = 3
+let running = 0
+const waiting = []
+async function queued(work) {
+  if (running >= AT_ONCE) await new Promise((resolve) => waiting.push(resolve))
+  running++
+  try {
+    return await work()
+  } finally {
+    running--
+    waiting.shift()?.()
+  }
+}
+
+/** Who has `address` in a directory, each directory asked once an hour; undefined for nobody. */
+export async function lookup(address) {
+  for (const book of directories()) {
+    const key = `${book.id} ${address}`
+    let entry = looked.get(key)
+    if (!entry || entry.until < Date.now()) {
+      entry = { value: queued(() => ldap.lookup(book, address)).catch((error) => (log.failing(`directory ${book.id}`, 'address books: could not ask a directory', { book: book.id, error }), undefined)), until: Date.now() + LOOKUP }
+      looked.set(key, entry)
+    }
+    const found = await entry.value
+    if (found) return found
+  }
+}
+
+/** The people in the directories whose name or address has every word of `text`, each address once. */
+export async function search(text) {
+  const found = await Promise.all(
+    directories().map((book) =>
+      ldap.search(book, text).catch((error) => {
+        log.failing(`directory ${book.id}`, 'address books: could not search a directory', { book: book.id, error })
+        return []
+      }),
+    ),
+  )
+  const people = new Map()
+  for (const person of found.flat()) if (!people.has(person.addresses[0])) people.set(person.addresses[0], person)
+  return [...people.values()]
+}
+
+/** The CardDAV books a new contact can go to: those with an address book that may be written to, as { id, name }. */
+export async function writable() {
+  const found = []
+  for (const book of cardBooks()) if ((await contactsOf(book)).books.some((b) => b.writable)) found.push({ id: book.id, name: book.name })
+  return found
+}
+
+/** Adds someone to the book's first address book that may be written to, then reads it again. */
+export async function addContact(id, person) {
+  const book = cardBooks().find((b) => b.id === id)
+  if (!book) throw new Error('That address book is no longer there.')
+  const into = (await contactsOf(book)).books.find((b) => b.writable)
+  if (!into) throw new Error(`${book.name} has no address book Dispatch may add to.`)
+  await carddav.add(book, into.remote, person)
+  forget(id)
+}

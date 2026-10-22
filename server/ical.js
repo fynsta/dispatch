@@ -222,7 +222,7 @@ export const block = (c) => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ..
 export const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
 /** Text as an iCalendar value holds it, with its backslashes, semicolons, commas and line breaks escaped. */
-export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
 
 /** A CN parameter for a person's name, if they have one. */
 export const cn = (name) => (name ? `;CN="${name.replace(/"/g, "'")}"` : '')

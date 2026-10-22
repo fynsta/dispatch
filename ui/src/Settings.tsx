@@ -316,19 +316,22 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 
 /**
  * Calendar, People and Feeds, each of which can be turned off: off, they leave the sidebar, the palette and their keys, and
- * calendars and feeds are not fetched. Under People, who is blocked, to unblock; `feeds`, the feeds' own part, goes last.
+ * calendars and feeds are not fetched. Under People, the address books, and who is blocked, to unblock; `feeds`, the feeds'
+ * own part, goes last.
  */
 export function ViewSettings({
   settings,
   feeds,
   onSave,
   onManageCalendars,
+  onManageAddressBooks,
   onUnblock,
 }: {
   settings: Settings
   feeds: ReactNode
   onSave: (changes: Partial<Settings>) => void
   onManageCalendars: () => void
+  onManageAddressBooks: () => void
   onUnblock: (address: string) => void
 }) {
   const blocked = Object.keys(settings.blocked ?? {}).sort()
@@ -346,7 +349,10 @@ export function ViewSettings({
       </Hint>
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
       <Hint>
-        {t('Everyone you’ve written to and your Google and Outlook contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}
+        {t('Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}{' '}
+        <button className="link" onClick={onManageAddressBooks}>
+          {t('Address books')}
+        </button>
       </Hint>
       {blocked.length > 0 && (
         <div className="stacked">

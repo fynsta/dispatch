@@ -1,3 +1,4 @@
+import * as addressBooks from './addressbooks.js'
 import { needsAccess } from './apis.js'
 import { CONTACTS_WRITE_SCOPE } from './graph.js'
 import * as log from './log.js'
@@ -7,20 +8,29 @@ import { forget, savedContacts } from './pictures.js'
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
 // account's Outlook, so the address book your phone uses has them too. It writes their name, their address and, where
 // Dispatch knows it, their organisation, and never changes or deletes a contact. Each account allows it apart (the
-// `save-contacts` permission in oauth.js), which signing in doesn't ask for. Password accounts have no contacts to write to.
+// `save-contacts` permission in oauth.js), which signing in doesn't ask for. A CardDAV address book (addressbooks.js) takes
+// them too, as a new card in its first address book that may be written to. Password accounts have no contacts of their own.
 
 const NO_GOOGLE = 'Google hasn’t allowed Dispatch to add to this account’s contacts.'
 const NO_MICROSOFT = 'Microsoft hasn’t allowed Dispatch to add to this account’s contacts.'
 
-/** Adds whoever has `address` to the account's contacts, as `name` at `organization`, unless they are saved already. */
+/**
+ * Adds whoever has `address` to the account's contacts, or to the address book `{ book }` names, as `name` at `organization`,
+ * unless they are saved already.
+ */
 export async function saveContact(account, { address, name = '', organization = '' }) {
   address = String(address ?? '').trim().toLowerCase()
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
   if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error('That isn’t an address to save.')
-  if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error('Only Google and Microsoft accounts have contacts Dispatch can add to.')
+  if (!account.book && account.kind !== 'google' && account.kind !== 'microsoft') throw new Error('Only Google and Microsoft accounts have contacts Dispatch can add to.')
   // Someone saved in any account is saved: a second contact would only be a duplicate to merge.
   if ((await savedContacts()).has(address)) throw new Error(`${name || address} is among your contacts already.`)
+  if (account.book) {
+    await addressBooks.addContact(account.book, { address, name, organization })
+    log.info('contacts: saved someone to an address book')
+    return
+  }
   await (account.kind === 'google' ? googleContact : outlookContact)(account, { address, name, organization })
   // What the accounts' contacts were read as is out of date; People and the panel read them again.
   forget(account.id)

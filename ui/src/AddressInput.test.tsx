@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Contact } from './api'
+import type { Contact, DirectoryPerson } from './api'
 
 type Module = typeof import('./AddressInput')
 
@@ -17,8 +17,13 @@ const people: Contact[] = [
 let module: Module
 let fetch: ReturnType<typeof vi.fn>
 
-function serve(list: Contact[] | Error) {
+// The directories answer whom they have for what was typed: none, unless a test gives them people.
+function serve(list: Contact[] | Error, directory: DirectoryPerson[] = []) {
   fetch = vi.fn(async (url: string) => {
+    if (url.startsWith('/api/directory?q=')) {
+      const q = decodeURIComponent(url.slice('/api/directory?q='.length)).toLowerCase()
+      return { ok: true, status: 200, statusText: 'OK', json: async () => directory.filter((p) => p.name.toLowerCase().includes(q)) }
+    }
     if (url !== '/api/contacts') throw new Error(`unexpected ${url}`)
     if (list instanceof Error) throw list
     return { ok: true, status: 200, statusText: 'OK', json: async () => list }
@@ -70,6 +75,20 @@ describe('AddressInput', () => {
     const { input, options, user } = setup()
     await user.type(input, 'ann')
     expect(options()).toEqual(['Annabel Leeannabel@example.org', 'Anna Schmidtanna@example.com', 'hannah@example.net'])
+  })
+
+  it('suggests whom the company directories have after the people known, once typing pauses', async () => {
+    const colleague = (name: string, address: string): DirectoryPerson => ({ name, addresses: [address], organization: 'Example GmbH', department: null, title: null })
+    serve(people, [colleague('Anna Schmidt', 'anna@example.com'), colleague('Anneliese Brandt', 'a.brandt@example.com')])
+    vi.resetModules()
+    module = await import('./AddressInput')
+    const { input, options, user } = setup()
+    await user.type(input, 'ann')
+    await screen.findByText('Anneliese Brandt')
+    // Anna is known from mail already, and isn't suggested twice.
+    expect(options()).toEqual(['Annabel Leeannabel@example.org', 'Anna Schmidtanna@example.com', 'hannah@example.net', 'Anneliese Brandta.brandt@example.com'])
+    await user.keyboard('{ArrowUp}{Enter}')
+    expect(input).toHaveValue('Anneliese Brandt <a.brandt@example.com>, ')
   })
 
   it('suggests six people at most', async () => {

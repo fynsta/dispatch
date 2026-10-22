@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
 import { CONTACTS_SCOPE } from './graph.js'
-import { forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, savedContacts } from './pictures.js'
+import { accountContacts, forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
 
 // Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
 // (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
@@ -403,5 +403,54 @@ describe('Outlook contacts', () => {
     graph['fynn@northwind.test'] = { 'me/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } } }
     expect((await savedContacts()).size).toBe(0)
     expect(graphRequests.filter((r) => r.path === 'me/contacts')).toEqual([])
+  })
+})
+
+describe('accounts’ contacts in the Address books sheet', () => {
+  const microsoft = (email) => saveAccount({ kind: 'microsoft', name: '', email, username: email, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+  const imap = (email) => saveAccount({ kind: 'password', name: '', email, username: email, imap: { host: 'imap.example', port: 993 }, smtp: { host: 'smtp.example', port: 465 } })
+
+  it('says how many addresses each Google and Outlook account has saved, not counting other contacts, and leaves out IMAP accounts', async () => {
+    const g = google('me@gmail.com')
+    const m = microsoft('fynn@northwind.test')
+    imap('me@example.com')
+    contactsAllowed.add('fynn@northwind.test')
+    people['me@gmail.com'] = {
+      me: person('https://photos/me', 'me@gmail.com'),
+      connections: { connections: [person('https://photos/anna', 'anna@example.com', 'anna@home.test'), person('https://photos/ben', 'ben@example.com')] },
+      otherContacts: { otherContacts: [person('https://photos/x', 'stranger@example.com')] },
+    }
+    graph['fynn@northwind.test'] = { 'me/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } } }
+    expect(await accountContacts()).toEqual([
+      { account: g.id, count: 3, error: null, allowed: true, checked: expect.any(String) },
+      { account: m.id, count: 1, error: null, allowed: true, checked: expect.any(String) },
+    ])
+  })
+
+  it('says when an account hasn’t allowed its contacts, Google’s unticked or Outlook’s not asked for', async () => {
+    google('me@gmail.com')
+    microsoft('fynn@northwind.test')
+    people['me@gmail.com'] = { me: person('https://photos/me', 'me@gmail.com'), refuse: { 'people/me/connections': NO_CONTACTS } }
+    expect((await accountContacts()).map((c) => [c.allowed, c.count])).toEqual([
+      [false, 0],
+      [false, null],
+    ])
+  })
+
+  it('says what went wrong, and reads them again when asked, as once allowed', async () => {
+    const g = google('me@gmail.com')
+    const m = microsoft('fynn@northwind.test')
+    people['me@gmail.com'] = { refuse: { 'people/me': { status: 403, error: { message: 'People API has not been used in project 1 before or it is disabled.' } } } }
+    const [first] = await accountContacts()
+    expect(first).toMatchObject({ error: 'People API has not been used in project 1 before or it is disabled.', count: null })
+
+    delete people['me@gmail.com'].refuse
+    people['me@gmail.com'].connections = { connections: [person('https://photos/anna', 'anna@example.com')] }
+    expect(await readContactsAgain(g)).toMatchObject({ error: null, count: 1, allowed: true })
+
+    contactsAllowed.add('fynn@northwind.test')
+    graph['fynn@northwind.test'] = { 'me/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } } }
+    expect(await readContactsAgain(m)).toMatchObject({ allowed: true, count: 1 })
+    expect((await savedContacts()).has('mara@northwind.test')).toBe(true)
   })
 })

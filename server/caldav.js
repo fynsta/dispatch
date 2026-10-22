@@ -1,5 +1,5 @@
-import { XMLParser } from 'fast-xml-parser'
 import { getSecret } from './accounts.js'
+import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, textOf, xml } from './dav.js'
 
 /*
  * The calendars of password accounts whose host keeps them on a CalDAV server (RFC 4791), as iCloud, Fastmail, Nextcloud
@@ -8,10 +8,8 @@ import { getSecret } from './accounts.js'
  * changed since a token, or else by comparing ETags. Signs in with the account's own username and password.
  */
 
-const TIMEOUT = 30_000
 // Events are asked for this many at a time.
 const BATCH = 50
-const AGENT = 'Dispatch (calendar; +https://dispatch.fynnstarke.com)'
 // Where calendars are, for hosts whose mail is elsewhere and that keep no /.well-known/caldav on their own domain.
 const KNOWN = [
   { mail: /(^|\.)mail\.me\.com$|(^|\.)icloud\.com$/i, url: 'https://caldav.icloud.com/' },
@@ -20,66 +18,12 @@ const KNOWN = [
   { mail: /(^|\.)posteo\.de$/i, url: 'https://posteo.de:8443/' },
 ]
 
-const parser = new XMLParser({
-  removeNSPrefix: true,
-  ignoreAttributes: false,
-  attributeNamePrefix: '@_',
-  parseTagValue: false,
-  isArray: (name) => ['response', 'propstat', 'href', 'comp', 'privilege'].includes(name),
-})
-
 /** Whether an account's calendars come from here: a password account that has a calendar server. */
 export const of = (account) => account?.kind === 'password' && Boolean(account.calendar?.url)
 
-const hostOf = (url) => {
-  try {
-    return new URL(url).host
-  } catch {
-    return url
-  }
-}
-
-/** A request to the server, signed in as the account; the multistatus it answers with, read, or its plain response. */
-async function request(account, url, { method = 'PROPFIND', depth, body, headers } = {}) {
-  const auth = Buffer.from(`${account.username || account.email}:${getSecret(account.id)}`).toString('base64')
-  const res = await fetch(url, {
-    method,
-    headers: {
-      authorization: `Basic ${auth}`,
-      'user-agent': AGENT,
-      ...(body && { 'content-type': 'application/xml; charset=utf-8' }),
-      ...(depth != null && { depth: String(depth) }),
-      ...headers,
-    },
-    body,
-    redirect: 'follow',
-    signal: AbortSignal.timeout(TIMEOUT),
-  }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
-  })
-  if (res.status === 401) throw Object.assign(new Error(`${hostOf(url)} did not accept the account’s password for its calendars.`), { status: 401 })
-  // An event changed meanwhile elsewhere no longer has the ETag it was changed from.
-  if (res.status === 412) throw Object.assign(new Error('The event was changed elsewhere meanwhile. Try again once it has been fetched.'), { status: 412 })
-  if (!res.ok) throw Object.assign(new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`), { status: res.status })
-  return { url: res.url || url, text: await res.text(), headers: res.headers }
-}
-
-/** A multistatus as [{ href, status, props, propsStatus }]: each response's props that came back 200, by their local names. */
-function responses(xml) {
-  const read = parser.parse(xml)?.multistatus
-  if (!read) throw new Error('The server answered with something that is not a calendar listing.')
-  const list = (read.response ?? []).map((r) => {
-    const ok = (r.propstat ?? []).filter((p) => /\s200\s/.test(p.status ?? ''))
-    return { href: textOf([r.href].flat()[0]), status: r.status ?? null, props: Object.assign({}, ...ok.map((p) => p.prop ?? {})) }
-  })
-  return Object.assign(list, { syncToken: textOf(read['sync-token']) || null })
-}
-
-/** An element's text, also one that came with attributes. */
-const textOf = (value) => String((value && typeof value === 'object' ? value['#text'] : value) ?? '')
-const xml = (body) => `<?xml version="1.0" encoding="utf-8"?>\n${body}`
-const hrefOf = (value) => (typeof value === 'object' ? [value?.href].flat()[0] : value) ?? null
-const absolute = (href, base) => new URL(href, base).href
+/** A request to the server, signed in as the account; see dav.js. */
+const request = (account, url, options) =>
+  davRequest({ user: account.username || account.email, password: getSecret(account.id), what: 'calendars', whose: 'the account’s', thing: 'The event' }, url, options)
 
 /** The addresses to try for an account's calendar server: the one given, then its host's, then the usual places. */
 export function candidates(account, given) {
@@ -170,7 +114,6 @@ async function fetchEvents(account, remote, hrefs) {
   return found
 }
 
-const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const isEvent = (href) => !href.endsWith('/')
 
 /**

@@ -1,6 +1,7 @@
 // The mail servers test/servers.sh starts in Docker, and test accounts on them: every test file signs in as an address
 // of its own, which Dovecot gives an empty mailbox, so files and runs never see each other's mail.
 import { ImapFlow } from 'imapflow'
+import { Client } from 'ldapts'
 import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import { saveAccount, setSecret } from '../server/accounts.js'
@@ -13,6 +14,8 @@ export const SIEVE = { host: 'localhost', port: port(34190) }
 export const LMTP = { host: 'localhost', port: port(31124) }
 export const MAILPIT = `http://localhost:${port(31080)}`
 export const CALDAV = `http://localhost:${port(31232)}/`
+export const CARDDAV = CALDAV
+export const LDAP = { url: `ldap://localhost:${port(31389)}`, base: 'dc=example,dc=com', admin: 'cn=admin,dc=example,dc=com', password: 'secret' }
 export const PASSWORD = 'pass'
 
 /** A new password account on the test servers, saved with its password. */
@@ -31,7 +34,7 @@ export async function seeder(account) {
   return client
 }
 
-/** Waits for Dovecot, Mailpit and Radicale to take connections; Docker starts them in a few seconds. */
+/** Waits for Dovecot, Mailpit, Radicale and OpenLDAP to take connections; Docker starts them in a few seconds. */
 export async function serversReady(timeout = 45_000) {
   const until = Date.now() + timeout
   for (;;) {
@@ -42,6 +45,9 @@ export async function serversReady(timeout = 45_000) {
       await client.logout()
       const response = await fetch(`${MAILPIT}/api/v1/info`)
       const calendars = await fetch(CALDAV, { method: 'OPTIONS' })
+      const directory = new Client({ url: LDAP.url, connectTimeout: 2000 })
+      await directory.bind(LDAP.admin, LDAP.password)
+      await directory.unbind()
       if (response.ok && calendars.ok) return
     } catch (e) {
       if (Date.now() > until) throw new Error(`The test mail servers are not running; start them with test/servers.sh start (${e.message})`)

@@ -76,9 +76,10 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Person panel (see [PERSON.md](PERSON.md)) | `person.js`, `/api/person` | `PersonPanel.tsx`, `App.tsx` (`personCommands`, `onPersonKey`) |
 | Pictures of people | `pictures.js` | `Reader.tsx` (`Avatar`) |
 | People / Contacts view | `person.js` (`contactsOf`) | `Contacts.tsx`, `App.tsx` (`onContactsKey`) |
-| Save to contacts (Google, Outlook) | `save-contact.js`, `/api/contacts/save`, `oauth.js` (`save-contacts` in `PERMISSIONS`) | `App.tsx` (`savable`, `saveToContacts`), `SaveContact.tsx` (asking for the permission) |
+| Save to contacts (Google, Outlook, CardDAV) | `save-contact.js`, `/api/contacts/save`, `oauth.js` (`save-contacts` in `PERMISSIONS`) | `App.tsx` (`savable`, `chooseWhereToSave`, `saveToContacts`), `SaveContact.tsx` (asking for the permission) |
+| Address books: CardDAV (people as saved contacts) and LDAP directories (searched as typed, asked who someone is) | `addressbooks.js` (store, reading, search), `carddav.js`, `ldap.js`, `vcard.js`, `dav.js` (WebDAV shared with `caldav.js`), `/api/address-books`, `/api/directory`; read by `pictures.js`, which lists Google's and Outlook's own (`accountContacts`, `/api/account-contacts`) | `AddressBooks.tsx`, `AddressInput.tsx` (directory suggestions), `App.tsx` (`directory`, `fromDirectory`) |
 | RSS / Atom / JSON feeds, OPML | `feeds.js` (store, fetching), `rss.js` (parsing) | `Feeds.tsx`, `Subscribe.tsx` (following one), `Sidebar.tsx` (`FeedsSection`) |
-| Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
+| Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` (on `dav.js`) | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
 | Making, changing, answering events; reminders | `events.js` (iCalendar), `calendars.js` (Writing, Reminders), `/api/event`, `remind` in `main.js` | `Events.tsx` (line, editor, `useEventActions`), `parseEvent` in `times.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |
 | Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
@@ -110,5 +111,5 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 - Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
   `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`,
-  `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale), `test/ai-stub.js`.
+  `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js`.
 - Packaging: `scripts/package.sh`. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

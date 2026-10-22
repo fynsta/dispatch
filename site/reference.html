@@ -205,7 +205,7 @@ npm run package</code></pre>
               <li>A click on their picture or name, the <strong>…</strong> at its top right, or <kbd>.</kbd> shows everything that can be done with them, as below.</li>
             </ul>
 
-            <h3>People</h3>
+            <h3 id="people">People</h3>
           </div>
           <figure>
             <img src="images/people.webp" alt="People: Anna Schmidt, Mara Köhler, Jonas Weber, Lena Vogel and Tom Becker, one line each, with Anna picked and shown in the person panel beside." width="2000" height="1250" loading="lazy" />
@@ -214,11 +214,11 @@ npm run package</code></pre>
           <div class="prose">
             <p>
               <strong>People</strong> at the foot of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, the one you last
-              had mail with first, and the contacts saved in your Google accounts and in Outlook. Each line has their name, address and organisation, how many messages you've
+              had mail with first, and the contacts saved in your Google accounts, in Outlook and in your address books. Each line has their name, address and organisation, how many messages you've
               exchanged and when the last one went. The one picked shows in the person panel beside the list, whatever the window's width.
             </p>
             <ul>
-              <li><kbd>J</kbd>/<kbd>K</kbd> go through them; <kbd>/</kbd> finds someone by name, address or organisation as you type.</li>
+              <li><kbd>J</kbd>/<kbd>K</kbd> go through them; <kbd>/</kbd> finds someone by name, address or organisation as you type, and in a company directory too, whose people follow, marked Directory.</li>
               <li><kbd>Enter</kbd> or a double click shows all mail with them, and <kbd>C</kbd> writes to them.</li>
               <li><kbd>.</kbd>, a right-click or the <strong>…</strong> at the end of the line shows what can be done with them.</li>
             </ul>
@@ -226,12 +226,12 @@ npm run package</code></pre>
               What can be done with someone is the same wherever you ask: on a contact, on their picture or name in the person panel, or with a right-click on
               someone's picture or name in a conversation. <strong>Write to</strong> them, <strong>All mail with</strong> them, <strong>Files with</strong> them
               (<code>with:</code> and <code>has:attachment</code>), <strong>Copy</strong> their address, <strong>Always show images</strong> from them, <strong>Save to contacts</strong>, and <strong>Block</strong> them. <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>↵</kbd> pick, <kbd>Esc</kbd> closes.
-              The list comes from the copy of your mail on this Mac and your Google and Outlook contacts; only Save to contacts adds to them. A Microsoft account's contacts need its permission to read them, which its settings ask for.
+              The list comes from the copy of your mail on this Mac, your Google and Outlook contacts and your address books; only Save to contacts adds to them. A Microsoft account's contacts need its permission to read them, which its settings ask for.
             </p>
             <p>
-              <strong>Save to contacts</strong> shows for someone who isn't among your saved contacts yet, while you have a Google or Microsoft account. It adds them
-              as a new contact, with their name, their address and, where Dispatch knows it, their organisation, to the account's Google contacts or Outlook, so
-              your phone has them too; with several such accounts it asks which. The first time, the account asks Google or Microsoft for the permission to add
+              <strong>Save to contacts</strong> shows for someone who isn't among your saved contacts yet, while you have a Google or Microsoft account or a CardDAV
+              address book. It adds them as a new contact, with their name, their address and, where Dispatch knows it, their organisation, to the account's Google
+              contacts or Outlook, or to the address book, so your phone has them too; with several it asks which. The first time, the account asks Google or Microsoft for the permission to add
               contacts, which signing in leaves out. Nothing else is changed: Dispatch never edits or deletes a contact.
             </p>
             <p>
@@ -241,8 +241,28 @@ npm run package</code></pre>
             </p>
             <p>
               People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
-              Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it. A picture one account knows shows in every account's
-              mail; everyone else keeps their initials.
+              Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it; address books and directories know those they keep. A
+              picture one account knows shows in every account's mail; everyone else keeps their initials.
+            </p>
+
+            <h3>Address books</h3>
+            <p>
+              Contacts kept on a CardDAV server, as iCloud, Fastmail, Nextcloud, mailbox.org and Posteo keep them, and a company's LDAP directory, OpenLDAP's or
+              Active Directory's, join what Dispatch knows of people. <kbd>⌘K</kbd> → <strong>Address books</strong>, or Settings → Views → Address books, adds
+              them. It lists first the contacts your Google and Outlook accounts come with, each with how many addresses it has, or
+              <strong>Allow</strong> where the account hasn't allowed Dispatch its contacts, which signs in to Google or Microsoft again for them. Then:
+            </p>
+            <ul>
+              <li><strong>Read the contacts of</strong> an IMAP account signs in with the account's own username and password, and finds the server where its host usually keeps contacts, or asks for its address.</li>
+              <li><strong>CardDAV address book</strong> signs in with a username and password of its own, such as an app password for iCloud, and finds the server from the username, or at the address you give.</li>
+              <li><strong>LDAP directory</strong> takes the server (<code>ldaps://ldap.example.com</code>), and where it needs them the search base and a bind DN, or <code>you@example.com</code> for Active Directory, with its password; without a sign-in it reads anonymously.</li>
+            </ul>
+            <p>
+              A CardDAV book's people count as saved contacts: they show in People, the person panel and the suggestions as you write, with their organisation,
+              title and picture, and Save to contacts can add to it. Dispatch reads it whole and again every six hours. A directory is never read whole: it is
+              searched as you type a recipient or filter People, and asked who someone is for the person panel, with their title, department and picture. Each
+              address book says how many addresses it has or what went wrong; <strong>Read again</strong> reads it now, and <strong>Remove</strong> forgets one you
+              added and its password; Google's and Outlook's go only with their account. Removing an account removes the address book that signs in with it.
             </p>
           </div>
         </section>
@@ -266,7 +286,7 @@ npm run package</code></pre>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
-              <li><strong>Views</strong> turns Calendar, People and Feeds each on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
+              <li><strong>Views</strong> turns Calendar, People and Feeds each on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
@@ -453,7 +473,7 @@ npm run package</code></pre>
             <h3>Recipients and drafts</h3>
             <p>
               To, Cc and Bcc suggest the people you write to and hear from, from all your mail on this Mac, and your saved contacts; those you write to most come
-              first, and <kbd>↵</kbd> takes the suggestion. What you write is saved to the account's Drafts folder
+              first, then the colleagues a company directory has whose name or address starts as you type, and <kbd>↵</kbd> takes the suggestion. What you write is saved to the account's Drafts folder
               as you go, and opening a draft carries on with it.
             </p>
             <p>
@@ -787,6 +807,7 @@ npm run package</code></pre>
                   <li>Save <em>person</em> to contacts, while they aren't saved</li>
                   <li>Block / Unblock <em>person</em></li>
                   <li>Turn on People, while it is off</li>
+                  <li>Address books</li>
                 </ul>
                 <h3>Calendar</h3>
                 <ul class="plain">

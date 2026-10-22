@@ -7,6 +7,8 @@ export default {
   '{fromYou} from you, {fromThem} from them': '{fromYou} von dir, {fromThem} von ihnen',
   'A saved contact': 'Ein gesicherter Kontakt',
   Saved: 'Gesichert',
+  'In a company directory': 'Im Verzeichnis einer Firma',
+  Directory: 'Verzeichnis',
   'Actions  .': 'Aktionen  .',
   'Actions for {name}': 'Aktionen für {name}',
 } satisfies Record<string, string>

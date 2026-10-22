@@ -145,6 +145,8 @@ export default {
   'Save {name} to contacts': '{name} zu Kontakten hinzufügen',
   'Save to the contacts of…': 'Zu den Kontakten hinzufügen von …',
   'Saved {name} to {account}’s contacts': '{name} zu den Kontakten von {account} hinzugefügt',
+  'Saved {name} to {book}': '{name} zu {book} hinzugefügt',
+  'Address books': 'Adressbücher',
   'Unblock {name}': '{name} nicht mehr blockieren',
   'Block {name}': '{name} blockieren',
   '{name} is no longer blocked': '{name} ist nicht mehr blockiert',

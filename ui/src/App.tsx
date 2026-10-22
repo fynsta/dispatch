@@ -35,6 +35,7 @@ import { setLanguage, t, tn, tx, useLanguage } from './i18n'
 import { bodyStore } from './bodies'
 import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
+import { AddressBookSettings } from './AddressBooks'
 import { CalendarView, type CalendarHandle } from './CalendarView'
 import {
   accountName,
@@ -52,9 +53,11 @@ import {
   query,
   shortName,
   type Account,
+  type AddressBook,
   type Attachment,
   type CalendarInfo,
   type Correspondent,
+  type DirectoryPerson,
   type Cursor,
   type Draft,
   type Feed,
@@ -129,10 +132,25 @@ type Overlay =
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
   | { name: 'calendars' }
+  | { name: 'address-books' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; person: Person; error: string }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
+/** Someone a directory has, as People lists them: no mail with them yet, and no saved contact. */
+const fromDirectory = (p: DirectoryPerson): Correspondent => ({
+  address: p.addresses[0],
+  name: p.name,
+  organization: p.organization,
+  title: p.title,
+  domain: null,
+  saved: false,
+  count: 0,
+  fromYou: 0,
+  fromThem: 0,
+  last: null,
+  directory: true,
+})
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
 type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
@@ -335,6 +353,9 @@ export function App() {
   // People (Contacts in the code): everyone there is, once /api/people answers, what they are filtered by, and the one picked, shown in the panel.
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
+  // Whom the company directories have for what People is filtered by, and the address books, which Save to contacts may add to.
+  const [directory, setDirectory] = useState<Correspondent[]>([])
+  const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
   const [contactIndex, setContactIndex] = useState(0)
   const contactField = useRef<HTMLInputElement>(null)
   // What can be done with someone, as a click on their profile or a right-click on them opens it.
@@ -616,6 +637,29 @@ export function App() {
       current = false
     }
   }, [inContacts, accountIds, notify])
+
+  // Filtering People also asks the directories, once typing pauses; whoever they have that People doesn't list follows.
+  useEffect(() => {
+    const text = contactFilter.trim()
+    if (!inContacts || text.length < 2 || !addressBooks.some((b) => b.kind === 'ldap')) return setDirectory([])
+    let current = true
+    const timer = setTimeout(() => {
+      api<DirectoryPerson[]>(`directory?q=${encodeURIComponent(text)}`)
+        .then((found) => current && setDirectory(found.map(fromDirectory)))
+        .catch(() => current && setDirectory([]))
+    }, 250)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [inContacts, contactFilter, addressBooks])
+
+  const refreshAddressBooks = useCallback(() => {
+    api<AddressBook[]>('address-books')
+      .then(setAddressBooks)
+      .catch(() => {})
+  }, [])
+  useEffect(refreshAddressBooks, [refreshAddressBooks])
 
   // A feed unsubscribed from takes its view with it, to all feeds, or after the last one to the inbox.
   useEffect(() => {
@@ -1888,7 +1932,11 @@ export function App() {
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
   // In Contacts, the panel shows the contact picked, always.
-  const shownContacts = useMemo(() => filterContacts(contacts ?? [], contactFilter), [contacts, contactFilter])
+  const shownContacts = useMemo(() => {
+    const listed = filterContacts(contacts ?? [], contactFilter)
+    const known = new Set(contacts?.map((c) => c.address))
+    return [...listed, ...directory.filter((c) => !known.has(c.address))]
+  }, [contacts, contactFilter, directory])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
   const pickedContact = inContacts && !calendarOpen ? shownContacts[contactAt] : undefined
   const shownPerson: Person | undefined = pickedContact
@@ -1980,7 +2028,7 @@ export function App() {
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
         ? [{ id: 'person-images', label: t('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
         : []),
-      ...(savable(address).length ? [{ id: 'person-save', label: t('Save {name} to contacts', { name }), group, run: () => chooseAccounts(t('Save to the contacts of…'), ([a]) => saveToContacts(person, a), { among: savable(address) }) }] : []),
+      ...(savable(address).length ? [{ id: 'person-save', label: t('Save {name} to contacts', { name }), group, run: () => chooseWhereToSave(person) }] : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', label: t('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
         : { id: 'person-block', label: t('Block {name}', { name }), group, run: () => blockPerson(address, name) },
@@ -1988,30 +2036,46 @@ export function App() {
   }
 
   /**
-   * The accounts Save to contacts may add someone to: Google's and Microsoft's, while they are known to be saved in none,
-   * and aren't a list or a machine.
+   * Where Save to contacts may add someone: Google and Microsoft accounts and the CardDAV address books that may be written
+   * to, while they are known to be saved in none, and aren't a list or a machine.
    */
-  function savable(address: string) {
+  function savable(address: string): (Account | AddressBook)[] {
     const info = people[address]
-    const saved = info?.saved ?? contacts?.find((c) => c.address === address)?.saved
+    const saved = info?.saved ?? shownContacts.find((c) => c.address === address)?.saved
     if (saved !== false || info?.bulk) return []
-    return (accounts ?? []).filter((a) => a.kind !== 'password')
+    return [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
   }
 
-  /** Adds someone to an account's contacts, asking for the permission first where the account hasn't given it. */
-  async function saveToContacts(person: Person, account: Account) {
+  /** Asks where to save someone, when there is more than one place, then saves them there. */
+  function chooseWhereToSave(person: Person) {
+    const among = savable(person.address!.toLowerCase())
+    if (among.length === 1) return saveToContacts(person, among[0])
+    setOverlay({
+      name: 'palette',
+      placeholder: t('Save to the contacts of…'),
+      commands: among.map((place) =>
+        'email' in place
+          ? { id: `save:${place.id}`, label: accountName(place), group: place.label ? place.email : KIND_NAMES[place.kind], run: () => saveToContacts(person, place) }
+          : { id: `save:${place.id}`, label: place.name, group: t('Address books'), run: () => saveToContacts(person, place) },
+      ),
+    })
+  }
+
+  /** Adds someone to an account's contacts or an address book, asking for the permission first where the account hasn't given it. */
+  async function saveToContacts(person: Person, place: Account | AddressBook) {
     const address = person.address!.toLowerCase()
     const info = people[address]
-    const contact = contacts?.find((c) => c.address === address)
+    const contact = shownContacts.find((c) => c.address === address)
     const name = info?.name || contact?.name || displayName(person)
     try {
-      await api('contacts/save', { accountId: account.id, address, name, organization: info?.organization ?? contact?.organization ?? '' })
+      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization: info?.organization ?? contact?.organization ?? '' })
       setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
       setContacts((list) => list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-      notify(t('Saved {name} to {account}’s contacts', { name, account: accountName(account) }))
+      setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
+      notify('email' in place ? t('Saved {name} to {account}’s contacts', { name, account: accountName(place) }) : t('Saved {name} to {book}', { name, book: place.name }))
     } catch (e) {
       const error = e as Error & { access?: string }
-      if (error.access) setOverlay({ name: 'save-contact', account, person: { name, address }, error: error.message })
+      if (error.access && 'email' in place) setOverlay({ name: 'save-contact', account: place, person: { name, address }, error: error.message })
       else notify(error.message)
     }
   }
@@ -2558,6 +2622,7 @@ export function App() {
     ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
+    { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
     { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
@@ -3221,6 +3286,21 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay?.name === 'address-books' && (
+        <AddressBookSettings
+          accounts={accounts ?? []}
+          onChanged={() => {
+            refreshAddressBooks()
+            // What People and the panel knew of people may have changed with them.
+            setPeople({})
+            if (inContacts)
+              api<Correspondent[]>('people')
+                .then(setContacts)
+                .catch(() => {})
+          }}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -3294,6 +3374,7 @@ export function App() {
               }
               onSave={saveSettings}
               onManageCalendars={() => setOverlay({ name: 'calendars' })}
+              onManageAddressBooks={() => setOverlay({ name: 'address-books' })}
               onUnblock={(address) => unblockPerson(address)}
             />
           )}

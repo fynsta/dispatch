@@ -186,6 +186,32 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
+/**
+ * An address book beside the accounts' contacts: a CardDAV one, whose people count as saved contacts, signing in with its
+ * own username or a password account's (`account`); or a company's LDAP directory, searched as names are typed. Once read,
+ * how many people it has, whether Save to contacts may add to it, or what went wrong.
+ */
+export type AddressBook = {
+  id: string
+  kind: 'carddav' | 'ldap'
+  name: string
+  url: string
+  username: string | null
+  account: string | null
+  base: string | null
+  added: string
+  count?: number
+  writable?: boolean
+  error?: string
+  checked?: string
+}
+/**
+ * The contacts a Google or Microsoft account comes with, as the Address books sheet lists them: how many addresses, what
+ * went wrong reading them, or that the account hasn't allowed Dispatch them (`allowed` false). Null until read.
+ */
+export type AccountContacts = { account: string; count: number | null; error: string | null; allowed: boolean; checked: string | null }
+/** Someone an LDAP directory has, as /api/directory finds them: their addresses, the main first. */
+export type DirectoryPerson = { name: string; addresses: string[]; organization: string | null; department: string | null; title: string | null }
 export type Snippet = { name: string; text: string }
 /**
  * A message saved to start others from, typed as `;` and its name, as a snippet is: its recipients, subject, text and
@@ -296,8 +322,10 @@ export type Correspondent = {
   title: string | null
   /** Their address's domain, unless it is free mail. */
   domain: string | null
-  /** Whether a Google account has them among its saved contacts. */
+  /** Whether a Google account, Outlook or a CardDAV address book has them among its saved contacts. */
   saved: boolean
+  /** Found in a company directory as People was filtered, with no mail or saved contact. */
+  directory?: boolean
   count: number
   fromYou: number
   fromThem: number

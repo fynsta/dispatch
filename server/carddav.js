@@ -1,0 +1,122 @@
+import { randomUUID } from 'node:crypto'
+import { getAccount, getSecret } from './accounts.js'
+import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, textOf, writable, xml } from './dav.js'
+import { readCards, writeCard } from './vcard.js'
+
+/*
+ * Address books on a CardDAV server (RFC 6352), as iCloud, Fastmail, Nextcloud, mailbox.org and Posteo keep contacts: found
+ * from the address signed in with, or a server the user gives, then from the server's principal and its address book home
+ * (RFC 5397, 6764). Read whole, as Google's contacts are, since people are few enough; written to only to add someone.
+ * Signs in with a username and password of its own (see addressbooks.js), or with those of a password account.
+ */
+
+// Contacts are asked for this many at a time.
+const BATCH = 100
+// Where contacts are, for hosts whose mail is elsewhere and that keep no /.well-known/carddav on their own domain.
+const KNOWN = [
+  { mail: /(^|\.)mail\.me\.com$|(^|\.)(icloud|me|mac)\.com$/i, url: 'https://contacts.icloud.com/' },
+  { mail: /(^|\.)fastmail\.(com|fm)$/i, url: 'https://carddav.fastmail.com/dav/' },
+  { mail: /(^|\.)mailbox\.org$/i, url: 'https://dav.mailbox.org/carddav/' },
+  { mail: /(^|\.)posteo\.(de|net)$/i, url: 'https://posteo.de:8843/' },
+]
+const CARDDAV = 'urn:ietf:params:xml:ns:carddav'
+
+/** Who a book signs in as: the password account it belongs to, or its own username and password. */
+function signIn(book) {
+  if (book.account) {
+    const account = getAccount(book.account)
+    return { user: account.username || account.email, password: getSecret(account.id), what: 'contacts', whose: 'the account’s' }
+  }
+  return { user: book.username, password: getSecret(book.id), what: 'contacts' }
+}
+
+const request = (book, url, options) => davRequest(signIn(book), url, options)
+
+/** The addresses to try for a server: the one given, else where the host of `email` (or `host`, the mail server's) keeps contacts. */
+export function candidates(email, given, host) {
+  if (given) return [/^[a-z]+:\/\//i.test(given) ? given : `https://${given}`]
+  const domain = String(email ?? '').split('@')[1]
+  if (!domain) return []
+  const hosts = [host, domain].filter(Boolean)
+  const known = KNOWN.find((k) => hosts.some((h) => k.mail.test(h)))
+  return [...new Set([...(known ? [known.url] : []), `https://${domain}/.well-known/carddav`, ...(host ? [`https://${host}/.well-known/carddav`] : [])])]
+}
+
+/** The home of the address books on the server at `url`: from its principal, which the server names. */
+async function homeAt(book, url) {
+  const ask = (props) => xml(`<d:propfind xmlns:d="DAV:" xmlns:c="${CARDDAV}"><d:prop>${props}</d:prop></d:propfind>`)
+  const first = await request(book, url, { depth: 0, body: ask('<d:current-user-principal/><c:addressbook-home-set/>') })
+  const [here] = responses(first.text, 'contacts')
+  const home = hrefOf(here?.props['addressbook-home-set'])
+  if (home) return absolute(home, first.url)
+  const principal = hrefOf(here?.props['current-user-principal'])
+  if (!principal) throw new Error(`${hostOf(url)} keeps no contacts for this sign-in.`)
+  const second = await request(book, absolute(principal, first.url), { depth: 0, body: ask('<c:addressbook-home-set/>') })
+  const found = hrefOf(responses(second.text, 'contacts')[0]?.props['addressbook-home-set'])
+  if (!found) throw new Error(`${hostOf(url)} keeps no contacts for this sign-in.`)
+  return absolute(found, second.url)
+}
+
+/**
+ * Finds the server, at `given` or where the host of the address signed in with usually keeps it, and returns the home of its
+ * address books, which the book keeps as its `url`. Throws what the first address tried answered when none has any.
+ */
+export async function find(book, given) {
+  const account = book.account ? getAccount(book.account) : null
+  const email = account?.email ?? book.username
+  let failure
+  const tried = candidates(email, given, account?.imap?.host)
+  if (!tried.length) throw new Error('Give the address of the contacts server: Dispatch can’t tell it from that username.')
+  for (const url of tried) {
+    try {
+      const home = await homeAt(book, url)
+      if ((await books({ ...book, url: home })).length) return home
+      failure ??= new Error(`${hostOf(url)} has no address books for this sign-in.`)
+    } catch (error) {
+      // A wrong password says so, wherever it was tried.
+      if (error.status === 401) throw error
+      failure ??= error
+    }
+  }
+  throw failure
+}
+
+/** The address books in the home: [{ remote, name, writable }]. */
+export async function books(book) {
+  const body = xml(`<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/><d:current-user-privilege-set/></d:prop></d:propfind>`)
+  const { url, text } = await request(book, book.url, { depth: 1, body })
+  return responses(text, 'contacts')
+    .filter((r) => r.props.resourcetype && 'addressbook' in Object(r.props.resourcetype))
+    .map((r) => ({ remote: absolute(r.href, url), name: nameOf(r.props, r.href, url), writable: writable(r.props) }))
+}
+
+/** Everyone in every address book in the home: { books, contacts }, each contact as vcard.js reads it, with the `book` it is in. */
+export async function contacts(book) {
+  const found = await books(book)
+  const contacts = []
+  for (const { remote } of found) {
+    const listing = xml('<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>')
+    const { text } = await request(book, remote, { depth: 1, body: listing })
+    const hrefs = responses(text, 'contacts')
+      .filter((r) => !r.href.endsWith('/') && !(r.props.resourcetype && 'collection' in Object(r.props.resourcetype)))
+      .map((r) => r.href)
+    for (let i = 0; i < hrefs.length; i += BATCH) {
+      const body = xml(`<c:addressbook-multiget xmlns:d="DAV:" xmlns:c="${CARDDAV}">
+        <d:prop><d:getetag/><c:address-data/></d:prop>${hrefs
+          .slice(i, i + BATCH)
+          .map((h) => `<d:href>${escape(h)}</d:href>`)
+          .join('')}
+      </c:addressbook-multiget>`)
+      const answer = await request(book, remote, { method: 'REPORT', depth: 1, body })
+      for (const r of responses(answer.text, 'contacts')) for (const card of readCards(textOf(r.props['address-data']))) contacts.push({ ...card, book: remote })
+    }
+  }
+  return { books: found, contacts }
+}
+
+/** Adds someone to an address book as a new card, named by its UID; never over a card already there. */
+export async function add(book, remote, person) {
+  const uid = randomUUID()
+  const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
+  await request(book, href, { method: 'PUT', body: writeCard({ ...person, uid }), headers: { 'content-type': 'text/vcard; charset=utf-8', 'if-none-match': '*' } })
+}

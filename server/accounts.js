@@ -191,6 +191,12 @@ export const saveAnswer = (key, answer) => write('answers.json', { ...answers(),
 export const calendarChoices = () => ({ subscriptions: [], names: {}, colors: {}, hidden: [], ...read('calendars.json', {}) })
 export const saveCalendarChoices = (changes) => write('calendars.json', { ...calendarChoices(), ...changes })
 
+// Address books Dispatch reads beside the accounts' contacts, as addressbooks.js keeps them: [{ id, kind: 'carddav' | 'ldap',
+// name, url (a CardDAV book's home, an LDAP directory's server), username, account (a password account whose sign-in a
+// CardDAV book uses instead), base (where an LDAP directory's people are), added }]. Their passwords are kept as accounts' are.
+export const addressBooks = () => read('address-books.json', [])
+export const saveAddressBooks = (list) => write('address-books.json', list)
+
 // Filters Dispatch runs itself, for hosts that keep none: { [account id]: [filter] }, as mailbox.js describes them; and how far
 // into each account's inbox rules.js has run them: { [account id]: { uidvalidity, uid } }.
 export const localRules = () => read('rules.json', {})

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import { readCards, writeCard } from './vcard.js'
+
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+
+describe('reading vCards', () => {
+  it('reads a vCard 3 as Apple writes it, its addresses in groups, the preferred first', () => {
+    const [card] = readCards(
+      crlf([
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        'UID:abc',
+        'N:Weber;Anna;;;',
+        'FN:Anna Weber',
+        'ORG:Acme GmbH;Product',
+        'TITLE:Product Lead',
+        'item1.EMAIL;type=INTERNET:anna@home.example',
+        'item2.EMAIL;type=INTERNET;type=pref:Anna@Acme.de',
+        'PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ',
+        ' SkZJRg==',
+        'END:VCARD',
+      ]),
+    )
+    expect(card).toEqual({
+      uid: 'abc',
+      name: 'Anna Weber',
+      addresses: ['anna@acme.de', 'anna@home.example'],
+      organization: 'Acme GmbH',
+      department: 'Product',
+      title: 'Product Lead',
+      photo: { type: 'image/jpeg', data: Buffer.from('/9j/4AAQSkZJRg==', 'base64') },
+    })
+  })
+
+  it('reads a vCard 4, its name from N where it has no FN, and its picture as a data: URI', () => {
+    const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:4.0', 'N:Müller;Jonas;;;', 'EMAIL;PREF=1:jonas@example.com', 'PHOTO:data:image/png;base64,iVBORw0K', 'END:VCARD']))
+    expect(card).toMatchObject({ name: 'Jonas Müller', addresses: ['jonas@example.com'], photo: { type: 'image/png', data: Buffer.from('iVBORw0K', 'base64') } })
+  })
+
+  it('keeps a picture given by its address, and unescapes what is escaped', () => {
+    const [card] = readCards(crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:Lee\\, Sam', 'ORG:Smith\\; Sons', 'EMAIL:sam@example.com', 'PHOTO;VALUE=uri:https://example.com/sam.jpg', 'END:VCARD']))
+    expect(card).toMatchObject({ name: 'Lee, Sam', organization: 'Smith; Sons', photo: { url: 'https://example.com/sam.jpg' } })
+  })
+
+  it('leaves out cards without an address, and reads several in one text', () => {
+    const cards = readCards(
+      crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD', 'BEGIN:VCARD', 'VERSION:3.0', 'FN:B', 'EMAIL:b@example.com', 'EMAIL:not an address', 'END:VCARD']),
+    )
+    expect(cards.map((c) => [c.name, c.addresses])).toEqual([['B', ['b@example.com']]])
+  })
+})
+
+describe('writing a vCard', () => {
+  it('writes the name, split as address books show it, the address and the organisation, and reads back the same', () => {
+    const text = writeCard({ uid: 'u1', name: 'Anna Maria Weber', address: 'anna@acme.de', organization: 'Acme; Co' })
+    expect(text).toContain('N:Maria Weber;Anna;;;\r\n')
+    expect(text).toContain('ORG:Acme\\; Co\r\n')
+    expect(readCards(text)).toEqual([{ uid: 'u1', name: 'Anna Maria Weber', addresses: ['anna@acme.de'], organization: 'Acme; Co', department: null, title: null, photo: null }])
+  })
+
+  it('names someone without a name by their address', () => {
+    expect(readCards(writeCard({ address: 'x@example.com' }))[0].name).toBe('x@example.com')
+  })
+})

@@ -1,4 +1,5 @@
 import { listAccounts } from './accounts.js'
+import * as addressBooks from './addressbooks.js'
 import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
@@ -14,7 +15,9 @@ import { accessToken } from './oauth.js'
 //   everyone keeps their initials, and colleagues their domain.
 //   Its own Outlook contacts, read whole like Google's once the account allows Contacts.Read, which people may allow
 //   themselves: their names, other addresses and organisations, for People and the person panel.
-// Password accounts have none to offer. What is found is kept for hours, what failed for minutes.
+// - Address books (addressbooks.js): the people in CardDAV books, with their pictures, and who a company's LDAP directory says
+//   someone is, with the picture it keeps.
+// Password accounts have none to offer but those. What is found is kept for hours, what failed for minutes.
 const FRESH = 6 * 3600_000
 const RETRY = 10 * 60_000
 const PEOPLE = 'https://people.googleapis.com/v1/'
@@ -30,14 +33,18 @@ export async function pictureOf(address) {
     const url = pictures.get(address)
     if (url) return { url }
   }
+  const card = (await addressBooks.saved().catch(() => new Map())).get(address)?.photo
+  if (card) return card
   for (const photo of await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftPicture(a, address)))) {
     if (photo) return photo
   }
+  return (await addressBooks.lookup(address))?.photo ?? undefined
 }
 
 /**
  * Who has `address`, as far as an account knows: { name, addresses, organization, title, department }, each where known;
- * `addresses` are the person's others. A Google contact first, then a Microsoft colleague.
+ * `addresses` are the person's others. A Google contact first, then an Outlook or CardDAV one, then a Microsoft colleague,
+ * then who a directory says they are.
  */
 export async function profileOf(address) {
   address = address.toLowerCase()
@@ -52,7 +59,15 @@ export async function profileOf(address) {
     const { saved, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
+  {
+    const { saved, photo, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
+    if (saved !== undefined) found.push(profile)
+  }
   found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftProfile(a, address)))))
+  {
+    const { photo, ...profile } = (await addressBooks.lookup(address)) ?? {}
+    if (profile.name) found.push({ ...profile, addresses: profile.addresses?.filter((a) => a !== address) })
+  }
   const known = found.filter(Boolean)
   if (!known.length) return
   // What the first knows wins, and what it doesn't know the next may.
@@ -60,14 +75,15 @@ export async function profileOf(address) {
 }
 
 /**
- * The contacts saved in Google accounts and in Outlook, by address, as profileOf gives each; the people only mailed are not
- * among them.
+ * The contacts saved in Google accounts, in Outlook and in CardDAV address books, by address, as profileOf gives each; the
+ * people only mailed are not among them.
  */
 export async function savedContacts() {
   const accounts = listAccounts()
   const lists = [
     ...(await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))).map((p) => p.profiles),
     ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map(outlookContacts))),
+    await addressBooks.saved().catch(() => new Map()),
   ]
   const saved = new Map()
   for (const profiles of lists) for (const [address, profile] of profiles) if (profile.saved && !saved.has(address)) saved.set(address, profile)
@@ -75,10 +91,31 @@ export async function savedContacts() {
 }
 
 const kept = new Map() // `${what} ${account id}…` → { value: Promise, until }, `until` set once the value is in
+// How each account's contacts were last read, for the Address books sheet: { count, error, allowed, checked } by account id.
+const read = new Map()
+const noteRead = (account, note) => read.set(account.id, { allowed: true, ...note, checked: new Date().toISOString() })
+const savedCount = (profiles) => new Set([...profiles].filter(([, p]) => p.saved).map(([a]) => a)).size
+
+/**
+ * The contacts of every Google and Microsoft account as the Address books sheet lists them: { account, count, error,
+ * allowed, checked }, `allowed` false while the account hasn't allowed Dispatch its contacts. Reads those not read yet.
+ */
+export async function accountContacts() {
+  const accounts = listAccounts().filter((a) => a.kind === 'google' || a.kind === 'microsoft')
+  await Promise.all(accounts.map((a) => (a.kind === 'google' ? googlePeople(a) : outlookContacts(a))))
+  return accounts.map((a) => ({ account: a.id, count: null, error: null, allowed: true, checked: null, ...read.get(a.id) }))
+}
+
+/** Reads an account's contacts again now, as after allowing them. */
+export async function readContactsAgain(account) {
+  forget(account.id)
+  return (await accountContacts()).find((c) => c.account === account.id)
+}
 
 /** Drops what is known of the account's pictures, after it signs in again or goes. */
 export function forget(accountId) {
   for (const key of kept.keys()) if (key.split(' ')[1] === accountId) kept.delete(key)
+  read.delete(accountId)
 }
 
 /** What `work` finds, kept for hours; if it fails, `fallback` stands in for minutes. */
@@ -104,7 +141,20 @@ function keep(key, account, work, fallback) {
   return fresh.value
 }
 
-const googlePeople = (account) => keep(`google ${account.id}`, account, () => contacts(account), { pictures: new Map(), profiles: new Map() })
+const googlePeople = (account) =>
+  keep(
+    `google ${account.id}`,
+    account,
+    () =>
+      contacts(account).then(
+        (found) => (noteRead(account, { count: savedCount(found.profiles), allowed: found.allowed }), found),
+        (error) => {
+          noteRead(account, { error: error.message })
+          throw error
+        },
+      ),
+    { pictures: new Map(), profiles: new Map() },
+  )
 
 /** What an account's contacts say of each address: { pictures, profiles }, maps by address. */
 async function contacts(account) {
@@ -151,6 +201,7 @@ async function contacts(account) {
   // Other contacts, the people mailed but not saved, have no organisations to give.
   const fields = 'names,emailAddresses,photos,organizations'
   add(await get('people/me', [['personFields', fields]]))
+  let allowed = true
   try {
     for (const person of await all('people/me/connections', [['personFields', fields]], 'connections')) add(person, true)
     // With the profile as a source too, other contacts carry the picture of the person's Google profile.
@@ -159,10 +210,11 @@ async function contacts(account) {
   } catch (error) {
     // Signed in before Dispatch asked for contacts, or with them unticked: the account's own picture is all there is.
     if (!error.scope) throw error
+    allowed = false
     log.info('pictures: no access to contacts, only to the account’s own picture; signing in again allows it', { account: account.id })
   }
   log.info('pictures: looked up', { account: account.id, found: pictures.size, people: profiles.size })
-  return { pictures, profiles }
+  return { pictures, profiles, allowed }
 }
 
 async function microsoftPicture(account, address) {
@@ -172,8 +224,25 @@ async function microsoftPicture(account, address) {
 
 /** A Microsoft account's Outlook contacts, by address, once it allows Contacts.Read; none until then. */
 async function outlookContacts(account) {
-  if (!(await keep(`contacts ${account.id}`, account, () => allowed(account, CONTACTS_SCOPE, 'Contacts.Read', 'signing in again'), false))) return new Map()
-  return keep(`outlook ${account.id}`, account, () => graphContacts(account), new Map())
+  // Whether it may is asked of Microsoft; what went wrong asking says so, rather than that it isn't allowed.
+  const may = () => allowed(account, CONTACTS_SCOPE, 'Contacts.Read', 'signing in again').catch((error) => (noteRead(account, { error: error.message }), Promise.reject(error)))
+  if (!(await keep(`contacts ${account.id}`, account, may, false))) {
+    if (!read.get(account.id)?.error) noteRead(account, { allowed: false })
+    return new Map()
+  }
+  return keep(
+    `outlook ${account.id}`,
+    account,
+    () =>
+      graphContacts(account).then(
+        (found) => (noteRead(account, { count: savedCount(found) }), found),
+        (error) => {
+          noteRead(account, { error: error.message })
+          throw error
+        },
+      ),
+    new Map(),
+  )
 }
 
 async function microsoftProfile(account, address) {
