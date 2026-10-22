@@ -1399,9 +1399,10 @@ describe('tasks', () => {
   it('marks a task done, or moves it and its reminder a day on, from its notification', async () => {
     const { body: made } = await api('tasks', { list: 'local', title: 'Check in', due: '2026-10-23', remind: '2026-10-23T16:00:00.000Z' })
     await taskAction(made.id, 'tomorrow')
-    expect((await api('tasks')).body.tasks[0]).toMatchObject({ due: '2026-10-24', remind: '2026-10-24T16:00:00.000Z' })
+    const mine = async () => (await api('tasks')).body.tasks.find((t) => t.id === made.id)
+    expect(await mine()).toMatchObject({ due: '2026-10-24', remind: '2026-10-24T16:00:00.000Z' })
     await taskAction(made.id, 'done')
-    expect((await api('tasks')).body.tasks[0].done).toEqual(expect.any(String))
+    expect((await mine()).done).toEqual(expect.any(String))
   })
 
   it('shows Apple’s Reminders once macOS allows it, and opens System Settings where it refused', async () => {
