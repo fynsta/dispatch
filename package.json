@@ -51,6 +51,7 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@electron/fuses": "^1.8.0",
     "@electron/packager": "^20.3.0",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/manrope": "^5.3.0",
@@ -84,6 +85,13 @@
   },
   "build": {
     "appId": "com.fynsta.dispatch",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableCookieEncryption": true,
+      "onlyLoadAppFromAsar": true
+    },
     "productName": "Dispatch",
     "directories": {
       "output": "dist/installers"

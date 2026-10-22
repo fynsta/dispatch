@@ -138,5 +138,5 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do), `test/fake-reminders.js` (the Reminders helper),
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js` (AI providers, and speech: OpenAI's transcription API and whisper.cpp's server).
-- Packaging: `scripts/package.sh` for the Mac; for Windows and Linux, electron-builder with `build` in `package.json`
+- Packaging: `scripts/package.sh` for the Mac, which has `scripts/harden-mac.sh` flip Electron's fuses and sign with the hardened runtime by `assets/Dispatch.entitlements` and `assets/Helper.entitlements`; for Windows and Linux, electron-builder with `build` in `package.json`
   (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

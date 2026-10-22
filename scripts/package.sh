@@ -27,14 +27,14 @@ app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 # an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,
 # self-signed or ad hoc, is placed by its code hash, which changes with every build, so macOS asks again
 # and "Always Allow" lasts until the next one. Xcode makes a free Apple Development certificate under
-# Settings → Accounts → Manage Certificates.
+# Settings → Accounts → Manage Certificates. harden-mac.sh flips Electron's fuses and signs with the hardened runtime.
 identity=$(security find-identity -v -p codesigning |
   awk '/"(Apple Development|Developer ID Application): / && !id { id = $2 } END { print id }')
 if [[ -n $identity ]]; then
-  codesign --force --deep --sign "$identity" "$app"
+  scripts/harden-mac.sh "$app" "$identity"
 else
   echo "No Apple Development certificate; signing ad hoc, so macOS will ask for the keychain again." >&2
-  codesign --force --deep --sign - "$app"
+  scripts/harden-mac.sh "$app" -
 fi
 rm -rf ~/Applications/Dispatch.app
 cp -R "$app" ~/Applications/

@@ -40,6 +40,8 @@ function helper() {
 function launch(command, options) {
   const path = helper()
   if (!path.endsWith('.js')) return spawn(path, [command], options)
+  // Only tests and demos get here, from the repository, through DISPATCH_REMINDERS_HELPER; the packaged app runs its
+  // compiled helper, so its RunAsNode fuse can be off (scripts/harden-mac.sh).
   return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
 }
 
