@@ -130,7 +130,7 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     const method = init?.method ?? 'GET'
     const path = decodeURIComponent(url.pathname.replace(/^\/v1\.0\//, ''))
     if (path === 'me/todo/lists') return json({ value: account.lists })
-    const match = path.match(/^me\/todo\/lists\/([^/]+)\/tasks(?:\/(delta|[^/]+))?(?:\/checklistItems(?:\/([^/]+))?)?$/)
+    const match = path.match(/^me\/todo\/lists\/([^/]+)\/tasks(?:\/(delta|[^/]+))?(?:\/checklistItems(?:\/([^/]+))?|\/(attachments)(?:\/([^/]+))?)?$/)
     const list = match && account.tasks.get(match[1])
     if (!list) return notFound()
     const log = account.log.get(match[1])
@@ -142,6 +142,29 @@ export function fakeTasks({ now = () => new Date() } = {}) {
       const since = log.filter((l) => l.seq > Number(token))
       const value = [...new Map(since.map((l) => [l.id, l])).values()].map((l) => (l.removed ? { id: l.id, '@removed': { reason: 'deleted' } } : { id: l.id }))
       return json({ value, '@odata.deltaLink': deltaLink() })
+    }
+    if (match[4] === 'attachments') {
+      const task = list.find((t) => t.id === match[2])
+      if (!task) return notFound()
+      task.attachments ??= []
+      if (match[5]) {
+        const file = task.attachments.find((f) => f.id === match[5])
+        if (!file) return notFound()
+        if (method === 'DELETE') {
+          task.attachments = task.attachments.filter((f) => f !== file)
+          task.hasAttachments = task.attachments.length > 0
+          return json({}, 204)
+        }
+        return json(file)
+      }
+      if (method === 'POST') {
+        const body = read(init)
+        const file = { id: id('ma'), size: Buffer.from(body.contentBytes, 'base64').length, ...body }
+        task.attachments.push(file)
+        task.hasAttachments = true
+        return json(file, 201)
+      }
+      return json({ value: task.attachments.map(({ contentBytes, ...file }) => file) })
     }
     const isChecklist = path.includes('/checklistItems')
     if (!match[2]) {

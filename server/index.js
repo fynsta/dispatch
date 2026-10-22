@@ -1035,6 +1035,25 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(withMail(task))
   })
 
+  // A task's files: one added (filename, contentType and its bytes in base64), one taken away, and one to open or save.
+  app.post('/api/tasks/:id/files', async (req, res) => {
+    const task = await tasks.attach(req.params.id, req.body)
+    broadcast({ type: 'tasks' })
+    res.json(withMail(task))
+  })
+
+  app.delete('/api/tasks/:id/files/:file', async (req, res) => {
+    const task = await tasks.detach(req.params.id, req.params.file)
+    broadcast({ type: 'tasks' })
+    res.json(withMail(task))
+  })
+
+  app.get('/api/tasks/files/:file', async (req, res) => {
+    const file = await tasks.file(req.params.file)
+    if (!file) return res.status(404).json({ error: 'That file is no longer there.' })
+    res.attachment(file.name).type(file.type).send(file.content)
+  })
+
   app.delete('/api/tasks/:id', async (req, res) => {
     const gone = await tasks.remove(req.params.id)
     broadcast({ type: 'tasks' })

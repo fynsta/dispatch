@@ -5,10 +5,10 @@ import { clock } from './times'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
 const now = new Date(2026, 9, 22, 13)
-const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }
-const work: TaskList = { id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }
+const local: TaskList = { id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
+const work: TaskList = { id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }
 let n = 0
-const task = (title: string, fields: Partial<Task> = {}): Task => ({ id: title, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, mail: null, ...fields })
+const task = (title: string, fields: Partial<Task> = {}): Task => ({ id: title, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, attachments: [], mail: null, ...fields })
 const titles = (groups: ReturnType<typeof groupsOf>) => groups.map((g) => [g.label, g.tasks.map((t) => t.title), (g.done ?? []).map((t) => t.title)])
 
 const tasks = [

@@ -24,7 +24,10 @@ const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 
 /** What a To Do list keeps of a task beside its title, notes and whether it is done. */
-export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true }
+export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true, files: true }
+
+/** The largest file sent as one request, which is what Graph takes of a task's file in one go; larger ones need an upload session. */
+export const LARGEST = 3_000_000
 
 /** Whether an account's tasks come from here: a Microsoft account whose tasks are shown. */
 export const of = (account) => account?.kind === 'microsoft' && account.tasks === true
@@ -104,6 +107,7 @@ function taskOf(t) {
     repeat: ruleOf(t.recurrence?.pattern),
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
+    hasFiles: t.hasAttachments === true,
     steps: (t.checklistItems ?? []).map((item) => ({
       remote: `${t.id}/${item.id}`,
       parent: t.id,
@@ -131,7 +135,7 @@ export async function changes(account, list) {
       const changed = []
       for (const t of items.filter((i) => !i['@removed'])) {
         const full = await graph(account, `${tasksOf(list)}/${encodeURIComponent(t.id)}`, { params: EXPAND }).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
-        if (full) changed.push(taskOf(full))
+        if (full) changed.push(await withFiles(account, list, taskOf(full)))
         else removed.push(t.id)
       }
       return { cursor: delta ?? list.cursor, changed, removed }
@@ -141,7 +145,43 @@ export async function changes(account, list) {
   }
   const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
   const { delta } = await every(account, `${tasksOf(list)}/delta`)
-  return { cursor: delta, all: items.map(taskOf) }
+  const all = []
+  for (const t of items) all.push(await withFiles(account, list, taskOf(t)))
+  return { cursor: delta, all }
+}
+
+/** A task with the files it has, listed without their bytes; fetched when one is opened. */
+async function withFiles(account, list, task) {
+  const { hasFiles, ...rest } = task
+  return { ...rest, attachments: hasFiles ? await files(account, list, task) : [] }
+}
+
+const filesOf = (list, remote) => `${tasksOf(list)}/${encodeURIComponent(remote)}/attachments`
+
+/** The files of a task: [{ remote, name, type, size }]. */
+export async function files(account, list, task) {
+  const { value = [] } = await graph(account, filesOf(list, task.remote))
+  return value.map((f) => ({ remote: f.id, name: f.name || 'file', type: f.contentType || 'application/octet-stream', size: f.size ?? 0 }))
+}
+
+/** Adds a file to a task: { name, type, content } with its bytes in base64; returns its ID there. */
+export async function attach(account, list, task, file) {
+  const added = await graph(account, filesOf(list, task.remote), {
+    method: 'POST',
+    body: { '@odata.type': '#microsoft.graph.taskFileAttachment', name: file.name, contentType: file.type, contentBytes: file.content },
+  })
+  return added.id
+}
+
+/** Takes a file away from a task. */
+export async function detach(account, list, task, remote) {
+  await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`, { method: 'DELETE' })
+}
+
+/** A file's bytes, in base64. */
+export async function download(account, list, task, remote) {
+  const file = await graph(account, `${filesOf(list, task.remote)}/${encodeURIComponent(remote)}`)
+  return file.contentBytes ?? ''
 }
 
 const PATTERNS = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'absoluteMonthly', YEARLY: 'absoluteYearly' }

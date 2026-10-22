@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, components, contentLine, escapeText, first, fold, stamp, text } from './ical.js'
+import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, stamp, text } from './ical.js'
 
 /*
  * Tasks written as iCalendar VTODOs, for the task lists kept on CalDAV servers (see tasks.js): a new one, and one changed,
  * keeping what Dispatch does not know of it as it came, as events.js does for events.
  *
- * What the user gives a task, its fields: { title, notes, due, remind, important, done, parent, messageId }. `due` is a
+ * Its files are inline ATTACH lines, added by `attach` ({ name, type, content }, base64) and taken away by `detach`, a
+ * file's ID. What the user gives a task, its fields: { title, notes, due, remind, important, done, parent, messageId }. `due` is a
  * day (YYYY-MM-DD), an ISO instant, or null for none; `remind` an instant to remind of it at, as an alarm at that time,
  * or null; `repeat` an RRULE of FREQ and INTERVAL, or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
  * of the mail it came from, written as an RFC 2392 `mid:` URL.
@@ -58,6 +59,15 @@ function apply(todo, patch, now = new Date()) {
     // A rule repeats from a start, which Apple's Reminders and others give as the day it is due.
     const due = first(todo, 'DUE')
     set('DTSTART', patch.repeat && due ? due.raw.replace(/^DUE/, 'DTSTART') : null)
+  }
+  // A file added, as an inline ATTACH, or taken away by its ID (see fileId); other ATTACH lines stay as they came.
+  if (patch.attach) {
+    const { name, type, content } = patch.attach
+    const param = (value) => String(value).replace(/["\r\n]/g, '')
+    todo.lines.push(line(`ATTACH;ENCODING=BASE64;VALUE=BINARY;FMTTYPE=${param(type)};FILENAME="${param(name)}";X-FILENAME="${param(name)}":${content}`))
+  }
+  if (patch.detach) {
+    todo.lines = todo.lines.filter((l) => !(l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64' && fileId(l.params.FILENAME || l.params['X-FILENAME'] || 'file', l.value) === patch.detach))
   }
   if ('remind' in patch) {
     todo.children = todo.children.filter((c) => c.name !== 'VALARM')

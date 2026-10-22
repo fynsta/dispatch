@@ -60,8 +60,12 @@ describe('Google Tasks', () => {
     listId = own(account)[0].id
   })
 
+  it('keeps no files, and says so', async () => {
+    await expect(tasks.attach(named('Slides for the offsite').id, { filename: 'a.txt', content: 'YQ==' })).rejects.toThrow('My Tasks keeps no files.')
+  })
+
   it('shows the account’s lists and tasks, with their steps, and keeps a day without a time and nothing important', () => {
-    expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true, reminder: false, repeat: false } })])
+    expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true, reminder: false, repeat: false, files: false } })])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Check the cost estimate', 'Slides for the offsite', 'Usage numbers'])
     const slides = named('Slides for the offsite')
     expect(slides).toMatchObject({ due: '2026-10-23', done: null })
@@ -127,7 +131,7 @@ describe('Microsoft To Do', () => {
   const todo = () => fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[1].id)
 
   it('shows the account’s lists but Flagged email, with each task’s checklist as its steps', () => {
-    expect(own(account).map((l) => [l.name, l.kind, l.keeps])).toEqual([['Tasks', 'microsoft', { time: false, important: true, steps: true, reminder: true, repeat: true }]])
+    expect(own(account).map((l) => [l.name, l.kind, l.keeps])).toEqual([['Tasks', 'microsoft', { time: false, important: true, steps: true, reminder: true, repeat: true, files: true }]])
     expect(named('Send the receipts')).toMatchObject({ due: '2026-10-20', important: true })
     const slides = named('Slides for the offsite')
     expect(tasks.all().filter((t) => t.parent === slides.id).map((t) => [t.title, Boolean(t.done)])).toEqual([
@@ -156,6 +160,27 @@ describe('Microsoft To Do', () => {
     const moved = await tasks.change(receipts.id, { parent: slides.id })
     expect(moved).toMatchObject({ title: 'Send the receipts', parent: slides.id })
     expect(todo().map((t) => t.title)).not.toContain('Send the receipts')
+  })
+
+  it('keeps a task’s files in To Do, lists them without their bytes, fetches one when it is opened, and takes it away', async () => {
+    const receipts = named('Send the receipts')
+    const content = Buffer.from('lunch, 14,50').toString('base64')
+    const added = await tasks.attach(receipts.id, { filename: 'receipt.txt', contentType: 'text/plain', content })
+    expect(added.attachments).toEqual([{ id: expect.any(String), name: 'receipt.txt', type: 'text/plain', size: 12 }])
+    expect(todo().find((t) => t.title === 'Send the receipts').attachments).toHaveLength(1)
+    asked.length = 0
+    expect((await tasks.file(added.attachments[0].id)).content.toString()).toBe('lunch, 14,50')
+    expect(asked).toHaveLength(1)
+    // Another Mac's file shows after the list is fetched.
+    await tasks.refresh(listId)
+    expect(named('Send the receipts').attachments).toHaveLength(1)
+    expect((await tasks.detach(receipts.id, added.attachments[0].id)).attachments).toEqual([])
+    expect(todo().find((t) => t.title === 'Send the receipts').attachments).toEqual([])
+  })
+
+  it('refuses a file larger than To Do takes in one go', async () => {
+    const receipts = named('Send the receipts')
+    await expect(tasks.attach(receipts.id, { filename: 'big.bin', content: Buffer.alloc(mstodo.LARGEST + 1).toString('base64') })).rejects.toThrow('too large for Tasks')
   })
 
   it('fetches by the delta link what changed in To Do since, and what was deleted there', async () => {

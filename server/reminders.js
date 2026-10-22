@@ -23,7 +23,7 @@ const DONE_SHOWN = 30 * 86_400_000
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 /** What a Reminders list keeps of a task beside its title, notes and whether it is done. */
-export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true }
+export const KEEPS = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
 
 /** Whether Reminders can be shown here: on a Mac, with the helper there. */
 export const available = () => Boolean(process.env.DISPATCH_REMINDERS_HELPER) || (process.platform === 'darwin' && existsSync(helper()))

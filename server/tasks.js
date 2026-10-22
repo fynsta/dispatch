@@ -58,6 +58,19 @@ const SCHEMA = `
   CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT);
   CREATE INDEX links_by_message ON links (message_id);
 `
+// A task's files, in a table of their own so that a database made before them takes it up when opened: on this Mac and on
+// CalDAV they are kept whole (`content`), as CalDAV's ATTACH lines are read; To Do's are fetched when one is opened.
+const FILES = `
+  CREATE TABLE IF NOT EXISTS files (
+    id TEXT PRIMARY KEY, task TEXT NOT NULL,
+    -- Where the source keeps it: To Do's ID for it, or the ID of an ATTACH line; null for the Mac's own.
+    remote TEXT, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, content BLOB
+  );
+  CREATE INDEX IF NOT EXISTS files_by_task ON files (task);
+  CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON tasks BEGIN DELETE FROM files WHERE task = old.id; END;
+`
+/** The most a task can be given in one file, in bytes; a source may take less. */
+export const LARGEST = 25_000_000
 export const LOCAL = 'local'
 /** The source of Reminders' lists, which tasks.js takes as an account's. */
 export const REMINDERS = 'reminders'
@@ -80,6 +93,7 @@ export function open(dir = app.getPath('userData')) {
     db.exec(SCHEMA)
     db.exec(`PRAGMA user_version = ${VERSION}`)
   }
+  db.exec(FILES)
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   db.prepare("INSERT OR IGNORE INTO lists (id, source, name, writable) VALUES (?, ?, 'On this Mac', 1)").run(LOCAL, LOCAL)
@@ -110,7 +124,7 @@ const listIdFor = (source, remote) => `${source}:${hash(remote)}`
 // Google's, Microsoft's and Reminders' sources, by the kind of account.
 const SOURCES = { google: gtasks, microsoft: mstodo, reminders }
 // What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, steps, and a reminder.
-const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true }
+const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }
 /** A CalDAV task's ID: the same for as long as it is in its list. */
 const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
@@ -160,7 +174,7 @@ export function setHidden(id, hidden) {
   return lists().find((l) => l.id === id) ?? null
 }
 
-const shape = (row) => ({
+const shape = (row, files = []) => ({
   id: row.id,
   list: row.list,
   title: row.title,
@@ -172,26 +186,33 @@ const shape = (row) => ({
   repeat: row.repeat ?? null,
   parent: row.parent ?? null,
   created: row.created,
+  attachments: files,
   mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
 })
+
+const fileShape = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size })
 
 const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date FROM tasks t LEFT JOIN links k ON k.task = t.id'
 
 /** Every task not done, and those done in the last month, in the lists shown. */
 export function all(now = Date.now()) {
   const shown = new Set(lists().filter((l) => !l.hidden).map((l) => l.id))
+  const files = new Map()
+  for (const f of data().prepare('SELECT id, task, name, type, size FROM files ORDER BY rowid').all()) files.set(f.task, [...(files.get(f.task) ?? []), fileShape(f)])
   return data()
     .prepare(`${SELECT} WHERE t.done IS NULL OR t.done >= ? ORDER BY t.created`)
     .all(new Date(now - DONE_SHOWN).toISOString())
     .filter((t) => shown.has(t.list))
-    .map(shape)
+    .map((t) => shape(t, files.get(t.id)))
 }
 
 /** One task by its ID; null once it has gone. */
 export function task(id) {
   const row = data().prepare(`${SELECT} WHERE t.id = ?`).get(id)
-  return row ? shape(row) : null
+  return row ? shape(row, filesOf(id)) : null
 }
+
+const filesOf = (id) => data().prepare('SELECT id, name, type, size FROM files WHERE task = ? ORDER BY rowid').all(id).map(fileShape)
 
 /** Forgets the lists of an account that is removed, or whose calendars are no longer shown. */
 export function forget(accountId) {
@@ -296,8 +317,25 @@ function store(list, { href, etag, ics }) {
       todo.remind,
       todo.repeat,
     )
+    setFiles(id, todo.attachments.map((a) => ({ ...a, remote: a.id })))
     // The mail a task came from, as the server keeps it, where this Mac knows no more of it.
     if (todo.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id) VALUES (?, ?)').run(id, todo.messageId)
+  }
+}
+
+/** Takes the files a source says a task has in the place of those it had: [{ remote, name, type, size, content? }], `content` base64. */
+function setFiles(task, found) {
+  db.prepare('DELETE FROM files WHERE task = ?').run(task)
+  for (const f of found) {
+    db.prepare('INSERT OR REPLACE INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      `f${hash(`${task}\n${f.remote ?? randomUUID()}`)}`,
+      task,
+      f.remote ?? null,
+      f.name,
+      f.type,
+      f.size,
+      f.content ? Buffer.from(f.content, 'base64') : null,
+    )
   }
 }
 
@@ -336,6 +374,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
         t.repeat ?? null,
       )
       if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
+      if (t.attachments) setFiles(id, t.attachments)
       if (!t.steps) return
       const steps = new Set(t.steps.map((s) => idOf(s.remote)))
       for (const { id: step } of db.prepare('SELECT id FROM tasks WHERE parent = ?').all(id)) if (!steps.has(step)) drop(step)
@@ -594,23 +633,95 @@ async function changeFields(id, before, fields) {
     if ('done' in fields) (set.push('done = ?'), values.push(fields.done ? (before.done ?? new Date().toISOString()) : null))
     if (set.length) data().prepare(`UPDATE tasks SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
   } else {
-    const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
-    if (!resource?.ics) throw new Error('That task is no longer there.')
     const patch = { ...fields }
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).uid : null
     // Done again keeps when it was first done.
     if (fields.done && before.done) delete patch.done
-    const ics = changeTodo(resource.ics, before.uid, patch)
-    try {
-      await caldav.put(account, new URL(before.href, list.remote).href, ics, { etag: resource.etag, create: false })
-    } catch (error) {
-      await refresh(list.id)
-      throw conflict(error)
-    }
-    await refresh(list.id)
+    await writeTodo(list, account, before, patch)
   }
   log.info('tasks: changed', { list: list.id })
   return task(id)
+}
+
+/** Changes a CalDAV task's resource by `patch` (see todos.js), refusing if it changed elsewhere meanwhile, and fetches the list again. */
+async function writeTodo(list, account, before, patch) {
+  const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
+  if (!resource?.ics) throw new Error('That task is no longer there.')
+  const ics = changeTodo(resource.ics, before.uid, patch)
+  try {
+    await caldav.put(account, new URL(before.href, list.remote).href, ics, { etag: resource.etag, create: false })
+  } catch (error) {
+    await refresh(list.id)
+    throw conflict(error)
+  }
+  await refresh(list.id)
+}
+
+// --- Files
+
+const megabytes = (bytes) => `${Math.round(bytes / 100_000) / 10} MB`
+
+/**
+ * Adds a file to a task: { filename, contentType, content }, its bytes in base64. This Mac's tasks keep it here, CalDAV's
+ * as an ATTACH line, To Do's as a file attachment; Google's and Reminders' keep none, and say so. Returns the task.
+ */
+export async function attach(id, given) {
+  const before = row(id)
+  if (before.parent) throw new Error('A step can’t have files.')
+  const { list, account, source } = writerFor(before.list)
+  if (source && !source.KEEPS.files) throw new Error(`${list.name} keeps no files.`)
+  const content = typeof given.content === 'string' ? given.content : ''
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error('That file could not be read.')
+  const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
+  const type = typeof given.contentType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(given.contentType) ? given.contentType : 'application/octet-stream'
+  const size = Buffer.from(content, 'base64').length
+  const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
+  if (size > most) throw new Error(`${name} is too large for ${list.name}, which takes files up to ${megabytes(most)}.`)
+  const file = { name, type, content, size }
+  if (source) {
+    await source.attach(account, list, { remote: before.remote }, file)
+    const kept = await source.files(account, list, { remote: before.remote })
+    inTransaction(() => setFiles(id, kept))
+  } else if (!account) {
+    data().prepare('INSERT INTO files (id, task, remote, name, type, size, content) VALUES (?, ?, NULL, ?, ?, ?, ?)').run(randomUUID(), id, name, type, size, Buffer.from(content, 'base64'))
+  } else {
+    await writeTodo(list, account, before, { attach: file })
+  }
+  log.info('tasks: file added', { list: list.id })
+  return task(id)
+}
+
+/** Takes a file away from a task; returns the task. */
+export async function detach(id, fileId) {
+  const before = row(id)
+  const file = data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id)
+  if (!file) throw new Error('That file is no longer there.')
+  const { list, account, source } = writerFor(before.list)
+  if (source) {
+    await source.detach(account, list, { remote: before.remote }, file.remote)
+    const kept = await source.files(account, list, { remote: before.remote })
+    inTransaction(() => setFiles(id, kept))
+  } else if (!account) {
+    data().prepare('DELETE FROM files WHERE id = ?').run(fileId)
+  } else {
+    await writeTodo(list, account, before, { detach: file.remote })
+  }
+  log.info('tasks: file taken away', { list: list.id })
+  return task(id)
+}
+
+const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
+
+/** A task's file, to open or save: { name, type, content }, its bytes; null once it has gone. */
+export async function file(fileId) {
+  const found = data().prepare('SELECT * FROM files WHERE id = ?').get(fileId)
+  if (!found) return null
+  const content = found.content ? Buffer.from(found.content) : null
+  if (content) return { name: found.name, type: found.type, content }
+  const before = row(found.task)
+  const { list, account, source } = writerFor(before.list)
+  if (!source?.download) return null
+  return { name: found.name, type: found.type, content: Buffer.from(await source.download(account, list, { remote: before.remote }, found.remote), 'base64') }
 }
 
 /** A task made again with `fields` in its own list, as a step of another or one no longer, and deleted where it was. */
@@ -624,11 +735,14 @@ async function remake(before, fields) {
 /** Moves a task and its steps to another list: made there, then deleted here. */
 async function move(before, to) {
   if (before.parent) throw new Error('A step moves with its task.')
-  writerFor(to)
+  const { list: target, source: into } = writerFor(to)
+  const files = data().prepare('SELECT id FROM files WHERE task = ?').all(before.id)
+  if (files.length && into && !into.KEEPS.files) throw new Error(`${target.name} keeps no files, and this task has some.`)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
   const made = await create(to, fieldsFrom(before), { mail: mailOf(before.id) })
+  for (const { id } of files) await attachCopy(made.id, await file(id))
   for (const step of steps) await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })
   await removeRows([...steps, before])
   log.info('tasks: moved', { from: before.list, to })
@@ -642,7 +756,16 @@ async function move(before, to) {
 export async function remove(id) {
   const before = row(id)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(id)
-  const gone = [before, ...steps].map((r) => task(r.id))
+  // Its files go with it in what is returned, for `restore` to give back; one that can't be fetched is lost.
+  const gone = []
+  for (const r of [before, ...steps]) {
+    const files = []
+    for (const { id: fileId } of data().prepare('SELECT id FROM files WHERE task = ?').all(r.id)) {
+      const f = await file(fileId).catch(() => null)
+      if (f) files.push({ filename: f.name, contentType: f.type, content: f.content.toString('base64') })
+    }
+    gone.push({ ...task(r.id), ...(files.length && { files }) })
+  }
   await removeRows([...steps, before])
   log.info('tasks: deleted', { list: before.list })
   return gone
@@ -677,6 +800,7 @@ export async function restore(gone) {
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: t.important, done: Boolean(t.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
   for (const step of steps) await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })
+  for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }
 

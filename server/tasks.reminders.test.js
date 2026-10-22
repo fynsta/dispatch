@@ -57,7 +57,7 @@ describe('Apple’s Reminders', () => {
     expect(own()).toEqual([])
     await tasks.showReminders(true)
     expect(own()).toEqual([
-      expect.objectContaining({ source: 'reminders', kind: 'reminders', name: 'Home', color: '#ff9500', writable: true, keeps: { time: true, important: true, steps: false, reminder: true, repeat: true } }),
+      expect.objectContaining({ source: 'reminders', kind: 'reminders', name: 'Home', color: '#ff9500', writable: true, keeps: { time: true, important: true, steps: false, reminder: true, repeat: true, files: false } }),
       expect.objectContaining({ name: 'Work', color: '#007aff' }),
     ])
     const sources = tasks.lists().map((l) => l.source)

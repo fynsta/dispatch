@@ -155,7 +155,7 @@ export class FakeServer {
   /** What was asked of events: made, changed, deleted or answered. */
   changed: Record<string, unknown>[] = []
   /** The task lists, the one on this Mac first unless set, and the tasks, which the task routes change as the server would. */
-  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }]
+  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }]
   tasks: Task[] = []
   /** The accounts Google or Microsoft allow their tasks. */
   taskAccess: string[] = []
@@ -506,7 +506,7 @@ export class FakeServer {
     'POST tasks/reminders': () => {
       if (!this.appleReminders.allowed) throw Object.assign(new Refusal('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', 403), { privacy: true })
       this.appleReminders.shown = true
-      const keeps = { time: true, important: true, steps: false, reminder: true, repeat: true }
+      const keeps = { time: true, important: true, steps: false, reminder: true, repeat: true, files: false }
       const lists = this.appleReminders.lists.map((name) => ({ id: `reminders:${name}`, source: 'reminders', kind: 'reminders' as const, name, color: '#ff9500', writable: true, hidden: false, keeps, error: null }))
       this.taskLists = [...this.taskLists.filter((l) => l.source !== 'local'), ...lists, ...this.taskLists.filter((l) => l.source === 'local')]
       return { lists: this.taskLists }
@@ -520,7 +520,7 @@ export class FakeServer {
     'POST tasks': ({ body }) => {
       const { list, mail: from, ...fields } = body
       const parent = this.tasks.find((t) => t.id === fields.parent)
-      const made: Task = { id: `made${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, repeat: fields.repeat ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), mail: from ?? null }
+      const made: Task = { id: `made${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, repeat: fields.repeat ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), attachments: [], mail: from ?? null }
       this.tasks.push(made)
       return made
     },
@@ -539,6 +539,19 @@ export class FakeServer {
         return { ...after, next: next.id }
       }
       return after
+    },
+    'POST tasks/:id/files': ({ path, body }) => {
+      const task = this.tasks.find((t) => t.id === decodeURIComponent(path.split('/')[1]))
+      if (!task) throw new Refusal('That task is no longer there.', 500)
+      task.attachments = [...task.attachments, { id: `file${this.nextTask++}`, name: body.filename, type: body.contentType, size: Math.floor((body.content.length * 3) / 4) }]
+      return task
+    },
+    'DELETE tasks/:id/files/:file': ({ path }) => {
+      const [, id, , file] = path.split('/').map(decodeURIComponent)
+      const task = this.tasks.find((t) => t.id === id)
+      if (!task) throw new Refusal('That task is no longer there.', 500)
+      task.attachments = task.attachments.filter((f) => f.id !== file)
+      return task
     },
     'DELETE tasks/:id': ({ path }) => {
       const id = decodeURIComponent(path.split('/')[1])
@@ -562,7 +575,7 @@ export class FakeServer {
       const account = this.accounts.find((a) => a.id === id)!
       if (!this.taskAccess.includes(id)) throw Object.assign(new Refusal('Dispatch may not see this account’s tasks yet. Sign in again to allow it.', 403), { access: account.kind, permission: 'tasks' })
       account.tasks = true
-      this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true, reminder: false, repeat: false }, error: null })
+      this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true, reminder: false, repeat: false, files: false }, error: null })
       return account
     },
     'DELETE accounts/:id/tasks': ({ path }) => {

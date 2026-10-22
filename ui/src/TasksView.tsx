@@ -1,11 +1,13 @@
-import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
-import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
+import { api, taskFileUrl, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from './api'
+import { carriesFiles, read as readFile } from './Composer'
 import type { Command } from './Palette'
 import { ContextMenu } from './ContextMenu'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown, titled, useKey } from './keys'
+import { size } from './Reader'
 import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
@@ -53,6 +55,9 @@ export type TaskActions = {
   pickRepeat: (task: Task) => void
   /** Makes a step of a task at once, from its page. */
   addStep: (task: Task, title: string) => Promise<void>
+  /** Adds files to a task, from its page, and takes one away. */
+  attach: (task: Task, files: File[]) => Promise<void>
+  detach: (task: Task, file: TaskFile) => Promise<void>
   /** Makes a task at once, in the list of the account `mail` came from or the one last used, as a suggestion is made. */
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
   /** Picks another list for a task, where the app offers it. */
@@ -175,6 +180,24 @@ export function useTaskActions({
     }
   }
 
+  async function attach(task: Task, files: File[]) {
+    try {
+      for (const file of files) put(await api<Task>(`tasks/${encodeURIComponent(task.id)}/files`, await readFile(file)))
+      notify(tn(files.length, 'Added {n} file to {title}', 'Added {n} files to {title}', { title: task.title }))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
+  async function detach(task: Task, file: TaskFile) {
+    put({ ...task, attachments: task.attachments.filter((f) => f.id !== file.id) })
+    try {
+      put(await api<Task>(`tasks/${encodeURIComponent(task.id)}/files/${encodeURIComponent(file.id)}`, undefined, 'DELETE'))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
   /** A task made at once: in the account's own list for mail, else the last used; a time on its day where the list keeps one. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
@@ -185,7 +208,7 @@ export function useTaskActions({
     return made
   }
 
-  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, make: makeNow }
+  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, attach, detach, make: makeNow }
 
   const element = (
     <>
@@ -582,6 +605,11 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
             {doneSteps}/{steps.length}
           </span>
         )}
+        {task.attachments.length > 0 && (
+          <span title={tn(task.attachments.length, '{n} file', '{n} files')}>
+            <Paperclip size={12} />
+          </span>
+        )}
         {task.mail && (
           <span className="from" title={task.mail.subject ?? undefined}>
             <Mail size={12} />
@@ -712,6 +740,8 @@ function TaskPage({
         </section>
       )}
 
+      {!task.parent && <Files task={task} keeps={list?.keeps.files !== false} listName={listName(list, accounts)} actions={actions} />}
+
       {task.mail && (
         <section className="task-section">
           <h3>{t('From the conversation')}</h3>
@@ -734,6 +764,53 @@ function TaskPage({
         </button>
       </footer>
     </article>
+  )
+}
+
+/** A task's files: each opens or saves, one is taken away with ×, more are added with Add or dropped on the section. */
+function Files({ task, keeps, listName, actions }: { task: Task; keeps: boolean; listName: string; actions: TaskActions }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  if (!keeps) {
+    return task.attachments.length || task.parent ? null : (
+      <section className="task-section">
+        <h3>{t('Files')}</h3>
+        <p className="muted">{t('{list} keeps no files.', { list: listName })}</p>
+      </section>
+    )
+  }
+  const add = (files: FileList | null) => files?.length && actions.attach(task, [...files])
+  return (
+    <section
+      className={['task-section', 'task-files', over && 'files-over'].filter(Boolean).join(' ')}
+      aria-label={t('Files')}
+      onDragOver={(e) => carriesFiles(e) && (e.preventDefault(), setOver(true))}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        if (!carriesFiles(e)) return
+        e.preventDefault()
+        setOver(false)
+        add(e.dataTransfer.files)
+      }}
+    >
+      <h3>{t('Files')}</h3>
+      <div className="files">
+        {task.attachments.map((f) => (
+          <span key={f.id} className="attachment">
+            <a className="file" href={taskFileUrl(f.id)} download={f.name}>
+              <Paperclip size={14} /> {f.name} <span className="muted">{size(f.size)}</span>
+            </a>
+            <button className="icon small" title={t('Take the file away')} aria-label={t('Take {file} away', { file: f.name })} onClick={() => actions.detach(task, f)}>
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <button className="task-field" onClick={() => input.current?.click()}>
+          <Plus size={13} /> {t('Add a file')}
+        </button>
+        <input ref={input} type="file" multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
+      </div>
+    </section>
   )
 }
 

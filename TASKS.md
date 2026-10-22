@@ -20,6 +20,7 @@ keep is shown where it is kept and left alone elsewhere, never faked:
 | Important | none in the API | `importance` | `PRIORITY` | a flag |
 | Repeating | not in the API | `recurrence` | `RRULE` | not at first |
 | A link to mail | `links` of type `email`, read only | `linkedResources` | `URL:mid:<Message-ID>` (RFC 2392) | Dispatch's own |
+| Files | none: `links` are read only and the API has no upload | `attachments` (a file up to 3 MB in one request) | inline `ATTACH` (base64) | in `tasks.db` (up to 25 MB) |
 
 So the editor shows a time beside the due day only for a list that keeps one, and the reminder only where there is one
 to set.
@@ -70,6 +71,11 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
 - `links`: `(task, account, message_id)`, the conversation a task was made from. Kept here for every source, and
   written to the source as well where it keeps one (Microsoft's `linkedResources` with `applicationName: Dispatch` and
   the Message-ID as `externalId`; CalDAV's `URL:mid:`), so another Mac running Dispatch finds it too.
+- `files`: `(id, task, remote, name, type, size, content)`, a task's files. On this Mac and on CalDAV the bytes are kept
+  (`content`; CalDAV's are the inline `ATTACH` lines of the VTODO, read again whenever its resource is, with `remote`
+  their ID, a hash of name and content, so one can be taken out of the resource again); To Do's are listed without them
+  and fetched when one is opened. A trigger drops a task's files with it. A database made before this takes the table up
+  when opened, with no new version.
 - An FTS table over title and notes.
 
 **Sync** runs beside the calendars' in the same round (`start` in [calendars.js](server/calendars.js) shows it): at
@@ -93,6 +99,13 @@ fetched again, so the copy is always what the source made of it. Offline, change
   it important, `#` deletes it, `Z` undoes, `⇧O` opens the conversation it came from. `C` makes a new one; `Tab` on a
   task makes it a step of the one above, and its page adds and deletes steps. `/` finds tasks.
   Later: `⌥↑` and `⌥↓` to reorder, as dragging would.
+- **Files.** A task's page has Files, below its steps: each file a link that opens or saves it, × to take it away, **Add a
+  file** or files dropped on the section to add more; a paperclip on the task's row. A list that keeps none (Google's,
+  Reminders') says so in place of the button. Files go with a task that is deleted and brought back with `Z`, and with
+  one moved to another list, which is refused for a list that keeps none while the task has files, rather than losing
+  them. A file is at most 25 MB, and at most 3 MB for To Do, which takes no more in one request (a larger one would need an
+  upload session). Later: files of the conversation a task is made from, `ATTACH` as a link (`VALUE=URI`), which is
+  left as it came and not shown.
 - **New task, anywhere.** `⇧T` opens one line, read as it is typed, as a new event's is: "Send Anna the contract
   friday 10:00 !" is due on Friday at ten, important; a day alone is a day. `↵` makes it in the list last used, `Tab`
   makes it and shows it in Tasks, whose page is the editor.

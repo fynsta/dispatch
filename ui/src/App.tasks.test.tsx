@@ -13,7 +13,7 @@ const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, mail: null, ...fields })
+const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, attachments: [], mail: null, ...fields })
 
 function withTasks() {
   const roadmap = mail({ subject: 'Re: Q4 roadmap review', from: anna })
@@ -123,6 +123,20 @@ describe('the Tasks view', () => {
     await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ parent: 't1' }))
   })
 
+  it('adds a file to a task from its page, shows it with a paperclip on its row, and takes it away', async () => {
+    const server = await openTasks()
+    const input = document.querySelector<HTMLInputElement>('.task-files input[type=file]')!
+    const file = new File(['%PDF-1.4 signed'], 'estimate.pdf', { type: 'application/pdf' })
+    fireEvent.change(input, { target: { files: [file] } })
+    const link = await screen.findByRole('link', { name: /estimate\.pdf/ })
+    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/api\/tasks\/files\/file\d+\?token=/))
+    expect(server.requests('POST tasks/t1/files')[0].body).toMatchObject({ filename: 'estimate.pdf', contentType: 'application/pdf', content: btoa('%PDF-1.4 signed') })
+    expect(document.querySelector('.tasks-list .task[data-selected] .task-about svg.lucide-paperclip')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Take estimate.pdf away' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /estimate\.pdf/ })).toBeNull())
+    expect(server.calls.filter((c) => c.method === 'DELETE' && c.path.startsWith('tasks/t1/files/'))).toHaveLength(1)
+  })
+
   it('deletes the task picked with #, and Z makes it again', async () => {
     const server = await openTasks()
     press('#')
@@ -135,7 +149,7 @@ describe('the Tasks view', () => {
 
   it('moves a task to another list with V', async () => {
     const server = withTasks()
-    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null })
+    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null })
     await openTasks(server)
     press('v')
     fireEvent.click(await screen.findByText('example.com · Reminders'))
@@ -294,6 +308,7 @@ describe('managing task lists', () => {
     fireEvent.click(await screen.findByText('Water the plants'))
     await screen.findByText('In Home, in Apple’s Reminders, where your iPhone and your other Macs see it too.')
     expect(screen.queryByRole('heading', { name: 'Steps' })).toBeNull()
+    expect(screen.getByText('Reminders · Home keeps no files.')).toBeInTheDocument()
   })
 
   it('opens Privacy & Security where macOS refused Reminders', async () => {

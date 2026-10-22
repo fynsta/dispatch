@@ -17,7 +17,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }])
+    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -145,6 +145,7 @@ describe('tasks as iCalendar', () => {
       remind: null,
       repeat: null,
       messageId: '<renewal/1@acme.de>',
+      attachments: [],
     })
   })
 
@@ -266,5 +267,63 @@ describe('repeating tasks', () => {
     expect(ics).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2\r\n')
     expect(ics).toContain('DTSTART;VALUE=DATE:20261023\r\n')
     expect(readTodo(calendarOf(ics).todos[0]).repeat).toBe('FREQ=WEEKLY;INTERVAL=2')
+  })
+})
+
+describe('files', () => {
+  const pdf = { filename: 'contract.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 signed').toString('base64') }
+
+  it('keeps a file on a task on this Mac, gives it back whole, and takes it away', async () => {
+    const made = await tasks.create('local', { title: 'Send Anna the contract' })
+    const withFile = await tasks.attach(made.id, pdf)
+    expect(withFile.attachments).toEqual([{ id: expect.any(String), name: 'contract.pdf', type: 'application/pdf', size: 15 }])
+    expect(tasks.all()[0].attachments).toEqual(withFile.attachments)
+    const file = await tasks.file(withFile.attachments[0].id)
+    expect(file).toMatchObject({ name: 'contract.pdf', type: 'application/pdf' })
+    expect(file.content.toString()).toBe('%PDF-1.4 signed')
+    expect((await tasks.detach(made.id, withFile.attachments[0].id)).attachments).toEqual([])
+    expect(await tasks.file(withFile.attachments[0].id)).toBeNull()
+  })
+
+  it('keeps them when Dispatch opens again, and loses them with the task', async () => {
+    const made = await tasks.create('local', { title: 'Send Anna the contract' })
+    const { attachments } = await tasks.attach(made.id, pdf)
+    tasks.close()
+    tasks.open(dir)
+    expect((await tasks.file(attachments[0].id)).content.toString()).toBe('%PDF-1.4 signed')
+    await tasks.remove(made.id)
+    expect(await tasks.file(attachments[0].id)).toBeNull()
+  })
+
+  it('gives them back when a delete is undone', async () => {
+    const made = await tasks.create('local', { title: 'Send Anna the contract' })
+    await tasks.attach(made.id, pdf)
+    const back = await tasks.restore(await tasks.remove(made.id))
+    expect(back.attachments).toMatchObject([{ name: 'contract.pdf', size: 15 }])
+  })
+
+  it('refuses what is not a file, one too large, and a step’s', async () => {
+    const made = await tasks.create('local', { title: 'Send Anna the contract' })
+    const step = await tasks.create('local', { title: 'Sign', parent: made.id })
+    await expect(tasks.attach(made.id, { ...pdf, content: '***' })).rejects.toThrow('That file could not be read.')
+    await expect(tasks.attach(made.id, { ...pdf, content: '' })).rejects.toThrow('That file could not be read.')
+    await expect(tasks.attach(step.id, pdf)).rejects.toThrow('A step can’t have files.')
+    await expect(tasks.attach(made.id, { ...pdf, content: Buffer.alloc(tasks.LARGEST + 1).toString('base64') })).rejects.toThrow('too large')
+  })
+
+  it('names a file safely, whatever the name it came with', async () => {
+    const made = await tasks.create('local', { title: 'Send Anna the contract' })
+    expect((await tasks.attach(made.id, { ...pdf, filename: '../a"b\n.pdf' })).attachments[0].name).toBe('.._a_b_.pdf')
+  })
+
+  it('writes a file into a task as an inline ATTACH, reads it back, and takes it out again', () => {
+    const { ics } = newTodo({ title: 'Send Anna the contract' }, { uid: 'contract@dispatch' })
+    const written = changeTodo(ics, 'contract@dispatch', { attach: { name: 'contract.pdf', type: 'application/pdf', content: pdf.content } })
+    expect(written.replace(/\r\n /g, '')).toContain('ATTACH;ENCODING=BASE64;VALUE=BINARY;FMTTYPE=application/pdf;FILENAME="contract.pdf"')
+    const read = calendarOf(written)
+    const [file] = readTodo(read.todos[0], read.zones).attachments
+    expect(file).toMatchObject({ name: 'contract.pdf', type: 'application/pdf', content: pdf.content, size: 15 })
+    const cleared = calendarOf(changeTodo(written, 'contract@dispatch', { detach: file.id }))
+    expect(readTodo(cleared.todos[0], cleared.zones).attachments).toEqual([])
   })
 })

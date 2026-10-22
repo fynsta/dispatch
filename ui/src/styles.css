@@ -6200,6 +6200,19 @@ button.tag.label:hover {
   color: var(--muted);
 }
 
+.task-files .files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.task-files.files-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
 .task-notes {
   width: 100%;
   padding: 0;

@@ -3,6 +3,8 @@
  * whatever zone they are given in, and an event as Dispatch reads it. Written out again by invite.js and calendars.js.
  */
 
+import { createHash } from 'node:crypto'
+
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 export const DAY = 86_400_000
 
@@ -98,6 +100,12 @@ export function readTodo(todo, zones = []) {
     }
     if (remind) break
   }
+  const attachments = todo.lines
+    .filter((l) => l.name === 'ATTACH' && (l.params.ENCODING ?? '').toUpperCase() === 'BASE64')
+    .map((l) => {
+      const name = l.params.FILENAME || l.params['X-FILENAME'] || 'file'
+      return { id: fileId(name, l.value), name, type: l.params.FMTTYPE || 'application/octet-stream', content: l.value, size: Math.floor((l.value.length * 3) / 4) }
+    })
   const mid = text(todo, 'URL').match(/^mid:([^/]+)/i)
   let messageId = null
   if (mid) {
@@ -120,8 +128,12 @@ export function readTodo(todo, zones = []) {
     remind,
     repeat: repeatOf(text(todo, 'RRULE')),
     messageId,
+    attachments,
   }
 }
+
+/** A file kept in a task as an ATTACH line: the same for as long as its name and content are. */
+export const fileId = (name, base64) => createHash('sha1').update(`${name}\n${base64}`).digest('hex').slice(0, 16)
 
 /** A VEVENT as Dispatch reads it; null without a start it can read. */
 export function readEvent(event, zones = []) {
