@@ -1,8 +1,9 @@
-import { Filter, Plus, Trash2 } from 'lucide-react'
+import { Bell, BellOff, Filter, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { SavedSearch } from './api'
+import type { SavedSearch, Settings } from './api'
 import { t, tx } from './i18n'
-import { savedOf } from './searches'
+import { savedOf, splittable, viewOf } from './searches'
+import { Choice } from './Settings'
 
 type Props = {
   searches: SavedSearch[]
@@ -11,6 +12,9 @@ type Props = {
   onSave: (searches: SavedSearch[]) => void
   /** A new filter for what a search finds. */
   onFilter: (search: SavedSearch) => void
+  /** Where the splits of the inbox show, saved as it is picked. */
+  splitsShown: NonNullable<Settings['splitsShown']>
+  onSplitsShown: (shown: NonNullable<Settings['splitsShown']>) => void
 }
 
 // One with no name takes its words for one; one with no words goes.
@@ -19,10 +23,13 @@ const cleaned = (list: SavedSearch[]) =>
 
 /**
  * Settings → Searches: the saved searches, each with its name, its words and where it searches, to change, make a filter
- * from or remove, and a new one to add. Saved as the section closes, however it closes, as Writing's snippets are.
+ * from or remove, and a new one to add. Those saved in an inbox may split it (server/splits.js): the splits come first,
+ * in the order they take mail, dragged or moved with ⌥↑ and ⌥↓ by their handle into another, each telling of new mail
+ * or not. Saved as the section closes, however it closes, as Writing's snippets are.
  */
-export function SearchSettings({ searches, whereOf, onSave, onFilter }: Props) {
+export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShown, onSplitsShown }: Props) {
   const [list, setList] = useState(searches)
+  const [dragging, setDragging] = useState<string | null>(null)
   const latest = useRef(list)
   latest.current = list
 
@@ -35,6 +42,76 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter }: Props) {
   }, [])
 
   const edit = (id: string, change: Partial<SavedSearch>) => setList((all) => all.map((s) => (s.id === id ? { ...s, ...change } : s)))
+  // The splits first, in their order, then the rest, as they show.
+  const splits = list.filter((s) => s.split)
+  const others = list.filter((s) => !s.split)
+  const ordered = (all: SavedSearch[]) => [...all.filter((s) => s.split), ...all.filter((s) => !s.split)]
+  /** Moves a search to where another is, among those of its kind. */
+  const moveTo = (id: string, to: string) =>
+    setList((all) => {
+      const next = ordered(all)
+      const from = next.findIndex((s) => s.id === id)
+      const at = next.findIndex((s) => s.id === to)
+      if (from < 0 || at < 0 || from === at || next[from].split !== next[at].split) return all
+      next.splice(at, 0, ...next.splice(from, 1))
+      return next
+    })
+  const moveBy = (s: SavedSearch, by: number) => {
+    const kind = s.split ? splits : others
+    const to = kind[kind.indexOf(s) + by]
+    if (to) moveTo(s.id, to.id)
+  }
+
+  const row = (s: SavedSearch) => (
+    <div
+      key={s.id}
+      className={['saved-search-edit', s.split && 'split', dragging === s.id && 'dragged'].filter(Boolean).join(' ')}
+      onDragOver={(e) => dragging && (e.preventDefault(), moveTo(dragging, s.id))}
+      onDrop={(e) => e.preventDefault()}
+    >
+      <button
+        className="icon grip"
+        draggable
+        title={t('Drag, or ⌥↑ and ⌥↓, to change the order')}
+        aria-label={t('Move {name}', { name: s.name || s.query })}
+        onDragStart={(e) => (e.dataTransfer.setData('text/plain', s.id), (e.dataTransfer.effectAllowed = 'move'), setDragging(s.id))}
+        onDragEnd={() => setDragging(null)}
+        onKeyDown={(e) => {
+          if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+          e.preventDefault()
+          moveBy(s, e.key === 'ArrowUp' ? -1 : 1)
+        }}
+      >
+        <GripVertical size={14} />
+      </button>
+      <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
+      {s.split && (
+        <button
+          className="icon"
+          aria-pressed={Boolean(s.notify)}
+          title={s.notify ? t('Tells of new mail, and counts in the Dock') : t('Quiet: no notifications, and not in the Dock')}
+          aria-label={t('Notify of new mail in {name}', { name: s.name || s.query })}
+          onClick={() => edit(s.id, { notify: !s.notify })}
+        >
+          {s.notify ? <Bell size={15} /> : <BellOff size={15} />}
+        </button>
+      )}
+      <button className="icon" title={t('Make a filter from this search')} aria-label={t('Make a filter from {name}', { name: s.name || s.query })} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })}>
+        <Filter size={15} />
+      </button>
+      <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: s.name || s.query })} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))}>
+        <Trash2 size={15} />
+      </button>
+      <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
+      <span className="muted small where">{t('In {place}', { place: whereOf(s) })}</span>
+      {splittable(viewOf(s)) && (
+        <label className="split-check">
+          <input type="checkbox" checked={Boolean(s.split)} onChange={(e) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split: e.target.checked } : o))))} />
+          {t('Split the inbox: its mail leaves Inbox for a tab of its own')}
+        </label>
+      )}
+    </div>
+  )
 
   return (
     <div className="searches">
@@ -45,19 +122,24 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter }: Props) {
           palette: <kbd key="palette">⌘K</kbd>,
         })}
       </p>
-      {list.map((s) => (
-        <div key={s.id} className="saved-search-edit">
-          <input aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
-          <button className="icon" title={t('Make a filter from this search')} aria-label={t('Make a filter from {name}', { name: s.name || s.query })} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })}>
-            <Filter size={15} />
-          </button>
-          <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: s.name || s.query })} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))}>
-            <Trash2 size={15} />
-          </button>
-          <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
-          <span className="muted small where">{t('In {place}', { place: whereOf(s) })}</span>
-        </div>
-      ))}
+      {splits.length > 0 && (
+        <>
+          <h3>{t('Splits of the inbox')}</h3>
+          <p className="muted small">{t('Mail goes to the first split that finds it, top to bottom. What none finds stays in Inbox.')}</p>
+          <Choice
+            label={t('Show splits')}
+            value={splitsShown}
+            options={[
+              ['tabs', t('Above the list')],
+              ['sidebar', t('In the sidebar')],
+            ]}
+            onChange={onSplitsShown}
+          />
+          {splits.map(row)}
+          {others.length > 0 && <h3>{t('Other saved searches')}</h3>}
+        </>
+      )}
+      {others.map(row)}
       <button className="ghost" onClick={() => setList((all) => [...all, savedOf(all, '', '', {})])}>
         <Plus size={15} /> {t('Add search')}
       </button>

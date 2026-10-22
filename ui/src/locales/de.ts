@@ -31,6 +31,7 @@ import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
 import Sidebar from './de/Sidebar'
 import Source from './de/Source'
+import Splits from './de/Splits'
 import Subscribe from './de/Subscribe'
 import Toolbar from './de/Toolbar'
 import TaskLists from './de/TaskLists'
@@ -83,6 +84,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Shortcuts: Shortcuts,
   Sidebar: Sidebar,
   Source: Source,
+  Splits: Splits,
   Subscribe: Subscribe,
   Toolbar: Toolbar,
   TaskLists: TaskLists,

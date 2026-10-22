@@ -58,6 +58,18 @@ export const SHORTCUTS: Shortcut[] = [
   move('person-next', phrase('Next person'), ']'),
   move('person-menu', phrase('What to do with the person shown'), '.'),
   move('day-panel', phrase('Show / hide the day'), 'D'),
+  // The tabs of an inbox searches split: its own list, then each split, as ⌘1 to ⌘4 go through Calendar's and Tasks' views.
+  ...[
+    phrase('Inbox tab'),
+    phrase('Second tab'),
+    phrase('Third tab'),
+    phrase('Fourth tab'),
+    phrase('Fifth tab'),
+    phrase('Sixth tab'),
+    phrase('Seventh tab'),
+    phrase('Eighth tab'),
+    phrase('Ninth tab'),
+  ].map((label, i) => shortcut(phrase('Move around'), ['list'])(`split-${i + 1}`, label, `⌘${i + 1}`)),
   anywhere('settings', phrase('Settings'), '⌘,'),
   // In the app: another window, and what shows in one of its own.
   anywhere('window-new', phrase('New window'), '⌘N'),

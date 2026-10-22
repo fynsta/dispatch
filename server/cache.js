@@ -523,10 +523,11 @@ export function count(accountId, path) {
   return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ?').get(accountId, path).n
 }
 
-/** How many messages of a folder's copy are unread. */
-export function unseen(accountId, path) {
+/** How many messages of a folder's copy are unread; with `split`, of those in the splits of the inbox it names (see `homeIn`). */
+export function unseen(accountId, path, split) {
   if (!db) return 0
-  return db.prepare('SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND seen = 0').get(accountId, path).n
+  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  return db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND seen = 0 AND (${sql})`).get(accountId, path, ...params).n
 }
 
 /** The addresses the messages in `places` ([{ account, path }]) went to, To and Cc, lowercased: from Sent, whom the user has written to. */
@@ -563,11 +564,31 @@ export function correspondence(accountId, skip = []) {
     }))
 }
 
-/** The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them. */
-export function page(accountId, path, offset, limit) {
+/**
+ * The messages of a folder from the `offset`th newest on, `limit` of them, as the list shows them; with `split`, only
+ * those in the splits of the inbox it names (see `homeIn`).
+ */
+export function page(accountId, path, offset, limit, split) {
   if (!db) return []
-  const rows = db.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?').all(accountId, path, limit, offset)
+  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  const rows = db
+    .prepare(`SELECT * FROM messages WHERE account = ? AND folder = ? AND (${sql}) ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?`)
+    .all(accountId, path, ...params, limit, offset)
   return withWoke(accountId, rows.map(summary))
+}
+
+/**
+ * The messages of a split inbox (see splits.js) whose split is one of `homes`, as SQL: the inbox's splits find what
+ * `queries` do, in this order, and a message is in the first that finds it; a home is the index of a query, or -1 for
+ * the inbox's own list, what none of them finds.
+ */
+function homeIn({ queries, homes }, now = new Date()) {
+  const found = queries.map((q) => matching(q, now))
+  const none = (list) => list.map((f) => `NOT (${f.sql})`)
+  const home = (i) => (i < 0 ? none(found) : [found[i].sql, ...none(found.slice(0, i))])
+  const paramsOf = (i) => (i < 0 ? found : [found[i], ...found.slice(0, i)]).flatMap((f) => f.params)
+  if (!homes.length) return { sql: '0', params: [] }
+  return { sql: homes.map((i) => `(${home(i).join(' AND ') || '1'})`).join(' OR '), params: homes.flatMap(paramsOf) }
 }
 
 /**
@@ -625,20 +646,25 @@ export function search(accountId, places, text, now = new Date()) {
   const folders = places.map((p) => p.path)
   // A folder's mail, or with `outOf` only what is not in that folder as well.
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
-  const where = ['account = ?', `(${inPlace.join(' OR ')})`]
-  const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path]))]
-  for (const group of clauses(text)) {
-    const conditions = group.map((token) => {
-      const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
-      return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
-    })
-    where.push(`(${conditions.map((c) => c.sql).join(' OR ')})`)
-    params.push(...conditions.flatMap((c) => c.params))
-  }
+  const found = matching(text, now)
+  const where = ['account = ?', `(${inPlace.join(' OR ')})`, `(${found.sql})`]
+  const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path])), ...found.params]
   const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, FOUND * folders.length)
   return withWoke(accountId, once(rows.map(summary), folders))
     .sort((a, b) => b.date.localeCompare(a.date) || b.uid - a.uid)
     .slice(0, FOUND)
+}
+
+/** The messages a query finds, without its `in:` terms, as SQL on `messages`: every group of its terms, each of them one that OR joins. */
+function matching(text, now) {
+  const groups = clauses(text).map((group) => {
+    const conditions = group.map((token) => {
+      const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
+      return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
+    })
+    return { sql: `(${conditions.map((c) => c.sql).join(' OR ')})`, params: conditions.flatMap((c) => c.params) }
+  })
+  return { sql: groups.map((g) => g.sql).join(' AND ') || '1', params: groups.flatMap((g) => g.params) }
 }
 
 const like = (value) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
@@ -678,7 +704,7 @@ function term({ key, value, raw }, now) {
     case 'rfc822msgid':
       return { sql: 'message_id = ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
     case 'is': {
-      const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
+      const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1', bulk: 'bulk = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null
     }
     case 'before':

@@ -433,4 +433,10 @@ export default {
   Unstar: 'Markierung entfernen',
   'Label…': 'Label …',
   'Snooze…': 'Zurückstellen …',
+  'Split off {name}': '{name} abgetrennt',
+  'Split the inbox by this search': 'Posteingang mit dieser Suche teilen',
+  'Split off a search': 'Suche als Bereich abtrennen',
+  'Done with all of {name}': 'Alles in {name} erledigt',
+  'Show splits above the list': 'Bereiche über der Liste zeigen',
+  'Show splits in the sidebar': 'Bereiche in der Seitenleiste zeigen',
 } satisfies Record<string, string>

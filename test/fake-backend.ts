@@ -224,6 +224,20 @@ export class FakeServer {
     return this.mail.filter((m) => m.accountId === accountId && m.folder === folder)
   }
 
+  /**
+   * The split of the inbox a message is in, '' for the inbox's own list, as server/splits.js puts it: the first saved
+   * search marked to split it that finds the message, reading from: and words only.
+   */
+  splitOf(m: Summary) {
+    const finds = (query: string) =>
+      query.split(/\s+/).every((term) => {
+        const [, key, value] = term.match(/^(\w+):(.+)$/) ?? []
+        return key === 'from' ? `${m.from.name} ${m.from.address}`.toLowerCase().includes(value.toLowerCase()) : `${m.subject} ${m.snippet}`.toLowerCase().includes(term.toLowerCase())
+      })
+    const splits = (this.settings.searches ?? []).filter((s) => s.split && s.query.trim() && !s.folder && (!s.role || s.role === 'inbox') && (!s.account || s.account === m.accountId))
+    return splits.find((s) => finds(s.query))?.id ?? ''
+  }
+
   async fetch(input: string, init: RequestInit = {}) {
     const url = new URL(input, 'http://localhost')
     const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body }
@@ -378,7 +392,13 @@ export class FakeServer {
       const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)
       const feeds: Record<string, number> = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
       for (const f of this.feeds) if (f.folder) feeds[`folder:${f.folder}`] = (feeds[`folder:${f.folder}`] ?? 0) + feeds[f.id]
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, feeds }
+      // Each account's splits of its inbox count apart, '' the inbox's own list.
+      const splits: Record<string, Record<string, number>> = {}
+      for (const a of this.accounts) {
+        const ids = (this.settings.searches ?? []).filter((s) => s.split && !s.folder && (!s.account || s.account === a.id)).map((s) => s.id)
+        if (ids.length) splits[a.id] = Object.fromEntries(['', ...ids].map((id) => [id, this.in('INBOX', a.id).filter((m) => !m.seen && this.splitOf(m) === id).length]))
+      }
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, feeds }
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
@@ -611,7 +631,8 @@ export class FakeServer {
       const folder = params.get('folder') ?? 'INBOX'
       // With a role, each account's folder with that role.
       const role = params.get('role')
-      const q = params.get('q')?.toLowerCase()
+      // Where to look, in:, is the folder's: the words are the rest.
+      const q = params.get('q')?.replace(/(^|\s)in:\S+/g, '').trim().toLowerCase()
       // All feeds is every feed's items; Unread and Starred are views of them.
       const feedView: Record<string, (m: Summary) => boolean> = { INBOX: () => true, unread: (m) => !m.seen, starred: (m) => m.starred }
       const inView = (m: Summary) =>
@@ -622,12 +643,15 @@ export class FakeServer {
             : account === FEEDS && folder.startsWith('folder:')
               ? this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
               : m.folder === folder
+      // An inbox lists what its splits leave, or with `split` that split's mail.
+      const inbox = !role && !params.get('folder') && !q && account !== FEEDS
+      const split = params.get('split') ?? ''
       const messages = this.mail
         .filter((m) => {
           // A message by its Message-ID, in any folder, as a task's or a link's conversation is found.
           const id = q?.match(/^rfc822msgid:<?([^>]*)>?$/)?.[1]
           if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
-          return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q))
+          return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
         })
         .sort(newestFirst)
       return { messages, cursor: null, errors: this.errors }

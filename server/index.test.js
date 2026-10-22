@@ -481,6 +481,19 @@ describe('folders and messages', () => {
     expect(body.cursor).toBeNull()
   })
 
+  it('lists a split of the inbox as its search there, until the inbox is all in the copy', async () => {
+    const one = account('one@example.com')
+    const two = account('two@example.com')
+    await api('settings', { searches: [{ id: 's1', name: 'Team', query: 'from:team.example', split: true, account: one.id }] })
+    mail.search.mockResolvedValue([])
+    mail.page.mockResolvedValue({ messages: [], next: null })
+    await api('messages?split=s1')
+    expect(mail.search.mock.calls.map(([a, path, q]) => [a.id, path, q])).toEqual([[one.id, 'INBOX', 'from:team.example in:inbox']])
+    // The other account has no such split, and the inbox's own list is all of the inbox.
+    await api('messages')
+    expect(mail.page.mock.calls.map(([a]) => a.id)).toEqual([one.id, two.id])
+  })
+
   it('lists an account’s error and still shows the others’ mail', async () => {
     const one = account('one@example.com')
     const two = account('two@example.com')
@@ -1052,7 +1065,7 @@ describe('counts, people and settings', () => {
       return a.id === one.id ? 3 : 4
     })
     // The feeds count apart, once on, and not in the Dock.
-    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, feeds: {} })
+    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, splits: {}, feeds: {} })
     expect(caller.onBadge).toHaveBeenCalledWith('7')
   })
 

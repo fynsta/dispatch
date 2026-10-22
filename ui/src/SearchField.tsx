@@ -1,4 +1,4 @@
-import { BookmarkPlus, Clock, CornerDownRight, Search, X } from 'lucide-react'
+import { BookmarkPlus, Clock, Columns2, CornerDownRight, Search, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { api, type Contact, type SavedSearch } from './api'
 import { phrase, t } from './i18n'
@@ -22,6 +22,8 @@ type Props = {
   onSubmit: (text?: string) => void
   onPick: (search: SavedSearch) => void
   onSave: () => void
+  /** In an inbox, splits it by the search: its mail leaves the inbox for a list of its own. */
+  onSplit?: () => void
   onClose: () => void
 }
 
@@ -36,7 +38,7 @@ const HEADS = { complete: null, saved: phrase('Saved'), recent: phrase('Recent')
  * searches, and ↵ with none picked searches for what is typed. Tab completes with the one picked, or the first.
  * The bookmark saves the search, as ⌘S does.
  */
-export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onClose }: Props) {
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onSplit, onClose }: Props) {
   const id = useId()
   const [focused, setFocused] = useState(true)
   const [at, setAt] = useState(-1)
@@ -113,6 +115,11 @@ export function SearchField({ text, onText, asking, placeholder, searches, recen
       {savable && (
         <button type="button" className="icon small" onClick={onSave} title={titled(t('Save this search'), saveKey)} aria-label={t('Save this search')}>
           <BookmarkPlus size={14} />
+        </button>
+      )}
+      {onSplit && (
+        <button type="button" className="icon small" onClick={onSplit} title={t('Split the inbox by this search')} aria-label={t('Split the inbox by this search')}>
+          <Columns2 size={14} />
         </button>
       )}
       <button type="button" className="icon small" onClick={onClose} title={`${t('Close')}  Esc`}>

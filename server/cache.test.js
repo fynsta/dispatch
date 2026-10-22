@@ -513,3 +513,31 @@ describe('mail with someone', () => {
     expect(cache.withAddress('a', '@')).toEqual([])
   })
 })
+
+describe('a split inbox in the copy', () => {
+  beforeEach(() => {
+    cache.put('a', 'INBOX', [
+      record({ subject: 'Lunch?', from: { name: 'Anna', address: 'anna@team.example' }, date: '2026-10-12T09:00:00.000Z', seen: false }),
+      record({ subject: 'Issue 112', from: { name: 'The Weekly', address: 'hi@weekly.example' }, bulk: true, date: '2026-10-11T09:00:00.000Z', seen: false }),
+      record({ subject: 'Team digest', from: { name: 'Team bot', address: 'bot@team.example' }, bulk: true, date: '2026-10-10T09:00:00.000Z' }),
+      record({ subject: 'Contract', from: { name: 'Carla', address: 'carla@example.com' }, date: '2026-10-09T09:00:00.000Z', seen: false }),
+    ])
+  })
+  const queries = ['from:team.example', 'is:bulk']
+  const listed = (homes) => cache.page('a', 'INBOX', 0, 50, { queries, homes }).map((m) => m.subject)
+
+  it('puts a message in the first split that finds it, and the rest in the inbox’s own list', () => {
+    expect(listed([0])).toEqual(['Lunch?', 'Team digest'])
+    expect(listed([1])).toEqual(['Issue 112'])
+    expect(listed([-1])).toEqual(['Contract'])
+    expect(listed([-1, 1])).toEqual(['Issue 112', 'Contract'])
+    expect(listed([])).toEqual([])
+  })
+
+  it('counts the unread of each', () => {
+    expect(cache.unseen('a', 'INBOX', { queries, homes: [0] })).toBe(1)
+    expect(cache.unseen('a', 'INBOX', { queries, homes: [1] })).toBe(1)
+    expect(cache.unseen('a', 'INBOX', { queries, homes: [-1] })).toBe(1)
+    expect(cache.unseen('a', 'INBOX')).toBe(3)
+  })
+})

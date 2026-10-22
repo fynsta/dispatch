@@ -20,4 +20,5 @@ export default {
   'Mail from after a date': 'E-Mails von nach einem Datum',
   'Older than 3d, 2w, 6m or 1y': 'Älter als 3d, 2w, 6m oder 1y',
   'Newer than 3d, 2w, 6m or 1y': 'Neuer als 3d, 2w, 6m oder 1y',
+  'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
 } satisfies Record<string, string>

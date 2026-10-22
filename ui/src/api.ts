@@ -315,9 +315,15 @@ export type Settings = {
   searches?: SavedSearch[]
   /** The searches typed lately, newest first, suggested below the search field. */
   recentSearches?: string[]
+  /** Where the splits of the inbox show: as tabs above the list, unless 'sidebar', under Inbox in the sidebar. */
+  splitsShown?: 'tabs' | 'sidebar'
 }
-/** A search kept by a name: the words searched for, and the list they were searched in, an account's, a folder or all accounts'. */
-export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string }
+/**
+ * A search kept by a name: the words searched for, and the list they were searched in, an account's, a folder or all accounts'.
+ * One saved in an inbox may `split` it: the mail it finds there leaves the inbox's own list for one of its own, which tells
+ * of new mail and counts in the Dock only with `notify`. See server/splits.js.
+ */
+export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string; split?: boolean; notify?: boolean }
 /**
  * Which new mail notifies: on, with a sound, from everyone, in every account but those `left` out, unless set otherwise;
  * with `from` 'people', only mail from someone the user has written to.

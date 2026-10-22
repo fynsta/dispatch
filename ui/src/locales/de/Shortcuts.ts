@@ -57,4 +57,6 @@ export default {
   'Today / upcoming / anytime / lists': 'Heute / demnächst / irgendwann / Listen',
   'New window, in the app': 'Neues Fenster, in der App',
   'Open the conversation, the calendar, Tasks or People in a new window, in the app': 'Konversation, Kalender, Aufgaben oder Personen in neuem Fenster öffnen, in der App',
+  'Tabs of a split inbox: Inbox, then each split': 'Tabs eines geteilten Posteingangs: Posteingang, dann jeder Bereich',
+  'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
 } satisfies Record<string, string>

@@ -20,6 +20,15 @@ describe('toNotify', () => {
   it('keeps to people written to, and goes quiet without the sound', () => {
     expect(toNotify({ notifications: { from: 'people', sound: false } }, account, [anna, shop], writtenTo)).toEqual({ messages: [anna], sound: false })
   })
+
+  it('keeps quiet of mail a split of the inbox takes, unless the split notifies', () => {
+    const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
+    expect(toNotify({ searches: [shopping] }, account, [anna, shop], writtenTo).messages).toEqual([anna])
+    expect(toNotify({ searches: [{ ...shopping, notify: true }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
+    // Another account's split, and a saved search that doesn't split, leave it alone.
+    expect(toNotify({ searches: [{ ...shopping, account: 'a2' }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
+    expect(toNotify({ searches: [{ ...shopping, split: false }] }, account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
+  })
 })
 
 describe('badgeOf', () => {

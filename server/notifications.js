@@ -3,15 +3,22 @@
  * Notifications are on, with a sound, for everyone's mail in every account, unless set otherwise.
  */
 
+import { splitOf } from './splits.js'
+
 /**
  * The new messages of an account that notify, and whether with a sound: none when notifications are off or the account
  * is `left` out, and with `from` 'people' only those from someone the user has written to, by the addresses `writtenTo` gives.
+ * Mail a split of the inbox takes notifies only when the split is set to (see splits.js).
  */
-export function toNotify({ notifications = {} }, account, messages, writtenTo) {
+export function toNotify({ notifications = {}, searches }, account, messages, writtenTo) {
   if (notifications.on === false || notifications.left?.includes(account.id)) return { messages: [], sound: false }
   const known = notifications.from === 'people' ? writtenTo() : null
+  const loud = (m) => {
+    const split = splitOf(searches, account.id, m)
+    return !split || Boolean(split.notify)
+  }
   return {
-    messages: known ? messages.filter((m) => known.has(m.from?.address?.toLowerCase())) : messages,
+    messages: messages.filter((m) => (!known || known.has(m.from?.address?.toLowerCase())) && loud(m)),
     sound: notifications.sound !== false,
   }
 }

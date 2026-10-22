@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clauses, criteria, day, forGmail, scope, tokens } from './query.js'
+import { clauses, criteria, day, forGmail, matches, scope, tokens } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -124,5 +124,58 @@ describe('forGmail', () => {
     expect(forGmail('with:anna@acme.de has:attachment')).toBe('{from:anna@acme.de to:anna@acme.de cc:anna@acme.de} has:attachment')
     expect(forGmail('budget -with:ben')).toBe('budget -{from:ben to:ben cc:ben}')
     expect(forGmail('withdrawal from:anna')).toBe('withdrawal from:anna')
+  })
+
+  it('says is:bulk as the categories Gmail sorts such mail into', () => {
+    expect(forGmail('is:bulk -from:github')).toBe('{category:promotions category:updates category:forums} -from:github')
+    expect(forGmail('-is:bulk')).toBe('-{category:promotions category:updates category:forums}')
+  })
+})
+
+describe('is:bulk on the server', () => {
+  it('looks for the headers of mail sent to many', () => {
+    expect(criteria('is:bulk')).toEqual({ or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] })
+  })
+})
+
+describe('matches', () => {
+  const now = new Date('2026-10-21T12:00:00Z')
+  const message = {
+    from: { name: 'Anna Schmidt', address: 'anna@northwind.example' },
+    to: [{ name: 'Me', address: 'me@example.com' }],
+    cc: [{ name: 'Ben', address: 'ben@example.com' }],
+    subject: 'Lunch on Friday?',
+    snippet: 'There’s a new café near the Römer.',
+    date: '2026-10-20T09:00:00.000Z',
+    seen: false,
+    starred: false,
+    bulk: false,
+    attachment: true,
+  }
+  const finds = (query) => matches(query, message, now)
+
+  it('reads people, the subject, flags, files and dates', () => {
+    expect(finds('from:northwind.example')).toBe(true)
+    expect(finds('from:ben')).toBe(false)
+    expect(finds('to:ben cc:ben with:anna')).toBe(true)
+    expect(finds('subject:friday is:unread has:attachment')).toBe(true)
+    expect(finds('is:starred')).toBe(false)
+    expect(finds('is:bulk')).toBe(false)
+    expect(finds('newer_than:3d after:2026-10-01')).toBe(true)
+    expect(finds('older_than:3d')).toBe(false)
+  })
+
+  it('finds words in what the message shows, without accents', () => {
+    expect(finds('cafe romer')).toBe(true)
+    expect(finds('"new café"')).toBe(true)
+    expect(finds('dinner')).toBe(false)
+  })
+
+  it('turns terms around with -, and takes either of those OR joins', () => {
+    expect(finds('-from:anna')).toBe(false)
+    expect(finds('-is:bulk')).toBe(true)
+    expect(finds('from:ben OR from:anna')).toBe(true)
+    expect(finds('from:ben OR is:starred')).toBe(false)
+    expect(finds('')).toBe(true)
   })
 })

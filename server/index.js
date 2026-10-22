@@ -43,6 +43,7 @@ import * as smtp from './send.js'
 import * as pgp from './pgp.js'
 import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
+import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
 import * as appleReminders from './reminders.js'
@@ -109,11 +110,27 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   }
 
   async function unreadCounts() {
-    const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
-    const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
+    const { searches } = settings()
+    const counts = await perAccount('unread', listAccounts(), async (account) => {
+      const unread = await mail.unread(account)
+      // Once the inbox is all in the copy, each split of it counts its own (splits.js), '' the inbox's own list, and
+      // the Dock leaves out the quiet splits'.
+      if (!cache.folder(account.id, 'INBOX')?.complete || !splitsOf(searches, account.id).length) return { accountId: account.id, unread, loud: unread }
+      const splits = Object.fromEntries(
+        [{ id: '' }, ...splitsOf(searches, account.id)].map((s) => [s.id, cache.unseen(account.id, 'INBOX', inboxOf(searches, account.id, s.id))]),
+      )
+      const noisy = noisyOf(searches, account.id)
+      return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
+    })
+    const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
     onBadge?.(badgeOf(settings(), total))
     // The feeds count apart, in all of them and in each: the Dock's count is mail's.
-    return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])), feeds: feedsOn() ? feeds.unread() : {} }
+    return {
+      total,
+      accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),
+      splits: Object.fromEntries(counts.filter((c) => c.splits).map((c) => [c.accountId, c.splits])),
+      feeds: feedsOn() ? feeds.unread() : {},
+    }
   }
 
   // Feeds, once on, are fetched while Dispatch runs; what they bring shows as mail does, without a notification.
@@ -502,6 +519,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/messages', async (req, res) => {
     const { account, folder, role, q, deep } = req.query
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
+    // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
+    const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
+    const splitOf = (source) => (inbox ? inboxOf(settings().searches, source.id, req.query.split) : null)
     const accounts = account ? [] : listAccounts()
     const paths = role ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
     const all = account ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i])
@@ -510,7 +530,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const path = folder ?? pathOf(source) ?? 'INBOX'
       if (q) return { accountId: source.id, ...(await source.search(path, q, Boolean(deep))), next: null }
-      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id])) }
+      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id], splitOf(source))) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
     res.json({
@@ -1381,7 +1401,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
     if ('tasks' in req.body || 'reminders' in req.body) fetchTasks()
-    if ('badge' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    // The splits of the inbox, which saved searches are, count apart, and the Dock leaves out the quiet ones'.
+    if ('badge' in req.body || 'searches' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     res.json(shownSettings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {

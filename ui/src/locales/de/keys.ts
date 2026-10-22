@@ -97,4 +97,13 @@ export default {
   'New window': 'Neues Fenster',
   'Open in a new window': 'In neuem Fenster öffnen',
   'What to do with a task': 'Aktionen für eine Aufgabe',
+  'Inbox tab': 'Tab Posteingang',
+  'Second tab': 'Zweiter Tab',
+  'Third tab': 'Dritter Tab',
+  'Fourth tab': 'Vierter Tab',
+  'Fifth tab': 'Fünfter Tab',
+  'Sixth tab': 'Sechster Tab',
+  'Seventh tab': 'Siebter Tab',
+  'Eighth tab': 'Achter Tab',
+  'Ninth tab': 'Neunter Tab',
 } satisfies Record<string, string>

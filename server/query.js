@@ -1,9 +1,9 @@
 /*
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
- *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred
+ *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred  is:bulk
  *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent  rfc822msgid:<id@host>
  * each of them turned around by a leading -, and OR, in capitals, between two to find either. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
- * to or copied to someone. Other hosts get it as IMAP SEARCH.
+ * to or copied to someone, and is:bulk, mail sent to many: newsletters, lists and what machines send. Other hosts get it as IMAP SEARCH.
  * `in:` says which folders to look in, for every host.
  */
 
@@ -113,6 +113,8 @@ function criterion({ key, value }, now) {
     case 'rfc822msgid':
       return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
     case 'is': {
+      // Mail sent to many says so in its headers, as mail.js's isBulk reads them.
+      if (value.toLowerCase() === 'bulk') return { or: [{ header: { 'list-id': true } }, { header: { 'list-unsubscribe': true } }] }
       const flag = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }[value.toLowerCase()]
       return flag ?? null
     }
@@ -156,7 +158,62 @@ export function criteria(text, now = new Date()) {
   return list.length ? all(list) : { all: true }
 }
 
-/** The query as Gmail reads it: with: in its words, from, to or cc, which Gmail says with braces. */
+/**
+ * The query as Gmail reads it: with: in its words, from, to or cc, which Gmail says with braces; is:bulk as the
+ * categories Gmail sorts such mail into.
+ */
 export function forGmail(text) {
-  return text.replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
+  return text
+    .replace(/(^|\s)(-?)with:("[^"]*"?|\S+)/gi, (all, space, minus, value) => `${space}${minus}{from:${value} to:${value} cc:${value}}`)
+    .replace(/(^|\s)(-?)is:bulk\b/gi, (all, space, minus) => `${space}${minus}{category:promotions category:updates category:forums}`)
+}
+
+const folded = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const named = (people) => [people ?? []].flat().map((p) => `${p.name ?? ''} <${p.address ?? ''}>`).join(', ')
+
+/**
+ * Whether a message as the list shows it ({ from, to, cc, bcc, subject, snippet, date, seen, starred, bulk, attachment })
+ * is one the query finds, without its `in:` terms: as the copy on this Mac finds it, but for words, which are looked for
+ * in what the message shows, its people, subject and the start of its text. For mail as it arrives, before it is kept.
+ */
+export function matches(text, message, now = new Date()) {
+  const has = (haystack, needle) => folded(haystack).includes(folded(needle).replace(/^"|"$/g, ''))
+  const people = { from: named(message.from), to: named([message.to, message.cc, message.bcc].flat().filter(Boolean)), cc: named(message.cc), bcc: named(message.bcc) }
+  const shows = `${message.subject ?? ''} ${message.snippet ?? ''} ${people.from} ${people.to}`
+  const words = (raw) => (folded(raw.replace(/^-/, '')).match(/[\p{L}\p{N}]+/gu) ?? []).every((w) => has(shows, w))
+  const one = ({ key, value, raw }) => {
+    if (!value) return words(raw)
+    switch (key) {
+      case null:
+        return words(raw)
+      case 'from':
+      case 'to':
+      case 'cc':
+      case 'bcc':
+        return has(people[key], value)
+      case 'with':
+        return has(`${people.from} ${people.to}`, value)
+      case 'subject':
+        return has(message.subject, value)
+      case 'has':
+        return /^attachments?$/i.test(value) ? Boolean(message.attachment) : words(raw)
+      case 'rfc822msgid':
+        return message.messageId === `<${value.replace(/^<|>$/g, '')}>`
+      case 'is': {
+        const is = { unread: !message.seen, read: Boolean(message.seen), starred: Boolean(message.starred), flagged: Boolean(message.starred), bulk: Boolean(message.bulk) }[value.toLowerCase()]
+        return is ?? words(raw)
+      }
+      case 'before':
+      case 'after':
+      case 'since':
+      case 'older_than':
+      case 'newer_than': {
+        const date = key.endsWith('_than') ? ago(value, now) : day(value)
+        if (!date) return words(raw)
+        return key === 'before' || key === 'older_than' ? new Date(message.date) < date : new Date(message.date) >= date
+      }
+    }
+    return words(raw)
+  }
+  return clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
 }

@@ -1,5 +1,5 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
-import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { ContextMenu } from './ContextMenu'
 import { FeedIcon } from './Feeds'
@@ -13,7 +13,8 @@ import { mac } from './platform'
  * An account's folder; without a folder, the inbox of one account or, without an account, of all of them, or with `role`
  * every account's folder with that role, such as all their Sent.
  */
-export type View = { account?: string; folder?: string; role?: string }
+/** A list of mail: an account's, a folder of one, or of all of them with `role`; in an inbox, one of its splits. */
+export type View = { account?: string; folder?: string; role?: string; split?: string }
 
 /** The folders All accounts has, in this order, of the roles any account has a folder for: the inbox always. */
 export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
@@ -111,6 +112,10 @@ type Props = {
    * that can't be.
    */
   newWindow?: (to: View | 'calendar' | 'tasks') => (() => void) | undefined
+  /** The splits of an inbox to list under it, where Settings → Searches shows them in the sidebar, with what is unread in each. */
+  splits?: (inbox: View) => { id: string; name: string; unread?: number }[]
+  /** What is unread in an inbox's own list once splits take theirs out of it; undefined for an inbox nothing splits. */
+  inboxUnread?: (inbox: View) => number | undefined
 }
 
 /**
@@ -157,6 +162,8 @@ export function Sidebar({
   rail = false,
   conversations,
   newWindow,
+  splits,
+  inboxUnread,
 }: Props) {
   const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -250,7 +257,7 @@ export function Sidebar({
 
   const total = Object.values(unread).reduce((sum, n) => sum + n, 0)
   // With one account, the inbox of all of them is its inbox.
-  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
+  const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder, split: view.split } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   /** A ⌘-click, which opens the row in a new window where it can be: whether it did. */
   const opensWindow = (e: MouseEvent, to: View | 'calendar' | 'tasks') => {
@@ -259,7 +266,7 @@ export function Sidebar({
     return Boolean(opening)
   }
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
-    const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
+    const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role && to.split === here.split
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
@@ -267,7 +274,7 @@ export function Sidebar({
     const take = takes(to)
     return (
       <button
-        key={to.folder ?? to.account ?? to.role ?? 'inbox'}
+        key={to.split ? `split:${to.split}` : (to.folder ?? to.account ?? to.role ?? 'inbox')}
         className={dragged ? marked(dragged, base) : base}
         draggable={!!dragged}
         onDragStart={dragged && ((e) => start(e, dragged))}
@@ -286,6 +293,19 @@ export function Sidebar({
         {alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
         {count > 0 && <span className="count">{count}</span>}
       </button>
+    )
+  }
+
+  // An inbox, counting what its own list has once splits take theirs, and the splits under it where they show here.
+  const inbox = (to: View, count: number, title?: string, dragged?: Drag) => {
+    const row = item(to, roleName('inbox'), Inbox, inboxUnread?.(to) ?? count, 0, title, dragged)
+    const under = splits?.(to) ?? []
+    if (!under.length) return row
+    return (
+      <Fragment key={`inbox:${to.account ?? ''}`}>
+        {row}
+        {under.map((s) => item({ ...to, split: s.id }, s.name, Hash, s.unread, 1, rail ? s.name : undefined))}
+      </Fragment>
     )
   }
 
@@ -324,7 +344,7 @@ export function Sidebar({
             {!collapsed.includes(ALL_ACCOUNTS) &&
               TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
                 role === 'inbox'
-                  ? item({}, roleName('inbox'), Inbox, total, 0, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
+                  ? inbox({}, total, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
                   : item({ role }, roleName(role), ICONS[role], 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
               )}
           </section>
@@ -349,7 +369,7 @@ export function Sidebar({
               {open &&
                 listed(a).map(({ folder: f, depth, parent }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
-                  if (f.role === 'inbox') return item({ account: a.id }, roleName('inbox'), Inbox, unread[a.id], 0, undefined, dragged)
+                  if (f.role === 'inbox') return inbox({ account: a.id }, unread[a.id], undefined, dragged)
                   // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
                   const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path)
                   const row = item(

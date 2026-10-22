@@ -46,9 +46,13 @@ function mailSource(account) {
     account,
     folders: () => mail.folders(account),
     // A folder whose copy is complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded.
-    page(path, at) {
+    // With `split`, the inbox's mail is that of the splits it names (splits.js), which the copy knows; until the inbox is
+    // all there, a split is its search on the server, and the inbox's own list all of the inbox.
+    async page(path, at, split) {
       if (at == null) sync.soon(account, path)
-      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at)
+      if (split && !split.homes.length) return { messages: [], next: null }
+      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split)
+      if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`) : [], next: null }
       return mail.page(account, path, at)
     },
     search: (path, q, deep) => find(account, path, q, deep),
@@ -161,9 +165,9 @@ function fromCopy(account, path, uid, peek) {
 }
 
 /** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */
-function kept(account, path, at) {
+function kept(account, path, at, split) {
   const offset = at ? Number(String(at).slice('cache:'.length)) : 0
-  const messages = cache.page(account.id, path, offset, PAGE)
+  const messages = cache.page(account.id, path, offset, PAGE, split)
   return { messages, next: messages.length === PAGE ? `cache:${offset + PAGE}` : null }
 }
 

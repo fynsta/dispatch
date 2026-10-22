@@ -1,0 +1,67 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "settings": {
+    "searches": [{ "id": "s1", "name": "Team", "query": "from:northwind.test", "split": true, "notify": true }]
+  },
+  "messages": [
+    {
+      "from": "Tom Becker <tom@becker-legal.test>",
+      "subject": "Contract draft",
+      "text": "Hi Mila,\n\nplease find the draft below. Let me know if anything needs to change before we send it on.\n\nTom",
+      "minutesAgo": 2900,
+      "seen": true
+    },
+    {
+      "from": "Figma <news@figma.test>",
+      "subject": "What’s new in October",
+      "text": "Dev Mode gets variables, and three more things we shipped this month.",
+      "headers": ["List-Unsubscribe: <mailto:unsubscribe@figma.test>", "List-Id: <news.figma.test>"],
+      "minutesAgo": 1500
+    },
+    {
+      "from": "Anna Schmidt <anna@northwind.test>",
+      "subject": "Re: Slides for the pitch",
+      "text": "Thanks Mila, they look great. Two small notes on slide 4, I’ll send them tomorrow.",
+      "minutesAgo": 1400,
+      "seen": true
+    },
+    {
+      "from": "Lenny’s Newsletter <lenny@substack.test>",
+      "subject": "How the best teams run planning",
+      "text": "Plus: the one question to ask before every roadmap review.",
+      "headers": ["List-Unsubscribe: <mailto:unsubscribe@substack.test>", "List-Id: <lenny.substack.test>"],
+      "minutesAgo": 520
+    },
+    {
+      "from": "The Weekly Build <hello@weeklybuild.test>",
+      "subject": "Issue 112: Keyboard-first everything",
+      "text": "This week: why the fastest tools are the ones you never reach for the mouse in.",
+      "headers": ["List-Unsubscribe: <mailto:unsubscribe@weeklybuild.test>", "List-Id: <weekly.weeklybuild.test>"],
+      "minutesAgo": 400
+    },
+    {
+      "from": "Lena Vogel <lena@northwind.test>",
+      "subject": "Team offsite in May",
+      "text": "Perfect, Mainz it is. I’ll book the rooms today and send the agenda by Friday.\n\nLena",
+      "minutesAgo": 230
+    },
+    {
+      "from": "Jonas Weber <jonas@northwind.test>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nhere are the Q3 numbers. Revenue is up 18% on Q2, mostly from the new plans.\n\nJonas",
+      "minutesAgo": 140
+    },
+    {
+      "from": "Sophie Wagner <sophie@wagner.test>",
+      "subject": "Flat in Nordend",
+      "text": "Thanks for coming by! The landlord says the flat is yours if you still want it.",
+      "minutesAgo": 75
+    },
+    {
+      "from": "Anna Schmidt <anna@northwind.test>",
+      "subject": "Lunch on Friday?",
+      "text": "Hi Mila, are you free for lunch on Friday? There’s a new place near the Römer.\n\nAnna",
+      "minutesAgo": 20
+    }
+  ]
+}

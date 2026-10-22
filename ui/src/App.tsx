@@ -96,7 +96,8 @@ import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { SearchField } from './SearchField'
 import { SearchSettings } from './SearchSettings'
-import { savedOf, savedShown, viewOf, withRecent } from './searches'
+import { savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf, withRecent } from './searches'
+import { SplitBanner, SplitSheet, SplitTabs } from './Splits'
 import { useEventActions } from './Events'
 import { Contacts, filterContacts } from './Contacts'
 import { emptyKindOf } from './EmptyArt'
@@ -148,6 +149,7 @@ type Overlay =
   | { name: 'autoreply'; accountIds: string[] }
   | { name: 'filters'; accountIds?: string[] }
   | { name: 'new-filter'; accountIds: string[]; query?: string }
+  | { name: 'split'; query: string }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
@@ -287,6 +289,8 @@ export function App() {
   const [unread, setUnread] = useState<Record<string, number>>({})
   // Unread feed items, in all feeds (INBOX) and in each, by its ID.
   const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
+  // Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list.
+  const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
   const [settings, setSettings] = useState<Settings>({})
   const keymap = useMemo(() => keymapOf(settings.keys), [settings.keys])
   /** A shortcut's first key, for the hints beside what it does. */
@@ -552,10 +556,13 @@ export function App() {
   }, [])
 
   const refreshUnread = useCallback(() => {
-    api<{ accounts: Record<string, number>; feeds?: Record<string, number> }>('unread')
-      .then((r) => (setUnread(r.accounts), setFeedUnread(r.feeds ?? {})))
+    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; feeds?: Record<string, number> }>('unread')
+      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setFeedUnread(r.feeds ?? {})))
       .catch(() => {})
   }, [])
+
+  // The splits of the inboxes, in order, which change what each of their lists has.
+  const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
 
   /** Loads the view's newest page; `more` appends the next older one, `merge` refreshes the top and keeps what is below. */
   const load = useCallback(
@@ -570,6 +577,7 @@ export function App() {
             account: view.account,
             folder: view.folder,
             role: view.role,
+            split: view.split,
             q: search || undefined,
             cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
@@ -601,7 +609,8 @@ export function App() {
         if (id === loadId.current) setLoading(false)
       }
     },
-    [view, search, notify],
+    // The splits change what the server lists for an inbox.
+    [view, search, notify, splitsKey],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load
@@ -2881,7 +2890,54 @@ export function App() {
   // Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K.
   const searches = settings.searches ?? []
   const shownSaved = savedShown(searches, view, search)
-  const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list })
+  // Those that split an inbox take what they find there into lists of their own (server/splits.js), which count apart.
+  const saveSearches = (list: SavedSearch[]) => {
+    setSettings((s) => ({ ...s, searches: list }))
+    api('settings', { searches: list })
+      .then(refreshUnread)
+      .catch((e) => notify(e.message))
+  }
+
+  // The splits of the inbox shown, and the one whose list shows; an inbox without the split asked for shows its own list.
+  const inboxView: View = { account: view.account, folder: view.folder, role: view.role }
+  const splits = splitsIn(searches, inboxView)
+  const splitShown = splits.find((s) => s.id === view.split)
+  const splitsShown = settings.splitsShown ?? 'tabs'
+  useEffect(() => {
+    if (settingsLoaded && view.split && !splitShown) setView(({ split, ...rest }) => rest)
+  }, [settingsLoaded, view.split, splitShown])
+
+  /** ⌘1 to ⌘9, a tab or the sidebar: the inbox's own list, or a split of it. */
+  function showSplit(id?: string) {
+    setReading(false)
+    show({ ...inboxView, ...(id && { split: id }) })
+  }
+
+  /** The split-off sheet: a search to take out of the inbox shown into a split, what is searched for to begin with. */
+  const splitOff = (query = '') => setOverlay({ name: 'split', query })
+
+  /** Splits the inbox by a search: a saved one with these words here, or a new one, which then shows. */
+  function makeSplit({ name, query, notify: loud }: { name: string; query: string; notify: boolean }) {
+    const known = searches.find((s) => s.query.trim() === query && splittable(viewOf(s)) && (s.account ?? '') === (inboxView.account ?? ''))
+    const split = known ? { ...known, name: name || known.name, split: true, notify: loud } : { ...savedOf(searches, name || query, query, inboxView), split: true, notify: loud }
+    saveSearches(known ? searches.map((s) => (s.id === known.id ? split : s)) : [...searches, split])
+    setOverlay(null)
+    showSplit(split.id)
+    notify(t('Split off {name}', { name: split.name }))
+  }
+
+  /** Done with all of a split: every conversation of it, not only those loaded, marked done at once, as E would. */
+  async function doneWithAll() {
+    const all: Summary[] = []
+    let at: Cursor | null = null
+    do {
+      const page: Page = await api<Page>(`messages?${query({ account: view.account, split: view.split, cursor: at ? JSON.stringify(at) : undefined })}`)
+      all.push(...page.messages)
+      at = page.cursor
+    } while (at && all.length < 5000)
+    const list = threadsOf(all)
+    if (list.length) markDone(list)
+  }
 
   /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
   function searchTyped(query: string) {
@@ -2913,18 +2969,22 @@ export function App() {
     })
   }
 
-  /** A saved search, picked in the sidebar or ⌘K: its words, in the list it was saved in, or all accounts' if that list has gone. */
+  /**
+   * A saved search, picked in the sidebar or ⌘K: its words, in the list it was saved in, or all accounts' if that list has
+   * gone; one that splits the inbox, its split.
+   */
   function openSaved(saved: SavedSearch) {
     const there = viewOf(saved)
     const gone = there.account && there.account !== FEEDS && !accounts?.some((a) => a.id === there.account)
     setCalendarOpen(false)
     setReading(false)
+    if (saved.split && !gone && splitsIn(searches, there).includes(saved)) return show({ ...there, split: saved.id })
     setView(gone ? {} : there)
     searchFor(saved.query)
   }
 
   /** Make a filter from a search: a new filter for the accounts it searches, for what of it a filter can be for. */
-  function filterIn(where: View & { query: string }) {
+  function filterIn(where: { account?: string; query: string }) {
     const accountIds = where.account && where.account !== FEEDS && where.account !== CONTACTS ? [where.account] : (accounts ?? []).map((a) => a.id)
     setOverlay({ name: 'new-filter', accountIds, query: where.query })
   }
@@ -2943,6 +3003,21 @@ export function App() {
       ? [
           ...(shownSaved ? [] : [{ id: 'save-search', label: t('Save this search'), group: t('Searches'), keys: k('save-search'), run: saveSearch }]),
           { id: 'filter-from-search', label: t('Make a filter from this search'), group: t('Searches'), run: () => filterIn({ ...view, query: search }) },
+          ...(splittable(view) ? [{ id: 'split-search', label: t('Split the inbox by this search'), group: t('Searches'), run: () => splitOff(search) }] : []),
+        ]
+      : []),
+    ...(splittable(view) && !inContacts ? [{ id: 'split-off', label: t('Split off a search'), group: t('Searches'), run: () => splitOff(search) }] : []),
+    ...(view.split && splitShown && !search
+      ? [{ id: 'split-done', label: t('Done with all of {name}', { name: splitShown.name }), group: t('Searches'), run: () => doneWithAll().catch((e) => notify(e.message)) }]
+      : []),
+    ...(searches.some((s) => s.split)
+      ? [
+          {
+            id: 'splits-shown',
+            label: splitsShown === 'sidebar' ? t('Show splits above the list') : t('Show splits in the sidebar'),
+            group: t('Searches'),
+            run: () => saveSettings({ splitsShown: splitsShown === 'sidebar' ? 'tabs' : 'sidebar' }),
+          },
         ]
       : []),
     ...searches.map((s) => ({ id: `saved:${s.id}`, label: s.name, group: t('Saved searches'), run: () => openSaved(s) })),
@@ -2966,6 +3041,12 @@ export function App() {
     if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
     if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
     if (GO_TO[id]) return goTo(GO_TO[id]), true
+    // ⌘1 the inbox's own list, ⌘2 on its splits, while the list of an inbox they split shows.
+    if (id.startsWith('split-')) {
+      const n = Number(id.slice('split-'.length))
+      if (!splits.length || search || openThread || (n > 1 && !splits[n - 2])) return false
+      return showSplit(splits[n - 2]?.id), true
+    }
     switch (id) {
       case 'next':
       case 'previous':
@@ -3228,7 +3309,7 @@ export function App() {
           ? t('All feeds')
           : view.role
             ? roleName(view.role)
-            : t('Inbox')
+            : (splitShown?.name ?? t('Inbox'))
   const subtitle = search ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
@@ -3513,8 +3594,20 @@ export function App() {
   ]
   commandsRef.current = commands
 
-  // The list, in place of the reader, or beside it where mail opens to its right or below it.
+  // The list, in place of the reader, or beside it where mail opens to its right or below it; over it, the splits of an
+  // inbox as tabs, which stay while a split is empty or loads.
   const messageList = (
+    <>
+    {splits.length > 0 && splitsShown === 'tabs' && !search && (
+      <SplitTabs
+        splits={splits}
+        current={splitShown?.id}
+        unread={(split) => unreadIn(splitUnread, inboxView, split)}
+        keyOf={(n) => k(`split-${n}`) && shown(k(`split-${n}`)!)}
+        onPick={showSplit}
+        onAdd={() => splitOff()}
+      />
+    )}
     <MessageList
       threads={threads}
       index={index}
@@ -3536,14 +3629,23 @@ export function App() {
       empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       banner={
-        trashesOfView.length > 0 && (
-          <div className="list-banner">
-            <span>{view.role ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
-            <button className="link" onClick={() => clearTrash(trashesOfView)}>
-              {view.role ? t('Clear Trash of all accounts') : t('Clear Trash')}
-            </button>
-          </div>
-        )
+        <>
+          {splitShown && !search && (
+            <SplitBanner
+              split={splitShown}
+              onDone={() => doneWithAll().catch((e) => notify(e.message))}
+              onEdit={() => setOverlay({ name: 'settings', section: 'searches' })}
+            />
+          )}
+          {trashesOfView.length > 0 && (
+            <div className="list-banner">
+              <span>{view.role ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
+              <button className="link" onClick={() => clearTrash(trashesOfView)}>
+                {view.role ? t('Clear Trash of all accounts') : t('Clear Trash')}
+              </button>
+            </div>
+          )}
+        </>
       }
       onOpen={open}
       onMenu={openRowMenu}
@@ -3556,6 +3658,7 @@ export function App() {
       onStar={(t) => star([t])}
       onDelete={(thread) => remove([thread], t('Deleted'))}
     />
+    </>
   )
   // The tour's steps: the list, a conversation, the toolbar and the hints, with the keys as they are set.
   const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
@@ -3639,7 +3742,7 @@ export function App() {
           feeds={settings.feeds === true}
           feedFolders={folders[FEEDS]}
           feedUnread={feedUnread}
-          view={view}
+          view={splitsShown === 'sidebar' ? view : inboxView}
           together={together}
           addLine={!together && !sidebar.addDismissed}
           onDismissAdd={() => saveSidebar({ addDismissed: true })}
@@ -3675,6 +3778,8 @@ export function App() {
           onHide={toggleSidebar}
           rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
+          splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id) })) : undefined}
+          inboxUnread={(inbox) => (splitsIn(searches, inbox).length ? unreadIn(splitUnread, inbox) : undefined)}
         />
         <Sash
           label="sidebar"
@@ -3804,6 +3909,7 @@ export function App() {
               }}
               onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
               onSave={saveSearch}
+              onSplit={splittable(view) && !inContacts && !shownSaved?.split && (search || searchText.trim()) ? () => splitOff((searchText || search).trim()) : undefined}
               onClose={closeSearch}
             />
           ) : (
@@ -4131,6 +4237,7 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay?.name === 'split' && <SplitSheet inbox={inboxView} query={overlay.query} onSplit={makeSplit} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'new-filter' && (
         <NewFilterSheet
           accounts={accountsOf(overlay.accountIds)}
@@ -4187,7 +4294,16 @@ export function App() {
               onUnblock={(address) => unblockPerson(address)}
             />
           )}
-          {overlay.section === 'searches' && <SearchSettings searches={searches} whereOf={whereOf} onSave={saveSearches} onFilter={(s) => filterIn(s)} />}
+          {overlay.section === 'searches' && (
+            <SearchSettings
+              searches={searches}
+              whereOf={whereOf}
+              onSave={saveSearches}
+              onFilter={(s) => filterIn(s)}
+              splitsShown={splitsShown}
+              onSplitsShown={(shown) => saveSettings({ splitsShown: shown })}
+            />
+          )}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
       )}

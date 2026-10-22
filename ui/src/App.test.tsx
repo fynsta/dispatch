@@ -3430,6 +3430,113 @@ describe('saved searches', () => {
   })
 })
 
+describe('a split inbox', () => {
+  const tabs = () => [...document.querySelectorAll('.splits [role=tab]')].map((t) => t.textContent)
+  const tab = (name: string | RegExp) => within(document.querySelector('.splits') as HTMLElement).getByRole('tab', { name })
+  /** The inbox with Ben's and the shop's mail split off, Ben's first, which tells of new mail. */
+  function splitInbox() {
+    const server = inbox()
+    server.settings.searches = [
+      { id: 's1', name: 'Ben', query: 'from:ben', split: true, notify: true },
+      { id: 's2', name: 'Shopping', query: 'from:shop.example', split: true },
+      { id: 's3', name: 'Lunch', query: 'lunch' },
+    ]
+    return server
+  }
+
+  it('shows the splits as tabs over the inbox, which keeps what none of them finds', async () => {
+    const server = await start(splitInbox())
+    await waitFor(() => expect(tabs()).toEqual(['Inbox1', 'Ben1', 'Shopping']))
+    expect(subjects()).toEqual(['Lunch on Friday?'])
+    expect(tab(/^Ben/)).toHaveAttribute('aria-selected', 'false')
+    fireEvent.click(tab(/^Shopping/))
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
+    expect(title()).toBe('Shopping')
+    expect(server.requests('GET messages').at(-1)!.params.get('split')).toBe('s2')
+    expect(document.querySelector('.split-banner code')).toHaveTextContent('from:shop.example')
+    // The sidebar's Inbox stays picked, counting what the inbox's own list has.
+    expect(sidebarRow(/^Inbox/)).toHaveAttribute('aria-current', 'true')
+    expect(sidebarRow(/^Inbox/)).toHaveTextContent('Inbox1')
+  })
+
+  it('goes between them with ⌘1, ⌘2 and on', async () => {
+    await start(splitInbox())
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
+    press('2', { metaKey: true, code: 'Digit2' })
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    press('1', { metaKey: true, code: 'Digit1' })
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
+    // No fourth tab: nothing happens.
+    press('4', { metaKey: true, code: 'Digit4' })
+    expect(title()).toBe('Inbox')
+  })
+
+  it('marks all of a split done from its banner, which Z takes back', async () => {
+    const server = await start(splitInbox())
+    fireEvent.click(await waitFor(() => tab(/^Shopping/)))
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
+    fireEvent.click(screen.getByRole('button', { name: 'Done with all' }))
+    await waitFor(() => expect(subjects()).toEqual([]))
+    expect(server.in('Archive').map((m) => m.subject)).toEqual(['Autumn sale'])
+    press('z')
+    await waitFor(() => expect(server.in('INBOX').map((m) => m.subject)).toContain('Autumn sale'))
+  })
+
+  it('splits off a search from the search field, showing first what it would take', async () => {
+    const server = await start()
+    press('/')
+    await userEvent.type(searchField()!, 'lunch{Enter}')
+    await waitFor(() => expect(title()).toBe('Search'))
+    fireEvent.click(screen.getByRole('button', { name: 'Split the inbox by this search' }))
+    expect(sheet().getByLabelText('Search for')).toHaveValue('lunch')
+    expect(await sheet().findByText('1 conversation in the inbox now, 1 unread')).toBeInTheDocument()
+    fireEvent.change(sheet().getByLabelText('Name'), { target: { value: 'Lunches' } })
+    fireEvent.click(sheet().getByRole('button', { name: /Split off/ }))
+    await toasted('Split off Lunches')
+    expect(server.settings.searches).toEqual([{ id: 's1', name: 'Lunches', query: 'lunch', split: true, notify: false }])
+    await waitFor(() => expect(tabs()).toEqual(['Inbox1', 'Lunches1']))
+    expect(tab(/^Lunches/)).toHaveAttribute('aria-selected', 'true')
+    expect(subjects()).toEqual(['Lunch on Friday?'])
+  })
+
+  it('opens a split from ⌘K by its name', async () => {
+    await start(splitInbox())
+    command('Shopping')
+    await waitFor(() => expect(subjects()).toEqual(['Autumn sale']))
+    expect(tab(/^Shopping/)).toHaveAttribute('aria-selected', 'true')
+    expect(searchField()).toBeNull()
+  })
+
+  it('shows them under Inbox in the sidebar instead, as Settings → Searches says', async () => {
+    const server = await start(splitInbox())
+    runCommand('Saved searches')
+    fireEvent.click(await screen.findByRole('radio', { name: 'In the sidebar' }))
+    expect(server.settings.splitsShown).toBe('sidebar')
+    press('Escape')
+    await waitFor(() => expect(document.querySelector('.splits')).toBeNull())
+    fireEvent.click(sidebarRow(/^Ben/))
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    expect(sidebarRow(/^Ben/)).toHaveAttribute('aria-current', 'true')
+    expect(sidebarRow(/^Inbox/)).not.toHaveAttribute('aria-current')
+  })
+
+  it('turns a saved search into a split, and orders and quiets the splits, in Settings → Searches', async () => {
+    const server = await start(splitInbox())
+    runCommand('Saved searches')
+    const lunch = await screen.findByDisplayValue('Lunch')
+    fireEvent.click(within(lunch.closest('.saved-search-edit') as HTMLElement).getByRole('checkbox'))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Shopping' }), { key: 'ArrowUp', altKey: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Notify of new mail in Ben' }))
+    press('Escape')
+    await waitFor(() => expect(server.settings.searches?.map((s) => [s.id, s.split, s.notify])).toEqual([
+      ['s2', true, undefined],
+      ['s1', true, false],
+      ['s3', true, undefined],
+    ]))
+    await waitFor(() => expect(tabs()).toEqual(['Inbox', 'Shopping', 'Ben1', 'Lunch1']))
+  })
+})
+
 describe('completing a search', () => {
   const options = () => [...document.querySelectorAll('.search-saved [role=option]')].map((o) => o.textContent)
   const heads = () => [...document.querySelectorAll('.search-saved .search-head')].map((h) => h.textContent)

@@ -1,10 +1,29 @@
 import { suggest } from './AddressInput'
-import type { Contact, FilterWhen, SavedSearch } from './api'
+import { CONTACTS, FEEDS, type Contact, type FilterWhen, type SavedSearch } from './api'
 import { phrase } from './i18n'
 import type { View } from './Sidebar'
 
 /** The list a saved search searches in: the view it was saved in. */
 export const viewOf = (s: SavedSearch): View => ({ account: s.account, folder: s.folder, role: s.role })
+
+/** Whether a view is an inbox searches can split: all accounts' or one account's, not the feeds'. */
+export const splittable = (view: View) => !view.folder && (!view.role || view.role === 'inbox') && view.account !== FEEDS && view.account !== CONTACTS
+
+/**
+ * The splits of an inbox, in order, as server/splits.js has them: the saved searches marked to split it, saved in all
+ * accounts' inbox or in this account's. All accounts' inbox shows every account's splits, each with that account's mail.
+ */
+export const splitsIn = (searches: SavedSearch[], view: View): SavedSearch[] =>
+  splittable(view) ? searches.filter((s) => s.split && s.query.trim() && splittable(viewOf(s)) && (!view.account || !s.account || s.account === view.account)) : []
+
+/**
+ * How many unread messages a split has, '' the inbox's own list, from each account's counts: one
+ * account's, or all of them added up; undefined while no account has counted it.
+ */
+export function unreadIn(counts: Record<string, Record<string, number>>, view: View, split = ''): number | undefined {
+  const each = (view.account ? [counts[view.account]] : Object.values(counts)).map((c) => c?.[split]).filter((n) => n !== undefined)
+  return each.length ? each.reduce((sum, n) => sum + n, 0) : undefined
+}
 
 const sameView = (a: View, b: View) => (a.account ?? '') === (b.account ?? '') && (a.folder ?? '') === (b.folder ?? '') && (a.role ?? '') === (b.role ?? '')
 
@@ -63,6 +82,7 @@ export const OPERATORS: { term: string; hint: string }[] = [
   { term: 'is:read', hint: phrase('Read mail') },
   { term: 'is:starred', hint: phrase('Starred mail') },
   { term: 'is:important', hint: phrase('Important mail') },
+  { term: 'is:bulk', hint: phrase('Newsletters, lists and mail machines send') },
   { term: 'is:other', hint: phrase('Other mail') },
   { term: 'in:inbox', hint: phrase('Only the inbox') },
   { term: 'in:sent', hint: phrase('Only Sent') },

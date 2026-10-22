@@ -326,7 +326,7 @@ npm run package</code></pre>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Views</strong> turns Calendar, Tasks, People and Feeds each on or off; Calendar, Tasks and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars, tasks and feeds aren't fetched (the tasks on this Mac stay); the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
-              <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one: see <a href="#search">Search</a>.</li>
+              <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one; the splits of the inbox first, in their order, with whether they notify and where they show: see <a href="#search">Search</a> and <a href="#split-inbox">Split inbox</a>.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
@@ -713,6 +713,7 @@ npm run package</code></pre>
                 <tr><td><code>"two words"</code></td><td>Exactly that phrase.</td></tr>
                 <tr><td><code>has:attachment</code></td><td>Mail with files.</td></tr>
                 <tr><td><code>is:unread</code></td><td>Unread mail. Also <code>is:read</code> and <code>is:starred</code>.</td></tr>
+                <tr><td><code>is:bulk</code></td><td>Mail sent to many: newsletters, mailing lists and what machines send, such as notifications.</td></tr>
                 <tr><td><code>before:2026-10-01</code></td><td>Mail from before a date. Also <code>after:</code>, and dates like <code>1.10.2026</code>.</td></tr>
                 <tr><td><code>older_than:2w</code></td><td>Mail older than two weeks. Also <code>newer_than:</code>, with <code>3d</code>, <code>6m</code>, <code>1y</code>.</td></tr>
                 <tr><td><code>in:sent</code></td><td>Only that folder. <code>in:anywhere</code> includes Spam and Trash.</td></tr>
@@ -737,6 +738,22 @@ npm run package</code></pre>
               <li>Below the search field, as you type, show the saved searches whose name or words have what you typed; in an empty field, all of them. <kbd>↓</kbd> and <kbd>↑</kbd> go through them, <kbd>↵</kbd> or a click opens one, searching again for what has come since. <kbd>↵</kbd> with none picked searches for what you typed.</li>
               <li>⌘K has each by its name.</li>
               <li>Settings → Searches lists them, each with its name, its words and where it searches, to change or remove, and adds one.</li>
+            </ul>
+            <h3 id="split-inbox">Split inbox</h3>
+            <p>
+              A saved search can split the inbox. The mail it finds there leaves Inbox for a tab of its own above the list: Team for
+              <code>from:@northwind.com</code>, Newsletters for <code>is:bulk</code>, Updates for <code>from:github.com OR from:linear.app</code>. Each tab
+              shows what is unread in it. A message goes to the first split that finds it, in the order Settings → Searches has them; what none finds stays
+              in Inbox.
+            </p>
+            <ul>
+              <li>While searching in an inbox, the split button in the search field or ⌘K → Split the inbox by this search splits it off; <kbd>+</kbd> after the tabs, or ⌘K → Split off a search, starts from nothing. Before it does, it shows how many conversations of the inbox it would take, and the newest of them.</li>
+              <li><kbd>⌘1</kbd> is Inbox, <kbd>⌘2</kbd> to <kbd>⌘9</kbd> the splits after it. ⌘K opens a split by its name too.</li>
+              <li>Over a split's list is what it searches for, <strong>Done with all</strong>, which marks every conversation of it done and <kbd>Z</kbd> takes back, and <strong>Edit</strong>, which opens Settings → Searches.</li>
+              <li>A split keeps quiet: its mail neither notifies nor counts in the Dock, unless its bell in Settings → Searches is on, or you asked for it when splitting it off.</li>
+              <li>Settings → Searches lists the splits first. Drag one by its handle, or press <kbd>⌥↑</kbd> and <kbd>⌥↓</kbd> on it, to change the order they take mail in. The box under any search saved in an inbox makes it a split, or a search again.</li>
+              <li><strong>Show splits</strong> in Settings → Searches puts them above the list, or under Inbox in the sidebar, each with its count; ⌘K → Show splits in the sidebar does too.</li>
+              <li>A split saved in all accounts' inbox splits every account's inbox; one saved in an account's inbox splits that one. All accounts' inbox shows every split.</li>
             </ul>
             <h3>Filters from a search</h3>
             <p>
@@ -999,6 +1016,10 @@ npm run package</code></pre>
                   <li>Save this search <kbd>⌘S</kbd>, while searching</li>
                   <li><em>Saved search</em>, each by its name</li>
                   <li>Make a filter from this search, while searching</li>
+                  <li>Split the inbox by this search, while searching in an inbox</li>
+                  <li>Split off a search, in an inbox</li>
+                  <li>Done with all of <em>split</em>, in a split</li>
+                  <li>Show splits in the sidebar / above the list</li>
                   <li>Clear recent searches</li>
                   <li>Saved searches, in Settings</li>
                   <li>Undo <kbd>Z</kbd></li>
@@ -1137,6 +1158,7 @@ npm run package</code></pre>
                     <tr><td><kbd>Enter</kbd></td><td>Open</td></tr>
                     <tr><td><kbd>U</kbd> <kbd>Esc</kbd></td><td>Back to the list</td></tr>
                     <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Next / previous inbox</td></tr>
+                    <tr><td><kbd>⌘1</kbd> … <kbd>⌘9</kbd></td><td>Tabs of a split inbox: Inbox, then each split</td></tr>
                     <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Next / previous message, reading</td></tr>
                     <tr><td><kbd>Space</kbd> <kbd>⇧Space</kbd></td><td>Page down / up, reading</td></tr>
                     <tr><td><kbd>O</kbd></td><td>Open or fold all, reading</td></tr>

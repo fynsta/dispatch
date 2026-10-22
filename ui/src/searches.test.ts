@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { completions, recentOf, savedOf, savedShown, suggested, viewOf, wantsPeople, whenOf, withRecent } from './searches'
+import { completions, recentOf, savedOf, savedShown, splitsIn, suggested, unreadIn, viewOf, wantsPeople, whenOf, withRecent } from './searches'
 
 const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
 const work = { id: 's2', name: 'From Ben at work', query: 'from:ben', account: 'a2', folder: 'Archive' }
@@ -61,5 +61,31 @@ describe('saved searches', () => {
     expect(recentOf(['lunch', 'numbers', 'lunch menu'], '', [lunch])).toEqual(['numbers', 'lunch menu'])
     expect(recentOf(['lunch', 'numbers', 'lunch menu'], 'lun', [])).toEqual(['lunch', 'lunch menu'])
     expect(recentOf(['lunch'], 'lunch', [])).toEqual([])
+  })
+})
+
+describe('splits of the inbox', () => {
+  const team = { id: 's1', name: 'Team', query: 'from:team.example', split: true }
+  const theirs = { id: 's2', name: 'Theirs', query: 'is:bulk', split: true, account: 'b' }
+  const sent = { id: 's3', name: 'Sent', query: 'to:anna', split: true, account: 'a', folder: 'Sent' }
+  const kept = { id: 's4', name: 'Kept', query: 'has:attachment' }
+  const searches = [team, theirs, sent, kept]
+
+  it('has the splits of an inbox, all accounts’ with every account’s', () => {
+    expect(splitsIn(searches, {}).map((s) => s.id)).toEqual(['s1', 's2'])
+    expect(splitsIn(searches, { account: 'a' }).map((s) => s.id)).toEqual(['s1'])
+    expect(splitsIn(searches, { account: 'b' }).map((s) => s.id)).toEqual(['s1', 's2'])
+    expect(splitsIn(searches, { account: 'a', folder: 'Sent' })).toEqual([])
+    expect(splitsIn(searches, { role: 'sent' })).toEqual([])
+    expect(splitsIn(searches, { account: 'feeds' })).toEqual([])
+  })
+
+  it('adds up what each account counts', () => {
+    const counts = { a: { '': 2, s1: 3 }, b: { '': 1, s1: 0, s2: 4 } }
+    expect(unreadIn(counts, {})).toBe(3)
+    expect(unreadIn(counts, {}, 's2')).toBe(4)
+    expect(unreadIn(counts, { account: 'a' }, 's1')).toBe(3)
+    expect(unreadIn(counts, { account: 'a' }, 's2')).toBeUndefined()
+    expect(unreadIn({}, {})).toBeUndefined()
   })
 })
