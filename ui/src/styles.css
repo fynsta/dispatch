@@ -4521,3 +4521,30 @@ button.tag.label:hover {
 .settings-body .hint {
   margin-top: var(--s2);
 }
+
+/* Files dragged over the composer, or over the window with none open: where they go, all over it. */
+.composer.files-over::after,
+.files-over {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--raised));
+  color: var(--accent);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.composer.files-over::after {
+  content: attr(data-drop);
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+}
+
+.files-over {
+  position: fixed;
+  inset: var(--s3);
+  z-index: 30;
+  border-radius: var(--radius-lg);
+}

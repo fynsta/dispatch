@@ -625,6 +625,21 @@ describe('moving around', () => {
     expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
   })
 
+  it('starts a message with files dropped on the window, saying so while they are over it', async () => {
+    await start()
+    const app = document.querySelector('.app')!
+    const files = { dataTransfer: { types: ['Files'], files: [new File(['x'], 'plan.pdf', { type: 'application/pdf' })] } }
+    fireEvent.dragOver(app, files)
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to write a message with them')
+    fireEvent.dragLeave(app, { relatedTarget: null })
+    expect(document.querySelector('.files-over')).toBeNull()
+    fireEvent.dragOver(app, files)
+    fireEvent.drop(app, files)
+    expect(document.querySelector('.files-over')).toBeNull()
+    expect(await screen.findByText('plan.pdf')).toBeInTheDocument()
+    expect(document.querySelector('.composer')).toBeTruthy()
+  })
+
   it('reads only the next conversation after J, not again the one it left', async () => {
     const server = await start()
     press('j')

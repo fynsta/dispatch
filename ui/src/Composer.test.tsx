@@ -567,10 +567,21 @@ describe('attachments', () => {
     ])
   })
 
-  it('attaches files dropped on it', async () => {
+  it('lights up under files dragged over it, and attaches them dropped on it or beside it', async () => {
     open()
-    fireEvent.drop(document.querySelector('.composer')!, { dataTransfer: { files: [new File(['x'], 'dropped.pdf', { type: 'application/pdf' })] } })
+    const composer = document.querySelector('.composer')!
+    const files = (name: string) => ({ dataTransfer: { types: ['Files'], files: [new File(['x'], name, { type: 'application/pdf' })] } })
+    fireEvent.dragOver(composer, files('dropped.pdf'))
+    expect(composer).toHaveClass('files-over')
+    // Text dragged over it is the text's to take.
+    fireEvent.dragLeave(composer, { relatedTarget: null })
+    fireEvent.dragOver(composer, { dataTransfer: { types: ['text/plain'] } })
+    expect(composer).not.toHaveClass('files-over')
+    fireEvent.drop(composer, files('dropped.pdf'))
     expect(await screen.findByText('dropped.pdf')).toBeInTheDocument()
+    expect(composer).not.toHaveClass('files-over')
+    fireEvent.drop(document.querySelector('.scrim')!, files('beside.pdf'))
+    expect(await screen.findByText('beside.pdf')).toBeInTheDocument()
   })
 
   it('removes an attachment', async () => {

@@ -498,14 +498,28 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault()
-    attach(e.dataTransfer.files)
+  // Files dragged anywhere over it light it up, and dropped, are attached; images dropped into the text go in it instead.
+  const [filesOver, setFilesOver] = useState(false)
+  const dropping = {
+    onDragOver: (e: DragEvent) => {
+      if (!carriesFiles(e)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setFilesOver(true)
+    },
+    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(false),
+    onDrop: (e: DragEvent) => {
+      if (!carriesFiles(e)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setFilesOver(false)
+      attach(e.dataTransfer.files)
+    },
   }
 
   return (
-    <div className={windowed ? 'window-scrim' : 'scrim'}>
-      <div className={windowed ? 'composer windowed' : 'composer'} onKeyDown={onKeyDown} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+    <div className={windowed ? 'window-scrim' : 'scrim'} {...dropping}>
+      <div className={['composer', windowed && 'windowed', filesOver && 'files-over'].filter(Boolean).join(' ')} data-drop="Drop to attach" onKeyDown={onKeyDown}>
         {!windowed && (
           <div className="composer-head">
             <span>{draft.subject || 'New message'}</span>
@@ -579,6 +593,7 @@ export function Composer(props: Props) {
             if (!e.dataTransfer.files.length) return
             e.preventDefault()
             e.stopPropagation()
+            setFilesOver(false)
             putIn(e.dataTransfer.files, e.currentTarget)
           }}
           onBlur={() => setTyping(null)}
@@ -763,7 +778,10 @@ export function Composer(props: Props) {
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
 const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: d.text.replace(/\{first_name\}/g, firstName(d.to)) } : d)
 
-function read(file: File): Promise<Attachment> {
+/** Whether what is dragged is files, from Finder or the like, rather than text or something of Dispatch's own. */
+export const carriesFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
+
+export function read(file: File): Promise<Attachment> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () =>

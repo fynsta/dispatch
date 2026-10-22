@@ -26,7 +26,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
@@ -74,7 +74,7 @@ import {
   type Template,
   type TemplateInfo,
 } from './api'
-import { Composer, type Attaching } from './Composer'
+import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
@@ -1286,6 +1286,35 @@ export function App() {
     if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
+  /** Files dropped on the window, with no message being written: a new one with them attached. */
+  async function composeWith(files: FileList) {
+    const id = writingAccount()
+    if (!id) return
+    try {
+      const attachments = await Promise.all([...files].map(read))
+      setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+  // Files dragged over the window, where dropping them starts a message: then it says so, all over it.
+  const [filesOver, setFilesOver] = useState(false)
+  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount())
+  const dropping = {
+    onDragOver: (e: DragEvent) => {
+      if (!takesFiles(e)) return
+      e.preventDefault()
+      setFilesOver(true)
+    },
+    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(false),
+    onDrop: (e: DragEvent) => {
+      setFilesOver(false)
+      if (!takesFiles(e)) return
+      e.preventDefault()
+      composeWith(e.dataTransfer.files)
+    },
+  }
+
   /** A new message in a window of its own, where the Mac app has them; else in the composer here. */
   function composeInWindow() {
     const id = writingAccount()
@@ -2459,6 +2488,7 @@ export function App() {
     <Keys.Provider value={keymap}>
     <div
       className={['app', navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
+      {...dropping}
       style={
         {
           '--sidebar-width': `${sizeOf('sidebar')}px`,
@@ -2902,6 +2932,11 @@ export function App() {
           )}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
+      )}
+      {filesOver && (
+        <div className="files-over" aria-hidden>
+          Drop to write a message with them
+        </div>
       )}
       {composing && (
         <Composer
