@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import type { Task, TaskList } from './api'
+import { dueCount, dueText, groupsOf, late, listFor, tasksByMail } from './tasks'
+import { clock } from './times'
+
+// Thursday 22 October 2026, 13:00 in Berlin.
+const now = new Date(2026, 9, 22, 13)
+const local: TaskList = { id: 'local', source: 'local', name: 'On this Mac', color: null, writable: true, error: null }
+const work: TaskList = { id: 'work', source: 'a1', name: 'Reminders', color: null, writable: true, error: null }
+let n = 0
+const task = (title: string, fields: Partial<Task> = {}): Task => ({ id: title, list: 'local', title, notes: '', due: null, important: false, done: null, parent: null, created: `2026-10-01T00:00:${String(n++).padStart(2, '0')}.000Z`, mail: null, ...fields })
+const titles = (groups: ReturnType<typeof groupsOf>) => groups.map((g) => [g.label, g.tasks.map((t) => t.title), (g.done ?? []).map((t) => t.title)])
+
+const tasks = [
+  task('Estimate', { due: '2026-10-20' }),
+  task('Call at ten', { due: new Date(2026, 9, 22, 10).toISOString() }),
+  task('Call at four', { due: new Date(2026, 9, 22, 16).toISOString() }),
+  task('Passport', { due: '2026-10-22' }),
+  task('Slides', { due: '2026-10-23', list: 'work' }),
+  task('Demo', { parent: 'Slides', due: '2026-10-22' }),
+  task('Plants', { due: '2026-10-26' }),
+  task('Domain', { due: '2026-11-09' }),
+  task('Notes'),
+  task('Backup', { done: new Date(2026, 9, 22, 9).toISOString() }),
+  task('Old', { done: '2026-10-01T09:00:00.000Z' }),
+]
+
+describe('groupsOf', () => {
+  it('shows today what is overdue, then what is due today, timed first, with those done today folded', () => {
+    expect(titles(groupsOf('today', tasks, [local, work], now))).toEqual([
+      ['Overdue', ['Estimate', 'Call at ten'], []],
+      ['Today', ['Call at four', 'Passport'], ['Backup']],
+    ])
+  })
+
+  it('shows what is upcoming by day for a week, then by month, and leaves out steps', () => {
+    expect(titles(groupsOf('upcoming', tasks, [local, work], now)).map(([label, list]) => [label, list])).toEqual([
+      ['Tomorrow', ['Slides']],
+      ['Monday', ['Plants']],
+      ['November', ['Domain']],
+    ])
+  })
+
+  it('shows tasks without a day, and each list with those done at its foot', () => {
+    expect(titles(groupsOf('anytime', tasks, [local, work], now))).toEqual([['No day', ['Notes'], []]])
+    expect(titles(groupsOf('lists', tasks, [work, local], now)).map(([label, list, done]) => [label, list.length, done])).toEqual([
+      ['Reminders', 1, []],
+      ['On this Mac', 7, ['Backup', 'Old']],
+    ])
+  })
+})
+
+describe('a task’s day', () => {
+  it('says when a task is due as a row says it', () => {
+    expect(dueText('2026-10-22', now)).toBe('Today')
+    const four = new Date(2026, 9, 22, 16)
+    expect(dueText(four.toISOString(), now)).toBe(clock(four))
+    expect(dueText(four.toISOString(), now, { full: true })).toBe(`Today, ${clock(four)}`)
+    expect(dueText('2026-10-23', now)).toBe('Tomorrow')
+    expect(dueText('2026-10-26', now)).toBe('Monday')
+    expect(dueText('2026-10-20', now)).toBe(new Date(2026, 9, 20).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))
+  })
+
+  it('is late once its day or its time has passed', () => {
+    expect(late(tasks[0], now)).toBe(true)
+    expect(late(tasks[1], now)).toBe(true)
+    expect(late(tasks[2], now)).toBe(false)
+    expect(late(tasks[3], now)).toBe(false)
+  })
+
+  it('counts what is due today or overdue, for the sidebar', () => {
+    expect(dueCount(tasks, now)).toBe(4)
+  })
+})
+
+describe('lists and mail', () => {
+  it('puts a task from mail in its account’s list, else the one last used, else the first', () => {
+    expect(listFor([local, work], { accountId: 'a1' })).toBe(work)
+    expect(listFor([local, work], { accountId: 'a2', last: 'work' })).toBe(work)
+    expect(listFor([local, work], {})).toBe(local)
+  })
+
+  it('finds a conversation’s open task by the Message-ID it came from', () => {
+    const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4', from: null, date: null }
+    const found = tasksByMail([task('Done one', { mail, done: '2026-10-21T09:00:00.000Z' }), task('Open one', { mail })])
+    expect(found.get('<q4@acme.de>')?.title).toBe('Open one')
+  })
+})

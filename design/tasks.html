@@ -1,0 +1,1028 @@
+<!doctype html>
+<!--
+  A static mockup of Tasks (TASKS.md): the Tasks view, the line that makes a task, and the mail side, a conversation
+  with a task and the strip above it. On the app's own styles.css and fonts; open it from the repository after
+  `npm install`, nothing in it loads from the web. What styles.css has no rule for yet is in the first part of the
+  <style> below, written as it would go there; the second part only lays out the states to look at.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasks</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/dm-sans/opsz.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/manrope/index.css" />
+    <link rel="stylesheet" href="../ui/src/styles.css" />
+    <style>
+      /* ——— For styles.css: tasks. ——— */
+
+      /* The view's head, as the calendar's: what is shown, the ways to show it, and a new task. */
+      .tasks-head {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--s2) var(--s3);
+        padding: var(--s3) var(--s4);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .tasks-head h1 {
+        flex: 1 0 auto;
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: var(--title);
+        letter-spacing: var(--display-tracking);
+      }
+
+      .tasks-head h1 .muted {
+        margin-left: var(--s2);
+        font-family: var(--font);
+        font-size: var(--text-md);
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+
+      .tasks-head .segmented kbd {
+        margin-left: 6px;
+        font-size: var(--text-xs);
+        color: var(--faint);
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+
+      /* The ring a task is ticked in: its list's color when important, filled when done. */
+      .tick {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1.5px solid var(--faint);
+        color: var(--accent-fg);
+      }
+
+      .tick svg {
+        visibility: hidden;
+      }
+
+      .tick:hover {
+        border-color: var(--accent);
+      }
+
+      .tick:hover svg {
+        visibility: visible;
+        color: var(--accent);
+      }
+
+      [data-done] .tick {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      [data-done] .tick svg {
+        visibility: visible;
+        color: var(--accent-fg);
+      }
+
+      /* A group of tasks under its day or its list. */
+      .task-group {
+        display: flex;
+        align-items: baseline;
+        gap: var(--s2);
+        padding: var(--s4) var(--s3) var(--s1);
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .task-group:first-child {
+        padding-top: var(--s2);
+      }
+
+      .task-group .muted {
+        font-weight: 400;
+      }
+
+      .task-group.late {
+        color: var(--danger);
+      }
+
+      /* A task: the ring, its title, and under it when it is due, its list, its steps and the mail it came from. */
+      .task {
+        position: relative;
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: var(--s3);
+        row-gap: 2px;
+        padding: 7px var(--s3) 7px var(--s3);
+        border-radius: var(--radius);
+        color: var(--fg);
+        cursor: default;
+      }
+
+      .task:hover {
+        background: var(--hover);
+      }
+
+      .task[data-selected] {
+        background: var(--selected);
+      }
+
+      .task[data-selected]::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 28%;
+        bottom: 28%;
+        width: 3px;
+        border-radius: 3px;
+        background: var(--accent);
+      }
+
+      .task > .tick {
+        grid-row: 1 / 3;
+        align-self: start;
+        margin-top: 1px;
+      }
+
+      .task-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .task[data-done] .task-title {
+        color: var(--faint);
+        text-decoration: line-through;
+      }
+
+      .important {
+        color: var(--danger);
+        font-weight: 700;
+        margin-right: 4px;
+      }
+
+      .task-about {
+        grid-column: 2 / -1;
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        min-width: 0;
+        font-size: var(--text-sm);
+        color: var(--faint);
+        white-space: nowrap;
+      }
+
+      .task-about > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .task-about .due.late {
+        color: var(--danger);
+      }
+
+      .task-about .due.today {
+        color: var(--accent);
+      }
+
+      .task-about .from {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      /* A list: its name after a square in its color, as an account's tag. */
+      .list-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .list-tag::before {
+        content: '';
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+        background: var(--list, hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness)));
+      }
+
+      .task-folded {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        margin: var(--s3) var(--s3) 0;
+        font-size: var(--text-sm);
+        color: var(--muted);
+      }
+
+      /* The task picked, on a page as a message is. */
+      .task-page {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: var(--s8) var(--s7) 80px;
+      }
+
+      .task-page .task-heading {
+        display: flex;
+        gap: var(--s3);
+        align-items: flex-start;
+      }
+
+      .task-page .task-heading .tick {
+        width: 22px;
+        height: 22px;
+        margin-top: 6px;
+        border-width: 2px;
+      }
+
+      .task-page h1 {
+        flex: 1;
+        margin: 0;
+        font: 800 var(--headline) / 1.25 var(--font-display);
+        letter-spacing: var(--display-tracking);
+        text-wrap: balance;
+      }
+
+      .task-fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s2);
+        margin: var(--s4) 0 var(--s6) 34px;
+      }
+
+      .task-field {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        padding: 0 var(--s3);
+        border-radius: var(--pill);
+        background: var(--chip);
+        color: var(--fg);
+        font-size: var(--text-sm);
+      }
+
+      .task-field svg {
+        color: var(--muted);
+      }
+
+      .task-field.late,
+      .task-field.late svg {
+        color: var(--danger);
+      }
+
+      .task-field kbd {
+        font-size: var(--text-xs);
+        color: var(--faint);
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+
+      .task-section {
+        margin: 0 0 var(--s6) 34px;
+      }
+
+      .task-section h3 {
+        margin: 0 0 var(--s2);
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .task-notes {
+        margin: 0;
+        line-height: 1.6;
+        white-space: pre-line;
+      }
+
+      .step {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        padding: 6px 0;
+      }
+
+      .step[data-done] span:last-child {
+        color: var(--faint);
+        text-decoration: line-through;
+      }
+
+      .step .tick {
+        width: 14px;
+        height: 14px;
+      }
+
+      .step.add {
+        color: var(--faint);
+      }
+
+      /* The conversation a task came from, as a card the task opens. */
+      .task-mail {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px var(--s3);
+        width: 100%;
+        padding: var(--s3) var(--s4);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        text-align: left;
+      }
+
+      .task-mail:hover {
+        background: var(--hover);
+      }
+
+      .task-mail .avatar {
+        grid-row: 1 / 3;
+      }
+
+      .task-mail strong,
+      .task-mail .snippet {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .task-mail .snippet {
+        grid-column: 2 / -1;
+        font-size: var(--text-sm);
+      }
+
+      .task-mail time {
+        font-size: var(--text-sm);
+        color: var(--faint);
+      }
+
+      .task-source {
+        margin-left: 34px;
+        font-size: var(--text-sm);
+        color: var(--faint);
+      }
+
+      /* In the list of mail: a conversation with an open task. */
+      .row .has-task {
+        color: var(--accent);
+      }
+
+      /* The strip above a conversation with a task: what it is, when it is due, and two ways on. */
+      .task-strip {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+        margin: 0 0 var(--s5);
+        padding: var(--s2) var(--s2) var(--s2) var(--s4);
+        border-radius: var(--radius);
+        background: var(--selected);
+        color: var(--fg);
+      }
+
+      .task-strip .tick {
+        border-color: var(--accent);
+      }
+
+      .task-strip .what {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .task-strip .what .muted {
+        margin-left: var(--s2);
+      }
+
+      .task-strip .ghost {
+        padding: var(--s1) var(--s3);
+        background: var(--raised);
+        font-size: var(--text-sm);
+      }
+
+      .task-strip kbd,
+      .quick-task kbd.dim {
+        font-size: var(--text-xs);
+        color: var(--faint);
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+
+      /* The line that makes a task: the new event's, with what it read under it. */
+      .quick-task .from-mail {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        font-size: var(--text-sm);
+        color: var(--muted);
+      }
+
+      .quick-task .palette-item.from-mail > span:first-child {
+        flex: none;
+      }
+
+      .quick-task .read-what {
+        font-weight: 600;
+      }
+
+      .quick-task .palette-item.read {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--s2) var(--s4);
+      }
+
+      .quick-task .palette-item.read svg {
+        vertical-align: -2px;
+      }
+
+      .quick-task mark {
+        background: var(--selected);
+        color: var(--accent);
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+
+      /* ——— The mockup's own: the states to look at, above a window. ——— */
+      html,
+      body {
+        background: var(--chip);
+      }
+
+      #root {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .states {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--s2);
+        padding: var(--s2) var(--s4);
+        font-size: var(--text-sm);
+        color: var(--muted);
+      }
+
+      .states button {
+        padding: var(--s1) var(--s3);
+        border-radius: var(--pill);
+        border: 1px solid var(--line);
+        background: var(--raised);
+      }
+
+      .states button[aria-pressed='true'] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+
+      .states .note {
+        margin-left: var(--s3);
+      }
+
+      .window {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+        max-width: 1440px;
+        margin: 0 auto var(--s4);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg);
+        box-shadow: var(--shadow);
+      }
+
+      .window .app {
+        height: 100%;
+      }
+
+      .window .scrim {
+        position: absolute;
+      }
+
+      .lights {
+        display: flex;
+        gap: 8px;
+        margin-right: auto;
+        padding-left: 4px;
+      }
+
+      .lights i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--line);
+      }
+
+      .split.right .listed.tasks-list {
+        width: 420px;
+        overflow: auto;
+      }
+
+      main {
+        min-width: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="states" role="toolbar" aria-label="States">
+        <button data-state="today" aria-pressed="true">Today, G K</button>
+        <button data-state="upcoming">Upcoming, ⌘2</button>
+        <button data-state="lists">Lists, ⌘4</button>
+        <button data-state="new">New task, ⇧T</button>
+        <button data-state="mail">Mail with a task</button>
+        <button data-state="from-mail">Task from mail, T</button>
+        <span class="note">Light or dark follows the system, as Dispatch does. Today is Thursday 22 October.</span>
+      </div>
+
+      <div class="window">
+        <div class="app">
+          <nav class="sidebar" aria-label="Accounts">
+            <div class="sidebar-top">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <button class="icon" title="Hide sidebar  ⌃⌘S" data-icon="panel-left-close"></button>
+            </div>
+            <div class="sidebar-list">
+              <button class="item"><span data-icon="inbox"></span><span class="name">All inboxes</span><span class="count">4</span></button>
+              <section class="sidebar-account">
+                <div class="account-head">
+                  <button class="toggle" aria-expanded="true">
+                    <span data-icon="chevron-right" class="chevron"></span>
+                    <span class="badge" style="--hue: 212">W</span>
+                    <span class="name">Work</span>
+                  </button>
+                </div>
+                <button class="item" data-mail-on><span data-icon="inbox"></span><span class="name">Inbox</span><span class="count">3</span></button>
+                <button class="item"><span data-icon="clock"></span><span class="name">Snoozed</span></button>
+                <button class="item"><span data-icon="file-text"></span><span class="name">Drafts</span></button>
+                <button class="item"><span data-icon="send"></span><span class="name">Sent</span></button>
+                <button class="item"><span data-icon="check"></span><span class="name">Done</span></button>
+                <button class="item"><span data-icon="trash"></span><span class="name">Trash</span></button>
+              </section>
+              <section class="sidebar-account">
+                <div class="account-head">
+                  <button class="toggle" aria-expanded="false">
+                    <span data-icon="chevron-right" class="chevron"></span>
+                    <span class="badge" style="--hue: 152">P</span>
+                    <span class="name">Personal</span>
+                    <span class="count">1</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+            <div class="sidebar-foot">
+              <div class="item-row">
+                <button class="item" title="Calendar  G C"><span data-icon="calendar-days"></span><span class="name">Calendar</span></button>
+              </div>
+              <button class="item" data-tasks-on title="Tasks  G K"><span data-icon="circle-check"></span><span class="name">Tasks</span><span class="count" title="Due today or overdue">4</span></button>
+              <button class="item" title="People  G P"><span data-icon="users"></span><span class="name">People</span></button>
+            </div>
+          </nav>
+
+          <!-- ——— The Tasks view ——— -->
+          <div class="content" data-view="tasks">
+            <header class="tasks-head">
+              <h1 data-title>Today <span class="muted">Thursday 22 October</span></h1>
+              <div class="segmented" role="group" aria-label="Show">
+                <button data-show="today" aria-pressed="true" title="Today  ⌘1">Today</button>
+                <button data-show="upcoming" title="Upcoming  ⌘2">Upcoming</button>
+                <button data-show="anytime" title="Anytime  ⌘3">Anytime</button>
+                <button data-show="lists" title="Lists  ⌘4">Lists</button>
+              </div>
+              <button class="icon" title="Search tasks  /" data-icon="search"></button>
+              <button class="compose" title="New task  C"><span data-icon="plus" data-size="15"></span><span>New task</span></button>
+            </header>
+
+            <div class="beside split right">
+              <div class="panes">
+                <main class="listed tasks-list" aria-label="Tasks">
+                  <div class="list">
+                    <!-- Today: overdue, then today. -->
+                    <div data-group="today">
+                      <div class="task-group late">Overdue <span class="muted">1</span></div>
+                      <div class="task">
+                        <button class="tick" title="Done  E"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Check the cost estimate in the sheet</span>
+                        <span class="task-about"><span class="due late"><span data-icon="calendar" data-size="12"></span>Tue 20 Oct</span><span class="list-tag" style="--hue: 212">Work · Tasks</span><span class="from"><span data-icon="mail" data-size="12"></span>Q4 roadmap review</span></span>
+                      </div>
+                      <div class="task-group">Today <span class="muted">3</span></div>
+                      <div class="task" data-selected>
+                        <button class="tick" title="Done  E"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title"><span class="important" title="Important">!</span>Send Anna the signed contract</span>
+                        <span class="task-about"><span class="due today"><span data-icon="clock" data-size="12"></span>10:00</span><span class="list-tag" style="--hue: 212">Work · Tasks</span><span><span data-icon="list-checks" data-size="12"></span>1/3</span><span class="from"><span data-icon="mail" data-size="12"></span>Contract renewal</span></span>
+                      </div>
+                      <div class="task">
+                        <button class="tick" title="Done  E"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Book the table for Saturday</span>
+                        <span class="task-about"><span class="list-tag" style="--hue: 152">Personal · My Tasks</span><span class="from"><span data-icon="mail" data-size="12"></span>Re: Birthday dinner</span></span>
+                      </div>
+                      <div class="task">
+                        <button class="tick" title="Done  E"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Make the passport appointment</span>
+                        <span class="task-about"><span class="list-tag" style="--list: var(--accent)">On this Mac</span></span>
+                      </div>
+                      <button class="task-folded"><span data-icon="chevron-right" data-size="13"></span>2 done today</button>
+                    </div>
+
+                    <!-- Upcoming: by day. -->
+                    <div data-group="upcoming" hidden>
+                      <div class="task-group">Tomorrow <span class="muted">Fri 23 Oct</span></div>
+                      <div class="task" data-selected>
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Slides for the offsite</span>
+                        <span class="task-about"><span class="list-tag" style="--hue: 212">Work · Tasks</span><span><span data-icon="list-checks" data-size="12"></span>1/3</span></span>
+                      </div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Water Jonas's plants</span>
+                        <span class="task-about"><span class="due"><span data-icon="clock" data-size="12"></span>18:00</span><span class="list-tag" style="--list: var(--accent)">On this Mac</span></span>
+                      </div>
+                      <div class="task-group">Monday <span class="muted">26 Oct</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Pay the hosting invoice</span>
+                        <span class="task-about"><span class="list-tag" style="--hue: 152">Personal · My Tasks</span><span class="from"><span data-icon="mail" data-size="12"></span>Your invoice for October</span></span>
+                      </div>
+                      <div class="task-group">Thursday <span class="muted">29 Oct</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Export spec, second draft</span>
+                        <span class="task-about"><span class="list-tag" style="--hue: 212">Work · Q4 export</span></span>
+                      </div>
+                      <div class="task-group">November</div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Renew the domain</span>
+                        <span class="task-about"><span class="due"><span data-icon="calendar" data-size="12"></span>Mon 9 Nov</span><span class="list-tag" style="--hue: 152">Personal · My Tasks</span></span>
+                      </div>
+                    </div>
+
+                    <!-- Lists: each account's, then this Mac's. -->
+                    <div data-group="lists" hidden>
+                      <div class="task-group"><span class="list-tag" style="--hue: 212">Work · Tasks</span> <span class="muted">Microsoft To Do</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Check the cost estimate in the sheet</span>
+                        <span class="task-about"><span class="due late"><span data-icon="calendar" data-size="12"></span>Tue 20 Oct</span><span class="from"><span data-icon="mail" data-size="12"></span>Q4 roadmap review</span></span>
+                      </div>
+                      <div class="task" data-selected>
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title"><span class="important">!</span>Send Anna the signed contract</span>
+                        <span class="task-about"><span class="due today"><span data-icon="clock" data-size="12"></span>Today 10:00</span><span><span data-icon="list-checks" data-size="12"></span>1/3</span></span>
+                      </div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Slides for the offsite</span>
+                        <span class="task-about"><span class="due"><span data-icon="calendar" data-size="12"></span>Tomorrow</span></span>
+                      </div>
+                      <div class="task-group"><span class="list-tag" style="--hue: 212">Work · Q4 export</span> <span class="muted">Microsoft To Do</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Export spec, second draft</span>
+                        <span class="task-about"><span class="due"><span data-icon="calendar" data-size="12"></span>Thu 29 Oct</span></span>
+                      </div>
+                      <div class="task-group"><span class="list-tag" style="--hue: 152">Personal · My Tasks</span> <span class="muted">Google Tasks</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Book the table for Saturday</span>
+                        <span class="task-about"><span class="due today"><span data-icon="calendar" data-size="12"></span>Today</span><span class="from"><span data-icon="mail" data-size="12"></span>Re: Birthday dinner</span></span>
+                      </div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Read Lea's notes on the budget</span>
+                        <span class="task-about"><span>No day</span></span>
+                      </div>
+                      <div class="task-group"><span class="list-tag" style="--list: var(--accent)">On this Mac</span></div>
+                      <div class="task">
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Make the passport appointment</span>
+                        <span class="task-about"><span class="due today"><span data-icon="calendar" data-size="12"></span>Today</span></span>
+                      </div>
+                      <div class="task" data-done>
+                        <button class="tick"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="task-title">Back up the old laptop</span>
+                        <span class="task-about"><span>Done yesterday</span></span>
+                      </div>
+                    </div>
+                  </div>
+                </main>
+
+                <main>
+                  <!-- The task picked: "Send Anna the signed contract", or the offsite's slides in Upcoming. -->
+                  <article class="task-page" data-detail="contract">
+                    <div class="task-heading">
+                      <button class="tick" title="Done  E"><span data-icon="check" data-size="13" data-stroke="3"></span></button>
+                      <h1>Send Anna the signed contract</h1>
+                    </div>
+                    <div class="task-fields">
+                      <button class="task-field" title="Change the day  H"><span data-icon="calendar" data-size="13"></span>Today, 10:00 <kbd>H</kbd></button>
+                      <button class="task-field" title="Reminder"><span data-icon="bell" data-size="13"></span>9:30</button>
+                      <button class="task-field" title="Move to another list  V"><span class="list-tag" style="--hue: 212">Work · Tasks</span> <kbd>V</kbd></button>
+                      <button class="task-field" title="Important  !"><span class="important">!</span>Important</button>
+                    </div>
+
+                    <section class="task-section">
+                      <h3>Notes</h3>
+                      <p class="task-notes">Clause 4 as legal agreed it. Both signed copies, as one PDF.</p>
+                    </section>
+
+                    <section class="task-section">
+                      <h3>Steps</h3>
+                      <div class="step" data-done><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Print and sign</span></div>
+                      <div class="step"><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Scan both copies</span></div>
+                      <div class="step"><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Reply to Anna with the PDF</span></div>
+                      <div class="step add"><span data-icon="plus" data-size="14"></span><span>Add a step</span></div>
+                    </section>
+
+                    <section class="task-section">
+                      <h3>From the conversation</h3>
+                      <button class="task-mail" title="Open the conversation  ⇧O">
+                        <span class="avatar small" data-person="anna.weber@acme.de">AW</span>
+                        <strong>Contract renewal</strong>
+                        <time>26 Sep</time>
+                        <span class="snippet muted">Anna Weber: Signed copy attached, legal is happy with clause 4 now. Could you send…</span>
+                      </button>
+                    </section>
+
+                    <p class="task-source">In Microsoft To Do, made in Dispatch on 26 Sep. Outlook and To Do show the conversation too.</p>
+                  </article>
+
+                  <article class="task-page" data-detail="slides" hidden>
+                    <div class="task-heading">
+                      <button class="tick" title="Done  E"><span data-icon="check" data-size="13" data-stroke="3"></span></button>
+                      <h1>Slides for the offsite</h1>
+                    </div>
+                    <div class="task-fields">
+                      <button class="task-field"><span data-icon="calendar" data-size="13"></span>Tomorrow <kbd>H</kbd></button>
+                      <button class="task-field" title="Add a reminder"><span data-icon="bell" data-size="13"></span><span class="muted">No reminder</span></button>
+                      <button class="task-field"><span class="list-tag" style="--hue: 212">Work · Tasks</span> <kbd>V</kbd></button>
+                    </div>
+                    <section class="task-section">
+                      <h3>Notes</h3>
+                      <p class="task-notes muted">No notes. ↵ to write some.</p>
+                    </section>
+                    <section class="task-section">
+                      <h3>Steps</h3>
+                      <div class="step" data-done><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Usage numbers from Anna's sheet</span></div>
+                      <div class="step"><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Roadmap, one slide per quarter</span></div>
+                      <div class="step"><span class="tick"><span data-icon="check" data-size="9" data-stroke="3"></span></span><span>Ask Jonas for the demo</span></div>
+                      <div class="step add"><span data-icon="plus" data-size="14"></span><span>Add a step</span></div>
+                    </section>
+                  </article>
+                </main>
+              </div>
+            </div>
+
+            <footer class="hints">
+              <span><kbd>E</kbd> Done</span>
+              <span><kbd>H</kbd> Another day</span>
+              <span><kbd>V</kbd> Another list</span>
+              <span><kbd>↵</kbd> Edit</span>
+              <span><kbd>Tab</kbd> Make a step</span>
+              <span><kbd>⇧O</kbd> Its conversation</span>
+              <span><kbd>C</kbd> New task</span>
+            </footer>
+          </div>
+
+          <!-- ——— The mail side: a conversation with a task ——— -->
+          <div class="content" data-view="mail" hidden>
+            <header class="top">
+              <div class="actions">
+                <button class="icon" title="Done  E" data-icon="check"></button>
+                <button class="icon" title="Snooze  H" data-icon="clock"></button>
+                <button class="icon" title="Star  S" data-icon="star"></button>
+                <button class="icon" title="Task  T" data-icon="circle-check" style="color: var(--accent)"></button>
+                <button class="icon" title="Move to folder  V" data-icon="folder-input"></button>
+                <button class="icon" title="Delete  #" data-icon="trash"></button>
+                <span class="divider"></span>
+                <button class="icon" title="Reply  R" data-icon="reply"></button>
+                <button class="icon" title="Reply all  A" data-icon="reply-all"></button>
+                <button class="icon" title="Forward  F" data-icon="forward"></button>
+              </div>
+              <span class="spacer"></span>
+              <button class="icon" title="Search  /" data-icon="search"></button>
+              <button class="compose" title="Compose  C"><span data-icon="square-pen" data-size="15"></span><span>Compose</span></button>
+            </header>
+
+            <div class="beside split right">
+              <div class="panes">
+                <main class="listed">
+                  <div class="list">
+                    <div class="row unread" data-selected>
+                      <span class="pick"><span class="dot"></span><span class="box"></span></span>
+                      <span class="sender">Anna Weber</span>
+                      <span class="line"><span class="subject">Q4 roadmap review: the numbers before Thursday</span><span class="snippet">Hi Fynn, hi Jonas, here are the numbers we talked about…</span></span>
+                      <span class="has-task" data-mark title="Task: Check the cost estimate, Tue 20 Oct" data-icon="circle-check" data-size="13"></span>
+                      <span class="date">16:42</span>
+                    </div>
+                    <div class="row unread">
+                      <span class="pick"><span class="dot"></span><span class="box"></span></span>
+                      <span class="sender">Jonas Keller</span>
+                      <span class="line"><span class="subject">Demo for the offsite</span><span class="snippet">I can show the export on the 5th if the build holds…</span></span>
+                      <span class="date">14:05</span>
+                    </div>
+                    <div class="row">
+                      <span class="pick"><span class="dot"></span><span class="box"></span></span>
+                      <span class="sender">Anna Weber</span>
+                      <span class="line"><span class="subject">Contract renewal</span><span class="snippet">Signed copy attached, legal is happy with clause 4 now…</span></span>
+                      <span class="has-task" title="Task: Send Anna the signed contract, today 10:00" data-icon="circle-check" data-size="13"></span>
+                      <span class="date">26 Sep</span>
+                    </div>
+                    <div class="row unread">
+                      <span class="pick"><span class="dot"></span><span class="box"></span></span>
+                      <span class="sender">Nimbus Hosting</span>
+                      <span class="line"><span class="subject">Your invoice for October</span><span class="snippet">Your invoice 0471236 is attached as a PDF…</span></span>
+                      <span class="date">Tue</span>
+                    </div>
+                    <div class="row">
+                      <span class="pick"><span class="dot"></span><span class="box"></span></span>
+                      <span class="sender">Lea Brandt</span>
+                      <span class="line"><span class="subject">Budget notes</span><span class="snippet">The figures for Q4, as promised, with the two options…</span></span>
+                      <span class="date">19 Oct</span>
+                    </div>
+                  </div>
+                </main>
+
+                <main>
+                  <div class="reader">
+                    <article class="page">
+                      <h1>Q4 roadmap review: the numbers before Thursday</h1>
+                      <div class="task-strip" data-strip>
+                        <button class="tick" title="Done"><span data-icon="check" data-size="10" data-stroke="3"></span></button>
+                        <span class="what"><strong>Check the cost estimate in the sheet</strong><span class="muted" style="color: var(--danger)">due Tue 20 Oct</span></span>
+                        <button class="ghost" title="Open in Tasks  G K">Open in Tasks</button>
+                      </div>
+                      <div class="conversation">
+                        <section class="message" data-focused>
+                          <div class="meta">
+                            <span class="avatar" data-person="anna.weber@acme.de">AW</span>
+                            <div class="who">
+                              <div><strong>Anna Weber</strong> <span class="muted">anna.weber@acme.de</span></div>
+                              <div class="muted small">to Me, Jonas Keller, Lea Brandt</div>
+                            </div>
+                            <time class="muted small">22 Oct 2026, 16:42</time>
+                          </div>
+                          <div class="plain">Hi Fynn, hi Jonas,
+
+Here are the numbers we talked about. Usage is up 18 % since August, mostly from the two pilot teams, and support load is flat, so I'd keep the export at the top and move the admin rework to Q1.
+
+Could you check the cost estimate in the sheet before Thursday? Lea has the latest figures from finance.
+
+Thanks,
+Anna</div>
+                          <div class="files">
+                            <span class="attachment">
+                              <a class="file" href="#"><span data-icon="paperclip" data-size="14"></span> usage-aug-oct.xlsx <span class="muted">88 KB</span></a>
+                            </span>
+                          </div>
+                        </section>
+                      </div>
+                      <button class="reply-hint">Reply to Anna Weber … <kbd>R</kbd></button>
+                    </article>
+                  </div>
+                </main>
+              </div>
+            </div>
+
+            <footer class="hints">
+              <span><kbd>⌘K</kbd> Commands</span>
+              <span><kbd>R</kbd> Reply</span>
+              <span><kbd>E</kbd> Done</span>
+              <span><kbd>T</kbd> Task</span>
+            </footer>
+          </div>
+        </div>
+
+        <!-- ⇧T, anywhere: one line, read as it is typed. -->
+        <div class="scrim high" data-overlay="new" hidden>
+          <div class="palette quick-task">
+            <label class="palette-input">
+              <span data-icon="circle-plus"></span>
+              <input aria-label="New task" value="Send Anna the signed contract friday 10:00 !" />
+            </label>
+            <div class="palette-list">
+              <div class="palette-item read">
+                <span class="dot" style="background: hsl(212 55% 60%)"></span>
+                <span class="read-what"><span class="important">!</span>Send Anna the signed contract</span>
+                <span class="muted"><span data-icon="clock" data-size="12"></span> Fri 23 Oct, 10:00</span>
+              </div>
+              <div class="palette-item muted small"><kbd>↵</kbd> in Work · Tasks · <kbd>Tab</kbd> for the list, notes, steps and a reminder</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- T, on a conversation: the same line, with its subject, linked to it. -->
+        <div class="scrim high" data-overlay="from-mail" hidden>
+          <div class="palette quick-task">
+            <label class="palette-input">
+              <span data-icon="circle-plus"></span>
+              <input aria-label="New task from this conversation" value="Check the cost estimate in the sheet tomorrow" />
+            </label>
+            <div class="palette-list">
+              <div class="palette-item read">
+                <span class="dot" style="background: hsl(212 55% 60%)"></span>
+                <span class="read-what">Check the cost estimate in the sheet</span>
+                <span class="muted"><span data-icon="calendar" data-size="12"></span> Tomorrow, Fri 23 Oct</span>
+              </div>
+              <div class="palette-item from-mail"><span data-icon="mail" data-size="13"></span>Linked to <strong>Q4 roadmap review: the numbers before Thursday</strong></div>
+              <div class="palette-item muted small"><kbd>↵</kbd> in Work · Tasks · <kbd>⌘↵</kbd> and mark the conversation Done · <kbd>Tab</kbd> for more</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Lucide's icons, as lucide-react draws them in the app.
+      const ICONS = {
+        check: '<path d="M20 6 9 17l-5-5"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+        mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+        'folder-input': '<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>',
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+        reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+        'reply-all': '<polyline points="7 17 2 12 7 7"/><polyline points="12 17 7 12 12 7"/><path d="M22 18v-2a4 4 0 0 0-4-4H7"/>',
+        forward: '<polyline points="15 17 20 12 15 7"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>',
+        'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+        search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+        'square-pen': '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
+        inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+        send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+        'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+        paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+        'panel-left-close': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+        plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+        'calendar-days': '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+        calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+        users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        'circle-check': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        'circle-plus': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+        'list-checks': '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+        bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+      }
+      for (const el of document.querySelectorAll('[data-icon]')) {
+        const size = el.dataset.size ?? 16
+        el.insertAdjacentHTML(
+          'afterbegin',
+          `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${el.dataset.stroke ?? 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[el.dataset.icon]}</svg>`,
+        )
+        if (el.classList.contains('chevron')) el.style.display = 'inline-flex'
+      }
+
+      // Each person's hue, as Reader's Avatar works it out from the address.
+      const hue = (text) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)
+      for (const el of document.querySelectorAll('[data-person]')) el.style.setProperty('--hue', hue(el.dataset.person))
+
+      const $ = (s) => document.querySelector(s)
+      const $$ = (s) => [...document.querySelectorAll(s)]
+      const TITLES = {
+        today: 'Today <span class="muted">Thursday 22 October</span>',
+        upcoming: 'Upcoming <span class="muted">from tomorrow</span>',
+        lists: 'Lists <span class="muted">5 lists, 3 places</span>',
+      }
+      const show = (state) => {
+        const mail = state === 'mail' || state === 'from-mail'
+        $('[data-view="tasks"]').hidden = mail
+        $('[data-view="mail"]').hidden = !mail
+        $('[data-tasks-on]').classList.toggle('on', !mail)
+        $('[data-mail-on]').classList.toggle('on', mail)
+        for (const o of $$('[data-overlay]')) o.hidden = o.dataset.overlay !== state
+        // Before T makes the task, the conversation has neither its mark nor its strip.
+        for (const el of $$('[data-strip], [data-mark]')) el.hidden = state === 'from-mail'
+        const group = state === 'upcoming' || state === 'lists' ? state : 'today'
+        for (const g of $$('[data-group]')) g.hidden = g.dataset.group !== group
+        for (const b of $$('[data-show]')) b.setAttribute('aria-pressed', b.dataset.show === group)
+        $('[data-title]').innerHTML = TITLES[group]
+        $('[data-detail="contract"]').hidden = group === 'upcoming'
+        $('[data-detail="slides"]').hidden = group !== 'upcoming'
+      }
+      for (const button of $$('.states button')) {
+        button.onclick = () => {
+          for (const b of $$('.states button')) b.setAttribute('aria-pressed', b === button)
+          show(button.dataset.state)
+        }
+      }
+      for (const b of $$('[data-show]')) b.onclick = () => $(`.states [data-state="${b.dataset.show}"]`)?.click()
+      // A state to open with: tasks.html#upcoming, #lists, #new, #mail or #from-mail.
+      ;($(`.states [data-state="${location.hash.slice(1)}"]`) ?? $('.states button')).click()
+    </script>
+  </body>
+</html>

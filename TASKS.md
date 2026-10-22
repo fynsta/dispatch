@@ -1,0 +1,160 @@
+# Tasks
+
+A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
+on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
+they came from. Phase 1 is built (see Phases): the list on this Mac and CalDAV's. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
+provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
+and permissions asked for when they are first wanted, as Save to contacts asks.
+
+## What a task is here
+
+The fields all three providers share, and only those, are what Dispatch shows and edits everywhere: a **title**,
+**notes**, a **due day**, **done or not** (with when), the **list** it is in and its **order** there. What only some
+keep is shown where it is kept and left alone elsewhere, never faked:
+
+| | Google Tasks | Microsoft To Do | CalDAV (VTODO) | On this Mac |
+|---|---|---|---|---|
+| Due | a day (the API drops the time) | a day and time | `DUE`, a day or a time | a day or a time |
+| Reminder | none | `reminderDateTime` | `VALARM` | a time |
+| Subtasks | one level (`parent`) | checklist items, plain text | `RELATED-TO` | one level |
+| Important | none in the API | `importance` | `PRIORITY` | a flag |
+| Repeating | not in the API | `recurrence` | `RRULE` | not at first |
+| A link to mail | `links` of type `email`, read only | `linkedResources` | `URL:mid:<Message-ID>` (RFC 2392) | Dispatch's own |
+
+So the editor shows a time beside the due day only for a list that keeps one, and the reminder only where there is one
+to set.
+
+## Where tasks come from
+
+As for calendars, each source is a small module with one shape:
+
+```
+{ lists(), changes(listId, cursor) → { upserts, deletes, cursor },
+  create(list, task), update(list, id, patch, { etag }), remove(list, id), move(list, id, { parent, after, toList }) }
+```
+
+| Source | Protocol | Incremental sync | Consent |
+|---|---|---|---|
+| Google | Tasks API v1, a new `gtasks.js` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
+| Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.js` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
+| Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](server/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
+| On this Mac | none: Dispatch's own | none | none |
+
+What that means for the order of work:
+
+- Google's scope joins *Data Access* and the justification in [PLANS.md](PLANS.md) before verification is submitted.
+- `Tasks.ReadWrite` will need an organisation's admins, as calendars and mail do. So the Mac's list, CalDAV and
+  Google come first; Microsoft once allowed.
+- iCloud's Reminders left CalDAV in iOS 13, so iCloud accounts get none of theirs this way (see the open question at
+  the end).
+- Outlook's *Flagged email* list is left out: it is the account's flagged mail, which Dispatch already shows as Starred,
+  and a task there can't be changed apart from its message.
+
+## Storage: `tasks.db`
+
+Unlike `calendars.db`, it is kept with the settings and goes into Time Machine, because the list on this Mac is held
+nowhere else. The providers' tasks in it are a copy that can be fetched again.
+
+- `lists`: `id`, `source` (an account, or `local`), `remote_id`, `name`, `color`, `writable`, `hidden`, `cursor`,
+  `checked`, `failures`, and what the source keeps (`keeps`: time, reminder, subtasks, importance, repeat), which the
+  editor reads.
+- `tasks`: `list`, `remote_id`, `parent`, `position`, `title`, `notes`, `due` (a day, or an instant with its zone),
+  `remind_at`, `important`, `done_at`, `rrule`, `etag`, and the task as it came (VTODO or the provider's JSON), so a
+  change sends back what Dispatch does not understand, as events do.
+- `links`: `(task, account, message_id)`, the conversation a task was made from. Kept here for every source, and
+  written to the source as well where it keeps one (Microsoft's `linkedResources` with `applicationName: Dispatch` and
+  the Message-ID as `externalId`; CalDAV's `URL:mid:`), so another Mac running Dispatch finds it too.
+- An FTS table over title and notes.
+
+**Sync** runs beside the calendars' in the same round (`start` in [calendars.js](server/calendars.js) shows it): at
+start, every five minutes, and at once after a change made here. A change goes to the source first and the list is
+fetched again, so the copy is always what the source made of it. Offline, changes wait in
+[outbox.js](server/outbox.js) as mail's actions do, and show as done at once.
+
+**Tasks from Gmail.** A task Gmail's *Add to Tasks* made carries a link to its thread. Dispatch asks the Gmail API
+(which the mail scope covers) for that thread's Message-IDs, so the task opens its conversation here as well.
+
+## What the user sees
+
+- **Tasks view.** In the sidebar's foot under Calendar, with the number due today or overdue; `G K` (Gmail's key for
+  Tasks) or ⌘K → Tasks. It takes the place of the list and the reader, as the calendar does, and is laid out like mail:
+  a list of tasks on the left, the one picked on the right with its notes, its subtasks and the conversation it came
+  from. Its head, as the calendar's, switches between **Today** (overdue and today, from every list), **Upcoming** (by
+  day), **Anytime** (no day) and **Lists** (each account's lists, then *On this Mac*) with `⌘1` to `⌘4`. Done tasks fold
+  away at the foot. A mockup of all this is [design/tasks.html](design/tasks.html).
+- **Keys, the mail's where they mean the same.** `J`/`K` move, `↵` or `O` opens a task to edit it inline, `E` marks it
+  done (and again, not done), `H` gives it another day with a picker of its own, `V` moves it to another list, `!` makes
+  it important, `#` deletes it, `Z` undoes, `⇧O` opens the conversation it came from. `C` makes a new one; `Tab` on a
+  task makes it a step of the one above, and its page adds and deletes steps. `/` finds tasks.
+  Later: `⌥↑` and `⌥↓` to reorder, as dragging would.
+- **New task, anywhere.** `⇧T` opens one line, read as it is typed, as a new event's is: "Send Anna the contract
+  friday 10:00 !" is due on Friday at ten, important; a day alone is a day. `↵` makes it in the list last used, `Tab`
+  makes it and shows it in Tasks, whose page is the editor.
+- **A task from mail.** `T`, reading or on a row, opens the same line with the conversation's subject and links the
+  task to it; `↵` makes it in the account's own list, `⌘↵` makes it and marks the conversation Done, for inbox zero.
+  The row then shows a small check circle beside its date, and the reader a strip under the subject: a ring to tick it
+  off, the task and when it is due, and *Open in Tasks*. Marking the task done leaves the mail alone; marking the mail Done leaves the task.
+  Later: search finding mail with an open task by `has:task`.
+- **In the calendar.** Tasks due on a day show in its all-day strip, in the week and the day panel (`D`), with a box
+  to tick; in the agenda, with that day's events. Manage calendars has *Show tasks* to hide them.
+- **Reminders.** A notification at the reminder's time where the task has one, with *Done* and *Tomorrow* on it, and
+  one each morning at a time set in Settings → Notifications, "3 tasks due today", which opens Today. Both follow the
+  notification settings, as mail's do.
+- **Turning it on.** A Tasks switch in Settings → Views, on by default, as Calendar's is: off, the view,
+  the keys, the strip in the reader and the fetching all go. An account's settings show *Show tasks* for a Google or
+  Microsoft account without the permission, which asks for it.
+- **Commands.** ⌘K → New task, Tasks, Task from this conversation, Tasks: Today (and the other three), Fetch tasks
+  again. Later: New list, Manage lists (show, hide, color, rename, delete a list).
+- **Links.** `dispatch://tasks?list=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the editor
+  with a task filled in. As with events, a link never makes one.
+- **Colors.** A list has its provider's color, or else its account's; *On this Mac* is the app's accent.
+
+## Where the code goes
+
+| Part | Server | UI |
+|---|---|---|
+| Store, sync round, writing, links to mail | `tasks.js` (beside `calendars.js`) | `api.ts` (types) |
+| Providers | `gtasks.js`, `mstodo.js`; for CalDAV, `taskLists` in `caldav.js`, `readTodo` in `ical.js`, VTODOs written by `todos.js` | |
+| Permissions | `oauth.js`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
+| Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `index.js`; `{ type: 'tasks' }` on `/api/events` | |
+| View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |
+| Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `App.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
+| Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
+| One-line entry | | `parseTask` beside `parseEvent` in `times.ts` |
+| Keys | | `keys.ts`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |
+| Reminders | `due` in `tasks.js` | `remind` in `main.js` |
+
+## Testing
+
+- Unit tests for VTODO reading and writing back, `parseTask`, the groups, and the store (`tasks.test.js`, `tasks.test.ts`), the routes (`index.test.js`) and the view (`App.tasks.test.tsx`).
+- Stand-ins for Google Tasks and Graph's To Do in `scripts/demo/providers/apis.mjs`, beside the calendar's.
+- Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.js` makes and changes.
+- Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; and, still to do, a
+  `site-screens.js` still for the reference.
+
+## Phases
+
+1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.js`, VTODO, the view, the keys, `T` from mail with the mark and the
+   strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Left for later: `has:task`, changes made
+   offline waiting in the outbox (now they fail and say so), reordering, more lists on this Mac than one, and a
+   screenshot on the website.
+2. **Google, then Microsoft.** `gtasks.js` with the Gmail-made links, `mstodo.js` once LAUNCH and UZH allow it, and the
+   permission each asks for.
+3. **Calendar and reminders.** Tasks in the all-day strip, the day panel and the agenda; reminders and the morning
+   notification; `dispatch:` links.
+4. **Later, if wanted.** Repeating tasks (the next one made when one is ticked off, for CalDAV and this Mac), and
+   ⌘J → *Tasks in this conversation*, where the AI suggests lines to make into tasks, one `↵` each.
+
+Each phase adds what it brings to the README, `site/reference.html` (a Tasks section, the shortcut tables, the
+palette list) and [MAP.md](MAP.md).
+
+## Open questions
+
+- **Apple Reminders through EventKit.** Most Mac users keep their to-dos there, and iCloud no longer serves them over
+  CalDAV. The Swift helper CALENDAR.md weighs for Exchange calendars would read and write Reminders as well, which makes
+  it worth more than for calendars alone. It costs the same: a native binary to package, and macOS asking for access.
+- **Google's links for tasks made here.** The API can't set `links`, so a task Dispatch makes from mail in Google Tasks
+  is linked only on this Mac. Writing a `dispatch:` line into its notes would carry it to other Macs, but shows on the
+  phone as clutter. Leaving it local is the start.
+- **Collections that hold events and tasks.** A CalDAV calendar that may hold both shows as a task list too, even
+  while it holds none; hiding empty ones may be kinder where servers make every calendar so.

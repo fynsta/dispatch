@@ -44,6 +44,7 @@
               <li><a href="#search">Search</a></li>
               <li><a href="#mailbox">Filters and auto-reply</a></li>
               <li><a href="#calendar">Calendar</a></li>
+              <li><a href="#tasks">Tasks</a></li>
               <li><a href="#feeds">Feeds</a></li>
               <li><a href="#ai">AI</a></li>
               <li><a href="#palette">The command palette</a></li>
@@ -150,7 +151,7 @@ npm run package</code></pre>
             <h3>Sidebar</h3>
             <p>
               The sidebar starts with All accounts: their inboxes together, and their drafts, sent mail, snoozed and done mail, spam and trash, each in one list tagged by account.
-              Then come each account with its folders, your own nested as they are on the server, and the feeds; Calendar and People stay at its foot, in view
+              Then come each account with its folders, your own nested as they are on the server, and the feeds; Calendar, Tasks and People stay at its foot, in view
               however far the folders scroll. From All accounts, the <kbd>G</kbd> keys go to the folders of all of them, and from an account to its own. With one
               account there is no All accounts, and Settings → Appearance can leave it out with more, when Dispatch opens on the first account's inbox. A Microsoft
               account shows its mail folders, as Outlook does, without the calendars, contacts, tasks and notes its mailbox keeps beside them, and Outlook's own folders, Sent Items, Deleted Items, Conversation History and the rest, in the language Dispatch shows, whatever language the mailbox is in. <kbd>Tab</kbd> and
@@ -312,7 +313,7 @@ npm run package</code></pre>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
-              <li><strong>Views</strong> turns Calendar, People and Feeds each on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
+              <li><strong>Views</strong> turns Calendar, Tasks, People and Feeds each on or off; Calendar, Tasks and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars, tasks and feeds aren't fetched (the tasks on this Mac stay); the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
               <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one: see <a href="#search">Search</a>.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
@@ -792,6 +793,34 @@ npm run package</code></pre>
           </div>
         </section>
 
+        <section id="tasks">
+          <div class="section-heading"><h2>Tasks</h2></div>
+          <div class="prose">
+            <p>
+              <strong>Tasks</strong> at the foot of the sidebar, with how many are due today or overdue, <kbd>G</kbd> <kbd>K</kbd> or <kbd>⌘K</kbd> → <strong>Tasks</strong>
+              shows your tasks in place of the list: the tasks on the left, the one picked on the right with its notes, its steps and the conversation it came from.
+              <kbd>⌘1</kbd> to <kbd>⌘4</kbd> switch between <strong>Today</strong> (what is overdue, then what is due today, with those done today folded away), <strong>Upcoming</strong>
+              (by day for a week, then by month), <strong>Anytime</strong> (those without a day) and <strong>Lists</strong> (each list, with those done at its foot), and <kbd>/</kbd> finds tasks by their words.
+            </p>
+            <ul>
+              <li>Tasks come from a list on this Mac, which Dispatch keeps itself, and from the task lists an IMAP account's CalDAV server keeps beside its calendars, as Fastmail, Nextcloud and the like do, once its calendars are shown. Those are fetched every five minutes, and what you change goes to the server, where its other apps see it.</li>
+              <li><kbd>J</kbd> and <kbd>K</kbd> go from task to task. <kbd>E</kbd> marks one done, as it does mail, and again not done; <kbd>H</kbd> gives it another day, from a list or typed (“fri”, “3.11. 10:00”); <kbd>V</kbd> moves it to another list; <kbd>!</kbd> marks it important; <kbd>#</kbd> deletes it; <kbd>Z</kbd> takes any of these back.</li>
+              <li><kbd>↵</kbd> edits the title, and its page its notes; <strong>Add a step</strong> adds steps to tick off, and <kbd>Tab</kbd> makes the task picked a step of the one above it.</li>
+              <li><kbd>⇧O</kbd>, or the conversation on its page, opens the mail a task came from, wherever it is now.</li>
+            </ul>
+            <h3>Making tasks</h3>
+            <p>
+              <kbd>⇧T</kbd>, anywhere, makes a task from one line, read as you type it: “Send Anna the contract friday 10:00 !” is due on Friday at ten, and the
+              <kbd>!</kbd> makes it important; a day alone is a day. <kbd>↵</kbd> makes it, in the list you last used; <kbd>Tab</kbd> makes it and shows it in Tasks.
+              <kbd>C</kbd> in Tasks makes one too.
+            </p>
+            <ul>
+              <li><kbd>T</kbd>, on a conversation in the list or reading it, makes a task from it, starting with its subject and linked to it, in its account's own list where it has one. <kbd>⌘↵</kbd> makes it and marks the conversation Done, for an empty inbox.</li>
+              <li>A conversation with an open task has a check beside its date in the list, and the task shows above it as you read it, with a ring to tick it off and <strong>Open in Tasks</strong>. Marking the task done leaves the mail where it is, and marking the mail done leaves the task.</li>
+            </ul>
+          </div>
+        </section>
+
         <section id="feeds">
           <div class="section-heading"><h2>Feeds</h2></div>
           <div class="prose">
@@ -955,6 +984,15 @@ npm run package</code></pre>
                   <li>Subscribe to a calendar</li>
                   <li>Manage calendars</li>
                 </ul>
+                <h3>Tasks</h3>
+                <ul class="plain">
+                  <li>Tasks <kbd>G</kbd> <kbd>K</kbd></li>
+                  <li>Turn on Tasks, while they are off</li>
+                  <li>New task <kbd>⇧T</kbd></li>
+                  <li>Task from this conversation <kbd>T</kbd></li>
+                  <li>Tasks: Today, Upcoming, Anytime, Lists <kbd>⌘1</kbd>–<kbd>⌘4</kbd>, in Tasks</li>
+                  <li>Fetch tasks again</li>
+                </ul>
                 <h3>Feeds</h3>
                 <ul class="plain">
                   <li>Turn on feeds, while they are off</li>
@@ -1042,6 +1080,7 @@ npm run package</code></pre>
                 <table class="keys">
                   <tbody>
                     <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Calendar</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>K</kbd></td><td>Tasks</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>I</kbd></td><td>Inbox</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Starred</td></tr>
                     <tr><td><kbd>G</kbd> <kbd>T</kbd></td><td>Sent</td></tr>
@@ -1078,6 +1117,8 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
                     <tr><td><kbd>C</kbd></td><td>Compose, but in the calendar</td></tr>
                     <tr><td><kbd>B</kbd></td><td>New event, anywhere</td></tr>
+                    <tr><td><kbd>⇧T</kbd></td><td>New task, anywhere</td></tr>
+                    <tr><td><kbd>T</kbd></td><td>Task from the conversation</td></tr>
                     <tr><td><kbd>⇧C</kbd></td><td>Compose in its own window</td></tr>
                     <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
                     <tr><td><kbd>⌥⌘U</kbd></td><td>Show original</td></tr>
@@ -1097,6 +1138,23 @@ npm run package</code></pre>
                     <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete an event</td></tr>
                     <tr><td><kbd>⌘D</kbd></td><td>Duplicate an event</td></tr>
                     <tr><td><kbd>Y</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
+                  </tbody>
+                </table>
+                <h3>In Tasks</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous task</td></tr>
+                    <tr><td><kbd>E</kbd></td><td>Done / not done</td></tr>
+                    <tr><td><kbd>H</kbd></td><td>When it is due</td></tr>
+                    <tr><td><kbd>V</kbd></td><td>Move to another list</td></tr>
+                    <tr><td><kbd>!</kbd></td><td>Important</td></tr>
+                    <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete a task</td></tr>
+                    <tr><td><kbd>Enter</kbd> <kbd>O</kbd></td><td>Edit a task</td></tr>
+                    <tr><td><kbd>Tab</kbd></td><td>Make it a step of the task above</td></tr>
+                    <tr><td><kbd>⇧O</kbd></td><td>Open its conversation</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>New task</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Find tasks</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd></td><td>Today / upcoming / anytime / lists</td></tr>
                   </tbody>
                 </table>
                 <h3>In the composer</h3>

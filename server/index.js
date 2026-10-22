@@ -40,6 +40,7 @@ import * as pgp from './pgp.js'
 import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
+import * as tasks from './tasks.js'
 import * as templates from './templates.js'
 import { unsubscribe } from './unsubscribe.js'
 import { keyOf, summarizing, textOf } from './summary.js'
@@ -76,7 +77,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   desktop?.language?.(settings().language)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
-  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change, and
+  // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change,
+  // { type: 'tasks' } when tasks do, and
   // { type: 'notice', text } to show. A draft's own window listens apart, for { type: 'close' } when it is asked to close.
   const listeners = new Set()
   const windowListeners = new Map()
@@ -109,6 +111,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       .refreshNow(accountId)
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
+
+  // Tasks too, those of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views.
+  const tasksOn = () => settings().tasks !== false
+  const fetchTasks = () => (tasksOn() ? tasks.start(() => broadcast({ type: 'tasks' })) : tasks.stop())
+  fetchTasks()
 
   // Events remind before they start, while the calendar is on and notifications are; what came due while Dispatch was
   // closed is not told again.
@@ -350,6 +357,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     identities.forget(req.params.id)
     mailbox.forget(req.params.id)
     calendars.forget(req.params.id)
+    tasks.forget(req.params.id)
     outbox.forget(req.params.id)
     addressBooks.removeFor(req.params.id)
     removeAccount(req.params.id)
@@ -903,15 +911,66 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     log.info('calendars: shown for an account', { account: account.id })
     await calendars.refreshNow(account.id, { list: true })
     broadcast({ type: 'calendar' })
+    // The same server may keep the account's tasks.
+    if (tasksOn()) await tasks.refreshNow(account.id).then((changed) => changed && broadcast({ type: 'tasks' }))
     res.json(shown(saved))
   })
 
   app.delete('/api/accounts/:id/calendar', (req, res) => {
     const { calendar: _, ...account } = getAccount(req.params.id)
     calendars.forget(account.id)
+    tasks.forget(account.id)
     const saved = saveAccount({ ...account, calendar: null })
     broadcast({ type: 'calendar' })
+    broadcast({ type: 'tasks' })
     res.json(shown(saved))
+  })
+
+  // Tasks (see tasks.js): the lists and every task, and making, changing, deleting and fetching them. A task made from
+  // mail carries `mail`, { messageId, accountId, subject, from, date }; one whose server alone knew its mail gets what the
+  // copy of mail on this Mac has of it.
+  const withMail = (task) => {
+    if (!task?.mail || task.mail.subject) return task
+    for (const account of listAccounts()) {
+      const found = cache.withMessageId(account.id, task.mail.messageId)
+      if (found) return { ...task, mail: { ...task.mail, accountId: account.id, subject: found.subject, from: found.from?.name || found.from?.address || null, date: found.date } }
+    }
+    return task
+  }
+  app.get('/api/tasks', (req, res) => res.json({ lists: tasks.lists(), tasks: tasks.all().map(withMail) }))
+
+  app.post('/api/tasks', async (req, res) => {
+    const { list, mail: from, ...fields } = req.body
+    const mail = from?.messageId ? from : undefined
+    const task = await tasks.create(String(list ?? tasks.LOCAL), fields, { mail })
+    broadcast({ type: 'tasks' })
+    res.json(withMail(task))
+  })
+
+  app.patch('/api/tasks/:id', async (req, res) => {
+    const task = await tasks.change(req.params.id, req.body)
+    broadcast({ type: 'tasks' })
+    res.json(withMail(task))
+  })
+
+  app.delete('/api/tasks/:id', async (req, res) => {
+    const gone = await tasks.remove(req.params.id)
+    broadcast({ type: 'tasks' })
+    res.json({ gone })
+  })
+
+  // Takes back a delete: what DELETE answered with.
+  app.post('/api/tasks/restore', async (req, res) => {
+    if (!Array.isArray(req.body.gone) || !req.body.gone.length) return res.status(400).json({ error: 'There is nothing to make again.' })
+    const task = await tasks.restore(req.body.gone)
+    broadcast({ type: 'tasks' })
+    res.json(withMail(task))
+  })
+
+  app.post('/api/tasks/refresh', async (req, res) => {
+    const changed = await tasks.refreshNow()
+    if (changed) broadcast({ type: 'tasks' })
+    res.json({ changed })
   })
 
   // The calendars shown (see calendars.js), following one by its address, and naming, coloring and hiding them.
@@ -1101,9 +1160,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
-  // `calendar` and `people` are on unless turned off.
+  // `calendar`, `tasks` and `people` are on unless turned off.
   // `ai` is Settings → AI as ai.js shows it, without the key.
-  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, people: settings().people !== false, ai: ai.state() })
+  const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, tasks: settings().tasks !== false, people: settings().people !== false, ai: ai.state() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
@@ -1178,6 +1237,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if ('language' in req.body) desktop?.language?.(req.body.language)
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
+    if ('tasks' in req.body) fetchTasks()
     if ('badge' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     res.json(shownSettings())
     if (!req.body.signatures) return

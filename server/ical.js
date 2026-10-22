@@ -55,11 +55,50 @@ export const first = (component, name) => component.lines.find((l) => l.name ===
 export const text = (component, name) => unescape(first(component, name)?.value).trim()
 const person = (line) => line && { name: line.params.CN && !line.params.CN.includes('@') ? line.params.CN : '', address: line.value.replace(/^mailto:/i, '').toLowerCase() }
 
-/** The calendar in an iCalendar text, with its events and the time zones it defines; null if there is none. */
+/** The calendar in an iCalendar text, with its events, its tasks and the time zones it defines; null if there is none. */
 export function calendarOf(ics) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   if (!calendar) return null
-  return { calendar, events: calendar.children.filter((c) => c.name === 'VEVENT'), zones: calendar.children.filter((c) => c.name === 'VTIMEZONE') }
+  return {
+    calendar,
+    events: calendar.children.filter((c) => c.name === 'VEVENT'),
+    todos: calendar.children.filter((c) => c.name === 'VTODO'),
+    zones: calendar.children.filter((c) => c.name === 'VTIMEZONE'),
+  }
+}
+
+/**
+ * A VTODO as Dispatch reads it: its title and notes; when it is due, a day (YYYY-MM-DD) or an instant; when it was done,
+ * or null; whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
+ * the task it is a step of; and the Message-ID its RFC 2392 `mid:` URL names, the mail it came from.
+ */
+export function readTodo(todo, zones = []) {
+  const due = time(first(todo, 'DUE'), zones)
+  const status = text(todo, 'STATUS').toUpperCase()
+  const completed = time(first(todo, 'COMPLETED'), zones)
+  const priority = Number(text(todo, 'PRIORITY')) || 0
+  const parent = todo.lines.find((l) => l.name === 'RELATED-TO' && (l.params.RELTYPE ?? 'PARENT').toUpperCase() === 'PARENT')
+  const mid = text(todo, 'URL').match(/^mid:([^/]+)/i)
+  let messageId = null
+  if (mid) {
+    try {
+      messageId = `<${decodeURIComponent(mid[1])}>`
+    } catch {
+      messageId = null
+    }
+  }
+  return {
+    uid: text(todo, 'UID'),
+    title: text(todo, 'SUMMARY'),
+    notes: text(todo, 'DESCRIPTION'),
+    due: due?.at ?? null,
+    done: status === 'COMPLETED' || completed ? (completed?.at ?? time(first(todo, 'LAST-MODIFIED'), zones)?.at ?? new Date(0).toISOString()) : null,
+    cancelled: status === 'CANCELLED',
+    important: priority >= 1 && priority <= 4,
+    parent: parent ? unescape(parent.value).trim() : null,
+    created: time(first(todo, 'CREATED'), zones)?.at ?? null,
+    messageId,
+  }
 }
 
 /** A VEVENT as Dispatch reads it; null without a start it can read. */

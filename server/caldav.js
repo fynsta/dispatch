@@ -70,7 +70,16 @@ export async function find(account, given) {
 }
 
 /** The calendars in the account's calendar home that hold events: [{ remote, name, color, writable }]. */
-export async function calendars(account) {
+export const calendars = (account) => collections(account, 'VEVENT')
+
+/**
+ * The lists of tasks in the account's calendar home: the collections that say they hold tasks, alone or beside events,
+ * as [{ remote, name, color, writable }]. One that names no components is a calendar's, which `calendars` has.
+ */
+export const taskLists = (account) => collections(account, 'VTODO', { unnamed: false })
+
+/** The collections in the account's calendar home that hold `component`s; with `unnamed`, those that name none too. */
+async function collections(account, component, { unnamed = true } = {}) {
   const home = account.calendar.url
   const body = xml(`<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
     <d:prop><d:resourcetype/><d:displayname/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/></d:prop>
@@ -81,7 +90,7 @@ export async function calendars(account) {
     // A calendar of tasks alone, as iCloud's reminders are, has no events; a server that names no components keeps any.
     .filter((r) => {
       const comps = r.props['supported-calendar-component-set']?.comp
-      return !comps || comps.some((c) => String(c['@_name']).toUpperCase() === 'VEVENT')
+      return comps ? comps.some((c) => String(c['@_name']).toUpperCase() === component) : unnamed
     })
     .map((r) => {
       const privileges = (r.props['current-user-privilege-set']?.privilege ?? []).flatMap((p) => Object.keys(Object(p)))

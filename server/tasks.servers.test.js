@@ -1,0 +1,123 @@
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CALDAV, PASSWORD, serversReady, testAccount } from '../test/mail-servers.js'
+import { saveAccount } from './accounts.js'
+import * as caldav from './caldav.js'
+import * as tasks from './tasks.js'
+
+beforeAll(() => serversReady())
+
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
+const todo = (uid, summary, extra = []) => crlf(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', 'BEGIN:VTODO', `UID:${uid}`, 'DTSTAMP:20261022T090000Z', `SUMMARY:${summary}`, ...extra, 'END:VTODO', 'END:VCALENDAR'])
+
+// The test's own requests, beside Dispatch's, to put lists and tasks on the server as another app would.
+let account
+const auth = () => ({ authorization: `Basic ${Buffer.from(`${account.email}:${PASSWORD}`).toString('base64')}` })
+const dav = (path, method, body, headers = {}) => fetch(new URL(path, CALDAV), { method, body, headers: { ...auth(), ...headers } })
+async function makeCollection(name, components) {
+  const path = `/${encodeURIComponent(account.email)}/${randomUUID()}/`
+  const response = await dav(
+    path,
+    'MKCALENDAR',
+    `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:set><d:prop>
+      <d:displayname>${name}</d:displayname>
+      <c:supported-calendar-component-set>${components.map((c) => `<c:comp name="${c}"/>`).join('')}</c:supported-calendar-component-set>
+    </d:prop></d:set></c:mkcalendar>`,
+    { 'content-type': 'application/xml' },
+  )
+  expect(response.status).toBe(201)
+  return path
+}
+const put = (path, uid, text) => dav(`${path}${uid}.ics`, 'PUT', text, { 'content-type': 'text/calendar' })
+const onServer = async (path) => {
+  const response = await dav(path, 'PROPFIND', '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>', { depth: '1' })
+  const hrefs = [...(await response.text()).matchAll(/<(?:\w+:)?href>([^<]+\.ics)<\/(?:\w+:)?href>/g)].map((m) => m[1])
+  return Promise.all(hrefs.map(async (href) => (await dav(href, 'GET')).text()))
+}
+
+let path
+let listId
+// Accounts made by the tests before stay saved; each test looks at its own.
+const mine = (l) => l.source === account.id || l.source === 'local'
+const ownList = () => tasks.lists().find((l) => l.source === account.id).id
+beforeEach(async () => {
+  account = testAccount()
+  await makeCollection('Calendar', ['VEVENT'])
+  path = await makeCollection('Reminders', ['VTODO'])
+  saveAccount({ ...account, calendar: { url: await caldav.find(account, CALDAV) } })
+  tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
+})
+afterEach(() => tasks.close())
+
+describe('an account’s task lists on its CalDAV server', () => {
+  it('finds the lists that hold tasks, and the tasks another app put there', async () => {
+    await put(path, 'plants', todo('plants', 'Water the plants', ['DUE;VALUE=DATE:20261023', 'PRIORITY:1']))
+    await put(path, 'old', todo('old', 'Back up the laptop', ['STATUS:COMPLETED', 'COMPLETED:20261021T100000Z']))
+    expect(await tasks.refreshNow(account.id)).toBe(true)
+    expect(tasks.lists().filter(mine).map((l) => [l.name, l.source])).toEqual([
+      ['Reminders', account.id],
+      ['On this Mac', 'local'],
+    ])
+    listId = ownList()
+    expect(tasks.all().map((t) => [t.title, t.due, t.important, Boolean(t.done)])).toEqual(
+      expect.arrayContaining([
+        ['Water the plants', '2026-10-23', true, false],
+        ['Back up the laptop', null, false, true],
+      ]),
+    )
+  })
+
+  it('makes, changes and deletes tasks on the server, where other apps see them', async () => {
+    await tasks.refreshNow(account.id)
+    listId = ownList()
+    const mail = { messageId: '<q4@acme.de>', accountId: account.id, subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
+    const made = await tasks.create(listId, { title: 'Check the cost estimate', due: '2026-10-23' }, { mail })
+    expect(made).toMatchObject({ list: listId, title: 'Check the cost estimate', due: '2026-10-23', mail })
+    let [ics] = await onServer(path)
+    expect(ics).toContain('SUMMARY:Check the cost estimate')
+    expect(ics).toContain('URL:mid:q4%40acme.de')
+
+    const step = await tasks.create(listId, { title: 'Ask Lea for the figures', parent: made.id })
+    expect(step.parent).toBe(made.id)
+
+    const done = await tasks.change(made.id, { done: true, title: 'Check the cost estimate in the sheet' })
+    expect(done).toMatchObject({ title: 'Check the cost estimate in the sheet', done: expect.any(String), mail })
+    ;[ics] = (await onServer(path)).filter((t) => t.includes('cost estimate'))
+    expect(ics).toContain('STATUS:COMPLETED')
+
+    // A Mac that knows nothing of the mail but the server's mid: URL still links the task to it.
+    tasks.close()
+    tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
+    await tasks.refreshNow(account.id)
+    expect(tasks.all().find((t) => t.title.startsWith('Check')).mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: null, from: null, date: null })
+
+    const parent = tasks.all().find((t) => t.title.startsWith('Check'))
+    const gone = await tasks.remove(parent.id)
+    expect(gone.map((t) => t.title)).toEqual(['Check the cost estimate in the sheet', 'Ask Lea for the figures'])
+    expect(await onServer(path)).toEqual([])
+    await tasks.restore(gone)
+    expect((await onServer(path)).length).toBe(2)
+  })
+
+  it('moves a task to the list on this Mac, and back', async () => {
+    await put(path, 'plants', todo('plants', 'Water the plants'))
+    await tasks.refreshNow(account.id)
+    listId = ownList()
+    const moved = await tasks.change(tasks.all().find((t) => t.list === listId).id, { list: 'local' })
+    expect(moved).toMatchObject({ list: 'local', title: 'Water the plants' })
+    expect(await onServer(path)).toEqual([])
+    const back = await tasks.change(moved.id, { list: listId })
+    expect(back.list).toBe(listId)
+    expect((await onServer(path)).length).toBe(1)
+  })
+
+  it('forgets an account’s lists when it goes', async () => {
+    await tasks.refreshNow(account.id)
+    expect(tasks.lists().filter(mine).length).toBe(2)
+    tasks.forget(account.id)
+    expect(tasks.lists().filter(mine).map((l) => l.id)).toEqual(['local'])
+  })
+})

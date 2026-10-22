@@ -9,6 +9,7 @@ import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
+import * as tasks from './tasks.js'
 import { startServer } from './index.js'
 
 const mocks = vi.hoisted(() => {
@@ -1111,8 +1112,8 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    // The calendar and People are on until turned off; AI is off until turned on.
-    const on = { feeds: false, calendar: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
+    // The calendar, Tasks and People are on until turned off; AI is off until turned on.
+    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -1372,6 +1373,30 @@ describe('calendars', () => {
   it('refuses a span that is not one, and an event that has gone', async () => {
     expect((await api('occurrences?from=tomorrow&to=later')).body).toEqual({ error: 'That is not a span of time.' })
     expect((await api('event?id=gone')).status).toBe(404)
+  })
+})
+
+describe('tasks', () => {
+  // The app data folder is emptied before each test; the tasks' database opens again in it.
+  beforeEach(() => tasks.close())
+
+  it('lists the list on this Mac, and makes, changes, deletes and makes again a task from mail', async () => {
+    const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
+    expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'On this Mac' })], tasks: [] })
+    const { body: made } = await api('tasks', { list: 'local', title: 'Check the cost estimate', due: '2026-10-23', mail })
+    expect(made).toMatchObject({ title: 'Check the cost estimate', due: '2026-10-23', mail })
+    const { body: done } = await api(`tasks/${made.id}`, { done: true }, 'PATCH')
+    expect(done.done).toEqual(expect.any(String))
+    const { body: deleted } = await api(`tasks/${made.id}`, undefined, 'DELETE')
+    expect(deleted.gone).toEqual([expect.objectContaining({ title: 'Check the cost estimate' })])
+    expect((await api('tasks')).body.tasks).toEqual([])
+    expect((await api('tasks/restore', { gone: deleted.gone })).body).toMatchObject({ title: 'Check the cost estimate', mail })
+  })
+
+  it('says what is wrong with a task it cannot make or change', async () => {
+    expect((await api('tasks', { list: 'local', title: '' })).body).toEqual({ error: 'Give the task a name.' })
+    expect((await api('tasks/gone', { done: true }, 'PATCH')).body).toEqual({ error: 'That task is no longer there.' })
+    expect((await api('tasks/restore', { gone: [] })).status).toBe(400)
   })
 })
 

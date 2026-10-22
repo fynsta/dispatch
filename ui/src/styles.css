@@ -5700,3 +5700,522 @@ button.tag.label:hover {
   background: color-mix(in srgb, var(--accent) 22%, var(--bg));
   box-shadow: var(--shadow);
 }
+
+/* Tasks (TASKS.md, design/tasks.html): the view in the list's and the reader's place, a head as the calendar's, the
+   tasks in groups on the left and the one picked on its page on the right; and the mark and strip on the mail side. */
+.tasks-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tasks-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.tasks-head h1 {
+  flex: 1 0 auto;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title);
+  letter-spacing: var(--display-tracking);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tasks-head h1 .muted {
+  margin-left: var(--s1);
+  font-family: var(--font);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.tasks-find {
+  flex: 0 1 320px;
+}
+
+.tasks-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tasks-list {
+  flex: none;
+  width: min(420px, 48%);
+  overflow: auto;
+  padding: var(--s1) var(--s2) var(--s6);
+  border-right: 1px solid var(--line);
+}
+
+.tasks-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.tasks-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s8) var(--s4);
+  color: var(--muted);
+  text-align: center;
+}
+
+.tasks-empty p {
+  margin: 0;
+}
+
+/* The ring a task is ticked in, filled once done. */
+.tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+  color: var(--accent);
+}
+
+.tick svg {
+  visibility: hidden;
+}
+
+.tick:hover {
+  border-color: var(--accent);
+}
+
+.tick:hover svg,
+.tick[aria-checked='true'] svg {
+  visibility: visible;
+}
+
+.tick[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.tick-page {
+  width: 22px;
+  height: 22px;
+  margin-top: 6px;
+  border-width: 2px;
+}
+
+.tick-step {
+  width: 14px;
+  height: 14px;
+}
+
+.task-group {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: var(--s4) var(--s3) var(--s1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.task-group-block:first-child .task-group {
+  padding-top: var(--s2);
+}
+
+.task-group .muted {
+  font-weight: 400;
+}
+
+.task-group.late {
+  color: var(--danger);
+}
+
+.task-none {
+  padding: var(--s1) var(--s3) var(--s2) 40px;
+  font-size: var(--text-sm);
+}
+
+.task {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: 2px;
+  padding: 7px var(--s3);
+  border-radius: var(--radius);
+  color: var(--fg);
+  cursor: default;
+}
+
+.task:hover {
+  background: var(--hover);
+}
+
+.task[data-selected] {
+  background: var(--selected);
+}
+
+.task[data-selected]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 28%;
+  bottom: 28%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.task > .tick {
+  grid-row: 1 / 3;
+  align-self: start;
+  margin-top: 1px;
+}
+
+.task-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task[data-done] .task-title {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.important {
+  color: var(--danger);
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.task-about {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.task-about:empty {
+  display: none;
+}
+
+.task-about > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-about .from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+}
+
+.task-about .from svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+.due.late {
+  color: var(--danger);
+}
+
+.due.today {
+  color: var(--accent);
+}
+
+/* A list: its name after a square in its color, as an account's tag. */
+.list-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.list-tag::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--list, var(--accent));
+}
+
+.task-folded {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s2) var(--s3) var(--s1);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.task-folded:hover {
+  color: var(--fg);
+}
+
+/* The task picked, on a page as a message is. */
+.task-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--s8) var(--s7) 80px;
+}
+
+.task-heading {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+}
+
+.task-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: 800 var(--headline) / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+}
+
+.task-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s4) 0 var(--s6) 34px;
+}
+
+.task-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--s3);
+  border-radius: var(--pill);
+  background: var(--chip);
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.task-field:hover {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.task-field svg {
+  color: var(--muted);
+}
+
+.task-field.late,
+.task-field.late svg {
+  color: var(--danger);
+}
+
+.task-field kbd {
+  font-size: var(--text-xs);
+  color: var(--faint);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.task-field .important {
+  margin: 0;
+}
+
+.task-section {
+  margin: 0 0 var(--s6) 34px;
+}
+
+.task-section h3 {
+  margin: 0 0 var(--s2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.task-notes {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.6;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 6px 0;
+}
+
+.step > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.step[data-done] > span {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.step .icon {
+  opacity: 0;
+}
+
+.step:hover .icon,
+.step .icon:focus-visible {
+  opacity: 1;
+}
+
+.step.add {
+  color: var(--faint);
+}
+
+.step.add input {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+/* The conversation a task came from, as a card that opens it. */
+.task-mail {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  text-align: left;
+}
+
+.task-mail:hover {
+  background: var(--hover);
+}
+
+.task-mail svg {
+  grid-row: 1 / 3;
+  color: var(--accent);
+}
+
+.task-mail strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-mail time {
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+.task-mail .muted {
+  grid-column: 2 / -1;
+  font-size: var(--text-sm);
+}
+
+.task-source {
+  margin: 0 0 0 34px;
+  font-size: var(--text-sm);
+  color: var(--faint);
+}
+
+/* In the list of mail, a conversation with an open task; above it, reading, the task. */
+.row .has-task {
+  color: var(--accent);
+}
+
+.task-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: calc(-1 * var(--s2)) 0 var(--s5);
+  padding: var(--s2) var(--s2) var(--s2) var(--s4);
+  border-radius: var(--radius);
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.task-strip .tick {
+  border-color: var(--accent);
+}
+
+.task-strip .what {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-strip .due {
+  margin-left: var(--s2);
+  color: var(--muted);
+}
+
+.task-strip .due.late {
+  color: var(--danger);
+}
+
+.task-strip .ghost {
+  padding: var(--s1) var(--s3);
+  background: var(--raised);
+  font-size: var(--text-sm);
+}
+
+/* The line that makes a task: the new event's, with what it read under it. */
+.quick-task-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.quick-task-read .quick-task-what {
+  font-weight: 600;
+}
+
+.quick-task-read svg {
+  vertical-align: -2px;
+}
+
+.quick-task-mail {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.palette-item.quick-task-mail > span:first-child,
+.palette-item.quick-task-mail > svg + span {
+  flex: 1;
+}

@@ -79,9 +79,24 @@ const GROUPS: [string, Line[]][] = [
     ],
   ],
   [
+    'Tasks',
+    [
+      [['new-task'], 'New task, anywhere'],
+      [['task'], 'Task from a conversation'],
+      [['task-next', 'task-previous'], 'Next / previous task, also ↓ / ↑'],
+      [['task-done'], 'Done / not done'],
+      [['task-due'], 'When it is due'],
+      [['task-list'], 'Move to another list'],
+      [['task-mail'], 'Open its conversation'],
+      ['Tab', 'Make it a step of the task above'],
+      [['tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists'], 'Today / upcoming / anytime / lists'],
+    ],
+  ],
+  [
     phrase('Go to'),
     [
       [['calendar'], phrase('Calendar')],
+      [['tasks'], 'Tasks'],
       [['inbox'], phrase('Inbox')],
       [['go-starred'], phrase('Starred')],
       [['go-sent'], phrase('Sent')],

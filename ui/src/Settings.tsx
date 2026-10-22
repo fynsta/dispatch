@@ -353,9 +353,9 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 }
 
 /**
- * Calendar, People and Feeds, each of which can be turned off: off, they leave the sidebar, the palette and their keys, and
- * calendars and feeds are not fetched. Under People, the address books, and who is blocked, to unblock; `feeds`, the feeds'
- * own part, goes last.
+ * Calendar, Tasks, People and Feeds, each of which can be turned off: off, they leave the sidebar, the palette and their
+ * keys, and calendars, tasks and feeds are not fetched. Under People, the address books, and who is blocked, to unblock;
+ * `feeds`, the feeds' own part, goes last.
  */
 export function ViewSettings({
   settings,
@@ -385,6 +385,8 @@ export function ViewSettings({
           </button>
         )}
       </Hint>
+      <Switch label="Tasks" checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
+      <Hint>Your tasks on this Mac and those your accounts’ servers keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.</Hint>
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
       <Hint>
         {t('Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}{' '}

@@ -498,6 +498,13 @@ export function described(accountId, path, uids) {
   })
 }
 
+/** The newest copy of the message with `messageId` in an account, as the list shows it; null where there is none. */
+export function withMessageId(accountId, messageId) {
+  if (!db || !messageId) return null
+  const row = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? ORDER BY date DESC LIMIT 1').get(accountId, messageId)
+  return row ? summary(row) : null
+}
+
 /** The UID the message with `messageId` has in a folder's copy, as on Gmail, where a message is in each of its labels. */
 export function uidWith(accountId, path, messageId) {
   if (!db || !messageId) return null
@@ -610,7 +617,7 @@ function once(messages, folders) {
 /**
  * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
  * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
- * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, is:, before:, after:, older_than:, newer_than:,
+ * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, rfc822msgid:, is:, before:, after:, older_than:, newer_than:,
  * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first.
  */
 export function search(accountId, places, text, now = new Date()) {
@@ -667,6 +674,9 @@ function term({ key, value, raw }, now) {
       return { sql: "(from_text LIKE ? ESCAPE '\\' OR to_text LIKE ? ESCAPE '\\' OR cc_text LIKE ? ESCAPE '\\')", params: [like(value), like(value), like(value)] }
     case 'has':
       return /^attachments?$/i.test(value) ? { sql: 'attachment = 1', params: [] } : null
+    // Gmail's own: the message with that Message-ID, with or without its angle brackets.
+    case 'rfc822msgid':
+      return { sql: 'message_id = ?', params: [`<${value.replace(/^<|>$/g, '')}>`] }
     case 'is': {
       const flag = { unread: 'seen = 0', read: 'seen = 1', starred: 'starred = 1', flagged: 'starred = 1' }[value.toLowerCase()]
       return flag ? { sql: flag, params: [] } : null

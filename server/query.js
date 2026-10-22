@@ -1,7 +1,7 @@
 /*
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
  *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred
- *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent
+ *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent  rfc822msgid:<id@host>
  * each of them turned around by a leading -, and OR, in capitals, between two to find either. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
  * to or copied to someone. Other hosts get it as IMAP SEARCH.
  * `in:` says which folders to look in, for every host.
@@ -31,7 +31,7 @@ const PLACES = {
 /** The query in pieces: { negated, key, value, raw }, `key` null for a plain word or phrase. */
 export function tokens(text) {
   const found = []
-  for (const match of text.matchAll(/(-?)(?:([a-z_]+):)?(?:"([^"]*)"?|(\S+))/gi)) {
+  for (const match of text.matchAll(/(-?)(?:([a-z_]+|rfc822msgid):)?(?:"([^"]*)"?|(\S+))/gi)) {
     const [raw, minus, key, quoted, bare] = match
     const value = quoted ?? bare ?? ''
     if (!value && !key) continue
@@ -109,6 +109,9 @@ function criterion({ key, value }, now) {
     // A message with attachments is, nearly always, multipart/mixed.
     case 'has':
       return /^attachments?$/i.test(value) ? { header: { 'content-type': 'multipart/mixed' } } : null
+    // The message with that Message-ID, as a task names the mail it came from.
+    case 'rfc822msgid':
+      return { header: { 'message-id': value.replace(/^<|>$/g, '') } }
     case 'is': {
       const flag = { unread: { seen: false }, read: { seen: true }, starred: { flagged: true }, flagged: { flagged: true } }[value.toLowerCase()]
       return flag ?? null

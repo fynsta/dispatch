@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
@@ -94,6 +94,11 @@ type Props = {
   calendarOpen: boolean
   onCalendar: () => void
   onManageCalendars: () => void
+  /** Whether Tasks are on, in Settings → Views; whether they show, in place of mail; and how many are due today or overdue. */
+  tasks: boolean
+  tasksOpen: boolean
+  tasksDue: number
+  onTasks: () => void
   onHide: () => void
   /** Dragged down to its icons: each row its icon alone, its name on hover, and what is unread on the icon. */
   rail?: boolean
@@ -137,6 +142,10 @@ export function Sidebar({
   calendarOpen,
   onCalendar,
   onManageCalendars,
+  tasks,
+  tasksOpen,
+  tasksDue,
+  onTasks,
   onHide,
   rail = false,
   conversations,
@@ -231,7 +240,7 @@ export function Sidebar({
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
-    const on = !calendarOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
+    const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
     const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
@@ -357,8 +366,8 @@ export function Sidebar({
           />
         )}
       </div>
-      {/* Calendar and People, apart from the mail, which scrolls above them. */}
-      {(calendar || people) && (
+      {/* Calendar, Tasks and People, apart from the mail, which scrolls above them. */}
+      {(calendar || tasks || people) && (
         <div className="sidebar-foot">
           {calendar && (
             <div className="sidebar-calendar">
@@ -370,6 +379,17 @@ export function Sidebar({
                 <Settings2 size={13} />
               </button>
             </div>
+          )}
+          {tasks && (
+            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled('Tasks', key('tasks'))} aria-label={rail ? 'Tasks' : undefined} onClick={onTasks}>
+              <CircleCheck size={15} />
+              <span className="name">Tasks</span>
+              {tasksDue > 0 && (
+                <span className="count" title="Due today or overdue">
+                  {tasksDue}
+                </span>
+              )}
+            </button>
           )}
           {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
         </div>

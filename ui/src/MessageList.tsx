@@ -1,4 +1,4 @@
-import { AlarmClock, ArrowUpRight, Check, MailOpen, Star, Trash2 } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, Check, CircleCheck, MailOpen, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import { locale, t } from './i18n'
@@ -26,6 +26,8 @@ type Props = {
   onLabel?: (thread: Thread, path: string) => void
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
   wake?: (thread: Thread) => string | undefined
+  /** A conversation with an open task made from it: what the task is, for its mark. */
+  task?: (thread: Thread) => string | undefined
   loading: boolean
   hasMore: boolean
   empty: string
@@ -49,7 +51,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -79,6 +81,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
         const tag = accountTag?.(thread.accountId)
         const labelled = labels?.(thread) ?? []
         const action = actionOf(thread)
+        const tasked = task?.(thread)
         return (
           <div
             key={thread.id}
@@ -131,6 +134,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 )}
               </span>
             )}
+            {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
             {thread.starred && <Star className="star" size={13} />}
             {wakes ? (
               <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>

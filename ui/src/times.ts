@@ -233,25 +233,12 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   }
 
   const words = text.trim().split(' ').filter(Boolean)
-  let best: { from: number; to: number; at: Date; timed: boolean } | null = null
-  for (let from = 0; from < words.length; from++) {
-    for (let to = words.length; to > from; to--) {
-      if (best && to - from <= best.to - best.from) break
-      const run = words.slice(from, to)
-      const last = run.at(-1)!.toLowerCase()
-      // A run doesn't end on a joining word, though "9 am" ends on a time.
-      if (JOINS.has(run[0].toLowerCase()) || (JOINS.has(last) && !(last === 'am' && /^\d{1,2}(:\d{2})?$/.test(run.at(-2) ?? '')))) continue
-      const found = read(run.join(' '), now, { past: true })
-      if (found) best = { from, to, ...found }
-    }
-  }
+  const best = timeIn(words, now)
   let rest = words
   let start: Date | null = null
   let end: Date | null = null
   if (best) {
-    // A word that joins the time to the rest, as "at" in "lunch at 12", goes with the time.
-    const joined = best.from > 0 && JOINS.has(words[best.from - 1].toLowerCase()) ? 1 : 0
-    rest = [...words.slice(0, best.from - joined), ...words.slice(best.to)]
+    rest = best.rest
     start = best.at
     allDay ||= !best.timed
     if (allDay) {
@@ -268,4 +255,51 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const place = at < 0 ? [] : rest[at].length > 1 && rest[at].startsWith('@') ? [rest[at].slice(1), ...rest.slice(at + 1)] : rest.slice(at + 1)
   const what = at < 0 ? rest : rest.slice(0, at)
   return { summary: what.join(' '), location: place.join(' '), start, end, allDay }
+}
+
+/**
+ * The longest run of `words` that is a time (see `read`), with the words left without it: a word that joins the time to
+ * the rest, as "at" in "lunch at 12", goes with the time. Null for words with no time in them.
+ */
+function timeIn(words: string[], now: Date): { at: Date; timed: boolean; rest: string[] } | null {
+  let best: { from: number; to: number; at: Date; timed: boolean } | null = null
+  for (let from = 0; from < words.length; from++) {
+    for (let to = words.length; to > from; to--) {
+      if (best && to - from <= best.to - best.from) break
+      const run = words.slice(from, to)
+      const last = run.at(-1)!.toLowerCase()
+      // A run doesn't end on a joining word, though "9 am" ends on a time.
+      if (JOINS.has(run[0].toLowerCase()) || (JOINS.has(last) && !(last === 'am' && /^\d{1,2}(:\d{2})?$/.test(run.at(-2) ?? '')))) continue
+      const found = read(run.join(' '), now, { past: true })
+      if (found) best = { from, to, ...found }
+    }
+  }
+  if (!best) return null
+  const joined = best.from > 0 && JOINS.has(words[best.from - 1].toLowerCase()) ? 1 : 0
+  return { at: best.at, timed: best.timed, rest: [...words.slice(0, best.from - joined), ...words.slice(best.to)] }
+}
+
+/** A new task as a line types it: what, when it is due (a day, or with `timed` a time on it), and whether it is important. */
+export type TaskLine = { title: string; due: Date | null; timed: boolean; important: boolean }
+
+/**
+ * A new task in a line, as "Send Anna the contract friday 10:00 !": the longest run of words that is a time is when it
+ * is due, a day alone or a time on it; a "!" of its own, or before the first word, makes it important.
+ */
+export function parseTask(input: string, now = new Date()): TaskLine {
+  let important = false
+  const words = input
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .flatMap((w, i) => {
+      if (/^!+$/.test(w)) return (important = true), []
+      if (i === 0 && w.startsWith('!')) return (important = true), [w.replace(/^!+/, '')]
+      return [w]
+    })
+  const found = timeIn(words, now)
+  if (!found) return { title: words.join(' '), due: null, timed: false, important }
+  const due = found.timed ? found.at : new Date(found.at.getFullYear(), found.at.getMonth(), found.at.getDate())
+  return { title: found.rest.join(' '), due, timed: found.timed, important }
 }

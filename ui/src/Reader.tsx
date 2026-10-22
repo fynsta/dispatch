@@ -1,5 +1,5 @@
 import { ArrowUpRight, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
@@ -57,9 +57,11 @@ type Props = {
   onUnsubscribe?: () => void
   /** A feed's item's page to open, as ⇧O does; without it, the link opens as any other. */
   onOpenLink?: (url: string) => void
+  /** What shows under the subject, such as the task made from the conversation. */
+  strip?: ReactNode
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -153,6 +155,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
           ))}
         </h1>
+        {strip}
         {asking && <ConversationAsk items={list.filter((m) => !m.draft)} subject={thread.subject} onClose={() => setAsking(false)} />}
         <div className="conversation">
           {list.map((m, i) => {

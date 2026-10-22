@@ -3,6 +3,7 @@ import {
   Bell,
   BellOff,
   Check,
+  CircleCheck,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -59,6 +60,8 @@ import {
   type AddressBook,
   type Attachment,
   type CalendarInfo,
+  type Task,
+  type TaskMail,
   type Correspondent,
   type DirectoryPerson,
   type Cursor,
@@ -125,6 +128,8 @@ import { Tour, type TourStep } from './Tour'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
+import { TaskStrip, TasksView, useTaskActions, type TaskData, type TasksHandle } from './TasksView'
+import { dueCount, listColor, listName, taskMark, tasksByMail } from './tasks'
 
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
@@ -173,6 +178,7 @@ type ServerEvent =
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
   | { type: 'calendar' }
+  | { type: 'tasks' }
   | { type: 'event'; id: string; start: string }
   // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
   | { type: 'send'; draft: Draft; at?: string }
@@ -202,6 +208,7 @@ type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' 
 // The folders the Go to shortcuts go to, by their role.
 const GO_TO: Record<string, string> = {
   calendar: 'calendar',
+  tasks: 'tasks',
   inbox: 'inbox',
   'go-starred': 'starred',
   'go-sent': 'sent',
@@ -365,6 +372,10 @@ export function App() {
   const [calendarVersion, setCalendarVersion] = useState(0)
   const calendarView = useRef<CalendarHandle | null>(null)
   const [dayShown, setDayShown] = useState<Date | null>(null)
+  // Tasks, shown in place of the list as the calendar is, and every list and task, loaded again when the server says.
+  const [tasksOpen, setTasksOpen] = useState(false)
+  const [taskData, setTaskData] = useState<TaskData | null>(null)
+  const tasksView = useRef<TasksHandle | null>(null)
   const [invited, setInvited] = useState<{ threadId: string; start: string; end: string; summary: string } | null>(null)
   // People (Contacts in the code): everyone there is, once /api/people answers, what they are filtered by, and the one picked, shown in the panel.
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
@@ -433,7 +444,9 @@ export function App() {
   const listWidth = clamp(sizeOf('list'), SIZES.list[1], measured ? room.width - READER_BESIDE_LIST : Infinity)
   const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight[1], measured ? room.height - READER_BELOW_LIST : Infinity)
   const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
-  const besideList = listKept && paneFits && !calendarOpen && !inContacts
+  // The calendar or Tasks, in the place of the list and the reader.
+  const elsewhere = calendarOpen || tasksOpen
+  const besideList = listKept && paneFits && !elsewhere && !inContacts
   /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
   const panelFits = (width: number) => panelRoom() - width >= READER_WIDTH
   const panelRoom = () => room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -450,6 +463,7 @@ export function App() {
   })
   // Calendar and People are on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
+  const tasksOn = settings.tasks !== false
   const peopleOn = settings.people !== false
   // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
@@ -634,6 +648,10 @@ export function App() {
     if (!calendarOn) (setCalendarOpen(false), setDayShown(null))
   }, [calendarOn])
   useEffect(() => {
+    if (!tasksOn) setTasksOpen(false)
+    else refreshTasks()
+  }, [tasksOn])
+  useEffect(() => {
     if (!peopleOn && inContacts) setView({})
   }, [peopleOn, inContacts])
 
@@ -723,11 +741,14 @@ export function App() {
       setOverlay(null)
       setReading(false)
       setCalendarOpen(false)
+      setTasksOpen(false)
       const inView = !view.folder && !view.role && !search && (!view.account || event.id.startsWith(`${view.account}:`))
       if (inView) load('merge')
       else (setSearch(''), setSearchText(null), setView({}))
     } else if (event.type === 'calendar') {
       refreshCalendars()
+    } else if (event.type === 'tasks') {
+      refreshTasks()
     } else if (event.type === 'event') {
       // A reminder was clicked: its event, in the calendar.
       showEvent(new Date(event.start), event.id)
@@ -747,8 +768,27 @@ export function App() {
   useEffect(() => {
     refreshCalendars()
   }, [])
-  // Another view, picked anywhere, takes the calendar's place.
-  useEffect(() => setCalendarOpen(false), [viewKey])
+  // Another view, picked anywhere, takes the calendar's place, and Tasks'.
+  useEffect(() => (setCalendarOpen(false), setTasksOpen(false)), [viewKey])
+
+  const refreshTasks = () =>
+    api<TaskData>('tasks')
+      .then(setTaskData)
+      .catch(() => {})
+  // What changes tasks, from Tasks, the reader and the palette; Tab in the line that makes one shows it in Tasks.
+  const taskDialogs = useTaskActions({
+    data: taskData,
+    setData: (change) => setTaskData((d) => (d ? change(d) : d)),
+    reload: refreshTasks,
+    accounts: accounts ?? [],
+    notify: (text, undo) => notify(text, undo, 6000),
+    remember: (run) => remember({ run }),
+    onShow: (id) => (openTasks(), setTimeout(() => tasksView.current?.show(id))),
+  })
+  const taskActions = taskDialogs.actions
+  // The open tasks made from mail, by the mail's Message-ID: a conversation with one shows it.
+  const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
+  const taskOf = (t: Thread): Task | undefined => t.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
 
   // Events made, changed and answered, from the calendar, the day beside the mail or the palette; and the day and event
   // a reminder or a link shows, once the calendar is there to show it.
@@ -779,7 +819,8 @@ export function App() {
   useEffect(() => {
     const pending = pendingOpen.current
     if (!pending) return
-    const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && m.accountId === pending.accountId && m.messageId === pending.messageId)
+    // By its Message-ID in any account, where it is not known which: a task's mail, from a list kept on a server.
+    const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
     const message = threads.flatMap((t) => t.messages).find(matches)
     if (!message) return
     pendingOpen.current = null
@@ -2190,7 +2231,7 @@ export function App() {
   const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
   // In a list of mail, the panel shows the people of the selected conversation, where the list keeps its room beside it.
   // A feed's item has nobody to show.
-  const listThread = !openThread && !calendarOpen && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
+  const listThread = !openThread && !elsewhere && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
   const personThread = openThread ?? listThread
   const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
   /** Whose a message is: its sender, or for one of yours, the first person it went to. */
@@ -2211,7 +2252,7 @@ export function App() {
     return [...listed, ...directory.filter((c) => !known.has(c.address))]
   }, [contacts, contactFilter, directory])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
-  const pickedContact = inContacts && !calendarOpen ? shownContacts[contactAt] : undefined
+  const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
   const shownPerson: Person | undefined = pickedContact
     ? { name: pickedContact.name, address: pickedContact.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
@@ -2510,7 +2551,48 @@ export function App() {
   function openCalendar() {
     if (!calendarOn) return
     setReading(false)
+    setTasksOpen(false)
     setCalendarOpen(true)
+  }
+
+  function openTasks() {
+    if (!tasksOn) return
+    setReading(false)
+    setCalendarOpen(false)
+    setTasksOpen(true)
+  }
+
+  /** A task's conversation, found by its Message-ID among all mail, so U goes back to that. */
+  function openTaskMail(mail: TaskMail) {
+    pendingOpen.current = { id: '', accountId: mail.accountId ?? undefined, messageId: mail.messageId }
+    setTasksOpen(false)
+    setView({})
+    searchFor(`rfc822msgid:${mail.messageId}`)
+  }
+
+  /** T: a task from a conversation, linked to its newest message, which ⌘↵ makes and marks the conversation Done. */
+  function taskFrom(thread: Thread | undefined) {
+    if (!tasksOn || !thread || isFeed(thread)) return false
+    const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
+    if (!message.messageId) return notify('That message has no Message-ID to link a task to.'), true
+    const subject = (thread.subject || '').replace(/^((re|fwd?|aw|wg|sv|vs)\s*:\s*)+/i, '').trim()
+    taskActions.create({
+      text: subject,
+      mail: { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, date: message.date },
+      andDone: { label: 'and mark the conversation Done', run: () => markDone([thread]) },
+    })
+    return true
+  }
+
+  /** V in Tasks: another list for a task, from the palette. */
+  function chooseTaskList(task: Task) {
+    const lists = (taskData?.lists ?? []).filter((l) => l.writable && l.id !== task.list)
+    if (!lists.length) return notify('There is no other list to move it to.')
+    setOverlay({
+      name: 'palette',
+      placeholder: `Move “${task.title}” to…`,
+      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, accounts ?? []), group: 'Lists', swatch: listColor(l, accounts ?? []), run: () => void taskActions.change(task, { list: l.id }).then((moved) => moved && notify(`Moved to ${listName(l, accounts ?? [])}`)) })),
+    })
   }
 
   /** Shows the day beside the mail, or hides it: today's, or that of the invitation being read. */
@@ -2525,6 +2607,7 @@ export function App() {
   function show(next: View) {
     // The view picked may be the one under the calendar already, which then shows again.
     setCalendarOpen(false)
+    setTasksOpen(false)
     setSearchText(null)
     setSearch('')
     setView(next)
@@ -2546,6 +2629,7 @@ export function App() {
   /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return openCalendar()
+    if (role === 'tasks') return openTasks()
     if (role === 'inbox') return show(view.account && !inContacts ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
@@ -2669,6 +2753,7 @@ export function App() {
   /** Runs a shortcut, by its ID in keys.ts; returns whether it was one here. One the palette has runs as it would. */
   function runShortcut(id: string): boolean {
     if (id.startsWith('calendar-') && calendarOpen) return Boolean(calendarView.current?.act(id))
+    if (/^tasks?-/.test(id) && tasksOpen) return Boolean(tasksView.current?.act(id))
     if (GO_TO[id]) return goTo(GO_TO[id]), true
     switch (id) {
       case 'next':
@@ -2752,6 +2837,11 @@ export function App() {
       case 'new-event':
         if (calendarOn) eventDialogs.actions.create()
         return calendarOn
+      case 'new-task':
+        if (tasksOn) taskActions.create()
+        return tasksOn
+      case 'task':
+        return taskFrom(targets()[0])
       case 'compose-window':
         composeInWindow()
         return true
@@ -2807,7 +2897,7 @@ export function App() {
       // The second key of a sequence, such as I after G, finishes it, whatever it is.
       const key = sequence.current ? `${sequence.current} ${pressed}` : pressed
       sequence.current = null
-      const place = calendarOpen ? 'calendar' : openThread ? 'reading' : 'list'
+      const place = calendarOpen ? 'calendar' : tasksOpen ? 'tasks' : openThread ? 'reading' : 'list'
       const ctrl = asCommand(key)
       const found = lookup(keymap, key, place) ?? (ctrl && lookup(keymap, ctrl, place))
       const inField = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]')
@@ -2824,7 +2914,7 @@ export function App() {
         runShortcut(found)
         return
       }
-      if (overlay || eventDialogs.open) {
+      if (overlay || eventDialogs.open || taskDialogs.open) {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
@@ -2832,7 +2922,9 @@ export function App() {
       if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
       if (key === 'Tab' || key === '⇧Tab') {
         e.preventDefault()
-        if (!openThread && !calendarOpen) cycleInbox(e.shiftKey ? -1 : 1)
+        if (tasksOpen) {
+          if (key === 'Tab') tasksView.current?.act('task-step')
+        } else if (!openThread && !calendarOpen) cycleInbox(e.shiftKey ? -1 : 1)
         return
       }
       if (found === 'sequence') {
@@ -2848,6 +2940,10 @@ export function App() {
       }
       if (calendarOpen) {
         if (key === 'Esc' ? calendarView.current?.act('calendar-close') : found && runShortcut(found)) e.preventDefault()
+        return
+      }
+      if (tasksOpen) {
+        if (key === 'Esc' ? tasksView.current?.act('task-close') : found && runShortcut(found)) e.preventDefault()
         return
       }
       // In the person panel, after ⇧I, its keys come first.
@@ -2962,11 +3058,29 @@ export function App() {
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => setOverlay({ name: 'calendars' }) },
   ]
 
+  /** Tasks' commands, while they are on: what shows them, and what moves about them while they show. */
+  const taskCommands = (): Command[] => [
+    { id: 'tasks', label: 'Tasks', group: 'Tasks', keys: k('tasks'), run: openTasks },
+    { id: 'new-task', label: 'New task', group: 'Tasks', keys: k('new-task'), run: () => taskActions.create() },
+    ...(!elsewhere && mailOnly && current ? [{ id: 'task', label: 'Task from this conversation', group: 'Tasks', keys: k('task'), run: () => void taskFrom(targets()[0]) }] : []),
+    ...(tasksOpen
+      ? (['today', 'upcoming', 'anytime', 'lists'] as const).map((mode) => ({
+          id: `tasks-${mode}`,
+          label: `Tasks: ${mode[0].toUpperCase()}${mode.slice(1)}`,
+          group: 'Tasks',
+          keys: k(`tasks-${mode}`),
+          run: () => tasksView.current?.setMode(mode),
+        }))
+      : []),
+    { id: 'tasks-refresh', label: 'Fetch tasks again', group: 'Tasks', run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
+  ]
+
   const commands: Command[] = [
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: compose },
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
+    ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: 'Turn on Tasks', group: 'Tasks', run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
@@ -3164,6 +3278,10 @@ export function App() {
       labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
       onLabel={(t, path) => showLabel(t.accountId, path)}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
+      task={(t) => {
+        const task = taskOf(t)
+        return task && taskMark(task)
+      }}
       loading={loading}
       hasMore={hasMore}
       // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
@@ -3292,6 +3410,10 @@ export function App() {
           people={peopleOn}
           calendarOpen={calendarOpen}
           onCalendar={openCalendar}
+          tasks={tasksOn}
+          tasksOpen={tasksOpen}
+          tasksDue={dueCount(taskData?.tasks ?? [])}
+          onTasks={openTasks}
           onManageCalendars={() => setOverlay({ name: 'calendars' })}
           onHide={toggleSidebar}
           rail={rail}
@@ -3313,9 +3435,9 @@ export function App() {
         <header className="top">
           {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : title}</h1>
-          {sidebar.hidden && !search && subtitle && !calendarOpen && <span className="where-in muted">{subtitle}</span>}
-          {calendarOpen ? null : openThread ? (
+          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? 'Tasks' : title}</h1>
+          {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
+          {elsewhere ? null : openThread ? (
             <div className="actions">
               <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
               <span className="divider" />
@@ -3324,6 +3446,7 @@ export function App() {
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
+              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label="Task" keys={k('task')} onClick={() => taskFrom(openThread)} />}
               <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <>
@@ -3387,7 +3510,7 @@ export function App() {
             </div>
           )}
           <span className="spacer" />
-          {openThread && !calendarOpen && (
+          {openThread && !elsewhere && (
             <div className="actions dispensable">
               <span className="position">
                 {t('{n} of {total}', { n: index + 1, total: threads.length })}
@@ -3451,6 +3574,8 @@ export function App() {
               onSettled={eventDialogs.settle}
               onManage={() => setOverlay({ name: 'calendars' })}
             />
+          ) : tasksOpen ? (
+            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -3485,6 +3610,10 @@ export function App() {
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
+              strip={(() => {
+                const task = taskOf(openThread)
+                return task && <TaskStrip task={task} onToggle={() => taskActions.toggleDone(task)} onOpen={() => (openTasks(), setTimeout(() => tasksView.current?.show(task.id)))} />
+              })()}
             />
           ) : inContacts ? (
             <Contacts
@@ -3536,7 +3665,7 @@ export function App() {
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
           />
         )}
-        {dayShown && !calendarOpen && (!cramped || !measured) && (
+        {dayShown && !elsewhere && (!cramped || !measured) && (
           <Sash
             label="day"
             sizes="after"
@@ -3545,7 +3674,7 @@ export function App() {
             onDone={(size) => (size === 0 ? (setDragged({}), setDayShown(null)) : sash('day').onDone(size))}
           />
         )}
-        {dayShown && !calendarOpen && (
+        {dayShown && !elsewhere && (
           <DayPanel
             day={dayShown}
             proposed={invited && openThread?.id === invited.threadId ? invited : null}
@@ -3570,6 +3699,21 @@ export function App() {
             {hint(t('Day, week, agenda'), 'calendar-day', 'calendar-week', 'calendar-agenda')}
             {hint(t('New event'), 'calendar-new')}
             {hint(t('Shortcuts'), 'shortcuts')}
+          </footer>
+        ) : tasksOpen ? (
+          <footer className="hints">
+            {hint('Done', 'task-done')}
+            {hint('Another day', 'task-due')}
+            {hint('Another list', 'task-list')}
+            <span>
+              <kbd>↵</kbd> Edit
+            </span>
+            <span>
+              <kbd>Tab</kbd> Make a step
+            </span>
+            {hint('Its conversation', 'task-mail')}
+            {hint('New task', 'task-new')}
+            {hint('Today, upcoming, anytime, lists', 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists')}
           </footer>
         ) : inContacts && !openThread ? (
           <footer className="hints">
@@ -3649,6 +3793,7 @@ export function App() {
         />
       )}
       {eventDialogs.element}
+      {taskDialogs.element}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'calendars' && (
         <CalendarSettings

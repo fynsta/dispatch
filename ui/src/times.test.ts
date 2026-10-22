@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clock, describe as describeTime, parse, parseEvent, sendChoices, snoozeChoices } from './times'
+import { clock, describe as describeTime, parse, parseEvent, parseTask, sendChoices, snoozeChoices } from './times'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
@@ -299,5 +299,29 @@ describe('parseEvent', () => {
 
   it('has no start until the line gives a time', () => {
     expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false })
+  })
+})
+
+describe('parseTask', () => {
+  const task = (text: string) => {
+    const t = parseTask(text, now)
+    return { ...t, due: t.due?.getTime() ?? null }
+  }
+
+  it('reads what, when it is due and whether it is important from one line', () => {
+    expect(task('Send Anna the signed contract friday 10:00 !')).toEqual({ title: 'Send Anna the signed contract', due: at(10, 23, 10).getTime(), timed: true, important: true })
+  })
+
+  it('takes a day alone as the day, and a ! before the first word as important', () => {
+    expect(task('!Book the table tomorrow')).toEqual({ title: 'Book the table', due: at(10, 22, 0).getTime(), timed: false, important: true })
+  })
+
+  it('has no day until the line gives one, and keeps a ! inside a word', () => {
+    expect(task('Read Lea’s notes, finally!')).toEqual({ title: 'Read Lea’s notes, finally!', due: null, timed: false, important: false })
+  })
+
+  it('reads a day already gone, for a task overdue', () => {
+    expect(task('Check the estimate yesterday').due).toBeNull()
+    expect(task('Check the estimate 19.10.')).toMatchObject({ title: 'Check the estimate', due: at(10, 19, 0).getTime() })
   })
 })

@@ -12,14 +12,14 @@ import { mac, system } from './platform'
  * writes a key as the system says it, Ctrl+K for ⌘K.
  */
 
-/** Where a shortcut works: the list of mail, a conversation being read, or the calendar. */
-export type Place = 'list' | 'reading' | 'calendar'
+/** Where a shortcut works: the list of mail, a conversation being read, the calendar, or Tasks. */
+export type Place = 'list' | 'reading' | 'calendar' | 'tasks'
 export type Shortcut = { id: string; label: string; group: string; places: Place[]; keys: string[] }
 /** The keys of every shortcut, by its ID. */
 export type Keymap = Record<string, string[]>
 
 const MAIL: Place[] = ['list', 'reading']
-const ANYWHERE: Place[] = ['list', 'reading', 'calendar']
+const ANYWHERE: Place[] = ['list', 'reading', 'calendar', 'tasks']
 const shortcut = (group: string, places: Place[]) => (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys })
 
 const move = shortcut(phrase('Move around'), MAIL)
@@ -28,6 +28,7 @@ const anywhere = shortcut(phrase('Move around'), ANYWHERE)
 const act = shortcut(phrase('Act'), MAIL)
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
 const calendar = shortcut(phrase('Calendar'), ['calendar'])
+const tasks = shortcut('Tasks', ['tasks'])
 const more = shortcut(phrase('More'), MAIL)
 
 // Their labels and groups are in English; `t` gives them in the language shown, where they show.
@@ -46,7 +47,8 @@ export const SHORTCUTS: Shortcut[] = [
   reading('page-down', phrase('Page down, reading'), 'Space'),
   reading('page-up', phrase('Page up, reading'), '⇧Space'),
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
-  anywhere('search', phrase('Search'), '/'),
+  // In Tasks, / finds tasks.
+  shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),
   // Ctrl with the Windows key is the system's, so it is Ctrl+Shift+S there.
   anywhere('sidebar', phrase('Show / hide the sidebar'), mac ? '⌃⌘S' : '⇧⌘S'),
@@ -74,6 +76,8 @@ export const SHORTCUTS: Shortcut[] = [
   // In the calendar, C makes an event instead.
   act('compose', phrase('Compose'), 'C'),
   shortcut(phrase('Act'), ANYWHERE)('new-event', phrase('New event'), 'B'),
+  shortcut(phrase('Act'), ANYWHERE)('new-task', 'New task', '⇧T'),
+  act('task', 'Task from this conversation', 'T'),
   shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
   act('reply-all', phrase('Reply all'), 'A'),
@@ -82,6 +86,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
 
   goTo('calendar', phrase('Calendar'), 'G C'),
+  goTo('tasks', 'Tasks', 'G K'),
   goTo('inbox', phrase('Inbox'), 'G I'),
   goTo('contacts', phrase('People'), 'G P'),
   goTo('go-starred', phrase('Starred'), 'G S'),
@@ -111,6 +116,22 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-maybe', phrase('Going: Maybe'), 'M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),
 
+  tasks('task-next', 'Next task', 'J'),
+  tasks('task-previous', 'Previous task', 'K'),
+  tasks('task-open', 'Edit a task', 'O'),
+  tasks('task-done', 'Done / not done', 'E'),
+  tasks('task-due', 'When it is due', 'H'),
+  tasks('task-list', 'Move to another list', 'V'),
+  tasks('task-important', 'Important', '!'),
+  tasks('task-delete', 'Delete a task', '#', '⌘⌫'),
+  tasks('task-mail', 'Open its conversation', '⇧O'),
+  tasks('task-new', 'New task here', 'C'),
+  tasks('task-find', 'Find tasks', '/'),
+  tasks('tasks-today', 'Today', '⌘1'),
+  tasks('tasks-upcoming', 'Upcoming', '⌘2'),
+  tasks('tasks-anytime', 'Anytime', '⌘3'),
+  tasks('tasks-lists', 'Lists', '⌘4'),
+
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),
   more('save-search', phrase('Save this search'), '⌘S'),
@@ -130,6 +151,7 @@ export const FIXED: Record<Place, Record<string, string>> = {
   list: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
+  tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open', Tab: 'task-step' },
 }
 /** Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, and the rest are the system's. */
 const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])

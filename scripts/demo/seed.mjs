@@ -88,14 +88,31 @@ function vevent(e, method) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'
 }
 
-// Calendars go on Radicale, as another app would put them there: { name, color, events: [event] } each.
+/** A task as iCalendar: { summary, day, at, important, done, notes } as the events above have their time; no day, no DUE. */
+function vtodo(t) {
+  const today = new Date()
+  const lines = [`UID:${crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, `CREATED:${stamp(new Date())}`, `SUMMARY:${escape(t.summary)}`]
+  if (t.day !== undefined && !t.at) lines.push(`DUE;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + t.day))}`)
+  if (t.at) {
+    const [h, m] = t.at.split(':').map(Number)
+    lines.push(`DUE:${stamp(new Date(today.getFullYear(), today.getMonth(), today.getDate() + (t.day ?? 0), h, m))}`)
+  }
+  if (t.important) lines.push('PRIORITY:1')
+  if (t.notes) lines.push(`DESCRIPTION:${escape(t.notes)}`)
+  lines.push(t.done ? 'STATUS:COMPLETED' : 'STATUS:NEEDS-ACTION')
+  if (t.done) lines.push(`COMPLETED:${stamp(new Date())}`)
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', 'BEGIN:VTODO', ...lines, 'END:VTODO', 'END:VCALENDAR'].join('\r\n') + '\r\n'
+}
+
+// Calendars go on Radicale, as another app would put them there: { name, color, events: [event] } each, or with
+// `tasks: [task]` instead, a list of tasks (see vtodo).
 if (seed.calendars?.length) {
   const auth = { authorization: `Basic ${Buffer.from(`${email}:pass`).toString('base64')}` }
   for (const [i, calendar] of seed.calendars.entries()) {
     const path = new URL(`/${encodeURIComponent(email)}/calendar-${i}/`, DEMO_CALDAV)
     const body = `<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>
       <d:displayname>${calendar.name}</d:displayname><a:calendar-color>${calendar.color ?? '#1BADF8'}FF</a:calendar-color>
-      <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`
+      <c:supported-calendar-component-set><c:comp name="${calendar.tasks ? 'VTODO' : 'VEVENT'}"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>`
     for (let tries = 0; ; tries++) {
       const made = await fetch(path, { method: 'MKCALENDAR', headers: { ...auth, 'content-type': 'application/xml' }, body }).catch(() => null)
       if (made?.status === 201) break
@@ -105,6 +122,10 @@ if (seed.calendars?.length) {
     for (const event of calendar.events ?? []) {
       const put = await fetch(new URL(`${crypto.randomUUID()}.ics`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/calendar' }, body: vevent(event) })
       if (!put.ok) throw new Error(`Radicale refused ${event.summary}: ${put.status}`)
+    }
+    for (const task of calendar.tasks ?? []) {
+      const put = await fetch(new URL(`${crypto.randomUUID()}.ics`, path), { method: 'PUT', headers: { ...auth, 'content-type': 'text/calendar' }, body: vtodo(task) })
+      if (!put.ok) throw new Error(`Radicale refused ${task.summary}: ${put.status}`)
     }
   }
   await api(`accounts/${account.id}/calendar`, { url: DEMO_CALDAV })
@@ -161,6 +182,13 @@ if (seed.directory?.length) {
     })
   }
   await client.unbind()
+}
+
+// `tasks`: tasks on this Mac, as Dispatch makes them: { title, day, important, notes }.
+for (const task of seed.tasks ?? []) {
+  const today = new Date()
+  const at = task.day === undefined ? null : new Date(today.getFullYear(), today.getMonth(), today.getDate() + task.day)
+  await api('tasks', { list: 'local', title: task.title, notes: task.notes ?? '', important: Boolean(task.important), due: at && `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` })
 }
 
 // Each mailbox a message goes to, by address: the account's, or with `account` one of the `others`.

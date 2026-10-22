@@ -24,6 +24,8 @@ import {
   type Scheduled,
   type Settings,
   type Summary,
+  type Task,
+  type TaskList,
   type Template,
 } from '../ui/src/api'
 
@@ -150,6 +152,10 @@ export class FakeServer {
   eventDetails: Record<string, Partial<CalendarEvent>> = {}
   /** What was asked of events: made, changed, deleted or answered. */
   changed: Record<string, unknown>[] = []
+  /** The task lists, the one on this Mac first unless set, and the tasks, which the task routes change as the server would. */
+  taskLists: TaskList[] = [{ id: 'local', source: 'local', name: 'On this Mac', color: null, writable: true, error: null }]
+  tasks: Task[] = []
+  private nextTask = 1
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
   private nextUid = 10_000
@@ -483,6 +489,34 @@ export class FakeServer {
         answer: (o.answer as CalendarEvent['answer']) ?? null,
       }
     },
+    'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks }),
+    'POST tasks': ({ body }) => {
+      const { list, mail: from, ...fields } = body
+      const parent = this.tasks.find((t) => t.id === fields.parent)
+      const made: Task = { id: `t${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), mail: from ?? null }
+      this.tasks.push(made)
+      return made
+    },
+    'PATCH tasks/:id': ({ path, body }) => {
+      const id = decodeURIComponent(path.split('/')[1])
+      const before = this.tasks.find((t) => t.id === id)
+      if (!before) throw new Refusal('That task is no longer there.', 500)
+      const { done, list, ...fields } = body
+      const after: Task = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `t${this.nextTask++}`, list }) }
+      this.tasks = this.tasks.map((t) => (t.id === id ? after : t.parent === id ? { ...t, parent: after.id, list: after.list } : t))
+      return after
+    },
+    'DELETE tasks/:id': ({ path }) => {
+      const id = decodeURIComponent(path.split('/')[1])
+      const gone = this.tasks.filter((t) => t.id === id || t.parent === id)
+      this.tasks = this.tasks.filter((t) => !gone.includes(t))
+      return { gone }
+    },
+    'POST tasks/restore': ({ body }) => {
+      this.tasks.push(...body.gone)
+      return body.gone[0]
+    },
+    'POST tasks/refresh': () => ({ changed: false }),
     // Events made, changed, deleted and answered, kept in `changed` as asked, and in the occurrences as the server would.
     'POST event': ({ body }) => {
       this.changed.push({ made: body })

@@ -56,6 +56,20 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
  */
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
 export type { Occurrence } from './calendar'
+/**
+ * A list of tasks (see TASKS.md): an account's on its CalDAV server, whose `source` is the account's ID, or the one on this
+ * Mac, whose `source` is 'local'. `color` is the server's, if it gives one.
+ */
+export type TaskList = { id: string; source: string; name: string; color: string | null; writable: boolean; error: string | null }
+/** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
+export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
+/**
+ * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the
+ * task it is a step of.
+ */
+export type Task = { id: string; list: string; title: string; notes: string; due: string | null; important: boolean; done: string | null; parent: string | null; created: string; mail: TaskMail | null }
+/** What a task can be given: its fields, and for a change `list`, to move it there. */
+export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'important' | 'parent'>> & { done?: boolean; list?: string }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string
@@ -267,6 +281,8 @@ export type Settings = {
   feedsBehind?: boolean
   /** Whether Calendar and People show, in the sidebar and the palette: Settings → Views. On unless turned off. */
   calendar?: boolean
+  /** Whether Tasks show, in the sidebar, the palette and beside the mail: Settings → Views. On unless turned off. */
+  tasks?: boolean
   people?: boolean
   /** Who is blocked, by address, with the filter made for it in each account; see server/block.js. */
   blocked?: Record<string, { accountId: string; id: string }[]>
