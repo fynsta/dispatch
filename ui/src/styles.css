@@ -1442,9 +1442,14 @@ main {
   color: var(--muted);
 }
 
-.quick button:hover {
+.quick button:hover:not(:disabled) {
   background: var(--bg);
   color: var(--fg);
+}
+
+.quick button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .row:hover .quick {

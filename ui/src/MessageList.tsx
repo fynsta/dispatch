@@ -172,9 +172,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
             </span>
             <span className="quick" onClick={(e) => e.stopPropagation()}>
-              {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, Done, Spam and Trash are never done. */}
-              {thread.messages.every((m) => m.draft) || doneless?.(thread) ? null : thread.accountId !== FEEDS ? (
-                <button title={titled(t('Done'), key('done'))} onClick={() => onDone(thread)}>
+              {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, All mail, Done, Spam and Trash are never done: greyed out there. */}
+              {thread.accountId !== FEEDS ? (
+                <button title={titled(t('Done'), key('done'))} aria-label={t('Done')} disabled={thread.messages.every((m) => m.draft) || doneless?.(thread)} onClick={() => onDone(thread)}>
                   <Check size={15} />
                 </button>
               ) : (

@@ -1931,9 +1931,9 @@ describe('writing', () => {
     await start(server)
     go('d')
     await waitFor(() => expect(subjects()).toEqual(['Re: Lunch on Friday?']))
-    // Done shows greyed out over Drafts, and not at all on a draft's row or in its menu.
+    // Done shows greyed out over Drafts and on a draft's row, and not at all in its menu.
     expect(header().getByRole('button', { name: 'Done' })).toBeDisabled()
-    expect(within(rows()[0]).queryByRole('button', { name: /^Done/ })).toBeNull()
+    expect(within(rows()[0]).getByRole('button', { name: /^Done/ })).toBeDisabled()
     fireEvent.contextMenu(rows()[0])
     expect(screen.queryByRole('menuitem', { name: /^Done/ })).toBeNull()
     expect(screen.getByRole('menuitem', { name: /^Delete/ })).toBeInTheDocument()
@@ -1945,20 +1945,22 @@ describe('writing', () => {
   })
 
   it.each([
-    ['Sent', 't', 'Sent', 'Mail in Sent, Spam or Trash isn’t marked done.'],
+    ['Sent', 't', 'Sent', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
     ['Done', 'e', 'Archive', 'That’s done already.'],
-    ['Spam', '!', 'Junk', 'Mail in Sent, Spam or Trash isn’t marked done.'],
-    ['Trash', '#', 'Trash', 'Mail in Sent, Spam or Trash isn’t marked done.'],
+    ['Spam', '!', 'Junk', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
+    ['Trash', '#', 'Trash', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
+    ['All mail', 'a', 'All Mail', 'Mail in Sent, All mail, Spam or Trash isn’t marked done.'],
   ])('marks nothing in %s done', async (name, key, folder, said) => {
     const server = inbox()
+    if (folder === 'All Mail') server.folders.a1 = [...FOLDERS, { path: 'All Mail', name: 'All Mail', role: 'all' }]
     server.mail.push(mail({ folder, subject: 'Old thing', from: shop, seen: true, date: day(9) }))
     await start(server)
     go(key)
     await waitFor(() => expect(title()).toBe(name))
     await waitFor(() => expect(subjects()).toContain('Old thing'))
-    // Done shows greyed out there, and not at all on a row or in its menu.
+    // Done shows greyed out there, over the list and on a row, and not at all in its menu.
     expect(header().getByRole('button', { name: 'Done' })).toBeDisabled()
-    expect(within(rows()[0]).queryByRole('button', { name: /^Done/ })).toBeNull()
+    expect(within(rows()[0]).getByRole('button', { name: /^Done/ })).toBeDisabled()
     fireEvent.contextMenu(rows()[0])
     expect(screen.queryByRole('menuitem', { name: /^Done/ })).toBeNull()
     press('Escape')

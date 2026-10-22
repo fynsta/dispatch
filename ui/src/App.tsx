@@ -1249,7 +1249,7 @@ export function App() {
     // A draft is sent or deleted; out of Drafts it would be lost from sight.
     if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     // Mail in Done is done already, sent mail is done as it goes, and mail in Spam or Trash is on its way out.
-    if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, Spam or Trash isn’t marked done.'))
+    if (list.length && list.every(isDoneless)) return notify(viewRole === 'archive' ? t('That’s done already.') : t('Mail in Sent, All mail, Spam or Trash isn’t marked done.'))
     list = list.filter((t) => !isDoneless(t))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'))
     setChecked(new Set())
@@ -1266,10 +1266,10 @@ export function App() {
   /** A draft, in Drafts or wherever it is found: sent or deleted, never marked done. */
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
   /**
-   * A conversation never marked done: a draft, or one in Sent, Done, Spam or Trash. Gmail's Done is All Mail without the
+   * A conversation never marked done: a draft, or one in Sent, All mail, Done, Spam or Trash. Gmail's Done is All Mail without the
    * inbox, so there the view says it, not the folder.
    */
-  const isDoneless = (t: Thread) => isDraft(t) || viewRole === 'archive' || ['sent', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '')
+  const isDoneless = (t: Thread) => isDraft(t) || viewRole === 'archive' || viewRole === 'all' || ['sent', 'all', 'archive', 'spam', 'trash'].includes(roleOf(t.accountId, t.folder) ?? '')
 
   /**
    * Whether the conversation has a draft, which the list shows beside who is in it: one of its messages, as in Gmail's
@@ -4238,7 +4238,7 @@ export function App() {
               {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
               <span className="divider" />
               {/* In Drafts, Sent, Done, Spam or Trash, or with only such mail picked, there is nothing to mark done. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}
+              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || ['drafts', 'sent', 'all', 'archive', 'spam', 'trash'].includes(viewRole ?? '') || listed.every(isDoneless)} onClick={() => markDone(listed)} />}
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
               <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current} onClick={() => star(listed)} />
