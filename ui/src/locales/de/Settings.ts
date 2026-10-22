@@ -32,10 +32,6 @@ export default {
   'Dispatch is up to date.': 'Dispatch ist auf dem neuesten Stand.',
   'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   'Check for updates': 'Nach Updates suchen',
-  'The Dock shows it only while macOS allows Dispatch’s notifications, with badges.': 'Das Dock zeigt es nur, solange macOS die Mitteilungen von Dispatch mit Kennzeichen erlaubt.',
-  'macOS must allow them too, and badges for the Dock’s count. It asks once, as the first notification shows; if none come, or the Dock shows no count, turn them on there.':
-    'macOS muss sie auch erlauben, und Kennzeichen für die Zahl im Dock. Es fragt einmal, wenn die erste Mitteilung erscheint; kommen keine oder zeigt das Dock keine Zahl, schalte sie dort ein.',
-  'Open System Settings': 'Systemeinstellungen öffnen',
   'Update Dispatch automatically': 'Dispatch automatisch aktualisieren',
   'Dispatch looks for a new version now and then, downloads it in the background and installs it when you quit. It never restarts by itself.': 'Dispatch sucht von Zeit zu Zeit nach einer neuen Version, lädt sie im Hintergrund herunter und installiert sie beim Beenden. Es startet nie von selbst neu.',
   'Version {version}': 'Version {version}',

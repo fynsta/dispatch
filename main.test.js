@@ -558,16 +558,10 @@ describe('mail links', () => {
     expect(fake.options.desktop.quickLook).toBeTypeOf('function')
   })
 
-  it('offers only PDFs headless, printing to a folder where a demo says so, and System Settings as a line in its log', async () => {
+  it('offers only PDFs headless, and printing to a folder where a demo says so', async () => {
     await launch({ headless: true })
-    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined, windows: undefined, notificationSettings: expect.any(Function) })
+    expect(fake.options.desktop).toEqual({ pdf: expect.any(Function), print: undefined, windows: undefined })
     expect(fake.menu).toBeNull()
-  })
-
-  it('opens Dispatch’s page of System Settings → Notifications, which the Dock’s badge needs too', async () => {
-    await launch()
-    fake.options.desktop.notificationSettings()
-    expect(fake.shell.openExternal).toHaveBeenCalledWith('x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.fynsta.dispatch')
   })
 })
 

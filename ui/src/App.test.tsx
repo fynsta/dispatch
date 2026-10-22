@@ -3085,27 +3085,6 @@ describe('from the Mac app', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ badge: 'dot' })
   })
 
-  it('says by the Dock’s badge and in Notifications that macOS must allow them, with its page of System Settings', async () => {
-    const server = inbox()
-    server.desktop = { quickLook: true, mailApp: 'default', login: false, notificationSettings: true }
-    await start(server)
-    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
-    press(',', { metaKey: true })
-    expect(screen.getByText('The Dock shows it only while macOS allows Dispatch’s notifications, with badges.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open System Settings' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
-    expect(screen.getByText(/macOS must allow them too/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Open System Settings' }))
-    await waitFor(() => expect(server.requests('POST notifications/system-settings')).toHaveLength(2))
-  })
-
-  it('says nothing of System Settings where there is no page to open', async () => {
-    await start(inbox())
-    press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
-    expect(screen.queryByRole('button', { name: 'Open System Settings' })).toBeNull()
-  })
-
   it('updates itself where the app can: a switch, a check, and the restart once it is downloaded', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, updates: { status: 'idle', version: '0.2.0' } }
