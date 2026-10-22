@@ -67,9 +67,11 @@ function mailSource(account) {
         if (reach.isDown(account.id) || Number(uid) < 0) throw Object.assign(new Error(`${account.email} can’t be reached.`), { code: 'ENOTFOUND' })
         parsed = await mail.message(account, path, uid, { peek })
       } catch (error) {
-        const copy = reach.unreachable(error) && fromCopy(account, path, uid, peek)
-        if (!copy) throw error
-        return copy
+        // The copy, while the server can't be reached, or answers with an error but the copy has the message's text or HTML.
+        const kept = cache.kept(account.id, path, Number(uid))
+        const copy = (reach.unreachable(error) || kept?.body || kept?.html) && fromCopy(account, path, uid, peek)
+        if (copy) return copy
+        throw reach.unreachable(error) ? error : mail.failedWhy(account, error)
       }
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)

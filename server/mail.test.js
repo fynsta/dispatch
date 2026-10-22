@@ -1204,6 +1204,25 @@ describe('contacts', () => {
   })
 })
 
+describe('why a message would not come', () => {
+  const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
+  const failed = (responseText, code) => Object.assign(new Error('Command failed'), { responseText, code })
+
+  it('says in words what the server answered', () => {
+    expect(mail.failedWhy(gmail, failed('[ALERT] Too many simultaneous connections. (Failure)')).message).toBe(
+      'Gmail has too many connections open for me@gmail.com just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.',
+    )
+    expect(mail.failedWhy(gmail, failed('Temporary system problem.  Please try again later. e09e53db590de')).message).toMatch(/^Gmail has a passing problem/)
+    expect(mail.failedWhy(gmail, Object.assign(new Error('Connection not available'), { code: 'NoConnection' })).message).toBe('Gmail broke off the connection before it sent this message. Try again in a moment.')
+    expect(mail.failedWhy({ kind: 'password', email: 'me@example.com', imap: { host: 'mail.example.com' } }, failed('Message is too large (Failure)')).message).toBe('mail.example.com wouldn’t send this message: “Message is too large.”')
+  })
+
+  it('leaves an error the server said nothing more of as it was', () => {
+    const error = new Error('Something else')
+    expect(mail.failedWhy(gmail, error)).toBe(error)
+  })
+})
+
 describe('watch', () => {
   const watcherOf = (server) => server.connections.filter((c) => c.options.maxIdleTime)
 
@@ -1268,6 +1287,28 @@ describe('watch', () => {
     await mail.closeAll()
     expect(host.connections.every((c) => c.loggedOut)).toBe(true)
     expect(host.clients.size).toBe(0)
+  })
+
+  it('keeps new mail in the copy with its text and HTML, over its own connection, but not what leaves the inbox', async () => {
+    const account = imapAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      cache.saveFolder(account.id, 'INBOX', { uidvalidity: '1' })
+      // Muted, it leaves the inbox at once.
+      mail.watch(account, async (a, messages) => messages.filter((m) => m.subject !== 'Muted'))
+      await settle()
+      host.add('INBOX', [
+        { subject: 'Hello', body: 'Hi there' },
+        { subject: 'Newsletter', contentType: 'text/html; charset=utf-8', body: '<p>All the news</p>' },
+        { subject: 'Muted', body: 'Shh' },
+      ])
+      await vi.waitFor(() => expect(cache.kept(account.id, 'INBOX', 2)?.html).toContain('All the news'))
+      expect(cache.kept(account.id, 'INBOX', 1).body).toContain('Hi there')
+      expect(cache.kept(account.id, 'INBOX', 3)).toBeFalsy()
+      expect(host.connections).toHaveLength(1)
+    } finally {
+      cache.close()
+    }
   })
 
   it('watches each account once', async () => {

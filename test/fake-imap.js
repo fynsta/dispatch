@@ -124,6 +124,8 @@ export class FakeHost {
     this.refuseExpunge = false
     this.failConnect = 0
     this.failOpen = 0
+    // What the host answers every login with, refusing it, if set, as Gmail does past its connections an account may have.
+    this.refuseLogin = null
     this.down = false
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
@@ -215,6 +217,7 @@ export class FakeImapFlow extends EventEmitter {
       this.host.failConnect -= 1
       throw new Error('connect ECONNREFUSED')
     }
+    if (this.host.refuseLogin) throw Object.assign(new Error('Command failed'), { responseText: this.host.refuseLogin })
     this.usable = true
     this.greeting = this.host.greeting
     this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : [])])
@@ -318,16 +321,22 @@ export class FakeImapFlow extends EventEmitter {
   async fetchAll(range, query, options = {}) {
     this.record('fetchAll', range, query, options)
     const found = this.resolve(range, options.uid)
-    const fails = ({ m }) => (m.unreadable === 'all' ? Boolean(query.envelope || query.headers || query.bodyParts || query.bodyStructure) : m.unreadable === 'text' && Boolean(query.bodyParts))
-    if (found.some(fails)) {
-      this.drop()
-      throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
-    }
+    this.hangUpOn(found, query)
     return found.map((one) => this.fetched(one, query))
+  }
+
+  /** Hangs up, as Gmail does ("BYE System Error"), when `query` asks for what a message it can't read has (see store). */
+  hangUpOn(found, query) {
+    const fails = ({ m }) =>
+      m.unreadable === 'all' ? Boolean(query.envelope || query.headers || query.bodyParts || query.bodyStructure || query.source) : m.unreadable === 'text' && Boolean(query.bodyParts || query.source)
+    if (!found.some(fails)) return
+    this.drop()
+    throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
   }
 
   async fetchOne(range, query, options = {}) {
     this.record('fetchOne', range, query, options)
+    this.hangUpOn(this.resolve(range, options.uid), query)
     const [found] = this.resolve(range, options.uid)
     return found ? this.fetched(found, query) : false
   }

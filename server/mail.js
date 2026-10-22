@@ -41,6 +41,10 @@ export const SUMMARY = {
   headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
+// The plain text kept of a message, as the sync fetches it and the watcher of new mail too: the start of its body.
+export const BODY_MOST = 64 * 1024
+export const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: BODY_MOST }] }
+
 // Mail that came through a list or that a machine sent, which the split inbox puts under Other.
 const BULK = /^(?:list-id|list-unsubscribe):|^precedence:\s*(?:bulk|list|junk)\b|^auto-submitted:\s*(?!no\b)\S/im
 
@@ -49,6 +53,24 @@ export const isLocal = (host) => ['localhost', '127.0.0.1', '::1'].includes(host
 
 /** How log lines name an account: by ID and server, not by address. */
 const about = (account) => ({ account: account.id, host: account.imap.host })
+
+/**
+ * Why the server would not send a message, in words, from what it answered, rather than ImapFlow's "Command failed"; the
+ * error as it was when the server said nothing more.
+ */
+export function failedWhy(account, error) {
+  const who = { google: 'Gmail', microsoft: 'Outlook' }[account.kind] ?? account.imap.host
+  const said = String(error.responseText ?? '')
+    .replace(/\[[A-Z-]+\]\s*|\s*\((?:Failure|Success)\)\s*$/g, '')
+    .trim()
+  const words = (text) => Object.assign(new Error(text), { code: error.code })
+  if (/too many simultaneous connections/i.test(said))
+    return words(`${who} has too many connections open for ${account.email} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.`)
+  if (/temporary|try again later/i.test(said)) return words(`${who} has a passing problem and didn’t send this message. Try again in a few minutes.`)
+  if (error.code === 'NoConnection') return words(`${who} broke off the connection before it sent this message. Try again in a moment.`)
+  if (said) return words(`${who} wouldn’t send this message: “${said.replace(/[.\s]+$/, '')}.”`)
+  return error
+}
 
 async function credentials(account) {
   return account.kind === 'password'
@@ -1234,7 +1256,8 @@ export async function contacts(account) {
 const watchers = new Map() // account id → { client, timer, failures }
 
 /**
- * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there, and the inbox's UIDVALIDITY;
+ * Keeps a second connection idling in the inbox and passes `onNew` the unread messages that arrive there, and the inbox's
+ * UIDVALIDITY, which answers with those that stay in the inbox; they are kept in the copy with their text and HTML;
  * `onChange` hears of every change the server announces there: mail that arrives or goes, and flags.
  */
 export function watch(account, onNew, onChange) {
@@ -1271,9 +1294,13 @@ export function watch(account, onNew, onChange) {
         if (count <= prevCount) return
         queue = queue
           .then(async () => {
-            const fresh = (await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY), { full: true })).filter((m) => !m.seen)
+            const arrived = await summaries(account, 'INBOX', await client.fetchAll(`${prevCount + 1}:${count}`, SUMMARY), { full: true })
+            const fresh = arrived.filter((m) => !m.seen)
             log.info('watcher: new mail', { ...about(account), arrived: count - prevCount, unread: fresh.length })
-            if (fresh.length) onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity) })
+            // `onNew` answers with what stays in the inbox, once muted and filtered mail has left it; read mail stays.
+            const stayed = fresh.length ? await onNew(account, fresh, { uidvalidity: String(client.mailbox.uidValidity) }) : []
+            const kept = Array.isArray(stayed) ? arrived.filter((m) => m.seen || stayed.some((s) => s.uid === m.uid)) : arrived
+            await keepArrived(account, client, kept)
           })
           .catch((error) => log.warn('watcher: could not handle new mail', { ...about(account), error }))
       })
@@ -1295,6 +1322,25 @@ export async function closeAll() {
   clients.clear()
   for (const id of [...watchers.keys()]) unwatch(id)
   await Promise.all(shared.map((pending) => pending.then((client) => client.logout()).catch(() => {})))
+}
+
+/**
+ * Keeps mail that just arrived in the copy, with its text and HTML, over the connection that heard of it, which is open
+ * anyway: the sync's may not be, as when the host refuses more connections, and the message then opens without asking the
+ * server. Only into a copy of the same inbox (UIDVALIDITY); what can't be fetched here the sync fetches later.
+ */
+async function keepArrived(account, client, arrived) {
+  if (!arrived.length || cache.folder(account.id, 'INBOX')?.uidvalidity !== String(client.mailbox.uidValidity)) return
+  try {
+    cache.put(account.id, 'INBOX', arrived)
+    const uids = arrived.map((m) => m.uid)
+    const bodies = new Map(uids.map((uid) => [uid, '']))
+    for (const m of await client.fetchAll(pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await bodyText(m)).slice(0, BODY_MOST))
+    cache.putBodies(account.id, 'INBOX', bodies)
+    cache.putHtml(account.id, 'INBOX', await htmlOf(client, uids))
+  } catch (error) {
+    log.warn('watcher: could not keep new mail', { ...about(account), error })
+  }
 }
 
 function unwatch(id) {

@@ -17,7 +17,6 @@ import * as outbox from './outbox.js'
 const FIRST = 200 // the headers fetched first in a folder, after which its list shows from the copy
 const BATCH = 1000 // headers at a time after those
 const BODIES = 500 // plain texts per sync of a folder; a folder with more goes to the back of the queue for the rest
-const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: 64 * 1024 }] }
 const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
 const ZONES = 2000 // messages per sync of a folder whose Date header is fetched for the sender's offset from UTC, as for plain texts
 const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless Settings → Advanced says otherwise
@@ -452,7 +451,7 @@ async function recentBodies(account, syncer, path) {
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
     if (!uids.length) break
-    await eachKept(account, syncer, path, uids, byUid(BODY), async (m) => (await mail.bodyText(m)).slice(0, 64 * 1024), '', (bodies) => cache.putBodies(account.id, path, bodies))
+    await eachKept(account, syncer, path, uids, byUid(mail.BODY), async (m) => (await mail.bodyText(m)).slice(0, mail.BODY_MOST), '', (bodies) => cache.putBodies(account.id, path, bodies))
     done += uids.length
   }
   return done

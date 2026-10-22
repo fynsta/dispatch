@@ -235,13 +235,17 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         // filters count as having run on it, so that unlinking doesn't run them again on what was put back in the inbox.
         if (link.linked()) {
           if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-          return announce(account, arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m)))
+          const staying = arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m))
+          announce(account, staying)
+          return staying
         }
         const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
         // Filters Dispatch runs itself, for hosts that keep none, before anything notifies.
         const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
         if (uidvalidity) rules.ran(account, uidvalidity, arrived)
         announce(account, messages)
+        // What stays in the inbox, which the watcher keeps in the copy.
+        return messages
       }, changed)
       if (swept.has(account.id) || link.linked()) return
       swept.add(account.id)
