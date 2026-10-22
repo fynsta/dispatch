@@ -4,14 +4,15 @@
 // the default, or 'microsoft') on the account and each of `others`, `labels` ({ name, color }) and, per message, its
 // `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
 // apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
-// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS.
+// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai` and `feeds` are as
+// seed.mjs takes them, set through the server's own routes once it runs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.js'
 import { providers } from './apis.mjs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS, DEMO_AI, DEMO_FEEDS } = process.env
 const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
 const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
@@ -55,7 +56,7 @@ if (gmail && accounts.some((a) => a.kind === 'microsoft')) new FakeHost('outlook
 if (!gmail && accounts.some((a) => a.kind === 'google')) new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
-  const source = rawMessage({ from: m.from, to: `${seed.account.name} <${seed.account.email}>`, subject: m.subject, body: m.text, date, ...(m.messageId && { messageId: m.messageId }) })
+  const source = rawMessage({ from: m.from, to: `${seed.account.name} <${seed.account.email}>`, subject: m.subject, body: m.text, date, headers: m.headers, ...(m.messageId && { messageId: m.messageId }) })
   const flags = m.seen ? ['\\Seen'] : []
   if (!gmail) {
     host.add('INBOX', { source, flags, internalDate: date })
@@ -80,3 +81,29 @@ if (seed.signature) updateSettings({ signatures: { [saved[0].id]: seed.signature
 const { startServer } = await import('../../../server/index.js')
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal })
 console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
+
+// The rest of the seed, as seed.mjs gives it: `settings`, `ai` (the stand-in on DEMO_AI) and `feeds` (served on DEMO_FEEDS).
+const api = async (path, body, method = 'POST') => {
+  const response = await fetch(`http://127.0.0.1:${DEMO_PORT}/api/${path}`, { method, headers: { 'x-dispatch-token': DEMO_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`)
+  return response.json()
+}
+if (seed.settings) await api('settings', seed.settings)
+if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
+if (seed.feeds?.length) {
+  await api('settings', { feeds: true })
+  for (const name of seed.feedFolders ?? []) await api('feeds/folders', { name })
+  for (const [n, feed] of seed.feeds.entries()) {
+    // The feeds' site starts beside the backend, so the first tries may find it not yet there.
+    let id
+    for (let tries = 0; !id; tries++) {
+      try {
+        ;({ id } = await api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` }))
+      } catch (e) {
+        if (tries > 20) throw e
+        await new Promise((r) => setTimeout(r, 500))
+      }
+    }
+    if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
+  }
+}

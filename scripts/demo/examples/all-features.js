@@ -1,0 +1,293 @@
+// A tour of everything Dispatch does, on three accounts (two Google, one Microsoft), after the Google walkthrough
+// (google-walkthrough.js): every permission is given already, so the account's mail, contacts, calendars and tasks are
+// there from the start. The window dims around what each stop is about, as the app's own tour does, and a card says what
+// it is. Run with PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act }) => {
+  const seen = []
+  const key = (k, modifiers) => keydown(document.body, k, modifiers)
+  const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
+  const inSheet = (re) => [...document.querySelectorAll('.sheet button')].find((b) => re.test(b.textContent))
+  const named = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent) || re.test(b.getAttribute('aria-label') ?? ''))
+  async function until(what, ready, ms = 20000) {
+    for (const end = Date.now() + ms; !ready(); await sleep(100)) if (Date.now() > end) throw new Error(`Waited in vain for ${what}`)
+  }
+
+  // The tour: the app's own look (Tour.tsx, styles.css), one overlay that moves from stop to stop within a chapter.
+  const CHAPTERS = ['Welcome', 'Reading', 'Accounts', 'Writing', 'Search', 'Organizing', 'People', 'Calendar', 'Tasks', 'Feeds', 'AI', 'Commands', 'Settings']
+  let chapterAt = 0
+  let overlay = null
+  const PAD = 6
+  const spot = (el, title, text, hold = 3600) =>
+    act(async () => {
+      const r = el.getBoundingClientRect()
+      const box = { left: r.left - PAD, top: r.top - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD }
+      const fresh = !overlay
+      if (fresh) {
+        overlay = document.createElement('div')
+        overlay.className = 'tour'
+        overlay.style.zIndex = '99990'
+        overlay.style.opacity = '0'
+        overlay.style.transition = 'opacity .3s'
+        overlay.innerHTML = `<div class="tour-hole"></div><svg class="tour-pointer" width="26" height="26" viewBox="0 0 24 24"><circle class="tap" cx="4" cy="2" r="9"/><path d="M4 2l16 10-7 1.5L9.5 21z"/></svg><div class="tour-card" style="pointer-events:none"><div class="muted small"></div><h3></h3><p></p></div>`
+        document.documentElement.append(overlay)
+      }
+      const hole = overlay.querySelector('.tour-hole')
+      const card = overlay.querySelector('.tour-card')
+      const pointer = overlay.querySelector('.tour-pointer')
+      overlay.querySelector('.muted').textContent = `${chapterAt} of ${CHAPTERS.length - 1} · ${CHAPTERS[chapterAt]}`
+      card.querySelector('h3').textContent = title
+      card.querySelector('p').textContent = text
+      Object.assign(hole.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+      Object.assign(pointer.style, { left: `${box.left + box.width / 2}px`, top: `${box.top + Math.min(box.height / 2 + 4, box.height - 8)}px` })
+      const { width, height } = card.getBoundingClientRect()
+      const left = Math.min(Math.max(16, box.left + box.width / 2 - width / 2), innerWidth - width - 16)
+      const top = box.top + box.height + 14 + height < innerHeight - 16 ? box.top + box.height + 14 : box.top - 14 - height > 16 ? box.top - 14 - height : Math.max(16, box.top + box.height - height - 14)
+      Object.assign(card.style, { left: `${left}px`, top: `${top}px` })
+      await sleep(30)
+      overlay.style.opacity = '1'
+      await sleep(hold)
+    })()
+  const unspot = act(async () => {
+    if (!overlay) return
+    overlay.style.opacity = '0'
+    await sleep(350)
+    overlay.remove()
+    overlay = null
+  })
+  // A chapter that fails is noted and the film goes on, from a clean screen.
+  async function chapter(name, run) {
+    chapterAt = CHAPTERS.indexOf(name)
+    await unspot()
+    try {
+      await run()
+    } catch (e) {
+      seen.push(`CHAPTER ${name} FAILED: ${e.message}`)
+    }
+    await unspot()
+    for (let i = 0; i < 3 && ($('.sheet') || $('.palette-input') || $('.composer')); i++) (await press('Esc', () => keyHere('Escape')), await sleep(400))
+  }
+  const palette = async (command) => {
+    await press('⌘K', () => key('k', { metaKey: true }))
+    await sleep(500)
+    await typeIn($('.palette-input input'), command, 70)
+    await sleep(500)
+    await press('↵', () => keyHere('Enter'))
+    await sleep(800)
+  }
+  const goInbox = async () => {
+    await press('G I', () => (key('g'), key('i')))
+    await sleep(900)
+  }
+  const open = async (re) => {
+    if (!row(re)) (await press('Esc', () => key('Escape')), await until('the list', () => row(re)))
+    await click(row(re))
+    await sleep(900)
+  }
+  const sideItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
+
+  await say('Dispatch: a keyboard-first mail client for Mac. A tour of everything it does', 3800)
+
+  await chapter('Welcome', async () => {
+    await until('the inbox', () => row(/Northwind kickoff/))
+    seen.push(`inbox: ${texts('.row .subject').join('; ')}`)
+    await spot($('.sidebar'), 'Everything on one side', 'Your accounts, their folders and labels, then the calendar, Tasks, People and your feeds. All of it stays on this Mac.', 4200)
+    await spot($('.list'), 'One list for your mail', 'Conversations, newest first. Unread ones are bold; the sender’s picture comes from their contacts.', 4000)
+    await spot($('.hints'), 'Keys at hand', 'Almost everything has a key, and these stay down here. ? lists every one, and Settings → Shortcuts changes them.', 4200)
+  })
+
+  await chapter('Reading', async () => {
+    await say('J and K move, ↵ opens', 600)
+    await press('J', () => key('j'))
+    await press('K', () => key('k'))
+    await spot(row(/Northwind kickoff/), 'Move with J and K', 'Open a conversation with ↵ and go back with U. Nothing needs the mouse.', 3400)
+    await unspot()
+    await open(/Kitchen renovation/)
+    await until('the person', () => $('aside.person h2'))
+    seen.push(`reader: ${$('.reader h1')?.textContent}; person: ${$('aside.person h2')?.textContent}`)
+    await spot($('.reader'), 'Reading', 'Quoted replies fold behind •••, images load only when you allow them, and phishing and lookalike senders are flagged.', 4200)
+    await spot($('aside.person'), 'Who is writing', 'Beside every message: the person’s picture, organisation, past mail, files and events with them. I opens and closes it.', 4600)
+    await unspot()
+    await press('S', () => key('s'))
+    await say('S stars it', 1400)
+    await press('E', () => key('e'))
+    await say('E marks it Done: out of the inbox, nothing deleted. Z undoes it', 2200)
+    await press('Z', () => key('z'))
+    await sleep(900)
+    await say('')
+    await open(/Autumn sale/)
+    await spot($('.reader'), 'Mailing lists', 'A message from a list offers Unsubscribe beside the sender (⌘U), and Dispatch does it by mail or link.', 4200)
+  })
+
+  await chapter('Accounts', async () => {
+    await goInbox()
+    await spot($('.sidebar'), 'As many accounts as you like', 'Gmail, Outlook and Microsoft 365, iCloud, Fastmail or any IMAP server, side by side. Each keeps its own folders, labels and colors.', 5000)
+    const together = $('.sidebar-together .item')
+    if (together) {
+      await unspot()
+      await click(together)
+      await spot($('.list'), 'All accounts', 'Every account’s inbox, Drafts, Sent and Trash in one list, with the account marked on each row.', 4200)
+      await unspot()
+    }
+    const accounts = [...document.querySelectorAll('.sidebar-account:not(.sidebar-together):not(.sidebar-feeds) .item')]
+    seen.push(`sidebar accounts: ${texts('.sidebar-account .head, .sidebar-account h2, .sidebar-account .account-name').join(' | ')}`)
+    await palette('Accounts')
+    await until('the sheet', () => $('.sheet'))
+    await spot($('.sheet'), 'Sign-in without passwords', 'Google and Microsoft accounts sign in in the browser, so Dispatch never sees the password. Other accounts keep theirs in the Mac’s keychain.', 5200)
+    seen.push(`accounts sheet: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 220)}`)
+    void accounts
+  })
+
+  await chapter('Writing', async () => {
+    await goInbox()
+    await open(/Northwind kickoff/)
+    await press('R', () => key('r'))
+    await sleep(900)
+    await spot($('.composer'), 'Write in Markdown', 'Reply, forward and compose open in place. Markdown becomes formatted mail, and your signature is added for you.', 4400)
+    await unspot()
+    await typeIn(top(), 'Hi Anna, see you at 14:00. **I will bring questions** and the attached notes.', 30)
+    await sleep(500)
+    await spot($('.composer'), 'Careful with mail', 'It warns if you wrote “attached” and attached nothing, and keeps the draft on this Mac until Drafts takes it. ⌘↵ sends, with five seconds to Undo.', 5200)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await sleep(600)
+    await press('C', () => key('c'))
+    await sleep(900)
+    await typeIn(field('To'), 'tom', 120)
+    await sleep(900)
+    await spot($('.composer'), 'Names as you type', 'Addresses are suggested from your contacts and the people you write to, and from LDAP directories and CardDAV books.', 4600)
+    await unspot()
+    seen.push(`from picker: ${$('.composer')?.textContent.replace(/\s+/g, ' ').slice(0, 120)}`)
+    await press('Esc', () => keyHere('Escape'))
+  })
+
+  await chapter('Search', async () => {
+    await goInbox()
+    await press('/', () => key('/'))
+    await sleep(500)
+    await typeIn($('form.search input'), 'from:tom has:attachment OR contract', 60)
+    await press('↵', () => $('form.search input').form.requestSubmit())
+    await sleep(1500)
+    seen.push(`search found: ${texts('.row .subject').join('; ')}`)
+    await spot($('form.search') ?? $('.list'), 'Search that understands you', 'from:, to:, is:unread, has:attachment, before: and more, over a local index, so it is instant and works offline.', 5000)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await sleep(600)
+  })
+
+  await chapter('Organizing', async () => {
+    await goInbox()
+    await open(/Contract draft/)
+    await press('L', () => key('l'))
+    await sleep(900)
+    await spot($('.context-menu, .sheet, .palette') ?? $('.reader'), 'Labels and folders', 'L labels a Gmail conversation, V moves it to a folder; both can be dragged onto the sidebar too.', 4200)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await sleep(500)
+    await press('H', () => key('h'))
+    await sleep(900)
+    await spot($('.sheet, .popover, .palette') ?? $('.reader'), 'Snooze', 'H hides a conversation until the time you pick. Send later and remind-if-no-reply work the same way.', 4200)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await sleep(500)
+    await say('Mute a thread with ⇧M, block a sender, and filters sort the rest', 3000)
+    await palette('Filters')
+    await until('the filters', () => document.querySelector('.filters, .sheet'))
+    await spot($('.sheet'), 'Filters and auto-reply', 'Made here, kept in the account itself: Gmail’s filters, Microsoft’s rules or Sieve, running also while Dispatch is closed.', 4600)
+  })
+
+  await chapter('People', async () => {
+    await goInbox()
+    await press('G P', () => (key('g'), key('p')))
+    await sleep(1500)
+    seen.push(`people: ${texts('.contacts .name, .contacts li').slice(0, 6).join(' | ')}`)
+    await spot($('.contacts') ?? $('.list'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts, with what you have in common.', 4600)
+  })
+
+  await chapter('Calendar', async () => {
+    await press('G C', () => (key('g'), key('c')))
+    await until('the week', () => document.querySelector('.week .event'))
+    await sleep(800)
+    await spot($('.week'), 'Calendar beside the mail', 'Google, Microsoft, iCloud and CalDAV calendars together, in their own colors. D, W and A switch day, week and agenda.', 5000)
+    await unspot()
+    await press('B', () => key('b'))
+    await sleep(900)
+    const line = $('.event-edit input, .quick-event input, .sheet input')
+    if (line) {
+      await typeIn(line, 'Lunch with Anna tomorrow 12:30', 45)
+      await spot($('.sheet') ?? line, 'Say it as you would', '“Lunch with Anna tomorrow 12:30” becomes an event. Invitations in your mail can be answered with Y, M or N, and clashes are shown.', 5000)
+    }
+  })
+
+  await chapter('Tasks', async () => {
+    await press('G K', () => (key('g'), key('k')))
+    await until('the tasks', () => document.querySelector('.tasks-view'))
+    await sleep(900)
+    await spot($('.tasks-view'), 'Tasks that stay with the mail', 'Google Tasks, To Do, CalDAV and Apple’s Reminders in one list, with steps, repeats and files. T makes one from the message you are reading.', 5200)
+    await unspot()
+    await goInbox()
+    await open(/Contract draft/)
+    await press('T', () => key('t'))
+    await until('the task line', () => $('.quick-task input'))
+    await typeIn($('.quick-task input'), 'Reply to Tom by Friday', 40)
+    await spot($('.quick-task'), 'Linked to the conversation', 'The task opens its message again, and shows on its day in the calendar.', 4200)
+    await unspot()
+    await press('↵', () => keydown($('.quick-task input'), 'Enter'))
+    await sleep(1500)
+  })
+
+  await chapter('Feeds', async () => {
+    await press('Esc', () => key('Escape'))
+    const feeds = $('.sidebar-feeds')
+    if (!feeds) throw new Error('no feeds in the sidebar')
+    await spot(feeds, 'Feeds, read like mail', 'Follow RSS, Atom and JSON feeds in folders, read them with the same keys, star what you keep, and import or export OPML.', 4800)
+    await unspot()
+    const item = feeds.querySelector('.item:not(.head)') ?? feeds.querySelector('.item')
+    if (item) (await click(item), await sleep(1200))
+    seen.push(`feed items: ${texts('.row .subject').join('; ')}`)
+  })
+
+  await chapter('AI', async () => {
+    await goInbox()
+    await open(/Kitchen renovation/)
+    await press('⌘J', () => key('j', { metaKey: true }))
+    await until('the summary', () => $('.ai-exchange') && !$('.ai-exchange[aria-busy]'))
+    seen.push(`summary: ${texts('.ai-answer')[0]}`)
+    await spot($('.ai-panel'), 'Ask about a conversation', 'A summary in three lines, then questions about it. You bring your own key (Anthropic, OpenAI, Google or a local model); nothing is sent unless you ask.', 5400)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await press('U', () => key('u'))
+    await sleep(700)
+    await press('⌘J', () => key('j', { metaKey: true }))
+    await sleep(400)
+    await typeIn($('.ask-mail input'), 'when does my lease end?', 40)
+    await press('↵', () => keyHere('Enter'))
+    await until('the answer', () => $('.ask-answer') && !$('.ask-answer[aria-busy]'))
+    seen.push(`ask: ${$('.ask-answer')?.textContent}`)
+    await spot($('.ask-mail'), 'Ask all your mail', 'It searches in your words, in any language, and answers from what it finds, each [1] opening the message it came from. Dictation (⌘D) and Write with AI help you write.', 5600)
+  })
+
+  await chapter('Commands', async () => {
+    await press('⌘K', () => key('k', { metaKey: true }))
+    await sleep(700)
+    await spot($('.palette-input') ?? $('.palette'), 'Everything else', '⌘K finds any command, folder, person or setting by its name. Print and Save as PDF, import and export mbox and .eml, and Show original are there too.', 5400)
+    await unspot()
+    await press('Esc', () => keyHere('Escape'))
+    await sleep(500)
+    await press('?', () => key('?'))
+    await sleep(900)
+    await spot($('.sheet') ?? $('body'), 'Every key', 'All shortcuts by place, and yours if you changed them.', 3600)
+  })
+
+  await chapter('Settings', async () => {
+    await press('⌘,', () => key(',', { metaKey: true }))
+    await sleep(900)
+    await spot($('.sheet'), 'Yours to set up', 'Light, dark or automatic, three layouts, the reading pane beside or below the list, English or German, notifications, signatures, templates and snippets, and a split inbox.', 5600)
+    await unspot()
+    await say('Nothing leaves this Mac unless you send it', 3200)
+    await say('')
+  })
+
+  await say('Dispatch: mail at the speed of your keys', 3600)
+  await say('')
+  return seen
+}

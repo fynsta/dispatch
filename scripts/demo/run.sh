@@ -93,7 +93,7 @@ export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.js DISPATCH_FAKE_KEYCHAI
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"
-  TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_PROVIDERS=$providers DEMO_SEED=${seed:?PROVIDERS=1 needs the driver’s .seed.json} \
+  TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_PROVIDERS=$providers DEMO_AI=http://127.0.0.1:$aiport DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_SEED=${seed:?PROVIDERS=1 needs the driver’s .seed.json} \
     node --import ./scripts/demo/providers/hooks.mjs scripts/demo/providers/backend.mjs >"$work/backend.log" 2>&1 &
 else
 whisper=none
