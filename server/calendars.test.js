@@ -56,7 +56,8 @@ describe('subscriptions', () => {
     expect(calendars.list()).toEqual([calendar])
     expect(calendarChoices().subscriptions).toEqual([expect.objectContaining({ id: calendar.id, url: `${base}/team.ics` })])
     expect(summaries(calendars.between(soon, soon + 3 * 24 * HOUR))).toEqual(['Standup', 'Lunch', 'Standup', 'Standup'])
-    expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
+    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'calendars.db')).mode & 0o777).toBe(0o600)
   })
 
   it('takes webcal:// as https://, and refuses what is not a calendar or is followed already', async () => {

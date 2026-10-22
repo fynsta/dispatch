@@ -59,7 +59,8 @@ describe('following feeds', () => {
     // Each row has the page it is about, for ⇧O to open without reading it.
     expect(messages[0].link).toMatch(/\/posts\/15$/)
     expect(feeds.unread()).toEqual({ INBOX: 10, [feed.id]: 10 })
-    expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
+    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
   })
 
   it('finds the feed a page names, or one at a usual place', async () => {

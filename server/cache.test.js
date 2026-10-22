@@ -32,7 +32,8 @@ describe('the copy of mail', () => {
   })
 
   it('is the user’s file alone', () => {
-    expect(statSync(join(dir, 'mail.db')).mode & 0o777).toBe(0o600)
+    // Windows has no such modes: there a file is the user's by the ACL of the folder it is in.
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'mail.db')).mode & 0o777).toBe(0o600)
   })
 
   it('lists a folder newest first, a page at a time, as the list shows messages', () => {

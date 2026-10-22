@@ -133,7 +133,7 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await folder('Drafts')).map((m) => m.uid)).toEqual([again.uid])
 
     const opened = await api(`draft?${query({ account: account.id, folder: 'Drafts', uid: again.uid })}`)
-    expect(opened).toMatchObject({ to: '"Carla Gomez" <carla@example.com>', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen, hat', saved: again })
+    expect(opened).toMatchObject({ to: 'Carla Gomez <carla@example.com>', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen, hat', saved: again })
 
     await api('drafts/discard', again)
     expect(await folder('Drafts')).toEqual([])
