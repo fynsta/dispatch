@@ -409,7 +409,7 @@ async function changedFlags(account, client, path, state, modseq, uids) {
   } else {
     fetched = await client.fetchAll(mail.pack(uids.toSorted((a, b) => b - a).slice(0, FLAGS)), query, { uid: true })
   }
-  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, m.flags])))
+  const flags = cache.putFlags(account.id, path, new Map(fetched.filter((m) => m.flags).map((m) => [m.uid, mail.flagsOf(m)])))
   return { flags: flags + cache.putLabels(account.id, path, new Map(fetched.filter((m) => m.labels).map((m) => [m.uid, mail.ownLabels(m.labels)]))), all }
 }
 

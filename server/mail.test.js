@@ -698,6 +698,19 @@ describe('conversation', () => {
     expect(gmail.called('search').every((c) => c.args[0].threadId === 'T')).toBe(true)
   })
 
+  it('knows a Gmail draft in All Mail by its label, as Gmail gives it no \\Draft flag there', async () => {
+    gmail.add('INBOX', { messageId: '<a@x>', threadId: 'T', date: day(1) })
+    gmail.add('[Gmail]/All Mail', [
+      { messageId: '<a@x>', threadId: 'T', date: day(1), labels: ['\\Inbox'] },
+      { messageId: '<b@x>', threadId: 'T', date: day(2), labels: ['\\Draft'] },
+    ])
+    const found = await mail.conversation(gmailAccount(), 'INBOX', { threadId: 'T', ids: ['<a@x>'] })
+    expect(found.map((m) => [m.messageId, m.draft])).toEqual([
+      ['<a@x>', false],
+      ['<b@x>', true],
+    ])
+  })
+
   it('looks only at the first 40 IDs', async () => {
     const ids = Array.from({ length: 50 }, (_, i) => `<${i}@x>`)
     await mail.conversation(imapAccount(), 'INBOX', { ids })

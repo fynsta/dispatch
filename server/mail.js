@@ -672,7 +672,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       woke: wokeAt.get(m.envelope?.messageId) ?? null,
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
-      draft: m.flags?.has('\\Draft') ?? false,
+      draft: flagsOf(m).has('\\Draft'),
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(account, m),
       snippet: await snippet(m),
@@ -684,6 +684,16 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       }),
     })),
   )
+}
+
+/**
+ * A message's flags, with \\Draft for a draft Gmail labels so: in All Mail, where a conversation's messages are found,
+ * Gmail gives a draft no \\Draft flag, only its label.
+ */
+export function flagsOf(m) {
+  const flags = new Set(m.flags ?? [])
+  if ([...(m.labels ?? [])].some((l) => l === '\\Draft' || l === '\\Drafts')) flags.add('\\Draft')
+  return flags
 }
 
 /** The labels of the user's own of a Gmail message, by their folders' paths: not Gmail's \\Inbox, \\Important and the like. */

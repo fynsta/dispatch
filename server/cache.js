@@ -16,7 +16,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 8
+const VERSION = 9
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -37,6 +37,8 @@ const MIGRATIONS = {
         DELETE FROM refs WHERE message = old.rowid;
         DELETE FROM images WHERE message = old.rowid;
       END`,
+  // Gmail's drafts in All Mail, which it marks by label rather than flag: their flags and labels are fetched again, as for 2.
+  8: "UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
 }
 const SCHEMA = `
   CREATE TABLE folders (

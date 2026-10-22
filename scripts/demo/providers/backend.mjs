@@ -89,7 +89,8 @@ for (const m of seed.messages ?? []) {
     continue
   }
   const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']
-  const all = host.add('[Gmail]/All Mail', { source, flags, labels: [...own, ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
+  // As Gmail does, a draft has its label but no \\Draft flag.
+  const all = host.add('[Gmail]/All Mail', { source, flags: flags.filter((f) => f !== '\\Draft'), labels: [...own, ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
   for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? [])]) host.put(path, all)
 }
 
