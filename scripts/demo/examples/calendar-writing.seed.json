@@ -1,0 +1,40 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Standup", "day": -3, "at": "09:30", "minutes": 15, "rrule": "FREQ=DAILY;COUNT=12" },
+        { "summary": "Design review", "day": 0, "at": "14:00", "minutes": 60, "location": "Room 4.12" },
+        {
+          "summary": "Q4 planning",
+          "day": 1,
+          "at": "10:00",
+          "minutes": 90,
+          "location": "Room 2.01",
+          "description": "Join: https://meet.google.com/abc-defg-hij\nAgenda: goals, budget, hiring.",
+          "organizer": "lena@test.local",
+          "attendees": [
+            { "name": "Lena Vogel", "address": "lena@test.local", "status": "ACCEPTED" },
+            { "name": "Mila Krause", "address": "mila@test.local", "status": "NEEDS-ACTION" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [{ "summary": "Dentist", "day": 0, "at": "16:30", "minutes": 45 }]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Climbing on Friday?",
+      "text": "Hi Mila,\n\nshall we go climbing on Friday evening?\n\nJonas",
+      "minutesAgo": 30
+    }
+  ]
+}

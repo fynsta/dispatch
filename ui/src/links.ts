@@ -1,4 +1,5 @@
-import type { Account, Folder, Identity } from './api'
+import type { Account, EventDraft, Folder, Identity } from './api'
+import { addDays, dayKey, startOfDay, type Mode } from './calendar'
 import { ROLE_NAMES } from './folders'
 import { parseMailto, type MailLink } from './mailto'
 import type { View } from './Sidebar'
@@ -8,12 +9,16 @@ import type { View } from './Sidebar'
  *   dispatch://compose?to=…&cc=…&bcc=…&subject=…&body=…&from=…   the composer, filled in as a mail link fills it
  *   dispatch://search?q=…&account=…                              the list, searched
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
- * A link comes from anywhere, so it only ever opens: nothing is sent, moved or deleted for one.
+ *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week or agenda
+ *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
+ * A link comes from anywhere, so it only ever opens: nothing is sent, moved, deleted or made for one.
  */
 export type AppLink =
   | { action: 'compose'; mail: MailLink; from: string }
   | { action: 'search'; query: string; account: string }
   | { action: 'open'; account: string; folder: string }
+  | { action: 'calendar'; date: Date | null; view: Mode | null }
+  | { action: 'event'; draft: Partial<EventDraft> }
 
 /** Where a link takes the window, or why it cannot. */
 export type LinkTarget =
@@ -22,6 +27,8 @@ export type LinkTarget =
   // A folder several accounts have: the palette, filtered to it, picks one.
   | { pick: string }
   | { error: string }
+  // The calendar's, which the calendar opens.
+  | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
 
 const decode = (text: string) => {
   try {
@@ -50,7 +57,36 @@ export function parseLink(url: string): AppLink | null {
   const account = params.get('account') ?? ''
   if (action.toLowerCase() === 'search') return { action: 'search', query: params.get('q') ?? params.get('query') ?? '', account }
   if (action.toLowerCase() === 'open') return { action: 'open', account, folder: params.get('folder') ?? '' }
+  if (action.toLowerCase() === 'calendar') {
+    const view = params.get('view')?.toLowerCase()
+    return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'agenda' ? view : null }
+  }
+  if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
   return null
+}
+
+/** A day as a link gives it, YYYY-MM-DD or an instant; null for none, or what is not one. */
+function dayOf(text: string) {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00`) : text ? new Date(text) : null
+  return at && !Number.isNaN(at.getTime()) ? startOfDay(at) : null
+}
+
+/**
+ * A new event as a link fills it in: its start and end instants, or days (YYYY-MM-DD) for one all day, the last day as
+ * the end; an hour, or the day, without an end.
+ */
+function eventDraft(params: Map<string, string>): Partial<EventDraft> {
+  const draft: Partial<EventDraft> = { summary: params.get('title') ?? params.get('summary') ?? '', location: params.get('location') ?? '', description: params.get('notes') ?? params.get('description') ?? '' }
+  const [start, end] = [params.get('start') ?? '', params.get('end') ?? '']
+  if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+    const last = /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start ? end : start
+    return { ...draft, allDay: true, start, end: dayKey(addDays(new Date(`${last}T00:00:00`), 1)) }
+  }
+  const from = start ? new Date(start) : null
+  if (!from || Number.isNaN(from.getTime())) return draft
+  const to = end ? new Date(end) : null
+  const until = to && !Number.isNaN(to.getTime()) && to > from ? to : new Date(from.getTime() + 3600_000)
+  return { ...draft, allDay: false, start: from.toISOString(), end: until.toISOString() }
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -75,6 +111,7 @@ export function resolveLink(
   link: AppLink,
   { accounts, folders, identities, current }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; current?: string },
 ): LinkTarget {
+  if (link.action === 'calendar' || link.action === 'event') return { calendar: link }
   if (link.action === 'compose') {
     if (!link.from) {
       const accountId = current ?? accounts[0]?.id

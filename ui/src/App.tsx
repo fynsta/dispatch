@@ -32,7 +32,7 @@ import { SaveContactAccess } from './SaveContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { startOfDay } from './calendar'
+import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
 import { CalendarView, type CalendarHandle } from './CalendarView'
 import {
@@ -78,6 +78,7 @@ import {
 } from './api'
 import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
+import { useEventActions } from './Events'
 import { Contacts, filterContacts } from './Contacts'
 import { emptyKindOf } from './EmptyArt'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
@@ -140,6 +141,7 @@ type ServerEvent =
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
   | { type: 'calendar' }
+  | { type: 'event'; id: string; start: string }
   // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
   | { type: 'send'; draft: Draft; at?: string }
   | { type: 'drafts' }
@@ -626,6 +628,9 @@ export function App() {
       else (setSearch(''), setSearchText(null), setView({}))
     } else if (event.type === 'calendar') {
       refreshCalendars()
+    } else if (event.type === 'event') {
+      // A reminder was clicked: its event, in the calendar.
+      showEvent(new Date(event.start), event.id)
     } else if (event.type === 'scheduled') {
       refreshScheduled()
     } else if (event.type === 'outbox') {
@@ -643,6 +648,23 @@ export function App() {
   }, [])
   // Another view, picked anywhere, takes the calendar's place.
   useEffect(() => setCalendarOpen(false), [viewKey])
+
+  // Events made, changed and answered, from the calendar, the day beside the mail or the palette; and the day and event
+  // a reminder or a link shows, once the calendar is there to show it.
+  const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
+  const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode } | null>(null)
+  useEffect(() => {
+    if (!showInCalendar || !calendarOpen || !calendarView.current) return
+    if (showInCalendar.mode) calendarView.current.setMode(showInCalendar.mode)
+    calendarView.current.show(showInCalendar.day, showInCalendar.id)
+    setShowInCalendar(null)
+  }, [showInCalendar, calendarOpen])
+  function showEvent(day: Date, id?: string, mode?: Mode) {
+    if (!calendarOn) return
+    setOverlay(null)
+    openCalendar()
+    setShowInCalendar({ day, id, mode })
+  }
 
   useEffect(() => {
     const source = events()
@@ -1455,6 +1477,13 @@ export function App() {
     if (!link) return notify(`Dispatch does not know the link ${url}.`, false, 6000)
     const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
     if ('error' in target) return notify(target.error, false, 6000)
+    if ('calendar' in target) {
+      const asked = target.calendar
+      if (!calendarOn) return notify('The calendar is off: Settings → Calendar and People turns it on.', false, 6000)
+      if (composing) return notify('Send or close this message first.', false, 6000)
+      if (asked.action === 'event') return eventDialogs.actions.create(asked.draft, true)
+      return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
+    }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify('Send or close this message first.', false, 6000)
     setReading(false)
@@ -2202,6 +2231,9 @@ export function App() {
       case 'compose':
         compose()
         return true
+      case 'new-event':
+        if (calendarOn) eventDialogs.actions.create()
+        return calendarOn
       case 'compose-window':
         composeInWindow()
         return true
@@ -2269,7 +2301,7 @@ export function App() {
         runShortcut(found)
         return
       }
-      if (overlay) {
+      if (overlay || eventDialogs.open) {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
@@ -2399,6 +2431,8 @@ export function App() {
           { id: 'calendar-agenda', label: 'Agenda', group: 'Calendar', keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
         ]
       : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: k('day-panel'), run: toggleDay }]),
+    { id: 'new-event', label: 'New event', group: 'Calendar', keys: k('new-event'), run: () => eventDialogs.actions.create() },
+    { id: 'new-event-editor', label: 'New event in the editor', group: 'Calendar', run: () => eventDialogs.actions.create(undefined, true) },
     { id: 'subscribe-calendar', label: 'Subscribe to a calendar', group: 'Calendar', run: () => setOverlay({ name: 'subscribe-calendar' }) },
     { id: 'manage-calendars', label: 'Manage calendars', group: 'Calendar', run: () => setOverlay({ name: 'calendars' }) },
   ]
@@ -2846,7 +2880,7 @@ export function App() {
         )}
         <main>
           {calendarOpen ? (
-            <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} onManage={() => setOverlay({ name: 'calendars' })} />
+            <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} actions={eventDialogs.actions} onManage={() => setOverlay({ name: 'calendars' })} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -2947,6 +2981,7 @@ export function App() {
             calendars={calendars}
             accounts={accounts}
             version={calendarVersion}
+            actions={eventDialogs.actions}
             onDay={setDayShown}
             onClose={() => setDayShown(null)}
           />
@@ -2960,6 +2995,7 @@ export function App() {
             {hint('Today', 'calendar-today')}
             {hint('Events', 'calendar-next', 'calendar-previous')}
             {hint('Day, week, agenda', 'calendar-day', 'calendar-week', 'calendar-agenda')}
+            {hint('New event', 'calendar-new')}
             {hint('Shortcuts', 'shortcuts')}
           </footer>
         ) : inContacts && !openThread ? (
@@ -3022,6 +3058,7 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {eventDialogs.element}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(`Subscribed to ${c.name}`))} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'calendars' && (
         <CalendarSettings

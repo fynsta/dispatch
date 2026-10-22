@@ -24,10 +24,21 @@ let events
 let changes
 let gone
 let asked
-const server = createServer((req, res) => {
+// Writes are kept in `written`, as { method, path, params, body }, and answered as Google does.
+let written = []
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
-  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), auth: req.headers.authorization })
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  if (req.method !== 'GET') {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    written.push({ method: req.method, path: decodeURIComponent(url.pathname), params: Object.fromEntries(url.searchParams), body: text ? JSON.parse(text) : null })
+    if (req.method === 'DELETE') return res.writeHead(204).end()
+    return send(200, req.method === 'POST' ? { id: 'made' } : {})
+  }
+  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), auth: req.headers.authorization })
+  const one = decodeURIComponent(url.pathname).match(/^\/calendars\/([^/]+)\/events\/([^/]+)$/)
+  if (one) return send(200, Object.values(events).flat().find((e) => e.id === one[2]) ?? {})
   if (url.pathname === '/users/me/calendarList') return send(200, { items: list })
   const match = url.pathname.match(/^\/calendars\/([^/]+)\/events$/)
   if (!match) return send(404, { error: { message: 'Not found' } })
@@ -83,6 +94,7 @@ beforeEach(() => {
   changes = {}
   gone = new Set()
   asked = []
+  written = []
   oauth.hasScope.mockResolvedValue(true)
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-gcal-')))
@@ -158,5 +170,51 @@ describe('Google calendars', () => {
     await calendars.refreshNow()
     expect(calendars.list()).toEqual([])
     expect(asked).toEqual([])
+  })
+})
+
+describe('writing to Google calendars', () => {
+  const calendar = { remote: 'me@gmail.com' }
+
+  it('makes an event, in the zone it was given in, with its guests, its reminder and a Meet link, telling the guests', async () => {
+    await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminder: 15, meeting: true })
+    const [made] = written
+    expect(made).toMatchObject({ method: 'POST', path: '/calendars/me@gmail.com/events', params: { sendUpdates: 'all', conferenceDataVersion: '1' } })
+    expect(made.body).toMatchObject({
+      summary: 'Lunch',
+      location: 'Café Rosa',
+      start: { dateTime: iso(soon), timeZone: 'Europe/Berlin' },
+      end: { dateTime: iso(soon + HOUR), timeZone: 'Europe/Berlin' },
+      attendees: [{ email: 'anna@example.com', displayName: 'Anna' }],
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 15 }] },
+      conferenceData: { createRequest: { conferenceSolutionKey: { type: 'hangoutsMeet' } } },
+    })
+  })
+
+  it('changes one occurrence by its instance’s ID, or the whole series moved by as much', async () => {
+    const key = iso(soon + 7 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 7 * 24 * HOUR + HOUR / 4) }, repeats: true }
+    await gcal.update(account, calendar, resource, { summary: 'Once' }, { which: 'one' })
+    expect(written[0]).toMatchObject({ method: 'PATCH', path: `/calendars/me@gmail.com/events/standup_${new Date(key).toISOString().replace(/[-:]/g, '').replace('.000', '')}`, body: { summary: 'Once' } })
+    await gcal.update(account, calendar, resource, { start: iso(soon + 7 * 24 * HOUR + HOUR), end: iso(soon + 7 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { start: { dateTime: iso(soon + HOUR), timeZone: 'UTC' }, end: { dateTime: iso(soon + 2 * HOUR), timeZone: 'UTC' } } })
+  })
+
+  it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {
+    await gcal.remove(account, calendar, { href: 'lunch', key: iso(soon + 3 * HOUR), repeats: false }, { which: 'one' })
+    expect(written[0]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/lunch', params: { sendUpdates: 'all' } })
+    await gcal.respond(account, calendar, { href: 'standup' }, 'declined')
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { attendees: [{ email: 'anna@example.com', responseStatus: 'accepted' }, { email: 'me@gmail.com', responseStatus: 'declined', self: true }] } })
+    await expect(gcal.respond(account, calendar, { href: 'lunch' }, 'accepted')).rejects.toThrow('not invited')
+  })
+
+  it('keeps the reminders an event sets itself, and none when it sets none', async () => {
+    events['me@gmail.com'] = [{ ...lunch, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }, { method: 'email', minutes: 60 }] } }, { ...trip, reminders: { useDefault: false } }]
+    await calendars.refreshNow()
+    const shown = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
+    expect(shown.map((o) => [o.summary, calendars.event(o.id).reminder])).toEqual([
+      ['Lunch; with Lena, Jonas', 30],
+      ['Trip', null],
+    ])
   })
 })

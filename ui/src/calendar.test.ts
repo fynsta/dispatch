@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysOf, dayKey, firstDayOfWeek, isAllDay, layoutDay, onDay, step, titleOf, whenOf, type Occurrence } from './calendar'
+import { daysOf, dayKey, firstDayOfWeek, instantIn, isAllDay, layoutDay, onDay, step, titleOf, wallOf, whenOf, type Occurrence } from './calendar'
 
 // The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()
@@ -100,5 +100,16 @@ describe('whenOf', () => {
     expect(whenOf(occurrence(at('2026-10-22T09:30'), at('2026-10-22T11:00')))).toMatch(/9:30.*11:00/)
     expect(whenOf(occurrence('2026-10-22', '2026-10-23'))).toBe('All day')
     expect(whenOf(occurrence('2026-10-22', '2026-10-25'))).toMatch(/^All day, until (24 Oct|Oct 24)/)
+  })
+})
+
+describe('wall times in a zone', () => {
+  it('reads an instant on another zone’s clock, and back, across a change to winter time', () => {
+    const at = new Date('2026-10-25T00:30:00Z')
+    expect(wallOf(at, 'Europe/Berlin')).toEqual({ date: '2026-10-25', time: '02:30' })
+    expect(wallOf(at, 'America/New_York')).toEqual({ date: '2026-10-24', time: '20:30' })
+    expect(instantIn('2026-10-25', '12:00', 'Europe/Berlin').toISOString()).toBe('2026-10-25T11:00:00.000Z')
+    expect(instantIn('2026-10-24', '12:00', 'Europe/Berlin').toISOString()).toBe('2026-10-24T10:00:00.000Z')
+    expect(instantIn('2026-11-03', '09:15', 'Asia/Kolkata').toISOString()).toBe('2026-11-03T03:45:00.000Z')
   })
 })

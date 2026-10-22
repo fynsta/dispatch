@@ -76,6 +76,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Save to contacts (Google, Outlook) | `save-contact.js`, `/api/contacts/save`, `oauth.js` (`save-contacts` in `PERMISSIONS`) | `App.tsx` (`savable`, `saveToContacts`), `SaveContact.tsx` (asking for the permission) |
 | RSS / Atom / JSON feeds, OPML | `feeds.js` (store, fetching), `rss.js` (parsing) | `Feeds.tsx`, `Subscribe.tsx` (following one), `Sidebar.tsx` (`FeedsSection`) |
 | Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
+| Making, changing, answering events; reminders | `events.js` (iCalendar), `calendars.js` (Writing, Reminders), `/api/event`, `remind` in `main.js` | `Events.tsx` (line, editor, `useEventActions`), `parseEvent` in `times.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |
 | Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
 | AI providers, keys, usage (see [AI.md](AI.md)) | `ai.js` | `Ai.tsx` (`AiSettings`) |

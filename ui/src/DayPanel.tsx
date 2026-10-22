@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Account, CalendarInfo } from './api'
 import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
+import { slotDraft, writableOf, type EventActions } from './Events'
 import { DayColumn, EventDetail, Hours, useOccurrences } from './CalendarView'
 import { titled, useKey } from './keys'
 
@@ -18,6 +19,7 @@ export function DayPanel({
   calendars,
   accounts,
   version,
+  actions,
   onDay: setDay,
   onClose,
 }: {
@@ -26,6 +28,7 @@ export function DayPanel({
   calendars: CalendarInfo[]
   accounts: Account[]
   version: number
+  actions: EventActions
   onDay: (day: Date) => void
   onClose: () => void
 }) {
@@ -39,6 +42,7 @@ export function DayPanel({
   const list = occurrences ?? []
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
+  const writable = new Set(writableOf(calendars).map((c) => c.id))
 
   // Opens at the invitation's time, or the hour before now.
   useLayoutEffect(() => {
@@ -62,7 +66,7 @@ export function DayPanel({
         </button>
       </div>
       {open ? (
-        <EventDetail id={open.id} color={colors(open)} onClose={() => setOpen(null)} />
+        <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} />
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">No calendars yet: ⌘K → Manage calendars sets them up.</p>}
@@ -77,7 +81,16 @@ export function DayPanel({
           )}
           <div className="day-panel-hours" ref={hours}>
             <Hours />
-            <DayColumn day={day} occurrences={list} colors={colors} proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null} onOpen={setOpen} />
+            <DayColumn
+              day={day}
+              occurrences={list}
+              colors={colors}
+              proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null}
+              onOpen={setOpen}
+              onMove={actions.move}
+              movable={(o) => writable.has(o.calendar)}
+              onSlot={(at) => actions.create(slotDraft(at), true)}
+            />
           </div>
         </>
       )}

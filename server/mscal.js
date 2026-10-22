@@ -1,6 +1,7 @@
 import { needsAccess } from './apis.js'
 import { CALENDAR_SCOPE } from './graph.js'
-import { fold, stamp } from './ical.js'
+import { NO_ALARM } from './events.js'
+import { fold, stamp, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
 
 /*
@@ -20,6 +21,8 @@ const DAY = 86_400_000
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
+// The line that names, in an occurrence's iCalendar, the series it is one of.
+export const SERIES = 'X-DISPATCH-SERIES'
 const NO_ACCESS = 'Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.'
 
 /** Where Graph is asked, for the tests' stand-in. */
@@ -42,15 +45,22 @@ export async function checkAccess(account) {
 }
 
 /** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants. */
-async function graph(account, url) {
+async function graph(account, url, { method = 'GET', body } = {}) {
   const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${url}`, {
-    headers: { authorization: `Bearer ${await token(account)}`, prefer: 'outlook.timezone="UTC", odata.maxpagesize=200' },
+    method,
+    headers: {
+      authorization: `Bearer ${await token(account)}`,
+      prefer: 'outlook.timezone="UTC", odata.maxpagesize=200',
+      ...(body && { 'content-type': 'application/json' }),
+    },
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
     throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.')
   })
-  const answer = await response.json().catch(() => ({}))
+  const answer = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
+  if (method === 'DELETE' && response.status === 404) return {}
   if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'calendars')
   throw Object.assign(new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`), { status: response.status, code: answer.error?.code })
 }
@@ -151,6 +161,87 @@ function icsOf(account, event) {
   }
   const meeting = event.onlineMeeting?.joinUrl ?? event.onlineMeetingUrl
   if (meeting) lines.push(`URL:${meeting}`)
+  // An occurrence names its series, which changes all of them; and whether, and when, it reminds.
+  if (event.seriesMasterId) lines.push(`${SERIES}:${event.seriesMasterId}`)
+  if (event.isReminderOn === false) lines.push(`${NO_ALARM}:TRUE`)
+  else if (Number.isFinite(event.reminderMinutesBeforeStart)) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${event.reminderMinutesBeforeStart}M`, 'END:VALARM')
   lines.push('END:VEVENT', 'END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+// --- Writing
+
+const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** A draft's time as Graph takes one: a wall time and its zone; a day's midnight here, all day. */
+function timeOf(at, allDay, zone) {
+  if (allDay) return { dateTime: `${at.slice(0, 10)}T00:00:00`, timeZone: here() }
+  const wall = zone && wallIn(Date.parse(at), zone)
+  if (!wall) return { dateTime: new Date(at).toISOString().replace(/Z$/, ''), timeZone: 'UTC' }
+  return { dateTime: wall.replace(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, '$1-$2-$3T$4:$5:$6'), timeZone: zone }
+}
+
+/** A draft (see events.js) as the fields of a Graph event, those it gives. */
+function bodyOf(draft, account) {
+  const body = {}
+  if (typeof draft.summary === 'string') body.subject = draft.summary.trim()
+  if (typeof draft.location === 'string') body.location = { displayName: draft.location.trim() }
+  if (typeof draft.description === 'string') body.body = { contentType: 'text', content: draft.description.trim() }
+  if (draft.start) {
+    body.isAllDay = Boolean(draft.allDay)
+    body.start = timeOf(draft.start, draft.allDay, draft.timeZone)
+    body.end = timeOf(draft.end && draft.end > draft.start ? draft.end : draft.start, draft.allDay, draft.timeZone)
+  }
+  if (Array.isArray(draft.guests)) {
+    body.attendees = draft.guests
+      .filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase())
+      .map((g) => ({ emailAddress: { address: g.address, ...(g.name && { name: g.name }) }, type: 'required' }))
+  }
+  if (typeof draft.reminder === 'number') Object.assign(body, { isReminderOn: true, reminderMinutesBeforeStart: draft.reminder })
+  else if (draft.reminder === 'none') body.isReminderOn = false
+  if (draft.meeting) body.isOnlineMeeting = true
+  return body
+}
+
+/** The series an occurrence kept as `ics` is one of, or the event itself. */
+const seriesOf = ({ href, ics }) => ics?.match(new RegExp(`^${SERIES}:(.+)$`, 'm'))?.[1].trim() ?? href
+
+/** Makes an event in a calendar from a draft; Graph invites its guests itself. */
+export async function create(account, calendar, draft) {
+  const made = await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body: bodyOf(draft, account) })
+  return { href: made.id }
+}
+
+/**
+ * Changes an occurrence (a resource of its own here), or with `which` 'all' its series, moved by as much as this one is
+ * from `was` ({ start, end }).
+ */
+export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
+  const { href, was, repeats } = resource
+  const body = bodyOf(draft, account)
+  if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
+  const series = seriesOf(resource)
+  if (draft.start && was) {
+    const master = await graph(account, `me/events/${encodeURIComponent(series)}`)
+    const by = Date.parse(draft.start) - Date.parse(was.start)
+    const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
+    const begins = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`) + by
+    body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
+    body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
+    // The series starts on the day its first occurrence now does.
+    if (master.recurrence?.range) body.recurrence = { ...master.recurrence, range: { ...master.recurrence.range, startDate: new Date(begins).toISOString().slice(0, 10) } }
+  }
+  await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
+}
+
+/** Deletes an occurrence, or its series; Graph tells the guests. */
+export async function remove(account, calendar, resource, { which = 'all' } = {}) {
+  const id = resource.repeats && which !== 'one' ? seriesOf(resource) : resource.href
+  await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** Answers an invitation in the calendar, all of a series: accepted, tentative or declined; Graph tells the organizer. */
+export async function respond(account, calendar, resource, answer) {
+  const action = { accepted: 'accept', tentative: 'tentativelyAccept', declined: 'decline' }[answer]
+  await graph(account, `me/events/${encodeURIComponent(seriesOf(resource))}/${action}`, { method: 'POST', body: { sendResponse: true } })
 }

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { CALDAV, PASSWORD, serversReady, testAccount } from '../test/mail-servers.js'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { CALDAV, MAILPIT, PASSWORD, serversReady, testAccount } from '../test/mail-servers.js'
 import { saveAccount } from './accounts.js'
 import * as caldav from './caldav.js'
 import * as calendars from './calendars.js'
@@ -53,11 +53,11 @@ describe('finding the server', () => {
   })
 
   it('says so when the account has no calendars there', async () => {
-    await expect(caldav.find(account, CALDAV)).rejects.toThrow('localhost:31232 has no calendars for this account.')
+    await expect(caldav.find(account, CALDAV)).rejects.toThrow(`${new URL(CALDAV).host} has no calendars for this account.`)
   })
 
   it('says so when nothing there is a calendar server', async () => {
-    await expect(caldav.find(account, 'http://localhost:31080/')).rejects.toThrow(/localhost:31080/)
+    await expect(caldav.find(account, `${MAILPIT}/`)).rejects.toThrow(new URL(MAILPIT).host)
   })
 })
 
@@ -114,5 +114,68 @@ describe('syncing', () => {
     } finally {
       calendars.close()
     }
+  })
+})
+
+describe('writing', () => {
+  let path
+  let withCalendar
+  let calendarId
+  beforeEach(async () => {
+    path = await makeCalendar('Home')
+    withCalendar = saveAccount({ ...account, calendar: { url: await caldav.find(account, CALDAV) } })
+    calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-calendars-')))
+    await calendars.refreshNow(account.id, { list: true })
+    calendarId = calendars.list().find((c) => c.source === account.id).id
+  })
+  afterEach(() => calendars.close())
+
+  const shown = () => calendars.between(soon - HOUR, soon + 30 * 24 * HOUR).filter((o) => o.calendar === calendarId)
+  const onServer = async (uid) => (await dav(`${path}${uid}.ics`, 'GET')).text()
+
+  it('makes an event on the server, and leaves inviting its guests to Dispatch, as Radicale does not schedule', async () => {
+    const { mail } = await calendars.create(calendarId, { summary: 'Dentist', location: 'Praxis', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@test.local' }] })
+    expect(shown().map((o) => [o.summary, o.location, o.start])).toEqual([['Dentist', 'Praxis', new Date(soon).toISOString()]])
+    expect(mail).toEqual([{ method: 'REQUEST', ics: expect.stringContaining('METHOD:REQUEST'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Dentist' }])
+    expect(mail[0].ics.replace(/\r\n /g, '')).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN="Anna":mailto:anna@test.local')
+  })
+
+  it('changes one occurrence of a repeating event, then all of them, and deletes one and then the rest', async () => {
+    await put(path, 'standup', event('standup', 'Standup', soon, ['RRULE:FREQ=DAILY;COUNT=3']))
+    await calendars.refreshNow(account.id)
+    const [, second] = shown()
+    await calendars.change(second.id, { summary: 'Standup, later', start: new Date(soon + 26 * HOUR).toISOString(), end: new Date(soon + 27 * HOUR).toISOString() }, { which: 'one' })
+    expect(shown().map((o) => [o.summary, o.start])).toEqual([
+      ['Standup', new Date(soon).toISOString()],
+      ['Standup, later', new Date(soon + 26 * HOUR).toISOString()],
+      ['Standup', new Date(soon + 48 * HOUR).toISOString()],
+    ])
+    expect(await onServer('standup')).toContain('RECURRENCE-ID')
+    await calendars.change(shown()[0].id, { location: 'Room 4' }, { which: 'all' })
+    expect(shown().map((o) => o.location)).toEqual(['Room 4', 'Room 4', 'Room 4'])
+    await calendars.remove(shown()[2].id, { which: 'one' })
+    expect(shown().map((o) => o.summary)).toEqual(['Standup', 'Standup, later'])
+    await calendars.remove(shown()[0].id, { which: 'all' })
+    expect(shown()).toEqual([])
+    expect((await dav(`${path}standup.ics`, 'GET')).status).toBe(404)
+  })
+
+  it('answers an invitation in the calendar, and leaves telling its organizer to Dispatch', async () => {
+    await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
+    await calendars.refreshNow(account.id)
+    const id = calendars.inCalendar(account.id, 'party')
+    const { mail } = await calendars.respond(id, 'tentative')
+    expect(shown().map((o) => o.answer)).toEqual(['tentative'])
+    expect(await onServer('party')).toContain(`ATTENDEE;PARTSTAT=TENTATIVE:mailto:${account.email}`)
+    expect(mail).toEqual([{ method: 'REPLY', ics: expect.stringContaining('METHOD:REPLY'), to: [{ name: 'Anna', address: 'anna@test.local' }], summary: 'Party' }])
+  })
+
+  it('refuses a change to an event changed elsewhere meanwhile', async () => {
+    await put(path, 'lunch', event('lunch', 'Lunch'))
+    await calendars.refreshNow(account.id)
+    const [lunch] = shown()
+    await put(path, 'lunch', event('lunch', 'Lunch, moved', soon + HOUR))
+    await expect(calendars.change(lunch.id, { summary: 'Mine' })).rejects.toThrow('changed elsewhere')
+    void withCalendar
   })
 })

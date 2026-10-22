@@ -63,7 +63,9 @@ export const SHORTCUTS: Shortcut[] = [
   act('spam', 'Spam / not spam', '!'),
   act('unsubscribe', 'Unsubscribe', '⌘U'),
   shortcut('Act', ANYWHERE)('undo', 'Undo', 'Z', '⌘Z'),
-  shortcut('Act', ANYWHERE)('compose', 'Compose', 'C'),
+  // In the calendar, C makes an event instead.
+  act('compose', 'Compose', 'C'),
+  shortcut('Act', ANYWHERE)('new-event', 'New event', 'B'),
   shortcut('Act', ANYWHERE)('compose-window', 'Compose in its own window', '⇧C'),
   act('reply', 'Reply', 'R'),
   act('reply-all', 'Reply all', 'A'),
@@ -93,6 +95,12 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-day', 'Day', 'D', '⌘1'),
   calendar('calendar-week', 'Week', 'W', '⌘2'),
   calendar('calendar-agenda', 'Agenda', 'A', '⌘3'),
+  calendar('calendar-new', 'New event', 'C'),
+  calendar('calendar-edit', 'Edit an event', 'E'),
+  calendar('calendar-delete', 'Delete an event', '#', '⌘⌫'),
+  calendar('calendar-yes', 'Going: Yes', 'Y'),
+  calendar('calendar-maybe', 'Going: Maybe', 'M'),
+  calendar('calendar-no', 'Going: No', 'N'),
 
   shortcut('More', ANYWHERE)('refresh', 'Refresh', '⌘R'),
   more('source', 'Show original', '⌥⌘U'),

@@ -58,8 +58,10 @@ async function request(account, url, { method = 'PROPFIND', depth, body, headers
     throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
   })
   if (res.status === 401) throw Object.assign(new Error(`${hostOf(url)} did not accept the account’s password for its calendars.`), { status: 401 })
+  // An event changed meanwhile elsewhere no longer has the ETag it was changed from.
+  if (res.status === 412) throw Object.assign(new Error('The event was changed elsewhere meanwhile. Try again once it has been fetched.'), { status: 412 })
   if (!res.ok) throw Object.assign(new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`), { status: res.status })
-  return { url: res.url || url, text: await res.text() }
+  return { url: res.url || url, text: await res.text(), headers: res.headers }
 }
 
 /** A multistatus as [{ href, status, props, propsStatus }]: each response's props that came back 200, by their local names. */
@@ -209,4 +211,42 @@ async function byEtags(account, calendar) {
   const fetched = await fetchEvents(account, calendar.remote, changed)
   const removed = Object.keys(known).filter((href) => !listed.some((r) => r.href === href))
   return { cursor: 'etags', changed: fetched, removed }
+}
+
+// --- Writing
+
+/** Where a new event goes in a calendar: a file named by its UID. */
+export const hrefFor = (remote, uid) => new URL(`${encodeURIComponent(uid.replace(/[^\w.@-]/g, '-'))}.ics`, remote.endsWith('/') ? remote : `${remote}/`).href
+
+/**
+ * Puts an event's iCalendar at `href`: a new one (`create`) only if nothing is there yet, or one changed only if it still
+ * has the ETag it was read with, when it was read with one. Returns the ETag it has now, when the server says.
+ */
+export async function put(account, href, ics, { etag, create = !etag } = {}) {
+  const { headers } = await request(account, href, {
+    method: 'PUT',
+    body: ics,
+    headers: { 'content-type': 'text/calendar; charset=utf-8', ...(etag ? { 'if-match': etag } : create ? { 'if-none-match': '*' } : {}) },
+  })
+  return { etag: headers.get('etag') }
+}
+
+/** Deletes the event at `href`, if it still has the ETag it was read with; one already gone is gone. */
+export async function remove(account, href, { etag } = {}) {
+  try {
+    await request(account, href, { method: 'DELETE', headers: etag ? { 'if-match': etag } : {} })
+  } catch (error) {
+    if (error.status !== 404) throw error
+  }
+}
+
+const scheduling = new Map()
+
+/** Whether the server tells guests of events itself (RFC 6638), as its DAV header says; else Dispatch mails them. */
+export async function schedules(account, remote) {
+  if (!scheduling.has(remote)) {
+    const answer = await request(account, remote, { method: 'OPTIONS' }).catch(() => null)
+    scheduling.set(remote, /calendar-auto-schedule/i.test(answer?.headers.get('dav') ?? ''))
+  }
+  return scheduling.get(remote)
 }

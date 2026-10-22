@@ -596,6 +596,21 @@ npm run package</code></pre>
               </li>
               <li>Each calendar has its color; events you said no to are struck through, and those you said maybe to are striped.</li>
             </ul>
+            <h3>Making and changing events</h3>
+            <p>
+              <kbd>B</kbd>, anywhere, or <kbd>C</kbd> in the calendar, makes an event from one line, read as you type it: “Lunch with Anna tomorrow 12:30 for 1h at
+              Café Rosa” is lunch tomorrow from half past twelve for an hour, at Café Rosa. A range (“10–11:30”) gives the end; a day alone is all day, and “for
+              3 days” lasts three. <kbd>↵</kbd> makes it, in the calendar you last made one in; <kbd>Tab</kbd> opens the whole editor with it.
+            </p>
+            <ul>
+              <li>The editor, also double-clicking an empty hour or day, or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, picks the calendar, the times and the time zone they are in, where, the guests, the reminder and notes; for a Google or Microsoft account, it also adds a Meet or Teams link. <kbd>⌘↵</kbd> makes or saves it.</li>
+              <li><kbd>E</kbd> edits the event picked, if it is your own; dragging it moves it to another time, or another day of the week, and dragging its bottom edge changes how long it is.</li>
+              <li><kbd>#</kbd> deletes it, after asking. A repeating event asks whether to change or delete this one (<kbd>T</kbd>) or all of them (<kbd>A</kbd>).</li>
+              <li><kbd>Y</kbd>, <kbd>M</kbd> and <kbd>N</kbd>, or the buttons in the event, answer an invitation in the calendar: Google, Microsoft or the CalDAV server tell the organizer, or else Dispatch mails them the answer. Yes, Maybe and No on an invitation in the inbox answer the same way, once its account's calendar is shown, so the calendar shows the answer too.</li>
+              <li>Guests are invited by Google and Microsoft themselves; for a CalDAV calendar whose server does not invite them, Dispatch mails the invitation from the account, and tells them when the event moves or is called off.</li>
+              <li>A notification comes before each event: as long before as the event says, or ten minutes before one that says nothing, with <strong>Join</strong> for its Zoom, Meet or Teams link. Clicking it shows the event in the calendar. It comes, and with a sound, as Settings → Notifications says for mail.</li>
+              <li>Subscriptions are read only.</li>
+            </ul>
             <h3>Setting calendars up</h3>
             <p>
               <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, sets them up: <strong>Show its calendars</strong> shows a Google or Microsoft
@@ -755,6 +770,7 @@ npm run package</code></pre>
                   <li>Calendar <kbd>G</kbd> <kbd>C</kbd></li>
                   <li>Turn on the calendar, while it is off</li>
                   <li>Today <kbd>T</kbd>, Day <kbd>D</kbd>, Week <kbd>W</kbd>, Agenda <kbd>A</kbd>, in the calendar</li>
+                  <li>New event <kbd>B</kbd>, and New event in the editor</li>
                   <li>Show / Hide the day <kbd>D</kbd></li>
                   <li>Subscribe to a calendar</li>
                   <li>Manage calendars</li>
@@ -874,7 +890,8 @@ npm run package</code></pre>
                     <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
                     <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
-                    <tr><td><kbd>C</kbd></td><td>Compose</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>Compose, but in the calendar</td></tr>
+                    <tr><td><kbd>B</kbd></td><td>New event, anywhere</td></tr>
                     <tr><td><kbd>⇧C</kbd></td><td>Compose in its own window</td></tr>
                     <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
                     <tr><td><kbd>⌥⌘U</kbd></td><td>Show original</td></tr>
@@ -889,6 +906,10 @@ npm run package</code></pre>
                     <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous event</td></tr>
                     <tr><td><kbd>Enter</kbd> <kbd>Esc</kbd></td><td>Open / close an event</td></tr>
                     <tr><td><kbd>D</kbd> <kbd>W</kbd> <kbd>A</kbd></td><td>Day / week / agenda, also <kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td></tr>
+                    <tr><td><kbd>C</kbd></td><td>New event</td></tr>
+                    <tr><td><kbd>E</kbd></td><td>Edit an event</td></tr>
+                    <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete an event</td></tr>
+                    <tr><td><kbd>Y</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
                   </tbody>
                 </table>
                 <h3>In the composer</h3>
@@ -935,7 +956,7 @@ npm run package</code></pre>
 
             <h3>dispatch:</h3>
             <p>
-              <code>dispatch:</code> links open the composer, a search or a folder, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
+              <code>dispatch:</code> links open the composer, a search, a folder, the calendar or a new event, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
               them. A link only ever opens something; what to send stays yours to send.
             </p>
             <table>
@@ -946,15 +967,20 @@ npm run package</code></pre>
                 <tr><td><code>dispatch://compose</code></td><td>The composer</td><td><code>to</code>, <code>cc</code>, <code>bcc</code>, <code>subject</code>, <code>body</code>, <code>from</code></td></tr>
                 <tr><td><code>dispatch://search</code></td><td>A search</td><td><code>q</code>, <code>account</code></td></tr>
                 <tr><td><code>dispatch://open</code></td><td>A folder, or without one the inbox</td><td><code>account</code>, <code>folder</code></td></tr>
+                <tr><td><code>dispatch://calendar</code></td><td>The calendar, at a day, or today</td><td><code>date</code>, <code>view</code> (<code>day</code>, <code>week</code> or <code>agenda</code>)</td></tr>
+                <tr><td><code>dispatch://event</code></td><td>The editor, with a new event filled in, to make or not</td><td><code>title</code>, <code>start</code>, <code>end</code>, <code>location</code>, <code>notes</code></td></tr>
               </tbody>
             </table>
             <p>
               <code>account</code> and <code>from</code> take an address, or an account's name in Dispatch; <code>folder</code> takes a folder's name, path or role,
-              such as <code>sent</code> or <code>done</code>. Without <code>account</code>, <code>open</code> shows the inbox of all accounts. For example:
+              such as <code>sent</code> or <code>done</code>. Without <code>account</code>, <code>open</code> shows the inbox of all accounts. <code>date</code>,
+              <code>start</code> and <code>end</code> take a day (<code>2026-11-03</code>), which makes the event all day, or a time with its zone
+              (<code>2026-11-03T12:30:00+01:00</code>); without an end it lasts an hour. For example:
             </p>
             <pre><code>open 'dispatch://compose?to=anna@example.com&amp;subject=Lunch%3F&amp;from=me@work.com'
 open 'dispatch://search?q=from%3Aanna+has%3Aattachment&amp;account=me@work.com'
-open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pre>
+open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'
+open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:00&amp;location=Caf%C3%A9+Rosa'</code></pre>
 
             <h3>Notifications</h3>
             <p>
@@ -966,6 +992,7 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
               Settings → Notifications turns them off, or keeps them to mail from people you've written to, so newsletters and strangers come in quietly; it
               also leaves out the sound, or, with several accounts, some of them. Muted conversations and feeds never notify. The Dock icon shows how many
               messages in the inboxes are unread, or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
+              Events remind with a notification of their own: see <a href="#calendar">Calendar</a>.
             </p>
           </div>
         </section>

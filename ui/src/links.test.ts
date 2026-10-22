@@ -34,6 +34,21 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch:///compose?to=a@b.c')).toMatchObject({ action: 'compose', mail: { to: 'a@b.c' } })
   })
 
+  it('reads calendar, at a day and in a view, or today as it was', () => {
+    expect(parseLink('dispatch://calendar?date=2026-11-03&view=Agenda')).toEqual({ action: 'calendar', date: new Date(2026, 10, 3), view: 'agenda' })
+    expect(parseLink('dispatch://calendar')).toEqual({ action: 'calendar', date: null, view: null })
+    expect(parseLink('dispatch://calendar?date=soon&view=month')).toEqual({ action: 'calendar', date: null, view: null })
+  })
+
+  it('reads event as a new event to fill in: timed, an hour without an end, or all day by days', () => {
+    expect(parseLink('dispatch://event?title=Lunch+with+Anna&start=2026-11-03T12:30:00%2B01:00&location=Caf%C3%A9%20Rosa&notes=Booked')).toEqual({
+      action: 'event',
+      draft: { summary: 'Lunch with Anna', location: 'Café Rosa', description: 'Booked', allDay: false, start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z' },
+    })
+    expect(parseLink('dispatch://event?title=Trip&start=2026-11-03&end=2026-11-05')).toMatchObject({ draft: { allDay: true, start: '2026-11-03', end: '2026-11-06' } })
+    expect(parseLink('dispatch://event?title=Sometime')).toEqual({ action: 'event', draft: { summary: 'Sometime', location: '', description: '' } })
+  })
+
   it('knows no other action, and no other kind of link', () => {
     for (const url of ['dispatch://send?to=a@b.c', 'dispatch://delete', 'dispatch://', 'dispatch://open/inbox/more', 'mailto:a@b.c', 'https://example.com/']) {
       expect(parseLink(url)).toBeNull()

@@ -135,3 +135,29 @@ export const upcoming = (occurrences: Occurrence[], now = Date.now()) => occurre
 
 export const minutesOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes()
 export const DAY_MS = DAY
+
+/** The zone this Mac is in. */
+export const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** An instant as a date (YYYY-MM-DD) and a time (HH:MM) on the clock in `zone`. */
+export function wallOf(at: Date, zone = hereZone()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  )
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+}
+
+/** When a date and a time on the clock in `zone` happen: the instant whose wall time there they are. */
+export function instantIn(date: string, time: string, zone = hereZone()) {
+  const [y, mo, d] = date.split('-').map(Number)
+  const [h, mi] = time.split(':').map(Number)
+  const wall = Date.UTC(y, mo - 1, d, h, mi)
+  // The offset at the wall time read as UTC is near enough to find the instant, and the offset there is the right one.
+  const offset = (instant: number) => {
+    const w = wallOf(new Date(instant), zone)
+    return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
+  }
+  return new Date(wall - offset(wall - offset(wall)))
+}

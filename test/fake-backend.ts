@@ -144,6 +144,8 @@ export class FakeServer {
   imported: Imported = { added: 0, known: 0, failed: [] }
   /** What GET event adds to an occurrence, by its ID: its description, organizer, guests and link to join. */
   eventDetails: Record<string, Partial<CalendarEvent>> = {}
+  /** What was asked of events: made, changed, deleted or answered. */
+  changed: Record<string, unknown>[] = []
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
   private nextUid = 10_000
@@ -441,7 +443,45 @@ export class FakeServer {
       const o = this.occurrences.find((x) => x.id === params.get('id'))
       if (!o) throw new Refusal('That event is no longer in the calendar.', 404)
       const calendar = this.calendars.find((c) => c.id === o.calendar)
-      return { ...o, calendarName: calendar?.name ?? '', sequence: 0, description: '', cancelled: o.status === 'cancelled', organizer: null, attendees: [], url: null, meeting: null, ...this.eventDetails[o.id] }
+      return {
+        ...o,
+        calendarName: calendar?.name ?? '',
+        sequence: 0,
+        description: '',
+        cancelled: o.status === 'cancelled',
+        organizer: null,
+        attendees: [],
+        url: null,
+        meeting: null,
+        writable: Boolean(calendar?.writable && calendar.source !== 'subscription'),
+        kind: calendar?.source === 'subscription' ? 'subscription' : 'caldav',
+        mine: !o.answer,
+        reminder: o.allDay ? null : 10,
+        timeZone: null,
+        ...this.eventDetails[o.id],
+        answer: (o.answer as CalendarEvent['answer']) ?? null,
+      }
+    },
+    // Events made, changed, deleted and answered, kept in `changed` as asked, and in the occurrences as the server would.
+    'POST event': ({ body }) => {
+      this.changed.push({ made: body })
+      this.occurrences.push(occurrence(body.summary, body.start, body.end, { calendar: body.calendar, location: body.location ?? '' }))
+      return {}
+    },
+    'PATCH event': ({ body }) => {
+      this.changed.push({ changed: body })
+      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, ...(body.summary != null && { summary: body.summary }), ...(body.start && { start: body.start, end: body.end }) } : o))
+      return {}
+    },
+    'DELETE event': ({ params }) => {
+      this.changed.push({ deleted: params.get('id'), which: params.get('which') })
+      this.occurrences = this.occurrences.filter((o) => o.id !== params.get('id'))
+      return {}
+    },
+    'POST event/answer': ({ body }) => {
+      this.changed.push({ answered: body.id, answer: body.answer })
+      this.occurrences = this.occurrences.map((o) => (o.id === body.id ? { ...o, answer: body.answer } : o))
+      return { answer: body.answer }
     },
     'GET messages': ({ params }) => {
       const account = params.get('account')

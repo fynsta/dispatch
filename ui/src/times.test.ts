@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clock, describe as describeTime, parse, sendChoices, snoozeChoices } from './times'
+import { clock, describe as describeTime, parse, parseEvent, sendChoices, snoozeChoices } from './times'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
@@ -210,5 +210,46 @@ describe('sendChoices', () => {
 
   it('leaves out Monday morning on a Sunday, when it is tomorrow morning', () => {
     expect(sendChoices(at(10, 25, 10)).map((c) => c.label)).toEqual(['In an hour', 'Tomorrow morning', 'Tomorrow afternoon'])
+  })
+})
+
+describe('parseEvent', () => {
+  const event = (text: string) => {
+    const e = parseEvent(text, now)
+    return { ...e, start: e.start?.getTime() ?? null, end: e.end?.getTime() ?? null }
+  }
+
+  it('reads what, when, how long and where from one line', () => {
+    expect(event('Lunch with Anna tomorrow 12:30 for 1h at Café Rosa')).toEqual({
+      summary: 'Lunch with Anna',
+      location: 'Café Rosa',
+      start: at(10, 22, 12, 30).getTime(),
+      end: at(10, 22, 13, 30).getTime(),
+      allDay: false,
+    })
+  })
+
+  it('lasts an hour without a length, and takes "at" before a time as part of it', () => {
+    expect(event('Call Ben at 3pm')).toMatchObject({ summary: 'Call Ben', location: '', start: at(10, 21, 15).getTime(), end: at(10, 21, 16).getTime() })
+    expect(event('Standup fri 9:30 for 15 min')).toMatchObject({ summary: 'Standup', start: at(10, 23, 9, 30).getTime(), end: at(10, 23, 9, 45).getTime() })
+  })
+
+  it('reads a range as the start and the end', () => {
+    expect(event('Workshop 3.11. 10:00–12:30 @Room 4')).toMatchObject({ summary: 'Workshop', location: 'Room 4', start: at(11, 3, 10).getTime(), end: at(11, 3, 12, 30).getTime() })
+    expect(event('Party sat 10pm-1am')).toMatchObject({ start: at(10, 24, 22).getTime(), end: at(10, 25, 1).getTime() })
+  })
+
+  it('is all day for a day alone, or as long as the days it lasts', () => {
+    expect(event('Mum’s birthday nov 3')).toMatchObject({ summary: 'Mum’s birthday', allDay: true, start: at(11, 3, 0).getTime(), end: at(11, 4, 0).getTime() })
+    expect(event('Conference in Lisbon next week for 3 days')).toMatchObject({ summary: 'Conference in Lisbon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
+    expect(event('Offsite tomorrow all day')).toMatchObject({ summary: 'Offsite', allDay: true, start: at(10, 22, 0).getTime() })
+  })
+
+  it('reads an earlier time today as today, for an event already begun', () => {
+    expect(event('Review today 9:00')).toMatchObject({ start: at(10, 21, 9).getTime() })
+  })
+
+  it('has no start until the line gives a time', () => {
+    expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false })
   })
 })

@@ -5,12 +5,14 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import { saveAccount, setSecret } from '../server/accounts.js'
 
-export const IMAP = { host: 'localhost', port: 31143 }
-export const SMTP = { host: 'localhost', port: 31025 }
-export const SIEVE = { host: 'localhost', port: 34190 }
-export const LMTP = { host: 'localhost', port: 31124 }
-export const MAILPIT = 'http://localhost:31080'
-export const CALDAV = 'http://localhost:31232/'
+// DISPATCH_TEST_PORTS moves every port by as much, for servers of one's own beside another's (see test/servers.sh).
+const port = (n) => n + (Number(process.env.DISPATCH_TEST_PORTS) || 0)
+export const IMAP = { host: 'localhost', port: port(31143) }
+export const SMTP = { host: 'localhost', port: port(31025) }
+export const SIEVE = { host: 'localhost', port: port(34190) }
+export const LMTP = { host: 'localhost', port: port(31124) }
+export const MAILPIT = `http://localhost:${port(31080)}`
+export const CALDAV = `http://localhost:${port(31232)}/`
 export const PASSWORD = 'pass'
 
 /** A new password account on the test servers, saved with its password. */

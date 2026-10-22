@@ -14,6 +14,7 @@ import { discover, loginError } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
 import * as identities from './identities.js'
+import { draftOf } from './events.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
@@ -42,7 +43,8 @@ import { writing } from './write.js'
  * New mail is announced to the UI, through `broadcast`, which the caller may use too, or `tell`, which holds what it says
  * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say; what the Dock
  * shows of unread mail, as Settings → General says, to `onBadge(text)`; `move(items, to)` moves messages as /api/move does;
- * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
+ * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`;
+ * an event about to start, `onReminder(occurrence, { sound })`, as mail's notifications go (see calendars.js `due`).
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
@@ -54,7 +56,7 @@ import { writing } from './write.js'
  * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -98,6 +100,23 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       .refreshNow(accountId)
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
+
+  // Events remind before they start, while the calendar is on and notifications are; what came due while Dispatch was
+  // closed is not told again.
+  let remindedTo = Date.now()
+  const reminders = setInterval(() => {
+    const now = Date.now()
+    const since = remindedTo
+    remindedTo = now
+    const notifications = settings().notifications ?? {}
+    if (!calendarOn() || notifications.on === false) return
+    try {
+      for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound: notifications.sound !== false })
+    } catch (error) {
+      log.warn('calendars: could not look for reminders', { error })
+    }
+  }, 20_000)
+  reminders.unref?.()
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy, and the
   // unread counts, which come from it. It may have brought mail the user sent, so whom they have written to is worked out again.
@@ -409,6 +428,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const ics = inviteText(parsed.attachments)
     const invite = ics && readInvite(ics)
     if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: 'There is no invitation to answer here.' })
+    // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
+    const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
+    if (inCalendar) {
+      await mailGuests(account, (await calendars.respond(inCalendar, answer)).mail)
+      saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: answer })
+      broadcast({ type: 'calendar' })
+      log.info('rsvp: answered in the calendar', { account: account.id, answer })
+      return res.json({ answer, calendar: true })
+    }
     const content = replyTo(ics, { name: account.name, address: account.email }, answer)
     const words = ANSWER_WORDS[answer]
     const unsaved = await smtp.send(account, {
@@ -774,6 +802,72 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
+
+  // Events made, changed, deleted and answered in the calendars Dispatch can write to; see calendars.js. A draft is as
+  // events.js has it; `which` says whether a change to a repeating event is to this occurrence ('one') or all of them.
+  app.get('/api/calendars/writable', (req, res) => res.json(calendars.writable()))
+
+  app.post('/api/event', async (req, res) => {
+    const { calendar, ...fields } = req.body
+    const { mail } = await calendars.create(calendar, draftOf(fields))
+    await mailGuests(ownerOfCalendar(calendar), mail)
+    broadcast({ type: 'calendar' })
+    res.json({})
+  })
+
+  app.patch('/api/event', async (req, res) => {
+    const { id, which, ...fields } = req.body
+    // Moved, an occurrence goes by another ID.
+    const owner = ownerOfEvent(id)
+    const { mail } = await calendars.change(id, draftOf(fields), { which: which === 'one' ? 'one' : 'all' })
+    await mailGuests(owner, mail)
+    broadcast({ type: 'calendar' })
+    res.json({})
+  })
+
+  app.delete('/api/event', async (req, res) => {
+    const { id, which } = req.query
+    const owner = ownerOfEvent(id)
+    const { mail } = await calendars.remove(String(id), { which: which === 'one' ? 'one' : 'all' })
+    await mailGuests(owner, mail)
+    broadcast({ type: 'calendar' })
+    res.json({})
+  })
+
+  app.post('/api/event/answer', async (req, res) => {
+    const { id, answer } = req.body
+    const owner = ownerOfEvent(id)
+    const { mail } = await calendars.respond(id, answer)
+    await mailGuests(owner, mail)
+    broadcast({ type: 'calendar' })
+    res.json({ answer })
+  })
+
+  const ownerOfCalendar = (id) => listAccounts().find((a) => a.id === calendars.list().find((c) => c.id === id)?.source) ?? null
+  const ownerOfEvent = (id) => ownerOfCalendar(calendars.event(String(id))?.calendar)
+
+  /**
+   * Mails what a calendar leaves to Dispatch (see calendars.js): invitations to an event, that it is called off, or an
+   * answer, from the account the calendar is in, as iMIP has it.
+   */
+  async function mailGuests(account, mail = []) {
+    if (!account) return
+    const words = { REQUEST: 'Invitation', CANCEL: 'Cancelled' }
+    for (const { method, ics, to, summary } of mail) {
+      const people = to.map((p) => (p.name ? `"${p.name.replace(/"/g, "'")}" <${p.address}>` : p.address))
+      const answered = method === 'REPLY' && ics.match(/PARTSTAT=([A-Z-]+)/)?.[1]
+      const word = answered ? ANSWER_WORDS[answered.toLowerCase()] : words[method]
+      const name = account.name || account.email
+      const unsaved = await smtp.send(account, {
+        to: people.join(', '),
+        subject: `${word}: ${summary || 'Event'}`,
+        text: method === 'REQUEST' ? `${name} invites you to ${summary || 'an event'}.` : method === 'CANCEL' ? `${name} has called off ${summary || 'an event'}.` : `${name} has ${word.toLowerCase()} this invitation.`,
+        icalEvent: { method, content: ics },
+      })
+      if (unsaved) log.warn('calendars: mailed guests, but could not save to Sent', { account: account.id, error: unsaved })
+      log.info('calendars: mailed guests', { account: account.id, method, guests: to.length })
+    }
+  }
 
   // People to suggest as recipients, the most written to first.
   // Accounts whose inbox is all in the copy suggest from all their mail there; the rest from their newest 500 messages, over IMAP.

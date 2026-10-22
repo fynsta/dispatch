@@ -1,6 +1,6 @@
 # Calendar
 
-A design for calendars in Dispatch. Phase 1 is built: Google and Microsoft accounts, IMAP accounts' CalDAV calendars, and subscriptions. Everything after it is still to do. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
+A design for calendars in Dispatch. All three phases are built: reading Google and Microsoft accounts', IMAP accounts' CalDAV calendars and subscriptions; writing to the accounts' (subscriptions stay read only); and guests, reminders and links. [events.js](server/events.js) writes iCalendar for CalDAV; [gcal.js](server/gcal.js) and [mscal.js](server/mscal.js) write through their APIs. It builds on what is already here: [invite.js](server/invite.js) parses iCalendar, including the time zones Outlook defines itself; [feeds.js](server/feeds.js) shows how a second local store and a background fetcher fit in; [oauth.js](server/oauth.js) already gets tokens for further scopes; and [pictures.js](server/pictures.js) shows how to do without a scope Microsoft refuses.
 
 ## Where events come from
 
@@ -40,10 +40,14 @@ A copy, as the mail cache is: the servers have the events, so it can be built ag
 
 **Sync** runs at start, every five minutes, and at once when IDLE brings in an invitation, so the event is there as soon as the mail.
 
+**Writing** goes to the source and then fetches the calendar again, which brings back what the source made of it. A change to an occurrence of a repeating event is, for CalDAV, a VEVENT with its RECURRENCE-ID; for Google, a change to the instance (`<id>_<start>`); for Graph, to the occurrence, whose series `X-DISPATCH-SERIES` names. Changing all of them moves the event's own start by as much as the occurrence moved. A CalDAV PUT carries the ETag it was read with, so a change made elsewhere meanwhile is refused rather than lost.
+
+**Reminders** are kept per occurrence in `calendars.db` (`remind`, ms before the start): the event's first VALARM that shows or sounds; none when Google or Graph say it has none (`X-DISPATCH-NO-ALARM`); else ten minutes for a timed event. The server looks every twenty seconds for those come due and hands them to `onReminder` in main.js.
+
 ## What the user sees
 
 - **Calendar view.** In the sidebar, `G then C`, or ⌘K → Calendar, while it is on: Settings → Calendar and People turns it off, which takes it, the day beside the mail (`D`) and its commands away and stops fetching calendars. It takes the place of the list and the reader: a week (the default), a day, or an agenda. `⌘1`, `⌘2` and `⌘3` switch between them, `←` and `→` go a period back and ahead, `T` to today. In the agenda, `J` and `K` go from event to event, `↵` opens one, `#` deletes it, and `Y`, `M` and `N` answer an invitation.
-- **Day panel.** `0`, as in Superhuman, shows the day in a narrow column at the right, beside the mail, where the person panel otherwise is. Reading an invitation, it shows that day, with the event drawn over what is already there.
+- **Day panel.** `D`, shows the day in a narrow column at the right, beside the mail, where the person panel otherwise is. Reading an invitation, it shows that day, with the event drawn over what is already there.
 - **Invitations.** The card says what the event clashes with. Once the account's calendar is connected, Yes, Maybe and No answer through the provider, which also marks the event in the user's own calendar, as an answer by mail does not. Without a calendar, they answer by mail as today.
 - **New event.** `B` anywhere, or `C` in the calendar, takes one line, such as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa", read by [times.ts](ui/src/times.ts) and shown as it is read, as [When.tsx](ui/src/When.tsx) does; `↵` makes it. `Tab` opens the whole editor: the calendar, the time zone, guests through [AddressInput](ui/src/AddressInput.tsx), and a Meet or Teams link where the provider offers one.
 - **Guests.** Google (`sendUpdates=all`) and Graph invite them themselves. A CalDAV server that schedules (RFC 6638) does too; otherwise Dispatch sends an iMIP REQUEST the way the account sends mail, from a `requestFor()` beside `replyTo()`.

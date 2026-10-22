@@ -27,7 +27,7 @@ export function components(text) {
 }
 
 /** NAME;PARAM=a;PARAM="b;c:d":value, where a colon or semicolon in quotes belongs to the parameter. */
-function contentLine(raw) {
+export function contentLine(raw) {
   const parts = []
   let quoted = false
   let start = 0
@@ -220,3 +220,71 @@ export function fold(line) {
 export const block = (c) => [`BEGIN:${c.name}`, ...c.lines.map((l) => l.raw), ...c.children.flatMap(block), `END:${c.name}`]
 
 export const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+
+/** Text as an iCalendar value holds it, with its backslashes, semicolons, commas and line breaks escaped. */
+export const escapeText = (value = '') => value.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+
+/** A CN parameter for a person's name, if they have one. */
+export const cn = (name) => (name ? `;CN="${name.replace(/"/g, "'")}"` : '')
+
+/** When a time is, as a wall time in the IANA zone `zone` (YYYYMMDDTHHMMSS); null for a zone the system does not know. */
+export function wallIn(instant, zone) {
+  let parts
+  try {
+    parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        .formatToParts(new Date(instant))
+        .map((p) => [p.type, p.value]),
+    )
+  } catch {
+    return null
+  }
+  return `${parts.year}${parts.month}${parts.day}T${parts.hour}${parts.minute}${parts.second}`
+}
+
+/** Whether the system knows an IANA zone. */
+export const knownZone = (zone) => Boolean(zone) && wallIn(0, zone) != null
+
+const offsetText = (ms) => {
+  const minutes = Math.round(Math.abs(ms) / 60_000)
+  return `${ms < 0 ? '-' : '+'}${String(Math.floor(minutes / 60)).padStart(2, '0')}${String(minutes % 60).padStart(2, '0')}`
+}
+
+/**
+ * A VTIMEZONE for an IANA zone around an instant, as servers want one beside a time given in it: its offsets in that year
+ * and the next, from the changes the system knows between them, each a part without a rule of its own.
+ */
+export function zoneBlock(zone, around) {
+  const year = new Date(around).getUTCFullYear()
+  const offset = (ms) => wallMs(wallIn(ms, zone)) - ms
+  const from = Date.UTC(year, 0, 1)
+  const to = Date.UTC(year + 2, 0, 1)
+  const parts = []
+  let before = offset(from)
+  for (let at = from; at < to; at += DAY) {
+    const next = offset(at + DAY)
+    if (next === before) continue
+    // The hour of the change, then its minute.
+    let low = at
+    let high = at + DAY
+    while (high - low > 60_000) {
+      const middle = Math.floor((low + high) / 2 / 60_000) * 60_000
+      if (offset(middle) === before) low = middle
+      else high = middle
+    }
+    parts.push({ at: high, from: before, to: next })
+    before = next
+  }
+  const lines = ['BEGIN:VTIMEZONE', `TZID:${zone}`]
+  if (!parts.length) lines.push('BEGIN:STANDARD', 'DTSTART:19700101T000000', `TZOFFSETFROM:${offsetText(before)}`, `TZOFFSETTO:${offsetText(before)}`, 'END:STANDARD')
+  for (const part of parts) {
+    const kind = part.to > part.from ? 'DAYLIGHT' : 'STANDARD'
+    // A part begins at the wall time it changes from.
+    lines.push(`BEGIN:${kind}`, `DTSTART:${stamp(new Date(part.at + part.from)).replace('Z', '')}`, `TZOFFSETFROM:${offsetText(part.from)}`, `TZOFFSETTO:${offsetText(part.to)}`, `END:${kind}`)
+  }
+  lines.push('END:VTIMEZONE')
+  return lines
+}
+
+/** A wall time as YYYYMMDDTHHMMSS, its digits read as UTC, in ms. */
+export const wallMs = (wall) => Date.UTC(+wall.slice(0, 4), +wall.slice(4, 6) - 1, +wall.slice(6, 8), +wall.slice(9, 11), +wall.slice(11, 13), +wall.slice(13, 15))

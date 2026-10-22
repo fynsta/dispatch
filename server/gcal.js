@@ -1,5 +1,6 @@
 import { needsAccess } from './apis.js'
-import { block, components, first, fold, stamp } from './ical.js'
+import { block, components, first, fold, stamp, wallIn } from './ical.js'
+import { NO_ALARM } from './events.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
 
 /*
@@ -28,14 +29,21 @@ export async function checkAccess(account) {
   return API
 }
 
-async function google(account, path, params = {}) {
+async function google(account, path, params = {}, { method = 'GET', body } = {}) {
   const url = new URL(`${API}/${path}`)
   for (const [key, value] of Object.entries(params)) if (value != null) url.searchParams.set(key, String(value))
-  const response = await fetch(url, { headers: { authorization: `Bearer ${await accessToken(account)}` }, signal: AbortSignal.timeout(TIMEOUT) }).catch((error) => {
+  const response = await fetch(url, {
+    method,
+    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch((error) => {
     throw new Error(error.name === 'TimeoutError' ? 'Google Calendar took too long to answer.' : 'Could not reach Google Calendar.')
   })
-  const answer = await response.json().catch(() => ({}))
+  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
+  // An event deleted twice is gone, as asked.
+  if (method === 'DELETE' && response.status === 410) return {}
   const reasons = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d) => d.reason)
   if (reasons.some((r) => r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'calendars')
   throw Object.assign(new Error(answer.error?.message ?? `Google Calendar answered ${response.status}.`), { status: response.status })
@@ -119,21 +127,6 @@ const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').r
 const name = (person) => (person.displayName ? `;CN="${person.displayName.replace(/"/g, "'")}"` : '')
 const PARTSTAT = { needsAction: 'NEEDS-ACTION', accepted: 'ACCEPTED', declined: 'DECLINED', tentative: 'TENTATIVE' }
 
-/** When a time is, as a wall time in `zone` (YYYYMMDDTHHMMSS); null for a zone the system does not know. */
-function wallIn(instant, zone) {
-  let parts
-  try {
-    parts = Object.fromEntries(
-      new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        .formatToParts(new Date(instant))
-        .map((p) => [p.type, p.value]),
-    )
-  } catch {
-    return null
-  }
-  return `${parts.year}${parts.month}${parts.day}T${parts.hour}${parts.minute}${parts.second}`
-}
-
 /**
  * A start, end or original start as an iCalendar line: a day; or, for an event that repeats, a wall time in its zone, so
  * that its rule keeps the time of day; or else the instant, in UTC.
@@ -165,6 +158,88 @@ function veventOf(event) {
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${name(a)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
+  // The calendar's own reminders are Dispatch's ten minutes; those the event sets are its own, and none is none.
+  const reminders = event.reminders?.useDefault === false ? (event.reminders.overrides ?? []).filter((r) => r.method === 'popup') : null
+  if (reminders && !reminders.length) lines.push(`${NO_ALARM}:TRUE`)
+  for (const r of reminders ?? []) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${r.minutes}M`, 'END:VALARM')
   lines.push('END:VEVENT')
   return lines
+}
+
+// --- Writing
+
+/** A draft's time as Google has one: a day, or an instant with the zone it was given in. */
+const timeOf = (at, allDay, zone) => (allDay ? { date: at.slice(0, 10), dateTime: null } : { dateTime: new Date(at).toISOString(), timeZone: zone || undefined, date: null })
+
+/** A draft (see events.js) as the fields of a Google event, those it gives. */
+function bodyOf(draft, account) {
+  const body = {}
+  if (typeof draft.summary === 'string') body.summary = draft.summary.trim()
+  if (typeof draft.location === 'string') body.location = draft.location.trim()
+  if (typeof draft.description === 'string') body.description = draft.description.trim()
+  if (draft.start) {
+    const end = draft.end && draft.end > draft.start ? draft.end : draft.start
+    body.start = timeOf(draft.start, draft.allDay, draft.timeZone)
+    body.end = timeOf(end, draft.allDay, draft.timeZone)
+  }
+  if (Array.isArray(draft.guests)) {
+    body.attendees = draft.guests.filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase()).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))
+  }
+  if ('reminder' in draft) {
+    body.reminders = typeof draft.reminder === 'number' ? { useDefault: false, overrides: [{ method: 'popup', minutes: draft.reminder }] } : draft.reminder === 'none' ? { useDefault: false, overrides: [] } : { useDefault: true }
+  }
+  if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+  return body
+}
+
+const eventsOf = (calendar) => `calendars/${encodeURIComponent(calendar.remote)}/events`
+// Guests hear of what changes, and a Meet link is made when asked for.
+const TELL = { sendUpdates: 'all', conferenceDataVersion: 1 }
+
+/** An occurrence of a repeating event by Google's ID for it: the event's, and when its rule has it start. */
+const instanceId = (href, key) => `${href}_${key.length === 10 ? key.replace(/-/g, '') : stamp(new Date(key))}`
+
+/** Makes an event in a calendar from a draft; returns its ID, which names its resource. */
+export async function create(account, calendar, draft) {
+  const made = await google(account, eventsOf(calendar), TELL, { method: 'POST', body: bodyOf(draft, account) })
+  return { href: made.id }
+}
+
+/**
+ * Changes the occurrence `key` of the event `href` (see calendars.js), or with `which` 'all' the event and every occurrence,
+ * moved by as much as this one is from `was` ({ start, end }).
+ */
+export async function update(account, calendar, { href, key, was, repeats }, draft, { which = 'all' } = {}) {
+  const one = repeats && which === 'one'
+  const body = bodyOf(draft, account)
+  if (repeats && !one && draft.start && was) {
+    // The event's own start moves by as much, in its own zone.
+    const master = await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`)
+    const by = Date.parse(draft.start) - Date.parse(was.start)
+    const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
+    const from = master.start?.dateTime ?? master.start?.date
+    const begins = new Date(Date.parse(from) + by)
+    const zone = master.start?.timeZone ?? draft.timeZone
+    body.start = draft.allDay ? { date: begins.toISOString().slice(0, 10) } : { dateTime: begins.toISOString(), ...(zone && { timeZone: zone }) }
+    body.end = draft.allDay ? { date: new Date(begins.getTime() + Math.max(length, 86_400_000)).toISOString().slice(0, 10) } : { dateTime: new Date(begins.getTime() + length).toISOString(), ...(zone && { timeZone: zone }) }
+  }
+  const id = one ? instanceId(href, key) : href
+  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
+}
+
+/** Deletes the occurrence `key` of the event `href`, or the event, telling its guests. */
+export async function remove(account, calendar, { href, key, repeats }, { which = 'all' } = {}) {
+  const id = repeats && which === 'one' ? instanceId(href, key) : href
+  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, { sendUpdates: 'all' }, { method: 'DELETE' })
+}
+
+/** Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer. */
+export async function respond(account, calendar, { href }, answer) {
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
+  const event = await google(account, path)
+  const me = account.email.toLowerCase()
+  const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
+  const attendees = (event.attendees ?? []).map((a) => (a.self || a.email?.toLowerCase() === me ? { ...a, responseStatus: status } : a))
+  if (!attendees.some((a) => a.responseStatus === status && (a.self || a.email?.toLowerCase() === me))) throw new Error('You are not invited to that event.')
+  await google(account, path, { sendUpdates: 'all' }, { method: 'PATCH', body: { attendees } })
 }

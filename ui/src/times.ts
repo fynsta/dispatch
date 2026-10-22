@@ -68,6 +68,14 @@ export function remindChoices(now = new Date()): Choice[] {
  * "nov 3", "2026-11-03". Null for what it cannot read, or for a time already past.
  */
 export function parse(input: string, now = new Date()): Date | null {
+  return read(input, now)?.at ?? null
+}
+
+/**
+ * A time as `parse` reads it, and whether it gave a time of day or a day alone (whose morning `at` is). With `past`, a
+ * day already begun or gone is read too, as an event may be.
+ */
+export function read(input: string, now = new Date(), { past = false } = {}): { at: Date; timed: boolean } | null {
   let text = ` ${input.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')} `
 
   const relative = text.match(/^ (?:in )?(\d+(?:\.\d+)?|an?) ?([a-z]+) $/)
@@ -76,7 +84,7 @@ export function parse(input: string, now = new Date()): Date | null {
     const count = /^an?$/.test(relative[1]) ? 1 : Number(relative[1])
     // Whole days keep the time of day, across a change to or from summer time too.
     const days = (count * unit) / DAY
-    return Number.isInteger(days) ? on(now, days, now.getHours(), now.getMinutes()) : new Date(now.getTime() + count * unit)
+    return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
   }
 
   const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean } = { day: null, hour: null, minute: 0 }
@@ -91,7 +99,7 @@ export function parse(input: string, now = new Date()): Date | null {
     // A day the month doesn't have, such as 31.2., would roll over into the next.
     if (found.getMonth() !== month || found.getDate() !== day) return void (got.wrong = true)
     // A date without a year that has passed this year means next year's.
-    if (!yearGiven && on(found, 1, 0) <= now) found.setFullYear(year + 1)
+    if (!yearGiven && !past && on(found, 1, 0) <= now) found.setFullYear(year + 1)
     got.day = found
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
@@ -131,11 +139,11 @@ export function parse(input: string, now = new Date()): Date | null {
   if (!day) {
     // A time alone is the next time it comes round.
     const today = on(now, 0, hour!, minute)
-    return today > now ? today : on(now, 1, hour!, minute)
+    return { at: today > now || past ? today : on(now, 1, hour!, minute), timed: true }
   }
   const result = new Date(day)
   if (hour !== null) result.setHours(hour, minute, 0, 0)
-  return result > now ? result : null
+  return result > now || past ? { at: result, timed: hour !== null } : null
 }
 
 // A 12-hour clock says 2:05 PM, a 24-hour one 02:05, as the Mac does.
@@ -152,4 +160,76 @@ export function describe(date: Date, now = new Date()) {
   if (days > 1 && days < 7) return `${date.toLocaleDateString(undefined, { weekday: 'short' })}, ${time}`
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
   return `${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year })}, ${time}`
+}
+
+/** A new event as a line types it: what, when, for how long and where. */
+export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean }
+
+const LENGTH = / for (\d+(?:[.,]\d+)?|an?|half an?) ?(m|mins?|minutes?|h|hrs?|hours?|d|days?)(?= |$)/
+const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm)?'
+const RANGE = new RegExp(` (?:from )?(${CLOCK}) ?(?:-|–|to|until|till) ?(${CLOCK})(?= |$)`)
+const JOINS = new Set(['at', 'on', 'in'])
+
+/**
+ * A new event in a line, as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa": the longest run of words that is a
+ * time (see `read`), how long after " for" or as a range ("10–11:30"), and where after a last " at" or "@". Without a
+ * time of day it is all day; without a length an hour, or the day. Its start is null until the line gives a time.
+ */
+export function parseEvent(input: string, now = new Date()): EventLine {
+  let text = ` ${input.replace(/\s+/g, ' ').trim()} `
+  let length: number | null = null
+  let until: string | null = null
+  let allDay = false
+  const lower = () => text.toLowerCase()
+  const cut = (match: RegExpMatchArray, keep = ' ') => (text = text.slice(0, match.index!) + keep + text.slice(match.index! + match[0].length))
+
+  const lasts = lower().match(LENGTH)
+  if (lasts) {
+    const count = /^an?$/.test(lasts[1]) ? 1 : /^half/.test(lasts[1]) ? 0.5 : Number(lasts[1].replace(',', '.'))
+    length = count * UNITS.find(([pattern]) => pattern.test(lasts[2]))![1]
+    cut(lasts)
+  }
+  const whole = lower().match(/ all[ -]day(?= |$)/)
+  if (whole) (allDay = true), cut(whole)
+  const range = lower().match(RANGE)
+  // A range is two times, one of them at least with minutes or am or pm, not two numbers.
+  if (range && /:|am|pm/.test(range[1] + range[2])) {
+    until = range[2]
+    cut(range, ` ${range[1]} `)
+  }
+
+  const words = text.trim().split(' ').filter(Boolean)
+  let best: { from: number; to: number; at: Date; timed: boolean } | null = null
+  for (let from = 0; from < words.length; from++) {
+    for (let to = words.length; to > from; to--) {
+      if (best && to - from <= best.to - best.from) break
+      const run = words.slice(from, to)
+      if (JOINS.has(run[0].toLowerCase()) || JOINS.has(run.at(-1)!.toLowerCase())) continue
+      const found = read(run.join(' '), now, { past: true })
+      if (found) best = { from, to, ...found }
+    }
+  }
+  let rest = words
+  let start: Date | null = null
+  let end: Date | null = null
+  if (best) {
+    // A word that joins the time to the rest, as "at" in "lunch at 12", goes with the time.
+    const joined = best.from > 0 && JOINS.has(words[best.from - 1].toLowerCase()) ? 1 : 0
+    rest = [...words.slice(0, best.from - joined), ...words.slice(best.to)]
+    start = best.at
+    allDay ||= !best.timed
+    if (allDay) {
+      start = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+      end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.max(1, Math.round((length ?? DAY) / DAY)))
+    } else {
+      const ends = until && read(until, start, { past: true })
+      end = ends ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? 60 * MINUTE))
+      // A range that ends before it starts goes on past midnight.
+      if (end <= start) end = new Date(end.getTime() + DAY)
+    }
+  }
+  const at = rest.findLastIndex((w, i) => i > 0 && (w.toLowerCase() === 'at' || w === '@' || (w.startsWith('@') && w.length > 1)))
+  const place = at < 0 ? [] : rest[at].length > 1 && rest[at].startsWith('@') ? [rest[at].slice(1), ...rest.slice(at + 1)] : rest.slice(at + 1)
+  const what = at < 0 ? rest : rest.slice(0, at)
+  return { summary: what.join(' '), location: place.join(' '), start, end, allDay }
 }

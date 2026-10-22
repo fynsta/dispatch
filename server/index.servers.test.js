@@ -293,4 +293,33 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect((await api(`accounts/${account.id}/calendar`, undefined, 'DELETE')).calendar).toBeNull()
     expect(await api('calendars')).toEqual([])
   })
+
+  it('makes, moves and deletes an event in the account’s calendar, and mails its guest each time', async () => {
+    const auth = { authorization: `Basic ${Buffer.from(`${email}:${PASSWORD}`).toString('base64')}` }
+    await fetch(new URL(`/${encodeURIComponent(email)}/home/`, CALDAV), { method: 'MKCALENDAR', headers: auth })
+    await api(`accounts/${account.id}/calendar`, { url: CALDAV })
+    const home = (await api('calendars/writable')).find((c) => c.name === 'home')
+    const guest = `guest-${Date.now()}@test.local`
+    const start = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000 + 86_400_000)
+    const later = (hours) => new Date(start.getTime() + hours * 3600_000).toISOString()
+    await api('event', { calendar: home.id, summary: 'Planning', start: later(0), end: later(1), guests: [{ name: 'Gast', address: guest }] })
+    const span = query({ from: later(-1), to: later(5) })
+    const [made] = (await api(`occurrences?${span}`)).filter((o) => o.calendar === home.id)
+    expect(made).toMatchObject({ summary: 'Planning', start: later(0) })
+
+    const invited = await eventually(async () => (await delivered(`to:${guest}`))[0])
+    expect(invited.Subject).toBe('Invitation: Planning')
+    expect(await deliveredRaw(invited.ID)).toMatch(/Content-Type: text\/calendar; charset=utf-8; method=REQUEST/i)
+
+    await api('event', { id: made.id, start: later(2), end: later(3), allDay: false }, 'PATCH')
+    const [moved] = (await api(`occurrences?${span}`)).filter((o) => o.calendar === home.id)
+    expect(moved.start).toBe(later(2))
+    await eventually(async () => (await delivered(`to:${guest}`)).length === 2)
+
+    await api(`event?${query({ id: moved.id })}`, undefined, 'DELETE')
+    expect((await api(`occurrences?${span}`)).filter((o) => o.calendar === home.id)).toEqual([])
+    const cancelled = await eventually(async () => (await delivered(`to:${guest}`)).find((m) => m.Subject === 'Cancelled: Planning'))
+    expect(await deliveredRaw(cancelled.ID)).toMatch(/method=CANCEL/i)
+    await api(`accounts/${account.id}/calendar`, undefined, 'DELETE')
+  })
 })

@@ -20,10 +20,21 @@ let changes
 let gone
 let asked
 let base
-const server = createServer((req, res) => {
+// Writes are kept in `written`, as { method, path, body }, and answered as Graph does.
+let written = []
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, base)
-  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
   const send = (status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+  if (req.method !== 'GET') {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    written.push({ method: req.method, path: decodeURIComponent(url.pathname), body: text ? JSON.parse(text) : null })
+    if (req.method === 'DELETE' || url.pathname.match(/\/(accept|decline|tentativelyAccept)$/)) return res.writeHead(202).end()
+    return send(req.method === 'POST' ? 201 : 200, req.method === 'POST' ? { id: 'made' } : {})
+  }
+  asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
+  if (url.pathname === '/me/events/standup-series')
+    return send(200, { id: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon), numberOfOccurrences: 4 } } })
   if (url.pathname === '/me/calendars') return send(200, { value: list })
   const delta = url.searchParams.get('delta')
   if (delta && gone.has(delta)) return send(410, { error: { code: 'SyncStateNotFound', message: 'The sync state is gone.' } })
@@ -78,6 +89,7 @@ beforeEach(() => {
   changes = {}
   gone = new Set()
   asked = []
+  written = []
   oauth.accessToken.mockImplementation(async () => 'token')
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
@@ -145,5 +157,53 @@ describe('Microsoft calendars', () => {
     await calendars.refreshNow()
     expect(calendars.list()).toEqual([])
     expect(asked).toEqual([])
+  })
+})
+
+describe('writing to Microsoft calendars', () => {
+  const calendar = { remote: 'AAMk-cal' }
+  const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'X-DISPATCH-SERIES:standup-series\r\n' })
+
+  it('makes an event on the zone’s clock, with its guests, its reminder and a Teams link', async () => {
+    await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminder: 5, meeting: true })
+    expect(written[0]).toEqual({
+      method: 'POST',
+      path: '/me/calendars/AAMk-cal/events',
+      body: {
+        subject: 'Lunch',
+        location: { displayName: 'Café Rosa' },
+        isAllDay: false,
+        start: { dateTime: '2026-11-03T12:30:00', timeZone: 'Europe/Berlin' },
+        end: { dateTime: '2026-11-03T13:30:00', timeZone: 'Europe/Berlin' },
+        attendees: [{ emailAddress: { address: 'anna@northwind.test', name: 'Anna' }, type: 'required' }],
+        isReminderOn: true,
+        reminderMinutesBeforeStart: 5,
+        isOnlineMeeting: true,
+      },
+    })
+  })
+
+  it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {
+    await mscal.update(account, calendar, occurrence(1), { summary: 'Once' }, { which: 'one' })
+    expect(written[0]).toEqual({ method: 'PATCH', path: '/me/events/standup-1', body: { subject: 'Once' } })
+    const later = (ms) => new Date(soon + 7 * 24 * HOUR + ms).toISOString()
+    await mscal.update(account, calendar, occurrence(1), { start: later(HOUR), end: later(2 * HOUR), allDay: false }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { start: { dateTime: new Date(soon + HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, end: { dateTime: new Date(soon + 2 * HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, recurrence: { range: { startDate: day(soon + HOUR) } } } })
+    await mscal.remove(account, calendar, occurrence(2), { which: 'one' })
+    await mscal.remove(account, calendar, occurrence(2), { which: 'all' })
+    await mscal.respond(account, calendar, occurrence(2), 'tentative')
+    expect(written.slice(2)).toEqual([
+      { method: 'DELETE', path: '/me/events/standup-2', body: null },
+      { method: 'DELETE', path: '/me/events/standup-series', body: null },
+      { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
+    ])
+  })
+
+  it('names an occurrence’s series, and keeps its reminder, or none', async () => {
+    occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
+    await calendars.refreshNow()
+    const [standup, lunchShown] = calendars.between(soon - HOUR, soon + 24 * HOUR)
+    expect(calendars.event(standup.id).reminder).toBe(15)
+    expect(calendars.event(lunchShown.id).reminder).toBeNull()
   })
 })

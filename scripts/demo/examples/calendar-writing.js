@@ -1,0 +1,100 @@
+// Making and changing events: a new one from one line with B, one dragged to another time, an invitation answered with Y,
+// the editor with a guest (whose invitation reaches Mailpit), and deleting, a repeating event asking which.
+async ({ sleep, $, say, press, keydown, click, drag, typeIn }) => {
+  const seen = []
+  const key = (k, modifiers) => keydown(document.body, k, modifiers)
+  const keyIn = (el, k, modifiers) => keydown(el, k, modifiers)
+  const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
+  const waitFor = async (test, timeout = 10000) => {
+    for (const until = Date.now() + timeout; Date.now() < until; await sleep(100)) if (test()) return true
+    return false
+  }
+  const eventNamed = (re) => [...document.querySelectorAll('.week .event')].find((e) => re.test(e.querySelector('.event-title')?.textContent ?? ''))
+  const when = (re) => eventNamed(re)?.querySelector('.event-when')?.textContent ?? eventNamed(re)?.title.split('\n')[1]
+
+  await say('Making events in Dispatch', 1600)
+  await press('G C', () => (key('g'), key('c')))
+  await waitFor(() => eventNamed(/Design review/))
+  seen.push(`week: ${texts('.week .event-title').join(', ')}`)
+
+  await say('B makes an event from one line, anywhere')
+  await press('B', () => key('b'))
+  await waitFor(() => $('input[aria-label="New event"]'))
+  const line = $('input[aria-label="New event"]')
+  await typeIn(line, 'Lunch with Anna tomorrow 12:30 for 1h at Café Rosa', 45)
+  seen.push(`read as: ${$('.quick-event-read')?.textContent}`)
+  await say('…read as it is typed: what, when, how long and where', 2800)
+  await press('↵', () => keyIn(line, 'Enter'))
+  await waitFor(() => eventNamed(/Lunch with Anna/))
+  seen.push(`made: Lunch with Anna, ${when(/Lunch with Anna/)}`)
+  await say('↵ makes it in the calendar', 2000)
+
+  await say('Dragging moves an event; its bottom edge changes how long it is')
+  const review = eventNamed(/Design review/)
+  seen.push(`design review before: ${when(/Design review/)}`)
+  await drag(review, 0, 48)
+  await waitFor(() => /15:00|3:00/.test(when(/Design review/) ?? ''))
+  seen.push(`design review after the drag: ${when(/Design review/)}`)
+  await sleep(1400)
+
+  await say('Y answers an invitation in the calendar')
+  await click(eventNamed(/Q4 planning/))
+  await waitFor(() => $('.event-detail .invite-answers'))
+  await sleep(800)
+  await press('Y', () => key('y'))
+  await waitFor(() => $('.event-detail .invite-answers button[aria-pressed="true"]'))
+  seen.push(`answered: ${$('.event-detail .invite-answers button[aria-pressed="true"]')?.textContent}`)
+  await say('…and Lena hears that Mila is coming', 2400)
+  await press('Esc', () => key('Escape'))
+  await sleep(600)
+
+  await say('Tab opens the whole editor, to invite someone')
+  await press('C', () => key('c'))
+  await waitFor(() => $('input[aria-label="New event"]'))
+  const second = $('input[aria-label="New event"]')
+  await typeIn(second, 'Climbing fri 7pm for 2h at Boulderhalle', 45)
+  await sleep(600)
+  await press('Tab', () => keyIn(second, 'Tab'))
+  await waitFor(() => $('form[aria-label="New event"]'))
+  const guests = [...document.querySelectorAll('.event-editor .field')].find((f) => f.textContent.startsWith('Guests'))?.querySelector('input')
+  await typeIn(guests, 'jonas', 60)
+  await sleep(700)
+  await press('↵', () => keyIn(guests, 'Enter'))
+  await sleep(500)
+  const reminder = [...document.querySelectorAll('.event-editor .field')].find((f) => f.textContent.startsWith('Reminder'))?.querySelector('select')
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(reminder, '60')
+  reminder.dispatchEvent(new Event('change', { bubbles: true }))
+  await sleep(900)
+  seen.push(`editor: ${$('.event-title-input')?.value}, guests ${guests.value}, reminder ${reminder.value} min`)
+  await click([...document.querySelectorAll('.event-editor button')].find((b) => /Make event/.test(b.textContent)))
+  await waitFor(() => eventNamed(/Climbing/))
+  seen.push(`made: Climbing, ${when(/Climbing/)}`)
+  await say('Jonas gets an invitation by mail, from Mila’s account', 2600)
+
+  await say('# deletes an event, after asking')
+  await click(eventNamed(/Dentist/))
+  await sleep(500)
+  await press('#', () => key('#'))
+  await waitFor(() => $('[role="alertdialog"]'))
+  seen.push(`asked: ${$('[role="alertdialog"] h2')?.textContent}`)
+  await sleep(1200)
+  await click([...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /Delete/.test(b.textContent)))
+  await waitFor(() => !eventNamed(/Dentist/))
+  seen.push(`after deleting: ${texts('.week .event-title').join(', ')}`)
+
+  await say('A repeating event asks: this one, or all of them?')
+  const standups = [...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent))
+  const before = standups.length
+  await click(standups.at(-1))
+  await sleep(400)
+  await press('#', () => key('#'))
+  await waitFor(() => $('[role="alertdialog"]'))
+  seen.push(`asked: ${$('[role="alertdialog"] h2')?.textContent} — ${$('[role="alertdialog"] p')?.textContent}`)
+  await sleep(1600)
+  await press('T', () => keyIn($('[role="alertdialog"]'), 't'))
+  await waitFor(() => [...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent)).length === before - 1)
+  seen.push(`standups this week: ${before} → ${[...document.querySelectorAll('.week .event')].filter((e) => /Standup/.test(e.textContent)).length}`)
+  await say('T takes this one away; the rest stay', 2400)
+  await say('')
+  return seen
+}

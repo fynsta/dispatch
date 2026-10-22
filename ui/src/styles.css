@@ -4870,3 +4870,124 @@ button.tag.label:hover {
   justify-content: flex-end;
   gap: var(--s3);
 }
+
+/* Making and changing events: the line that reads a new one, the editor, and what the event view and the grid add. */
+.quick-event-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.quick-event-read .quick-event-what {
+  font-weight: 600;
+}
+
+.quick-event-read svg {
+  vertical-align: -2px;
+}
+
+.sheet.event-editor {
+  width: min(540px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.event-editor .event-title-input {
+  margin-bottom: var(--s3);
+  padding: var(--s2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: 0;
+  background: none;
+  font: 700 var(--text-lg) / 1.3 var(--font-display);
+}
+
+.event-editor .field {
+  margin: 0;
+}
+
+.event-editor .field > span:first-child {
+  width: 84px;
+}
+
+.event-editor .event-times {
+  display: flex;
+  flex-direction: column;
+}
+
+.event-editor .event-time {
+  flex: 1;
+  display: flex;
+  gap: var(--s3);
+}
+
+.event-editor .event-time input {
+  flex: none;
+}
+
+.event-editor label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+}
+
+.event-editor textarea {
+  margin-top: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.event-editor .error {
+  margin: var(--s2) 0 0;
+}
+
+.event-editor .confirm-actions {
+  margin-top: var(--s5);
+}
+
+.event-detail .event-actions {
+  display: flex;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+}
+
+.event-detail .event-actions .ghost,
+.event-detail .invite-answers .ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.event-detail .invite-answers {
+  margin: var(--s3) 0;
+}
+
+/* An event that can be dragged moves; its bottom edge changes how long it is. */
+.event.movable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.event.dragging {
+  z-index: 3;
+  cursor: grabbing;
+  opacity: 0.85;
+  box-shadow: var(--shadow);
+}
+
+.event-resize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}

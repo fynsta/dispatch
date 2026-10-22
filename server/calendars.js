@@ -7,7 +7,9 @@ import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.j
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import * as mscal from './mscal.js'
-import { calendarOf, first, readEvent, text } from './ical.js'
+import { answerIn, changeEvent, guestsOf, newEvent, NO_ALARM, organizes, withoutOccurrence } from './events.js'
+import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
+import { replyTo, requestFor } from './invite.js'
 import * as log from './log.js'
 import { expand } from './recur.js'
 
@@ -28,7 +30,7 @@ import { expand } from './recur.js'
  * and `stored(href)`, a resource's iCalendar as it is kept.
  */
 
-const VERSION = 1
+const VERSION = 2
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -46,6 +48,8 @@ const SCHEMA = `
     summary TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL,
     -- Whether it takes up the time (not TRANSPARENT, nor cancelled), and how the calendar's owner answered it, if invited.
     busy INTEGER NOT NULL, answer TEXT, repeats INTEGER NOT NULL,
+    -- How long before it starts to remind of it, in ms; null for never.
+    remind INTEGER,
     PRIMARY KEY (calendar, href, uid, key)
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
@@ -71,7 +75,10 @@ const kinds = {
   microsoft: { of: mscal.of, calendars: mscal.calendars, changes: mscal.changes },
 }
 
-/** Lets accounts of a kind ('caldav', …) bring their calendars: `of(account)` says whether one has any, `source` is as above. */
+/**
+ * Lets accounts of a kind ('caldav', …) bring their calendars: `of(account)` says whether one has any, `source` is as
+ * above, and may write as the sources below do (see Writing).
+ */
 export function addSource(kind, of, source) {
   kinds[kind] = { ...source, of }
 }
@@ -251,13 +258,13 @@ const owners = new Map()
 /** Works out a resource's occurrences in `window` and keeps them. */
 function store({ calendar, href, ics }, window) {
   const insert = db.prepare(
-    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, remind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
   for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source))) {
-    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0)
+    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.remind)
   }
 }
 
@@ -284,8 +291,28 @@ function occurrencesIn(ics, from, to, me = new Set()) {
       busy: !transparent && status !== 'CANCELLED' && answer !== 'declined',
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
+      remind: reminderOf(o.event, o.allDay),
     }
   })
+}
+
+// Without a reminder of its own, a timed event reminds this long before it.
+export const REMINDER = 10 * 60_000
+
+/**
+ * How long before an event starts to remind of it, in ms: its first VALARM that shows or sounds, as long before its start
+ * as its TRIGGER says; null when it says it has none, or for a day that says nothing; else Dispatch's ten minutes.
+ */
+export function reminderOf(event, allDay) {
+  if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return null
+  for (const valarm of event.children.filter((c) => c.name === 'VALARM')) {
+    if (!['DISPLAY', 'AUDIO'].includes(text(valarm, 'ACTION').toUpperCase())) continue
+    const trigger = first(valarm, 'TRIGGER')
+    if (!trigger || trigger.params.VALUE === 'DATE-TIME' || trigger.params.RELATED === 'END') continue
+    const before = duration(trigger.value)
+    if (before != null) return Math.max(0, -before)
+  }
+  return allDay ? null : REMINDER
 }
 
 /** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
@@ -385,8 +412,21 @@ export function event(id) {
   ).find((o) => o.key === name.key)
   if (!occurrence) return null
   const calendar = list().find((c) => c.id === name.calendar)
+  const source = calendarRow(name.calendar)?.source
+  const me = ownersOf(source)
+  const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
+  const organizer = first(occurrence.event, 'ORGANIZER')
+  const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
+  const remind = reminderOf(occurrence.event, occurrence.allDay)
   return {
     ...readEvent(occurrence.event, read.zones),
+    // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
+    writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
+    kind: kindOf(source) ?? null,
+    answer: own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null,
+    mine: !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase()),
+    reminder: remind == null ? null : Math.round(remind / 60_000),
+    timeZone: knownZone(tzid) ? tzid : null,
     id,
     calendar: name.calendar,
     calendarName: calendar?.name ?? '',
@@ -593,4 +633,163 @@ async function get(url, { etag } = {}) {
     chunks.push(chunk)
   }
   return { body: new TextDecoder().decode(Buffer.concat(chunks)), etag: res.headers.get('etag') }
+}
+
+// --- Writing
+
+/*
+ * Events made, changed, deleted and answered in a calendar of an account, through its source; then the calendar is fetched
+ * again, which brings back what the source made of it. A CalDAV server that does not schedule leaves telling guests to
+ * Dispatch: what to mail is returned as `mail`, [{ method, ics, to: [{ name, address }], summary }], for the account to send.
+ */
+
+const writers = {
+  caldav: { create: davCreate, update: davUpdate, remove: davRemove, respond: davRespond },
+  google: gcal,
+  microsoft: mscal,
+}
+// A source added by addSource writes with its own create, update, remove and respond, if it has them.
+const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[kind] : null)
+
+/** The account a calendar belongs to, and how to write to it; throws for one Dispatch cannot write to. */
+function writerFor(calendarId) {
+  const calendar = calendarRow(calendarId)
+  if (!calendar) throw new Error('That calendar no longer exists.')
+  const kind = kindOf(calendar.source)
+  const account = calendar.source !== SUBSCRIPTION && ownerOf(calendar.source)
+  if (!account || !writerOf(kind) || !calendar.writable) throw new Error(`${calendar.name} cannot be changed from Dispatch.`)
+  return { calendar, account, kind, writer: writerOf(kind) }
+}
+
+/** An occurrence by its ID, with the resource it is in: { href, uid, key, was: { start, end }, repeats, ics, etag }. */
+function resourceFor(id) {
+  const name = fromId(id)
+  const row = name && data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
+  const occurrence = row && event(id)
+  if (!occurrence) throw new Error('That event is no longer in the calendar.')
+  return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
+}
+
+/** The calendars events can be made in, by name. */
+export const writable = () => list().filter((c) => c.writable && c.source !== SUBSCRIPTION && writerOf(kindOf(c.source)))
+
+/** Makes an event from a draft (see events.js) in a calendar; returns { mail }. */
+export async function create(calendarId, draft) {
+  const { calendar, account, writer } = writerFor(calendarId)
+  const result = await writer.create(account, calendar, draft)
+  log.info('calendars: event made', { calendar: calendarId })
+  await refresh(calendarId)
+  return { mail: result?.mail ?? [] }
+}
+
+/** Changes an occurrence, `which` 'one' or 'all' of a repeating event's; returns { mail }. */
+export async function change(id, patch, { which = 'all' } = {}) {
+  const resource = resourceFor(id)
+  const { calendar, account, writer } = writerFor(resource.calendar)
+  const result = await writer.update(account, calendar, resource, patch, { which })
+  log.info('calendars: event changed', { calendar: calendar.id, which })
+  await refresh(calendar.id)
+  return { mail: result?.mail ?? [] }
+}
+
+/** Deletes an occurrence, or all of a repeating event's; returns { mail }. */
+export async function remove(id, { which = 'all' } = {}) {
+  const resource = resourceFor(id)
+  const { calendar, account, writer } = writerFor(resource.calendar)
+  const result = await writer.remove(account, calendar, resource, { which })
+  log.info('calendars: event deleted', { calendar: calendar.id, which })
+  await refresh(calendar.id)
+  return { mail: result?.mail ?? [] }
+}
+
+/** Answers an invitation in a calendar: accepted, tentative or declined; returns { mail }. */
+export async function respond(id, answer) {
+  if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error('That is not an answer.')
+  const resource = resourceFor(id)
+  const calendar = calendarRow(resource.calendar)
+  const account = calendar && ownerOf(calendar.source)
+  const writer = writerOf(kindOf(calendar?.source))
+  if (!account || calendar.source === SUBSCRIPTION || !writer) throw new Error('That invitation cannot be answered from its calendar.')
+  const result = await writer.respond(account, calendar, resource, answer)
+  log.info('calendars: invitation answered', { calendar: calendar.id, answer })
+  await refresh(calendar.id)
+  return { mail: result?.mail ?? [] }
+}
+
+/** The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it. */
+export function inCalendar(accountId, uid) {
+  const row = data()
+    .prepare(
+      `SELECT o.calendar, o.href, o.uid, o.key FROM occurrences o JOIN calendars c ON c.id = o.calendar
+       WHERE c.source = ? AND o.uid = ? AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
+    )
+    .get(accountId, uid)
+  return row && writerOf(kindOf(accountId)) ? idOf(row) : null
+}
+
+// CalDAV: the resource is written whole, and guests are mailed unless the server tells them itself.
+
+const meOf = (account) => ({ name: account.name ?? '', address: account.email })
+const absoluteHref = (calendar, href) => new URL(href, calendar.remote).href
+
+async function davCreate(account, calendar, draft) {
+  const { uid, ics } = newEvent(draft, { organizer: meOf(account) })
+  await caldav.put(account, caldav.hrefFor(calendar.remote, uid), ics)
+  return { mail: await invitations(account, calendar, ics, uid, { guests: guestsOf(ics, uid, account.email) }) }
+}
+
+async function davUpdate(account, calendar, resource, patch, { which }) {
+  const before = guestsOf(resource.ics, resource.uid, account.email)
+  const { ics, moved } = changeEvent(resource.ics, resource, patch, { which, organizer: meOf(account) })
+  await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
+  if (!organizes(ics, resource.uid, account.email)) return { mail: [] }
+  const guests = guestsOf(ics, resource.uid, account.email)
+  const gone = before.filter((b) => !guests.some((g) => g.address === b.address))
+  const added = guests.filter((g) => !before.some((b) => b.address === g.address))
+  const told = moved || Array.isArray(patch.guests) || typeof patch.summary === 'string' ? guests : added
+  return { mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: told })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
+}
+
+async function davRemove(account, calendar, resource, { which }) {
+  const ics = resource.repeats && which === 'one' ? withoutOccurrence(resource.ics, resource) : null
+  if (ics) await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
+  else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag, create: false })
+  if (!organizes(resource.ics, resource.uid, account.email)) return { mail: [] }
+  const guests = guestsOf(resource.ics, resource.uid, account.email)
+  return { mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
+}
+
+async function davRespond(account, calendar, resource, answer) {
+  const ics = answerIn(resource.ics, resource.uid, new Set([account.email.toLowerCase()]), answer)
+  if (!ics) throw new Error('You are not invited to that event.')
+  await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
+  const organizer = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)?.organizer
+  if (!organizer?.address || (await caldav.schedules(account, calendar.remote))) return { mail: [] }
+  return { mail: [{ method: 'REPLY', ics: replyTo(ics, meOf(account), answer), to: [organizer], summary: text(calendarOf(ics).events[0], 'SUMMARY') }] }
+}
+
+/** What to mail `guests` of an event of one's own: its invitation, or that it is called off, unless the server mails them. */
+async function invitations(account, calendar, ics, uid, { guests, method = 'REQUEST', key = null }) {
+  if (!guests.length || (await caldav.schedules(account, calendar.remote))) return []
+  const read = calendarOf(ics)
+  const summary = text(read.events.find((e) => text(e, 'UID') === uid) ?? read.events[0], 'SUMMARY')
+  return [{ method, ics: requestFor(ics, uid, { method, key }), to: guests, summary }]
+}
+
+// --- Reminders
+
+/**
+ * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), in the calendars shown, but
+ * those called off or declined, and those already over.
+ */
+export function due(since, until) {
+  const skip = new Set(calendarChoices().hidden)
+  return data()
+    .prepare(
+      `SELECT * FROM occurrences WHERE remind IS NOT NULL AND start_ms - remind > ? AND start_ms - remind <= ? AND end_ms > ?
+       AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
+    )
+    .all(since, until, since)
+    .filter((o) => !skip.has(o.calendar))
+    .map((o) => ({ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }))
 }

@@ -134,6 +134,29 @@ function notify(account, messages, { sound = true } = {}) {
   }
 }
 
+/**
+ * A reminder of an event about to start, even with the window in front, as a meeting is worth looking up for. One held
+ * online has Join, which opens its link; clicking it shows the event in the calendar.
+ */
+function remind(occurrence, { sound = true } = {}) {
+  if (!Notification.isSupported()) return
+  const at = new Date(occurrence.start)
+  const minutes = Math.round((at.getTime() - Date.now()) / 60_000)
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const when = occurrence.allDay ? 'Today' : minutes <= 0 ? `Now, ${time}` : `In ${minutes} minute${minutes === 1 ? '' : 's'}, ${time}`
+  const notification = new Notification({
+    title: occurrence.summary || 'Untitled event',
+    body: [when, occurrence.location].filter(Boolean).join(' · '),
+    silent: !sound,
+    ...(occurrence.meeting && { actions: [{ type: 'button', text: 'Join' }] }),
+  })
+  notification.on('click', () => show({ type: 'event', id: occurrence.id, start: occurrence.start }))
+  notification.on('action', ({ actionIndex }) => actionIndex === 0 && occurrence.meeting && shell.openExternal(occurrence.meeting))
+  notification.on('close', () => notifications.delete(notification))
+  notifications.add(notification)
+  notification.show()
+}
+
 /** Done from a notification: straight to the account's Done, without the window, which then shows the inbox without it. */
 async function markDone(account, item, subject) {
   try {
@@ -344,6 +367,7 @@ app.whenReady().then(async () => {
     onBadge: (text) => app.dock?.setBadge(text),
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
+    onReminder: headless ? undefined : remind,
     onAlert: headless ? undefined : alert,
     // Making the default mail app and opening at login need the app's own bundle: run from the repository it would be Electron's.
     // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.

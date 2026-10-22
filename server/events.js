@@ -1,0 +1,286 @@
+import { randomUUID } from 'node:crypto'
+import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallTime, zoneBlock } from './ical.js'
+
+/*
+ * Events written as iCalendar, for the calendars kept that way (CalDAV's, see caldav.js): a new one, one changed, an
+ * occurrence of a repeating one changed or taken away, and an answer to one. Each works on the whole resource, a
+ * calendar of the event and the occurrences it changes, and keeps what it does not know of it as it came.
+ *
+ * What the user gives an event, a draft: { summary, location, description, start, end, allDay, timeZone, guests,
+ * reminder }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after its last;
+ * `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminder` is how many minutes before it
+ * starts to be reminded, 'none' for never, and missing for Dispatch's own ten minutes.
+ */
+
+const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
+// Fields an occurrence changed apart from its event does not repeat.
+const SERIES = ['RRULE', 'RDATE', 'EXDATE', 'EXRULE', 'RECURRENCE-ID']
+// What says an event has no reminder, where no VALARM would mean Dispatch's own.
+export const NO_ALARM = 'X-DISPATCH-NO-ALARM'
+
+const line = (raw) => ({ ...contentLine(raw), raw })
+const write = (calendar) => block(calendar).map(fold).join('\r\n') + '\r\n'
+const ms = (at) => (at.length === 10 ? Date.parse(`${at}T00:00:00Z`) : Date.parse(at))
+
+/** A start or end as an iCalendar line: a day, a wall time in an IANA zone, or else an instant in UTC. */
+function timeLine(name, at, { allDay, zone }) {
+  if (allDay) return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
+  const wall = knownZone(zone) && wallIn(Date.parse(at), zone)
+  return wall ? `${name};TZID=${zone}:${wall}` : `${name}:${stamp(new Date(at))}`
+}
+
+/** A guest as an ATTENDEE line: asked to answer, until they have. */
+const guestLine = ({ name, address }, status = 'NEEDS-ACTION') =>
+  `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${status}${status === 'NEEDS-ACTION' ? ';RSVP=TRUE' : ''}${cn(name)}:mailto:${address}`
+const addressOf = (l) => l.value.replace(/^mailto:/i, '').toLowerCase()
+
+/** The lines of a VALARM that reminds `minutes` before the start. */
+const alarm = (minutes) => ({
+  name: 'VALARM',
+  lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${Math.max(0, Math.round(minutes))}M`].map(line),
+  children: [],
+})
+
+/** A calendar's VTIMEZONE for `zone`, added when a time is given in it and the calendar has none yet. */
+function needZone(calendar, zone, around) {
+  if (!knownZone(zone) || calendar.children.some((c) => c.name === 'VTIMEZONE' && text(c, 'TZID') === zone)) return
+  const [made] = components(['BEGIN:VCALENDAR', ...zoneBlock(zone, around), 'END:VCALENDAR'].join('\r\n'))
+  calendar.children.unshift(made.children[0])
+}
+
+/** The zone an event's start is in, when it is one the system knows; the event keeps it when moved. */
+const zoneOf = (event) => {
+  const tzid = first(event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
+  return knownZone(tzid) ? tzid : null
+}
+
+/**
+ * Takes a draft's fields into a VEVENT: what it says, when, who comes and when to remind. `organizer` ({ name, address })
+ * organizes it once it has guests. Returns whether its time or place changed, which guests are told of.
+ */
+function apply(event, calendar, patch, { organizer } = {}) {
+  const set = (name, raw) => {
+    const at = event.lines.findIndex((l) => l.name === name)
+    event.lines = event.lines.filter((l) => l.name !== name)
+    if (raw != null) event.lines.splice(at < 0 ? event.lines.length : at, 0, line(raw))
+  }
+  let moved = false
+  for (const [field, name] of [
+    ['summary', 'SUMMARY'],
+    ['location', 'LOCATION'],
+    ['description', 'DESCRIPTION'],
+  ]) {
+    if (typeof patch[field] !== 'string') continue
+    if (field === 'location' && patch.location !== text(event, 'LOCATION')) moved = true
+    set(name, patch[field].trim() ? `${name}:${escapeText(patch[field].trim())}` : null)
+  }
+  if (patch.start) {
+    const allDay = Boolean(patch.allDay)
+    const zone = allDay ? null : (patch.timeZone ?? zoneOf(event))
+    if (zone) needZone(calendar, zone, Date.parse(patch.start))
+    const end = patch.end && ms(patch.end) > ms(patch.start) ? patch.end : allDay ? day(ms(patch.start) + DAY) : patch.start
+    moved ||= patch.start !== time(first(event, 'DTSTART'))?.at || end !== time(first(event, 'DTEND'))?.at
+    set('DTSTART', timeLine('DTSTART', patch.start, { allDay, zone }))
+    set('DURATION', null)
+    set('DTEND', timeLine('DTEND', end, { allDay, zone }))
+  }
+  if (Array.isArray(patch.guests)) {
+    const before = new Map(event.lines.filter((l) => l.name === 'ATTENDEE').map((l) => [addressOf(l), l]))
+    const own = organizer?.address.toLowerCase()
+    event.lines = event.lines.filter((l) => l.name !== 'ATTENDEE')
+    const guests = patch.guests.filter((g) => g.address && g.address.toLowerCase() !== own)
+    // The organizer comes too, and says so; a guest asked before keeps their answer.
+    if (guests.length && organizer) {
+      if (!first(event, 'ORGANIZER')) event.lines.push(line(`ORGANIZER${cn(organizer.name)}:mailto:${organizer.address}`))
+      event.lines.push(before.get(own) ?? line(guestLine(organizer, 'ACCEPTED')))
+    }
+    for (const guest of guests) event.lines.push(before.get(guest.address.toLowerCase()) ?? line(guestLine(guest)))
+    if (!guests.length && organizer && first(event, 'ORGANIZER') && addressOf(first(event, 'ORGANIZER')) === own) set('ORGANIZER', null)
+  }
+  if ('reminder' in patch) {
+    event.children = event.children.filter((c) => c.name !== 'VALARM')
+    set(NO_ALARM, patch.reminder === 'none' ? `${NO_ALARM}:TRUE` : null)
+    if (typeof patch.reminder === 'number') event.children.push(alarm(patch.reminder))
+  }
+  const now = new Date()
+  set('DTSTAMP', `DTSTAMP:${stamp(now)}`)
+  set('LAST-MODIFIED', `LAST-MODIFIED:${stamp(now)}`)
+  if (moved && first(event, 'SEQUENCE')) set('SEQUENCE', `SEQUENCE:${(Number(text(event, 'SEQUENCE')) || 0) + 1}`)
+  return moved
+}
+
+/** A new event from a draft, as a calendar of its own: { uid, ics }. */
+export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } = {}) {
+  const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
+  const event = calendar.children[0]
+  apply(event, calendar, { summary: '', location: '', description: '', ...draft }, { organizer })
+  event.lines.splice(1, 0, line('SEQUENCE:0'))
+  // A time zone goes before the events, as servers expect.
+  calendar.children.sort((a, b) => Number(b.name === 'VTIMEZONE') - Number(a.name === 'VTIMEZONE'))
+  return { uid, ics: write(calendar) }
+}
+
+/** The VEVENTs of a resource for one UID: its master, which has the rule, and those that change one occurrence, by key. */
+function partsOf(calendar, uid) {
+  const zones = calendar.children.filter((c) => c.name === 'VTIMEZONE')
+  const events = calendar.children.filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid)
+  const master = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? null
+  const changes = new Map(events.filter((e) => first(e, 'RECURRENCE-ID')).map((e) => [time(first(e, 'RECURRENCE-ID'), zones)?.at, e]))
+  return { zones, master, changes, repeats: Boolean(master && (first(master, 'RRULE') || first(master, 'RDATE'))) }
+}
+
+/** An occurrence's time as its master's DTSTART gives times, for a RECURRENCE-ID or an EXDATE. */
+function likeStart(name, master, at) {
+  const start = first(master, 'DTSTART')
+  if (at.length === 10 || start.params.VALUE === 'DATE') return `${name};VALUE=DATE:${at.slice(0, 10).replace(/-/g, '')}`
+  const tzid = start.params.TZID
+  if (tzid && knownZone(tzid.replace(/^\//, ''))) return `${name};TZID=${tzid}:${wallIn(Date.parse(at), tzid.replace(/^\//, ''))}`
+  return `${name}:${stamp(new Date(at))}`
+}
+
+/** A time line moved by `by` ms (whole days for a day), written as it was: in its zone, in UTC, or as a day. */
+function shifted(l, zones, by) {
+  const values = l.value.split(',').map((value) => {
+    const read = wallTime(l, zones, value.trim())
+    if (!read) return value
+    if (read.allDay) return day(read.wall + Math.round(by / DAY) * DAY).replace(/-/g, '')
+    const instant = read.instant(read.wall) + by
+    const tzid = l.params.TZID?.replace(/^\//, '')
+    if (value.endsWith('Z') || !tzid) return value.endsWith('Z') ? stamp(new Date(instant)) : wallIn(instant, Intl.DateTimeFormat().resolvedOptions().timeZone)
+    return knownZone(tzid) ? wallIn(instant, tzid) : stamp(new Date(instant))
+  })
+  const utc = !l.params.VALUE && l.params.TZID && !knownZone(l.params.TZID.replace(/^\//, ''))
+  const params = Object.entries(l.params).filter(([k]) => !(utc && k === 'TZID'))
+  return line(`${l.name}${params.map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${values.join(',')}`)
+}
+
+/**
+ * Changes an occurrence of the event `uid` in a resource: `which` 'one' changes that occurrence alone (`key`, as its
+ * RECURRENCE-ID names it, `was` its { start, end }), 'all' the event and every occurrence, moved by as much as this one
+ * is. Returns { ics, moved }.
+ */
+export function changeEvent(ics, { uid, key, was }, patch, { which = 'all', organizer } = {}) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  if (!calendar) throw new Error('That event can no longer be read.')
+  const { zones, master, changes, repeats } = partsOf(calendar, uid)
+  let target = changes.get(key) ?? (which === 'one' && repeats ? null : master)
+  if (!target && which === 'one' && master) {
+    // An occurrence changed apart is the event once, at its own time, named by when its rule would have it start.
+    target = { name: 'VEVENT', lines: master.lines.filter((l) => !SERIES.includes(l.name)), children: master.children.map((c) => ({ ...c })) }
+    target.lines.push(line(likeStart('RECURRENCE-ID', master, key)))
+    const allDay = was.start.length === 10
+    apply(target, calendar, { start: was.start, end: was.end, allDay })
+    calendar.children.push(target)
+  }
+  if (!target) throw new Error('That event is no longer in the calendar.')
+  if (which === 'all' && repeats && target === master && patch.start && was) {
+    // The rule moves with the occurrence, and so do the occurrences it changes and leaves out.
+    const by = ms(patch.start) - ms(was.start)
+    const length = ms(patch.end ?? patch.start) - ms(patch.start)
+    const allDay = Boolean(patch.allDay)
+    const start = time(first(master, 'DTSTART'), zones)
+    if (start && start.allDay === allDay) {
+      const begins = allDay ? day(ms(start.at) + Math.round(by / DAY) * DAY) : new Date(ms(start.at) + by).toISOString()
+      const ends = allDay ? day(ms(begins) + Math.max(DAY, Math.round(length / DAY) * DAY)) : new Date(ms(begins) + length).toISOString()
+      const moved = apply(master, calendar, { ...patch, start: begins, end: ends }, { organizer })
+      master.lines = master.lines.map((l) => (l.name === 'EXDATE' ? shifted(l, zones, by) : l))
+      const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
+      for (const change of changes.values()) {
+        change.lines = change.lines.map((l) => (['RECURRENCE-ID', 'DTSTART', 'DTEND'].includes(l.name) ? shifted(l, zones, by) : l))
+        apply(change, calendar, said, { organizer })
+      }
+      return { ics: write(calendar), moved }
+    }
+    // From all day to a time of day, or back: the occurrences changed apart no longer fit the rule.
+    calendar.children = calendar.children.filter((c) => !changes.has(time(first(c, 'RECURRENCE-ID'), zones)?.at) || text(c, 'UID') !== uid)
+    master.lines = master.lines.filter((l) => l.name !== 'EXDATE')
+    const moved = apply(master, calendar, patch, { organizer })
+    return { ics: write(calendar), moved }
+  }
+  const moved = apply(target, calendar, patch, { organizer })
+  if (which === 'all' && repeats) {
+    // What an occurrence says, rather than when, is said by all of them.
+    const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
+    for (const other of [master, ...changes.values()]) if (other && other !== target) apply(other, calendar, said, { organizer })
+  }
+  return { ics: write(calendar), moved }
+}
+
+/**
+ * Takes an occurrence of a repeating event out of a resource, as an EXDATE; or the event, when it does not repeat or it is
+ * the only one. Returns the resource's iCalendar, or null when nothing is left of it.
+ */
+export function withoutOccurrence(ics, { uid, key }) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  if (!calendar) return null
+  const { zones, master, repeats } = partsOf(calendar, uid)
+  const isChange = (c) => c.name === 'VEVENT' && text(c, 'UID') === uid && time(first(c, 'RECURRENCE-ID'), zones)?.at === key
+  if (!repeats) calendar.children = calendar.children.filter((c) => !(c.name === 'VEVENT' && text(c, 'UID') === uid && (c === master || isChange(c))))
+  else {
+    calendar.children = calendar.children.filter((c) => !isChange(c))
+    master.lines.push(line(likeStart('EXDATE', master, key)))
+    master.lines = master.lines.filter((l) => l.name !== 'DTSTAMP').concat(line(`DTSTAMP:${stamp(new Date())}`))
+  }
+  return calendar.children.some((c) => c.name === 'VEVENT') ? write(calendar) : null
+}
+
+/**
+ * Answers the event `uid` in a resource as the attendee whose address is one of `addresses`: its PARTSTAT, in the event and
+ * each occurrence changed apart. Null when they are not invited to it.
+ */
+export function answerIn(ics, uid, addresses, answer) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  const mine = (l) => l.name === 'ATTENDEE' && addresses.has(addressOf(l))
+  const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid && c.lines.some(mine))
+  if (!events.length) return null
+  for (const event of events) {
+    event.lines = event.lines.map((l) => {
+      if (!mine(l)) return l
+      const params = Object.entries({ ...l.params, PARTSTAT: answer.toUpperCase() }).filter(([k]) => k !== 'RSVP')
+      return line(`ATTENDEE${params.map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${l.value}`)
+    })
+  }
+  return write(calendar)
+}
+
+/** Who an event in a resource asks to come, but `own` (an address): [{ name, address }]. */
+export function guestsOf(ics, uid, own) {
+  const read = calendarOf(ics)
+  const event = read?.events.find((e) => text(e, 'UID') === uid && !first(e, 'RECURRENCE-ID')) ?? read?.events.find((e) => text(e, 'UID') === uid)
+  return (event?.lines ?? [])
+    .filter((l) => l.name === 'ATTENDEE' && addressOf(l) !== own?.toLowerCase())
+    .map((l) => ({ name: l.params.CN && !l.params.CN.includes('@') ? l.params.CN : '', address: addressOf(l) }))
+}
+
+/** Whether `own` organizes an event in a resource, or nobody does, as with an event of one's own. */
+export function organizes(ics, uid, own) {
+  const event = calendarOf(ics)?.events.find((e) => text(e, 'UID') === uid)
+  const organizer = event && first(event, 'ORGANIZER')
+  return !organizer || addressOf(organizer) === own?.toLowerCase()
+}
+
+const DAY_TEXT = /^\d{4}-\d{2}-\d{2}$/
+const isTime = (value, allDay) => typeof value === 'string' && (allDay ? DAY_TEXT.test(value) : !Number.isNaN(Date.parse(value)) && !DAY_TEXT.test(value))
+
+/** A draft as the UI sends it, with only what a draft has: throws for times it cannot read. */
+export function draftOf(body = {}) {
+  const draft = {}
+  for (const field of ['summary', 'location', 'description']) if (typeof body[field] === 'string') draft[field] = body[field].slice(0, 20_000)
+  if (body.start != null) {
+    draft.allDay = Boolean(body.allDay)
+    if (!isTime(body.start, draft.allDay) || (body.end != null && !isTime(body.end, draft.allDay))) throw new Error('That is not a time an event can have.')
+    draft.start = draft.allDay ? body.start : new Date(body.start).toISOString()
+    if (body.end != null) draft.end = draft.allDay ? body.end : new Date(body.end).toISOString()
+    if (draft.end && ms(draft.end) < ms(draft.start)) throw new Error('An event cannot end before it starts.')
+    if (typeof body.timeZone === 'string' && knownZone(body.timeZone)) draft.timeZone = body.timeZone
+  }
+  if (Array.isArray(body.guests)) {
+    draft.guests = body.guests
+      .filter((g) => g && typeof g.address === 'string' && /^[^\s@]+@[^\s@]+$/.test(g.address.trim()))
+      .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
+  }
+  if ('reminder' in body) draft.reminder = body.reminder === 'none' ? 'none' : Number.isFinite(body.reminder) && body.reminder >= 0 ? Math.round(body.reminder) : undefined
+  if (draft.reminder === undefined) delete draft.reminder
+  if (body.meeting === true) draft.meeting = true
+  return draft
+}

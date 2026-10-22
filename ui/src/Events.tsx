@@ -1,0 +1,567 @@
+import { CalendarPlus, Clock, MapPin } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { AddressInput } from './AddressInput'
+import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from './api'
+import { addDays, dayKey, hereZone, instantIn, msOf, startOfDay, wallOf, whenOf, type Occurrence } from './calendar'
+import { colorOf } from './Calendars'
+import { Confirm } from './Confirm'
+import { parseEvent, type EventLine } from './times'
+
+/*
+ * Making and changing events: a line that reads what it is given ("Lunch with Anna tomorrow 12:30 at Café Rosa"), the
+ * whole editor, and what the calendar asks before changing or deleting, such as whether a change to a repeating event is
+ * to this one or all of them. `useEventActions` holds the dialogs, for the calendar, the day beside the mail and the
+ * palette to share.
+ */
+
+export type EventActions = {
+  /** A new event, from a line, or in the editor with what `draft` fills in. */
+  create: (draft?: Partial<EventDraft> & { calendar?: string }, editor?: boolean) => void
+  edit: (id: string) => void
+  remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>) => void
+  answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: 'accepted' | 'tentative' | 'declined') => void
+  /** Moves an occurrence, or changes how long it is, by dragging it. */
+  move: (o: Occurrence, start: Date, end: Date) => void
+}
+
+const LAST_CALENDAR = 'event-calendar'
+export const REMINDERS: [number | 'none', string][] = [
+  ['none', 'None'],
+  [0, 'When it starts'],
+  [5, '5 minutes before'],
+  [10, '10 minutes before'],
+  [15, '15 minutes before'],
+  [30, '30 minutes before'],
+  [60, '1 hour before'],
+  [1440, '1 day before'],
+]
+const SAID = { accepted: 'yes', tentative: 'maybe', declined: 'no' }
+
+/** The calendars events can be made in: an account's that it may write to, those shown first. */
+export const writableOf = (calendars: CalendarInfo[]) =>
+  calendars.filter((c) => c.writable && c.source !== 'subscription').sort((a, b) => Number(a.hidden) - Number(b.hidden))
+
+/** The calendar a new event goes in: the one last used, while it can still have events, or else the first. */
+function defaultCalendar(calendars: CalendarInfo[]) {
+  const writable = writableOf(calendars)
+  let last: string | null = null
+  try {
+    last = localStorage.getItem(LAST_CALENDAR)
+  } catch {
+    // Remembering the calendar is a convenience only.
+  }
+  return writable.find((c) => c.id === last) ?? writable[0] ?? null
+}
+
+const remember = (calendar: string) => {
+  try {
+    localStorage.setItem(LAST_CALENDAR, calendar)
+  } catch {
+    // As above.
+  }
+}
+
+/** The people in a list typed into an address field: "Anna <anna@example.com>, ben@example.com". */
+export function peopleIn(text: string): Person[] {
+  const parts = text.match(/("[^"]*"|[^,;])+/g) ?? []
+  return parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const angled = part.match(/^(.*?)\s*<([^>]+)>$/)
+      return angled ? { name: angled[1].replace(/^"|"$/g, '').trim(), address: angled[2].trim().toLowerCase() } : { name: '', address: part.toLowerCase() }
+    })
+    .filter((p) => /^[^\s@]+@[^\s@]+$/.test(p.address))
+}
+
+/** A line read as a draft: an hour, or the day, from its start. */
+function draftOf(line: EventLine): Partial<EventDraft> {
+  if (!line.start || !line.end) return { summary: line.summary, location: line.location }
+  return {
+    summary: line.summary,
+    location: line.location,
+    allDay: line.allDay,
+    start: line.allDay ? dayKey(line.start) : line.start.toISOString(),
+    end: line.allDay ? dayKey(line.end) : line.end.toISOString(),
+  }
+}
+
+/** When a draft is, as the views say it. */
+const whenText = (draft: Pick<EventDraft, 'start' | 'end' | 'allDay'>) =>
+  `${new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(msOf(draft.start)))}, ${whenOf(draft, new Date(msOf(draft.start)))}`
+
+/** A new event in one line, read as it is typed; ↵ makes it, Tab opens the editor with it. */
+export function QuickEvent({
+  calendars,
+  accounts,
+  onMake,
+  onEditor,
+  onClose,
+}: {
+  calendars: CalendarInfo[]
+  accounts: Account[]
+  onMake: (calendar: string, draft: Partial<EventDraft>) => Promise<void>
+  onEditor: (draft: Partial<EventDraft> & { calendar?: string }) => void
+  onClose: () => void
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const calendar = defaultCalendar(calendars)
+  const line = useMemo(() => parseEvent(text), [text])
+  const draft = draftOf(line)
+
+  async function make() {
+    if (!calendar || busy) return
+    if (!line.summary.trim()) return setError('Give the event a name, as “Lunch with Anna tomorrow 12:30”.')
+    if (!draft.start) return setError('Give the event a time, as “tomorrow 12:30” or “fri 3pm”, or press Tab for the editor.')
+    setBusy(true)
+    setError(null)
+    try {
+      await onMake(calendar.id, draft)
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter') make()
+    else if (e.key === 'Tab' && !e.shiftKey) (onClose(), onEditor({ ...draft, calendar: calendar?.id }))
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div className="palette quick-event" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <label className="palette-input">
+          <CalendarPlus size={16} />
+          <input
+            autoFocus
+            aria-label="New event"
+            value={text}
+            disabled={busy}
+            onChange={(e) => (setText(e.target.value), setError(null))}
+            placeholder="New event… “Lunch with Anna tomorrow 12:30 for 1h at Café Rosa”"
+          />
+        </label>
+        <div className="palette-list">
+          {!calendar ? (
+            <div className="palette-item muted">No calendar can have events yet: ⌘K → Manage calendars shows an account’s.</div>
+          ) : (
+            <>
+              <div className="palette-item quick-event-read" aria-live="polite">
+                <span className="dot" style={{ background: colorOf(calendar, accounts) }} />
+                <span className="quick-event-what">{line.summary || <span className="muted">Untitled event</span>}</span>
+                <span className="muted">
+                  <Clock size={12} /> {draft.start ? whenText(draft as EventDraft) : 'No time yet'}
+                </span>
+                {line.location && (
+                  <span className="muted">
+                    <MapPin size={12} /> {line.location}
+                  </span>
+                )}
+              </div>
+              {error ? (
+                <div className="palette-item danger" role="alert">
+                  {error}
+                </div>
+              ) : (
+                <div className="palette-item muted small">
+                  {busy ? <span className="spinner inline" /> : <kbd>↵</kbd>} in {calendar.name} · <kbd>Tab</kbd> for the calendar, guests and more
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The fields of the editor, as typed: dates and times on the clock in `zone`. */
+type Fields = {
+  calendar: string
+  summary: string
+  location: string
+  description: string
+  allDay: boolean
+  startDate: string
+  startTime: string
+  endDate: string
+  endTime: string
+  zone: string
+  guests: string
+  reminder: number | 'none'
+  meeting: boolean
+}
+
+function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
+  const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
+  const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
+  const source = event ?? draft
+  const allDay = Boolean(source?.allDay)
+  const start = source?.start ? new Date(msOf(source.start)) : nextHour
+  const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
+  // An all-day event ends the day after its last, which the editor shows as its last day.
+  const [from, to] = allDay ? [{ date: dayKey(start), time: '09:00' }, { date: dayKey(addDays(end, -1)), time: '10:00' }] : [wallOf(start, zone), wallOf(end, zone)]
+  return {
+    calendar: event?.calendar ?? draft?.calendar ?? calendar?.id ?? '',
+    summary: source?.summary ?? '',
+    location: source?.location ?? '',
+    description: source?.description ?? '',
+    allDay,
+    startDate: from.date,
+    startTime: from.time,
+    endDate: to.date,
+    endTime: to.time,
+    zone,
+    guests: (event?.attendees ?? draft?.guests ?? []).filter((g) => g.address !== event?.organizer?.address || !event?.mine).map((g) => formatPerson(g)).join(', '),
+    reminder: event ? (event.reminder ?? 'none') : (draft?.reminder ?? 10),
+    meeting: false,
+  }
+}
+
+/** The fields as a draft: the times as instants, or days all day. */
+function draftFrom(fields: Fields): EventDraft {
+  const start = fields.allDay ? fields.startDate : instantIn(fields.startDate, fields.startTime, fields.zone).toISOString()
+  const endDay = fields.endDate < fields.startDate ? fields.startDate : fields.endDate
+  const end = fields.allDay ? dayKey(addDays(new Date(`${endDay}T00:00:00`), 1)) : instantIn(fields.endDate, fields.endTime, fields.zone).toISOString()
+  return {
+    summary: fields.summary.trim(),
+    location: fields.location.trim(),
+    description: fields.description.trim(),
+    allDay: fields.allDay,
+    start,
+    end,
+    ...(!fields.allDay && { timeZone: fields.zone }),
+    guests: peopleIn(fields.guests),
+    reminder: fields.reminder,
+    ...(fields.meeting && { meeting: true }),
+  }
+}
+
+/** What changed between the event as it was and the editor's draft, so a change sends only that. */
+function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
+  const patch: Partial<EventDraft> = {}
+  for (const field of ['summary', 'location', 'description'] as const) if (before[field] !== after[field]) patch[field] = after[field]
+  if (before.start !== after.start || before.end !== after.end || before.allDay !== after.allDay || before.timeZone !== after.timeZone) {
+    Object.assign(patch, { start: after.start, end: after.end, allDay: after.allDay, timeZone: after.timeZone })
+  }
+  if (before.guests.map((g) => g.address).join() !== after.guests.map((g) => g.address).join()) patch.guests = after.guests
+  if (before.reminder !== after.reminder) patch.reminder = after.reminder
+  if (after.meeting) patch.meeting = true
+  return patch
+}
+
+let zones: string[] | null = null
+const allZones = () => (zones ??= (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [hereZone()])
+
+/**
+ * The whole editor, for a new event (`draft`) or one to change (`event`): what, when and in which zone, where, who comes,
+ * when to remind, and a Meet or Teams link where the account's provider makes one. ⌘↵ saves.
+ */
+export function EventEditor({
+  event,
+  draft,
+  calendars,
+  accounts,
+  onSave,
+  onClose,
+}: {
+  event: CalendarEvent | null
+  draft: (Partial<EventDraft> & { calendar?: string }) | null
+  calendars: CalendarInfo[]
+  accounts: Account[]
+  onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<void>
+  onClose: () => void
+}) {
+  const writable = writableOf(calendars)
+  const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
+  const [fields, setFields] = useState<Fields>(initial)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const title = useRef<HTMLInputElement>(null)
+  useEffect(() => title.current?.focus(), [])
+  const set = <K extends keyof Fields>(key: K, value: Fields[K]) => (setFields((f) => ({ ...f, [key]: value })), setError(null))
+  const calendar = calendars.find((c) => c.id === fields.calendar)
+  const kind = accounts.find((a) => a.id === calendar?.source)?.kind
+  const meetingName = kind === 'google' ? 'Google Meet' : kind === 'microsoft' ? 'Teams' : null
+
+  async function save(e?: FormEvent) {
+    e?.preventDefault()
+    if (busy) return
+    if (!fields.calendar) return setError('Pick a calendar for the event.')
+    const after = draftFrom(fields)
+    if (msOf(after.end) < msOf(after.start)) return setError('The event ends before it starts.')
+    setBusy(true)
+    setError(null)
+    try {
+      await onSave(fields.calendar, after, changes(draftFrom(initial), after))
+      remember(fields.calendar)
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
+    // The guests' suggestions close on Esc first, before it reaches here.
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  // Moving the start moves the end with it, as long as it was.
+  function setStart(date: string, time: string) {
+    const length = instantIn(fields.endDate, fields.endTime, fields.zone).getTime() - instantIn(fields.startDate, fields.startTime, fields.zone).getTime()
+    const end = wallOf(new Date(instantIn(date, time, fields.zone).getTime() + Math.max(0, length)), fields.zone)
+    const days = Math.round((new Date(`${fields.endDate}T00:00:00`).getTime() - new Date(`${fields.startDate}T00:00:00`).getTime()) / 86_400_000)
+    setFields((f) => ({ ...f, startDate: date, startTime: time, ...(f.allDay ? { endDate: dayKey(addDays(new Date(`${date}T00:00:00`), Math.max(0, days))) } : { endDate: end.date, endTime: end.time }) }))
+  }
+
+  const row = (label: string, control: ReactNode) => (
+    <label className="field">
+      <span>{label}</span>
+      {control}
+    </label>
+  )
+
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <form className="sheet event-editor" aria-label={event ? 'Edit event' : 'New event'} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown} onSubmit={save}>
+        <h2>{event ? 'Edit event' : 'New event'}</h2>
+        <input ref={title} className="event-title-input" aria-label="Title" placeholder="Title" value={fields.summary} onChange={(e) => set('summary', e.target.value)} />
+        {row(
+          'Calendar',
+          <select value={fields.calendar} disabled={Boolean(event)} onChange={(e) => set('calendar', e.target.value)}>
+            {(event ? calendars.filter((c) => c.id === event.calendar) : writable).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>,
+        )}
+        <label className="check">
+          <input type="checkbox" checked={fields.allDay} onChange={(e) => set('allDay', e.target.checked)} /> All day
+        </label>
+        <div className="event-times">
+          {row(
+            'Starts',
+            <span className="event-time">
+              <input type="date" aria-label="Start date" value={fields.startDate} onChange={(e) => e.target.value && setStart(e.target.value, fields.startTime)} />
+              {!fields.allDay && <input type="time" aria-label="Start time" value={fields.startTime} onChange={(e) => e.target.value && setStart(fields.startDate, e.target.value)} />}
+            </span>,
+          )}
+          {row(
+            'Ends',
+            <span className="event-time">
+              <input type="date" aria-label="End date" value={fields.endDate} onChange={(e) => e.target.value && set('endDate', e.target.value)} />
+              {!fields.allDay && <input type="time" aria-label="End time" value={fields.endTime} onChange={(e) => e.target.value && set('endTime', e.target.value)} />}
+            </span>,
+          )}
+        </div>
+        {!fields.allDay &&
+          row(
+            'Time zone',
+            <select
+              value={fields.zone}
+              onChange={(e) => {
+                // The times stay when they are, shown on the other zone's clock.
+                const zone = e.target.value
+                const start = wallOf(instantIn(fields.startDate, fields.startTime, fields.zone), zone)
+                const end = wallOf(instantIn(fields.endDate, fields.endTime, fields.zone), zone)
+                setFields((f) => ({ ...f, zone, startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time }))
+              }}
+            >
+              {[...new Set([hereZone(), fields.zone, ...allZones()])].map((z) => (
+                <option key={z} value={z}>
+                  {z.replace(/_/g, ' ')}
+                  {z === hereZone() ? ' (this Mac)' : ''}
+                </option>
+              ))}
+            </select>,
+          )}
+        {row('Where', <input aria-label="Where" placeholder="Place or link" value={fields.location} onChange={(e) => set('location', e.target.value)} />)}
+        {(!event || event.mine) && row('Guests', <AddressInput value={fields.guests} onChange={(v) => set('guests', v)} />)}
+        {meetingName && !event?.meeting && (
+          <label className="check">
+            <input type="checkbox" checked={fields.meeting} onChange={(e) => set('meeting', e.target.checked)} /> Add a {meetingName} link
+          </label>
+        )}
+        {row(
+          'Reminder',
+          <select value={String(fields.reminder)} onChange={(e) => set('reminder', e.target.value === 'none' ? 'none' : Number(e.target.value))}>
+            {[...REMINDERS, ...(REMINDERS.some(([m]) => m === fields.reminder) ? [] : [[fields.reminder, `${fields.reminder} minutes before`] as [number, string]])].map(([m, label]) => (
+              <option key={String(m)} value={String(m)}>
+                {label}
+              </option>
+            ))}
+          </select>,
+        )}
+        <textarea aria-label="Notes" placeholder="Notes" rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="confirm-actions">
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel <kbd>Esc</kbd>
+          </button>
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? <span className="spinner inline" /> : event ? 'Save' : 'Make event'} <kbd>⌘↵</kbd>
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+/** Asks whether to change or delete this occurrence of a repeating event or all of them: T this one, A all, Esc neither. */
+export function Which({ title, verb, onPick, onClose }: { title: string; verb: string; onPick: (which: 'one' | 'all') => void; onClose: () => void }) {
+  const one = useRef<HTMLButtonElement>(null)
+  useEffect(() => one.current?.focus(), [])
+  const pick = (which: 'one' | 'all') => (onClose(), onPick(which))
+  function onKeyDown(e: KeyboardEvent) {
+    const key = e.key.toLowerCase()
+    if (e.key === 'Escape') onClose()
+    else if (key === 't') pick('one')
+    else if (key === 'a') pick('all')
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div className="sheet confirm" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <h2>{title}</h2>
+        <p className="muted">It repeats. {verb} this event alone, or every one of them?</p>
+        <div className="confirm-actions">
+          <button className="ghost" onClick={onClose}>
+            Cancel <kbd>Esc</kbd>
+          </button>
+          <button className="ghost" onClick={() => pick('all')}>
+            All events <kbd>A</kbd>
+          </button>
+          <button ref={one} className="primary" onClick={() => pick('one')}>
+            This event <kbd>T</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Dialog =
+  | { name: 'quick' }
+  | { name: 'editor'; event: CalendarEvent | null; draft: (Partial<EventDraft> & { calendar?: string }) | null }
+  | { name: 'which'; title: string; verb: string; onPick: (which: 'one' | 'all') => void }
+  | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
+
+/**
+ * What the calendar does to events, and the dialogs it asks in; `notify` says what was done, or what went wrong. The
+ * calendar is fetched again by the server's news of the change.
+ */
+export function useEventActions({ calendars, accounts, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void }) {
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const close = () => setDialog(null)
+  const named = (o: { summary: string }) => `“${o.summary || 'Untitled event'}”`
+  const failed = (what: string) => (e: unknown) => notify(`${what}: ${(e as Error).message}`)
+
+  /** Runs `act` for this occurrence or all, asking first for a repeating one. */
+  const which = (o: { summary: string; repeats: boolean }, verb: string, act: (which: 'one' | 'all') => void) =>
+    o.repeats ? setDialog({ name: 'which', title: `${verb} ${named(o)}?`, verb, onPick: act }) : act('all')
+
+  const make = async (calendar: string, draft: Partial<EventDraft>) => {
+    await api('event', { calendar, ...draft })
+    remember(calendar)
+    notify(`Made ${named({ summary: draft.summary ?? '' })} in ${calendars.find((c) => c.id === calendar)?.name ?? 'the calendar'}`)
+  }
+
+  const actions: EventActions = {
+    create: (draft, editor) => {
+      if (!writableOf(calendars).length) return notify('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')
+      setDialog(editor || draft ? { name: 'editor', event: null, draft: draft ?? null } : { name: 'quick' })
+    },
+    edit: (id) =>
+      api<CalendarEvent>(`event?${query({ id })}`)
+        .then((event) => (event.writable ? setDialog({ name: 'editor', event, draft: null }) : notify(`${named(event)} is in a calendar Dispatch cannot change.`)))
+        .catch(failed('The event could not be opened')),
+    remove: (o) =>
+      api<CalendarEvent>(`event?${query({ id: o.id })}`)
+        .then((event) => {
+          if (!event.writable) return notify(`${named(event)} is in a calendar Dispatch cannot change.`)
+          const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
+          const go = (w: 'one' | 'all') =>
+            api(`event?${query({ id: o.id, which: w })}`, undefined, 'DELETE')
+              .then(() => notify(`Deleted ${named(event)}${guests ? ', and told its guests' : ''}`))
+              .catch(failed('The event was not deleted'))
+          if (event.repeats) return which(event, 'Delete', go)
+          setDialog({
+            name: 'confirm',
+            title: `Delete ${named(event)}?`,
+            detail: guests ? 'It goes from the calendar, and its guests hear that it is called off.' : !event.mine ? 'It goes from your calendar; the organizer hears you are not coming.' : 'It goes from the calendar.',
+            confirm: 'Delete',
+            onConfirm: () => go('all'),
+          })
+        })
+        .catch(failed('The event could not be opened')),
+    answer: (o, answer) =>
+      api('event/answer', { id: o.id, answer })
+        .then(() => notify(`You said ${SAID[answer]} to ${named(o)}`))
+        .catch(failed('The invitation was not answered')),
+    move: (o, start, end) =>
+      which(o, 'Move', (w) =>
+        api('event', { id: o.id, which: w, start: start.toISOString(), end: end.toISOString(), allDay: false }, 'PATCH')
+          .then(() => notify(`Moved ${named(o)} to ${new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start)}`))
+          .catch(failed('The event was not moved')),
+      ),
+  }
+
+  const element =
+    dialog?.name === 'quick' ? (
+      <QuickEvent calendars={calendars} accounts={accounts} onMake={make} onEditor={(draft) => setDialog({ name: 'editor', event: null, draft })} onClose={close} />
+    ) : dialog?.name === 'editor' ? (
+      <EventEditor
+        event={dialog.event}
+        draft={dialog.draft}
+        calendars={calendars}
+        accounts={accounts}
+        onClose={close}
+        onSave={async (calendar, draft, patch) => {
+          const event = dialog.event
+          if (!event) return make(calendar, draft)
+          if (!Object.keys(patch).length) return
+          const save = (w: 'one' | 'all') =>
+            api('event', { id: event.id, which: w, ...patch }, 'PATCH')
+              .then(() => notify(`Saved ${named({ summary: draft.summary })}`))
+              .catch(failed('The event was not saved'))
+          // Asked once the editor has closed, since it closes on saving.
+          if (event.repeats) setTimeout(() => which(event, 'Change', save))
+          else await api('event', { id: event.id, which: 'all', ...patch }, 'PATCH').then(() => notify(`Saved ${named({ summary: draft.summary })}`))
+        }}
+      />
+    ) : dialog?.name === 'which' ? (
+      <Which title={dialog.title} verb={dialog.verb} onPick={dialog.onPick} onClose={close} />
+    ) : dialog?.name === 'confirm' ? (
+      <Confirm title={dialog.title} detail={dialog.detail} confirm={dialog.confirm} cancel="Cancel" danger onConfirm={dialog.onConfirm} onClose={close} />
+    ) : null
+
+  return { actions, element, open: dialog !== null }
+}
+
+/** A new event's draft for a slot in the calendar: an hour from `at`. */
+export const slotDraft = (at: Date): Partial<EventDraft> => ({ start: at.toISOString(), end: new Date(at.getTime() + 3600_000).toISOString(), allDay: false })
+
+/** A new all-day event's draft for a day. */
+export const dayDraft = (day: Date): Partial<EventDraft> => ({ start: dayKey(startOfDay(day)), end: dayKey(addDays(day, 1)), allDay: true })

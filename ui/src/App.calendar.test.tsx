@@ -243,3 +243,128 @@ describe('invitations', () => {
     await waitFor(() => expect(document.querySelector('.invite-clash')).toHaveTextContent(/Clashes with Planning/))
   })
 })
+
+describe('making and changing events', () => {
+  function withHome() {
+    const server = withCalendar()
+    server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
+    server.occurrences.push(occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'c2' }), occurrence('Party', at(1, 20), at(1, 23), { calendar: 'c2', answer: 'needs-action' }))
+    return server
+  }
+  const openAgenda = async () => {
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('3', { metaKey: true })
+    await waitFor(() => expect(agendaRows()).toContain('Dentist'))
+  }
+  const pick = (summary: string) => fireEvent.click([...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes(summary))!)
+
+  it('makes an event from one line with B, anywhere, shown as it is read, in a calendar that can have events', async () => {
+    const server = await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Lunch with Anna tomorrow 12:30 for 1h at Café Rosa' } })
+    const read = document.querySelector('.quick-event-read')!
+    expect(read.textContent).toContain('Lunch with Anna')
+    expect(read.textContent).toContain('Café Rosa')
+    expect(screen.getByText(/in Home/)).toBeTruthy()
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ made: { calendar: 'c2', summary: 'Lunch with Anna', location: 'Café Rosa', allDay: false, start: at(1, 12, 30), end: at(1, 13, 30) } }]))
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New event' })).toBeNull())
+    expect(await screen.findByText(/Made “Lunch with Anna” in Home/)).toBeTruthy()
+  })
+
+  it('opens the editor from the line with Tab, filled in, and makes the event with ⌘↵', async () => {
+    const server = await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Review fri 3pm' } })
+    fireEvent.keyDown(input, { key: 'Tab' })
+    const editor = await screen.findByRole('form', { name: 'New event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Review')
+    expect(within(editor).getByLabelText('Start time')).toHaveValue('15:00')
+    expect(within(editor).getByLabelText('End time')).toHaveValue('16:00')
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Where' }), { target: { value: 'Room 4' } })
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Review', location: 'Room 4', reminder: 10, guests: [] }) }]))
+  })
+
+  it('makes events with C in the calendar; deletes one with # after asking, and not one in a subscription', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    press('c')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'New event' })).toBeNull())
+    pick('Dentist')
+    press('#')
+    const asked = await screen.findByRole('alertdialog', { name: 'Delete “Dentist”?' })
+    fireEvent.click(within(asked).getByRole('button', { name: /Delete/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ deleted: 'Dentist@' + at(0, 16), which: 'all' }]))
+    pick('Planning')
+    press('#')
+    expect(await screen.findByText(/“Planning” is in a calendar Dispatch cannot change/)).toBeTruthy()
+  })
+
+  it('asks whether to delete one occurrence of a repeating event or all of them', async () => {
+    const server = withHome()
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+    await start(server)
+    await openAgenda()
+    pick('Yoga')
+    press('#')
+    const asked = await screen.findByRole('alertdialog', { name: 'Delete “Yoga”?' })
+    fireEvent.keyDown(asked, { key: 't' })
+    await waitFor(() => expect(server.changed).toEqual([{ deleted: 'Yoga@' + at(0, 7), which: 'one' }]))
+  })
+
+  it('answers an invitation in the calendar with Y, and from the event’s buttons', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    pick('Party')
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(within(detail).getByRole('group', { name: 'Going?' })).toBeTruthy())
+    expect(within(detail).queryByRole('button', { name: /Edit/ })).toBeNull()
+    press('y')
+    await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'accepted' }]))
+    fireEvent.click(within(detail).getByRole('button', { name: 'No' }))
+    await waitFor(() => expect(server.changed.at(-1)).toEqual({ answered: 'Party@' + at(1, 20), answer: 'declined' }))
+    expect(await screen.findByText(/You said no to “Party”/)).toBeTruthy()
+  })
+
+  it('edits an event of one’s own with E, sending only what changed', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    pick('Dentist')
+    press('e')
+    const editor = await screen.findByRole('form', { name: 'Edit event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Dentist')
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: 'Dentist, Dr. Weber' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', summary: 'Dentist, Dr. Weber' } }]))
+  })
+
+  it('opens the editor filled in, and the calendar at a day, from dispatch: links', async () => {
+    const server = await start(withHome())
+    emit({ type: 'link', url: `dispatch://event?title=Offsite&start=${dayOf(3)}&end=${dayOf(4)}&location=Lisbon` })
+    const editor = await screen.findByRole('form', { name: 'New event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Offsite')
+    expect(within(editor).getByRole('checkbox', { name: 'All day' })).toBeChecked()
+    expect(within(editor).getByLabelText('Start date')).toHaveValue(dayOf(3))
+    expect(within(editor).getByLabelText('End date')).toHaveValue(dayOf(4))
+    fireEvent.click(within(editor).getByRole('button', { name: /Cancel/ }))
+    expect(server.changed).toEqual([])
+    emit({ type: 'link', url: `dispatch://calendar?date=${dayOf(1)}&view=day` })
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Day/ })).toHaveAttribute('aria-pressed', 'true'))
+    const title = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${dayOf(1)}T00:00:00`))
+    await waitFor(() => expect(document.querySelector('.calendar-head h1')!.textContent).toBe(title))
+  })
+
+  it('shows the event a reminder was clicked for', async () => {
+    await start(withHome())
+    emit({ type: 'event', id: 'Party@' + at(1, 20), start: at(1, 20) })
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(within(detail).getByRole('heading', { name: 'Party' })).toBeTruthy())
+  })
+})

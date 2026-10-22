@@ -51,7 +51,39 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
 export type { Occurrence } from './calendar'
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
-export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & { id: string; calendar: string; calendarName: string; url: string | null; meeting: string | null; sequence: number }
+export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
+  id: string
+  calendar: string
+  calendarName: string
+  url: string | null
+  meeting: string | null
+  sequence: number
+  /** Whether Dispatch can change it, and where its calendar comes from. */
+  writable: boolean
+  kind: 'subscription' | 'caldav' | 'google' | 'microsoft' | null
+  /** How the calendar's owner answered it, when invited; and whether it is their own, which they may change. */
+  answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
+  mine: boolean
+  /** Minutes before it starts that it reminds, or null for never; the zone its times were given in. */
+  reminder: number | null
+  timeZone: string | null
+}
+/**
+ * An event as made or changed: its times ISO instants, or days (YYYY-MM-DD) all day, the end the day after its last;
+ * `reminder` minutes before, or 'none'; `meeting` asks Google or Microsoft for a Meet or Teams link.
+ */
+export type EventDraft = {
+  summary: string
+  location: string
+  description: string
+  start: string
+  end: string
+  allDay: boolean
+  timeZone?: string
+  guests: Person[]
+  reminder?: number | 'none'
+  meeting?: boolean
+}
 /** What following the feeds of an OPML file did. */
 export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
 export type Summary = {

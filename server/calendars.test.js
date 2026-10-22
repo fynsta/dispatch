@@ -264,3 +264,81 @@ describe('accounts’ calendars', () => {
     expect(calendars.between(soon, soon + 24 * HOUR, { hidden: true })).toEqual([])
   })
 })
+
+describe('writing to an account’s calendar', () => {
+  const account = { id: 'writer', kind: 'password', email: 'writer@example.com', name: 'Writer', imap: {}, smtp: {} }
+  // The source keeps its events as a server would, and says what it was asked.
+  let stored
+  let done
+  beforeAll(() => {
+    calendars.addSource('writing', (a) => a?.id === 'writer', {
+      calendars: async () => [{ remote: '/cal/home/', name: 'Home', writable: true }],
+      changes: async () => ({ cursor: null, all: Object.entries(stored).map(([href, text]) => ({ href, etag: null, ics: text })) }),
+      create: async (owner, calendar, draft) => {
+        done.push(['create', draft])
+        stored[`/cal/home/${draft.summary}.ics`] = ics([[`UID:${draft.summary}`, `DTSTART:${stamp(Date.parse(draft.start))}`, `DTEND:${stamp(Date.parse(draft.end))}`, `SUMMARY:${draft.summary}`]], [])
+      },
+      update: async (owner, calendar, resource, patch, { which }) => done.push(['update', resource.href, resource.key, resource.was, patch, which]),
+      remove: async (owner, calendar, resource, { which }) => (done.push(['remove', resource.href, which]), delete stored[resource.href]),
+      respond: async (owner, calendar, resource, answer) => done.push(['respond', resource.uid, answer]),
+    })
+  })
+  beforeEach(async () => {
+    saveAccount(account)
+    stored = { '/cal/home/standup.ics': ics([standup], []), '/cal/home/lunch.ics': ics([[...lunch, 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:writer@example.com', 'ORGANIZER:mailto:anna@example.com']], []) }
+    done = []
+    await calendars.refreshNow()
+  })
+
+  it('makes an event in a calendar that can have them, and shows it once fetched again', async () => {
+    const [home] = calendars.writable()
+    expect(home).toMatchObject({ name: 'Home', writable: true })
+    await calendars.create(home.id, { summary: 'Dentist', start: new Date(soon + 6 * HOUR).toISOString(), end: new Date(soon + 7 * HOUR).toISOString() })
+    expect(done).toEqual([['create', expect.objectContaining({ summary: 'Dentist' })]])
+    expect(summaries(calendars.between(soon, soon + 24 * HOUR))).toEqual(['Standup', 'Lunch', 'Dentist'])
+  })
+
+  it('changes an occurrence with what it is: its resource, its key and when it was', async () => {
+    const [first, , secondStandup] = calendars.between(soon, soon + 48 * HOUR)
+    expect(calendars.event(first.id)).toMatchObject({ writable: true, mine: true, answer: null, reminder: 10, kind: 'writing' })
+    await calendars.change(secondStandup.id, { summary: 'Later' }, { which: 'one' })
+    expect(done).toEqual([['update', '/cal/home/standup.ics', secondStandup.start, { start: secondStandup.start, end: secondStandup.end }, { summary: 'Later' }, 'one']])
+    await calendars.remove(first.id, { which: 'all' })
+    expect(done.at(-1)).toEqual(['remove', '/cal/home/standup.ics', 'all'])
+    expect(summaries(calendars.between(soon, soon + 48 * HOUR))).toEqual(['Lunch'])
+  })
+
+  it('answers an invitation in the calendar, found by its UID as an invitation in mail names it', async () => {
+    const id = calendars.inCalendar('writer', 'lunch')
+    expect(calendars.event(id)).toMatchObject({ summary: 'Lunch', mine: false, answer: 'needs-action' })
+    expect(calendars.inCalendar('writer', 'standup')).toBeNull()
+    await calendars.respond(id, 'accepted')
+    expect(done).toEqual([['respond', 'lunch', 'accepted']])
+    await expect(calendars.respond(id, 'perhaps')).rejects.toThrow('not an answer')
+  })
+
+  it('refuses to write to a subscription', async () => {
+    pages['/team.ics'] = { body: ics([lunch]) }
+    const team = await calendars.subscribe(`${base}/team.ics`)
+    expect(calendars.writable().map((c) => c.name)).toEqual(['Home'])
+    await expect(calendars.create(team.id, { summary: 'No' })).rejects.toThrow('cannot be changed from Dispatch')
+  })
+})
+
+describe('reminders', () => {
+  const at = (minutes) => soon + minutes * 60_000
+
+  it('come ten minutes before a timed event, as long before as its VALARM says, and never when it says none', async () => {
+    const alarm = ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', 'END:VALARM']
+    const quiet = ['UID:quiet', `DTSTART:${stamp(at(60))}`, `DTEND:${stamp(at(90))}`, 'SUMMARY:Quiet', 'X-DISPATCH-NO-ALARM:TRUE']
+    const early = ['UID:early', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Early', ...alarm]
+    const day = ['UID:day', `DTSTART;VALUE=DATE:${stamp(soon).slice(0, 8)}`, 'SUMMARY:Day']
+    pages['/team.ics'] = { body: ics([standup, quiet, early, day]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    // The standup at `soon`, ten minutes before; the early one half an hour before two hours on.
+    expect(summaries(calendars.due(at(-11), at(-10)))).toEqual(['Standup'])
+    expect(summaries(calendars.due(at(-10), at(89)))).toEqual([])
+    expect(summaries(calendars.due(at(89), at(90)))).toEqual(['Early'])
+    expect(summaries(calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Standup', 'Early', 'Standup'])
+  })
+})

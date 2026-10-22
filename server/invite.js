@@ -1,4 +1,4 @@
-import { block, calendarOf, components, first, fold, readEvent, stamp, text } from './ical.js'
+import { block, calendarOf, components, first, fold, readEvent, stamp, text, wallIn } from './ical.js'
 
 /*
  * Calendar invitations as mail carries them (iMIP, RFC 6047): an iCalendar part whose METHOD is REQUEST for an invitation,
@@ -54,4 +54,34 @@ export function inviteText(attachments) {
   const calendar = (a) => /^text\/calendar$/i.test(a.contentType) || /^application\/ics$/i.test(a.contentType) || /\.ics$/i.test(a.filename ?? '')
   const part = attachments.find((a) => calendar(a) && !a.filename) ?? attachments.find(calendar)
   return part ? part.content.toString('utf8') : null
+}
+
+/**
+ * An invitation to an event of one's own in a resource, as iMIP mails it to its guests: METHOD:REQUEST with the event as it
+ * is now, or CANCEL when it is called off; `key` names one occurrence of a repeating event, cancelled alone.
+ */
+export function requestFor(ics, uid, { method = 'REQUEST', key = null } = {}) {
+  const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
+  const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid)
+  if (!events.length) throw new Error('There is no event to invite to.')
+  const zones = calendar.children.filter((c) => c.name === 'VTIMEZONE')
+  const head = ['BEGIN:VCALENDAR', 'PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block)]
+  let body
+  if (method === 'CANCEL') {
+    const master = events.find((e) => !first(e, 'RECURRENCE-ID')) ?? events[0]
+    const sequence = (Number(text(master, 'SEQUENCE')) || 0) + 1
+    const kept = master.lines.filter((l) => ['UID', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER', 'ATTENDEE'].includes(l.name)).map((l) => l.raw)
+    const recurrence = key && occurrenceLine(master, key)
+    body = ['BEGIN:VEVENT', ...kept.filter((l) => !(recurrence && /^RRULE/i.test(l))), ...(recurrence ? [recurrence] : []), `SEQUENCE:${sequence}`, `DTSTAMP:${stamp(new Date())}`, 'STATUS:CANCELLED', 'END:VEVENT']
+  } else body = events.flatMap((e) => block({ ...e, lines: e.lines.filter((l) => l.name !== 'DTSTAMP').concat({ raw: `DTSTAMP:${stamp(new Date())}` }) }))
+  return [...head, ...body, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n'
+}
+
+/** A RECURRENCE-ID for the occurrence at `key`, written as the event's DTSTART is. */
+function occurrenceLine(master, key) {
+  const start = first(master, 'DTSTART')
+  if (key.length === 10) return `RECURRENCE-ID;VALUE=DATE:${key.replace(/-/g, '')}`
+  const tzid = start?.params.TZID?.replace(/^\//, '')
+  const wall = tzid && wallIn(Date.parse(key), tzid)
+  return wall ? `RECURRENCE-ID;TZID=${tzid}:${wall}` : `RECURRENCE-ID:${stamp(new Date(key))}`
 }

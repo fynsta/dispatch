@@ -1,8 +1,9 @@
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Repeat, Settings2, Video, X } from 'lucide-react'
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, Video, X } from 'lucide-react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo } from './api'
-import { daysOf, isAllDay, layoutDay, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, isAllDay, layoutDay, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
+import { dayDraft, slotDraft, writableOf, type EventActions } from './Events'
 import { titled, useKey } from './keys'
 import { linkify } from './Reader'
 
@@ -31,7 +32,17 @@ export function useOccurrences(from: Date, to: Date, version: number) {
 
 const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as CSSProperties
 
-/** A day as a column of hours, its events where they happen, the time now across it today, and `proposed` drawn over it. */
+// Events move and change length by quarter hours.
+const SNAP = 15
+const DRAGS_AFTER = 4
+
+type Drag = { id: string; resize: boolean; x: number; y: number; dx: number; minutes: number; days: number; moved: boolean }
+
+/**
+ * A day as a column of hours, its events where they happen, the time now across it today, and `proposed` drawn over it.
+ * With `onMove`, an event that `movable` allows is dragged to another time, or another day of the week beside it, and its
+ * bottom edge changes how long it is; double-clicking an empty hour asks `onSlot` for a new event there.
+ */
 export function DayColumn({
   day,
   occurrences,
@@ -39,6 +50,9 @@ export function DayColumn({
   selected,
   proposed,
   onOpen,
+  onMove,
+  onSlot,
+  movable,
 }: {
   day: Date
   occurrences: Occurrence[]
@@ -46,24 +60,96 @@ export function DayColumn({
   selected?: string | null
   proposed?: { start: string; end: string; summary: string } | null
   onOpen: (o: Occurrence) => void
+  onMove?: (o: Occurrence, start: Date, end: Date) => void
+  onSlot?: (at: Date) => void
+  movable?: (o: Occurrence) => boolean
 }) {
   const now = new Date()
   const placed = layoutDay(occurrences, day)
   const proposedAt = proposed && layoutDay([{ id: 'proposed', calendar: '', uid: '', start: proposed.start, end: proposed.end, allDay: false, summary: proposed.summary, location: '', status: '', busy: true, answer: null, repeats: false }], day)[0]
+  const [drag, setDrag] = useState<Drag | null>(null)
+  // A drag ends in a click, which is not to open the event.
+  const dragged = useRef(false)
+
+  function down(e: ReactPointerEvent, o: Occurrence) {
+    if (e.button !== 0 || !onMove || !movable?.(o)) return
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // A pointer that is not the Mac's own, as a script's, cannot be captured, and moves over the event anyway.
+    }
+    setDrag({ id: o.id, resize: (e.target as HTMLElement).classList.contains('event-resize'), x: e.clientX, y: e.clientY, dx: 0, minutes: 0, days: 0, moved: false })
+  }
+
+  function moveTo(e: ReactPointerEvent) {
+    if (!drag) return
+    const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
+    if (!drag.moved && Math.hypot(dx, dy) < DRAGS_AFTER) return
+    const minutes = Math.round(((dy / HOUR) * 60) / SNAP) * SNAP
+    // The day under the pointer, in a week; a day alone keeps its day.
+    const column = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('day-column')) as HTMLElement | undefined
+    const over = column?.dataset.day ? Math.round((new Date(column.dataset.day).getTime() - startOfDay(day).getTime()) / 86_400_000) : drag.days
+    const width = (e.currentTarget.closest('.day-column') as HTMLElement | null)?.clientWidth ?? 0
+    setDrag({ ...drag, dx: drag.resize ? 0 : over * width, minutes, days: drag.resize ? 0 : over, moved: true })
+  }
+
+  function up(o: Occurrence) {
+    if (!drag) return
+    setDrag(null)
+    if (!drag.moved || (!drag.minutes && !drag.days)) return
+    // The click that follows letting go comes before this.
+    dragged.current = true
+    setTimeout(() => (dragged.current = false))
+    const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
+    const shift = (d: Date) => {
+      const moved = addDays(d, drag.days)
+      moved.setHours(d.getHours(), d.getMinutes() + drag.minutes, 0, 0)
+      return moved
+    }
+    if (drag.resize) onMove!(o, start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000)))
+    else onMove!(o, shift(start), shift(end))
+  }
+
+  function slot(e: React.MouseEvent<HTMLDivElement>) {
+    if (!onSlot || e.target !== e.currentTarget) return
+    const minutes = Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30
+    const at = startOfDay(day)
+    at.setMinutes(minutes)
+    onSlot(at)
+  }
+
   return (
-    <div className="day-column" style={{ height: 24 * HOUR }}>
-      {placed.map(({ occurrence: o, top, height, column, columns }) => (
-        <button
-          key={o.id}
-          className={['event', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && 'tentative', o.status === 'cancelled' && 'cancelled', height < 30 && 'short'].filter(Boolean).join(' ')}
-          style={{ ...eventStyle(colors(o)), top: (top / 60) * HOUR, height: (height / 60) * HOUR - 2, left: `${(column / columns) * 100}%`, width: `calc(${100 / columns}% - 4px)` }}
-          title={`${o.summary || 'Untitled event'}\n${whenOf(o)}${o.location ? `\n${o.location}` : ''}`}
-          onClick={() => onOpen(o)}
-        >
-          <span className="event-title">{o.summary || 'Untitled event'}</span>
-          {height >= 45 && <span className="event-when">{whenOf(o, day)}</span>}
-        </button>
-      ))}
+    <div className="day-column" data-day={startOfDay(day).toISOString()} style={{ height: 24 * HOUR }} onDoubleClick={slot}>
+      {placed.map(({ occurrence: o, top, height, column, columns }) => {
+        const moving = drag?.id === o.id && drag.moved ? drag : null
+        const shownHeight = moving?.resize ? Math.max(SNAP, height + moving.minutes) : height
+        return (
+          <button
+            key={o.id}
+            className={['event', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && 'tentative', o.status === 'cancelled' && 'cancelled', shownHeight < 30 && 'short', moving && 'dragging', onMove && movable?.(o) && 'movable']
+              .filter(Boolean)
+              .join(' ')}
+            style={{
+              ...eventStyle(colors(o)),
+              top: (top / 60) * HOUR,
+              height: (shownHeight / 60) * HOUR - 2,
+              left: `${(column / columns) * 100}%`,
+              width: `calc(${100 / columns}% - 4px)`,
+              ...(moving && !moving.resize && { transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }),
+            }}
+            title={`${o.summary || 'Untitled event'}\n${whenOf(o)}${o.location ? `\n${o.location}` : ''}`}
+            onPointerDown={(e) => down(e, o)}
+            onPointerMove={moveTo}
+            onPointerUp={() => up(o)}
+            onPointerCancel={() => setDrag(null)}
+            onClick={() => (dragged.current ? (dragged.current = false) : onOpen(o))}
+          >
+            <span className="event-title">{o.summary || 'Untitled event'}</span>
+            {shownHeight >= 45 && <span className="event-when">{whenOf(o, day)}</span>}
+            {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
+          </button>
+        )
+      })}
       {proposedAt && (
         <div className="event proposed" style={{ top: (proposedAt.top / 60) * HOUR, height: (proposedAt.height / 60) * HOUR - 2 }} aria-label={`Invitation: ${proposed!.summary}`}>
           <span className="event-title">{proposed!.summary || 'Invitation'}</span>
@@ -98,9 +184,23 @@ function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
 }
 
 /** All-day events above a day's hours. */
-function AllDay({ day, occurrences, colors, selected, onOpen }: { day: Date; occurrences: Occurrence[]; colors: (o: Occurrence) => string; selected: string | null; onOpen: (o: Occurrence) => void }) {
+function AllDay({
+  day,
+  occurrences,
+  colors,
+  selected,
+  onOpen,
+  onNew,
+}: {
+  day: Date
+  occurrences: Occurrence[]
+  colors: (o: Occurrence) => string
+  selected: string | null
+  onOpen: (o: Occurrence) => void
+  onNew?: (day: Date) => void
+}) {
   return (
-    <div className="all-day">
+    <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}>
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
@@ -113,16 +213,20 @@ function AllDay({ day, occurrences, colors, selected, onOpen }: { day: Date; occ
 }
 
 /** One occurrence in full, beside the calendar or in the day panel. */
-export function EventDetail({ id, color, onClose }: { id: string; color: string; onClose: () => void }) {
+export function EventDetail({ id, color, version, actions, onClose }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const key = useKey()
   useEffect(() => {
     setEvent(null)
     setError(null)
-    api<CalendarEvent>(`event?${query({ id })}`)
-      .then(setEvent)
-      .catch((e) => setError(e.message))
   }, [id])
+  useEffect(() => {
+    api<CalendarEvent>(`event?${query({ id })}`)
+      .then((e) => (setEvent(e), setError(null)))
+      .catch((e) => setError(e.message))
+  }, [id, version])
+  const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   return (
     <aside className="event-detail" aria-label="Event" style={eventStyle(color)}>
       <button className="icon close" onClick={onClose} title="Close  Esc">
@@ -148,6 +252,33 @@ export function EventDetail({ id, color, onClose }: { id: string; color: string;
             <span className="dot" /> {event.calendarName}
           </p>
           {event.cancelled && <p className="tag">Cancelled</p>}
+          {actions && event.writable && (
+            <div className="event-actions">
+              {event.mine && (
+                <button className="ghost" title={titled('Edit', key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
+                  <Pencil size={13} /> Edit
+                </button>
+              )}
+              <button className="ghost" title={titled('Delete', key('calendar-delete'))} onClick={() => actions.remove(event)}>
+                <Trash2 size={13} /> Delete
+              </button>
+            </div>
+          )}
+          {actions && invited && (
+            <div className="invite-answers" role="group" aria-label="Going?">
+              {(
+                [
+                  ['accepted', 'Yes', 'calendar-yes'],
+                  ['tentative', 'Maybe', 'calendar-maybe'],
+                  ['declined', 'No', 'calendar-no'],
+                ] as const
+              ).map(([value, label, shortcut]) => (
+                <button key={value} className="ghost" aria-pressed={event.answer === value} title={titled(label, key(shortcut))} onClick={() => actions.answer(event, value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {event.meeting && (
             <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
               <Video size={15} /> Join
@@ -184,14 +315,16 @@ export type CalendarHandle = {
   act: (id: string) => boolean
   setMode: (mode: Mode) => void
   today: () => void
+  /** Shows a day, and opens an event in it, as a reminder or a link asks. */
+  show: (day: Date, id?: string) => void
 }
 
 /**
  * The calendar: a week, a day or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
  * to move back and ahead from, and the event opened beside it.
  */
-export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo[]; accounts: Account[]; version: number; onManage: () => void }>(function CalendarView(
-  { calendars, accounts, version, onManage },
+export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo[]; accounts: Account[]; version: number; actions: EventActions; onManage: () => void }>(function CalendarView(
+  { calendars, accounts, version, actions, onManage },
   ref,
 ) {
   const [mode, setMode] = useState<Mode>(() => {
@@ -213,6 +346,9 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
   const byId = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars])
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
   const list = occurrences ?? []
+  const writable = new Set(writableOf(calendars).map((c) => c.id))
+  const movable = (o: Occurrence) => writable.has(o.calendar) && o.status !== 'cancelled'
+  const chosen = list.find((o) => o.id === (open ?? selected))
 
   function changeMode(next: Mode) {
     setMode(next)
@@ -263,12 +399,32 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
         case 'calendar-agenda':
           changeMode(id.slice('calendar-'.length) as Mode)
           return true
+        case 'calendar-new':
+          actions.create()
+          return true
+        case 'calendar-edit':
+          if (chosen) actions.edit(chosen.id)
+          return Boolean(chosen)
+        case 'calendar-delete':
+          if (chosen) actions.remove(chosen)
+          return Boolean(chosen)
+        case 'calendar-yes':
+        case 'calendar-maybe':
+        case 'calendar-no':
+          // Only an invitation is answered.
+          if (!chosen?.answer) return false
+          actions.answer(chosen, id === 'calendar-yes' ? 'accepted' : id === 'calendar-maybe' ? 'tentative' : 'declined')
+          return true
         default:
           return false
       }
     },
     setMode: changeMode,
     today: () => setAnchor(startOfDay(new Date())),
+    show: (day, id) => {
+      setAnchor(startOfDay(day))
+      if (id) (setSelected(id), setOpen(id))
+    },
   }))
 
   const key = useKey()
@@ -298,6 +454,9 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
             </button>
           ))}
         </div>
+        <button className="icon" title={titled('New event', key('calendar-new'))} aria-label="New event" onClick={() => actions.create()}>
+          <Plus size={16} />
+        </button>
         <button className="icon" title="Manage calendars" aria-label="Manage calendars" onClick={onManage}>
           <Settings2 size={16} />
         </button>
@@ -342,19 +501,29 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'}>
                     <span className="weekday">{new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(day)}</span>
                     <span className="date">{day.getDate()}</span>
-                    <AllDay day={day} occurrences={list} colors={colors} selected={selected} onOpen={openOne} />
+                    <AllDay day={day} occurrences={list} colors={colors} selected={selected} onOpen={openOne} onNew={(d) => actions.create(dayDraft(d), true)} />
                   </div>
                 ))}
               </div>
               <div className="week-grid" ref={grid}>
                 <Hours />
                 {days.map((day) => (
-                  <DayColumn key={day.getTime()} day={day} occurrences={list} colors={colors} selected={selected} onOpen={openOne} />
+                  <DayColumn
+                    key={day.getTime()}
+                    day={day}
+                    occurrences={list}
+                    colors={colors}
+                    selected={selected}
+                    onOpen={openOne}
+                    onMove={actions.move}
+                    movable={movable}
+                    onSlot={(at) => actions.create(slotDraft(at), true)}
+                  />
                 ))}
               </div>
             </div>
           )}
-          {opened && <EventDetail id={opened.id} color={colors(opened)} onClose={() => setOpen(null)} />}
+          {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} />}
         </div>
       )}
       {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">Every calendar is hidden; Manage calendars shows them.</p>}
