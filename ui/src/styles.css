@@ -1839,18 +1839,17 @@ main {
   margin: var(--s2) 0;
 }
 
-/* Rarely needed settings, folded away. */
-.account-settings .advanced > summary {
+/* An account's certificate and PGP key, in Advanced, one account at a time. */
+.account-keys {
+  margin-bottom: var(--s3);
+}
+
+.account-keys > summary {
   cursor: pointer;
-  margin-top: var(--s4);
   font-weight: 600;
 }
 
-.account-settings .advanced > h3 {
-  margin-top: var(--s3);
-}
-
-.account-settings .muted.block {
+.muted.block {
   display: block;
 }
 

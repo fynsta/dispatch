@@ -183,7 +183,7 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
 
   /** Decrypts `armored`, checking the signature inside it, if any: the content, or why there is none. */
   async function decrypt(armored, format) {
-    if (!own.length) return { problem: 'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in the account’s settings.' }
+    if (!own.length) return { problem: 'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.' }
     let message
     try {
       message = await openpgp.readMessage({ armoredMessage: armored })

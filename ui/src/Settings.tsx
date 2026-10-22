@@ -2,6 +2,8 @@ import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette,
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
+import { CertificateSettings } from './Certificate'
+import { PgpSettings } from './PgpKey'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
@@ -70,7 +72,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('All accounts in the sidebar'), section: 'appearance', also: 'unified' },
   { label: phrase('Shortcuts'), section: 'shortcuts', also: 'keys keyboard bindings rebind' },
   { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
-  { label: phrase('Signing and encryption'), section: 'accounts', also: 'pgp s/mime certificate key' },
+  { label: phrase('Signing and encryption'), section: 'advanced', also: 'pgp s/mime certificate key' },
   { label: phrase('Calendars'), section: 'calendars', also: 'subscriptions ics' },
   { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists' },
   { label: phrase('Check spelling as you type'), section: 'writing', also: 'spellcheck' },
@@ -378,8 +380,12 @@ export function GeneralSettings({
 /** How long the text and HTML of mail are kept in the copy on this Mac, in days; 0 is all of it. */
 const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
 
-/** Advanced: what the copy of mail on this Mac keeps, which costs disk space for reading and searching mail offline. */
-export function AdvancedSettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {
+/**
+ * Advanced: what the copy of mail on this Mac keeps, which costs disk space for reading and searching mail offline; and
+ * each account's S/MIME certificate and PGP key, which sign its mail and open mail encrypted to it. `onCertificate` once
+ * one is added or removed, or signing with it turned on or off.
+ */
+export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void; onCertificate?: () => void }) {
   return (
     <div className="advanced">
       <h2>{t('Advanced')}</h2>
@@ -393,6 +399,21 @@ export function AdvancedSettings({ settings, onSave }: { settings: Settings; onS
       <Hint>
         {t('Search and offline reading use what is kept: the text of every message, and its HTML with the images in its own parts. Older mail keeps its first lines, and search looks for it on the server. Longer takes more room on this Mac and more time to sync; shorter lets go of what is older at once.')}
       </Hint>
+
+      {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
+      {accounts.map((account) => (
+        <details key={account.id} className="account-keys" open={accounts.length === 1}>
+          <summary>{account.label || account.email}</summary>
+          <div className="stacked">
+            <span>{t('Certificate (S/MIME)')}</span>
+            <CertificateSettings account={account} onChanged={onCertificate} />
+          </div>
+          <div className="stacked">
+            <span>{t('PGP key')}</span>
+            <PgpSettings account={account} onChanged={onCertificate} />
+          </div>
+        </details>
+      ))}
     </div>
   )
 }

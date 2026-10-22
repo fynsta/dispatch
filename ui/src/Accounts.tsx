@@ -32,15 +32,13 @@ type Props = {
   /** Opens the account's auto-reply or filters. */
   onMailbox?: (accountId: string, sheet: 'autoreply' | 'filters') => void
   onChanged: () => void
-  /** Once an account's certificate is added or removed, or signing with it turned on or off; else `onChanged`. */
-  onCertificate?: () => void
 }
 
 /**
  * The accounts and each one's settings, in Settings, and the first account before there is any. Adds an account from
  * just its address: Google and Microsoft sign in in the browser, other hosts take a password; its settings follow, to name it.
  */
-export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged, onCertificate = onChanged }: Props) {
+export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, onMailbox, onChanged }: Props) {
   const [step, setStep] = useState<Step>(start ?? (accounts.length ? { name: 'list' } : { name: 'email' }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -179,7 +177,6 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               onSave={(changes) => onSave(editing.id, changes)}
               onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
               onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
-              onCertificate={onCertificate}
             />
           </>
         ) : (

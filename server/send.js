@@ -137,7 +137,7 @@ function gossipTo(found, sender, lists) {
  */
 async function encryptingTo(account, recipients) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
-  if (!own.smime && !own.pgp) throw new Error(`${account.email} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in its settings, or send it unencrypted.`)
+  if (!own.smime && !own.pgp) throw new Error(`${account.email} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Advanced, or send it unencrypted.`)
   const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(`It can’t be encrypted. ${problem} Send it unencrypted, or without them.`)
   return { method, keys: [method === 'smime' ? own.smime.certificates[0] : own.pgp.publicKey, ...keys], found }
@@ -152,7 +152,7 @@ function signingWith(account, address, method) {
     { method: 'smime', noun: 'certificate', identity: smimeIdentity(account.id) },
     { method: 'pgp', noun: 'PGP key', identity: pgpIdentity(account.id) },
   ].filter((w) => w.identity && (!method || w.method === method))
-  if (!ways.length) throw new Error(`${account.email} has no ${method === 'pgp' ? 'PGP key' : method === 'smime' ? 'certificate' : 'certificate or PGP key'} to sign with. Add one in its settings, or send it unsigned.`)
+  if (!ways.length) throw new Error(`${account.email} has no ${method === 'pgp' ? 'PGP key' : method === 'smime' ? 'certificate' : 'certificate or PGP key'} to sign with. Add one in Settings → Advanced, or send it unsigned.`)
   const way = ways.find((w) => w.identity.addresses.includes(address.toLowerCase()))
   if (!way) throw new Error(`The ${ways[0].noun} is for ${ways[0].identity.addresses.join(', ')}, so it can’t sign mail from ${address}. Send it unsigned.`)
   return way

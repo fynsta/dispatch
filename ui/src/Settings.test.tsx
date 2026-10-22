@@ -6,7 +6,7 @@ describe('Settings search', () => {
   it('finds a setting by the words it shows, or the ones people look for it by', () => {
     expect(findSettings('undo')[0]).toMatchObject({ label: 'Undo send', section: 'general' })
     expect(findSettings('dark').map((e) => e.section)).toContain('appearance')
-    expect(findSettings('pgp')[0].section).toBe('accounts')
+    expect(findSettings('pgp')[0].section).toBe('advanced')
     expect(findSettings('  ')).toEqual([])
     expect(findSettings('zzzz')).toEqual([])
   })

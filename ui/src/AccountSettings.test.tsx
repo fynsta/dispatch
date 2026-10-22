@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountSettings } from './AccountSettings'
-import type { Account } from './api'
+import { AdvancedSettings } from './Settings'
+import type { Account, Settings } from './api'
 
 const work: Account = { id: 'a2', kind: 'microsoft', name: 'Me Myself', email: 'me@work.org' }
 const home: Account = { id: 'a1', kind: 'password', name: '', email: 'me@example.com' }
@@ -30,6 +31,11 @@ function setup(account = work, signature = '') {
   const onRemove = vi.fn()
   const view = render(<AccountSettings account={account} accounts={[home, work]} signature={signature} onSave={onSave} onRemove={onRemove} />)
   return { ...view, onSave, onRemove }
+}
+
+// An account's certificate and PGP key are in Settings → Advanced.
+function setupKeys(onCertificate = vi.fn()) {
+  return render(<AdvancedSettings settings={{} as Settings} accounts={[work]} onSave={vi.fn()} onCertificate={onCertificate} />)
 }
 
 describe('AccountSettings', () => {
@@ -152,7 +158,7 @@ describe('AccountSettings', () => {
       answers['GET accounts/a2/smime'] = null
       answers['POST accounts/a2/smime'] = { addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z', sign: true }
       const user = userEvent.setup()
-      setup()
+      setupKeys()
       await user.click(await screen.findByRole('button', { name: 'Add certificate…' }))
       await user.upload(screen.getByLabelText('Certificate file'), new File(['p12'], 'me.p12', { type: 'application/x-pkcs12' }))
       await user.type(screen.getByLabelText('Password for me.p12'), 'secret')
@@ -173,7 +179,7 @@ describe('AccountSettings', () => {
       }
       answers['POST accounts/a2/smime'] = { addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z', sign: true, keychain: true }
       const user = userEvent.setup()
-      setup()
+      setupKeys()
       const uses = await screen.findAllByRole('button', { name: 'Use' })
       expect(uses).toHaveLength(2)
       // The one for this account's address comes first.
@@ -186,7 +192,7 @@ describe('AccountSettings', () => {
       answers['GET accounts/a2/smime'] = { addresses: ['me@home.org'], name: null, issuer: null, expires: '2027-10-21T00:00:00.000Z', sign: true }
       answers['PATCH accounts/a2/smime'] = { ...(answers['GET accounts/a2/smime'] as object), sign: false }
       const user = userEvent.setup()
-      setup()
+      setupKeys()
       expect(await screen.findByText(/only mail from me@home.org can be signed with it/)).toBeInTheDocument()
       await user.click(screen.getByLabelText('Sign new mail with it'))
       expect(sent.find((s) => s.key === 'PATCH accounts/a2/smime')?.body).toEqual({ sign: false })
@@ -202,7 +208,7 @@ describe('AccountSettings', () => {
       answers['POST accounts/a2/pgp'] = key
       const user = userEvent.setup()
       const onCertificate = vi.fn()
-      render(<AccountSettings account={work} accounts={[home, work]} signature="" onSave={vi.fn()} onRemove={vi.fn()} onCertificate={onCertificate} />)
+      setupKeys(onCertificate)
       await user.click(await screen.findByRole('button', { name: 'Make a key' }))
       expect(await screen.findByText('0123 4567 89AB CDEF 0123 4567 89AB CDEF 0123 4567')).toBeInTheDocument()
       expect(screen.getByText(/Me Myself · me@work.org/)).toHaveTextContent('made 22 October 2026')
@@ -214,7 +220,7 @@ describe('AccountSettings', () => {
       answers['GET accounts/a2/pgp'] = null
       answers['POST accounts/a2/pgp'] = key
       const user = userEvent.setup()
-      setup()
+      setupKeys()
       await user.upload(await screen.findByLabelText('Key file'), new File(['-----BEGIN PGP PRIVATE KEY BLOCK-----'], 'secret.asc'))
       await user.type(screen.getByLabelText('Passphrase for secret.asc, if it has one'), 'open sesame')
       await user.click(screen.getByRole('button', { name: 'Add key' }))
@@ -227,7 +233,7 @@ describe('AccountSettings', () => {
       answers['GET accounts/a2/pgp/public'] = { key: '-----BEGIN PGP PUBLIC KEY BLOCK-----' }
       // user-event stands in for the clipboard.
       const user = userEvent.setup()
-      setup()
+      setupKeys()
       await user.click(await screen.findByRole('button', { name: 'Copy public key' }))
       expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
       expect(await navigator.clipboard.readText()).toBe('-----BEGIN PGP PUBLIC KEY BLOCK-----')

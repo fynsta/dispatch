@@ -4299,8 +4299,6 @@ export function App() {
               onMailbox={(accountId, sheet) => setOverlay(sheet === 'autoreply' ? { name: 'autoreply', accountIds: [accountId] } : { name: 'filters', accountIds: [accountId] })}
               onSave={saveAccount}
               onChanged={refreshAccounts}
-              // Signed and encrypted mail reads otherwise with a certificate, or without.
-              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
           {overlay.section === 'calendars' && (
@@ -4349,7 +4347,15 @@ export function App() {
               onSplitsShown={(shown) => saveSettings({ splitsShown: shown })}
             />
           )}
-          {overlay.section === 'advanced' && <AdvancedSettings settings={settings} onSave={saveSettings} />}
+          {overlay.section === 'advanced' && (
+            <AdvancedSettings
+              settings={settings}
+              accounts={accounts}
+              onSave={saveSettings}
+              // Signed and encrypted mail reads otherwise with a certificate, or without.
+              onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
+            />
+          )}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>

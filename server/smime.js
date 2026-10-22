@@ -248,7 +248,7 @@ async function decrypt(der, keys) {
     const decipher = createDecipheriv(cipher, secret, iv)
     return { content: Buffer.concat([decipher.update(Buffer.from(content.getEncryptedContent())), decipher.final()]) }
   }
-  return { problem: keys.length ? 'It was encrypted for a certificate that isn’t in Dispatch.' : 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in the account’s settings.' }
+  return { problem: keys.length ? 'It was encrypted for a certificate that isn’t in Dispatch.' : 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Advanced.' }
 }
 
 /**

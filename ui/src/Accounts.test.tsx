@@ -328,8 +328,7 @@ describe('the account list', () => {
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     expect(screen.getByRole('alertdialog', { name: 'Remove me@gmail.com from Dispatch?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Keep/ }))
-    // Without a certificate, the settings look in the Keychain for one.
-    expect(requests.map((r) => `${r.method} ${r.path}`).sort()).toEqual(['GET /api/accounts/1/permissions', 'GET /api/accounts/1/pgp', 'GET /api/accounts/1/smime', 'GET /api/keychain/identities'])
+    expect(requests).toEqual([{ method: 'GET', path: '/api/accounts/1/permissions', body: undefined }])
     requests.length = 0
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))

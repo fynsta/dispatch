@@ -2,10 +2,8 @@ import { Check } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
-import { CertificateSettings } from './Certificate'
 import { Confirm } from './Confirm'
 import { t } from './i18n'
-import { PgpSettings } from './PgpKey'
 import { AccountBadge } from './Sidebar'
 
 type Fields = { label: string; name: string; color: number; signature: string }
@@ -26,7 +24,6 @@ export function AccountSettings({
   onSave,
   onMailbox,
   onRemove,
-  onCertificate,
 }: {
   account: Account
   accounts: Account[]
@@ -35,8 +32,6 @@ export function AccountSettings({
   /** Opens the account's auto-reply or filters, which are kept with its mail. */
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
-  /** Once a certificate is added or removed, or signing with it turned on or off. */
-  onCertificate?: () => void
 }) {
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
   const [fields, setFields] = useState(initial)
@@ -131,20 +126,6 @@ export function AccountSettings({
           </div>
         </>
       )}
-
-      <details className="advanced">
-        <summary>{t('Advanced')}</summary>
-        <h3>{t('Signing and encryption')}</h3>
-        <div className="stacked">
-          <span>{t('Certificate (S/MIME)')}</span>
-          <CertificateSettings account={account} onChanged={onCertificate} />
-        </div>
-
-        <div className="stacked">
-          <span>{t('PGP key')}</span>
-          <PgpSettings account={account} onChanged={onCertificate} />
-        </div>
-      </details>
 
       {account.kind !== 'password' && (
         <>
