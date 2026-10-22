@@ -20,6 +20,9 @@ if [[ $identity == - ]]; then
   cp assets/Dispatch.entitlements "$entitlements"
   /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$entitlements"
 fi
+# --deep misses the libraries in Electron Framework's Versions/A/Libraries (libffmpeg.dylib): left ad hoc, they have no
+# team ID and library validation refuses them at launch, so they are signed first, and the framework seals them.
+find "$app/Contents/Frameworks" -name '*.dylib' -type f -exec codesign --force --options runtime --sign "$identity" {} +
 codesign --force --deep --options runtime --entitlements "$entitlements" --sign "$identity" "$app"
 for helper in "$app"/Contents/Resources/dispatch-reminders "$app"/Contents/Resources/dispatch-speech; do
   codesign --force --options runtime --entitlements assets/Helper.entitlements --sign "$identity" "$helper"
