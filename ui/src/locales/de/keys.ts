@@ -93,4 +93,7 @@ export default {
   'Open its conversation': 'Ihre Konversation öffnen',
   'New task here': 'Neue Aufgabe hier',
   'Find tasks': 'Aufgaben finden',
+  // Windows, in the app.
+  'New window': 'Neues Fenster',
+  'Open in a new window': 'In neuem Fenster öffnen',
 } satisfies Record<string, string>

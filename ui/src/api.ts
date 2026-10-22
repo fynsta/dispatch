@@ -415,7 +415,22 @@ const token = new URLSearchParams(location.search).get('token') ?? sessionStorag
 sessionStorage.setItem('token', token)
 /** In a draft's window of its own, the ID the server knows the window by; it stays in the address. See ComposeWindow. */
 export const draftWindow = new URLSearchParams(location.search).get('window')
-history.replaceState(null, '', draftWindow ? `${location.pathname}?window=${encodeURIComponent(draftWindow)}` : location.pathname)
+/** In the app's main windows, the ID the server knows each by, to tell one alone what to do; it stays in the address too. */
+export const mainWindow = new URLSearchParams(location.search).get('main')
+/**
+ * A window opened at one thing, a conversation, the calendar, Tasks, People or a folder: it shows that alone, without the
+ * sidebar; kept in the address too.
+ */
+export const focusedWindow = Boolean(mainWindow) && new URLSearchParams(location.search).get('focus') === '1'
+history.replaceState(
+  null,
+  '',
+  draftWindow
+    ? `${location.pathname}?window=${encodeURIComponent(draftWindow)}`
+    : mainWindow
+      ? `${location.pathname}?main=${encodeURIComponent(mainWindow)}${focusedWindow ? '&focus=1' : ''}`
+      : location.pathname,
+)
 
 export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const response = await fetch(`/api/${path}`, {
@@ -540,7 +555,7 @@ export const feedIconUrl = (id: string, version: string) => `/api/feeds/${encode
 export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
-export const events = (window?: string) => new EventSource(`/api/events?${query({ token, ...(window && { window }) })}`)
+export const events = (window?: string) => new EventSource(`/api/events?${query({ token, ...(window ? { window } : mainWindow && { main: mainWindow }) })}`)
 
 export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid, messageId: m.messageId })
 

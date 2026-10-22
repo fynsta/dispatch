@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, Tray } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -47,26 +48,47 @@ else if (!mac && !headless) {
   openLink(linkIn(process.argv) ?? '')
 }
 
-// Drafts in windows of their own, by the ID the server gave each; every other window but a page being printed is a main one.
+// Drafts in windows of their own, by the ID the server gave each; the main windows, by the ID each listens to the
+// server's events with, in the order they opened; and the main window last in front.
 const drafts = new Map()
-const mainWindows = () => BrowserWindow.getAllWindows().filter((w) => ![...drafts.values()].includes(w))
+const mains = new Map()
+const mainWindows = () => BrowserWindow.getAllWindows().filter((w) => mains.has(w))
+let foremost = null
+// Those opened at one thing, which they show alone.
+const focused = new WeakSet()
 let quitting = false
 app.on('before-quit', () => (quitting = true))
 
-/** Brings a window forward, opening one if none is, and hands the UI `event`, which waits for it to have loaded. */
+/**
+ * Brings the main window last in front forward, opening one if none is, and hands its UI `event`, which waits for it to
+ * have loaded. A command from the menu goes to whichever window that is; anything else, such as a link or a notification
+ * clicked, to a whole one, not one showing a conversation or the calendar alone.
+ */
 function show(event) {
-  const window = mainWindows()[0] ?? openWindow()
+  const whole = mainWindows().filter((w) => !focused.has(w))
+  const among = event?.type === 'command' ? mainWindows() : whole
+  const window = (among.includes(foremost) ? foremost : among[0]) ?? openWindow()
   window.show()
   window.focus()
-  if (event) server.tell(event)
+  if (event) server.tell(event, mains.get(window))
 }
 
-function openWindow() {
+/**
+ * A main window, known to the server by `id`. Beside another, it opens a little lower and to the right of the one in
+ * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
+ * sidebar, as large as suits it: a conversation as a page to read, the calendar, Tasks and People wider. `told` when the
+ * server has the link for it already.
+ */
+function openWindow({ id = randomUUID(), link, told = false } = {}) {
+  const before = mainWindows().includes(foremost) ? foremost : mainWindows().at(-1)
+  const [x, y] = before ? before.getPosition().map((n) => n + 28) : []
+  const [width, height] = link ? (/^dispatch:\/*message/i.test(link) ? [860, 780] : [1060, 780]) : before ? before.getSize() : [1200, 800]
   const window = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 720,
-    minHeight: 480,
+    width,
+    height,
+    ...(before && { x, y }),
+    minWidth: link ? 480 : 720,
+    minHeight: link ? 360 : 480,
     // Off the Mac, the system's frame, whose menu bar Alt shows.
     ...(mac ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
@@ -74,7 +96,12 @@ function openWindow() {
   })
   keepLinksOut(window)
   offerSpelling(window)
-  window.loadURL(origin)
+  mains.set(window, id)
+  if (link) focused.add(window)
+  window.on('focus', () => (foremost = window))
+  window.on('closed', () => mains.delete(window))
+  window.loadURL(`${origin}&main=${encodeURIComponent(id)}${link ? '&focus=1' : ''}`)
+  if (link && !told) server.tell({ type: 'link', url: link }, id)
   if (windows && badged) window.setOverlayIcon(dot(), badgeWords(badged))
   return window
 }
@@ -294,13 +321,23 @@ function acceleratorOf(key) {
  * On a Mac the settings are in the app menu; elsewhere, in File, with Quit, and About is in Help.
  */
 function setMenu() {
-  const command = (label, id, accelerator, own = false) => {
+  const separator = { type: 'separator' }
+  const command = (label, id, accelerator, own = false, run = () => show({ type: 'command', id })) => {
     const key = id in keys ? acceleratorOf(keys[id].find((k) => !k.includes(' '))) : accelerator
     const commanded = /Cmd|Ctrl|Super/.test(key ?? '')
-    const click = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || show({ type: 'command', id })
+    const click = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || run()
     return { label, accelerator: key, ...(!mac && { registerAccelerator: own }), click }
   }
-  const separator = { type: 'separator' }
+  // A window opened here, without one in front to ask: another main window, or one at Calendar, Tasks or People.
+  const opening = (label, id, accelerator, link) => command(label, id, accelerator, false, () => openWindow({ link }).focus())
+  const newWindows = [
+    opening(t('New Window'), 'window-new', 'CmdOrCtrl+N'),
+    command(t('Open in New Window'), 'window-open', 'Shift+CmdOrCtrl+O'),
+    separator,
+    opening(t('Calendar in New Window'), 'window-calendar', undefined, 'dispatch://calendar'),
+    opening(t('Tasks in New Window'), 'window-tasks', undefined, 'dispatch://tasks'),
+    opening(t('People in New Window'), 'window-people', undefined, 'dispatch://people'),
+  ]
   // Electron names the standard items in English whatever the language, so in another they are named here.
   const english = language() === 'en'
   const standard = (role, label, submenu) => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
@@ -311,6 +348,7 @@ function setMenu() {
     command(t('Send-as Addresses…'), 'identities'),
   ]
   const file = [
+    newWindows[0],
     command(t('Compose'), 'compose', 'C'),
     command(t('Search'), 'search', '/'),
     command(t('Save Search…'), 'save-search', 'CmdOrCtrl+S'),
@@ -392,9 +430,13 @@ function setMenu() {
           command(t('Show Original'), 'source', 'Alt+CmdOrCtrl+U'),
         ],
       },
-      mac
-        ? standard('windowMenu', 'Window', [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, standard('front', 'Bring All to Front')])
-        : standard('windowMenu', 'Window', [standard('minimize', 'Minimize')]),
+      // Its own items, in every language, with macOS's list of the windows below them.
+      {
+        ...standard('windowMenu', 'Window'),
+        submenu: mac
+          ? [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, ...newWindows.slice(1), separator, standard('front', 'Bring All to Front')]
+          : [standard('minimize', 'Minimize'), separator, ...newWindows.slice(1)],
+      },
       { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(mac ? [] : [separator, standard('about', 'About {name}')])] },
     ]),
   )
@@ -561,6 +603,7 @@ function folderToSaveIn() {
 const windowsInPage = {
   open: (id) => server.broadcast({ type: 'demo-window', id, open: true }),
   close: (id) => server.broadcast({ type: 'demo-window', id, open: false }),
+  view: (id, link) => server.broadcast({ type: 'demo-window', id, open: true, main: true, link }),
 }
 
 app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
@@ -607,7 +650,7 @@ app.whenReady().then(async () => {
           chooseFolder,
           // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
           open: (url, { behind }) => shell.openExternal(url, { activate: !behind }),
-          windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow() },
+          windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
         },
     keepLog: true,
     keepCache: true,

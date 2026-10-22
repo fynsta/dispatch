@@ -29,6 +29,8 @@ const GROUPS: [string, Line[]][] = [
       [['day-panel'], phrase('Show / hide the day')],
       [['person-menu'], phrase('What to do with the person shown, reading or in People')],
       [['settings'], phrase('Settings')],
+      [['window-new'], phrase('New window, in the app')],
+      [['window-open'], phrase('Open the conversation, the calendar, Tasks or People in a new window, in the app')],
     ],
   ],
   [

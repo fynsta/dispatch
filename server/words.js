@@ -95,6 +95,12 @@ export const GERMAN = {
   Minimize: 'Im Dock ablegen',
   Zoom: 'Zoomen',
   'Bring All to Front': 'Alle nach vorne bringen',
+  // main.js: windows of their own.
+  'New Window': 'Neues Fenster',
+  'Open in New Window': 'In neuem Fenster öffnen',
+  'Calendar in New Window': 'Kalender in neuem Fenster',
+  'Tasks in New Window': 'Aufgaben in neuem Fenster',
+  'People in New Window': 'Personen in neuem Fenster',
   Help: 'Hilfe',
 }
 

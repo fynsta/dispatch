@@ -29,6 +29,13 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch://open?account=me%40work.com&folder=Projects%2FAcme')).toEqual({ action: 'open', account: 'me@work.com', folder: 'Projects/Acme' })
   })
 
+  it('reads message by its Message-ID, with or without its angle brackets, and people', () => {
+    expect(parseLink('dispatch://message?id=%3Cabc%40mail.example%3E&account=me@work.com')).toEqual({ action: 'message', id: '<abc@mail.example>', account: 'me@work.com' })
+    expect(parseLink('dispatch://message?id=abc@mail.example')).toEqual({ action: 'message', id: '<abc@mail.example>', account: '' })
+    expect(parseLink('dispatch://message')).toBeNull()
+    expect(parseLink('dispatch://people')).toEqual({ action: 'people' })
+  })
+
   it('takes the action whatever its case, and with or without the slashes', () => {
     expect(parseLink('DISPATCH://Open/?folder=sent')).toMatchObject({ action: 'open', folder: 'sent' })
     expect(parseLink('dispatch:search?q=x')).toMatchObject({ action: 'search', query: 'x' })
@@ -96,6 +103,12 @@ describe('where a link goes', () => {
   it('searches every account, or the one named', () => {
     expect(resolve('dispatch://search?q=lunch')).toEqual({ view: {}, search: 'lunch' })
     expect(resolve('dispatch://search?q=lunch&account=me@home.org')).toEqual({ view: { account: 'a1' }, search: 'lunch' })
+  })
+
+  it('opens a message’s conversation, in the account named, and People', () => {
+    expect(resolve('dispatch://message?id=abc@mail.example')).toEqual({ message: { messageId: '<abc@mail.example>' } })
+    expect(resolve('dispatch://message?id=abc@mail.example&account=Work')).toEqual({ message: { messageId: '<abc@mail.example>', accountId: 'a2' } })
+    expect(resolve('dispatch://people')).toEqual({ view: { account: 'contacts' } })
   })
 
   it('opens every inbox, or an account’s', () => {

@@ -59,6 +59,9 @@ export const SHORTCUTS: Shortcut[] = [
   move('person-menu', phrase('What to do with the person shown'), '.'),
   move('day-panel', phrase('Show / hide the day'), 'D'),
   anywhere('settings', phrase('Settings'), '⌘,'),
+  // In the app: another window, and what shows in one of its own.
+  anywhere('window-new', phrase('New window'), '⌘N'),
+  anywhere('window-open', phrase('Open in a new window'), '⇧⌘O'),
   anywhere('shortcuts', phrase('Keyboard shortcuts'), '?'),
 
   act('done', phrase('Done (archive)'), 'E'),

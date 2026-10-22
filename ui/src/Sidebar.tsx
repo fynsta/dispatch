@@ -6,6 +6,7 @@ import { folderName, GMAIL_OWN, moved, roleName, sidebarFolders } from './folder
 import { phrase, t } from './i18n'
 import type { Command } from './Palette'
 import { shown, titled, useKey } from './keys'
+import { mac } from './platform'
 
 /**
  * An account's folder; without a folder, the inbox of one account or, without an account, of all of them, or with `role`
@@ -104,6 +105,11 @@ type Props = {
   rail?: boolean
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
   conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
+  /**
+   * In the app, what opens a row in a new window, which a right-click offers and a ⌘-click does; undefined for a row
+   * that can't be.
+   */
+  newWindow?: (to: View | 'calendar' | 'tasks') => (() => void) | undefined
 }
 
 /**
@@ -149,11 +155,17 @@ export function Sidebar({
   onHide,
   rail = false,
   conversations,
+  newWindow,
 }: Props) {
   const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
-  const openMenu = (e: MouseEvent, accountId: string, path?: string) => {
-    const items = folderMenu?.(accountId, path) ?? []
+  /** A row's right-click menu: what folderMenu has for an account or folder, and opening it in a new window. */
+  const openMenu = (e: MouseEvent, accountId: string | undefined, path?: string, to?: View | 'calendar' | 'tasks') => {
+    const opening = to && newWindow?.(to)
+    const items = [
+      ...((accountId !== undefined && folderMenu?.(accountId, path)) || []),
+      ...(opening ? [{ id: 'menu:window', label: t('Open in a new window'), group: '', run: opening }] : []),
+    ]
     if (!items.length) return
     e.preventDefault()
     e.stopPropagation()
@@ -239,6 +251,12 @@ export function Sidebar({
   // With one account, the inbox of all of them is its inbox.
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
+  /** A ⌘-click, which opens the row in a new window where it can be: whether it did. */
+  const opensWindow = (e: MouseEvent, to: View | 'calendar' | 'tasks') => {
+    const opening = (mac ? e.metaKey : e.ctrlKey) && newWindow?.(to)
+    if (opening) opening()
+    return Boolean(opening)
+  }
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
     const on = !calendarOpen && !tasksOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
     // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
@@ -259,8 +277,8 @@ export function Sidebar({
         style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
         title={title ?? (rail ? label : undefined)}
         aria-label={rail ? label : undefined}
-        onClick={() => onView(to)}
-        onContextMenu={dragged && ((e) => openMenu(e, dragged.account, dragged.folder))}
+        onClick={(e) => (opensWindow(e, to) ? undefined : onView(to))}
+        onContextMenu={(e) => openMenu(e, dragged?.account, dragged?.folder, to)}
       >
         {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
         <span className="name">{label}</span>
@@ -371,7 +389,7 @@ export function Sidebar({
         <div className="sidebar-foot">
           {calendar && (
             <div className="sidebar-calendar">
-              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={onCalendar}>
+              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')}>
                 <CalendarDays size={15} />
                 <span className="name">{t('Calendar')}</span>
               </button>
@@ -381,7 +399,7 @@ export function Sidebar({
             </div>
           )}
           {tasks && (
-            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={onTasks}>
+            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={(e) => opensWindow(e, 'tasks') || onTasks()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}>
               <CircleCheck size={15} />
               <span className="name">{t('Tasks')}</span>
               {tasksDue > 0 && (

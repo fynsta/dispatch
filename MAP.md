@@ -8,7 +8,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 
 ## The three parts
 
-- `main.js`: the Electron app. Windows (`openWindow`, drafts in their own `openDraft`), the menu (`setMenu`),
+- `main.js`: the Electron app. Windows (`openWindow`, each main window known to the server by an ID, and `show`, which
+  hands what the app is told to the one in front; drafts in their own `openDraft`), the menu (`setMenu`),
   notifications and replies typed into them (`notify`), mailto:/dispatch: links (`show`), Quick Look, printing and
   Save as PDF (`print`, `printToFolder`). Tests: `main.test.js`.
 - `server/index.js`: the local HTTP server, `startServer`. Every `/api/…` route, the `/api/events` stream the UI
@@ -72,6 +73,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Send-as identities, signatures | `identities.js` | `Identities.tsx`, `Writing.tsx` |
 | Templates, snippets | `templates.js` | `Writing.tsx` |
 | Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |
+| More main windows: ⌘N a whole one; a conversation, the calendar, Tasks or People alone in one (`focus=1`), each sent there by a dispatch: link | `/api/windows/main`, `tell` and `mains` in `index.js`, `main.js` (`openWindow`, `focused`, `show`, `newWindows` in `setMenu`) | `App.tsx` (`newWindow`, `linkOf`, `linkHere`, `windowCommands`, `arrived`, `lone`), `App.windows.test.tsx`, `Sidebar.tsx` (`newWindow`, `opensWindow`), `api.ts` (`mainWindow`, `focusedWindow`), `links.ts` (`message`, `people`) |
 | mailto: and dispatch: links | `/api/events` (`tell`) | `mailto.ts`, `links.ts`, `App.tsx` (`openLink`) |
 | Printing, PDF | `/api/print`, `/api/pdf` | `print.ts`, `main.js` (`print`) |
 | Import and export: .eml, .emlx, mbox, Outlook's .pst and .olm; dragging mail out to the Finder | `mailfiles.js` (reading and writing the files), `archives.js` (.pst, .olm), `mail.js` (`sources`, `importInto`), `/api/eml`, `/api/mbox` (and `filesKey` in `index.js`), `/api/import` | `mailfiles.ts` (what was dropped), `App.tsx` (`saveEml`, `saveMbox`, `importFiles`, `importFolder`, `dropping`, `downloadOf` in `dragRows`) |

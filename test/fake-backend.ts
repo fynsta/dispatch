@@ -129,6 +129,8 @@ export class FakeServer {
   /** Drafts opened in windows of their own, by the window's ID, and what each was closed with. */
   windows = new Map<string, { draft: Draft; error?: string }>()
   closed = new Map<string, { draft?: Draft; at?: string }>()
+  /** The main windows opened, by the link each went to (undefined for none). */
+  mainWindows: (string | undefined)[] = []
   /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
   sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
@@ -441,6 +443,10 @@ export class FakeServer {
       this.windows.set(id, body)
       return { id }
     },
+    'POST windows/main': ({ body }) => {
+      this.mainWindows.push(body.link)
+      return { id: `m${this.mainWindows.length}` }
+    },
     'GET windows/:id': ({ path }) => {
       const opened = this.windows.get(path.split('/')[1])
       if (!opened) throw new Refusal('This draft is no longer open here.', 404)
@@ -604,7 +610,12 @@ export class FakeServer {
               ? this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
               : m.folder === folder
       const messages = this.mail
-        .filter((m) => (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
+        .filter((m) => {
+          // A message by its Message-ID, in any folder, as a task's or a link's conversation is found.
+          const id = q?.match(/^rfc822msgid:<?([^>]*)>?$/)?.[1]
+          if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
+          return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q))
+        })
         .sort(newestFirst)
       return { messages, cursor: null, errors: this.errors }
     },

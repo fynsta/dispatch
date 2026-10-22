@@ -1,4 +1,4 @@
-import type { Account, EventDraft, Folder, Identity } from './api'
+import { CONTACTS, type Account, type EventDraft, type Folder, type Identity } from './api'
 import { addDays, dayKey, startOfDay, type Mode } from './calendar'
 import { ROLE_NAMES, roleName } from './folders'
 import { t } from './i18n'
@@ -11,6 +11,8 @@ import type { TaskMode } from './tasks'
  *   dispatch://compose?to=…&cc=…&bcc=…&subject=…&body=…&from=…   the composer, filled in as a mail link fills it
  *   dispatch://search?q=…&account=…                              the list, searched
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
+ *   dispatch://message?id=…&account=…                            the conversation of the message with that Message-ID
+ *   dispatch://people                                            People
  *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week or agenda
  *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
  *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime or lists (today without one)
@@ -21,6 +23,8 @@ export type AppLink =
   | { action: 'compose'; mail: MailLink; from: string }
   | { action: 'search'; query: string; account: string }
   | { action: 'open'; account: string; folder: string }
+  | { action: 'message'; id: string; account: string }
+  | { action: 'people' }
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
   | { action: 'tasks'; view: TaskMode | null }
@@ -31,6 +35,8 @@ export type AppLink =
 export type LinkTarget =
   | { compose: { accountId: string; from?: string; mail: MailLink } }
   | { view: View; search?: string }
+  // A conversation, by a message's Message-ID, in the account it is in if that is known.
+  | { message: { messageId: string; accountId?: string } }
   // A folder several accounts have: the palette, filtered to it, picks one.
   | { pick: string }
   | { error: string }
@@ -65,6 +71,11 @@ export function parseLink(url: string): AppLink | null {
   const account = params.get('account') ?? ''
   if (action.toLowerCase() === 'search') return { action: 'search', query: params.get('q') ?? params.get('query') ?? '', account }
   if (action.toLowerCase() === 'open') return { action: 'open', account, folder: params.get('folder') ?? '' }
+  if (action.toLowerCase() === 'message') {
+    const id = (params.get('id') ?? '').replace(/^<|>$/g, '')
+    return id ? { action: 'message', id: `<${id}>`, account } : null
+  }
+  if (action.toLowerCase() === 'people') return { action: 'people' }
   if (action.toLowerCase() === 'calendar') {
     const view = params.get('view')?.toLowerCase()
     return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'agenda' ? view : null }
@@ -144,8 +155,10 @@ export function resolveLink(
     if (owner) return { compose: { accountId: owner.id, from: link.from.toLowerCase(), mail: link.mail } }
     return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
+  if (link.action === 'people') return { view: { account: CONTACTS } }
   const account = link.account ? accountNamed(accounts, link.account) : undefined
   if (link.account && !account) return { error: t('There is no account {name}.', { name: link.account }) }
+  if (link.action === 'message') return { message: { messageId: link.id, ...(account && { accountId: account.id }) } }
   const inAccount: View = account ? { account: account.id } : {}
   if (link.action === 'search') return { view: inAccount, search: link.query }
   // The inbox of no account in particular is all of them together, as G I shows it.

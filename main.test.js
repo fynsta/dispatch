@@ -46,7 +46,7 @@ const fake = vi.hoisted(() => {
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction }
   })
   return fake
 })
@@ -75,6 +75,7 @@ vi.mock('electron', () => {
         return e
       }
       this.getPosition = () => [options?.x ?? 100, options?.y ?? 80]
+      this.getSize = () => [options?.width, options?.height]
       this.loadURL = vi.fn(async () => {})
       this.destroyed = false
       this.isDestroyed = () => this.destroyed
@@ -186,7 +187,7 @@ describe('starting', () => {
     expect(fake.options.onAlert).toBeTypeOf('function')
     expect(fake.windows).toHaveLength(1)
     const [window] = fake.windows
-    expect(window.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t')
+    expect(window.loadURL).toHaveBeenCalledWith(expect.stringMatching(/^http:\/\/127\.0\.0\.1:5555\/\?token=t&main=[\w-]+$/))
     expect(window.options.webPreferences).toEqual({ sandbox: true, contextIsolation: true })
     expect(fake.app.dock.hide).not.toHaveBeenCalled()
   })
@@ -585,6 +586,7 @@ describe('the menu bar', () => {
       'Appearance…': undefined,
       'Signatures, Snippets and Templates…': undefined,
       'Send-as Addresses…': undefined,
+      'New Window': 'CmdOrCtrl+N',
       Compose: 'C',
       Search: '/',
       'Save Search…': 'CmdOrCtrl+S',
@@ -606,8 +608,49 @@ describe('the menu bar', () => {
       Unsubscribe: 'CmdOrCtrl+U',
       'Mark as Spam': '!',
       'Show Original': 'Alt+CmdOrCtrl+U',
+      'Open in New Window': 'Shift+CmdOrCtrl+O',
+      'Calendar in New Window': undefined,
+      'Tasks in New Window': undefined,
+      'People in New Window': undefined,
       'Keyboard Shortcuts': '?',
     })
+  })
+
+  it('opens new windows, at Calendar, Tasks or People, and hands commands and links to the one in front', async () => {
+    await launch()
+    const [first] = fake.windows
+    const idOf = (window) => new URL(window.loadURL.mock.calls[0][0]).searchParams.get('main')
+    items()['New Window'].click(null, first, { triggeredByAccelerator: false })
+    items()['Tasks in New Window'].click(null, first, { triggeredByAccelerator: false })
+    const [, plain, tasks] = fake.windows
+    expect(fake.windows).toHaveLength(3)
+    expect(new Set([first, plain, tasks].map(idOf)).size).toBe(3)
+    expect(fake.tell).toHaveBeenCalledTimes(1)
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://tasks' })
+    expect(fake.toldTo).toBe(idOf(tasks))
+    // Each a little lower and to the right of the one before, as large.
+    expect(plain.options).toMatchObject({ x: 128, y: 108, width: 1200, height: 800 })
+    plain.events.focus()
+    items().Compose.click(null, plain, { triggeredByAccelerator: false })
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'compose' })
+    expect(fake.toldTo).toBe(idOf(plain))
+    // Opened at something, it shows that alone, and is as large as suits it.
+    expect(tasks.loadURL).toHaveBeenCalledWith(expect.stringMatching(/&focus=1$/))
+    expect(plain.loadURL).toHaveBeenCalledWith(expect.not.stringMatching(/focus/))
+    expect(tasks.options).toMatchObject({ width: 1060, height: 780 })
+    // One the UI asks for, by the ID the server gave it, which the server tells where to go.
+    fake.tell.mockClear()
+    fake.options.desktop.windows.view('w-9', 'dispatch://message?id=%3Ca%40b%3E')
+    const lone = fake.windows.at(-1)
+    expect(lone.loadURL).toHaveBeenCalledWith('http://127.0.0.1:5555/?token=t&main=w-9&focus=1')
+    expect(lone.options).toMatchObject({ width: 860, height: 780 })
+    expect(fake.tell).not.toHaveBeenCalled()
+    // In front, it takes the menu's commands, but links go to a whole window.
+    lone.events.focus()
+    items().Compose.click(null, lone, { triggeredByAccelerator: false })
+    expect(fake.toldTo).toBe('w-9')
+    fake.appHandlers['open-url']({ preventDefault: () => {} }, 'dispatch://open')
+    expect(fake.toldTo).toBe(idOf(first))
   })
 
   it('opens Settings from the app menu, as the palette’s Settings does', async () => {

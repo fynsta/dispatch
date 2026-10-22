@@ -217,6 +217,17 @@ npm run package</code></pre>
               has its own <strong>Star</strong>, <strong>Done</strong> and <strong>Delete</strong>, which act on it alone.
             </p>
 
+            <h3>More windows</h3>
+            <p>
+              <kbd>⌘N</kbd> opens another whole Dispatch window, with its own sidebar, list and reader, beside the one in front. <kbd>⇧⌘O</kbd>, or the window
+              button in the toolbar while reading, opens the conversation you are reading, or the one selected in the list, in a window of its own, the size of
+              a page, with only the conversation and its buttons: <kbd>Esc</kbd> closes it, and so does marking it done, deleting or moving it. In the calendar,
+              Tasks or People, it opens them alone in a window, without the sidebar, so the calendar can stay open beside your mail. Right-click Calendar,
+              Tasks, People or a folder in the sidebar for <strong>Open in a new window</strong>, or <kbd>⌘</kbd>-click it. Mail links, notifications and
+              <code>dispatch:</code> links open in a whole window, and what you do in one window, the others show.
+              The palette has them under Windows, and the menu bar has <strong>New Window</strong> in File and the rest in Window.
+            </p>
+
             <h3>The person panel</h3>
             <p>
               Beside a conversation, a panel shows the person you'd answer: their picture, name and organisation, how much mail you've exchanged and when each of you
@@ -1006,6 +1017,12 @@ npm run package</code></pre>
                 </ul>
               </div>
               <div>
+                <h3>Windows</h3>
+                <ul class="plain">
+                  <li>New window <kbd>⌘N</kbd></li>
+                  <li>Open the conversation in a new window <kbd>⇧⌘O</kbd>, or Open in a new window, in the calendar, Tasks or People</li>
+                  <li>Calendar, Tasks, People in a new window</li>
+                </ul>
                 <h3>People</h3>
                 <p>For the person in the panel, reading, in the list or in People:</p>
                 <ul class="plain">
@@ -1120,6 +1137,8 @@ npm run package</code></pre>
                     <tr><td><kbd>D</kbd></td><td>Show / hide the day</td></tr>
                     <tr><td><kbd>.</kbd></td><td>What to do with the person shown, reading, in the list or in People</td></tr>
                     <tr><td><kbd>⌘,</kbd></td><td>Settings, and closes them</td></tr>
+                    <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
+                    <tr><td><kbd>⇧⌘O</kbd></td><td>Open the conversation, the calendar, Tasks or People in a new window</td></tr>
                     <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
                   </tbody>
                 </table>
@@ -1228,7 +1247,7 @@ npm run package</code></pre>
               </div>
             </div>
             <p>
-              Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Save all attachments, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              New Window, Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Save all attachments, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit menu, and the Window menu opens what shows, the calendar, Tasks or People in a new window. Their keys stay
               the window's: <kbd>C</kbd> typed in the composer stays a letter.
             </p>
             <h3>Changing them</h3>
@@ -1253,7 +1272,7 @@ npm run package</code></pre>
 
             <h3>dispatch:</h3>
             <p>
-              <code>dispatch:</code> links open the composer, a search, a folder, the calendar, a new event, Tasks or a new task, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
+              <code>dispatch:</code> links open the composer, a search, a folder, a conversation, People, the calendar, a new event, Tasks or a new task, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
               them. A link only ever opens something; what to send stays yours to send.
             </p>
             <table>
@@ -1264,6 +1283,8 @@ npm run package</code></pre>
                 <tr><td><code>dispatch://compose</code></td><td>The composer</td><td><code>to</code>, <code>cc</code>, <code>bcc</code>, <code>subject</code>, <code>body</code>, <code>from</code></td></tr>
                 <tr><td><code>dispatch://search</code></td><td>A search</td><td><code>q</code>, <code>account</code></td></tr>
                 <tr><td><code>dispatch://open</code></td><td>A folder, or without one the inbox</td><td><code>account</code>, <code>folder</code></td></tr>
+                <tr><td><code>dispatch://message</code></td><td>The conversation of the message with that Message-ID</td><td><code>id</code>, with or without its angle brackets, <code>account</code></td></tr>
+                <tr><td><code>dispatch://people</code></td><td>People</td><td></td></tr>
                 <tr><td><code>dispatch://calendar</code></td><td>The calendar, at a day, or today</td><td><code>date</code>, <code>view</code> (<code>day</code>, <code>week</code> or <code>agenda</code>)</td></tr>
                 <tr><td><code>dispatch://event</code></td><td>The editor, with a new event filled in, to make or not</td><td><code>title</code>, <code>start</code>, <code>end</code>, <code>location</code>, <code>notes</code></td></tr>
                 <tr><td><code>dispatch://tasks</code></td><td>Tasks, in a way to show them, or Today</td><td><code>view</code> (<code>today</code>, <code>upcoming</code>, <code>anytime</code> or <code>lists</code>)</td></tr>

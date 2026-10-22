@@ -2564,6 +2564,63 @@ describe('offline', () => {
   })
 })
 
+describe('new windows, in the app', () => {
+  const windowed = () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, windows: true }
+    return server
+  }
+
+  it('opens the conversation picked or read in a new window with ⇧⌘O, and another window with ⌘N', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('O', { shiftKey: true, metaKey: true })
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://message?id=%3Cnumbers%40test%3E&account=me%40example.com']))
+    press('j')
+    press('o')
+    await waitFor(() => expect(reading()).not.toBeNull())
+    fireEvent.click(header().getByRole('button', { name: 'Open in a new window' }))
+    await waitFor(() => expect(server.mainWindows.at(-1)).toBe('dispatch://message?id=%3Clunch-3%40test%3E&account=me%40example.com'))
+    press('n', { metaKey: true })
+    await waitFor(() => expect(server.mainWindows).toHaveLength(3))
+    expect(server.mainWindows.at(-1)).toBeUndefined()
+  })
+
+  it('opens the calendar, Tasks and People in new windows, from the palette and the sidebar', async () => {
+    const server = await start(windowed())
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    command('Calendar in a new window')
+    command('People in a new window')
+    await waitFor(() => expect(server.mainWindows).toEqual(['dispatch://calendar', 'dispatch://people']))
+    fireEvent.contextMenu(sidebarRow(/^Tasks/))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in a new window' }))
+    fireEvent.click(sidebarRow(/^Calendar/), { metaKey: true })
+    await waitFor(() => expect(server.mainWindows.slice(2)).toEqual(['dispatch://tasks', 'dispatch://calendar']))
+    // A ⌘-click opens it there, and leaves this window where it was.
+    expect(document.querySelector('.calendar')).toBeNull()
+  })
+
+  it('opens the conversation a dispatch: link names by its Message-ID, as a window opened for it is told', async () => {
+    await start(windowed())
+    emit({ type: 'link', url: 'dispatch://message?id=numbers@test&account=me@example.com' })
+    await waitFor(() => expect(reading()?.textContent).toContain('Quarterly numbers'))
+    emit({ type: 'link', url: 'dispatch://people' })
+    await waitFor(() => expect(title()).toBe('People'))
+  })
+
+  it('offers none in a browser', async () => {
+    const server = await start()
+    press('k', { metaKey: true })
+    typeInPalette('Type a command or folder…', 'new window')
+    expect(paletteItems()).toEqual([])
+    press('Escape')
+    press('n', { metaKey: true })
+    fireEvent.contextMenu(sidebarRow(/^Tasks/))
+    expect(screen.queryByRole('menuitem', { name: 'Open in a new window' })).toBeNull()
+    expect(server.requests('POST windows/main')).toEqual([])
+  })
+})
+
 describe('drafts in windows of their own', () => {
   const windowed = () => {
     const server = inbox()

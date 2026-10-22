@@ -420,4 +420,11 @@ export default {
   'Today, upcoming, anytime, lists': 'Heute, demnächst, irgendwann, Listen',
   'Clear recent searches': 'Letzte Suchen löschen',
   'Cleared recent searches': 'Letzte Suchen gelöscht',
+  // Windows, in the app.
+  'People are off: Settings → Views turns them on.': 'Personen sind aus: Einstellungen → Ansichten schaltet sie ein.',
+  Windows: 'Fenster',
+  'Open the conversation in a new window': 'Konversation in neuem Fenster öffnen',
+  'Calendar in a new window': 'Kalender in neuem Fenster',
+  'Tasks in a new window': 'Aufgaben in neuem Fenster',
+  'People in a new window': 'Personen in neuem Fenster',
 } satisfies Record<string, string>

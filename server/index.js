@@ -71,7 +71,9 @@ import { writing } from './write.js'
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
  * the addresses in `allowed`. `chooseFolder()` asks for a folder to save files into, and resolves to its path, or
  * to nothing if the user cancels. `windows.open(id)` opens a draft in a window of its own, which reads it from
- * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
+ * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is, and
+ * `windows.view(id, link)` opens another main window, known by `id`, which the server then tells to go to the dispatch:
+ * link `link`; with one, the window shows that alone, and its size suits it.
  */
 export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
@@ -88,13 +90,23 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change,
   // { type: 'tasks' } when tasks do, and
   // { type: 'notice', text } to show. A draft's own window listens apart, for { type: 'close' } when it is asked to close.
+  // The app's main windows each listen by the ID it gave them (`main`), and hear what is broadcast as well.
   const listeners = new Set()
   const windowListeners = new Map()
-  const toWindow = (id, event) => windowListeners.get(id)?.write(`data: ${JSON.stringify(event)}\n\n`)
-  const broadcast = (event) => listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`))
-  // What the caller tells the UI, such as a mail link to write to, waits for a window that is still loading, or about to open.
+  const mains = new Map()
+  const write = (res, event) => res.write(`data: ${JSON.stringify(event)}\n\n`)
+  const toWindow = (id, event) => windowListeners.get(id) && write(windowListeners.get(id), event)
+  const broadcast = (event) => listeners.forEach((res) => write(res, event))
+  // What the caller tells the UI, such as a mail link to write to, goes to one main window: the one `to` names, or else
+  // the one open longest. It waits for a window that is still loading, or about to open. Without main windows, as in a
+  // browser, every page hears it.
   const held = []
-  const tell = (event) => (listeners.size ? broadcast(event) : held.push(event))
+  const heldFor = new Map()
+  const tell = (event, to = mains.keys().next().value) => {
+    if (to === undefined) return listeners.size ? broadcast(event) : held.push(event)
+    if (mains.has(to)) return write(mains.get(to), event)
+    heldFor.set(to, [...(heldFor.get(to) ?? []), event])
+  }
 
   async function unreadCounts() {
     const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
@@ -276,8 +288,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       return req.on('close', () => windowListeners.get(id) === res && windowListeners.delete(id))
     }
     listeners.add(res)
-    held.splice(0).forEach((event) => res.write(`data: ${JSON.stringify(event)}\n\n`))
-    req.on('close', () => listeners.delete(res))
+    const main = req.query.main && String(req.query.main)
+    if (main) {
+      mains.set(main, res)
+      heldFor.get(main)?.forEach((event) => write(res, event))
+      heldFor.delete(main)
+    }
+    held.splice(0).forEach((event) => write(res, event))
+    req.on('close', () => (listeners.delete(res), main && mains.get(main) === res && mains.delete(main)))
   })
 
   // The UI asks for the accounts after every change to them, which is when a new one starts being watched.
@@ -644,6 +662,16 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const id = randomUUID()
     windows.set(id, { draft: req.body.draft, error: req.body.error })
     desktop.windows.open(id)
+    res.json({ id })
+  })
+  // Another main window, going where the dispatch: link `link` says: a conversation, a folder, the calendar, Tasks, People;
+  // there it shows that alone. Without a link, the whole app.
+  app.post('/api/windows/main', (req, res) => {
+    if (!desktop?.windows?.view) return res.status(404).json({ error: 'New windows open only in the app.' })
+    const id = randomUUID()
+    const link = req.body.link && String(req.body.link)
+    if (link) tell({ type: 'link', url: link }, id)
+    desktop.windows.view(id, link)
     res.json({ id })
   })
   app.get('/api/windows/:id', (req, res) => {

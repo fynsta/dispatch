@@ -1482,7 +1482,7 @@ describe('the Mac app', () => {
       theme: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
-      windows: { open: vi.fn(), close: vi.fn(), main: vi.fn() },
+      windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), view: vi.fn() },
       open: vi.fn(),
       chooseFolder: vi.fn(),
     }
@@ -1494,7 +1494,7 @@ describe('the Mac app', () => {
       const listen = vi.spyOn(Server.prototype, 'listen')
       const started = await startServer({ port: 0, token, staticDir, ...caller, desktop })
       themeAtStart = [...desktop.theme.mock.calls]
-      app = { server: listen.mock.contexts[0], base: new URL(started.url).origin, toWindow: started.toWindow }
+      app = { server: listen.mock.contexts[0], base: new URL(started.url).origin, toWindow: started.toWindow, tell: started.tell, broadcast: started.broadcast }
       listen.mockRestore()
     })
 
@@ -1527,9 +1527,9 @@ describe('the Mac app', () => {
       expect((await call('desktop/login', { on: false })).body).toEqual({ login: false })
     })
 
-    /** The app's event stream, of the main window or, with `window`, of a draft's own. */
-    async function stream(window) {
-      const response = await fetch(`${app.base}/api/events?token=${token}${window ? `&window=${window}` : ''}`)
+    /** The app's event stream, of the main window or, with `window`, of a draft's own; with `main`, a main window's by its ID. */
+    async function stream(window, main) {
+      const response = await fetch(`${app.base}/api/events?token=${token}${window ? `&window=${window}` : ''}${main ? `&main=${main}` : ''}`)
       const reader = response.body.getReader()
       let buffer = ''
       return {
@@ -1557,6 +1557,24 @@ describe('the Mac app', () => {
       expect((await call(`windows/${id}`)).status).toBe(404)
       main.close()
       own.close()
+    })
+
+    it('opens another main window where a link goes, and tells one main window, the one named or the oldest, what it is told', async () => {
+      const first = await stream(undefined, 'm1')
+      const { id } = (await call('windows/main', { link: 'dispatch://tasks' })).body
+      expect(desktop.windows.view).toHaveBeenCalledWith(id, 'dispatch://tasks')
+      // Held until the new window listens, and for it alone.
+      const second = await stream(undefined, id)
+      expect(await second.next()).toEqual({ type: 'link', url: 'dispatch://tasks' })
+      app.tell({ type: 'command', id: 'compose' }, id)
+      app.tell({ type: 'notice', text: 'Sent' })
+      app.broadcast({ type: 'drafts' })
+      expect(await first.next()).toEqual({ type: 'notice', text: 'Sent' })
+      expect(await first.next()).toEqual({ type: 'drafts' })
+      expect(await second.next()).toEqual({ type: 'command', id: 'compose' })
+      expect(await second.next()).toEqual({ type: 'drafts' })
+      first.close()
+      second.close()
     })
 
     it('tells a draft’s window, and only it, when it is to close; closed with the draft kept, the main window hears so', async () => {

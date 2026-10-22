@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   ArrowLeft,
   Bell,
   BellOff,
@@ -89,6 +90,7 @@ import {
   type Summary,
   type Template,
   type TemplateInfo,
+  focusedWindow,
 } from './api'
 import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
@@ -338,6 +340,11 @@ export function App() {
   // The selected conversation is the one holding this message, so it stays selected as the conversation grows.
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
+  // A window opened at one thing shows it alone (see focusedWindow): nothing until its link comes, and, `lone`, a
+  // conversation by itself, whose window closes as it goes back or the conversation leaves.
+  const [arrived, setArrived] = useState(!focusedWindow)
+  const [lone, setLone] = useState(false)
+  const loneOpened = useRef(false)
   const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
@@ -452,7 +459,7 @@ export function App() {
   const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
   // The calendar or Tasks, in the place of the list and the reader.
   const elsewhere = calendarOpen || tasksOpen
-  const besideList = listKept && paneFits && !elsewhere && !inContacts
+  const besideList = listKept && paneFits && !elsewhere && !inContacts && !focusedWindow
   /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
   const panelFits = (width: number) => panelRoom() - width >= READER_WIDTH
   const panelRoom = () => room.width - (besideList && pane === 'right' ? listWidth : 0)
@@ -841,6 +848,18 @@ export function App() {
     setSelectedId(message.id)
     setReading(true)
   }, [threads])
+
+  // A conversation's own window closes once it has shown it and it is gone, done, deleted or moved; a window opened at
+  // one thing is named after it.
+  useEffect(() => {
+    if (!lone) return
+    if (openThread) loneOpened.current = true
+    else if (loneOpened.current) window.close()
+  }, [lone, openThread])
+  useEffect(() => {
+    if (!focusedWindow || !arrived) return
+    document.title = lone ? openThread?.subject || t('(no subject)') : calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : inContacts ? t('People') : title
+  })
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {
@@ -1721,6 +1740,7 @@ export function App() {
 
   /** A dispatch: link, from Shortcuts or a script: the composer, a search or a folder, which leaves a message being written alone. */
   function openLink(url: string) {
+    setArrived(true)
     const link = parseLink(url)
     if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
     const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
@@ -1750,6 +1770,8 @@ export function App() {
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
+    if ('message' in target) return setOverlay(null), setLone(focusedWindow), openMail(target.message.messageId, target.message.accountId)
+    if ('view' in target && target.view.account === CONTACTS && !peopleOn) return notify(t('People are off: Settings → Views turns them on.'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)
@@ -2278,13 +2300,13 @@ export function App() {
     if (inFeeds) refreshFolders().catch(() => {})
   }
 
-  const sidebar = settings.sidebar ?? {}
+  const sidebar = focusedWindow ? { ...settings.sidebar, hidden: true } : (settings.sidebar ?? {})
   function saveSidebar(changes: NonNullable<Settings['sidebar']>) {
     const next = { ...settings.sidebar, ...changes }
     setSettings((s) => ({ ...s, sidebar: next }))
     api('settings', { sidebar: next }).catch((e) => notify(e.message))
   }
-  const toggleSidebar = () => saveSidebar({ hidden: !sidebar.hidden })
+  const toggleSidebar = () => focusedWindow || saveSidebar({ hidden: !sidebar.hidden })
   const collapse = (id: string) => {
     const collapsed = sidebar.collapsed ?? []
     saveSidebar({ collapsed: collapsed.includes(id) ? collapsed.filter((c) => c !== id) : [...collapsed, id] })
@@ -2628,11 +2650,15 @@ export function App() {
   }
 
   /** A task's conversation, found by its Message-ID among all mail, so U goes back to that. */
-  function openTaskMail(mail: TaskMail) {
-    pendingOpen.current = { id: '', accountId: mail.accountId ?? undefined, messageId: mail.messageId }
+  const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
+
+  /** The conversation of the message with this Message-ID, found among all mail, in `accountId` if it is known. */
+  function openMail(messageId: string, accountId?: string) {
+    pendingOpen.current = { id: '', accountId, messageId }
     setTasksOpen(false)
+    setCalendarOpen(false)
     setView({})
-    searchFor(`rfc822msgid:${mail.messageId}`)
+    searchFor(`rfc822msgid:${messageId}`)
     // The search shows what found it, but the keys go to the conversation, as after searching with ↵.
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur())
   }
@@ -2642,6 +2668,49 @@ export function App() {
     const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
     if (!message.messageId) return undefined
     return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, date: message.date }
+  }
+
+  // ——— Windows of their own, in the app: each another main window, sent where a dispatch: link says. ———
+
+  /** Another main window, at `link`, or at the inbox without one. */
+  function newWindow(link?: string) {
+    api('windows/main', link ? { link } : {}).catch((e) => notify((e as Error).message))
+  }
+
+  const addressOf = (accountId: string) => accounts?.find((a) => a.id === accountId)?.email
+
+  /** The link to a place in the sidebar, the calendar or Tasks; none for feeds, or what every account has together. */
+  function linkOf(to: View | 'calendar' | 'tasks'): string | undefined {
+    if (to === 'calendar' || to === 'tasks') return `dispatch://${to}`
+    if (to.account === CONTACTS) return 'dispatch://people'
+    if (to.account === FEEDS || to.role) return undefined
+    return `dispatch://open${to.account ? `?${query({ account: addressOf(to.account), folder: to.folder })}` : ''}`
+  }
+
+  /** The link to a conversation: its newest message's Message-ID; none without one, or for a feed's item. */
+  function linkToThread(thread: Thread | undefined) {
+    const mail = thread && !isFeed(thread) ? mailOf(thread) : undefined
+    return mail && `dispatch://message?${query({ id: mail.messageId, account: addressOf(thread!.accountId) })}`
+  }
+
+  /**
+   * The link to what shows: the calendar, Tasks or People, the conversation open or picked in the list, or else the search
+   * or the folder.
+   */
+  function linkHere(): string | undefined {
+    if (calendarOpen || tasksOpen) return linkOf(calendarOpen ? 'calendar' : 'tasks')
+    if (inContacts) return linkOf(view)
+    const conversation = linkToThread(current)
+    if (conversation) return conversation
+    if (search && !inFeeds) return `dispatch://search?${query({ q: search, account: view.account && addressOf(view.account) })}`
+    return linkOf(view)
+  }
+
+  /** ⇧⌘O: what shows, in a new window; nothing where it can't be. */
+  function openHereInWindow() {
+    const link = linkHere()
+    if (link) newWindow(link)
+    return Boolean(link)
   }
 
   /** T: a task from a conversation, linked to its newest message, which ⌘↵ makes and marks the conversation Done. */
@@ -2837,6 +2906,7 @@ export function App() {
     switch (id) {
       case 'next':
       case 'previous':
+        if (lone) return false
         step(id === 'next' ? 1 : -1)
         return true
       case 'select-next':
@@ -2853,7 +2923,8 @@ export function App() {
         if (!openThread) open(index)
         return true
       case 'back':
-        if (openThread) setReading(false)
+        if (lone) window.close()
+        else if (openThread) setReading(false)
         else if (search) closeSearch()
         else return false
         return true
@@ -2924,7 +2995,13 @@ export function App() {
       case 'compose-window':
         composeInWindow()
         return true
+      case 'window-new':
+        if (desktop.windows) newWindow()
+        return desktop.windows
+      case 'window-open':
+        return desktop.windows && openHereInWindow()
       case 'search':
+        if (lone) return false
         openSearch()
         return true
       case 'shortcuts':
@@ -3137,6 +3214,21 @@ export function App() {
     { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => setOverlay({ name: 'calendars' }) },
   ]
 
+  /** In the app: a new window, and what shows, the calendar, Tasks or People in one of their own. */
+  const windowCommands = (): Command[] => {
+    const here = linkHere()
+    const thread = !elsewhere && !inContacts && linkToThread(current)
+    return [
+      { id: 'window-new', label: t('New window'), group: t('Windows'), keys: k('window-new'), run: () => newWindow() },
+      ...(here
+        ? [{ id: 'window-open', label: thread ? t('Open the conversation in a new window') : t('Open in a new window'), group: t('Windows'), keys: k('window-open'), run: () => newWindow(here) }]
+        : []),
+      ...(calendarOn && !calendarOpen ? [{ id: 'window-calendar', label: t('Calendar in a new window'), group: t('Windows'), run: () => newWindow(linkOf('calendar')) }] : []),
+      ...(tasksOn && !tasksOpen ? [{ id: 'window-tasks', label: t('Tasks in a new window'), group: t('Windows'), run: () => newWindow(linkOf('tasks')) }] : []),
+      ...(peopleOn && !inContacts ? [{ id: 'window-people', label: t('People in a new window'), group: t('Windows'), run: () => newWindow(linkOf({ account: CONTACTS })) }] : []),
+    ]
+  }
+
   /** Tasks' commands, while they are on: what shows them, and what moves about them while they show. */
   const taskCommands = (): Command[] => [
     { id: 'tasks', label: t('Tasks'), group: t('Tasks'), keys: k('tasks'), run: openTasks },
@@ -3159,6 +3251,7 @@ export function App() {
   const commands: Command[] = [
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: compose },
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
+    ...(desktop.windows ? windowCommands() : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
     ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
@@ -3494,6 +3587,14 @@ export function App() {
           onOrderFolders={(id, paths) => saveSidebar({ folders: { ...sidebar.folders, [id]: paths } })}
           onSettings={(id) => openSettings('accounts', { name: 'settings', id })}
           folderMenu={folderMenu}
+          newWindow={
+            desktop.windows
+              ? (to) => {
+                  const link = linkOf(to)
+                  return link ? () => newWindow(link) : undefined
+                }
+              : undefined
+          }
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('views')}
@@ -3525,14 +3626,18 @@ export function App() {
       )}
       <div className="content">
         <header className="top">
-          {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
+          {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
           <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
           {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
           {elsewhere ? null : openThread ? (
             <div className="actions">
-              <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
-              <span className="divider" />
+              {!lone && (
+                <>
+                  <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
+                  <span className="divider" />
+                </>
+              )}
               {/* What's done most comes first; after the divider, what's done now and then. */}
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} onClick={() => move([openThread], 'archive', t('Marked done'))} />}
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
@@ -3604,15 +3709,19 @@ export function App() {
           <span className="spacer" />
           {openThread && !elsewhere && (
             <div className="actions dispensable">
-              <span className="position">
-                {t('{n} of {total}', { n: index + 1, total: threads.length })}
-              </span>
-              <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-              <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+              {!lone && (
+                <>
+                  <span className="position">
+                    {t('{n} of {total}', { n: index + 1, total: threads.length })}
+                  </span>
+                  <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
+                  <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+                </>
+              )}
               <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={togglePerson} />
             </div>
           )}
-          {searchText !== null ? (
+          {lone ? null : searchText !== null ? (
             <SearchField
               text={searchText}
               onText={setSearchText}
@@ -3635,6 +3744,9 @@ export function App() {
             />
           ) : (
             <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
+          )}
+          {desktop.windows && !focusedWindow && (elsewhere || inContacts || openThread) && linkHere() && (
+            <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
           <button className="compose" title={titled(t('Compose'), k('compose'))} aria-label={t('Compose')} onClick={compose}>
@@ -3734,8 +3846,10 @@ export function App() {
             <div className="empty">
               <span>{kb('open')} {t('Open the selected conversation here')}</span>
             </div>
-          ) : (
+          ) : arrived && !lone ? (
             messageList
+          ) : (
+            <div className="empty" />
           )}
         </main>
         </div>

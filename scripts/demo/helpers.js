@@ -117,6 +117,18 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
+  /** Moves the pointer onto `el` and right-clicks it, which opens its menu. */
+  async function rightClick(el) {
+    if (!el) throw new Error('Nothing to right-click')
+    await pointAt(el)
+    const r = rectOf(el)
+    pointer.style.transform = 'scale(.85)'
+    await sleep(120)
+    pointer.style.transform = ''
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))
+    await sleep(500)
+  }
+
   /**
    * Presses on `el` and drags it `dx` across and `dy` down with the pointer, as a sash between panels is dragged. `hold`
    * ({ altKey: true, label: '⌥' }, say) holds keys through the drag, its label showing as a key pressed.
@@ -196,10 +208,12 @@ window.demo = (() => {
   }
   const { button, row, field, body, top, keyHere, pickFiles } = scoped(document)
 
-  // Drafts' windows of their own, as the backend opens and closes them in a demo (DISPATCH_WINDOWS=page): each shows
-  // over the app as the Mac would show it, with its title bar, and the page in it is the window's.
+  // Drafts' windows of their own, and more main windows, as the backend opens and closes them in a demo
+  // (DISPATCH_WINDOWS=page): each shows over the app as the Mac would show it, with its title bar, and the page in it is the window's.
   const token = sessionStorage.getItem('token') ?? ''
   const opened = []
+  // Main windows, by ID: whether each was opened at something, which it shows alone.
+  const mains = new Map()
   let given = 0
   const shown = new Map()
   const desk = document.createElement('div')
@@ -208,11 +222,12 @@ window.demo = (() => {
   new EventSource(`/api/events?token=${encodeURIComponent(token)}`).onmessage = (e) => {
     const event = JSON.parse(e.data)
     if (event.type !== 'demo-window') return
+    if (event.main) mains.set(event.id, Boolean(event.link))
     if (event.open) opened.push(event.id)
     else hideWindow(event.id)
   }
 
-  /** The ID of the next draft window opened that this has not returned yet, once it is. */
+  /** The ID of the next window opened, a draft's or a main one, that this has not returned yet, once it is. */
   async function nextWindow(timeout = 10000) {
     for (let waited = 0; opened.length === given; waited += 100) {
       if (waited > timeout) throw new Error('No window opened')
@@ -221,7 +236,10 @@ window.demo = (() => {
     return opened[given++]
   }
 
-  /** Shows the draft window `id` at `place` ({ left, top, width, height }, in pixels), and returns its page's window once its composer shows. */
+  /**
+   * Shows the window `id` at `place` ({ left, top, width, height }, in pixels), and returns its page's window once it
+   * shows its composer, or a main window its list.
+   */
   async function showWindow(id, { left, top, width, height }) {
     const dark = matchMedia('(prefers-color-scheme: dark)').matches
     const frame = document.createElement('div')
@@ -231,13 +249,14 @@ window.demo = (() => {
     bar.innerHTML = ['#ff5f57', '#febc2e', '#28c840'].map((c, i) => `<span style="position:absolute;left:${10 + i * 20}px;width:12px;height:12px;border-radius:50%;background:${c}"></span>`).join('') + '<span class="title">New message</span>'
     const page = document.createElement('iframe')
     page.style.cssText = `flex:1;border:0;width:100%;background:${dark ? '#12171b' : '#fff'}`
-    page.src = `/?token=${encodeURIComponent(token)}&window=${encodeURIComponent(id)}`
+    const main = mains.has(id)
+    page.src = `/?token=${encodeURIComponent(token)}&${main ? 'main' : 'window'}=${encodeURIComponent(id)}${mains.get(id) ? '&focus=1' : ''}`
     frame.append(bar, page)
     desk.append(frame)
-    const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || 'New message'), 100)
+    const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || (main ? 'Dispatch' : 'New message')), 100)
     shown.set(id, { frame, title })
-    for (let waited = 0; !page.contentDocument?.querySelector('.composer textarea'); waited += 100) {
-      if (waited > 10000) throw new Error('The window shows no composer')
+    for (let waited = 0; !page.contentDocument?.querySelector(main ? '.content header' : '.composer textarea'); waited += 100) {
+      if (waited > 10000) throw new Error(main ? 'The window shows no app' : 'The window shows no composer')
       await sleep(100)
     }
     requestAnimationFrame(() => ((frame.style.opacity = 1), (frame.style.transform = 'none')))
@@ -402,6 +421,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

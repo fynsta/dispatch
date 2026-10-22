@@ -55,4 +55,6 @@ export default {
   'Next / previous task, also ↓ / ↑': 'Nächste / vorherige Aufgabe, auch ↓ / ↑',
   'Make it a step of the task above': 'Zum Schritt der Aufgabe darüber machen',
   'Today / upcoming / anytime / lists': 'Heute / demnächst / irgendwann / Listen',
+  'New window, in the app': 'Neues Fenster, in der App',
+  'Open the conversation, the calendar, Tasks or People in a new window, in the app': 'Konversation, Kalender, Aufgaben oder Personen in neuem Fenster öffnen, in der App',
 } satisfies Record<string, string>
