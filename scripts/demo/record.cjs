@@ -157,6 +157,13 @@ app.whenReady().then(async () => {
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
     const network = /^demo-network:(on|off)$/.exec(event.message ?? '')
     if (network) switchNetwork(network[1] === 'on').then(() => win.webContents.executeJavaScript('window.demo.networked()'))
+    // Mail arriving in a test inbox, which deliver.mjs appends to Dovecot as another mail server would deliver it.
+    const deliver = /^demo-deliver:(.+)$/.exec(event.message ?? '')
+    if (deliver)
+      require('child_process').execFile('node', [path.join(__dirname, 'deliver.mjs'), deliver[1]], { env: process.env }, (error) => {
+        if (error) console.error(`Could not deliver: ${error.message}`)
+        win.webContents.executeJavaScript('window.demo.delivered()')
+      })
     // What the driver asks Google's and Microsoft's stand-ins (PROVIDERS=1), which the page's policy keeps it from asking itself.
     const ask = /^demo-providers:(\d+) (GET|POST) (\S+)$/.exec(event.message ?? '')
     if (ask)

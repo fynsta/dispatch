@@ -338,6 +338,16 @@ window.demo = (() => {
   }
   const networked = () => switched?.()
 
+  // Mail arriving, which record.cjs delivers (deliver.mjs) and says when it is in the inbox.
+  let delivering = null
+  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html }. */
+  async function deliver(message) {
+    const done = new Promise((resolve) => (delivering = resolve))
+    console.log(`demo-deliver:${JSON.stringify(message)}`)
+    await done
+  }
+  const delivered = () => delivering?.()
+
   // The stand-ins answer through record.cjs, as the page may ask only its own server.
   const asked = new Map()
   let asks = 0
@@ -464,7 +474,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()
