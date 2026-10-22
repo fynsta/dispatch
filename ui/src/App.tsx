@@ -1220,13 +1220,17 @@ export function App() {
   /** A draft, in Drafts or wherever it is found: sent or deleted, never marked done. */
   const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
 
-  /** Whether one of the account's drafts answers the conversation, which the list shows beside who is in it. */
+  /**
+   * Whether the conversation has a draft, which the list shows beside who is in it: one of its messages, as in Gmail's
+   * All Mail, or one of the account's drafts that answers it. One whose newest message is a draft says so in its names.
+   */
   const hasDraft = (t: Thread) =>
     !isDrafts(t) &&
     !t.latest.draft &&
-    (draftReplies[t.accountId] ?? []).some(
-      (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
-    )
+    (t.messages.some((m) => m.draft) ||
+      (draftReplies[t.accountId] ?? []).some(
+        (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
+      ))
 
   const isMuted = (t: Thread) =>
     muted.some(

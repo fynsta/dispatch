@@ -1799,6 +1799,14 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.get('folder')).toBe('INBOX')
   })
 
+  it('marks a conversation with a draft among its messages, as Gmail’s All Mail has it, once', async () => {
+    const server = inbox()
+    server.mail.push(mail({ subject: 'Re: Lunch on Friday?', parents: ['<lunch-1@test>', '<lunch-2@test>'], from: self, to: [anna], draft: true, seen: true, date: day(12, 12) }))
+    await start(server)
+    await waitFor(() => expect(lunchRow().querySelector('.sender .draft-tag')).toHaveTextContent('Draft'))
+    expect(lunchRow().querySelectorAll('.draft-tag')).toHaveLength(1)
+  })
+
   /** The inbox, with a reply to the lunch conversation begun in Drafts. */
   function withReply() {
     const server = inbox()

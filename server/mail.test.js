@@ -187,6 +187,18 @@ describe('folders', () => {
     }
   })
 
+  it('keeps a Gmail draft in a conversation by its thread ID alone, as Gmail threads by subject too', async () => {
+    const account = gmailAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      const draft = { uid: 1, subject: 'Re: Ports', date: new Date(Date.UTC(2026, 0, 1)).toISOString(), draft: true, seen: true, from: { address: 'me@example.com' }, to: [], parents: [], threadId: '77' }
+      cache.put(account.id, '[Gmail]/Drafts', [draft])
+      expect(await mail.draftReplies(account)).toEqual([{ threadId: '77', ids: [] }])
+    } finally {
+      cache.close()
+    }
+  })
+
   it('says which folder a folder is in', async () => {
     host = new FakeHost('imap.example.com', {
       folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],
