@@ -170,3 +170,42 @@ describe('a search that fails', () => {
     expect(cache.count(account.id, 'INBOX')).toBe(3)
   })
 })
+
+describe('a message the server fails on', () => {
+  // As Gmail hangs up on some messages ("BYE System Error"), whichever others a fetch asks for with them.
+  const recent = (i) => new Date(Date.now() - DAY + i * 60_000)
+
+  it('leaves the rest of the folder syncing, and fetches it with less', async () => {
+    host.add('INBOX', Array.from({ length: 300 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), body: `Text ${i + 1}`, unreadable: i === 250 ? 'text' : null })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(300)
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+    // Without the start of its text, it has its headers all the same.
+    expect(cache.kept(account.id, 'INBOX', 251).subject).toBe('Message 251')
+    expect(cache.wantingBodies(account.id, 'INBOX', sync.keptSince(), 500)).toEqual([])
+  })
+
+  it('leaves out one it fails on whatever is asked, and asks for it no more until Dispatch starts again', async () => {
+    host.add('INBOX', Array.from({ length: 20 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), unreadable: i === 4 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(19)
+    expect(cache.kept(account.id, 'INBOX', 5)).toBeFalsy()
+    host.calls.length = 0
+    host.add('INBOX', { subject: 'Message 21', date: recent(21) })
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(20)
+    expect(host.called('fetchAll').filter((c) => c.args[1].envelope).map((c) => c.args[0])).toEqual(['21'])
+  })
+
+  it('closes the connection of a sync that failed, rather than leaving it open on the server', async () => {
+    host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
+    vi.spyOn(cache, 'put').mockImplementationOnce(() => {
+      throw new Error('Disk full')
+    })
+    await sync.soon(account, 'INBOX')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const syncing = host.connections.find((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+    expect(syncing.loggedOut).toBe(true)
+  })
+})
+

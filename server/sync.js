@@ -35,7 +35,12 @@ const GMAIL = ['inbox', 'all', 'sent', 'drafts', 'spam', 'trash', 'snoozed']
 // The order folders sync in the first time: what the list opens on first.
 const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 
-const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …> }
+// The headers of a message the server fails on with SUMMARY, as Gmail does on some ("BYE System Error"), asked for with
+// less: without the start of its text, then without the header fields too.
+const without = (query, ...keys) => Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
+const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers')]
+
+const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid"> }
 let onChange = null
 let timer = null
 
@@ -82,7 +87,7 @@ export async function everything(account) {
 export function soon(account, path) {
   if (!onChange) return Promise.resolve(0)
   let syncer = syncers.get(account.id)
-  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map() }))
+  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set() }))
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
   const run = syncer.queue.then(async () => {
@@ -96,8 +101,10 @@ export function soon(account, path) {
       return changes
     } catch (error) {
       log.failing(`sync ${account.id} ${path}`, 'sync: failed', { account: account.id, folder: path, error })
-      // The next sync connects again.
+      // The next sync connects again; this one is closed, not left open, as the server counts it until it times out.
+      const was = syncer.client
       syncer.client = null
+      was?.then((client) => client.logout()).catch(() => {})
       return 0
     }
   })
@@ -123,6 +130,56 @@ export const trimMail = () => cache.dropOld(keptSince())
 export function textSince(now = new Date()) {
   const since = new Date(keptSince(now.getTime()))
   return `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
+}
+
+/** The sync's connection with `path` open, connecting again if the server hung up. */
+async function reopened(account, syncer, path) {
+  const client = await connection(account, syncer)
+  if (client.mailbox?.path !== path) await client.mailboxOpen(path)
+  return client
+}
+
+/**
+ * What `fetch(client, uids)` gives, a Map by UID, in one go as servers mostly answer. Where the server fails or hangs up on a
+ * batch, as Gmail does on a message it can't read, the batch is halved until that message is alone, so the rest comes all
+ * the same; `failed` has the UIDs it failed on. Not reaching the server at all fails the sync, as before.
+ */
+async function tolerant(account, syncer, path, uids, fetch) {
+  const client = await reopened(account, syncer, path)
+  try {
+    return { got: await fetch(client, uids), failed: [] }
+  } catch (error) {
+    if (uids.length === 1) {
+      log.warn('sync: the server failed on a message', { account: account.id, folder: path, uid: uids[0], error })
+      return { got: new Map(), failed: uids }
+    }
+    const half = Math.ceil(uids.length / 2)
+    const first = await tolerant(account, syncer, path, uids.slice(0, half), fetch)
+    const second = await tolerant(account, syncer, path, uids.slice(half), fetch)
+    return { got: new Map([...first.got, ...second.got]), failed: [...first.failed, ...second.failed] }
+  }
+}
+
+/** Fetches with `query` and keys what came by UID. */
+const byUid = (query) => async (client, uids) => new Map((await client.fetchAll(mail.pack(uids), query, { uid: true })).map((m) => [m.uid, m]))
+
+/**
+ * The headers of new messages, as SUMMARY has them, and with less for one the server fails on; one it fails on even then is
+ * left out of this sync, and of later ones until Dispatch starts again.
+ */
+async function headersOf(account, syncer, path, uids) {
+  const { got, failed } = await tolerant(account, syncer, path, uids, byUid(mail.SUMMARY))
+  for (const uid of failed) {
+    for (const [i, query] of less().entries()) {
+      const less = await tolerant(account, syncer, path, [uid], byUid(query))
+      if (!less.got.size) continue
+      log.info('sync: fetched a message with less', { account: account.id, folder: path, uid, without: i ? 'header fields and text' : 'text' })
+      for (const [key, m] of less.got) got.set(key, m)
+      break
+    }
+    if (!got.has(uid)) syncer.skipped.add(`${path} ${uid}`)
+  }
+  return [...got.values()]
 }
 
 async function connection(account, syncer) {
@@ -164,7 +221,7 @@ async function unchanged(account, syncer, client, path) {
 }
 
 async function sync(account, syncer, path) {
-  const client = await connection(account, syncer)
+  let client = await connection(account, syncer)
   if (await unchanged(account, syncer, client, path)) return 0
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
@@ -177,10 +234,11 @@ async function sync(account, syncer, path) {
     state = null
   }
   const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged))) || (await compared(account, client, path, state, box, modseq))
-  const { gone, missing, flags } = found
+  const { gone, flags } = found
+  const missing = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
   for (let i = 0; i < missing.length; ) {
     const batch = missing.slice(i, (i += i ? BATCH : FIRST))
-    const fetched = await client.fetchAll(mail.pack(batch), mail.SUMMARY, { uid: true })
+    const fetched = await headersOf(account, syncer, path, batch)
     cache.put(account.id, path, await mail.summaries(account, path, fetched, { full: true }))
     // A first sync cut short goes on from here the next time.
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
@@ -189,11 +247,13 @@ async function sync(account, syncer, path) {
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
-  const bodies = await recentBodies(account, client, path)
-  const html = await recentHtml(account, client, path)
+  // A message the server failed on may have closed the connection the folder was opened with.
+  const bodies = await recentBodies(account, syncer, path)
+  const html = await recentHtml(account, syncer, path)
+  client = await reopened(account, syncer, path)
   const images = await recentImages(account, client, path)
-  const files = await attachedFiles(account, client, path)
-  const zones = await senderZones(account, client, path)
+  const files = await attachedFiles(account, syncer, path)
+  const zones = await senderZones(account, syncer, path)
   // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
   const actions = cache.fillActions(account.id, path, ACTIONS)
   const changes = gone.length + missing.length + flags
@@ -291,13 +351,15 @@ async function changedFlags(account, client, path, state, modseq, uids) {
 }
 
 /** Fetches the HTML of the newest messages that have none kept yet, up to HTMLS of them; returns how many. */
-async function recentHtml(account, client, path) {
+async function recentHtml(account, syncer, path) {
   const since = keptSince()
   let done = 0
   while (done < HTMLS) {
     const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
     if (!uids.length) break
-    cache.putHtml(account.id, path, await mail.htmlOf(client, uids))
+    // One the server fails on keeps none, rather than being asked for again.
+    const { got } = await tolerant(account, syncer, path, uids, mail.htmlOf)
+    cache.putHtml(account.id, path, new Map([...uids.map((uid) => [uid, '']), ...got]))
     done += uids.length
   }
   return done
@@ -320,14 +382,14 @@ async function recentImages(account, client, path) {
 }
 
 /** Fetches the plain text of recent messages that have none kept yet, up to BODIES of them; returns how many. */
-async function recentBodies(account, client, path) {
+async function recentBodies(account, syncer, path) {
   const since = keptSince()
   let done = 0
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
     if (!uids.length) break
     const bodies = new Map(uids.map((uid) => [uid, '']))
-    for (const m of await client.fetchAll(mail.pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await mail.bodyText(m)).slice(0, 64 * 1024))
+    for (const m of (await tolerant(account, syncer, path, uids, byUid(BODY))).got.values()) bodies.set(m.uid, (await mail.bodyText(m)).slice(0, 64 * 1024))
     cache.putBodies(account.id, path, bodies)
     done += uids.length
   }
@@ -338,14 +400,14 @@ async function recentBodies(account, client, path) {
  * Fetches the Date header of the last year's messages kept from before the copy had their sender's offset from UTC, up to
  * ZONES of them; returns how many. Mail fetched since has it from the start.
  */
-async function senderZones(account, client, path) {
+async function senderZones(account, syncer, path) {
   const since = keptSince()
   let done = 0
   while (done < ZONES) {
     const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))
     if (!uids.length) break
     const zones = new Map(uids.map((uid) => [uid, '']))
-    for (const m of await client.fetchAll(mail.pack(uids), { uid: true, headers: ['date'] }, { uid: true })) zones.set(m.uid, mail.zoneIn(m.headers?.toString() ?? ''))
+    for (const m of (await tolerant(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }))).got.values()) zones.set(m.uid, mail.zoneIn(m.headers?.toString() ?? ''))
     cache.putZones(account.id, path, zones)
     done += uids.length
   }
@@ -353,14 +415,14 @@ async function senderZones(account, client, path) {
 }
 
 /** Fetches what attachments messages with them have, up to FILES messages; returns how many. */
-async function attachedFiles(account, client, path) {
+async function attachedFiles(account, syncer, path) {
   let done = 0
   while (done < FILES) {
     const uids = cache.wantingFiles(account.id, path, Math.min(100, FILES - done))
     if (!uids.length) break
     // One that has gone from the server meanwhile keeps none, rather than being asked for again.
     const files = new Map(uids.map((uid) => [uid, []]))
-    for (const m of await client.fetchAll(mail.pack(uids), { uid: true, bodyStructure: true }, { uid: true })) files.set(m.uid, mail.filesIn(m.bodyStructure))
+    for (const m of (await tolerant(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }))).got.values()) files.set(m.uid, mail.filesIn(m.bodyStructure))
     cache.putFiles(account.id, path, files)
     done += uids.length
   }

@@ -149,10 +149,14 @@ export class FakeHost {
     return Array.isArray(fields) ? added : added[0]
   }
 
-  store(box, { source, flags = [], labels = [], threadId = null, internalDate, ...fields }) {
+  /**
+   * `unreadable` makes a message one the host hangs up on, as Gmail does on some ("BYE System Error"): 'text' when its text
+   * is fetched, 'all' when anything beyond its flags is.
+   */
+  store(box, { source, flags = [], labels = [], threadId = null, internalDate, unreadable = null, ...fields }) {
     const raw = Buffer.from(source ?? rawMessage(fields))
     const envelope = envelopeOf(raw)
-    const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope }
+    const message = { uid: box.nextUid++, flags: new Set(flags), labels: new Set(labels), threadId, internalDate: internalDate ?? envelope.date, source: raw, envelope, unreadable }
     box.messages.push(message)
     return message
   }
@@ -307,7 +311,13 @@ export class FakeImapFlow extends EventEmitter {
 
   async fetchAll(range, query, options = {}) {
     this.record('fetchAll', range, query, options)
-    return this.resolve(range, options.uid).map((found) => this.fetched(found, query))
+    const found = this.resolve(range, options.uid)
+    const fails = ({ m }) => (m.unreadable === 'all' ? Boolean(query.envelope || query.headers || query.bodyParts || query.bodyStructure) : m.unreadable === 'text' && Boolean(query.bodyParts))
+    if (found.some(fails)) {
+      this.drop()
+      throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
+    }
+    return found.map((one) => this.fetched(one, query))
   }
 
   async fetchOne(range, query, options = {}) {

@@ -41,6 +41,8 @@ A folder syncs when Dispatch starts or an account is added (the inbox first, the
 4. fetches what is new, newest first, 200 and then 1,000 at a time;
 5. fetches the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the same, the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and the Date header of up to 2,000 of the last year's kept without their sender's offset, and queues the folder again for the rest.
 
+A server that fails or hangs up on a fetch, as Gmail does on some messages (`* BYE System Error`), fails it for every message asked for with the one it can't read. So each fetch of steps 4 and 5 that fails is halved, on a new connection, until that message is alone, and the rest comes as usual. Its headers are then asked for without the start of its text, then without the header fields; one the server fails on even then is left out until Dispatch starts again, and one whose text, HTML, attachments or Date it fails on keeps none. Each is logged with its UID (`sync: the server failed on a message`). A sync that fails closes its connection, as the server counts an open one against the account's limit (Gmail's, 15) until it times out.
+
 When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as for new mail, and the UI loads the top of its list again.
 
 ## Reading from the copy
