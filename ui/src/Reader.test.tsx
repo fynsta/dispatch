@@ -378,6 +378,8 @@ describe('HTML mail', () => {
     expect(doc).toContain(NO_REMOTE)
     expect(doc).toContain('<base target="_blank">')
     expect(doc).toContain('<h1>Sale</h1>')
+    // A mail's body as wide as the frame keeps the frame's padding inside it, rather than scrolling sideways by it.
+    expect(doc).toContain('body { box-sizing: border-box; }')
   })
 
   it.each([
