@@ -26,7 +26,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js` | `Access.tsx` |
 | IMAP connections, folders, flags, moves, drafts | `mail.js` | `App.tsx` (`star`, `markDone`, `chooseFolder`, …) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
-| Message list, conversations | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts` |
+| Message list, conversations, mail opening to the list's right | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
 | Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |

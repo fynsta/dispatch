@@ -173,8 +173,9 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
 // How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
 const ROOM_FOR_PERSON = 928
-/** Whether the person panel fits beside the conversation, or shows over it. */
-const roomForPerson = () => (document.querySelector('.content')?.clientWidth ?? 0) >= ROOM_FOR_PERSON
+/** Whether the person panel fits beside the conversation, and the list where it shows to the list's right, or shows over it. */
+const roomForPerson = () =>
+  (document.querySelector('.content')?.clientWidth ?? 0) - (document.querySelector<HTMLElement>('.beside > .listed')?.offsetWidth ?? 0) >= ROOM_FOR_PERSON
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
@@ -203,6 +204,8 @@ export function App() {
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
   const accountOrder = settings.sidebar?.accounts
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
+  // Mail opens to the right of the list, which stays beside it, rather than in its place.
+  const readingRight = settings.appearance?.readingPane === 'right'
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
@@ -496,15 +499,16 @@ export function App() {
     else if (view.folder && !list.some((f) => f.path === view.folder)) setView({ account: FEEDS })
   }, [folders, view, accounts])
 
-  // New mail every minute, without moving the list under the reader; the server's events bring it sooner where the host allows.
+  // New mail every minute, without moving the list under the reader, unless the list shows beside it; the server's events
+  // bring it sooner where the host allows.
   useEffect(() => {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if (!reading && !search) load('merge')
+      if ((!reading || readingRight) && !search) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, search, load, refreshUnread, refreshScheduled])
+  }, [reading, readingRight, search, load, refreshUnread, refreshScheduled])
 
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
@@ -529,7 +533,7 @@ export function App() {
       if (viewRole === 'drafts') load()
     } else if (event.type === 'mail') {
       refreshUnread()
-      if (!reading && !search) load('merge')
+      if ((!reading || readingRight) && !search) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
       pendingOpen.current = { id: event.id }
@@ -2203,6 +2207,12 @@ export function App() {
     ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
+    {
+      id: 'reading-pane',
+      label: readingRight ? 'Open mail in place of the list' : 'Open mail to the right of the list',
+      group: 'Settings',
+      run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: readingRight ? 'off' : 'right' } }),
+    },
     { id: 'shortcut-settings', label: 'Change keyboard shortcuts', group: 'Settings', run: () => openSettings('shortcuts') },
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     {
@@ -2267,6 +2277,33 @@ export function App() {
     })),
   ]
   commandsRef.current = commands
+
+  // The list, in place of the reader, or to its left where mail opens to its right.
+  const besideList = readingRight && !calendarOpen && !inContacts
+  const messageList = (
+    <MessageList
+      threads={threads}
+      index={index}
+      checked={(t) => checked.has(t.id)}
+      selecting={picked > 0}
+      isOwn={isOwn}
+      accountTag={accounts.length > 1 && !view.account ? (id) => tagOf(accounts.find((a) => a.id === id)!) : undefined}
+      folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
+      labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
+      onLabel={(t, path) => showLabel(t.accountId, path)}
+      wake={viewRole === 'snoozed' ? wakeOf : undefined}
+      loading={loading}
+      hasMore={hasMore}
+      empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
+      onOpen={open}
+      onHover={(t) => ((hovered.current = t), fetchAhead())}
+      onCheck={onCheck}
+      onMore={loadMore}
+      onDone={(t) => markDone([t])}
+      onStar={(t) => star([t])}
+      onDelete={(t) => move([t], 'trash', 'Deleted')}
+    />
+  )
 
   return (
     <Keys.Provider value={keymap}>
@@ -2424,7 +2461,8 @@ export function App() {
           </button>
         </header>
 
-        <div className="beside">
+        <div className={besideList ? `beside split${openThread ? ' reading' : ''}` : 'beside'}>
+        {besideList && <main className="listed">{messageList}</main>}
         <main>
           {calendarOpen ? (
             <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} onManage={() => setOverlay({ name: 'calendars' })} />
@@ -2474,29 +2512,12 @@ export function App() {
               onOpen={(c) => searchWith(`with:${c.address}`)}
               onMenu={(c, at) => openPersonMenu({ name: c.name, address: c.address }, at)}
             />
+          ) : besideList ? (
+            <div className="empty">
+              <span>{k('open') && <kbd>{k('open')}</kbd>} Open the selected conversation here</span>
+            </div>
           ) : (
-            <MessageList
-              threads={threads}
-              index={index}
-              checked={(t) => checked.has(t.id)}
-              selecting={picked > 0}
-              isOwn={isOwn}
-              accountTag={accounts.length > 1 && !view.account ? (id) => tagOf(accounts.find((a) => a.id === id)!) : undefined}
-              folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
-              labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
-              onLabel={(t, path) => showLabel(t.accountId, path)}
-              wake={viewRole === 'snoozed' ? wakeOf : undefined}
-              loading={loading}
-              hasMore={hasMore}
-              empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
-              onOpen={open}
-              onHover={(t) => ((hovered.current = t), fetchAhead())}
-              onCheck={onCheck}
-              onMore={loadMore}
-              onDone={(t) => markDone([t])}
-              onStar={(t) => star([t])}
-              onDelete={(t) => move([t], 'trash', 'Deleted')}
-            />
+            messageList
           )}
         </main>
         {personVisible && shownPerson && (

@@ -459,6 +459,27 @@ describe('moving around', () => {
     expect(reading()).toBeNull()
   })
 
+  it('opens mail to the right of the list where set to, with the list kept beside it', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    const rows = () => [...document.querySelectorAll('.listed .row .subject')].map((r) => r.textContent)
+    expect(screen.getByText(/Open the selected conversation here/)).toBeInTheDocument()
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Re: Lunch on Friday?')
+    expect(rows()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
+    fireEvent.click(screen.getByText('Autumn sale', { selector: '.listed .subject' }))
+    await screen.findByText('Text of Autumn sale')
+    press('Escape')
+    expect(reading()).toBeNull()
+    expect(rows()).toHaveLength(3)
+    expect(selected()).toBe('Autumn sale')
+    emit({ type: 'command', id: 'reading-pane' })
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'off' } }))
+    expect(document.querySelector('.listed')).toBeNull()
+  })
+
   it('reads only the next conversation after J, not again the one it left', async () => {
     const server = await start()
     press('j')

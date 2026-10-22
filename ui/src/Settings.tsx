@@ -142,7 +142,7 @@ export function GeneralSettings({
   )
 }
 
-/** The theme, HTML mail in the dark, the size of text and how close the list's rows are. Shown and saved as each changes. */
+/** The theme, HTML mail in the dark, the size of text, how close the list's rows are and where mail opens. Shown and saved as each changes. */
 export function AppearanceSettings({ appearance, onChange }: { appearance: Appearance; onChange: (appearance: Appearance) => void }) {
   const set = (change: Appearance) => onChange({ ...appearance, ...change })
   return (
@@ -185,6 +185,18 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
         ]}
         onChange={(density) => set({ density })}
       />
+      <Hint>Comfortable rows have room around them; compact ones fit about half as many again on the screen.</Hint>
+
+      <Choice
+        label="Open mail"
+        value={appearance.readingPane ?? 'off'}
+        options={[
+          ['off', 'In place of the list'],
+          ['right', 'To the right of the list'],
+        ]}
+        onChange={(readingPane) => set({ readingPane })}
+      />
+      <Hint>To the right, the list stays beside the conversation you read. In a narrow window, mail opens in place of the list.</Hint>
     </div>
   )
 }

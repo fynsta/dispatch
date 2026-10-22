@@ -8,6 +8,8 @@ export type Appearance = {
   darkMail?: boolean
   textSize?: 'small' | 'medium' | 'large'
   density?: 'comfortable' | 'compact'
+  /** Where a conversation opens: in place of the list, or to its right with the list beside it. */
+  readingPane?: 'off' | 'right'
 }
 
 let current: Appearance = {}
