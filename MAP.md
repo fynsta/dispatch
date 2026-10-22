@@ -62,7 +62,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Unsubscribe from lists (⌘U) | `unsubscribe.js` | `App.tsx` (`unsubscribe`), `Reader.tsx` (the link beside the sender) |
 | Filters and auto-reply (Gmail, Microsoft, Sieve, own) | `mailbox.js`, `sieve.js`, `rules.js` (Dispatch's own) | `Mailbox.tsx` |
 | Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `App.tsx` (`callOff`, `tryAgain`) |
-| Unread counts, Dock badge | `/api/unread` | `App.tsx` (`refreshUnread`), `main.js` |
+| Unread counts, Dock badge, and the number of drafts beside Drafts | `/api/unread` (`unreadCounts`; `draftCount` in `mail.js`) | `App.tsx` (`refreshUnread`, `draftCounts`), `Sidebar.tsx` (`drafts`), `main.js` |
 | Logging | `log.js` | |
 | A Dispatch server of one's own: linking, handing it accounts, filters, muted conversations and jobs, its news | `link.js` (on the Mac: `link`, `handOver`, `listen`), `index.js` (`/api/server` for Settings, `/api/link/…` on the server, `announce`), `schedule.js` (`take`, `give`, `leave`), `mute.js` (`isMuted`), `rules.js` (`movesOut`), `standalone.js` | `ServerSettings.tsx`, `Settings.tsx` (`server`) |
 

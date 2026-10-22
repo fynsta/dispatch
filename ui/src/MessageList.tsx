@@ -180,7 +180,6 @@ function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => 
     return (
       <>
         <span className="draft-tag">{t('Draft')}</span> {thread.latest.to.map(displayName).join(', ')}
-        {thread.messages.length > 1 && <span className="number">{thread.messages.length}</span>}
       </>
     )
   }

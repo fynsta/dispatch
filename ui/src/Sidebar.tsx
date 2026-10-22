@@ -57,6 +57,8 @@ type Props = {
   accounts: Account[]
   folders: Record<string, Folder[]>
   unread: Record<string, number>
+  /** How many drafts each account has, by account ID, counted beside Drafts. */
+  drafts?: Record<string, number>
   /** The accounts whose servers can't be reached, and those with something done offline still waiting to be done. */
   offline: string[]
   waiting: string[]
@@ -127,6 +129,7 @@ export function Sidebar({
   accounts,
   folders,
   unread,
+  drafts = {},
   offline,
   waiting,
   onOffline,
@@ -345,7 +348,7 @@ export function Sidebar({
               TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
                 role === 'inbox'
                   ? inbox({}, total, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
-                  : item({ role }, roleName(role), ICONS[role], 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
+                  : item({ role }, roleName(role), ICONS[role], role === 'drafts' ? Object.values(drafts).reduce((sum, n) => sum + n, 0) : 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
               )}
           </section>
         )}
@@ -376,7 +379,7 @@ export function Sidebar({
                     { account: a.id, folder: f.path },
                     folderName(f),
                     gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : (f.role && ICONS[f.role]) || FolderIcon,
-                    0,
+                    f.role === 'drafts' ? (drafts[a.id] ?? 0) : 0,
                     depth,
                     f.role ? undefined : f.path,
                     dragged,

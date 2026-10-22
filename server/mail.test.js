@@ -162,6 +162,14 @@ describe('folders', () => {
     ])
   })
 
+  it('counts the drafts an account has, 0 where it has no Drafts', async () => {
+    host = new FakeHost('imap.example.com')
+    host.add('Drafts', [{ flags: ['\\Draft', '\\Seen'] }, { flags: ['\\Draft', '\\Seen'] }])
+    expect(await mail.draftCount(imapAccount())).toBe(2)
+    host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
+    expect(await mail.draftCount(imapAccount())).toBe(0)
+  })
+
   it('says which folder a folder is in', async () => {
     host = new FakeHost('imap.example.com', {
       folders: [{ path: 'INBOX' }, { path: 'Projects' }, { path: 'Projects/Pitch Night' }, { path: 'Clients', flags: ['\\Noselect'] }, { path: 'Clients/Acme' }],

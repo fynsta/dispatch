@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => {
       move: fn(async () => null),
       restore: fn(async () => []),
       unread: fn(async () => 0),
+      draftCount: fn(async () => 0),
       contacts: fn(async () => []),
       makeFolder: fn(),
       renameFolder: fn(),
@@ -1065,7 +1066,11 @@ describe('counts, people and settings', () => {
       return a.id === one.id ? 3 : 4
     })
     // The feeds count apart, once on, and not in the Dock.
-    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, splits: {}, feeds: {} })
+    mail.draftCount.mockImplementation(async (a) => {
+      if (a.id === three.id) throw new Error('offline')
+      return a.id === one.id ? 2 : 0
+    })
+    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, splits: {}, drafts: { [one.id]: 2, [two.id]: 0, [three.id]: 0 }, feeds: {} })
     expect(caller.onBadge).toHaveBeenCalledWith('7')
   })
 

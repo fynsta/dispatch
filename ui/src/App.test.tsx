@@ -197,6 +197,17 @@ describe('starting', () => {
 })
 
 describe('sidebar', () => {
+  it('counts the drafts beside Drafts, in each account and in all of them', async () => {
+    const server = twoAccounts()
+    server.mail.push(mail({ subject: 'Unsent', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(9) }))
+    server.mail.push(mail({ accountId: 'a2', subject: 'Unsent too', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(8) }))
+    server.mail.push(mail({ accountId: 'a2', subject: 'Unsent three', folder: 'Drafts', draft: true, seen: true, from: me, to: [anna], date: day(7) }))
+    await start(server)
+    await waitFor(() => expect(folderItems('All accounts').map((item) => item.textContent)).toContain('Drafts3'))
+    expect(folderItems('me@example.com').map((item) => item.textContent)).toContain('Drafts1')
+    expect(folderItems('me@work.org').map((item) => item.textContent)).toContain('Drafts2')
+  })
+
   it('lists all accounts together, then each account with its folders, with unread counts', async () => {
     await start(twoAccounts())
     const all = folderItems('All accounts')[0]

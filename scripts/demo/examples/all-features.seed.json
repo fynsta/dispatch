@@ -496,16 +496,25 @@
    "from": "Sam Okafor <sam@northwind.test>"
   },
   {
-   "subject": "Your flight to Lisbon",
-   "text": "Booking LH1166, Frankfurt to Lisbon, 14 November, 09:40. Total paid: 312.40 EUR.",
-   "html": "<div style='font-family:Arial'><h2 style='color:#05164d'>Your flight to Lisbon</h2><p>Booking <b>LH1166</b></p><table cellpadding=6 style='border:1px solid #ddd'><tr><td>Frankfurt (FRA)</td><td>&rarr;</td><td>Lisbon (LIS)</td></tr><tr><td colspan=3>14 November, 09:40</td></tr></table><p>Total paid: <b>312.40 EUR</b></p></div>",
+   "subject": "Your trip to Lisbon: booking LH1166",
+   "text": "Hello Mila,\n\nyour booking is confirmed.\n\nOutbound: Frankfurt (FRA) to Lisbon (LIS), 14 November, 09:40\nReturn: Lisbon (LIS) to Frankfurt (FRA), 18 November, 17:15\n\nYour boarding passes are attached. Check-in opens 24 hours before departure.\n\nLufthansa",
    "minutesAgo": 900,
    "seen": true,
    "thread": "2004",
    "labels": [
     "Travel"
    ],
-   "from": "Lufthansa <booking@lufthansa.test>"
+   "from": "Lufthansa <booking@lufthansa.test>",
+   "attachments": [
+    {
+     "filename": "Boarding-pass-outbound.pdf",
+     "text": "Boarding pass"
+    },
+    {
+     "filename": "Boarding-pass-return.pdf",
+     "text": "Boarding pass"
+    }
+   ]
   },
   {
    "subject": "Autumn sale: 20% off everything",
@@ -519,10 +528,13 @@
    "from": "Shop News <news@shop.test>"
   },
   {
-   "subject": "Action required: confirm your account",
-   "text": "Your account will be closed. Confirm your password here: http://paypa1-secure.test/login",
+   "subject": "Action required: confirm your PayPal account",
+   "text": "Dear customer,\n\nwe noticed unusual activity. Your account will be limited within 24 hours unless you confirm your details:\n\nhttp://paypa1.test/confirm\n\nPayPal Security Team",
    "minutesAgo": 700,
-   "from": "PayPaI Security <security@paypa1-secure.test>"
+   "from": "PayPal Security <security@paypa1.test>",
+   "headers": [
+    "Reply-To: help@mail-support-center.test"
+   ]
   },
   {
    "subject": "[dispatch] Pull request #482: Faster search index",
@@ -646,6 +658,545 @@
    "seen": true,
    "account": "mila@fieldwork.test",
    "from": "LinkedIn <invitations@linkedin.test>"
+  },
+  {
+   "subject": "Mockups v2",
+   "text": "Hi Mila,\n\nthe second round of mockups is attached. The navigation changed, see page 3.\n\nAnna",
+   "minutesAgo": 13100,
+   "thread": "3001",
+   "messageId": "<h3001@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Mockups-v2.pdf",
+     "text": "Mockups-v2.pdf"
+    },
+    {
+     "filename": "Navigation.png",
+     "text": "Navigation.png"
+    }
+   ],
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "subject": "Re: Mockups v2",
+   "text": "Thanks Anna, page 3 looks much clearer. Two small notes in the PDF.\n\nMila",
+   "minutesAgo": 12857,
+   "thread": "3001",
+   "messageId": "<r3001@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3001@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Anna Schmidt <anna@northwind.test>",
+   "sent": true
+  },
+  {
+   "subject": "Pricing sheet",
+   "text": "Hi Mila,\n\nhere is the pricing sheet we discussed, in two variants.\n\nAnna",
+   "minutesAgo": 44981,
+   "thread": "3002",
+   "messageId": "<h3002@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Pricing-2027.xlsx",
+     "text": "Pricing-2027.xlsx"
+    }
+   ],
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "subject": "Workshop notes",
+   "text": "Hi Mila,\n\nnotes from the workshop are attached. The action items are on the last page.\n\nAnna",
+   "minutesAgo": 106623,
+   "thread": "3003",
+   "messageId": "<h3003@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Workshop-notes.pdf",
+     "text": "Workshop-notes.pdf"
+    }
+   ],
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "subject": "Re: Workshop notes",
+   "text": "Got it, I will take the second and third action item.\n\nMila",
+   "minutesAgo": 106320,
+   "thread": "3003",
+   "messageId": "<r3003@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3003@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Anna Schmidt <anna@northwind.test>",
+   "sent": true
+  },
+  {
+   "subject": "Happy new year",
+   "text": "Hi Mila,\n\nhappy new year to you and the team! Looking forward to working together again.\n\nAnna",
+   "minutesAgo": 417786,
+   "thread": "3004",
+   "messageId": "<h3004@hist.test>",
+   "seen": true,
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "subject": "NDA for signature",
+   "text": "Hi Mila,\n\nthe NDA is attached for signature on both sides.\n\nTom",
+   "minutesAgo": 31943,
+   "thread": "3005",
+   "messageId": "<h3005@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "NDA-Northwind.pdf",
+     "text": "NDA-Northwind.pdf"
+    }
+   ],
+   "from": "Tom Becker <tom@becker-legal.test>"
+  },
+  {
+   "subject": "Re: NDA for signature",
+   "text": "Signed and attached.\n\nMila",
+   "minutesAgo": 31898,
+   "thread": "3005",
+   "messageId": "<r3005@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3005@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Tom Becker <tom@becker-legal.test>",
+   "sent": true
+  },
+  {
+   "subject": "Invoice for legal review",
+   "text": "Hi Mila,\n\nmy invoice for the review is attached.\n\nTom",
+   "minutesAgo": 69298,
+   "thread": "3006",
+   "messageId": "<h3006@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Invoice-legal-review.pdf",
+     "text": "Invoice-legal-review.pdf"
+    }
+   ],
+   "from": "Tom Becker <tom@becker-legal.test>"
+  },
+  {
+   "subject": "Terms of service, comments",
+   "text": "Hi Mila,\n\nmy comments on your terms of service are in the document.\n\nTom",
+   "minutesAgo": 187592,
+   "thread": "3007",
+   "messageId": "<h3007@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "ToS-comments.docx",
+     "text": "ToS-comments.docx"
+    }
+   ],
+   "from": "Tom Becker <tom@becker-legal.test>"
+  },
+  {
+   "subject": "Illustrations, first round",
+   "text": "Hi Mila,\n\nfirst round of illustrations attached. Which direction do you prefer?\n\nMia",
+   "minutesAgo": 27553,
+   "thread": "3008",
+   "messageId": "<h3008@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Illustrations-round1.zip",
+     "text": "Illustrations-round1.zip"
+    }
+   ],
+   "from": "Mia Fischer <mia@studio-mf.test>"
+  },
+  {
+   "subject": "Re: Illustrations, first round",
+   "text": "The second set, with the warmer colors, please.\n\nMila",
+   "minutesAgo": 27468,
+   "thread": "3008",
+   "messageId": "<r3008@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3008@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Mia Fischer <mia@studio-mf.test>",
+   "sent": true
+  },
+  {
+   "subject": "Invoice for September",
+   "text": "Hi Mila,\n\nthe invoice for September is attached.\n\nMia",
+   "minutesAgo": 59127,
+   "thread": "3009",
+   "messageId": "<h3009@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Invoice-2026-09.pdf",
+     "text": "Invoice-2026-09.pdf"
+    }
+   ],
+   "from": "Mia Fischer <mia@studio-mf.test>"
+  },
+  {
+   "subject": "Logo options",
+   "text": "Hi Mila,\n\nthree logo options attached.\n\nMia",
+   "minutesAgo": 150026,
+   "thread": "3010",
+   "messageId": "<h3010@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Logo-A.png",
+     "text": "Logo-A.png"
+    },
+    {
+     "filename": "Logo-B.png",
+     "text": "Logo-B.png"
+    },
+    {
+     "filename": "Logo-C.png",
+     "text": "Logo-C.png"
+    }
+   ],
+   "from": "Mia Fischer <mia@studio-mf.test>"
+  },
+  {
+   "subject": "Re: Logo options",
+   "text": "B is the one.\n\nMila",
+   "minutesAgo": 149851,
+   "thread": "3010",
+   "messageId": "<r3010@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3010@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Mia Fischer <mia@studio-mf.test>",
+   "sent": true
+  },
+  {
+   "subject": "Site visit photos",
+   "text": "Hi Mila,\n\nphotos from yesterday's site visit are attached.\n\nMarkus",
+   "minutesAgo": 11825,
+   "thread": "3011",
+   "messageId": "<h3011@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Site-visit-1.jpg",
+     "text": "Site-visit-1.jpg"
+    },
+    {
+     "filename": "Site-visit-2.jpg",
+     "text": "Site-visit-2.jpg"
+    }
+   ],
+   "from": "Markus Brandt <markus@brandt-bau.test>"
+  },
+  {
+   "subject": "Quote for the bathroom",
+   "text": "Hi Mila,\n\nhere is the quote for the bathroom.\n\nMarkus",
+   "minutesAgo": 170075,
+   "thread": "3012",
+   "messageId": "<h3012@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Quote-bathroom.pdf",
+     "text": "Quote-bathroom.pdf"
+    }
+   ],
+   "from": "Markus Brandt <markus@brandt-bau.test>"
+  },
+  {
+   "subject": "Re: Quote for the bathroom",
+   "text": "Thanks, we will do the kitchen first.\n\nMila",
+   "minutesAgo": 170007,
+   "thread": "3012",
+   "messageId": "<r3012@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3012@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Markus Brandt <markus@brandt-bau.test>",
+   "sent": true
+  },
+  {
+   "subject": "Design review notes",
+   "text": "Hi Mila,\n\nnotes from the design review, with the open questions.\n\nSam",
+   "minutesAgo": 7612,
+   "thread": "3013",
+   "messageId": "<h3013@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Design-review.pdf",
+     "text": "Design-review.pdf"
+    }
+   ],
+   "from": "Sam Okafor <sam@northwind.test>"
+  },
+  {
+   "subject": "Icon set",
+   "text": "Hi Mila,\n\nthe icon set in SVG and PNG, in a zip.\n\nSam",
+   "minutesAgo": 37596,
+   "thread": "3014",
+   "messageId": "<h3014@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Icon-set.zip",
+     "text": "Icon-set.zip"
+    }
+   ],
+   "from": "Sam Okafor <sam@northwind.test>"
+  },
+  {
+   "subject": "Re: Icon set",
+   "text": "Perfect, thank you.\n\nMila",
+   "minutesAgo": 37423,
+   "thread": "3014",
+   "messageId": "<r3014@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3014@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Sam Okafor <sam@northwind.test>",
+   "sent": true
+  },
+  {
+   "subject": "Release checklist",
+   "text": "Hi Mila,\n\nthe release checklist for 1.4 is attached.\n\nPriya",
+   "minutesAgo": 17500,
+   "thread": "3015",
+   "messageId": "<h3015@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Release-checklist.pdf",
+     "text": "Release-checklist.pdf"
+    }
+   ],
+   "from": "Priya Nair <priya@test.local>"
+  },
+  {
+   "subject": "Re: Release checklist",
+   "text": "Looks good. I will test the Windows build.\n\nMila",
+   "minutesAgo": 17172,
+   "thread": "3015",
+   "messageId": "<r3015@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3015@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Priya Nair <priya@test.local>",
+   "sent": true
+  },
+  {
+   "subject": "Hiring: engineering manager",
+   "text": "Hi Mila,\n\nthree candidates for the engineering manager role, CVs attached.\n\nPriya",
+   "minutesAgo": 82383,
+   "thread": "3016",
+   "messageId": "<h3016@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "CV-1.pdf",
+     "text": "CV-1.pdf"
+    },
+    {
+     "filename": "CV-2.pdf",
+     "text": "CV-2.pdf"
+    },
+    {
+     "filename": "CV-3.pdf",
+     "text": "CV-3.pdf"
+    }
+   ],
+   "from": "Priya Nair <priya@test.local>"
+  },
+  {
+   "subject": "Budget 2027",
+   "text": "Hi Mila,\n\nthe first draft of next year's budget is attached.\n\nJonas",
+   "minutesAgo": 21756,
+   "thread": "3017",
+   "messageId": "<h3017@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Budget-2027.xlsx",
+     "text": "Budget-2027.xlsx"
+    }
+   ],
+   "from": "Jonas Weber <jonas@test.local>"
+  },
+  {
+   "subject": "Re: Budget 2027",
+   "text": "Thanks, I will go through it this week.\n\nMila",
+   "minutesAgo": 21524,
+   "thread": "3017",
+   "messageId": "<r3017@hist.test>",
+   "seen": true,
+   "inReplyTo": "<h3017@hist.test>",
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Jonas Weber <jonas@test.local>",
+   "sent": true
+  },
+  {
+   "subject": "Q2 numbers",
+   "text": "Hi Mila,\n\nhere are the Q2 numbers.\n\nJonas",
+   "minutesAgo": 145683,
+   "thread": "3018",
+   "messageId": "<h3018@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Q2.xlsx",
+     "text": "Q2.xlsx"
+    }
+   ],
+   "from": "Jonas Weber <jonas@test.local>"
+  },
+  {
+   "subject": "Seminar schedule",
+   "text": "Dear Mila,\n\nthe schedule for the winter seminar is attached.\n\nBest wishes,\nElena",
+   "minutesAgo": 47714,
+   "thread": "3019",
+   "messageId": "<h3019@hist.test>",
+   "seen": true,
+   "attachments": [
+    {
+     "filename": "Seminar-schedule.pdf",
+     "text": "Seminar-schedule.pdf"
+    }
+   ],
+   "from": "Dr. Elena Fuchs <elena.fuchs@uni-frankfurt.test>"
+  },
+  {
+   "subject": "Sponsor deck for the Pitch Night",
+   "text": "Hi Mila,\n\nthe sponsor deck for the Pitch Night is attached.\n\nSarah",
+   "minutesAgo": 14522,
+   "thread": "3020",
+   "messageId": "<h3020@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "attachments": [
+    {
+     "filename": "Sponsor-deck.pptx",
+     "text": "Sponsor-deck.pptx"
+    }
+   ],
+   "from": "Sarah Lindner <sarah.lindner@fieldwork.test>"
+  },
+  {
+   "subject": "Re: Sponsor deck for the Pitch Night",
+   "text": "Thanks Sarah, I will add the numbers from the Spring Cohort.\n\nMila",
+   "minutesAgo": 14457,
+   "thread": "3020",
+   "messageId": "<r3020@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "inReplyTo": "<h3020@hist.test>",
+   "from": "Mila Krause <mila@fieldwork.test>",
+   "to": "Sarah Lindner <sarah.lindner@fieldwork.test>",
+   "sent": true
+  },
+  {
+   "subject": "Spring Cohort: results",
+   "text": "Hi Mila,\n\nthe results of the Spring Cohort, with the numbers from all twelve startups, are attached.\n\nSarah",
+   "minutesAgo": 93858,
+   "thread": "3021",
+   "messageId": "<h3021@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "attachments": [
+    {
+     "filename": "Summer-Batch-results.pdf",
+     "text": "Summer-Batch-results.pdf"
+    }
+   ],
+   "from": "Sarah Lindner <sarah.lindner@fieldwork.test>"
+  },
+  {
+   "subject": "Mentor handbook",
+   "text": "Hi Mila,\n\nthe updated mentor handbook for the Autumn Cohort is attached.\n\nDaniel",
+   "minutesAgo": 26126,
+   "thread": "3022",
+   "messageId": "<h3022@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "attachments": [
+    {
+     "filename": "Mentor-handbook.pdf",
+     "text": "Mentor-handbook.pdf"
+    }
+   ],
+   "from": "Daniel Roth <daniel.roth@fieldwork.test>"
+  },
+  {
+   "subject": "Build Days: schedule",
+   "text": "Hi Mila,\n\nthe schedule for the Build Days is attached.\n\nDaniel",
+   "minutesAgo": 115269,
+   "thread": "3023",
+   "messageId": "<h3023@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "attachments": [
+    {
+     "filename": "Build-Days-schedule.pdf",
+     "text": "Build-Days-schedule.pdf"
+    }
+   ],
+   "from": "Daniel Roth <daniel.roth@fieldwork.test>"
+  },
+  {
+   "subject": "Re: Build Days: schedule",
+   "text": "Looks good, thank you.\n\nMila",
+   "minutesAgo": 115204,
+   "thread": "3023",
+   "messageId": "<r3023@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "inReplyTo": "<h3023@hist.test>",
+   "from": "Mila Krause <mila@fieldwork.test>",
+   "to": "Daniel Roth <daniel.roth@fieldwork.test>",
+   "sent": true
+  },
+  {
+   "subject": "Partner list Nord",
+   "text": "Hi Mila,\n\nthe current list of partners in Nord is attached.\n\nJulia",
+   "minutesAgo": 39216,
+   "thread": "3024",
+   "messageId": "<h3024@hist.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "attachments": [
+    {
+     "filename": "Partners-Nord.xlsx",
+     "text": "Partners-Nord.xlsx"
+    }
+   ],
+   "from": "Julia Brandt <julia.brandt@fieldwork.test>"
+  },
+  {
+   "from": "Mila Krause <mila@gmail.test>",
+   "to": "Jonas Weber <jonas@test.local>",
+   "subject": "Re: Q3 numbers",
+   "text": "Hi Jonas,\n\nthanks, the churn figure is the one I wanted to ask about.",
+   "minutesAgo": 45,
+   "thread": "2011",
+   "messageId": "<q3d@gmail.test>",
+   "draft": true
+  },
+  {
+   "account": "mila@fieldwork.test",
+   "from": "Mila Krause <mila@fieldwork.test>",
+   "to": "Sarah Lindner <sarah.lindner@fieldwork.test>",
+   "subject": "Re: Pitch Night: run of show",
+   "text": "Hi Sarah,\n\nhere is the first version of the run of show.",
+   "minutesAgo": 30,
+   "thread": "m1",
+   "messageId": "<d4@fieldwork.test>",
+   "inReplyTo": "<d3@fieldwork.test>",
+   "draft": true
   }
  ],
  "feeds": [

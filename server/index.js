@@ -129,11 +129,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     })
     const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
     onBadge?.(badgeOf(settings(), total))
+    // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
+    const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftCount(a).catch(() => 0)])))
     // The feeds count apart, in all of them and in each: the Dock's count is mail's.
     return {
       total,
       accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),
       splits: Object.fromEntries(counts.filter((c) => c.splits).map((c) => [c.accountId, c.splits])),
+      drafts,
       feeds: feedsOn() ? feeds.unread() : {},
     }
   }

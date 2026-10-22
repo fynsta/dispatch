@@ -278,6 +278,15 @@ export async function folderFor(account, role) {
   return list.find((f) => f.role === role)?.path
 }
 
+/** How many messages the account's Drafts has: from the copy once all of it is in, else as the server counts them; 0 with no Drafts. */
+export async function draftCount(account) {
+  const path = await folderFor(account, 'drafts')
+  if (!path) return 0
+  if (cache.folder(account.id, path)?.complete) return cache.count(account.id, path)
+  const client = await imap(account)
+  return (await client.status(path, { messages: true }))?.messages ?? 0
+}
+
 /** The account's Snoozed folder, made the first time a conversation is snoozed. */
 export async function snoozeFolder(account) {
   const known = await folderFor(account, 'snoozed')

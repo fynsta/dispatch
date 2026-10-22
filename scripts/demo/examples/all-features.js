@@ -1,7 +1,7 @@
 // A tour of everything Dispatch does, on two accounts (Google and Microsoft), from the first run: signing in asks for
 // every permission at once, and what comes back is what the tour shows. The app's own first-run tour is kept out of it. The window dims around what each stop is about, as the app's own tour does, and a card says what
 // it is. Run with PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent, drag, pickFiles }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
@@ -138,6 +138,22 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     [/^Compose$/, 'A new message, from any account.'],
   ]
 
+  // The buttons beside Send in the composer.
+  const SEND = [
+    [/^Send/, 'Sends it, with five seconds to Undo.'],
+    [/^Later/, 'Sends it at a time you pick, also while the Mac sleeps.'],
+    [/^(Remind|Back in)/, 'Brings it back to the inbox if nobody has answered by then.'],
+    [/^Attach/, 'Adds files, or drop them on the window; large ones upload while you write.'],
+    [/^Key$/, 'Attaches your public key, for people whose apps don’t read it from the mail.'],
+    [/^Template/, 'Saves the message as a template, to start others from with ;.'],
+    [/^(Dictate|Stop dictating)/, 'Writes what you say, on this Mac.'],
+    [/^Write with AI/, 'Drafts or rewrites with the provider you chose.'],
+    [/^(Signed|Unsigned)/, 'Signs it with your key, so people can tell it is yours.'],
+    [/^Password/, 'Protects the files with a password, for people encryption can’t reach.'],
+    [/^(Encrypted|Not encrypted)/, 'Encrypts it, so only its recipients can read it.'],
+    [/^Discard/, 'Throws the draft away.'],
+  ]
+
   await say('Dispatch: a keyboard-first mail client for Mac. A tour of everything it does', 3400)
 
   await chapter('Welcome', async () => {
@@ -205,7 +221,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
       await click(trimmed)
       await sleep(1200)
     }
-    await spot($('aside.person'), 'Who is writing', 'Beside every message: the person’s picture, organisation, past mail, files and events with them. I opens and closes it.', 4600)
+    await spot($('aside.person'), 'Who is writing', 'Beside every message: the person’s picture, organisation, their earlier conversations and the files they sent, and the events you share. I opens and closes it.', 6200)
     await unspot()
     await press('U', () => key('u'))
     await open(/Kitchen renovation/)
@@ -253,29 +269,27 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await spot($('.reader'), 'Mail as designed', 'HTML mail shows as it was made, adapted to dark mode; images from strangers wait until you allow them.', 4200)
     if ($('.unsubscribe')) await spot($('.unsubscribe'), 'Unsubscribe', 'A list offers it beside the sender, and ⌘U does it, by mail or link.', 4000)
     await unspot()
-    await open(/confirm your account/)
-    await sleep(900)
-    await spot($('.caution') ?? $('.reader'), 'A lookalike sender', 'PayPaI is not PayPal. Dispatch warns of lookalike addresses and of links that go somewhere else than they say.', 4800)
+    await open(/confirm your PayPal account/)
+    await until('the warning', () => $('.reader .caution'))
+    seen.push(`warning: ${$('.reader .caution')?.textContent.replace(/\s+/g, ' ')}`)
+    await spot($('.reader .caution'), 'A warning, before you click anything', 'The name says PayPal, but the address looks like paypal.com and is not, and replies would go somewhere else. Dispatch compares senders with the people you write to and the brands phishing borrows.', 6200)
     await unspot()
-    await open(/Your flight to Lisbon/)
-    await sleep(700)
-    await open(/Pull request/)
-    await sleep(700)
+    await open(/trip to Lisbon/)
+    await until('the files', () => $('.attachment'))
+    await spot($('.attachment'), 'Boarding passes', 'Files show as chips under the message; Space previews one, and its right-click saves it.', 3600)
+    await unspot()
     await open(/Mietvertrag/)
     await sleep(900)
     await spot($('.reader'), 'In any language', 'Mail in German reads like the rest, and the AI questions work across languages.', 3600)
     await unspot()
-    await press('G A', () => (key('g'), key('a')))
-    await until('all mail', () => row(/Contract draft/))
-    await sleep(700)
-    seen.push(`draft row: ${row(/Contract draft/)?.textContent.replace(/\s+/g, ' ').slice(0, 80)}`)
-    await spot(row(/Contract draft/), 'A draft inside a conversation', 'In All mail Tom’s thread is three messages and your unsent reply is the latest: the row says Draft and to whom, and counts the messages.', 5000)
+    const drafts = sideItem('Drafts')
+    seen.push(`sidebar drafts: ${drafts?.textContent}`)
+    if (drafts) await spot(drafts, 'Unsent drafts, counted', 'The number beside Drafts is how many messages wait there: for all accounts, and for each account under its own name.', 4600)
     await unspot()
     await press('G D', () => (key('g'), key('d')))
     await until('the drafts', () => row(/Contract draft/))
     await sleep(700)
-    seen.push(`drafts: ${texts('.row').join(' | ').slice(0, 200)}`)
-    await spot(row(/Contract draft/), 'Drafts', 'A reply in progress, marked Draft; the number is how many messages are in its conversation. It is kept on this Mac as you write.', 4800)
+    await spot(row(/Contract draft/), 'Drafts', 'A reply in progress is kept on this Mac as you write, and in Drafts once you stop. ↵ continues it.', 4200)
     await unspot()
     await goInbox()
   })
@@ -311,17 +325,59 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
 
   await chapter('Writing', async () => {
     await goInbox()
+    await say('Signing and encrypting need a key of your own, made in Settings → Advanced', 2400)
+    await press('⌘,', () => key(',', { metaKey: true }))
+    await sleep(800)
+    await click($('#settings-advanced'))
+    await sleep(900)
+    // Each account's keys fold away under its name; the first account's open.
+    const keys = $('.account-keys')
+    if (keys && !keys.open) (keys.scrollIntoView({ block: 'center', behavior: 'instant' }), await click(keys.querySelector('summary')), await sleep(600))
+    const pgp = $('input[aria-label="Key file"]')?.closest('.certificate')
+    pgp?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    await sleep(500)
+    if (pgp) await spot(keys ?? pgp, 'A PGP key, or an S/MIME certificate', 'Made here, or taken from a file or the Keychain. It signs what you send and decrypts what is sent to you; keys of others are learned from their mail.', 5000)
+    await unspot()
+    if (button(/^Make a key$/)) {
+      await click(button(/^Make a key$/))
+      await until('the key', () => pgp?.querySelector('.fingerprint'), 30000)
+    }
+    await say('')
+    await press('Esc', () => key('Escape'))
+    await sleep(600)
     await open(/Northwind kickoff/)
     await press('R', () => key('r'))
     await sleep(900)
     await spot($('.composer'), 'Write in Markdown', 'Reply, forward and compose open in place. Markdown becomes formatted mail, and your signature is added for you.', 4400)
     await unspot()
-    await typeIn(top(), 'Hi Anna, see you at 14:00. **I will bring questions** and the attached notes.', 30)
+    await typeIn(top(), 'Hi Anna, see you at 14:00. **I will bring questions**, and I have attached the notes.', 30)
     await sleep(500)
-    await spot($('.composer'), 'Careful with mail', 'It warns if you wrote “attached” and attached nothing, and keeps the draft on this Mac until Drafts takes it. ⌘↵ sends, with five seconds to Undo.', 5200)
+    const foot = [...document.querySelectorAll('.composer-foot button')].filter((b) => b.getBoundingClientRect().width > 0)
+    seen.push(`composer buttons: ${foot.map((b) => (b.getAttribute('aria-label') || b.textContent).trim().replace(/\s+/g, ' ')).join(' | ')}`)
+    await say('Everything beside Send', 800)
+    for (const b of foot) {
+      const label = (b.getAttribute('aria-label') || b.textContent).trim().replace(/\s+/g, ' ')
+      const what = SEND.find(([re]) => re.test(label))
+      if (!what) continue
+      await spot(b, label.replace(/\s*⌘.*$/, ''), what[1], 2300)
+    }
+    await unspot()
+    await say('')
+    await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
+    await until('the question', () => $('.ask'), 6000)
+    seen.push(`asked: ${$('.ask')?.getAttribute('aria-label') ?? 'nothing'}`)
+    await spot($('.ask') ?? $('.composer'), 'It says “attached”, but nothing is', 'Before sending, Dispatch asks. Esc goes back to writing; ↵ sends anyway.', 4800)
     await unspot()
     await press('Esc', () => keyHere('Escape'))
-    await sleep(600)
+    await sleep(700)
+    pickFiles('Notes-kickoff.pdf')
+    await click([...document.querySelectorAll('.composer-foot button')].find((b) => /^Attach/.test(b.getAttribute('aria-label') ?? b.textContent)))
+    await sleep(1300)
+    await spot($('.composer .file') ?? $('.composer'), 'Attached', 'Now it sends straight away: ⌘↵, with five seconds to Undo.', 3200)
+    await unspot()
+    await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
+    await sleep(7000)
+    seen.push(`after send: composer ${$('.composer') ? 'open' : 'closed'}`)
     await press('C', () => key('c'))
     await sleep(900)
     const from = field('To')?.closest('.field')?.previousElementSibling
@@ -330,7 +386,6 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await sleep(900)
     await spot($('.composer'), 'Names as you type', 'Addresses are suggested from your contacts and the people you write to, and from LDAP directories and CardDAV books.', 4600)
     await unspot()
-    seen.push(`from picker: ${$('.composer')?.textContent.replace(/\s+/g, ' ').slice(0, 120)}`)
     await press('Esc', () => keyHere('Escape'))
   })
 
@@ -408,6 +463,20 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
       await sleep(900)
       await spot($('.reader'), name === 'right' ? 'Beside the list' : name === 'below' ? 'Below the list' : 'In place of the list', text, 4200)
       await unspot()
+      if (name !== 'off') {
+        const sashes = [...document.querySelectorAll('.sash')].filter((x) => x.getBoundingClientRect().width > 0 || x.getBoundingClientRect().height > 0)
+        seen.push(`sashes (${name}): ${sashes.map((x) => x.getAttribute('aria-label') ?? x.className).join(' | ')}`)
+        const between = sashes.find((x) => /list|mail|message/i.test(x.getAttribute('aria-label') ?? '')) ?? sashes[0]
+        if (between) {
+          // A sash has no width of its own, so the ring goes round a strip along it.
+          const strip = { getBoundingClientRect: () => { const r = between.getBoundingClientRect(); return between.classList.contains('down') ? { left: r.left, top: r.top - 6, width: r.width, height: 12 } : { left: r.left - 6, top: r.top, width: 12, height: r.height } } }
+          await spot(strip, 'Drag the edge to size them', 'Every panel has one: the sidebar, the list, the conversation and the person. Double-click resets it, and a panel dragged small enough folds away.', 4600)
+          await unspot()
+          await drag(between, name === 'below' ? 0 : [-120, 0], name === 'below' ? -80 : 0)
+          await sleep(600)
+          if (name === 'below') await drag(between, 0, 80)
+        }
+      }
       if (name === 'off') await press('U', () => key('u'))
     }
   })

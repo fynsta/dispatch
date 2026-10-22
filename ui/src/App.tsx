@@ -291,6 +291,7 @@ export function App() {
   const [unread, setUnread] = useState<Record<string, number>>({})
   // Unread feed items, in all feeds (INBOX) and in each, by its ID.
   const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
+  const [draftCounts, setDraftCounts] = useState<Record<string, number>>({})
   // Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list.
   const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
   const [settings, setSettings] = useState<Settings>({})
@@ -560,8 +561,8 @@ export function App() {
   }, [])
 
   const refreshUnread = useCallback(() => {
-    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; feeds?: Record<string, number> }>('unread')
-      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setFeedUnread(r.feeds ?? {})))
+    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; drafts?: Record<string, number>; feeds?: Record<string, number> }>('unread')
+      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setDraftCounts(r.drafts ?? {}), setFeedUnread(r.feeds ?? {})))
       .catch(() => {})
   }, [])
 
@@ -3900,6 +3901,7 @@ export function App() {
           feeds={settings.feeds === true}
           feedFolders={folders[FEEDS]}
           feedUnread={feedUnread}
+          drafts={draftCounts}
           view={splitsShown === 'sidebar' ? view : inboxView}
           together={together}
           addLine={!together && !sidebar.addDismissed}

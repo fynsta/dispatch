@@ -399,7 +399,9 @@ export class FakeServer {
         const ids = (this.settings.searches ?? []).filter((s) => s.split && !s.folder && (!s.account || s.account === a.id)).map((s) => s.id)
         if (ids.length) splits[a.id] = Object.fromEntries(['', ...ids].map((id) => [id, this.in('INBOX', a.id).filter((m) => !m.seen && this.splitOf(m) === id).length]))
       }
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, feeds }
+      // What is in each account's Drafts, which the sidebar counts beside it.
+      const drafts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('Drafts', a.id).length]))
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, drafts, feeds }
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
