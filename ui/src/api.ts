@@ -204,7 +204,12 @@ export type Bounce = {
     /** What their server said, in its own words; '' for nothing. */
     said: string
   }[]
-  original: { subject: string; date: string | null; messageId: string | null; to: Person[] } | null
+  original: { subject: string; date: string | null; messageId: string | null; to: Person[]; uid: string | null } | null
+  /**
+   * The event whose invitation it was, from the calendars; `booking` the token of a booking made through the user's own
+   * booking link, which cancelling takes.
+   */
+  invitation: { id: string; calendar: string; uid: string; summary: string; start: string; end: string; allDay: boolean; booking: string | null } | null
 }
 export type Invite = {
   /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */

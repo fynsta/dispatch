@@ -72,13 +72,15 @@ type Props = {
   onShowInvite?: (invite: Invite) => void
   /** Find message clicked on mail that came back: the message it was, by its Message-ID, among all mail. */
   onFindMail?: (messageId: string) => void
+  /** Show in calendar clicked on mail that came back: the event whose invitation it was. */
+  onShowEvent?: (start: string, id: string) => void
   /** What shows under the subject, such as the task made from the conversation. */
   strip?: ReactNode
   /** Making a task the AI suggested from the conversation, at once or in the line that makes one first; ⌘J offers it. */
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowInvite, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -242,7 +244,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onFindMail={onFindMail} />
+                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                 {m.draft && onDraft && (
                   <div className="draft-actions">
                     <button className="primary" onClick={() => onDraft(m, false)}>
@@ -335,6 +337,7 @@ function MessageBody({
   onOpenLink,
   onShowInvite,
   onFindMail,
+  onShowEvent,
 }: {
   summary: Summary
   bodies: Bodies
@@ -349,6 +352,7 @@ function MessageBody({
   onOpenLink: Props['onOpenLink']
   onShowInvite: Props['onShowInvite']
   onFindMail: Props['onFindMail']
+  onShowEvent: Props['onShowEvent']
 }) {
   const key = useKey()
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
@@ -453,7 +457,7 @@ function MessageBody({
       )}
       {message.security && <SecurityNote security={message.security} />}
       {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} onShow={onShowInvite} />}
-      {message.bounce && <BounceCard bounce={message.bounce} onFind={onFindMail} />}
+      {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />

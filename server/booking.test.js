@@ -242,13 +242,19 @@ describe('whether mail reaches a domain', () => {
 describe('cancelling', () => {
   const tokenOf = () => made.at(-1).draft.description.match(/cancel\/(\w+)/)[1]
 
+  it('leaves the guests whose invitation came back untold', async () => {
+    await booking.book('fynn-abc234', form(), NOW)
+    await booking.cancel(tokenOf(), NOW, { untold: ['anna@example.com'] })
+    expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: ['anna@example.com'] })
+  })
+
   it('says which meeting, deletes it on asking, and tells the Mac', async () => {
     await booking.book('fynn-abc234', form(), NOW)
     const token = tokenOf()
     expect(booking.cancelling(token, NOW)).toMatchObject({ title: 'Anna Keller and Fynn', start: THURSDAY_9, gone: false, link: 'https://book.example.com/book/fynn-abc234' })
     expect(deps.remove).not.toHaveBeenCalled()
     await booking.cancel(token, NOW)
-    expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0')
+    expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: [] })
     expect(deps.notice).toHaveBeenLastCalledWith('Anna Keller cancelled Thu 22 Oct, 09:00.')
     expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
       subject: 'Cancelled: Anna Keller and Fynn, Thu 22 Oct, 09:00',
@@ -291,6 +297,6 @@ describe('a link for one message into a calendar of its own', () => {
     expect(made[0].calendar).toBe('cal-team')
     expect(deps.refresh).toHaveBeenCalledWith(['cal-team'])
     await booking.cancel(made[0].draft.description.match(/cancel\/(\w+)/)[1], NOW)
-    expect(deps.remove).toHaveBeenCalledWith('cal-team', 'uid-0')
+    expect(deps.remove).toHaveBeenCalledWith('cal-team', 'uid-0', { untold: [] })
   })
 })

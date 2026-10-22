@@ -3,9 +3,9 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices } from './accounts.js'
+import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices, setSecret, updateSettings } from './accounts.js'
 import * as calendars from './calendars.js'
-import { inviteOf } from './sources.js'
+import { invitationOf, inviteOf } from './sources.js'
 
 // A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -184,6 +184,34 @@ describe('occurrences', () => {
   })
 })
 
+describe('the event whose invitation came back', () => {
+  const guest = (address) => `ATTENDEE;CN=Test;PARTSTAT=NEEDS-ACTION:mailto:${address}`
+  const booked = (server) => [...lunch, guest('Test@Test.com'), `DESCRIPTION:To cancel: ${server}/book/cancel/abcdefghjk`]
+  const bounce = (fields = {}) => ({ recipients: [{ address: 'test@test.com' }], original: null, ...fields })
+  afterEach(() => updateSettings({ server: undefined }))
+
+  it('is the one that invites the address, the next from when it came back', async () => {
+    const earlier = ['UID:earlier', `DTSTART:${stamp(soon - 48 * HOUR)}`, `DTEND:${stamp(soon - 47 * HOUR)}`, 'SUMMARY:Earlier', guest('test@test.com')]
+    pages['/team.ics'] = { body: ics([earlier, [...lunch, guest('test@test.com')], standup]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    expect(invitationOf(bounce(), new Date(now).toISOString())).toMatchObject({ uid: 'lunch', summary: 'Lunch', booking: null })
+    expect(invitationOf(bounce(), new Date(soon + 48 * HOUR).toISOString())).toMatchObject({ uid: 'lunch' }) // the last, once all are past
+    expect(invitationOf(bounce({ original: { uid: 'earlier' } }))).toMatchObject({ uid: 'earlier' })
+    expect(invitationOf(bounce({ recipients: [{ address: 'nobody@test.com' }] }))).toBeNull()
+  })
+
+  it('was booked through the user’s link when its cancel link is on their own server', async () => {
+    pages['/team.ics'] = { body: ics([booked('https://book.example.org')]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    expect(invitationOf(bounce())).toMatchObject({ booking: null }) // not linked to a server
+    setSecret('dispatch-server', 'token')
+    updateSettings({ server: { url: 'https://book.example.org', public: 'https://book.example.org/' } })
+    expect(invitationOf(bounce())).toMatchObject({ uid: 'lunch', booking: 'abcdefghjk' })
+    updateSettings({ server: { url: 'https://book.example.org', public: 'https://elsewhere.example.org' } })
+    expect(invitationOf(bounce())).toMatchObject({ booking: null })
+  })
+})
+
 describe('accounts’ calendars', () => {
   const account = { id: 'acc', kind: 'password', email: 'me@example.com', name: 'Me', imap: {}, smtp: {} }
   let listed
@@ -193,6 +221,29 @@ describe('accounts’ calendars', () => {
       calendars: async () => listed,
       changes: async (owner, calendar) => changes(calendar),
     })
+  })
+
+  it('deletes an event without telling the guests whose invitation came back, and nobody when only they are invited', async () => {
+    const removed = []
+    calendars.addSource('test', (a) => a?.id === 'acc', {
+      calendars: async () => listed,
+      changes: async (owner, calendar) => changes(calendar),
+      create: async () => ({}),
+      remove: async (account, calendar, resource, how) => removed.push(how),
+    })
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const guests = (...addresses) => [...lunch, 'ORGANIZER:mailto:me@example.com', ...addresses.map((a) => `ATTENDEE:mailto:${a}`)]
+    changes = () => ({ cursor: 'one', all: [{ href: '/lunch.ics', ics: ics([guests('test@test.com')], []) }] })
+    await calendars.refreshNow()
+    await calendars.remove(calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id, { untold: ['test@test.com'] })
+    changes = () => ({ cursor: 'two', all: [{ href: '/lunch.ics', ics: ics([guests('test@test.com', 'bo@example.com')], []) }] })
+    await calendars.refreshNow()
+    await calendars.remove(calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id, { untold: ['test@test.com'] })
+    expect(removed).toEqual([
+      { which: 'all', untold: ['test@test.com'], tell: false },
+      { which: 'all', untold: ['test@test.com'], tell: true },
+    ])
   })
 
   it('shows the calendars an account has, and how its owner answered what they are invited to', async () => {

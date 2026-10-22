@@ -702,6 +702,24 @@ export async function create(calendarId, draft) {
   return { mail: result?.mail ?? [], uid: made?.uid ?? null }
 }
 
+/**
+ * The event whose invitation to `address` came back (bounce.js): the one `uid` names, when the report carries it, else of
+ * those that invite that address, the next from `at`, or the last before. Its first occurrence as `between` gives it, with
+ * its description; null for none.
+ */
+export function invitationTo(address, { uid, at = Date.now() } = {}) {
+  const found = data()
+    .prepare('SELECT calendar, ics FROM resources WHERE instr(lower(ics), ?) > 0')
+    .all(address.toLowerCase())
+    .flatMap((r) => (calendarOf(r.ics)?.events ?? []).filter((e) => !first(e, 'RECURRENCE-ID')).map((e) => ({ calendar: r.calendar, read: readEvent(e, calendarOf(r.ics).zones) })))
+    .filter(({ read }) => read && (uid ? read.uid === uid : read.attendees.some((g) => g.address?.toLowerCase() === address.toLowerCase())))
+    .map(({ calendar, read }) => ({ occurrence: occurrenceOf(calendar, read.uid), description: read.description }))
+    .filter((f) => f.occurrence)
+  const ahead = found.filter((f) => Date.parse(f.occurrence.start) >= at).sort((a, b) => Date.parse(a.occurrence.start) - Date.parse(b.occurrence.start))
+  const best = ahead[0] ?? found.sort((a, b) => Date.parse(b.occurrence.start) - Date.parse(a.occurrence.start))[0]
+  return best ? { ...best.occurrence, description: best.description } : null
+}
+
 /** The first occurrence of the event `uid` in a calendar, as `between` gives it; null once it has gone. */
 export function occurrenceOf(calendarId, uid) {
   const row = data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1').get(calendarId, uid)
@@ -724,14 +742,16 @@ export async function change(id, patch, { which = 'all' } = {}) {
 }
 
 /** Deletes an occurrence, or all of a repeating event's; returns { mail }. */
-export async function remove(id, { which = 'all' } = {}) {
+export async function remove(id, { which = 'all', untold = [] } = {}) {
   const resource = resourceFor(id)
   // An invitation is declined rather than deleted, as Google and Outlook do, unless it was called off.
   const read = event(id)
   if (!read.mine && !read.cancelled) throw new Error('Only its organizer can delete this event. Answer No to decline it.')
   const { calendar, account, writer } = writerFor(resource.calendar)
-  const result = await writer.remove(account, calendar, resource, { which })
-  log.info('calendars: event deleted', { calendar: calendar.id, which })
+  // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
+  const tell = !untold.length || !guestsOf(resource.ics, resource.uid, account.email).every((g) => untold.includes(g.address))
+  const result = await writer.remove(account, calendar, resource, { which, untold, tell })
+  log.info('calendars: event deleted', { calendar: calendar.id, which, tell })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
 }
@@ -784,12 +804,13 @@ async function davUpdate(account, calendar, resource, patch, { which }) {
   return { mail: [...(await invitations(account, calendar, ics, resource.uid, { guests: told })), ...(await invitations(account, calendar, resource.ics, resource.uid, { guests: gone, method: 'CANCEL' }))] }
 }
 
-async function davRemove(account, calendar, resource, { which }) {
+async function davRemove(account, calendar, resource, { which, untold = [] }) {
   const ics = resource.repeats && which === 'one' ? withoutOccurrence(resource.ics, resource) : null
   if (ics) await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag, create: false })
   if (!organizes(resource.ics, resource.uid, account.email)) return { mail: [] }
-  const guests = guestsOf(resource.ics, resource.uid, account.email)
+  const guests = guestsOf(resource.ics, resource.uid, account.email).filter((g) => !untold.includes(g.address))
+  if (!guests.length) return { mail: [] }
   return { mail: await invitations(account, calendar, resource.ics, resource.uid, { guests, method: 'CANCEL', key: ics ? resource.key : null }) }
 }
 

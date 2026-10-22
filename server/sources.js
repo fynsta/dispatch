@@ -5,6 +5,7 @@ import * as feeds from './feeds.js'
 import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
+import { publicAddress } from './link.js'
 import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
@@ -72,7 +73,7 @@ function mailSource(account) {
       }
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)
-      const bounce = await bounceOf(parsed)
+      const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
       const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       return {
@@ -207,6 +208,23 @@ export function inviteOf(account, parsed) {
   const own = invite.attendees.find((a) => a.address === account.email.toLowerCase())?.status
   const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) => ANSWERED.includes(a)) ?? null
   return { ...invite, answer }
+}
+
+/**
+ * For mail that came back, the event whose invitation it was, from the calendars: { id, calendar, uid, summary, start,
+ * end, allDay, booking }, where `booking` is the token of a booking made through the user's own booking link (its cancel
+ * link, in the event's notes, on their server), or null; null when it wasn't an invitation, or the event has gone.
+ */
+export function invitationOf(bounce, at) {
+  for (const { address } of bounce.recipients) {
+    const found = calendars.invitationTo(address, { uid: bounce.original?.uid, at: at ? Date.parse(at) : Date.now() })
+    if (!found) continue
+    const { description, ...event } = found
+    const server = publicAddress()?.replace(/\/+$/, '')
+    const cancel = String(description ?? '').match(/(https?:\/\/\S+?)\/book\/cancel\/([a-z0-9]+)/)
+    return { ...event, booking: server && cancel?.[1] === server ? cancel[2] : null }
+  }
+  return null
 }
 
 /**

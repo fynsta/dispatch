@@ -4277,6 +4277,7 @@ export function App() {
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
               onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
+              onShowEvent={calendarOn ? (start, id) => showEvent(new Date(start), id) : undefined}
               onSuggested={
                 tasksOn && settings.ai?.ready && !isFeed(openThread)
                   ? {

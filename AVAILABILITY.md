@@ -219,8 +219,15 @@ palette list), `site/privacy.html` and [MAP.md](MAP.md).
 - **The booker's note** goes to the Mac alone, in the news of the booking, not into the event's notes: Google and
   Microsoft send an event's notes to its guests in their own invitations, so notes kept from the mail can't be kept in
   the event either.
-- **The invitation** goes as the event editor's do (`mailGuests` in `index.js`), straight from the account rather than
-  through the outbox; one that can't be sent leaves the booking made, and the Mac is told.
+- **The invitation** goes as the event editor's do: Google and Microsoft send it themselves (`sendUpdates` in `gcal.js`),
+  and Google keeps no copy in Sent; for CalDAV, `mailGuests` in `index.js` sends it straight from the account rather
+  than through the outbox, a copy in Sent. One that can't be sent leaves the booking made, and the Mac is told.
+- **An invitation that bounces** (bounce.js) is tied to its event on the Mac (`invitationTo` in `calendars.js`): by the
+  UID of the invitation the report carries, else by the address it invites. Its cancel link on the user's own server
+  marks it as booked through their link, and the reader says so, with Cancel booking: `/api/booking/cancel`, then the
+  server's `/api/link/booking/cancel/:token`, which cancels as the link does but tells none of the addresses that
+  bounced (`untold`); with only those invited, the event is deleted telling nobody (Google's `sendUpdates: 'none'`).
+  Microsoft tells the attendees of a deleted meeting whatever it is asked.
 - **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
 - **A link for one message books into any calendar** that can be written to, picked in Share availability: the main
   one of the account the message goes from to begin with (`mainCalendar` in `link.js`: the one named as its address, as

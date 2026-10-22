@@ -459,6 +459,8 @@ npm run package</code></pre>
               When a message could not be delivered, the report its server sends shows above the message as a card: to whom it could not go and why, in words
               (no such address, a domain that takes no mail, a full mailbox, refused by their server), or that it is still being tried; the message it was; and,
               behind <strong>What their server said</strong>, the server's own words. <strong>Find message</strong> opens that message, so the address can be checked.
+              A calendar's invitation names its event instead, with <strong>Show in calendar</strong>; one a booking through your link sent says someone booked
+              with that address, so you sent nothing yourself, and <strong>Cancel booking</strong> calls it off after asking, telling nobody it could not reach.
               The report's technical fields no longer fill the message, and the message that bounced is a file named after its subject.
             </p>
 
@@ -912,7 +914,8 @@ npm run package</code></pre>
             <p>
               With a <a href="#server">Dispatch server of your own</a> that people can reach, people book time with you on a page it shows, live against your
               calendars: they pick a free time, give their name and address and up to two guests, and the meeting is made in your calendar with them as guests,
-              the invitation sent from your account. An address no mail can reach, such as at a domain that does not exist, they are asked to check,
+              the invitation sent by your calendar. Google and Microsoft send it themselves, and Google keeps no copy in Sent; for another calendar it goes from
+              your account, with a copy in Sent. An address no mail can reach, such as at a domain that does not exist, they are asked to check,
               so no invitation bounces back to you. Without such a server, none of it shows.
             </p>
             <ul>

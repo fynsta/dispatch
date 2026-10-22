@@ -50,12 +50,37 @@ You're invited.
 })
 
 describe('a delivery report', () => {
+  it('takes the UID of the invitation that came back whole', async () => {
+    const invitation = report({
+      status: 'Reporting-MTA: dns; x\n\nFinal-Recipient: rfc822; test@test.com\nAction: failed\nStatus: 5.1.2\n',
+      original: `
+--b1
+Content-Type: message/rfc822
+
+Subject: Invitation: Test and Fynn
+Message-ID: <calendar-1@google.com>
+Content-Type: text/calendar; method=REQUEST
+
+BEGIN:VCALENDAR
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:booked-1@google.com
+DTSTART:20261023T080000Z
+DTEND:20261023T090000Z
+SUMMARY:Test and Fynn
+END:VEVENT
+END:VCALENDAR
+`,
+    })
+    expect((await bounceOf(await parse(invitation))).original).toMatchObject({ uid: 'booked-1@google.com', subject: 'Invitation: Test and Fynn' })
+  })
+
   it('says to whom it couldn’t go, why, in the server’s words, and what it was', async () => {
     const parsed = await parse(GMAIL)
     expect(await bounceOf(parsed)).toEqual({
       delayed: false,
       recipients: [{ address: 'test@test.com', action: 'failed', status: '5.4.3', reason: 'domain', said: "DNS Error: DNS type 'mx' lookup of test.com responded with code NOERROR DNS type 'mx' lookup of test.com had no relevant answers." }],
-      original: { subject: 'Invitation: Anna and Fynn', date: '2026-10-22T20:22:20.000Z', messageId: '<calendar-74cbde19@google.com>', to: [{ name: '', address: 'test@test.com' }] },
+      original: { subject: 'Invitation: Anna and Fynn', date: '2026-10-22T20:22:20.000Z', messageId: '<calendar-74cbde19@google.com>', to: [{ name: '', address: 'test@test.com' }], uid: null },
     })
   })
 

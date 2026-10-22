@@ -228,9 +228,9 @@ export async function update(account, calendar, { href, key, was, repeats }, dra
 }
 
 /** Deletes the occurrence `key` of the event `href`, or the event, telling its guests. */
-export async function remove(account, calendar, { href, key, repeats }, { which = 'all' } = {}) {
+export async function remove(account, calendar, { href, key, repeats }, { which = 'all', tell = true } = {}) {
   const id = repeats && which === 'one' ? instanceId(href, key) : href
-  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, { sendUpdates: 'all' }, { method: 'DELETE' })
+  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, { sendUpdates: tell ? 'all' : 'none' }, { method: 'DELETE' })
 }
 
 /** Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer. */

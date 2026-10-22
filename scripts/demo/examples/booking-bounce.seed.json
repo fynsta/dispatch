@@ -1,0 +1,74 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "server": true,
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Q4 planning",
+          "day": 1,
+          "at": "10:00",
+          "minutes": 90,
+          "location": "Room 2.01"
+        },
+        {
+          "summary": "1:1 with Jonas",
+          "day": 1,
+          "at": "14:00",
+          "minutes": 60
+        },
+        {
+          "summary": "Design review",
+          "day": 4,
+          "at": "11:00",
+          "minutes": 120
+        },
+        {
+          "summary": "Conference",
+          "day": 5
+        },
+        {
+          "summary": "Mia’s birthday",
+          "day": 6,
+          "transparent": true
+        }
+      ]
+    },
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [
+        {
+          "summary": "Dentist",
+          "day": 2,
+          "at": "12:00",
+          "minutes": 60
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe Q3 numbers are in.\n\nJonas",
+      "minutesAgo": 120,
+      "seen": true
+    },
+    {
+      "from": "Mail Delivery Subsystem <mailer-daemon@googlemail.com>",
+      "subject": "Delivery Status Notification (Failure)",
+      "headers": [
+        "Auto-Submitted: auto-replied"
+      ],
+      "mime": "Content-Type: multipart/report; boundary=\"report\"; report-type=delivery-status\n\n--report\nContent-Type: text/html; charset=utf-8\n\n<h2 style=\"font-family:sans-serif\">Address not found</h2><p style=\"font-family:sans-serif\">Your message wasn't delivered to <b>test@test.com</b> because the domain test.com couldn't be found. Check for typos or unnecessary spaces and try again.</p>\n\n--report\nContent-Type: message/delivery-status\n\nReporting-MTA: dns; googlemail.com\nX-Original-Message-ID: <calendar-74cbde19@google.com>\n\nFinal-Recipient: rfc822; test@test.com\nAction: failed\nStatus: 5.4.3\nDiagnostic-Code: smtp; DNS Error: DNS type 'mx' lookup of test.com responded with code NOERROR\n DNS type 'mx' lookup of test.com had no relevant answers.\n\n--report--\n",
+      "minutesAgo": 0
+    }
+  ]
+}

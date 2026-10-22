@@ -1,4 +1,5 @@
 import { simpleParser } from 'mailparser'
+import { inviteText, readInvite } from './invite.js'
 
 /*
  * Mail that came back: a delivery report (RFC 3464), which a mail server sends when it couldn't deliver a message, or
@@ -57,7 +58,7 @@ export function reasonOf(status, said = '') {
 /**
  * What a parsed message reports, if it is a delivery report: { delayed, recipients: [{ address, action, status, reason,
  * said }], original: { subject, date, messageId, to } | null } with only the addresses it couldn't deliver to, or not
- * yet; null for other mail, or a report of mail delivered.
+ * yet; null for other mail, or a report of mail delivered. The original's `uid` is the invitation's it carried, if whole.
  */
 export async function bounceOf(parsed) {
   const part = parsed.attachments?.find((a) => REPORT.test(a.contentType))
@@ -75,7 +76,9 @@ export async function bounceOf(parsed) {
   const attached = parsed.attachments.find((a) => ORIGINAL.test(a.contentType))
   const headers = attached && (await simpleParser(attached.content).catch(() => null))
   const messageId = headers?.messageId || valueOf(about['x-original-message-id']) || null
-  const original = headers || messageId ? { subject: headers?.subject ?? '', date: headers?.date?.toISOString() ?? null, messageId, to: [headers?.to].flat().filter(Boolean).flatMap((a) => a.value) } : null
+  const ics = headers && inviteText(headers.attachments ?? [])
+  const uid = (ics && readInvite(ics)?.uid) || null
+  const original = headers || messageId ? { subject: headers?.subject ?? '', date: headers?.date?.toISOString() ?? null, messageId, to: [headers?.to].flat().filter(Boolean).flatMap((a) => a.value), uid } : null
   return { delayed: recipients.every((r) => r.action === 'delayed'), recipients, original }
 }
 

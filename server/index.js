@@ -47,7 +47,7 @@ import * as smtp from './send.js'
 import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
-import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
+import { all as allSources, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, sourceOf } from './sources.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
@@ -318,11 +318,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       return { uid }
     },
     occurrence: (calendar, uid) => calendars.occurrenceOf(calendar, uid),
-    remove: async (calendar, uid) => {
+    remove: async (calendar, uid, { untold } = {}) => {
       const occurrence = calendars.occurrenceOf(calendar, uid)
       if (!occurrence) return
       const owner = ownerOfCalendar(calendar)
-      const { mail } = await calendars.remove(occurrence.id)
+      const { mail } = await calendars.remove(occurrence.id, { untold })
       await mailGuests(owner, mail)
       broadcast({ type: 'calendar' })
     },
@@ -1186,6 +1186,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET', '/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST', '/links', req.body)))
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
+  // The event whose invitation came back, as the reader asks again on showing it: the message may have been read ahead
+  // of the calendar having the event, as when a booking's invitation bounces at once.
+  app.post('/api/bounce/invitation', (req, res) => res.json(invitationOf(req.body, req.body.at)))
+  // A booking cancelled from here, as its cancel link does, by the token in its event's notes: one whose invitation came
+  // back, so the guests it couldn't reach (`untold`) aren't mailed again.
+  app.post('/api/booking/cancel', async (req, res) => res.json(await link.booking('POST', `/cancel/${encodeURIComponent(String(req.body.token ?? ''))}`, { untold: req.body.untold ?? [] })))
   app.get('/api/booking/free', async (req, res) => {
     const calendar = req.query.calendar ? `&calendar=${encodeURIComponent(String(req.query.calendar))}` : ''
     res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}${calendar}`))
@@ -1249,6 +1255,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(booking.makeLink(req.body))
   })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
+  app.post('/api/link/booking/cancel/:token', async (req, res) => {
+    try {
+      const untold = [].concat(req.body.untold ?? []).map((a) => String(a).toLowerCase())
+      res.json({ gone: (await booking.cancel(req.params.token, Date.now(), { untold })).gone })
+    } catch (error) {
+      if (!error.refused) throw error
+      res.status(404).json({ error: 'This booking has been cancelled already, or is over.' })
+    }
+  })
   app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar ? String(req.query.calendar) : undefined)))
   app.post('/api/link/forget', (req, res) => {
     schedule.forget(req.body.accountId, req.body.folder, req.body.items ?? [])

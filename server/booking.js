@@ -18,7 +18,7 @@ import * as log from './log.js'
  *   refresh(calendars)              fetches them now; true when every one was fetched
  *   create(calendar, draft)         makes the event and sends its invitation; { uid }
  *   occurrence(calendar, uid)       the event as it is now, or null once it has gone
- *   remove(calendar, uid)           deletes it, telling the guests
+ *   remove(calendar, uid, { untold }) deletes it, telling the guests but those `untold`
  *   notice(text)                    tells the Mac
  *   mailOwner(calendar, mail)       mails { subject, text, replyTo } to the account the calendar is in, from itself
  *   takesMail(domain)               whether mail can reach addresses there (`takesMail` below)
@@ -318,14 +318,15 @@ export function cancelling(token, now = Date.now()) {
 
 /**
  * Cancels the booking `token` names: deletes its event, which tells the guests, gives a link for one message its time back
- * while it runs, and tells the Mac. Returns what `cancelling` does; a booking already gone is only forgotten.
+ * while it runs, and tells the Mac. Returns what `cancelling` does; a booking already gone is only forgotten. Guests
+ * `untold`, whose invitation came back, aren't told.
  */
-export async function cancel(token, now = Date.now()) {
+export async function cancel(token, now = Date.now(), { untold = [] } = {}) {
   const was = cancelling(token, now)
   if (!was) throw refused('closed')
   const data = load(now)
   const b = data.bookings.find((x) => x.token === token)
-  if (!was.gone) await deps.remove(b.calendar, b.uid)
+  if (!was.gone) await deps.remove(b.calendar, b.uid, { untold })
   const after = load(now)
   after.bookings = after.bookings.filter((x) => x.token !== token)
   after.links = after.links.map((l) => (l.id === b.link && l.booked ? { ...l, booked: null } : l))

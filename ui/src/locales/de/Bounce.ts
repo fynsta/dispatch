@@ -1,6 +1,7 @@
 export default {
-  'There is no such address. Check it for typos.': 'Diese Adresse gibt es nicht. Prüfe sie auf Tippfehler.',
-  '{domain} takes no mail, or doesn’t exist. Check the address for typos.': '{domain} nimmt keine E-Mails an oder existiert nicht. Prüfe die Adresse auf Tippfehler.',
+  'There is no such address.': 'Diese Adresse gibt es nicht.',
+  '{domain} takes no mail, or doesn’t exist.': '{domain} nimmt keine E-Mails an oder existiert nicht.',
+  'Check the address for typos.': 'Prüfe die Adresse auf Tippfehler.',
   'The address has moved.': 'Die Adresse hat sich geändert.',
   'The mailbox is turned off.': 'Das Postfach ist abgeschaltet.',
   'The mailbox is full.': 'Das Postfach ist voll.',
@@ -22,4 +23,13 @@ export default {
   'Your message “{subject}”': 'Deine Nachricht „{subject}“',
   'What their server said': 'Was ihr Server gesagt hat',
   'Find message': 'Nachricht finden',
+  'Untitled event': 'Ereignis ohne Titel',
+  'Someone booked “{summary}”, {when}, through your booking link and gave this address. Your calendar sent the invitation, not you.':
+    'Jemand hat „{summary}“, {when}, über deinen Buchungslink gebucht und diese Adresse angegeben. Die Einladung kam von deinem Kalender, nicht von dir.',
+  'The booking is cancelled, and the meeting gone from your calendar.': 'Die Buchung ist abgesagt und der Termin aus deinem Kalender entfernt.',
+  'The invitation to “{summary}”, {when}': 'Die Einladung zu „{summary}“, {when}',
+  'Cancel booking': 'Buchung absagen',
+  'Cancel it': 'Absagen',
+  'Keep it': 'Behalten',
+  'Show in calendar': 'Im Kalender zeigen',
 }
