@@ -135,6 +135,20 @@ describe('MessageList', () => {
     expect(rows()[1].querySelector('.date')?.textContent).toBe(shortDate(threads[1].date))
   })
 
+  it('counts the messages of a conversation whose latest is a draft', () => {
+    const first = message({ from: ben })
+    const reply = message({ draft: true, from: me, to: [ben], parents: [first.messageId!] })
+    const { rows } = setup(threadsOf([first, reply]))
+    expect(rows()[0].querySelector('.sender')?.textContent).toBe('Draft Ben Okafor2')
+    expect(within(rows()[0]).getByText('2')).toHaveClass('number')
+  })
+
+  it('shows a row with no account tag where accountTag knows none', () => {
+    const { rows } = setup(threadsOf([message()]), { accountTag: () => undefined })
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].querySelector('.tag.account')).toBeNull()
+  })
+
   it('shows a draft by whom it is to', () => {
     const { rows } = setup(threadsOf([message({ draft: true, from: me, to: [ben, carla] })]))
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('Draft Ben Okafor, carla@example.com')
