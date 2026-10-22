@@ -14,11 +14,15 @@ import { accessToken } from './oauth.js'
 //   doesn't ask for, so the admin approval that mail needs never depends on them: an admin allows them apart, and until then
 //   everyone keeps their initials, and colleagues their domain.
 //   Its own Outlook contacts, read whole like Google's once the account allows Contacts.Read, which people may allow
-//   themselves: their names, other addresses and organisations, for People and the person panel.
+//   themselves: their names, other addresses and organisations, for People and the person panel, from every contact
+//   folder, as Outlook lists them all under Your contacts.
 // - Address books (addressbooks.js): the people in CardDAV books, with their pictures, and who a company's LDAP directory says
 //   someone is, with the picture it keeps.
-// Password accounts have none to offer but those. What is found is kept for hours, what failed for minutes.
+// Password accounts have none to offer but those. What is found is kept for hours, what failed for minutes; an account's
+// list of contacts is read again after a quarter of an hour, so one saved in Google or Outlook shows soon, the last list
+// standing in meanwhile.
 const FRESH = 6 * 3600_000
+const LIST_FRESH = 15 * 60_000
 const RETRY = 10 * 60_000
 const PEOPLE = 'https://people.googleapis.com/v1/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
@@ -118,27 +122,33 @@ export function forget(accountId) {
   read.delete(accountId)
 }
 
-/** What `work` finds, kept for hours; if it fails, `fallback` stands in for minutes. */
-function keep(key, account, work, fallback) {
+/**
+ * What `work` finds, kept for hours; if it fails, `fallback` stands in for minutes. An account's `list` of contacts is
+ * kept for a quarter of an hour, and the last one found stands in while it is read again, or when that fails.
+ */
+function keep(key, account, work, fallback, list = false) {
   const entry = kept.get(key)
-  if (entry && (!entry.until || entry.until > Date.now())) return entry.value
+  if (entry && (!entry.until || entry.until > Date.now())) return entry.found && !entry.until ? entry.found : entry.value
   const failures = `pictures ${account.id}`
-  const fresh = {
+  const next = {
+    found: list && entry?.ok ? entry.value : undefined,
     value: work().then(
       (value) => {
-        fresh.until = Date.now() + FRESH
+        next.until = Date.now() + (list ? LIST_FRESH : FRESH)
+        next.ok = true
         if (log.recovered(failures)) log.info('pictures: working again', { account: account.id })
         return value
       },
       (error) => {
-        fresh.until = Date.now() + RETRY
+        next.until = Date.now() + RETRY
+        next.ok = next.found !== undefined
         log.failing(failures, 'pictures: could not look them up', { account: account.id, error })
-        return fallback
+        return next.found ?? fallback
       },
     ),
   }
-  kept.set(key, fresh)
-  return fresh.value
+  kept.set(key, next)
+  return next.found ?? next.value
 }
 
 const googlePeople = (account) =>
@@ -154,6 +164,7 @@ const googlePeople = (account) =>
         },
       ),
     { pictures: new Map(), profiles: new Map() },
+    true,
   )
 
 /** What an account's contacts say of each address: { pictures, profiles }, maps by address. */
@@ -242,6 +253,7 @@ async function outlookContacts(account) {
         },
       ),
     new Map(),
+    true,
   )
 }
 
@@ -276,32 +288,48 @@ async function graphPicture(account, address) {
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()) }
 }
 
-/** The contacts in the account's Outlook, each address of each with their name, organisation, title and department. */
+/**
+ * The contacts in the account's Outlook, each address of each with their name, organisation, title and department: those
+ * in its Contacts folder, then in each folder under it, and the folders under those.
+ */
 async function graphContacts(account) {
   const token = await accessToken(account, CONTACTS_SCOPE)
-  const profiles = new Map()
-  let url = `${GRAPH}me/contacts?$select=displayName,emailAddresses,companyName,jobTitle,department&$top=500`
-  while (url) {
-    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
-    const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
-    for (const contact of body.value ?? []) {
-      const addresses = [...new Set((contact.emailAddresses ?? []).map((e) => e.address?.toLowerCase()).filter((a) => a?.includes('@')))]
-      for (const address of addresses) {
-        if (profiles.has(address)) continue
-        profiles.set(address, {
-          name: contact.displayName,
-          addresses: addresses.filter((a) => a !== address),
-          organization: contact.companyName,
-          title: contact.jobTitle,
-          department: contact.department,
-          saved: true,
-        })
-      }
+  const all = async (path) => {
+    const found = []
+    let url = `${GRAPH}${path}`
+    while (url) {
+      const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+      found.push(...(body.value ?? []))
+      url = body['@odata.nextLink']
     }
-    url = body['@odata.nextLink']
+    return found
   }
-  log.info('pictures: looked up Outlook contacts', { account: account.id, people: profiles.size })
+  const select = '$select=displayName,emailAddresses,companyName,jobTitle,department&$top=500'
+  const contacts = await all(`me/contacts?${select}`)
+  const folders = await all('me/contactFolders?$select=id&$top=100')
+  for (let i = 0; i < folders.length; i++) {
+    const id = encodeURIComponent(folders[i].id)
+    contacts.push(...(await all(`me/contactFolders/${id}/contacts?${select}`)))
+    folders.push(...(await all(`me/contactFolders/${id}/childFolders?$select=id&$top=100`)))
+  }
+  const profiles = new Map()
+  for (const contact of contacts) {
+    const addresses = [...new Set((contact.emailAddresses ?? []).map((e) => e.address?.toLowerCase()).filter((a) => a?.includes('@')))]
+    for (const address of addresses) {
+      if (profiles.has(address)) continue
+      profiles.set(address, {
+        name: contact.displayName,
+        addresses: addresses.filter((a) => a !== address),
+        organization: contact.companyName,
+        title: contact.jobTitle,
+        department: contact.department,
+        saved: true,
+      })
+    }
+  }
+  log.info('pictures: looked up Outlook contacts', { account: account.id, folders: folders.length + 1, people: profiles.size })
   return profiles
 }
 

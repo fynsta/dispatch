@@ -37,7 +37,7 @@ const fetch = vi.fn(async (url, init) => {
     const filter = searchParams.get('$filter')
     const path = pathname.replace('/v1.0/', '').replace('/photo/$value', '') + (filter ? ` where ${filter}` : '') + (searchParams.get('$skip') ? ` skip ${searchParams.get('$skip')}` : '')
     graphRequests.push({ asker, path, select: searchParams.get('$select') })
-    const known = graph[asker]?.[path] ?? (filter ? { json: { value: [] } } : 404)
+    const known = graph[asker]?.[path] ?? (filter || path.startsWith('me/contactFolders') ? { json: { value: [] } } : 404)
     if (typeof known === 'number') return new Response(JSON.stringify({ error: { code: 'Failed', message: `Graph answers ${known}.` } }), { status: known })
     if (known.json) return new Response(JSON.stringify(known.json), { headers: { 'content-type': 'application/json' } })
     return new Response(Buffer.from(known.text), { headers: { 'content-type': known.type } })
@@ -155,7 +155,7 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBeUndefined()
   })
 
-  it('looks the pictures up once, and again six hours later', async () => {
+  it('looks the contacts up once, and again a quarter of an hour later, the last ones standing in meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     google('me@gmail.com')
     people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
@@ -164,11 +164,26 @@ describe('pictures from Google', () => {
     expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(1)
 
     people['me@gmail.com'].connections.connections.push(person('https://photos/ben', 'ben@example.com'))
-    vi.advanceTimersByTime(6 * 3600_000 - 1000)
+    vi.advanceTimersByTime(15 * 60_000 - 1000)
     expect(await urlOf('ben@example.com')).toBeUndefined()
     vi.advanceTimersByTime(2000)
-    expect(await urlOf('ben@example.com')).toBe('https://photos/ben')
+    const reading = urlOf('ben@example.com')
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+    expect(await reading).toBeUndefined()
+    await vi.waitFor(async () => expect(await urlOf('ben@example.com')).toBe('https://photos/ben'))
     expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(2)
+  })
+
+  it('keeps the last contacts when reading them again fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    google('me@gmail.com')
+    people['me@gmail.com'] = { connections: { connections: [person('https://photos/anna', 'anna@example.com')] } }
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+    people['me@gmail.com'].refuse = { 'people/me': { status: 500, error: { message: 'Backend Error' } } }
+    vi.advanceTimersByTime(16 * 60_000)
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+    await vi.waitFor(() => expect(requests.filter((r) => r.path === 'people/me')).toHaveLength(2))
+    expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
   })
 
   it('has no pictures when Google refuses, and tries again ten minutes later', async () => {
@@ -396,6 +411,19 @@ describe('Outlook contacts', () => {
     expect(await profileOf('tom@becker.test')).toEqual({ name: 'Tom Becker' })
     expect(oauth.accessToken).toHaveBeenCalledWith(me, CONTACTS_SCOPE)
     expect(graphRequests[0].select).toBe('displayName,emailAddresses,companyName,jobTitle,department')
+  })
+
+  it('reads every contact folder too, and the folders in those, as Outlook lists them all', async () => {
+    microsoft('fynn@northwind.test')
+    contactsAllowed.add('fynn@northwind.test')
+    graph['fynn@northwind.test'] = {
+      'me/contacts': { json: { value: [] } },
+      'me/contactFolders': { json: { value: [{ id: 'work/1' }] } },
+      'me/contactFolders/work%2F1/contacts': { json: { value: [{ displayName: 'Mara', emailAddresses: [{ address: 'mara@northwind.test' }] }] } },
+      'me/contactFolders/work%2F1/childFolders': { json: { value: [{ id: 'team' }] } },
+      'me/contactFolders/team/contacts': { json: { value: [{ displayName: 'Tom', emailAddresses: [{ address: 'tom@becker.test' }] }] } },
+    }
+    expect([...(await savedContacts()).keys()]).toEqual(['mara@northwind.test', 'tom@becker.test'])
   })
 
   it('asks Graph for none until the account allows it, and has none to give', async () => {

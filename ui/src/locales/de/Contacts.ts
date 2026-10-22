@@ -11,4 +11,11 @@ export default {
   Directory: 'Verzeichnis',
   'Actions  .': 'Aktionen  .',
   'Actions for {name}': 'Aktionen für {name}',
+  '{n} person': '{n} Person',
+  '{n} people': '{n} Personen',
+  '{n} found': '{n} gefunden',
+  'Clear the filter': 'Filter leeren',
+  'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gesichert sind',
+  'No saved contacts yet.': 'Noch keine gesicherten Kontakte.',
+  'Manage address books': 'Adressbücher verwalten',
 } satisfies Record<string, string>

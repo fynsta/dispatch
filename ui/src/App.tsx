@@ -7,14 +7,12 @@ import {
   CircleCheck,
   ChevronDown,
   ChevronUp,
-  Copy,
   Ellipsis,
   Clock,
   Command as CommandIcon,
   FolderInput,
   Forward,
   Mail,
-  Mails,
   MailOpen,
   PanelLeftOpen,
   PanelRight,
@@ -104,7 +102,7 @@ import { SearchSettings } from './SearchSettings'
 import { savedOf, savedShown, splitsIn, splittable, unreadIn, viewOf, withRecent } from './searches'
 import { SplitBanner, SplitSheet, SplitTabs } from './Splits'
 import { useEventActions } from './Events'
-import { Contacts, filterContacts } from './Contacts'
+import { Contacts, filterContacts, type ContactsShown } from './Contacts'
 import { emptyKindOf } from './EmptyArt'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
@@ -415,6 +413,7 @@ export function App() {
   // People (Contacts in the code): everyone there is, once /api/people answers, what they are filtered by, and the one picked, shown in the panel.
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
+  const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
   // Whom the company directories have for what People is filtered by, and the address books, which Save to contacts may add to.
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
@@ -2557,10 +2556,10 @@ export function App() {
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
   // In Contacts, the panel shows the contact picked, always.
   const shownContacts = useMemo(() => {
-    const listed = filterContacts(contacts ?? [], contactFilter)
+    const listed = filterContacts((contacts ?? []).filter((c) => contactsShown === 'all' || c.saved), contactFilter)
     const known = new Set(contacts?.map((c) => c.address))
-    return [...listed, ...directory.filter((c) => !known.has(c.address))]
-  }, [contacts, contactFilter, directory])
+    return [...listed, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
+  }, [contacts, contactFilter, contactsShown, directory])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
   const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
   const shownPerson: Person | undefined = pickedContact
@@ -4147,18 +4146,7 @@ export function App() {
                 </span>
               )}
             </div>
-          ) : inContacts ? (
-            <div className="actions">
-              {shownPerson && (
-                <>
-                  <Action icon={<SquarePen size={18} />} label={t('Write')} keys="C" onClick={() => writeToPerson()} />
-                  <Action icon={<Mails size={18} />} label={t('All mail')} keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
-                  <Action icon={<Copy size={18} />} label={t('Copy address')} onClick={() => copyAddress(shownAddress!)} />
-                  <Action icon={<Ellipsis size={18} />} label={t('More')} keys="." onClick={() => openPersonMenu(shownPerson)} />
-                </>
-              )}
-            </div>
-          ) : (
+          ) : inContacts ? null : (
             <div className="actions">
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
               {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
@@ -4320,8 +4308,10 @@ export function App() {
           ) : inContacts ? (
             <Contacts
               contacts={contacts && shownContacts}
-              total={contacts?.length ?? 0}
               filter={contactFilter}
+              shown={contactsShown}
+              onShow={(shown) => (setContactsShown(shown), setContactIndex(0))}
+              onManage={() => setOverlay({ name: 'address-books' })}
               index={contactAt}
               field={contactField}
               onFilter={(text) => (setContactFilter(text), setContactIndex(0))}

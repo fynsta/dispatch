@@ -1,7 +1,7 @@
-import { Ellipsis, Search } from 'lucide-react'
+import { Ellipsis, Search, Settings2, X } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { displayName, type Correspondent } from './api'
-import { t } from './i18n'
+import { t, tn } from './i18n'
 import { shortDate } from './MessageList'
 import { Avatar } from './Reader'
 import { Empty } from './EmptyArt'
@@ -16,15 +16,20 @@ export function filterContacts(contacts: Correspondent[], filter: string) {
   })
 }
 
+/** Everyone, or only the contacts saved in an account or address book. */
+export type ContactsShown = 'all' | 'saved'
+
 type Props = {
   /** null until /api/people answers. */
   contacts: Correspondent[] | null
-  /** All of them, before the filter, to tell an empty filter from no contacts at all. */
-  total: number
   filter: string
+  shown: ContactsShown
   index: number
   field: RefObject<HTMLInputElement | null>
   onFilter: (filter: string) => void
+  onShow: (shown: ContactsShown) => void
+  /** Settings for the address books and the accounts' contacts. */
+  onManage: () => void
   onSelect: (index: number) => void
   /** ↵ or a double click: all mail with them. */
   onOpen: (contact: Correspondent) => void
@@ -36,7 +41,7 @@ type Props = {
  * People, in the sidebar: everyone you have mail with, the last you wrote with first, and your saved contacts; the one picked shows in the person panel
  * beside. Typing filters them by name, address and organisation, and adds whom the company directories have for it.
  */
-export function Contacts({ contacts, total, filter, index, field, onFilter, onSelect, onOpen, onMenu }: Props) {
+export function Contacts({ contacts, filter, shown, index, field, onFilter, onShow, onManage, onSelect, onOpen, onMenu }: Props) {
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -63,16 +68,37 @@ export function Contacts({ contacts, total, filter, index, field, onFilter, onSe
 
   return (
     <div className="contacts">
-      <label className="contacts-filter">
-        <Search size={15} />
-        <input ref={field} aria-label={t('Find someone')} placeholder={t('Find someone by name, address or organisation')} value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
-      </label>
+      <header className="contacts-head">
+        <h1>
+          {t('People')} {contacts && <span className="muted">{filter ? tn(contacts.length, '{n} found', '{n} found') : tn(contacts.length, '{n} person', '{n} people')}</span>}
+        </h1>
+        <label className="search contacts-find">
+          <Search size={15} />
+          <input ref={field} aria-label={t('Find someone')} placeholder={t('Find someone by name, address or organisation')} value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
+          {filter && (
+            <button className="icon small" title={t('Clear the filter')} aria-label={t('Clear the filter')} onClick={() => (onFilter(''), field.current?.focus())}>
+              <X size={14} />
+            </button>
+          )}
+        </label>
+        <div className="segmented" role="group" aria-label={t('Show')}>
+          <button aria-pressed={shown === 'all'} onClick={() => onShow('all')}>
+            {t('All')}
+          </button>
+          <button aria-pressed={shown === 'saved'} title={t('The contacts saved in your accounts and address books')} onClick={() => onShow('saved')}>
+            {t('Saved')}
+          </button>
+        </div>
+        <button className="icon" title={t('Manage address books')} aria-label={t('Manage address books')} onClick={onManage}>
+          <Settings2 size={16} />
+        </button>
+      </header>
       {!contacts ? (
         <div className="empty">
           <span className="spinner" />
         </div>
       ) : !contacts.length ? (
-        <Empty kind={total ? 'search' : 'people'}>{total ? t('Nobody matches.') : t('The people you write to show here.')}</Empty>
+        <Empty kind={filter ? 'search' : 'people'}>{filter ? t('Nobody matches.') : shown === 'saved' ? t('No saved contacts yet.') : t('The people you write to show here.')}</Empty>
       ) : (
         <div className="list" ref={list} role="listbox" aria-label={t('People')}>
           {contacts.map((c, i) => {

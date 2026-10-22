@@ -170,6 +170,8 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
       if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
       return answer({ value: book.get(email).saved.map((c) => ({ displayName: c.name, emailAddresses: [{ address: c.email, name: c.name }], companyName: c.organization || null })) })
     }
+    // No contact folders but the default one.
+    if (path === 'me/contactFolders') return has(email, GRAPH_READ_CONTACTS) ? answer({ value: [] }) : answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
     // The mailbox's own folders, inbox rules and automatic replies, which Outlook's filters and auto-reply sheets read and write.
     const own = outlook.get(email)
     if (own) {

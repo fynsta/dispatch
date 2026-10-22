@@ -102,6 +102,21 @@ describe('contacts', () => {
     expect(document.querySelector('.contacts')).toBeNull()
   })
 
+  it('heads the list as Tasks and Calendar do, and shows the saved contacts alone', async () => {
+    await start({}, [me], (server) => (server.on('GET address-books', () => []), server.on('GET account-contacts', () => [])))
+    await openContacts()
+    expect(document.querySelector('.contacts-head h1')?.textContent).toBe('People 3 people')
+    // No mail buttons in the toolbar: Write and All mail are the panel's.
+    expect(screen.queryByRole('button', { name: /^Copy address/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    expect(rows()).toEqual(['Zoë Quiet'])
+    await waitFor(() => expect(shown()).toBe('Zoë Quiet'))
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(rows()).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
+  })
+
   it('writes to the one picked with C, and G P comes back', async () => {
     await start()
     press('g')

@@ -59,7 +59,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, servers }) => {
   seen.push(`people: ${contacts().join(', ')}`)
   await say('/ finds someone, in the directory too')
   await key('/')
-  await typeIn($('.contacts-filter input'), 'kra', 120)
+  await typeIn($('.contacts-find input'), 'kra', 120)
   await until('the directory’s people', () => contacts().some((c) => c.includes('Directory')))
   await sleep(1200)
   seen.push(`"kra": ${contacts().join(', ')}`)

@@ -34,7 +34,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt }) => {
 
   await say('/ finds someone by name, address or organisation')
   await key('/')
-  await typeIn($('.contacts-filter input'), 'northwind', 90)
+  await typeIn($('.contacts-find input'), 'northwind', 90)
   await sleep(1000)
   seen.push(`"northwind" finds: ${contacts().join(', ')}`)
   await say('↵ shows all mail with them')
