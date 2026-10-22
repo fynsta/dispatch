@@ -86,7 +86,7 @@ npm run package</code></pre>
               TLS on it. Where the server settings are what to check, they open.
             </p>
             <p>
-              Every connection uses TLS. More accounts are added from <strong>Add account</strong> at the bottom of the sidebar, or <kbd>⌘K</kbd> → <strong>Add account</strong>; <kbd>⌘,</kbd> →
+              Every connection uses TLS. More accounts are added with the <strong>+</strong> beside All accounts at the top of the sidebar (with one account, beside the button that hides it), or <kbd>⌘K</kbd> → <strong>Add account</strong>; <kbd>⌘,</kbd> →
               <strong>Accounts</strong> lists them.
             </p>
 
@@ -122,12 +122,15 @@ npm run package</code></pre>
           <div class="prose">
             <h3>Sidebar</h3>
             <p>
-              The sidebar lists all inboxes together, Calendar and People, then each account with its folders, your own nested as they are on the server. A Microsoft
+              The sidebar starts with All accounts: their inboxes together, and their drafts, sent mail, snoozed and done mail, each in one list tagged by account.
+              Then come each account with its folders, your own nested as they are on the server, and the feeds; Calendar and People stay at its foot, in view
+              however far the folders scroll. From All accounts, the <kbd>G</kbd> keys go to the folders of all of them, and from an account to its own. With one
+              account there is no All accounts, and Settings → Appearance can leave it out with more, when Dispatch opens on the first account's inbox. A Microsoft
               account shows its mail folders, as Outlook does, without the calendars, contacts, tasks and notes its mailbox keeps beside them, and Outlook's own Conversation History by that name, whatever language the mailbox is in. <kbd>Tab</kbd> and
               <kbd>⇧Tab</kbd> go from the inbox of all accounts to each account's and back. <kbd>⌃⌘S</kbd> hides it.
             </p>
             <p>
-              Each account has a name in Dispatch and a color, which tag its mail in All inboxes, besides the name recipients see and its signature. They're set
+              Each account has a name in Dispatch and a color, which tag its mail in All accounts, besides the name recipients see and its signature. They're set
               in Settings → Accounts, which the gear beside the account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, which asks which account next, opens on it.
             </p>
             <p>
@@ -165,7 +168,7 @@ npm run package</code></pre>
             <p>
               A Gmail conversation can have several labels at once, as in Gmail. They show beside its subject in the list, in their colors, but for the label you
               are looking at, and above the conversation as you read it. Click one to see the label's list, as the sidebar shows it. In the sidebar the
-              account's labels are listed under Labels, below its folders, each a tag in its color. Which account a conversation is in, in All inboxes, shows
+              account's labels are listed under Labels, below its folders, each a tag in its color. Which account a conversation is in, in All accounts, shows
               as a dot in the account's color before its name, so it is never taken for a label.
             </p>
             <p>
@@ -204,7 +207,7 @@ npm run package</code></pre>
           </figure>
           <div class="prose">
             <p>
-              <strong>People</strong> at the top of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, the one you last
+              <strong>People</strong> at the foot of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, the one you last
               had mail with first, and the contacts saved in your Google accounts and in Outlook. Each line has their name, address and organisation, how many messages you've
               exchanged and when the last one went. The one picked shows in the person panel beside the list, whatever the window's width.
             </p>
@@ -248,7 +251,7 @@ npm run package</code></pre>
             <ul>
               <li><strong>General</strong> makes Dispatch the default mail app; opens it as you log in to the Mac; picks what the Dock icon shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
               <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
-              <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; and whether mail opens in place of the list, to its right or below it.</li>
+              <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Calendar, People and Feeds</strong> turns each of them on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
@@ -615,7 +618,7 @@ npm run package</code></pre>
               <li>Feeds are listed below the accounts: All feeds, Unread and Starred, then, below a line, each feed with its site's icon.</li>
               <li>
                 Items are never done, only read or unread, and stay in their feed either way: <kbd>E</kbd> marks them read. They star, delete and undo as mail does, with the same keys, but
-                without notifications and out of All inboxes.
+                without notifications and out of All accounts.
               </li>
               <li>Opening an item fetches the whole article from the page it links to, without the site's menus and footer, when the feed sent only part of it. A page that is about something else, as the pages of a news gatherer such as Techmeme are, leaves the item as the feed sent it. Its images show without asking.</li>
               <li>They are fetched every five minutes while Dispatch runs, and as you open one, or All feeds, as a mail folder syncs as it opens. They are kept on this Mac, the only copy there is; read items go after a month, unless starred.</li>
@@ -782,6 +785,7 @@ npm run package</code></pre>
                   <li>Move folder</li>
                   <li>Delete folder</li>
                   <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
+                  <li>Drafts, Sent, Snoozed and Done of all accounts</li>
                   <li>People <kbd>G</kbd> <kbd>P</kbd></li>
                   <li>Every folder of every account, by name</li>
                 </ul>

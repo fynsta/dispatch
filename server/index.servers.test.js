@@ -118,6 +118,13 @@ describe('the backend against Dovecot and Mailpit', () => {
     ])
   })
 
+  it('lists every account’s folder with a role, such as Sent, without naming the account', async () => {
+    const { messages } = await api(`messages?${query({ role: 'sent' })}`)
+    expect(messages).toEqual(expect.arrayContaining([expect.objectContaining({ accountId: account.id, folder: 'Sent', messageId: '<lunch-reply@test.local>' })]))
+    // A role no account has a folder for lists nothing, rather than every inbox.
+    expect((await api(`messages?${query({ role: 'history' })}`)).messages).toEqual([])
+  })
+
   it('saves a draft, carries on with it, and discards it', async () => {
     const draft = { accountId: account.id, to: 'Carla Gomez <carla@example.com>', cc: '', bcc: 'boss@example.com', subject: 'Packing list', text: 'Sunscreen', attachments: [] }
     const saved = await api('drafts', draft)

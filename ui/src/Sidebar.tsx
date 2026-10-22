@@ -1,13 +1,21 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
-import { folderName, GMAIL_OWN, moved, sidebarFolders } from './folders'
+import { folderName, GMAIL_OWN, moved, ROLE_NAMES, sidebarFolders } from './folders'
 import type { Command } from './Palette'
 import { titled, useKey } from './keys'
 
-/** An account's folder; without a folder, the inbox of one account or, without an account, of all of them. */
-export type View = { account?: string; folder?: string }
+/**
+ * An account's folder; without a folder, the inbox of one account or, without an account, of all of them, or with `role`
+ * every account's folder with that role, such as all their Sent.
+ */
+export type View = { account?: string; folder?: string; role?: string }
+
+/** The folders All accounts has, in this order, of the roles any account has a folder for: the inbox always. */
+export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive']
+/** All accounts' key among the folded-away accounts. */
+export const ALL_ACCOUNTS = 'all-accounts'
 
 const ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
@@ -57,6 +65,8 @@ type Props = {
   /** Unread items in all feeds (INBOX) and in each, by its ID. */
   feedUnread: Record<string, number>
   view: View
+  /** Whether All accounts shows, above the accounts: with more than one, unless Settings → Appearance says not. */
+  together: boolean
   /** The accounts whose folders are folded away. */
   collapsed: string[]
   /** The order folders were dragged into, by account ID. */
@@ -86,8 +96,9 @@ type Props = {
 }
 
 /**
- * The accounts on the left, as in Outlook: all inboxes together, then each account with its folders, both in the order
- * they are dragged into; then the feeds, and the calendar.
+ * The accounts on the left, as in Outlook: All accounts, their inboxes and other folders together, then each account with
+ * its folders, both in the order they are dragged into; then the feeds. Calendar and People stay at the foot, whatever
+ * scrolls above them.
  */
 export function Sidebar({
   accounts,
@@ -100,6 +111,7 @@ export function Sidebar({
   feedFolders,
   feedUnread,
   view,
+  together,
   collapsed,
   folderOrder,
   onView,
@@ -210,14 +222,14 @@ export function Sidebar({
   const here = accounts.length === 1 && !view.account ? { account: accounts[0].id, folder: view.folder } : view
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
-    const on = !calendarOpen && to.account === here.account && to.folder === here.folder
+    const on = !calendarOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
     const lit = into?.account === to.account && into?.folder === to.folder
     const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
     const reorder = dragged && target(dragged)
     const take = takes(to)
     return (
       <button
-        key={to.folder ?? to.account ?? 'inbox'}
+        key={to.folder ?? to.account ?? to.role ?? 'inbox'}
         className={dragged ? marked(dragged, base) : base}
         draggable={!!dragged}
         onDragStart={dragged && ((e) => start(e, dragged))}
@@ -245,22 +257,31 @@ export function Sidebar({
         <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
           <PanelLeftClose size={16} />
         </button>
+        {/* Without All accounts, whose head has it, an account is added from here. */}
+        {!together && <AddAccount onAdd={onAdd} />}
       </div>
       <div className="sidebar-list">
-        {accounts.length > 1 && item({}, 'All inboxes', Inbox, total)}
-        {/* Calendar and People, beside the mail rather than in an account. */}
-        {calendar && (
-          <div className="sidebar-calendar">
-            <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
-              <CalendarDays size={15} />
-              <span className="name">Calendar</span>
-            </button>
-            <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
-              <Settings2 size={13} />
-            </button>
-          </div>
+        {together && (
+          <section className="sidebar-account sidebar-together">
+            <div className="account-head">
+              <button className="toggle" aria-expanded={!collapsed.includes(ALL_ACCOUNTS)} title={rail ? 'All accounts' : undefined} onClick={() => onCollapse(ALL_ACCOUNTS)}>
+                <ChevronRight size={13} className="chevron" />
+                <span className="badge together" aria-hidden>
+                  <Layers size={11} strokeWidth={2.75} />
+                </span>
+                <span className="name">All accounts</span>
+                {collapsed.includes(ALL_ACCOUNTS) && total > 0 && <span className="count">{total}</span>}
+              </button>
+              <AddAccount onAdd={onAdd} />
+            </div>
+            {!collapsed.includes(ALL_ACCOUNTS) &&
+              TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
+                role === 'inbox'
+                  ? item({}, 'Inbox', Inbox, total, 0, rail ? 'Inbox, all accounts' : undefined)
+                  : item({ role }, ROLE_NAMES[role], ICONS[role], 0, 0, rail ? `${ROLE_NAMES[role]}, all accounts` : undefined),
+              )}
+          </section>
         )}
-        {people && item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
         {accounts.map((a) => {
           const open = !collapsed.includes(a.id)
           const name = accountName(a)
@@ -314,13 +335,33 @@ export function Sidebar({
           />
         )}
       </div>
-      <button className="sidebar-add" title={rail ? 'Add account' : undefined} onClick={onAdd}>
-        <Plus size={15} /> <span className="name">Add account</span>
-      </button>
+      {/* Calendar and People, apart from the mail, which scrolls above them. */}
+      {(calendar || people) && (
+        <div className="sidebar-foot">
+          {calendar && (
+            <div className="sidebar-calendar">
+              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
+                <CalendarDays size={15} />
+                <span className="name">Calendar</span>
+              </button>
+              <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
+                <Settings2 size={13} />
+              </button>
+            </div>
+          )}
+          {people && item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
+        </div>
+      )}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
   )
 }
+
+const AddAccount = ({ onAdd }: { onAdd: () => void }) => (
+  <button className="icon small" title="Add account" aria-label="Add account" onClick={onAdd}>
+    <Plus size={13} />
+  </button>
+)
 
 /**
  * By an account whose server can't be reached, or that is still doing what was done offline, with on hover what that

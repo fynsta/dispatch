@@ -13,7 +13,7 @@ type Props = {
   checked: (thread: Thread) => boolean
   selecting: boolean
   isOwn: (person: Person) => boolean
-  /** In All inboxes, the account each conversation is in, by the name and color it has in Dispatch. */
+  /** In All accounts, the account each conversation is in, by the name and color it has in Dispatch. */
   accountTag?: (accountId: string) => { label: string; hue: number }
   /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
   folderLabel?: (thread: Thread) => string | undefined

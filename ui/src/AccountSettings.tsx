@@ -80,7 +80,7 @@ export function AccountSettings({
         <span>Name in Dispatch</span>
         <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
       </label>
-      <p className="muted small hint">In the sidebar, and beside its mail in All inboxes.</p>
+      <p className="muted small hint">In the sidebar, and beside its mail in All accounts.</p>
 
       <div className="stacked">
         <span id="account-color">Color</span>

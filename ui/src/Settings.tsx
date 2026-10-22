@@ -87,11 +87,11 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   )
 }
 
-export function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Switch({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="switch">
+    <label className={disabled ? 'switch disabled' : 'switch'}>
       <span>{label}</span>
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>
   )
 }
@@ -230,8 +230,11 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   )
 }
 
-/** The theme, HTML mail in the dark, the size of text, how close the list's rows are and where mail opens. Shown and saved as each changes. */
-export function AppearanceSettings({ appearance, onChange }: { appearance: Appearance; onChange: (appearance: Appearance) => void }) {
+/**
+ * The theme, HTML mail in the dark, the size of text, how close the list's rows are, where mail opens and whether the
+ * sidebar has All accounts, which `single`, with one account, it can't. Shown and saved as each changes.
+ */
+export function AppearanceSettings({ appearance, single, onChange }: { appearance: Appearance; single: boolean; onChange: (appearance: Appearance) => void }) {
   const set = (change: Appearance) => onChange({ ...appearance, ...change })
   return (
     <div className="appearance">
@@ -288,6 +291,13 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
       <Hint>
         To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don't fit, mail
         opens in place of the list.
+      </Hint>
+
+      <Switch label="All accounts in the sidebar" checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
+      <Hint>
+        {single
+          ? 'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own.'
+          : 'Their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own. Off, Dispatch opens on the first account’s inbox.'}
       </Hint>
     </div>
   )

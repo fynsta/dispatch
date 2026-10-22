@@ -93,7 +93,7 @@ import { Reader, imagesAllowed, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
-import { ContextMenu, Sidebar, type View } from './Sidebar'
+import { ContextMenu, Sidebar, TOGETHER, type View } from './Sidebar'
 import { Sash } from './Sash'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
@@ -342,7 +342,7 @@ export function App() {
     const folder = folders[accountId]?.find((f) => f.path === path)
     return folder ? folderName(folder) : path
   }
-  const viewRole = view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox'
+  const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
   // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
   const isFeed = (t: Thread) => t.accountId === FEEDS
@@ -371,6 +371,8 @@ export function App() {
   // Calendar and People are on unless turned off in Settings → Calendar and People.
   const calendarOn = settings.calendar !== false
   const peopleOn = settings.people !== false
+  // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
+  const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
   /** The account a message would be written from: the one shown, or the first. */
   const writingAccount = () => (view.account && !inFeeds && !inContacts ? view.account : accounts?.[0]?.id)
 
@@ -456,6 +458,7 @@ export function App() {
           `messages?${query({
             account: view.account,
             folder: view.folder,
+            role: view.role,
             q: search || undefined,
             cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
@@ -474,7 +477,7 @@ export function App() {
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
         if (page.deeper && mode === 'replace') {
-          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, q: search, deep: 1 })}`)
+          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, role: view.role, q: search, deep: 1 })}`)
           if (id !== loadId.current) return
           setMessages((list) =>
             [...list, ...deeper.messages.filter((m) => !list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId)))].sort(newestFirst),
@@ -535,10 +538,12 @@ export function App() {
     load().then(hideSplash)
   }, [accountIds, view, search, load])
 
-  // An account removed takes its view with it; the feeds are no account.
+  // An account removed takes its view with it; the feeds are no account. Without All accounts, the first account's inbox
+  // stands in for theirs.
   useEffect(() => {
     if (view.account && view.account !== FEEDS && view.account !== CONTACTS && accounts && !accounts.some((a) => a.id === view.account)) setView({})
-  }, [accounts, view.account])
+    else if (!view.account && !together && accounts && accounts.length > 1) setView({ account: accounts[0].id })
+  }, [accounts, view.account, together])
 
   // Turned off in Settings, Calendar and People leave the screen.
   useEffect(() => {
@@ -611,7 +616,7 @@ export function App() {
       setOverlay(null)
       setReading(false)
       setCalendarOpen(false)
-      const inView = !view.folder && !search && (!view.account || event.id.startsWith(`${view.account}:`))
+      const inView = !view.folder && !view.role && !search && (!view.account || event.id.startsWith(`${view.account}:`))
       if (inView) load('merge')
       else (setSearch(''), setSearchText(null), setView({}))
     } else if (event.type === 'calendar') {
@@ -2012,6 +2017,8 @@ export function App() {
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
     if (found.length === 1) show(found[0])
+    // From All accounts, theirs together, where it has it.
+    else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
     else if (found.length > 1) setOverlay({ name: 'palette', text: ROLE_NAMES[role] })
     else notify(`There is no ${ROLE_NAMES[role]} folder.`)
   }
@@ -2055,8 +2062,8 @@ export function App() {
 
   /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
   function cycleInbox(delta: number) {
-    if (view.folder || search || inContacts || !accounts || accounts.length < 2) return
-    const inboxes: View[] = [{}, ...accounts.map((a) => ({ account: a.id }))]
+    if (view.folder || view.role || search || inContacts || !accounts || accounts.length < 2) return
+    const inboxes: View[] = [...(together ? [{}] : []), ...accounts.map((a) => ({ account: a.id }))]
     const at = inboxes.findIndex((v) => v.account === view.account)
     setView(inboxes[(at + delta + inboxes.length) % inboxes.length])
   }
@@ -2277,8 +2284,20 @@ export function App() {
   // An account's Trash, outside a search, offers Clear Trash over its list.
   const accountOfView = accounts?.find((a) => a.id === view.account)
   const trashOfView = !search && accountOfView && folderOfView?.role === 'trash' ? { account: accountOfView, folder: folderOfView } : undefined
-  const title = search ? `Search` : inContacts ? 'People' : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
-  const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
+  const title = search
+    ? `Search`
+    : inContacts
+      ? 'People'
+      : folderOfView
+        ? inFeeds
+          ? folderOfView.name
+          : folderName(folderOfView)
+        : inFeeds
+          ? 'All feeds'
+          : view.role
+            ? ROLE_NAMES[view.role]
+            : 'Inbox'
+  const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? 'All accounts' : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
@@ -2288,7 +2307,7 @@ export function App() {
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
   // What only mail can do leaves the toolbar and the palette among feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
-  // L labels conversations of Gmail accounts: the one open, or else the one shown or, in All inboxes, any.
+  // L labels conversations of Gmail accounts: the one open, or else the one shown or, in All accounts, any.
   const labelling = mailOnly && (openThread ? isGmail(openThread.accountId) : view.account ? isGmail(view.account) : accounts.some((a) => a.kind === 'google'))
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
@@ -2450,6 +2469,14 @@ export function App() {
       run: () => cancelReminder(r.id),
     })),
     { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: k('inbox'), run: () => setView({}) },
+    ...(together
+      ? TOGETHER.filter((role) => role !== 'inbox' && accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) => ({
+          id: `all:${role}`,
+          label: ROLE_NAMES[role],
+          group: 'All accounts',
+          run: () => show({ role }),
+        }))
+      : []),
     ...(peopleOn ? [{ id: 'contacts', label: 'People', group: 'All accounts', keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
@@ -2582,6 +2609,7 @@ export function App() {
           feedFolders={folders[FEEDS]}
           feedUnread={feedUnread}
           view={view}
+          together={together}
           collapsed={sidebar.collapsed ?? []}
           folderOrder={sidebar.folders ?? {}}
           onView={show}
@@ -2972,7 +3000,7 @@ export function App() {
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onSave={saveSettings} />
           )}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
-          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} onChange={(appearance) => saveSettings({ appearance })} />}
+          {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
             <Accounts

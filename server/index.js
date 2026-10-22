@@ -361,13 +361,18 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // A view is a source's folder, or with no folder the inbox of one source or of all the accounts. A folder whose copy is
   // complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded. A search answers from the
   // copy too, with `deeper` when the server may find more, in mail older than the plain text kept, which `deep` asks it for.
+  // Without an account, every account's inbox, or with `role` each account's folder with that role, such as Sent; an
+  // account without one is left out.
   app.get('/api/messages', async (req, res) => {
-    const { account, folder, q, deep } = req.query
+    const { account, folder, role, q, deep } = req.query
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
-    const all = account ? [sourceOf(account)] : listAccounts().map((a) => sourceOf(a.id))
+    const accounts = account ? [] : listAccounts()
+    const paths = role ? await Promise.all(accounts.map((a) => mail.folderFor(a, role).catch(() => undefined))) : []
+    const all = account ? [sourceOf(account)] : accounts.map((a) => sourceOf(a.id)).filter((s, i) => !role || paths[i])
+    const pathOf = (source) => (role ? paths[accounts.findIndex((a) => a.id === source.id)] : undefined)
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
-      const path = folder ?? 'INBOX'
+      const path = folder ?? pathOf(source) ?? 'INBOX'
       if (q) return { accountId: source.id, ...(await source.search(path, q, Boolean(deep))), next: null }
       return { accountId: source.id, ...(await source.page(path, cursor?.[source.id])) }
     })

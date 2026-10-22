@@ -187,13 +187,14 @@ describe('starting', () => {
 })
 
 describe('sidebar', () => {
-  it('lists all inboxes, then each account with its folders, with unread counts', async () => {
+  it('lists all accounts together, then each account with its folders, with unread counts', async () => {
     await start(twoAccounts())
-    const all = within(sidebar()!).getByRole('button', { name: /^All inboxes/ })
+    const all = folderItems('All accounts')[0]
     expect(all).toHaveAttribute('aria-current')
-    await waitFor(() => expect(all).toHaveTextContent('All inboxes3'))
+    await waitFor(() => expect(all).toHaveTextContent('Inbox3'))
+    expect(folderItems('All accounts').map((item) => item.textContent)).toEqual(['Inbox3', 'Drafts', 'Sent', 'Snoozed', 'Done'])
     // The feeds come last, to subscribe to one from.
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
+    expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
     expect(folderItems('me@work.org')[0]).toHaveTextContent('Inbox1')
     expect(rows().map((r) => r.querySelector('.tag')?.textContent)).toEqual(['work.org', 'example.com', 'example.com'])
@@ -207,7 +208,7 @@ describe('sidebar', () => {
     press('Tab')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
     press('Tab')
-    await waitFor(() => expect(within(sidebar()!).getByRole('button', { name: /^All inboxes/ })).toHaveAttribute('aria-current'))
+    await waitFor(() => expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current'))
     press('Tab', { shiftKey: true })
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
   })
@@ -292,12 +293,12 @@ describe('sidebar', () => {
 
   it('reorders accounts by dragging them, and goes through them in that order with Tab', async () => {
     const server = await start(twoAccounts())
-    const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account')
+    const [home, work] = sidebar()!.querySelectorAll<HTMLElement>('.sidebar-account:not(.sidebar-together)')
     fireEvent.dragStart(work.querySelector('.account-head')!)
     dragTo('dragover', home, 0)
     expect(home).toHaveClass('drop-before')
     dragTo('drop', home, 0)
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
+    expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com'])
     expect(sidebar()!.querySelector('.drop-before, .drop-after, .dragged')).toBeNull()
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { accounts: ['a2', 'a1'] } })
     press('Tab')
@@ -328,7 +329,7 @@ describe('sidebar', () => {
     const server = twoAccounts()
     server.settings = { sidebar: { accounts: ['a2'], folders: { a1: ['Trash', 'INBOX'] } } }
     await start(server)
-    await waitFor(() => expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
+    await waitFor(() => expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@work.org', 'me@example.com']))
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Trash', 'Inbox', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Projects'])
   })
 
@@ -597,8 +598,8 @@ describe('moving around', () => {
     fireEvent.pointerUp(edge)
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sizes: { sidebar: 60 } })
     // Each row is its icon, named for the pointer and for VoiceOver, with what is unread on it.
-    expect(within(nav()).getByRole('button', { name: /All inboxes/ })).toHaveAttribute('title', 'All inboxes')
-    expect(within(nav()).getByRole('button', { name: /Add account/ })).toHaveAttribute('title', 'Add account')
+    expect(folderItems('All accounts')[0]).toHaveAttribute('title', 'Inbox, all accounts')
+    expect(within(nav()).getByRole('button', { name: /^People/ })).toHaveAttribute('title', expect.stringMatching(/^People/))
     emit({ type: 'command', id: 'sidebar-rail' })
     await waitFor(() => expect(nav()).not.toHaveClass('rail'))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: false }, sizes: {} })
@@ -1243,8 +1244,41 @@ describe('folders', () => {
     expect(title()).toBe('Inbox')
   })
 
-  it('lets the palette pick the account when several have the folder', async () => {
-    await start(twoAccounts())
+  it("goes to every account's folder together from All accounts", async () => {
+    const server = await start(twoAccounts())
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    const asked = server.requests('GET messages').at(-1)!.params
+    expect([asked.get('role'), asked.get('account'), asked.get('folder')]).toEqual(['sent', null, null])
+    expect(folderItems('All accounts').find((item) => item.textContent === 'Sent')).toHaveAttribute('aria-current')
+    go('i')
+    await waitFor(() => expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current'))
+  })
+
+  it("opens on the first account's inbox without All accounts, which is then added to from the top", async () => {
+    const server = twoAccounts()
+    server.settings = { appearance: { allAccounts: false } }
+    await start(server)
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
+    expect(folderItems('All accounts')).toEqual([])
+    expect(within(sidebar()!.querySelector('.sidebar-top') as HTMLElement).getByRole('button', { name: 'Add account' })).toBeInTheDocument()
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a1')
+    // Tab goes from account to account, with no inbox of them all between.
+    go('i')
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
+    press('Tab')
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    press('Tab')
+    await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
+  })
+
+  it('lets the palette pick the account when several have the folder, from People without All accounts', async () => {
+    const server = twoAccounts()
+    server.settings = { appearance: { allAccounts: false } }
+    await start(server)
+    fireEvent.click(sidebarRow(/^People/))
     go('t')
     expect(screen.getByPlaceholderText('Type a command or folder…')).toHaveValue('Sent')
     expect(palette().getAllByText('Sent')).toHaveLength(2)
@@ -1670,6 +1704,27 @@ describe('settings', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { theme: 'system', textSize: 'large', density: 'compact', darkMail: false } })
   })
 
+  it('turns All accounts off and on, which one account has nothing to show of', async () => {
+    const server = await start(twoAccounts())
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
+    const all = screen.getByRole('switch', { name: 'All accounts in the sidebar' })
+    expect(all).toBeChecked()
+    fireEvent.click(all)
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { allAccounts: false } })
+    await waitFor(() => expect(folderItems('All accounts')).toEqual([]))
+    fireEvent.click(all)
+    await waitFor(() => expect(folderItems('All accounts')[0]).toHaveTextContent('Inbox'))
+  })
+
+  it('greys out All accounts with one account', async () => {
+    await start()
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Appearance' }))
+    expect(screen.getByRole('switch', { name: 'All accounts in the sidebar' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'All accounts in the sidebar' })).not.toBeChecked()
+  })
+
   it('starts in the theme kept', async () => {
     const server = inbox()
     server.settings = { appearance: { theme: 'light', textSize: 'small' } }
@@ -1907,7 +1962,7 @@ describe('feeds', () => {
     server.settings.feeds = true
     return server
   }
-  const accountHeads = () => [...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)
+  const accountHeads = () => [...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)
 
   it('has no feeds until Settings turns them on, and none again once turned off', async () => {
     const server = await start()
@@ -1944,7 +1999,7 @@ describe('feeds', () => {
 
   it('lists the feeds below the accounts, each with its unread items, apart from all inboxes', async () => {
     await start(withFeed())
-    expect([...sidebar()!.querySelectorAll('.account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'Feeds'])
+    expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'Feeds'])
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1']))
     // A line sets the views of every feed apart from the feeds.
     const divider = sidebar()!.querySelector('.sidebar-feeds .feeds-divider')!

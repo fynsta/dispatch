@@ -10,6 +10,8 @@ export type Appearance = {
   density?: 'comfortable' | 'compact'
   /** Where a conversation opens: in place of the list, or to its right or below it, with the list kept beside it. */
   readingPane?: 'off' | 'right' | 'below'
+  /** False when the sidebar leaves out All accounts, their inboxes and other folders together, above the accounts. */
+  allAccounts?: boolean
 }
 
 let current: Appearance = {}

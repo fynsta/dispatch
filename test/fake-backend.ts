@@ -446,10 +446,17 @@ export class FakeServer {
     'GET messages': ({ params }) => {
       const account = params.get('account')
       const folder = params.get('folder') ?? 'INBOX'
+      // With a role, each account's folder with that role.
+      const role = params.get('role')
       const q = params.get('q')?.toLowerCase()
       // All feeds is every feed's items; Unread and Starred are views of them.
       const feedView: Record<string, (m: Summary) => boolean> = { INBOX: () => true, unread: (m) => !m.seen, starred: (m) => m.starred }
-      const inView = (m: Summary) => (account === FEEDS && feedView[folder] ? feedView[folder](m) : m.folder === folder)
+      const inView = (m: Summary) =>
+        role
+          ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder)
+          : account === FEEDS && feedView[folder]
+            ? feedView[folder](m)
+            : m.folder === folder
       const messages = this.mail
         .filter((m) => (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
         .sort(newestFirst)

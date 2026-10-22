@@ -395,7 +395,7 @@ kbd {
   color: var(--faint);
 }
 
-/* Sidebar: all inboxes, then each account with its folders. */
+/* Sidebar: all accounts together, then each account with its folders, and Calendar and People at the foot. */
 .sidebar {
   flex: none;
   width: var(--sidebar-width, 232px);
@@ -412,6 +412,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 2px;
   padding: 0 var(--s3);
   -webkit-app-region: drag;
 }
@@ -430,8 +431,7 @@ kbd {
   padding: 0 var(--s2) var(--s4);
 }
 
-.sidebar .item,
-.sidebar-add {
+.sidebar .item {
   width: 100%;
   height: 30px;
   display: flex;
@@ -468,8 +468,7 @@ kbd {
   padding-left: calc(29px + var(--depth, 0) * 14px);
 }
 
-.sidebar .item svg,
-.sidebar-add svg {
+.sidebar .item svg {
   flex: none;
 }
 
@@ -481,8 +480,7 @@ kbd {
   white-space: nowrap;
 }
 
-.sidebar .item:hover,
-.sidebar-add:hover {
+.sidebar .item:hover {
   background: var(--sidebar-hover);
   color: var(--fg);
 }
@@ -502,7 +500,6 @@ kbd {
   margin-top: var(--s4);
 }
 
-.sidebar-list > .item + .sidebar-account,
 .sidebar-account + .sidebar-account {
   padding-top: var(--s3);
   border-top: 1px solid var(--line);
@@ -616,11 +613,21 @@ kbd {
   box-shadow: 0 2px 0 var(--accent);
 }
 
-.sidebar-add {
+/* All accounts comes first, at the top of the list. */
+.sidebar-account.sidebar-together {
+  margin-top: 0;
+}
+
+.badge.together {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Calendar and People stay in view below the accounts and feeds, which scroll above them. */
+.sidebar-foot {
   flex: none;
-  width: auto;
-  height: 32px;
-  margin: var(--s2);
+  padding: var(--s2);
+  border-top: 1px solid var(--line);
 }
 
 /* The sidebar as icons: each row its icon alone, its name on hover, and what is unread on the icon. */
@@ -644,8 +651,7 @@ kbd {
 }
 
 .sidebar.rail .item,
-.sidebar.rail .sidebar-account .item,
-.sidebar.rail .sidebar-add {
+.sidebar.rail .sidebar-account .item {
   position: relative;
   justify-content: center;
   height: 34px;
@@ -693,10 +699,6 @@ kbd {
 
 .sidebar.rail .item.on .count {
   color: var(--accent-fg);
-}
-
-.sidebar.rail .sidebar-add {
-  margin: var(--s2);
 }
 
 /* An account's initial on its color, in the avatars' tints. */
@@ -2584,6 +2586,15 @@ a.file:hover {
   margin-top: var(--s5);
 }
 
+/* A switch that can't be changed as things are, such as All accounts with one account. */
+.switch.disabled {
+  color: var(--muted);
+}
+
+.switch input:disabled {
+  opacity: 0.5;
+}
+
 .switch input {
   appearance: none;
   flex: none;
@@ -4118,7 +4129,7 @@ summary {
   color: var(--danger);
 }
 
-/* The sidebar's Calendar, at the top beside People, its settings showing on hover as an account's do. */
+/* The sidebar's Calendar, at the foot beside People, its settings showing on hover as an account's do. */
 .sidebar-calendar {
   display: flex;
   align-items: center;

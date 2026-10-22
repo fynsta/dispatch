@@ -93,9 +93,16 @@ if (seed.calendars?.length) {
   await api(`accounts/${account.id}/calendar`, { url: DEMO_CALDAV })
 }
 
-const client = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: email, pass: 'pass' }, logger: false })
-await client.connect()
-// A message may also give `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
+// Each mailbox a message goes to, by address: the account's, or with `account` one of the `others`.
+const clients = {}
+async function clientOf(address) {
+  if (!clients[address]) {
+    clients[address] = new ImapFlow({ ...servers.imap, secure: false, doSTARTTLS: false, auth: { user: address, pass: 'pass' }, logger: false })
+    await clients[address].connect()
+  }
+  return clients[address]
+}
+// A message may also give `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
 // (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
@@ -107,7 +114,8 @@ for (const m of seed.messages ?? []) {
   const id = `<${crypto.randomUUID()}@test.local>`
   const thread = m.replyTo ? ids[m.replyTo] : []
   if (m.id) ids[m.id] = [...thread, id]
-  const headers = [`From: ${m.from}`, `To: ${m.to ?? `${name} <${email}>`}`, `Subject: ${m.subject}`, `Date: ${date}`, `Message-ID: ${id}`, 'MIME-Version: 1.0']
+  const to = m.account ? seed.others.find((o) => o.email === m.account) : { name, email }
+  const headers = [`From: ${m.from}`, `To: ${m.to ?? `${to.name} <${to.email}>`}`, `Subject: ${m.subject}`, `Date: ${date}`, `Message-ID: ${id}`, 'MIME-Version: 1.0']
   if (m.cc) headers.push(`Cc: ${m.cc}`)
   if (m.replyTo) headers.push(`In-Reply-To: ${thread.at(-1)}`, `References: ${thread.join(' ')}`)
   headers.push(...(m.headers ?? []))
@@ -131,10 +139,12 @@ for (const m of seed.messages ?? []) {
   const body = m.mime ? [m.mime] : files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
   const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : [])]
   // A folder of the account's own is made the first time mail goes in it.
-  if (m.folder && !made.has(m.folder)) (made.add(m.folder), await client.mailboxCreate(m.folder).catch(() => {}))
+  const client = await clientOf(m.account ?? email)
+  const place = `${m.account ?? email} ${m.folder}`
+  if (m.folder && !made.has(place)) (made.add(place), await client.mailboxCreate(m.folder).catch(() => {}))
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }
-await client.logout()
+for (const client of Object.values(clients)) await client.logout()
 // `welcome`: the mail stays on the servers, but Dispatch forgets the account, so the video starts as a first run does and
 // the driver adds it again, with the servers' ports from `demo.servers`.
 if (seed.welcome) await api(`accounts/${account.id}`, undefined, 'DELETE')
