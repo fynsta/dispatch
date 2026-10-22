@@ -31,7 +31,7 @@ import type { AccountChanges } from './AccountSettings'
 import { SaveContactAccess } from './SaveContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
-import { setLanguage, t, tn, tx, useLanguage } from './i18n'
+import { locale, setLanguage, t, tn, tx, useLanguage } from './i18n'
 import { bodyStore } from './bodies'
 import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
@@ -42,6 +42,9 @@ import {
   api,
   apiFile,
   CONTACTS,
+  emlUrl,
+  importMail,
+  mboxUrl,
   displayName,
   events,
   FEEDS,
@@ -105,6 +108,7 @@ import { ContextMenu, Sidebar, TOGETHER, type View } from './Sidebar'
 import { Sash } from './Sash'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
+import { draggingMail, droppedMail, fileName, MAIL_ACCEPT } from './mailfiles'
 import { parseMailto, type MailLink } from './mailto'
 import { pdfName, printDocument } from './print'
 import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, titled } from './keys'
@@ -180,7 +184,7 @@ type ServerEvent =
 type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 type Trash = { account: Account; folder: Folder; size?: FolderSize }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -1303,20 +1307,32 @@ export function App() {
   // ——— Conversations dragged from the list onto a folder in the sidebar, as V moves them. ———
   const draggedThreads = useRef<Thread[] | null>(null)
 
-  /** A row dragged: those picked, if it is one of them, else it alone; feeds have no folders to go to. */
+  /**
+   * A row dragged: those picked, if it is one of them, else it alone; feeds have no folders to go to. Dropped on a folder
+   * in the Finder, or the desktop, they are saved there: a conversation of one message as an .eml file, else as mbox.
+   */
   function dragRows(i: number, e: DragEvent<HTMLElement>) {
     const row = threads[i]
     const list = checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row]
     if (list.some(isFeed)) return e.preventDefault()
     draggedThreads.current = list
     e.dataTransfer.setData('text/plain', list.map((t) => t.subject).join('\n'))
-    e.dataTransfer.effectAllowed = 'move'
+    if (desktop.filesKey) e.dataTransfer.setData('DownloadURL', downloadOf(list, desktop.filesKey))
+    e.dataTransfer.effectAllowed = 'copyMove'
     if (list.length < 2) return
     // More than one shows as how many, rather than as the row the pointer took.
     const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: tn(list.length, '{n} conversation', '{n} conversations') })
     document.body.append(badge)
     e.dataTransfer.setDragImage(badge, 12, 12)
     setTimeout(() => badge.remove())
+  }
+
+  /** What the Finder saves of conversations dropped there, as the browser takes it: "type:name:address". */
+  function downloadOf(list: Thread[], key: string) {
+    const messages = list.flatMap((t) => t.messages)
+    if (messages.length === 1) return `message/rfc822:${fileName(messages[0].subject, 'eml')}:${emlUrl(messages[0], key)}`
+    const name = list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length })
+    return `application/mbox:${fileName(name, 'mbox')}:${mboxUrl({ messages, name }, key)}`
   }
 
   const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
@@ -1510,7 +1526,7 @@ export function App() {
   }
 
   /** Files dropped on the window, with no message being written: a new one with them attached. */
-  async function composeWith(files: FileList) {
+  async function composeWith(files: FileList | File[]) {
     const id = writingAccount()
     if (!id) return
     try {
@@ -1520,21 +1536,27 @@ export function App() {
       notify((e as Error).message)
     }
   }
-  // Files dragged over the window, where dropping them starts a message: then it says so, all over it.
-  const [filesOver, setFilesOver] = useState(false)
-  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount())
+  // Files dragged over the window, where dropping them starts a message, or files of mail, which are imported into the
+  // folder shown: then it says which, all over it.
+  const [filesOver, setFilesOver] = useState<'compose' | 'import' | null>(null)
+  const takesFiles = (e: DragEvent) => carriesFiles(e) && !composing && !overlay && Boolean(writingAccount() || importFolder())
   const dropping = {
     onDragOver: (e: DragEvent) => {
       if (!takesFiles(e)) return
       e.preventDefault()
-      setFilesOver(true)
+      setFilesOver(importFolder() && draggingMail(e.dataTransfer) ? 'import' : 'compose')
     },
-    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(false),
+    onDragLeave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFilesOver(null),
     onDrop: (e: DragEvent) => {
-      setFilesOver(false)
+      setFilesOver(null)
       if (!takesFiles(e)) return
       e.preventDefault()
-      composeWith(e.dataTransfer.files)
+      const files = [...e.dataTransfer.files]
+      const mail = importFolder() ? droppedMail(e.dataTransfer) : Promise.resolve(null)
+      mail.then((found) => {
+        if (found) importFiles(found)
+        else if (writingAccount()) composeWith(files)
+      })
     },
   }
 
@@ -1715,6 +1737,75 @@ export function App() {
       notify((e as Error).message)
     }
   }
+
+  // Mail to keep, or to take to another app, is downloaded as a PDF is, and saved where the save dialog says.
+  function download(url: string) {
+    const link = document.createElement('a')
+    link.href = url
+    // Empty, it takes the name the server gives: the subject's, or the folder's.
+    link.download = ''
+    link.click()
+  }
+
+  /** Saves the message N and P are on as an .eml file, which every mail app opens. */
+  function saveEml() {
+    const [message] = reader.current?.printable(true).messages ?? []
+    if (message && message.accountId !== FEEDS) download(emlUrl(message))
+  }
+
+  /** Saves conversations as one mbox file: every message of the one open, from whatever folder, or of those picked. */
+  function saveMbox(list: Thread[]) {
+    const messages = list.filter((t) => !isFeed(t)).flatMap((t) => (t === openThread ? (openConversation ?? t.messages) : t.messages))
+    if (!messages.length) return
+    download(mboxUrl({ messages, name: list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }) }))
+  }
+
+  /** The folder shown, where mail is imported to: one account's, not All accounts' or a feed's. */
+  function importFolder() {
+    if (!view.account || view.account === FEEDS || (!view.folder && view.role && view.role !== 'inbox')) return undefined
+    // An account's view without a folder is its inbox.
+    const folder = folders[view.account]?.find((f) => (view.folder ? f.path === view.folder : f.role === 'inbox'))
+    return folder && { account: view.account, folder, name: folderName(folder) }
+  }
+
+  /**
+   * Imports files of mail, .eml, .emlx and mbox, as other mail apps export it, into the folder shown, one file after
+   * another. Mail the folder has already is left out, so a file imported again adds only what is new. Outlook's archives,
+   * .pst and .olm, go into a folder named after the file, with their own folders in it; the one that took the most shows.
+   */
+  async function importFiles(files: File[]) {
+    const into = importFolder()
+    if (!into || !files.length) return
+    const total = { imported: 0, skipped: 0, failed: 0 }
+    let made: string | undefined
+    let shown: string | undefined
+    let where = into.name
+    try {
+      for (const file of files) {
+        notify(t('Importing {file} into {folder}…', { file: file.name, folder: into.name }), false, 3_600_000)
+        const counts = await importMail(into.account, into.folder.path, file)
+        for (const key of ['imported', 'skipped', 'failed'] as const) total[key] += counts[key]
+        made = counts.folder ?? made
+        shown = counts.shown ?? shown
+      }
+      if (made) {
+        const listed = await refreshFolders()
+        where = listed[into.account]?.find((f) => f.path === made)?.name ?? where
+        show({ account: into.account, folder: shown ?? made })
+      }
+      const number = (n: number) => n.toLocaleString(locale())
+      const also = [
+        total.skipped && t('{n} already there', { n: number(total.skipped) }),
+        total.failed && t('{n} refused by the server', { n: number(total.failed) }),
+      ].filter(Boolean)
+      const imported = tn(total.imported, '{n} message imported into {folder}', '{n} messages imported into {folder}', { n: number(total.imported), folder: where })
+      notify(`${imported}${also.length ? ` (${also.join(', ')})` : ''}`, false, 6000)
+    } catch (e) {
+      notify((e as Error).message, false, 6000)
+    }
+    latestLoad.current('merge')
+  }
+  const importInput = useRef<HTMLInputElement>(null)
 
   /**
    * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
@@ -2652,6 +2743,32 @@ export function App() {
           ...(openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => print('pdf', true) }] : []),
         ]
       : []),
+    ...(mailOnly && openThread
+      ? [{ id: 'save-eml', label: openConversationLength > 1 ? t('Save this message as .eml') : t('Save as .eml'), group: t('Actions'), keys: k('save-eml'), run: saveEml }]
+      : []),
+    ...(mailOnly && targets().length
+      ? [
+          {
+            id: 'save-mbox',
+            label: targets().length > 1 ? t('Save {n} conversations as mbox', { n: targets().length }) : t('Save conversation as mbox'),
+            group: t('Actions'),
+            keys: k('save-mbox'),
+            run: () => saveMbox(targets()),
+          },
+        ]
+      : []),
+    ...(importFolder()
+      ? [
+          { id: 'import-mail', label: t('Import mail into {folder}', { folder: importFolder()!.name }), group: t('Folders'), keys: k('import-mail'), run: () => importInput.current?.click() },
+          {
+            id: 'export-folder',
+            label: t('Export {folder} as mbox', { folder: importFolder()!.name }),
+            group: t('Folders'),
+            keys: k('export-folder'),
+            run: () => download(mboxUrl({ account: importFolder()!.account, folder: importFolder()!.folder.path, name: importFolder()!.name })),
+          },
+        ]
+      : []),
     { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds
@@ -3383,9 +3500,21 @@ export function App() {
       )}
       {filesOver && (
         <div className="files-over" aria-hidden>
-          {t('Drop to write a message with them')}
+          {filesOver === 'import' ? t('Drop to import into {folder}', { folder: importFolder()?.name ?? '' }) : t('Drop to write a message with them')}
         </div>
       )}
+      <input
+        ref={importInput}
+        type="file"
+        multiple
+        hidden
+        accept={MAIL_ACCEPT}
+        aria-label={t('Mail to import')}
+        onChange={(e) => {
+          importFiles([...(e.target.files ?? [])])
+          e.target.value = ''
+        }}
+      />
       {composing && (
         <Composer
           key={composing.draft.kept}

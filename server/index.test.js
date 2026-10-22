@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => {
       emptyFolder: fn(async () => 0),
       deleteFolder: fn(),
       reconnect: fn(async () => {}),
+      sources: fn(),
     },
     smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },
     schedule: {
@@ -188,6 +189,24 @@ describe('who may ask', () => {
     expect((await fetch(`${base}/api/settings?token=wrong`)).status).toBe(401)
     expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-token': token } })).status).toBe(200)
     expect((await fetch(`${base}/api/settings?token=${token}`)).status).toBe(200)
+  })
+
+  it('lets mail dragged out to the Finder be fetched with the files key, which reads only messages as files', async () => {
+    const { id } = account('files@example.com')
+    mail.sources.mockImplementation(async function* () {
+      yield { source: Buffer.from('Subject: Grüße\r\n\r\nHello\r\n'), internalDate: new Date('2026-01-05T09:04:03Z'), flags: new Set(['\\Seen']) }
+    })
+    const { filesKey } = (await api('desktop')).body
+    expect(filesKey).toMatch(/^[\w-]{32}$/)
+    const eml = await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=${filesKey}`)
+    expect(eml.status).toBe(200)
+    expect(eml.headers.get('content-disposition')).toBe(`attachment; filename="Gr??e.eml"; filename*=UTF-8''Gr%C3%BC%C3%9Fe.eml`)
+    expect(await eml.text()).toBe('Subject: Grüße\r\n\r\nHello\r\n')
+    const mbox = await fetch(`${base}/api/mbox?account=${id}&folder=INBOX&name=Inbox&key=${filesKey}`)
+    expect(await mbox.text()).toBe('From MAILER-DAEMON Mon Jan  5 09:04:03 2026\nStatus: RO\nSubject: Grüße\n\nHello\n\n')
+    expect((await fetch(`${base}/api/eml?account=${id}&folder=INBOX&uid=7&key=wrong`)).status).toBe(401)
+    expect((await fetch(`${base}/api/settings?key=${filesKey}`)).status).toBe(401)
+    expect((await fetch(`${base}/api/import?account=${id}&folder=INBOX&key=${filesKey}`, { method: 'POST', body: 'x' })).status).toBe(401)
   })
 
   it('serves the UI without the token, under a policy that runs only its own scripts', async () => {
@@ -1338,7 +1357,7 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, filesKey: expect.any(String) })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
@@ -1393,7 +1412,7 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, filesKey: expect.any(String) })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()

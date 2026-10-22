@@ -117,7 +117,7 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean } = {
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string } = {
     quickLook: false,
     mailApp: null,
     login: null,
@@ -211,7 +211,7 @@ export class FakeServer {
 
   async fetch(input: string, init: RequestInit = {}) {
     const url = new URL(input, 'http://localhost')
-    const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: init.body ? JSON.parse(String(init.body)) : undefined }
+    const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body }
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
     // A route may end in :id, for any ID.

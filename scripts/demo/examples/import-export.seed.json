@@ -1,0 +1,10 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "id": "offsite", "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite: the 5th, the 12th or the 19th. Which week works for you?\n\nLena", "minutesAgo": 300, "seen": true },
+    { "id": "offsite-2", "replyTo": "offsite", "folder": "Sent", "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena@test.local>", "subject": "Re: Team offsite in May", "text": "The 12th works for me.\n\nMila", "minutesAgo": 240 },
+    { "replyTo": "offsite-2", "from": "Lena Vogel <lena@test.local>", "subject": "Re: Team offsite in May", "text": "Great, the 12th it is. I'll book the place by the lake.\n\nLena", "minutesAgo": 90 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 60 }
+  ]
+}

@@ -346,6 +346,24 @@ npm run package</code></pre>
               the File menu too.
             </p>
 
+            <h3>Import and export</h3>
+            <p>
+              Mail comes from other apps and goes to them as files every mail app reads. <kbd>⌘K</kbd> → <strong>Import mail into</strong> <em>folder</em>, or the File
+              menu, takes <code>.eml</code> files, Apple Mail's <code>.emlx</code> and mbox files, as Apple Mail, Thunderbird and Google Takeout export them, into the
+              folder shown; so does dropping them on the window, Apple Mail's exported <code>.mbox</code> folders too. Each message keeps its date, and whether it was
+              read or flagged where the file says so. Mail the folder has already is left out, so importing a file again adds only what is new.
+            </p>
+            <p>
+              Outlook's archives, a <code>.pst</code> from Outlook for Windows or an <code>.olm</code> from Outlook for Mac, bring their folders with them: they go into a
+              new folder named after the file, inside the folder shown if it is one of yours, else at the top, and Dispatch opens it once the import is done.
+            </p>
+            <p>
+              Reading, <strong>Save as .eml</strong> saves the message <kbd>N</kbd> and <kbd>P</kbd> are on, and <strong>Save conversation as mbox</strong> the whole
+              conversation, Sent included; in the list, it saves the conversations picked. <strong>Export</strong> <em>folder</em> <strong>as mbox</strong> saves every
+              message in the folder shown, read and flagged as it is, for another app to import. Conversations dragged from the list onto a folder in the Finder,
+              or the desktop, are saved there too: one message as an <code>.eml</code> file, more as mbox.
+            </p>
+
             <h3>Invitations</h3>
             <p>
               A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.
@@ -782,6 +800,8 @@ npm run package</code></pre>
                   <li>Show original <kbd>⌥⌘U</kbd></li>
                   <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
                   <li>Save as PDF, and Save this message as PDF, reading</li>
+                  <li>Save as .eml, or Save this message as .eml, reading</li>
+                  <li>Save conversation as mbox, or the conversations picked</li>
                   <li>Mark as spam / Not spam <kbd>!</kbd></li>
                   <li>Refresh <kbd>⌘R</kbd></li>
                   <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
@@ -856,6 +876,8 @@ npm run package</code></pre>
                   <li>Rename folder</li>
                   <li>Move folder</li>
                   <li>Delete folder</li>
+                  <li>Import mail into <em>folder</em>, the one shown</li>
+                  <li>Export <em>folder</em> as mbox</li>
                   <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
                   <li>Drafts, Sent, Snoozed, Done, Spam and Trash of all accounts</li>
                   <li>People <kbd>G</kbd> <kbd>P</kbd></li>
@@ -976,7 +998,7 @@ npm run package</code></pre>
               </div>
             </div>
             <p>
-              Compose, Search, Print, Save as PDF, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              Compose, Search, Print, Save as PDF, Save as .eml, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
               the window's: <kbd>C</kbd> typed in the composer stays a letter.
             </p>
             <h3>Changing them</h3>

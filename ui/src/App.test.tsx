@@ -2781,6 +2781,126 @@ describe('printing', () => {
   })
 })
 
+describe('import and export', () => {
+  const downloads = () => {
+    const clicked: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(decodeURIComponent(this.getAttribute('href')!))
+    })
+    return clicked
+  }
+
+  it('saves the message being read as .eml, and its whole conversation, Sent too, as mbox', async () => {
+    const server = await start()
+    const clicked = downloads()
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message')).toHaveLength(3))
+    runCommand('Save this message as .eml')
+    const last = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
+    expect(clicked[0]).toBe(`/api/eml?account=a1&folder=INBOX&uid=${last.uid}&token=`)
+    runCommand('Save conversation as mbox')
+    const url = new URL(clicked[1], 'http://localhost')
+    expect(url.pathname).toBe('/api/mbox')
+    expect(url.searchParams.get('name')).toBe('Lunch on Friday?')
+    expect(JSON.parse(url.searchParams.get('items')!).map((i: { folder: string }) => i.folder).sort()).toEqual(['INBOX', 'INBOX', 'Sent'])
+  })
+
+  it('exports the folder shown, and imports files picked into it, saying how many went in', async () => {
+    const server = twoAccounts()
+    server.on('POST import', (call) => ({ imported: call.params.get('folder') === 'Archive' ? 1240 : 0, skipped: 3, failed: 0 }))
+    await start(server)
+    const clicked = downloads()
+    openFolder('me@example.com', 'Done')
+    runCommand('Export Done as mbox')
+    expect(clicked).toEqual(['/api/mbox?account=a1&folder=Archive&name=Done&token='])
+    runCommand('Import mail into Done')
+    const input = screen.getByLabelText('Mail to import') as HTMLInputElement
+    const file = new File(['From x Tue Oct 20 07:30:00 2026\n'], 'Inbox.mbox')
+    fireEvent.change(input, { target: { files: [file] } })
+    await waitFor(() => expect(toast()).toHaveTextContent('1,240 messages imported into Done (3 already there)'))
+    const [call] = server.requests('POST import')
+    expect([call.params.get('account'), call.params.get('folder'), call.body]).toEqual(['a1', 'Archive', file])
+  })
+
+  it('imports mail files dropped on the window into the folder shown, and attaches any other', async () => {
+    const server = twoAccounts()
+    server.on('POST import', () => ({ imported: 1, skipped: 0, failed: 0 }))
+    await start(server)
+    openFolder('me@example.com', 'Done')
+    const app = document.querySelector('.app')!
+    const eml = new File(['Subject: Hi\n\nHello'], 'Hello.eml', { type: 'message/rfc822' })
+    const dropped = (file: File) => ({ dataTransfer: { types: ['Files'], items: [{ kind: 'file', type: file.type }], files: [file] } })
+    fireEvent.dragOver(app, dropped(eml))
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to import into Done')
+    fireEvent.drop(app, dropped(eml))
+    await waitFor(() => expect(toast()).toHaveTextContent('1 message imported into Done'))
+    expect(server.requests('POST import')[0].body).toBe(eml)
+    expect(document.querySelector('.composer')).toBeNull()
+
+    const pdf = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
+    fireEvent.dragOver(app, dropped(pdf))
+    expect(document.querySelector('.files-over')).toHaveTextContent('Drop to write a message with them')
+    fireEvent.drop(app, dropped(pdf))
+    expect(await screen.findByText('plan.pdf')).toBeInTheDocument()
+    expect(server.requests('POST import')).toHaveLength(1)
+  })
+
+  it('names the folder an Outlook archive was imported into after it, and opens the one in it with the most mail', async () => {
+    const server = twoAccounts()
+    server.on('POST import', () => {
+      server.folders.a1 = [...FOLDERS, { path: 'Outlook', name: 'Outlook', role: null }, { path: 'Outlook/Personal', name: 'Personal', role: null, parent: 'Outlook' }]
+      return { imported: 71, skipped: 0, failed: 0, folder: 'Outlook', shown: 'Outlook/Personal' }
+    })
+    await start(server)
+    openFolder('me@example.com', 'Done')
+    runCommand('Import mail into Done')
+    const archive = new File(['!BDN'], 'Outlook.pst')
+    fireEvent.change(screen.getByLabelText('Mail to import') as HTMLInputElement, { target: { files: [archive] } })
+    await waitFor(() => expect(toast()).toHaveTextContent('71 messages imported into Outlook'))
+    expect(server.requests('POST import')[0].params.get('name')).toBe('Outlook.pst')
+    await waitFor(() => expect(title()).toBe('Personal'))
+  })
+
+  it('gives a conversation dragged out to the Finder as a file: one message as .eml, more as mbox, without the token', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, filesKey: 'files-key' }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    const dragged = (subject: string) => {
+      const data: Record<string, string> = {}
+      const row = screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.row')!
+      fireEvent.dragStart(row, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), setDragImage: vi.fn(), effectAllowed: '' } })
+      return data.DownloadURL
+    }
+    const numbers = server.mail.find((m) => m.subject === 'Quarterly numbers')!
+    expect(dragged('Quarterly numbers')).toBe(`message/rfc822:Quarterly numbers.eml:http://localhost:3000/api/eml?account=a1&folder=INBOX&uid=${numbers.uid}&key=files-key`)
+    const [type, name, ...address] = dragged('Lunch on Friday?').split(':')
+    expect([type, name]).toEqual(['application/mbox', 'Lunch on Friday.mbox'])
+    const url = new URL(address.join(':'))
+    expect([url.pathname, url.searchParams.get('key'), url.searchParams.get('token')]).toEqual(['/api/mbox', 'files-key', null])
+    expect(JSON.parse(url.searchParams.get('items')!)).toHaveLength(2)
+  })
+
+  it('imports into an account’s inbox, shown without a folder named', async () => {
+    const server = twoAccounts()
+    server.on('POST import', () => ({ imported: 2, skipped: 0, failed: 0 }))
+    await start(server)
+    openFolder('me@example.com')
+    runCommand('Import mail into Inbox')
+    fireEvent.change(screen.getByLabelText('Mail to import') as HTMLInputElement, { target: { files: [new File(['From: a'], 'a.eml')] } })
+    await waitFor(() => expect(toast()).toHaveTextContent('2 messages imported into Inbox'))
+    expect(server.requests('POST import')[0].params.get('folder')).toBe('INBOX')
+  })
+
+  it('offers no import where mail has no one folder to go to, as in All accounts', async () => {
+    await start(twoAccounts())
+    press('k', { metaKey: true })
+    fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'Import' } })
+    expect(paletteItems().filter((i) => i?.startsWith('Import mail'))).toEqual([])
+  })
+})
+
 describe('mailbox settings', () => {
   it('lists every account’s filters under Filters, each under its name', async () => {
     const server = twoAccounts()

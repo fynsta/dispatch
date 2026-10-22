@@ -760,6 +760,116 @@ export function source(account, path, uid) {
   })
 }
 
+/**
+ * Every message in `path`, or those with `uids`, as it came, with `internalDate` and `flags`, without marking them read: over a
+ * connection of its own, so that reading out a large folder holds up nothing else.
+ */
+export async function* sources(account, path, uids) {
+  const client = await connection(account)
+  try {
+    const lock = await client.getMailboxLock(path, { readOnly: true })
+    try {
+      if (!client.mailbox.exists || uids?.length === 0) return
+      yield* client.fetch(uids ? pack(uids) : '1:*', { uid: true, source: true, internalDate: true, flags: true }, { uid: Boolean(uids) })
+    } finally {
+      lock.release()
+    }
+  } finally {
+    await client.logout().catch(() => {})
+  }
+}
+
+/**
+ * Puts mail from files into `path`, as mailfiles.js reads it: each message read and flagged as it was, dated as it was
+ * sent, but none whose Message-ID its folder has already, so that importing a file again adds only what is new. Over a
+ * connection of its own, like `sources`. `onProgress(imported)` hears of each one. One the server refuses is counted in
+ * `failed`; a connection lost ends the import, saying how far it got.
+ *
+ * Messages with `folders`, from Outlook's archives, go into a folder named after the file, `name`, with the archive's
+ * folders made again in it: inside `path` where that is a folder of the user's own, else at the top, as folders cannot go
+ * in Inbox, Sent and the others. A folder of that name already there is used again. Its path is answered as `folder`,
+ * and as `shown` the folder in it that took the most mail.
+ */
+export async function importInto(account, path, messages, { onProgress, name } = {}) {
+  const client = await connection(account)
+  const counts = { imported: 0, skipped: 0, failed: 0 }
+  const into = new Map() // folder → how many went in
+  let archive
+  try {
+    const list = await client.list()
+    const there = new Set(list.map((f) => f.path))
+    const delimiter = list.find((f) => f.path === path)?.delimiter ?? list.find((f) => f.delimiter)?.delimiter ?? '/'
+    const shown = list.find((f) => f.path === path)
+    const own = shown && !shown.specialUse && shown.path.toUpperCase() !== 'INBOX' && !SNOOZED.includes(shown.name)
+    // A folder's name may not have the delimiter in it, which would make it two.
+    const clean = (folder) => folder.replaceAll(delimiter, ' ').trim() || 'Folder'
+    const stem = clean(String(name ?? '').replace(/\.[^.]*$/, '') || 'Imported mail')
+    const folderOf = (m) => {
+      if (!m.folders) return path
+      archive ??= own ? `${path}${delimiter}${stem}` : stem
+      return [archive, ...m.folders.map(clean)].join(delimiter)
+    }
+
+    // Each folder is made, and those it is in, which a server may otherwise leave as names that hold only folders.
+    const made = async (folder) => {
+      const parts = folder.split(delimiter)
+      for (let i = archive ? archive.split(delimiter).length : parts.length; i <= parts.length; i++) {
+        const path = parts.slice(0, i).join(delimiter)
+        if (there.has(path) && !list.find((f) => f.path === path)?.flags.has('\\Noselect')) continue
+        await client.mailboxCreate(path).catch((error) => {
+          if (!/exist/i.test(`${error.responseText ?? ''} ${error.serverResponseCode ?? ''}`)) throw error
+        })
+        there.add(path)
+      }
+    }
+    const have = new Map() // folder → Message-IDs in it
+    const known = async (folder) => {
+      if (have.has(folder)) return have.get(folder)
+      const ids = new Set()
+      if (!there.has(folder) || list.find((f) => f.path === folder)?.flags.has('\\Noselect')) {
+        await made(folder)
+      } else {
+        await client.mailboxOpen(folder, { readOnly: true })
+        if (client.mailbox.exists) for await (const m of client.fetch('1:*', { envelope: true })) if (m.envelope?.messageId) ids.add(m.envelope.messageId)
+        await client.mailboxClose()
+      }
+      have.set(folder, ids)
+      return ids
+    }
+
+    for await (const m of messages) {
+      const folder = folderOf(m)
+      // The archive's folder shows, even where none of its mail is at its top.
+      if (archive && !have.has(archive)) await known(archive)
+      const ids = await known(folder)
+      if (m.messageId && ids.has(m.messageId)) {
+        counts.skipped++
+        continue
+      }
+      try {
+        const flags = [m.seen && '\\Seen', m.flagged && '\\Flagged'].filter(Boolean)
+        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error('The server did not take it.')
+        if (m.messageId) ids.add(m.messageId)
+        into.set(folder, (into.get(folder) ?? 0) + 1)
+        counts.imported++
+        onProgress?.(counts.imported)
+      } catch (error) {
+        if (!client.usable) throw Object.assign(new Error(`${counts.imported} messages were imported before ${account.email} could no longer be reached.`), counts)
+        counts.failed++
+        log.warn('import: a message was refused', { ...about(account), error })
+      }
+    }
+  } finally {
+    await client.logout().catch(() => {})
+  }
+  // The folders made show once listed again.
+  if (archive) await folders(account).catch((error) => log.warn('import: could not list the folders again', { ...about(account), error }))
+  log.info('import: done', { ...about(account), ...counts, archive: Boolean(archive) })
+  // The folder that took the most mail is the one to show, as the archive's own folder may hold only folders.
+  const most = [...into].reduce((a, b) => (b[1] > a[1] ? b : a), [archive, 0])[0]
+  return archive ? { ...counts, folder: archive, shown: most } : counts
+}
+
 /** The headers that say how to unsubscribe from a message's list, without marking it read. */
 export function listHeaders(account, path, uid) {
   return inMailbox(account, path, async (client) => {

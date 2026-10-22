@@ -313,6 +313,18 @@ window.demo = (() => {
   }
   const answered = (id, body) => (asked.get(id)?.(body), asked.delete(id))
 
+  /** A file of this checkout, by its path from the top, as a File named `name`, to drop or pick: an archive to import, say. */
+  const reading = new Map()
+  let reads = 0
+  function fileOf(path, name = path.split('/').at(-1), type = '') {
+    const id = ++reads
+    console.log(`demo-file:${id} ${path}`)
+    return new Promise((resolve, reject) =>
+      reading.set(id, (content) => (content === null ? reject(new Error(`No file ${path} in this checkout`)) : resolve(new File([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))], name, { type })))),
+    )
+  }
+  const fileRead = (id, content) => (reading.get(id)?.(content), reading.delete(id))
+
   // Google's or Microsoft's consent page, which signing in again opens in the browser: with PROVIDERS=1 the stand-ins in
   // providers/ keep it, and this draws it over the app, as the browser would show it, for the driver to allow.
   const WORDS = {
@@ -373,7 +385,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

@@ -108,6 +108,13 @@ app.whenReady().then(async () => {
         .then((r) => r.json())
         .catch((e) => ({ error: e.message }))
         .then((body) => win.webContents.executeJavaScript(`window.demo.answered(${ask[1]}, ${JSON.stringify(body)})`))
+    // A file of this checkout the driver asks for, such as an archive to import, which the page cannot read itself.
+    const file = /^demo-file:(\d+) (.+)$/.exec(event.message ?? '')
+    if (file) {
+      const where = path.resolve(file[2])
+      const content = where.startsWith(process.cwd() + path.sep) ? fs.readFileSync(where).toString('base64') : null
+      win.webContents.executeJavaScript(`window.demo.fileRead(${file[1]}, ${JSON.stringify(content)})`)
+    }
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })

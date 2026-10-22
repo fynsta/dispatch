@@ -1,4 +1,5 @@
 import express from 'express'
+import { simpleParser } from 'mailparser'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { getAccount, listAccounts, removeAccount, removeSmime, saveAccount, saveAnswer, saveSmime, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
@@ -21,6 +22,7 @@ import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
+import { fileName, mboxEntry, messagesIn } from './mailfiles.js'
 import * as mute from './mute.js'
 import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
@@ -215,7 +217,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     }
   })
 
-  app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token ? next() : res.status(401).json({ error: 'Not authorised.' })))
+  // Mail dragged out of the window to the Finder is fetched by the browser, which says no token; it goes with a key of its
+  // own, which only reads messages as files, as macOS may keep where a file came from.
+  const filesKey = randomBytes(24).toString('base64url')
+  const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && req.query.key === filesKey
+  app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) ? next() : res.status(401).json({ error: 'Not authorised.' })))
   app.use(express.json({ limit: '50mb' }))
 
   app.get('/api/events', (req, res) => {
@@ -585,6 +591,62 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/source', async (req, res) => {
     const { account, folder, uid } = req.query
     res.json({ source: await mail.source(getAccount(account), folder, uid) })
+  })
+
+  // A message to keep or take to another app, as an .eml file named after its subject.
+  app.get('/api/eml', async (req, res) => {
+    const { account, folder, uid } = req.query
+    let source
+    for await (const m of mail.sources(getAccount(account), folder, [Number(uid)])) source = m.source
+    if (!source) return res.status(404).json({ error: 'This message is gone; it may have been moved.' })
+    // The subject from the headers alone, which may be in another charset or encoded.
+    const end = source.indexOf('\r\n\r\n')
+    const headers = end === -1 ? source : source.subarray(0, end + 4)
+    res.attachment(fileName((await simpleParser(headers)).subject, 'eml')).type('message/rfc822').send(source)
+  })
+
+  // Mail as an mbox file, which other mail apps import: a whole folder, or `items`, the messages of conversations, as
+  // JSON [{ accountId, folder, uid }], named `name`. It is written as it is read, so that a large folder is never held at once.
+  app.get('/api/mbox', async (req, res) => {
+    const items = req.query.items ? JSON.parse(req.query.items) : [{ accountId: req.query.account, folder: req.query.folder }]
+    const groups = Map.groupBy(items, (i) => JSON.stringify([i.accountId, i.folder]))
+    res.attachment(fileName(req.query.name, 'mbox')).type('application/mbox')
+    try {
+      for (const [key, group] of groups) {
+        const [accountId, folder] = JSON.parse(key)
+        const uids = group.some((i) => i.uid === undefined) ? undefined : group.map((i) => Number(i.uid))
+        for await (const m of mail.sources(getAccount(accountId), folder, uids)) {
+          if (!res.write(mboxEntry(m.source, m.internalDate, m.flags))) await once(res, 'drain')
+          if (res.destroyed) return
+        }
+      }
+      res.end()
+    } catch (error) {
+      log.warn('export: could not write mbox', { error })
+      // Once the file has begun, the download can only stop short, which says it did not finish.
+      if (res.headersSent) res.destroy(error)
+      else throw error
+    }
+  })
+
+  // Mail from another app: an .eml, .emlx or mbox file, or Outlook's .pst or .olm named `name`, its content the request's
+  // body, into `folder` (see importInto). What is taking long says how far it got, every 250 messages.
+  app.post('/api/import', async (req, res) => {
+    const { account: accountId, folder, name } = req.query
+    const account = getAccount(accountId)
+    try {
+      const counts = await mail.importInto(account, folder, messagesIn(req), {
+        name,
+        onProgress: (imported) => imported % 250 === 0 && broadcast({ type: 'notice', text: `Importing… ${imported.toLocaleString('en')} messages so far` }),
+      })
+      res.json(counts)
+    } catch (error) {
+      // A file that is not mail is the user's to change, not a failure.
+      if (error.status !== 400) throw error
+      res.status(400).json({ error: error.message })
+    } finally {
+      broadcast({ type: 'mail', accountId })
+    }
   })
 
   app.get('/api/attachment', async (req, res) => {
@@ -994,10 +1056,19 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
-  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own.
+  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own;
+  // and the key mail dragged out to the Finder is fetched with.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
-    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), login: desktop?.login ? desktop.login.on() : null, print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf), windows: Boolean(desktop?.windows) }),
+    res.json({
+      quickLook: Boolean(desktop?.quickLook),
+      mailApp: mailApp(),
+      login: desktop?.login ? desktop.login.on() : null,
+      print: Boolean(desktop?.print),
+      pdf: Boolean(desktop?.pdf),
+      windows: Boolean(desktop?.windows),
+      filesKey,
+    }),
   )
 
   app.post('/api/desktop/mail-app', (req, res) => {

@@ -450,6 +450,30 @@ export const query = (params: Record<string, string | number | undefined>) =>
 export const attachmentUrl = (m: Summary, index: number) =>
   `/api/attachment?${query({ account: m.accountId, folder: m.folder, uid: m.uid, index, token })}`
 
+/**
+ * A message as an .eml file to save, named after its subject. With `key`, the server's key for mail dragged out to the
+ * Finder, it is a whole address the browser fetches without the token.
+ */
+export const emlUrl = (m: Summary, key?: string) =>
+  `${key ? location.origin : ''}/api/eml?${query({ account: m.accountId, folder: m.folder, uid: m.uid, ...(key ? { key } : { token }) })}`
+/** Mail as an mbox file to save: a folder's, or these messages', named `name`; `key` as for emlUrl. */
+export const mboxUrl = (of: { account: string; folder: string; name: string } | { messages: Summary[]; name: string }, key?: string) =>
+  `${key ? location.origin : ''}/api/mbox?${query({
+    ...('messages' in of ? { items: JSON.stringify(of.messages.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid }))), name: of.name } : of),
+    ...(key ? { key } : { token }),
+  })}`
+
+/**
+ * Imports a file of mail, .eml, .emlx, mbox, or Outlook's .pst or .olm, into a folder; says how many messages went in,
+ * were there already or were refused, and for Outlook's, the folder made for it and the one in it that took the most.
+ */
+export async function importMail(account: string, folder: string, file: File): Promise<{ imported: number; skipped: number; failed: number; folder?: string; shown?: string }> {
+  const response = await fetch(`/api/import?${query({ account, folder, name: file.name })}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: file })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? `${response.status} ${response.statusText}`)
+  return data
+}
+
 /** The picture of whoever has `address`, where one of the Google accounts knows it; else the server answers 404. */
 export const pictureUrl = (address: string) => `/api/picture?${query({ address, token })}`
 /** A feed's site's icon, by the version `list` gives, so that a new one is fetched anew. */

@@ -68,6 +68,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |
 | mailto: and dispatch: links | `/api/events` (`tell`) | `mailto.ts`, `links.ts`, `App.tsx` (`openLink`) |
 | Printing, PDF | `/api/print`, `/api/pdf` | `print.ts`, `main.js` (`print`) |
+| Import and export: .eml, .emlx, mbox, Outlook's .pst and .olm; dragging mail out to the Finder | `mailfiles.js` (reading and writing the files), `archives.js` (.pst, .olm), `mail.js` (`sources`, `importInto`), `/api/eml`, `/api/mbox` (and `filesKey` in `index.js`), `/api/import` | `mailfiles.ts` (what was dropped), `App.tsx` (`saveEml`, `saveMbox`, `importFiles`, `importFolder`, `dropping`, `downloadOf` in `dragRows`) |
 
 ## People, feeds, calendar, AI
 
