@@ -1,9 +1,9 @@
-import { BookmarkPlus, Search, X } from 'lucide-react'
-import { useId, useState } from 'react'
-import type { SavedSearch } from './api'
-import { t } from './i18n'
+import { BookmarkPlus, Clock, CornerDownRight, Search, X } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { api, type Contact, type SavedSearch } from './api'
+import { phrase, t } from './i18n'
 import { titled } from './keys'
-import { suggested } from './searches'
+import { completions, recentOf, suggested, wantsPeople, type Completion } from './searches'
 
 type Props = {
   text: string
@@ -12,34 +12,71 @@ type Props = {
   asking: boolean
   placeholder: string
   searches: SavedSearch[]
+  /** The searches typed lately, newest first. */
+  recent: string[]
   /** The saved search the list shows, left out of the suggestions; and whether there is a search to save. */
   shown?: SavedSearch
   savable: boolean
   saveKey?: string
-  onSubmit: () => void
+  /** Searches for what the field says, or for a recent search picked. */
+  onSubmit: (text?: string) => void
   onPick: (search: SavedSearch) => void
   onSave: () => void
   onClose: () => void
 }
 
+/** What shows below the field: the term being typed completed, a saved search, or a recent one. */
+type Item = { kind: 'complete'; completion: Completion } | { kind: 'saved'; search: SavedSearch } | { kind: 'recent'; query: string }
+const HEADS = { complete: null, saved: phrase('Saved'), recent: phrase('Recent') }
+
 /**
- * The search field in the toolbar. Below it, while it has focus, the saved searches whose name or words have what is
- * typed, all of them while nothing is: ↓ and ↑ go through them, ↵ or a click opens one, and ↵ with none picked searches
- * for what is typed. The bookmark saves the search, as ⌘S does.
+ * The search field in the toolbar. Below it, while it has focus: the term being typed completed, an operator or after
+ * from:, to:, cc: or with: a person; then the saved searches whose name or words have what is typed, and the searches
+ * typed lately that have it, all of them while nothing is. ↓ and ↑ go through them; ↵ or a click completes the term or
+ * searches, and ↵ with none picked searches for what is typed. Tab completes with the one picked, or the first.
+ * The bookmark saves the search, as ⌘S does.
  */
-export function SearchField({ text, onText, asking, placeholder, searches, shown, savable, saveKey, onSubmit, onPick, onSave, onClose }: Props) {
+export function SearchField({ text, onText, asking, placeholder, searches, recent, shown, savable, saveKey, onSubmit, onPick, onSave, onClose }: Props) {
   const id = useId()
   const [focused, setFocused] = useState(true)
   const [at, setAt] = useState(-1)
-  const list = focused && !asking ? suggested(searches, text, shown?.id) : []
-  const picked = list[at]
+  // The people to complete names with, fetched once a term wants them, while the field is open.
+  const [people, setPeople] = useState<Contact[] | null>(null)
+  const asked = useRef(false)
+  const wanted = wantsPeople(text)
+  useEffect(() => {
+    if (!wanted || asked.current) return
+    asked.current = true
+    api<Contact[]>('contacts').then(setPeople, () => setPeople([]))
+  }, [wanted])
+
+  const items: Item[] =
+    focused && !asking
+      ? [
+          ...completions(text, people).map((completion): Item => ({ kind: 'complete', completion })),
+          ...suggested(searches, text, shown?.id).map((search): Item => ({ kind: 'saved', search })),
+          ...recentOf(recent, text, searches).map((query): Item => ({ kind: 'recent', query })),
+        ]
+      : []
+  const picked = items[at]
   const type = (value: string) => (setAt(-1), onText(value))
+  /** A completion goes into the field, which keeps the focus to type on; a search searches. */
+  function choose(item: Item) {
+    setAt(-1)
+    // Set as a whole, the value leaves the caret at its end, to type on.
+    if (item.kind === 'complete') return onText(item.completion.text)
+    if (item.kind === 'saved') return onPick(item.search)
+    onText(item.query)
+    onSubmit(item.query)
+  }
+  const keyOf = (item: Item) => (item.kind === 'complete' ? `c:${item.completion.text}` : item.kind === 'saved' ? `s:${item.search.id}` : `r:${item.query}`)
+
   return (
     <form
       className="search"
       onSubmit={(e) => {
         e.preventDefault()
-        if (picked) return (setAt(-1), onPick(picked))
+        if (picked) return choose(picked)
         onSubmit()
       }}
     >
@@ -48,9 +85,9 @@ export function SearchField({ text, onText, asking, placeholder, searches, shown
         autoFocus
         role="combobox"
         aria-label={t('Search')}
-        aria-expanded={list.length > 0}
-        aria-controls={`${id}-saved`}
-        aria-activedescendant={picked ? `${id}-${picked.id}` : undefined}
+        aria-expanded={items.length > 0}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={picked ? `${id}-${at}` : undefined}
         aria-autocomplete="list"
         value={text}
         readOnly={asking}
@@ -60,10 +97,16 @@ export function SearchField({ text, onText, asking, placeholder, searches, shown
         onBlur={() => (setFocused(false), setAt(-1))}
         onKeyDown={(e) => {
           if (e.key === 'Escape') return picked ? setAt(-1) : onClose()
-          if (!list.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
+          // Tab completes the term typed, with the completion picked or the first; elsewhere it goes on as it would.
+          if (e.key === 'Tab' && !e.shiftKey) {
+            const completion = picked?.kind === 'complete' ? picked : items.find((i) => i.kind === 'complete')
+            if (completion) (e.preventDefault(), choose(completion))
+            return
+          }
+          if (!items.length || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return
           e.preventDefault()
           const by = e.key === 'ArrowDown' ? 1 : -1
-          setAt((i) => (i + by < -1 ? list.length - 1 : i + by >= list.length ? -1 : i + by))
+          setAt((i) => (i + by < -1 ? items.length - 1 : i + by >= items.length ? -1 : i + by))
         }}
         placeholder={placeholder}
       />
@@ -75,25 +118,49 @@ export function SearchField({ text, onText, asking, placeholder, searches, shown
       <button type="button" className="icon small" onClick={onClose} title={`${t('Close')}  Esc`}>
         <X size={14} />
       </button>
-      {list.length > 0 && (
-        <div className="search-saved" role="listbox" id={`${id}-saved`} aria-label={t('Saved searches')}>
-          {list.map((s, i) => (
-            <div
-              key={s.id}
-              id={`${id}-${s.id}`}
-              role="option"
-              aria-selected={i === at}
-              className={i === at ? 'on' : undefined}
-              // Keeps the focus in the field, which a click would take.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setAt(i)}
-              onClick={() => (setAt(-1), onPick(s))}
-            >
-              <Search size={13} />
-              <span className="name">{s.name}</span>
-              <span className="query">{s.query}</span>
-            </div>
-          ))}
+      {items.length > 0 && (
+        <div className="search-saved" role="listbox" id={`${id}-list`} aria-label={t('Suggestions')}>
+          {items.map((item, i) => {
+            const head = HEADS[item.kind]
+            return (
+              <Fragment key={keyOf(item)}>
+                {head && items[i - 1]?.kind !== item.kind && (
+                  <div className="search-head" role="presentation">
+                    {t(head)}
+                  </div>
+                )}
+                <div
+                  id={`${id}-${i}`}
+                  role="option"
+                  aria-selected={i === at}
+                  className={[item.kind, i === at && 'on'].filter(Boolean).join(' ')}
+                  // Keeps the focus in the field, which a click would take.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setAt(i)}
+                  onClick={() => choose(item)}
+                >
+                  {item.kind === 'complete' ? (
+                    <>
+                      <CornerDownRight size={13} />
+                      <span className="term">{item.completion.label}</span>
+                      {(item.completion.name || item.completion.hint) && <span className="hint">{item.completion.name ?? t(item.completion.hint!)}</span>}
+                    </>
+                  ) : item.kind === 'saved' ? (
+                    <>
+                      <Search size={13} />
+                      <span className="name">{item.search.name}</span>
+                      <span className="query">{item.search.query}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock size={13} />
+                      <span className="query recent">{item.query}</span>
+                    </>
+                  )}
+                </div>
+              </Fragment>
+            )
+          })}
         </div>
       )}
     </form>

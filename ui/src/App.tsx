@@ -93,7 +93,7 @@ import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { SearchField } from './SearchField'
 import { SearchSettings } from './SearchSettings'
-import { savedOf, savedShown, viewOf } from './searches'
+import { savedOf, savedShown, viewOf, withRecent } from './searches'
 import { useEventActions } from './Events'
 import { Contacts, filterContacts } from './Contacts'
 import { emptyKindOf } from './EmptyArt'
@@ -2715,6 +2715,12 @@ export function App() {
   const shownSaved = savedShown(searches, view, search)
   const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list })
 
+  /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
+  function searchTyped(query: string) {
+    setSearch(query)
+    if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
+  }
+
   /** ⌘S, or ⌘K → Save this search: what the field says, or what was searched for, by a name typed in the palette. */
   function saveSearch() {
     const query = (searchText ?? search).trim()
@@ -2772,6 +2778,9 @@ export function App() {
         ]
       : []),
     ...searches.map((s) => ({ id: `saved:${s.id}`, label: s.name, group: t('Saved searches'), run: () => openSaved(s) })),
+    ...(settings.recentSearches?.length
+      ? [{ id: 'clear-recent-searches', label: t('Clear recent searches'), group: t('Searches'), run: () => (saveSettings({ recentSearches: [] }), notify(t('Cleared recent searches'))) }]
+      : []),
   ]
 
   const short = (a: Account) => shortName(a, accounts ?? [])
@@ -3563,13 +3572,14 @@ export function App() {
               asking={asking}
               placeholder={settings.ai?.ready ? t('Search, as in Gmail: from:, is:unread… or ? and words') : t('Search, as in Gmail: from:, is:unread, is:other…')}
               searches={searches}
+              recent={settings.recentSearches ?? []}
               shown={shownSaved}
               savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
               saveKey={k('save-search')}
-              onSubmit={() => {
-                const said = settings.ai?.ready && searchText.trim().match(/^\?\s*(.+)/)?.[1]
+              onSubmit={(text = searchText) => {
+                const said = settings.ai?.ready && text.trim().match(/^\?\s*(.+)/)?.[1]
                 if (said) return void searchAsSaid(said)
-                setSearch(searchText.trim())
+                searchTyped(text.trim())
                 ;(document.activeElement as HTMLElement)?.blur()
               }}
               onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}

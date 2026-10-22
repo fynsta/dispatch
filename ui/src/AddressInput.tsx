@@ -11,7 +11,7 @@ function loadContacts() {
 }
 
 /** People whose name has a word starting with `text`, or whose address does; names and addresses that start with it come first. */
-function suggest(list: Contact[], text: string, taken: string) {
+export function suggest(list: Contact[], text: string, taken: string) {
   const term = text.trim().toLowerCase()
   if (!term) return []
   const rank = (c: Contact) => {

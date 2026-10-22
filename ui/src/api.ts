@@ -310,6 +310,8 @@ export type Settings = {
   ai?: AiState
   /** The searches kept by a name, in the sidebar under Searches and in ⌘K, in the order they were saved. */
   searches?: SavedSearch[]
+  /** The searches typed lately, newest first, suggested below the search field. */
+  recentSearches?: string[]
 }
 /** A search kept by a name: the words searched for, and the list they were searched in, an account's, a folder or all accounts'. */
 export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string }

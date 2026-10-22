@@ -1013,6 +1013,33 @@ kbd {
   font-weight: 500;
 }
 
+/* Saved and Recent, over theirs. */
+.search-saved .search-head {
+  padding: var(--s2) var(--s3) 2px;
+  color: var(--muted);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-saved .term {
+  flex: none;
+  color: var(--fg);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.search-saved .hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.search-saved .query.recent {
+  color: var(--fg);
+}
+
 .search-saved .query {
   overflow: hidden;
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;

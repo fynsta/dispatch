@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { savedOf, savedShown, suggested, viewOf, whenOf } from './searches'
+import { completions, recentOf, savedOf, savedShown, suggested, viewOf, wantsPeople, whenOf, withRecent } from './searches'
 
 const lunch = { id: 's1', name: 'Lunch', query: 'lunch' }
 const work = { id: 's2', name: 'From Ben at work', query: 'from:ben', account: 'a2', folder: 'Archive' }
@@ -33,5 +33,33 @@ describe('saved searches', () => {
       when: { from: 'anna' },
       left: ['is:unread', '-from:ben', 'OR', 'from:carl', 'before:2026-01-01'],
     })
+  })
+
+  it('completes the operator typed last, in place, keeping a - before it', () => {
+    expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment '])
+    expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed'])
+    expect(completions('-fr', null)).toEqual([{ text: '-from:', label: '-from:', hint: 'Mail from someone' }])
+    expect(completions('is:unread', null)).toEqual([])
+    expect(completions('lunch ', null)).toEqual([])
+  })
+
+  it('completes a person after from:, to:, cc: and with:, once the people are there', () => {
+    const people = [
+      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9 },
+      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
+    ]
+    expect(wantsPeople('x to:an')).toBe(true)
+    expect(wantsPeople('x subject:an')).toBe(false)
+    expect(completions('to:an', null)).toEqual([])
+    expect(completions('x TO:an', people)).toEqual([{ text: 'x to:anna@example.com ', label: 'to:anna@example.com', name: 'Anna Schmidt' }])
+    expect(completions('from:', people).map((c) => c.label)).toEqual(['from:ben@example.com', 'from:anna@example.com'])
+  })
+
+  it('keeps recent searches newest first, once, and shows those that have what is typed but aren’t saved', () => {
+    expect(withRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c'])
+    expect(withRecent(['1', '2', '3', '4', '5', '6', '7', '8'], 'new')).toHaveLength(8)
+    expect(recentOf(['lunch', 'numbers', 'lunch menu'], '', [lunch])).toEqual(['numbers', 'lunch menu'])
+    expect(recentOf(['lunch', 'numbers', 'lunch menu'], 'lun', [])).toEqual(['lunch', 'lunch menu'])
+    expect(recentOf(['lunch'], 'lunch', [])).toEqual([])
   })
 })

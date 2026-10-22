@@ -414,4 +414,6 @@ export default {
   'Make a step': 'Zum Schritt machen',
   'Its conversation': 'Ihre Konversation',
   'Today, upcoming, anytime, lists': 'Heute, demnächst, irgendwann, Listen',
+  'Clear recent searches': 'Letzte Suchen löschen',
+  'Cleared recent searches': 'Letzte Suchen gelöscht',
 } satisfies Record<string, string>

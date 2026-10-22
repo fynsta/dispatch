@@ -24,6 +24,7 @@ import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
 import Reader from './de/Reader'
 import SaveContact from './de/SaveContact'
+import SearchField from './de/SearchField'
 import SearchSettings from './de/SearchSettings'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
@@ -46,6 +47,7 @@ import Links from './de/links'
 import Print from './de/print'
 import Tasks from './de/tasks'
 import Times from './de/times'
+import Searches from './de/searches'
 
 /** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
 export const TABLES: Record<string, Record<string, string>> = {
@@ -74,6 +76,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   PgpKey: PgpKey,
   Reader: Reader,
   SaveContact: SaveContact,
+  SearchField: SearchField,
   SearchSettings: SearchSettings,
   Sash: Sash,
   Settings: Settings,
@@ -95,6 +98,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   links: Links,
   print: Print,
   tasks: Tasks,
+  searches: Searches,
   times: Times,
 }
 

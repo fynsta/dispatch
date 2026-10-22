@@ -3301,3 +3301,71 @@ describe('saved searches', () => {
     expect(screen.getByText('From the search “subject:invoice”.')).toBeInTheDocument()
   })
 })
+
+describe('completing a search', () => {
+  const options = () => [...document.querySelectorAll('.search-saved [role=option]')].map((o) => o.textContent)
+  const heads = () => [...document.querySelectorAll('.search-saved .search-head')].map((h) => h.textContent)
+
+  it('completes an operator as it is typed, with Tab or ↵', async () => {
+    const server = await start()
+    press('/')
+    await userEvent.type(searchField()!, 'lunch ha')
+    expect(options()).toEqual(['has:attachmentMail with files'])
+    await userEvent.keyboard('{Tab}')
+    expect(searchField()).toHaveValue('lunch has:attachment ')
+    expect(searchField()).toHaveFocus()
+    await userEvent.type(searchField()!, '-is:u')
+    expect(options()).toEqual(['-is:unreadUnread mail'])
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    expect(searchField()).toHaveValue('lunch has:attachment -is:unread ')
+    // Completing doesn't search; ↵ then does.
+    expect(server.requests('GET messages').every((r) => !r.params.get('q'))).toBe(true)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lunch has:attachment -is:unread'))
+  })
+
+  it('completes a person after from:, to:, cc: and with:, by their address', async () => {
+    const server = inbox()
+    server.contacts = [
+      { name: 'Anna Schmidt', address: 'anna@example.com', weight: 5 },
+      { name: 'Ben Okafor', address: 'ben@example.com', weight: 9 },
+    ]
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'from:')
+    // Those written to most first, while no name is typed.
+    await waitFor(() => expect(options()).toEqual(['from:ben@example.comBen Okafor', 'from:anna@example.comAnna Schmidt']))
+    await userEvent.type(searchField()!, 'schm')
+    expect(options()).toEqual(['from:anna@example.comAnna Schmidt'])
+    await userEvent.keyboard('{Tab}')
+    expect(searchField()).toHaveValue('from:anna@example.com ')
+    await userEvent.type(searchField()!, 'with:b')
+    expect(options()).toEqual(['with:ben@example.comBen Okafor'])
+  })
+
+  it('keeps the searches typed, newest first, shows them below the saved ones, and clears them', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    await start(server)
+    for (const query of ['numbers', 'sale', 'numbers']) {
+      press('/')
+      await userEvent.clear(searchField()!)
+      await userEvent.type(searchField()!, `${query}{Enter}`)
+      await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe(query))
+    }
+    expect(server.settings.recentSearches).toEqual(['numbers', 'sale'])
+    press('Escape')
+    press('/')
+    expect(heads()).toEqual(['Saved', 'Recent'])
+    expect(options()).toEqual(['Lunchlunch', 'numbers', 'sale'])
+    await userEvent.type(searchField()!, 'sa')
+    expect(options()).toEqual(['sale'])
+    fireEvent.click(document.querySelector('.search-saved .recent')!)
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('sale'))
+    expect(searchField()).toHaveValue('sale')
+    expect(server.settings.recentSearches).toEqual(['sale', 'numbers'])
+    runCommand('Clear recent searches')
+    await toasted('Cleared recent searches')
+    expect(server.settings.recentSearches).toEqual([])
+  })
+})

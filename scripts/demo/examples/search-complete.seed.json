@@ -1,0 +1,13 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    { "from": "Northwind Hosting <billing@northwind.test>", "subject": "Invoice 2026-104 for October", "text": "Hi Mila,\n\nyour invoice for October is attached.\n\nNorthwind Hosting", "minutesAgo": 30 },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 90 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nthe Q3 numbers are in.\n\nJonas", "minutesAgo": 150 },
+    { "from": "Paperwork Co <accounts@paperwork.test>", "subject": "Your invoice from Paperwork Co", "text": "Thank you for your order. Invoice PW-5521 is attached.", "minutesAgo": 600 },
+    { "from": "Anna Schmidt <anna@test.local>", "subject": "Lunch on Friday?", "text": "Hi Mila,\n\nlunch on Friday?\n\nAnna", "minutesAgo": 900 },
+    { "from": "City Power <service@citypower.test>", "subject": "Invoice for September", "text": "Your electricity invoice for September is ready.", "minutesAgo": 2900 },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Slides for the kick-off", "text": "Hi Mila,\n\nhere are the slides.\n\nLena", "minutesAgo": 3200 }
+  ]
+}

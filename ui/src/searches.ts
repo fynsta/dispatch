@@ -1,4 +1,6 @@
-import type { FilterWhen, SavedSearch } from './api'
+import { suggest } from './AddressInput'
+import type { Contact, FilterWhen, SavedSearch } from './api'
+import { phrase } from './i18n'
 import type { View } from './Sidebar'
 
 /** The list a saved search searches in: the view it was saved in. */
@@ -48,3 +50,68 @@ export function whenOf(query: string): { when: FilterWhen; left: string[] } {
   if (words.length) when.words = words.join(' ')
   return { when, left }
 }
+
+/** The terms search knows, as they complete, with what each finds; `t` gives the hint in the language shown. */
+export const OPERATORS: { term: string; hint: string }[] = [
+  { term: 'from:', hint: phrase('Mail from someone') },
+  { term: 'to:', hint: phrase('Mail to someone, or copied to them') },
+  { term: 'with:', hint: phrase('Mail from, to or copied to someone') },
+  { term: 'cc:', hint: phrase('Mail copied to someone') },
+  { term: 'subject:', hint: phrase('Words in the subject') },
+  { term: 'has:attachment', hint: phrase('Mail with files') },
+  { term: 'is:unread', hint: phrase('Unread mail') },
+  { term: 'is:read', hint: phrase('Read mail') },
+  { term: 'is:starred', hint: phrase('Starred mail') },
+  { term: 'is:important', hint: phrase('Important mail') },
+  { term: 'is:other', hint: phrase('Other mail') },
+  { term: 'in:inbox', hint: phrase('Only the inbox') },
+  { term: 'in:sent', hint: phrase('Only Sent') },
+  { term: 'in:drafts', hint: phrase('Only Drafts') },
+  { term: 'in:done', hint: phrase('Only Done') },
+  { term: 'in:snoozed', hint: phrase('Only Snoozed') },
+  { term: 'in:anywhere', hint: phrase('Spam and Trash too') },
+  { term: 'before:', hint: phrase('Mail from before a date') },
+  { term: 'after:', hint: phrase('Mail from after a date') },
+  { term: 'older_than:', hint: phrase('Older than 3d, 2w, 6m or 1y') },
+  { term: 'newer_than:', hint: phrase('Newer than 3d, 2w, 6m or 1y') },
+]
+/** The terms that take a person. */
+const PEOPLE = /^(from|to|cc|bcc|with):(.*)$/i
+
+/**
+ * What the last term typed, at the end of `text`, completes to: the whole text with it completed, and what shows, with
+ * what an operator finds (`hint`, in English for `t`) or the person's name.
+ */
+export type Completion = { text: string; label: string; hint?: string; name?: string }
+
+/**
+ * Completions of the term being typed at the end of `text`: the operators it starts, or after from:, to:, cc: or with:
+ * the people it names, of those mail was exchanged with, the most written to first while nothing is typed after it.
+ * A person's term takes their address; a term with a value ends in a space, to type the next one.
+ */
+export function completions(text: string, people: Contact[] | null, most = 6): Completion[] {
+  const [, before, minus, term] = text.match(/^(.*?)(-?)([^\s"]*)$/s) ?? []
+  if (!term) return []
+  const done = (value: string) => `${before}${minus}${value}${value.endsWith(':') ? '' : ' '}`
+  const person = term.match(PEOPLE)
+  if (person) {
+    if (!people) return []
+    const [, key, typed] = person
+    const found = typed ? suggest(people, typed, '') : [...people].sort((a, b) => b.weight - a.weight)
+    return found.slice(0, most).map((p) => ({ text: done(`${key.toLowerCase()}:${p.address}`), label: `${key.toLowerCase()}:${p.address}`, name: p.name || undefined }))
+  }
+  const lower = term.toLowerCase()
+  return OPERATORS.filter((o) => o.term.startsWith(lower) && o.term !== lower).slice(0, most).map((o) => ({ text: done(o.term), label: `${minus}${o.term}`, hint: o.hint }))
+}
+
+/** Whether the term being typed takes a person, so the people to complete it with are wanted. */
+export const wantsPeople = (text: string) => PEOPLE.test(text.match(/-?([^\s"]*)$/)?.[1] ?? '')
+
+/** The searches typed lately, newest first, without the one shown or those saved, and those with what is typed. */
+export function recentOf(recent: string[], typed: string, searches: SavedSearch[], most = 5): string[] {
+  const text = typed.trim().toLowerCase()
+  return recent.filter((q) => q.toLowerCase() !== text && (!text || q.toLowerCase().includes(text)) && !searches.some((s) => s.query === q)).slice(0, most)
+}
+
+/** `recent` with `query` the newest, once. */
+export const withRecent = (recent: string[], query: string, most = 8) => [query, ...recent.filter((q) => q !== query)].slice(0, most)
