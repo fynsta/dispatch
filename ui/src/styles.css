@@ -989,7 +989,7 @@ kbd {
   background: var(--raised);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  animation: fade var(--fast) ease-out;
+  animation: drop var(--fast) var(--ease-out);
 }
 
 .search-saved [role='option'] {
@@ -2244,6 +2244,7 @@ a.file:hover {
   z-index: 2;
   border-left: 0;
   box-shadow: var(--shadow);
+  animation: slide-in var(--slow) var(--ease-out);
 }
 
 /* Dragged past its narrowest, the panel goes, until it is let go there or dragged back. */
@@ -2905,6 +2906,36 @@ a.file:hover {
   animation: rise var(--slow) var(--ease-out);
 }
 
+/* Menus and lists that open on something grow out of it. */
+@keyframes pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+/* Lists below a field drop out of it, those above rise from it. */
+@keyframes drop {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A panel over the window's right edge slides in from it. */
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
 @keyframes rise {
   from {
     transform: translateY(8px) scale(0.99);
@@ -3362,6 +3393,7 @@ summary {
   border-radius: var(--radius);
   background: var(--raised);
   box-shadow: var(--shadow);
+  animation: drop var(--fast) var(--ease-out);
 }
 
 .suggestion {
@@ -3621,6 +3653,7 @@ summary {
   border-radius: var(--radius);
   background: var(--raised);
   box-shadow: var(--shadow);
+  animation: rise var(--fast) var(--ease-out);
 }
 
 .snippet-choice {
@@ -3860,7 +3893,17 @@ summary {
   background: var(--raised);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  animation: fade var(--fast) ease-out;
+  animation: pop var(--slow) var(--ease-out);
+}
+
+/* Closed, it fades where it was, the item picked still lit (ContextMenu.tsx, `fadeAway`). */
+.context-menu.leaving {
+  pointer-events: none;
+  animation: fade-out 160ms ease-in forwards;
+}
+
+.context-menu button.picked {
+  background: var(--selected);
 }
 
 .context-menu button {
@@ -4978,6 +5021,7 @@ summary {
     bottom: 0;
     z-index: 2;
     box-shadow: var(--shadow);
+    animation: slide-in var(--slow) var(--ease-out);
   }
 }
 

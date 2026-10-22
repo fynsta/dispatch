@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { shown } from './keys'
 import type { Command } from './Palette'
@@ -10,6 +10,12 @@ import type { Command } from './Palette'
  */
 export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: number; y: number; items: Command[]; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const menu = ref.current
+    return () => {
+      if (menu) fadeAway(menu)
+    }
+  }, [])
   useEffect(() => {
     ref.current?.querySelector('button')?.focus()
     const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose()
@@ -24,6 +30,8 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
     buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
   }
+  const left = Math.min(x, window.innerWidth - 260)
+  const top = Math.min(y, window.innerHeight - items.length * 32 - 24)
   // On the page itself, so no ancestor's transform or animation moves it away from the pointer.
   return createPortal(
     <div
@@ -33,7 +41,8 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
       // Events of a portal still reach the components it was opened from, whose rows a click in the menu must not press.
       onClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())}
-      style={{ left: Math.min(x, window.innerWidth - 260), top: Math.min(y, window.innerHeight - items.length * 32 - 24) }}
+      // It grows out of the pointer, wherever the window's edge put the menu.
+      style={{ left, top, transformOrigin: `${x - left}px ${y - top}px` }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
         else if (e.key === 'ArrowDown') step(1)
@@ -62,4 +71,21 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
     </div>,
     document.body,
   )
+}
+
+/**
+ * A closed menu fades where it was, as a Mac's do, the item picked still lit: a copy of it that nothing can reach, gone
+ * when it has faded. Not where motion is to be reduced, or where nothing says (the tests).
+ */
+function fadeAway(menu: HTMLElement) {
+  if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches) return
+  const ghost = menu.cloneNode(true) as HTMLElement
+  const picked = [...menu.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement)
+  ghost.querySelectorAll('button')[picked]?.classList.add('picked')
+  ghost.classList.add('leaving')
+  ghost.removeAttribute('role')
+  ghost.setAttribute('aria-hidden', 'true')
+  ghost.inert = true
+  document.body.append(ghost)
+  setTimeout(() => ghost.remove(), 200)
 }
