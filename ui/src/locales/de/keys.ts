@@ -77,4 +77,5 @@ export default {
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
   'Duplicate an event': 'Ereignis duplizieren',
   'Open in the browser: a feed item’s page, or the page a message points to': 'Im Browser öffnen: die Seite eines Feed-Beitrags oder die Seite, auf die eine Nachricht verweist',
+  'Save this search': 'Diese Suche sichern',
 } satisfies Record<string, string>

@@ -108,6 +108,7 @@ export const SHORTCUTS: Shortcut[] = [
 
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),
+  more('save-search', phrase('Save this search'), '⌘S'),
   shortcut(phrase('More'), ['reading'])('save-pdf', phrase('Save as PDF')),
   shortcut(phrase('More'), ['reading'])('save-eml', phrase('Save as .eml')),
   more('save-mbox', phrase('Save conversations as mbox')),

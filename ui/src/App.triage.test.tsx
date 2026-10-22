@@ -40,7 +40,7 @@ const toast = () => screen.getByRole('status')
 /** Searches for `text` as typed in the search field. */
 function search(text: string) {
   press('/')
-  const field = screen.getByRole('textbox', { name: 'Search' })
+  const field = screen.getByRole('combobox', { name: 'Search' })
   fireEvent.change(field, { target: { value: text } })
   fireEvent.submit(field)
 }

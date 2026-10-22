@@ -384,4 +384,11 @@ export default {
   'Copied the feed’s address': 'Adresse des Feeds kopiert',
   'Unsubscribe from {feed}?': '{feed} abbestellen?',
   'New folder of feeds': 'Neuer Feed-Ordner',
+  'Search for something first, then save it.': 'Suche zuerst nach etwas, dann sichere die Suche.',
+  'This search is saved as {name}': 'Diese Suche ist als {name} gesichert',
+  'Name of the saved search…': 'Name der gesicherten Suche …',
+  'Save as “{name}”': 'Als „{name}“ sichern',
+  Searches: 'Suchen',
+  'Saved the search {name}': 'Suche {name} gesichert',
+  'Save this search': 'Diese Suche sichern',
 } satisfies Record<string, string>

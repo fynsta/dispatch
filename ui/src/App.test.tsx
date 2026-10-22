@@ -78,7 +78,7 @@ const itemsOf = (server: FakeServer, subject: string) =>
 /** How a time reads in the middle of a sentence, as the app's toasts say it. */
 const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorrow)/, 't$1')
 const header = () => within(document.querySelector('header') as HTMLElement)
-const searchField = () => screen.queryByRole('textbox', { name: 'Search' }) as HTMLInputElement | null
+const searchField = () => screen.queryByRole('combobox', { name: 'Search' }) as HTMLInputElement | null
 const palette = () => within(document.querySelector('.palette') as HTMLElement)
 /** Runs a command from ⌘K by its name. */
 const command = (name: string) => {
@@ -3177,12 +3177,127 @@ describe('AI', () => {
     await start(server)
     server.on('POST ai/query', () => ({ query: 'from:ben numbers' }))
     press('/')
-    const field = screen.getByRole('textbox', { name: 'Search' })
+    const field = screen.getByRole('combobox', { name: 'Search' })
     expect(field).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread… or ? and words')
     fireEvent.change(field, { target: { value: '? the numbers Ben sent' } })
     fireEvent.submit(field.closest('form')!)
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('from:ben numbers'))
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('from:ben numbers'))
     expect(server.requests('POST ai/query')[0].body).toEqual({ text: 'the numbers Ben sent' })
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('from:ben numbers'))
+  })
+})
+
+describe('saved searches', () => {
+  const suggestions = () => [...document.querySelectorAll('.search-saved [role=option] .name')].map((o) => o.textContent)
+
+  it('saves a search by a name with ⌘S, kept with the list it searched', async () => {
+    const server = await start(twoAccounts())
+    fireEvent.click(folderItems('me@work.org')[0])
+    await waitFor(() => expect(subjects()).toEqual(['Work news']))
+    press('/')
+    await userEvent.type(searchField()!, 'news{Enter}')
+    await waitFor(() => expect(title()).toBe('Search'))
+    fireEvent.keyDown(searchField()!, { key: 's', metaKey: true })
+    expect(screen.getByPlaceholderText('Name of the saved search…')).toHaveValue('news')
+    typeInPalette('Name of the saved search…', 'Work news')
+    fireEvent.keyDown(screen.getByPlaceholderText('Name of the saved search…'), { key: 'Enter' })
+    await toasted('Saved the search Work news')
+    expect(server.settings.searches).toEqual([{ id: 's1', name: 'Work news', query: 'news', account: 'a2' }])
+    expect(screen.queryByRole('button', { name: 'Save this search' })).toBeNull()
+    // Not in the sidebar.
+    expect(within(sidebar()!).queryByText('Work news')).toBeNull()
+  })
+
+  it('suggests saved searches below the field as it is typed in, and opens one in the list it was saved in', async () => {
+    const server = twoAccounts()
+    server.settings.searches = [
+      { id: 's1', name: 'Home', query: 'home', account: 'a1' },
+      { id: 's2', name: 'Anything from Ben', query: 'from:ben' },
+    ]
+    await start(server)
+    press('/')
+    expect(suggestions()).toEqual(['Home', 'Anything from Ben'])
+    await userEvent.type(searchField()!, 'ben')
+    expect(suggestions()).toEqual(['Anything from Ben'])
+    await userEvent.clear(searchField()!)
+    await userEvent.type(searchField()!, 'ho')
+    expect(suggestions()).toEqual(['Home'])
+    await userEvent.keyboard('{ArrowDown}')
+    expect(searchField()).toHaveAttribute('aria-activedescendant')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Home again', 'Home news']))
+    expect(searchField()).toHaveValue('home')
+    const last = server.requests('GET messages').at(-1)!.params
+    expect([last.get('q'), last.get('account')]).toEqual(['home', 'a1'])
+    expect(suggestions()).toEqual([])
+  })
+
+  it('searches for what is typed with ↵ when no saved search is picked', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'lun{Enter}')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('lun'))
+  })
+
+  it('opens a saved search from ⌘K by its name', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Lunch', query: 'lunch' }]
+    await start(server)
+    command('Lunch')
+    await waitFor(() => expect(subjects()).toEqual(['Lunch on Friday?']))
+    expect(searchField()).toHaveValue('lunch')
+  })
+
+  it('changes, renames and removes saved searches in Settings → Searches', async () => {
+    const server = inbox()
+    server.settings.searches = [
+      { id: 's1', name: 'Lunch', query: 'lunch' },
+      { id: 's2', name: 'Ben', query: 'from:ben' },
+    ]
+    await start(server)
+    runCommand('Saved searches')
+    expect(await screen.findByRole('heading', { name: 'Saved searches' })).toBeInTheDocument()
+    expect(screen.getAllByText('In All accounts')).toHaveLength(2)
+    fireEvent.change(screen.getAllByLabelText('Name')[0], { target: { value: 'Food' } })
+    fireEvent.change(screen.getAllByLabelText('Search for')[0], { target: { value: 'lunch OR dinner' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Ben' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add search' }))
+    fireEvent.change(screen.getAllByLabelText('Search for')[1], { target: { value: 'is:starred' } })
+    fireEvent.click(document.querySelector('.settings .close')!)
+    await waitFor(() =>
+      expect(server.settings.searches).toEqual([
+        { id: 's1', name: 'Food', query: 'lunch OR dinner' },
+        // Without a name, its words are its name.
+        { id: 's2', name: 'is:starred', query: 'is:starred' },
+      ]),
+    )
+  })
+
+  it('makes a filter from the search shown, saying what of it a filter can’t be for', async () => {
+    const server = await start()
+    press('/')
+    await userEvent.type(searchField()!, 'from:shop.example has:attachment sale is:unread{Enter}')
+    await waitFor(() => expect(title()).toBe('Search'))
+    runCommand('Make a filter from this search')
+    expect(await screen.findByLabelText('From')).toHaveValue('shop.example')
+    expect(screen.getByLabelText('Has the words')).toHaveValue('sale')
+    expect(screen.getByLabelText('Has attachments')).toBeChecked()
+    expect(screen.getByText(/A filter can’t be for is:unread/)).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Archive it'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }))
+    await toasted('Filter added')
+    expect(server.requests('POST filters')[0].body).toEqual({ accountId: 'a1', rule: { when: { from: 'shop.example', attachment: true, words: 'sale' }, then: { archive: true } } })
+  })
+
+  it('starts a new filter from a saved search picked at its top', async () => {
+    const server = inbox()
+    server.settings.searches = [{ id: 's1', name: 'Invoices', query: 'subject:invoice' }]
+    await start(server)
+    runCommand('New filter')
+    fireEvent.change(await screen.findByLabelText('Start from a saved search'), { target: { value: 's1' } })
+    expect(screen.getByLabelText('Subject has')).toHaveValue('invoice')
+    expect(screen.getByText('From the search “subject:invoice”.')).toBeInTheDocument()
   })
 })

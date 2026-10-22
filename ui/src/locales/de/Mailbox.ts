@@ -80,4 +80,9 @@ export default {
   'It offers what every one of these accounts can do.': 'Angeboten wird, was jedes dieser Konten kann.',
   'Add to {n} accounts': 'Zu {n} Konten hinzufügen',
   'from {who} only': 'nur von {who}',
+  'Start from a saved search': 'Mit einer gesicherten Suche beginnen',
+  'The search “{query}”': 'Die Suche „{query}“',
+  'From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.':
+    'Aus der Suche „{query}“. Ein Filter kann nicht nach {terms} gehen, also lässt er das weg.',
+  'From the search “{query}”.': 'Aus der Suche „{query}“.',
 } satisfies Record<string, string>

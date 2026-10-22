@@ -275,7 +275,11 @@ export type Settings = {
   keys?: Record<string, string[]>
   /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
   ai?: AiState
+  /** The searches kept by a name, in the sidebar under Searches and in ⌘K, in the order they were saved. */
+  searches?: SavedSearch[]
 }
+/** A search kept by a name: the words searched for, and the list they were searched in, an account's, a folder or all accounts'. */
+export type SavedSearch = { id: string; name: string; query: string; account?: string; folder?: string; role?: string }
 /**
  * Which new mail notifies: on, with a sound, from everyone, in every account but those `left` out, unless set otherwise;
  * with `from` 'people', only mail from someone the user has written to.

@@ -31,6 +31,7 @@ export const GERMAN = {
   File: 'Ablage',
   Compose: 'Neue E-Mail',
   Search: 'Suchen',
+  'Save Search…': 'Suche sichern…',
   'Save as PDF…': 'Als PDF sichern…',
   'Save as .eml…': 'Als .eml sichern…',
   'Save Conversation as mbox…': 'Konversation als mbox sichern…',

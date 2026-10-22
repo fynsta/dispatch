@@ -76,6 +76,7 @@ import {
   type PersonFile,
   type PersonInfo,
   type Saved,
+  type SavedSearch,
   type KeptDraft,
   type Scheduled,
   type Settings,
@@ -86,6 +87,9 @@ import {
 } from './api'
 import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
+import { SearchField } from './SearchField'
+import { SearchSettings } from './SearchSettings'
+import { savedOf, savedShown, viewOf } from './searches'
 import { useEventActions } from './Events'
 import { Contacts, filterContacts } from './Contacts'
 import { emptyKindOf } from './EmptyArt'
@@ -131,7 +135,7 @@ type Overlay =
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
   | { name: 'autoreply'; accountIds: string[] }
   | { name: 'filters'; accountIds?: string[] }
-  | { name: 'new-filter'; accountIds: string[] }
+  | { name: 'new-filter'; accountIds: string[]; query?: string }
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
@@ -379,17 +383,14 @@ export function App() {
   // Pinned to the conversation it shows, so that mail arriving above it doesn't move it. One that left the list, as
   // another device moved it, hands the selection to the one now in its place, and for a moment keys don't act on that one,
   // which the user may not have seen yet.
+  // Before the screen shows it, so that a key pressed as soon as it does already waits.
   const movedUnder = useRef(0)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (found >= 0 || !threads.length) return
     const gone = selectedId
     const pinned = threads[index].latest.id
-    // Unless a key moved it meanwhile.
-    setSelectedId((id) => {
-      if (id !== gone) return id
-      if (gone !== null) movedUnder.current = Date.now()
-      return pinned
-    })
+    if (gone !== null) movedUnder.current = Date.now()
+    setSelectedId(pinned)
   }, [found, threads])
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
@@ -1696,6 +1697,8 @@ export function App() {
     if (id === 'palette') return setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
     if (composing) return
     setOverlay(null)
+    // File → Save Search: says so when there is nothing to save, or it is saved already, where ⌘K leaves it out.
+    if (id === 'save-search') return saveSearch()
     commandsRef.current.find((c) => c.id === id)?.run()
   }
 
@@ -2581,6 +2584,70 @@ export function App() {
     setSearch(text)
   }
 
+  // Saved searches: kept in the settings, under Searches in the sidebar and in ⌘K.
+  const searches = settings.searches ?? []
+  const shownSaved = savedShown(searches, view, search)
+  const saveSearches = (list: SavedSearch[]) => saveSettings({ searches: list })
+
+  /** ⌘S, or ⌘K → Save this search: what the field says, or what was searched for, by a name typed in the palette. */
+  function saveSearch() {
+    const query = (searchText ?? search).trim()
+    if (!query) return notify(t('Search for something first, then save it.'))
+    const known = savedShown(searches, view, query)
+    if (known) return notify(t('This search is saved as {name}', { name: known.name }))
+    setOverlay({
+      name: 'palette',
+      commands: [],
+      text: query,
+      placeholder: t('Name of the saved search…'),
+      typed: (name) => ({
+        id: 'name',
+        label: t('Save as “{name}”', { name }),
+        group: t('Searches'),
+        run: () => {
+          saveSearches([...searches, savedOf(searches, name, query, view)])
+          searchFor(query)
+          notify(t('Saved the search {name}', { name }))
+        },
+      }),
+    })
+  }
+
+  /** A saved search, picked in the sidebar or ⌘K: its words, in the list it was saved in, or all accounts' if that list has gone. */
+  function openSaved(saved: SavedSearch) {
+    const there = viewOf(saved)
+    const gone = there.account && there.account !== FEEDS && !accounts?.some((a) => a.id === there.account)
+    setCalendarOpen(false)
+    setReading(false)
+    setView(gone ? {} : there)
+    searchFor(saved.query)
+  }
+
+  /** Make a filter from a search: a new filter for the accounts it searches, for what of it a filter can be for. */
+  function filterIn(where: View & { query: string }) {
+    const accountIds = where.account && where.account !== FEEDS && where.account !== CONTACTS ? [where.account] : (accounts ?? []).map((a) => a.id)
+    setOverlay({ name: 'new-filter', accountIds, query: where.query })
+  }
+
+  /** Where a saved search searches, in words, as Settings → Searches lists it. */
+  function whereOf(saved: SavedSearch) {
+    const account = accounts?.find((a) => a.id === saved.account)
+    if (!account) return saved.role ? t('{folder}, all accounts', { folder: roleName(saved.role) }) : t('All accounts')
+    const folder = saved.folder && folders[account.id]?.find((f) => f.path === saved.folder)
+    return folder ? `${accountName(account)}, ${folderName(folder)}` : accountName(account)
+  }
+
+  /** ⌘K's saved searches: each to open, saving the search shown, a filter from it, and the saved ones in Settings. */
+  const searchCommands = (): Command[] => [
+    ...(search && !inFeeds && !inContacts
+      ? [
+          ...(shownSaved ? [] : [{ id: 'save-search', label: t('Save this search'), group: t('Searches'), keys: k('save-search'), run: saveSearch }]),
+          { id: 'filter-from-search', label: t('Make a filter from this search'), group: t('Searches'), run: () => filterIn({ ...view, query: search }) },
+        ]
+      : []),
+    ...searches.map((s) => ({ id: `saved:${s.id}`, label: s.name, group: t('Saved searches'), run: () => openSaved(s) })),
+  ]
+
   const short = (a: Account) => shortName(a, accounts ?? [])
 
   /** Tab and ⇧Tab: the inbox of all accounts, then each account's, and round. */
@@ -2707,6 +2774,11 @@ export function App() {
       case 'print':
         if (openThread && desktop.print) print('print')
         return Boolean(openThread && desktop.print)
+      // ⌘S, while searching: also when the search is saved already, to say so.
+      case 'save-search':
+        if (searchText === null && !search) return false
+        saveSearch()
+        return true
       // ⌘J: AI about the conversation read, or from the list, a question to all the mail; nothing while AI is off.
       case 'ai':
         if (!settings.ai?.ready) return false
@@ -2748,7 +2820,8 @@ export function App() {
         if (e.key === 'Escape') setOverlay(null)
         return
       }
-      if (inField && !(found === 'sidebar' && commanded(key))) return
+      // ⌘S saves the search typed, from its field too.
+      if (inField && !((found === 'sidebar' || found === 'save-search') && commanded(key))) return
       if (key === 'Tab' || key === '⇧Tab') {
         e.preventDefault()
         if (!openThread && !calendarOpen) cycleInbox(e.shiftKey ? -1 : 1)
@@ -2889,6 +2962,7 @@ export function App() {
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
+    ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
     { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
     ...(mailOnly
@@ -2974,6 +3048,7 @@ export function App() {
     ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: t('Settings'), group: t('Settings'), keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: t('Appearance'), group: t('Settings'), run: () => openSettings('appearance') },
+    { id: 'saved-searches', label: t('Saved searches'), group: t('Settings'), run: () => openSettings('searches') },
     ...(
       [
         ['off', t('Open mail in place of the list')],
@@ -3315,31 +3390,25 @@ export function App() {
             </div>
           )}
           {searchText !== null ? (
-            <form
-              className="search"
-              onSubmit={(e) => {
-                e.preventDefault()
+            <SearchField
+              text={searchText}
+              onText={setSearchText}
+              asking={asking}
+              placeholder={settings.ai?.ready ? t('Search, as in Gmail: from:, is:unread… or ? and words') : t('Search, as in Gmail: from:, is:unread, is:other…')}
+              searches={searches}
+              shown={shownSaved}
+              savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
+              saveKey={k('save-search')}
+              onSubmit={() => {
                 const said = settings.ai?.ready && searchText.trim().match(/^\?\s*(.+)/)?.[1]
                 if (said) return void searchAsSaid(said)
                 setSearch(searchText.trim())
                 ;(document.activeElement as HTMLElement)?.blur()
               }}
-            >
-              <Search size={17} />
-              <input
-                autoFocus
-                aria-label={t('Search')}
-                value={searchText}
-                readOnly={asking}
-                aria-busy={asking || undefined}
-                onChange={(e) => setSearchText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-                placeholder={settings.ai?.ready ? t('Search, as in Gmail: from:, is:unread… or ? and words') : t('Search, as in Gmail: from:, is:unread, is:other…')}
-              />
-              <button type="button" className="icon small" onClick={closeSearch} title={`${t('Close')}  Esc`}>
-                <X size={14} />
-              </button>
-            </form>
+              onPick={(saved) => (openSaved(saved), (document.activeElement as HTMLElement)?.blur())}
+              onSave={saveSearch}
+              onClose={closeSearch}
+            />
           ) : (
             <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
           )}
@@ -3627,6 +3696,8 @@ export function App() {
           accounts={accountsOf(overlay.accountIds)}
           all={accounts}
           folders={folders}
+          searches={searches}
+          query={overlay.query}
           onSaved={(count) => notify(count > 1 ? t('Filter added to {n} accounts', { n: count }) : t('Filter added'))}
           onClose={() => setOverlay(null)}
         />
@@ -3675,6 +3746,7 @@ export function App() {
               onUnblock={(address) => unblockPerson(address)}
             />
           )}
+          {overlay.section === 'searches' && <SearchSettings searches={searches} whereOf={whereOf} onSave={saveSearches} onFilter={(s) => filterIn(s)} />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
       )}

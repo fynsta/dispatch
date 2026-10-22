@@ -1,10 +1,10 @@
-import { AtSign, Bell, Keyboard, LayoutGrid, Palette, PenLine, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings } from './api'
 import type { Appearance } from './appearance'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'ai'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'searches' | 'ai'
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
@@ -15,6 +15,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'writing', label: phrase('Writing'), icon: PenLine },
   { id: 'identities', label: phrase('Send-as addresses'), icon: Send },
   { id: 'views', label: phrase('Views'), icon: LayoutGrid },
+  { id: 'searches', label: phrase('Searches'), icon: Search },
   { id: 'ai', label: phrase('AI'), icon: Sparkles },
 ]
 

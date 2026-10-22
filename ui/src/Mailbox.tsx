@@ -1,9 +1,10 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { accountName, api, query, type Account, type Audience, type AutoReply, type AutoReplyState, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder } from './api'
+import { accountName, api, query, type Account, type Audience, type AutoReply, type AutoReplyState, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder, type SavedSearch } from './api'
 import { AllowAccess } from './Access'
 import { folderName } from './folders'
 import { phrase, t } from './i18n'
+import { whenOf } from './searches'
 
 /*
  * The mailbox's own settings, kept with its mail (see server/mailbox.js): its auto-reply, and the filters that sort new mail.
@@ -252,6 +253,11 @@ const THEN_CHECKS = [
 
 type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
 
+/** Of `when`, only the fields `can` has. */
+const onlyOf = (when: FilterWhen, can: (keyof FilterWhen)[]): FilterWhen => Object.fromEntries(Object.entries(when).filter(([key]) => can.includes(key as keyof FilterWhen)))
+/** A field of a filter as the term of a search that would find it. */
+const termOf = (key: keyof FilterWhen, when: FilterWhen) => (key === 'attachment' ? 'has:attachment' : key === 'words' ? String(when.words) : `${key}:${when[key]}`)
+
 // Mail moves to a folder of the user's own, or to Archive or Trash, which have checkboxes of their own.
 const targetsOf = (folders: Folder[]) => folders.filter((f) => !f.role || f.role === 'snoozed').map((f) => f.path)
 
@@ -424,17 +430,22 @@ export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: 
 
 /**
  * ⌘K → New filter: one filter for one account or several, with what all their hosts can do and the folders all of them
- * have, saved to each. Says which ones it could not be saved to, and why.
+ * have, saved to each. Says which ones it could not be saved to, and why. It can start from a search, the one shown or
+ * a saved one picked at its top, for what of it a filter can be for, saying what it leaves out.
  */
-export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onClose }: {
+export function NewFilterSheet({ accounts, all = accounts, folders, searches = [], query: from, onSaved, onClose }: {
   accounts: Account[]
   all?: Account[]
   folders: Record<string, Folder[]>
+  searches?: SavedSearch[]
+  /** The search the filter starts from. */
+  query?: string
   onSaved: (count: number) => void
   onClose: () => void
 }) {
   const [loaded, reload] = useEach<Filters>(accounts, (a) => `filters?${query({ account: a.id })}`)
-  const [draft, setDraft] = useState<Draft>({ when: {}, then: {} })
+  const [start, setStart] = useState(from ?? '')
+  const [draft, setDraft] = useState<Draft>(() => ({ when: from ? whenOf(from).when : {}, then: {} }))
   const [saving, setSaving] = useState<{ busy?: boolean; problems?: Extract<Each<unknown>, { error: string }>[] } | null>(null)
   // Accounts it was saved to already, which trying again leaves out.
   const [done, setDone] = useState<string[]>([])
@@ -448,13 +459,17 @@ export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onC
   const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
   const keepers = [...new Set(ready.map((r) => r.can.where))]
+  // What of the search the filter can't be for: terms no filter has, and fields these hosts' filters don't.
+  const fromSearch = start ? whenOf(start) : null
+  const left = fromSearch ? [...fromSearch.left, ...(Object.keys(fromSearch.when) as (keyof FilterWhen)[]).filter((key) => !when.includes(key)).map((key) => termOf(key, fromSearch.when))] : []
+  const startFrom = (query: string) => (setStart(query), setDraft({ ...draft, when: query ? whenOf(query).when : {} }))
 
   async function save() {
     setSaving({ busy: true })
     const results = await Promise.all(
       ready
         .filter((r) => !done.includes(r.account.id))
-        .map(({ account }) => api<Filters>('filters', { accountId: account.id, rule: draft }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
+        .map(({ account }) => api<Filters>('filters', { accountId: account.id, rule: { ...draft, when: onlyOf(draft.when, when) } }).then((): Each<null> => ({ account, value: null }), (e) => problemOf(account, e))),
     )
     const saved = [...done, ...results.filter((r) => !failed(r)).map((r) => r.account.id)]
     setDone(saved)
@@ -472,6 +487,26 @@ export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onC
       {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}
+      {searches.length > 0 && (
+        <label className="stacked">
+          <span>{t('Start from a saved search')}</span>
+          <select value={searches.find((s) => s.query === start)?.id ?? ''} onChange={(e) => startFrom(searches.find((s) => s.id === e.target.value)?.query ?? '')}>
+            <option value="">{start && !searches.some((s) => s.query === start) ? t('The search “{query}”', { query: start }) : t('None')}</option>
+            {searches.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {start && (
+        <p className="muted small">
+          {left.length
+            ? t('From the search “{query}”. A filter can’t be for {terms}, so it leaves that out.', { query: start, terms: left.join(' ') })
+            : t('From the search “{query}”.', { query: start })}
+        </p>
+      )}
       <FilterForm
         draft={draft}
         when={when}

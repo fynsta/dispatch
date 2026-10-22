@@ -950,6 +950,7 @@ kbd {
 }
 
 .search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -973,6 +974,51 @@ kbd {
   outline: 0;
   background: none;
   color: var(--fg);
+}
+
+/* The saved searches below the field, as it is typed in. */
+.search-saved {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--raised);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  animation: fade var(--fast) ease-out;
+}
+
+.search-saved [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  padding: 6px var(--s3);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  cursor: default;
+}
+
+.search-saved [role='option'].on {
+  background: var(--selected);
+}
+
+.search-saved .name {
+  flex: none;
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.search-saved .query {
+  overflow: hidden;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.85em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 main {
@@ -3562,6 +3608,44 @@ summary {
 
 .identity-edit textarea,
 .identity-found {
+  grid-column: 1 / -1;
+}
+
+/* Settings → Searches: a saved search's name and buttons, then its words and where it searches. */
+.saved-search-edit {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s3) 0;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.saved-search-edit input {
+  padding: 8px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  outline: 0;
+}
+
+.saved-search-edit input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.saved-search-edit input:first-child {
+  font-weight: 600;
+}
+
+.saved-search-edit .query {
+  grid-column: 1 / -1;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.saved-search-edit .where {
   grid-column: 1 / -1;
 }
 

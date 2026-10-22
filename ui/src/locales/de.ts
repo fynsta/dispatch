@@ -24,6 +24,7 @@ import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
 import Reader from './de/Reader'
 import SaveContact from './de/SaveContact'
+import SearchSettings from './de/SearchSettings'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
@@ -70,6 +71,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   PgpKey: PgpKey,
   Reader: Reader,
   SaveContact: SaveContact,
+  SearchSettings: SearchSettings,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,

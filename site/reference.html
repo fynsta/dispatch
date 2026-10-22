@@ -276,7 +276,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views, Searches and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -287,6 +287,7 @@ npm run package</code></pre>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Views</strong> turns Calendar, People and Feeds each on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
+              <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one: see <a href="#search">Search</a>.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
@@ -655,6 +656,24 @@ npm run package</code></pre>
                 <tr><td><code>from:anna OR from:ben</code></td><td>Mail with either. <code>OR</code>, in capitals, goes between any two terms or words.</td></tr>
               </tbody>
             </table>
+            <h3>Saved searches</h3>
+            <p>
+              A search you come back to can be kept by a name. While searching, <kbd>⌘S</kbd>, the bookmark in the search field, ⌘K → Save this search or
+              File → Save Search asks for its name, the words searched for to begin with. It is kept with the list it searched in, an account's, a folder or all
+              accounts'.
+            </p>
+            <ul>
+              <li>Below the search field, as you type, show the saved searches whose name or words have what you typed; in an empty field, all of them. <kbd>↓</kbd> and <kbd>↑</kbd> go through them, <kbd>↵</kbd> or a click opens one, searching again for what has come since. <kbd>↵</kbd> with none picked searches for what you typed.</li>
+              <li>⌘K has each by its name.</li>
+              <li>Settings → Searches lists them, each with its name, its words and where it searches, to change or remove, and adds one.</li>
+            </ul>
+            <h3>Filters from a search</h3>
+            <p>
+              ⌘K → Make a filter from this search, while searching, or the filter button by a saved search in Settings → Searches, opens a new filter for the
+              accounts it searches, filled in with what of it a filter can be for: <code>from:</code>, <code>to:</code>, <code>subject:</code>,
+              <code>has:attachment</code> and words. It says what it leaves out, such as <code>is:unread</code>, <code>-</code> or <code>OR</code>. A new filter
+              can also start from a saved search picked at its top.
+            </p>
           </div>
         </section>
 
@@ -671,6 +690,7 @@ npm run package</code></pre>
               <kbd>⌘K</kbd> → <strong>Filters</strong> lists every account's filters, to change or delete, those made in Gmail or Outlook too.
               <kbd>⌘K</kbd> → <strong>New filter</strong> asks for one account or all of them, then which mail it is for (from, to or Cc, subject, words,
               attachments) and what to do with it: move it to a folder, archive, mark read, star or delete. With several accounts it offers what all of them can do.
+              It can start from a saved search, or from the search shown: see <a href="#search">Search</a>.
             </p>
             <p>
               A host without Sieve keeps no filters, so Dispatch keeps them and runs them itself: on new mail while it is open, and on what came while it was
@@ -854,6 +874,10 @@ npm run package</code></pre>
                   <li>Compose in its own window <kbd>⇧C</kbd></li>
                   <li>New message from ;<em>template</em></li>
                   <li>Search <kbd>/</kbd></li>
+                  <li>Save this search <kbd>⌘S</kbd>, while searching</li>
+                  <li><em>Saved search</em>, each by its name</li>
+                  <li>Make a filter from this search, while searching</li>
+                  <li>Saved searches, in Settings</li>
                   <li>Undo <kbd>Z</kbd></li>
                   <li>Select all <kbd>⌘A</kbd></li>
                   <li>Move to folder <kbd>V</kbd></li>
@@ -975,6 +999,7 @@ npm run package</code></pre>
                     <tr><td><kbd>Space</kbd> <kbd>⇧Space</kbd></td><td>Page down / up, reading</td></tr>
                     <tr><td><kbd>O</kbd></td><td>Open or fold all, reading</td></tr>
                     <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+                    <tr><td><kbd>⌘S</kbd></td><td>Save this search, while searching</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Commands and folders</td></tr>
                     <tr><td><kbd>⌃⌘S</kbd></td><td>Show / hide the sidebar</td></tr>
                     <tr><td><kbd>I</kbd></td><td>Show / hide the person panel</td></tr>
@@ -1068,7 +1093,7 @@ npm run package</code></pre>
               </div>
             </div>
             <p>
-              Compose, Search, Print, Save as PDF, Save as .eml, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
               the window's: <kbd>C</kbd> typed in the composer stays a letter.
             </p>
             <h3>Changing them</h3>

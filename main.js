@@ -259,6 +259,7 @@ function setMenu() {
         submenu: [
           command(t('Compose'), 'compose', 'C'),
           command(t('Search'), 'search', '/'),
+          command(t('Save Search…'), 'save-search', 'CmdOrCtrl+S'),
           separator,
           command(t('Save as PDF…'), 'save-pdf'),
           command(t('Save as .eml…'), 'save-eml'),
