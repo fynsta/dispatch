@@ -81,6 +81,8 @@ type Props = {
   onHide: () => void
   /** Dragged down to its icons: each row its icon alone, its name on hover, and what is unread on the icon. */
   rail?: boolean
+  /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
+  conversations?: { fits: (to: View) => boolean; onDrop: (to: View) => void }
 }
 
 /**
@@ -116,6 +118,7 @@ export function Sidebar({
   onManageCalendars,
   onHide,
   rail = false,
+  conversations,
 }: Props) {
   const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -171,15 +174,34 @@ export function Sidebar({
   // taken for one that moves it.
   const nowhere = {
     onDragOver: (e: DragEvent<HTMLElement>) => {
+      setInto(null)
       if (!dragging.current) return
       e.preventDefault()
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
       setDrop(null)
     },
     onDragLeave: (e: DragEvent<HTMLElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null)
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) (setDrop(null), setInto(null))
     },
   }
+  // The folder conversations from the list would be dropped into, lit up.
+  const [into, setInto] = useState<View | null>(null)
+  const takes = (to: View) => ({
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (dragging.current || !conversations?.fits(to)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+      if (into?.account !== to.account || into?.folder !== to.folder) setInto(to)
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      if (dragging.current || !conversations?.fits(to)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setInto(null)
+      conversations.onDrop(to)
+    },
+  })
   const marked = (at: Drag, base: string) =>
     [base, drop && same(drop, at) && (drop.after ? 'drop-after' : 'drop-before'), drag && same(drag, at) && 'dragged'].filter(Boolean).join(' ')
 
@@ -189,7 +211,10 @@ export function Sidebar({
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
     const on = !calendarOpen && to.account === here.account && to.folder === here.folder
-    const base = on ? 'item on' : 'item'
+    const lit = into?.account === to.account && into?.folder === to.folder
+    const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
+    const reorder = dragged && target(dragged)
+    const take = takes(to)
     return (
       <button
         key={to.folder ?? to.account ?? 'inbox'}
@@ -197,7 +222,8 @@ export function Sidebar({
         draggable={!!dragged}
         onDragStart={dragged && ((e) => start(e, dragged))}
         onDragEnd={dragged && end}
-        {...(dragged && target(dragged))}
+        onDragOver={(e) => (reorder?.onDragOver(e), take.onDragOver(e))}
+        onDrop={(e) => (reorder?.onDrop(e), take.onDrop(e))}
         aria-current={on || undefined}
         style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
         title={title ?? (rail ? label : undefined)}

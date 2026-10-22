@@ -1117,6 +1117,41 @@ export function App() {
   }
 
   /** V: the palette, listing the folders of the conversations' account to move them to. */
+  // ——— Conversations dragged from the list onto a folder in the sidebar, as V moves them. ———
+  const draggedThreads = useRef<Thread[] | null>(null)
+
+  /** A row dragged: those picked, if it is one of them, else it alone; feeds have no folders to go to. */
+  function dragRows(i: number, e: DragEvent<HTMLElement>) {
+    const row = threads[i]
+    const list = checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row]
+    if (list.some(isFeed)) return e.preventDefault()
+    draggedThreads.current = list
+    e.dataTransfer.setData('text/plain', list.map((t) => t.subject).join('\n'))
+    e.dataTransfer.effectAllowed = 'move'
+    if (list.length < 2) return
+    // More than one shows as how many, rather than as the row the pointer took.
+    const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: `${list.length} conversations` })
+    document.body.append(badge)
+    e.dataTransfer.setDragImage(badge, 12, 12)
+    setTimeout(() => badge.remove())
+  }
+
+  const folderAt = (to: View) => (folders[to.account ?? ''] ?? []).find((f) => (to.folder ? f.path === to.folder : f.role === 'inbox'))
+  /** Whether the conversations dragged go into this folder: one of their account's, where they aren't, and not Drafts, Starred or Snoozed. */
+  function takesThreads(to: View) {
+    const list = draggedThreads.current
+    const folder = folderAt(to)
+    if (!list || !folder || folder.role === 'drafts' || folder.role === 'starred' || folder.role === 'snoozed') return false
+    return list.every((t) => t.accountId === to.account && t.folder !== folder.path)
+  }
+
+  function dropThreads(to: View) {
+    const list = draggedThreads.current
+    const folder = folderAt(to)
+    draggedThreads.current = null
+    if (list && folder) move(list, { path: folder.path }, counted(list.length, `moved to ${folderName(folder)}`))
+  }
+
   function chooseFolder(list: Thread[]) {
     if (!list.length || feedsCannot(list, 'moved to a folder')) return
     const accountIds = new Set(list.map((t) => t.accountId))
@@ -2429,6 +2464,8 @@ export function App() {
       onOpen={open}
       onHover={(t) => ((hovered.current = t), fetchAhead())}
       onCheck={onCheck}
+      onDrag={dragRows}
+      onDragEnd={() => (draggedThreads.current = null)}
       onMore={loadMore}
       onDone={(t) => markDone([t])}
       onStar={(t) => star([t])}
@@ -2530,6 +2567,7 @@ export function App() {
           onManageCalendars={() => setOverlay({ name: 'calendars' })}
           onHide={toggleSidebar}
           rail={rail}
+          conversations={{ fits: takesThreads, onDrop: dropThreads }}
         />
         <Sash
           label="sidebar"

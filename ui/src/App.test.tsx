@@ -1152,6 +1152,37 @@ describe('folders', () => {
     expect(paletteItems()).toEqual(['Sent', 'Done', 'Spam', 'Trash', 'Projects'])
   })
 
+  it('moves conversations dragged onto a folder of their account, those picked together', async () => {
+    const server = await start(twoAccounts())
+    const named = (account: string, name: string) => folderItems(account).find((item) => item.querySelector('.name')?.textContent === name)!
+    const row = (subject: string) => screen.getByText(subject, { selector: '.subject' }).closest<HTMLElement>('.row')!
+    const carrying = () => ({ dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' } })
+    fireEvent.dragStart(row('Home news'), carrying())
+    // Not into another account's folder, nor the one it is in.
+    dragTo('dragover', named('me@work.org', 'Sent'), 0)
+    expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-into')
+    dragTo('dragover', named('me@example.com', 'Inbox'), 0)
+    expect(named('me@example.com', 'Inbox')).not.toHaveClass('drop-into')
+    dragTo('dragover', named('me@example.com', 'Projects'), 0)
+    expect(named('me@example.com', 'Projects')).toHaveClass('drop-into')
+    dragTo('drop', named('me@example.com', 'Projects'), 0)
+    expect(named('me@example.com', 'Projects')).not.toHaveClass('drop-into')
+    await toasted('Moved to Projects')
+    expect(server.requests('POST move')[0].body.to).toEqual({ path: 'Projects' })
+    expect(screen.queryByText('Home news', { selector: '.subject' })).toBeNull()
+    // Dragging one of those picked takes them all.
+    fireEvent.click(row('Home again'), { metaKey: true })
+    fireEvent.click(row('Work news'), { metaKey: true })
+    const dragged = carrying()
+    fireEvent.dragStart(row('Home again'), dragged)
+    expect(dragged.dataTransfer.setDragImage).toHaveBeenCalled()
+    // Of two accounts, no one folder takes them.
+    dragTo('dragover', named('me@example.com', 'Projects'), 0)
+    expect(named('me@example.com', 'Projects')).not.toHaveClass('drop-into')
+    fireEvent.dragEnd(row('Home again'))
+    expect(server.requests('POST move')).toHaveLength(1)
+  })
+
   it('moves conversations of one account only', async () => {
     const server = await start(twoAccounts())
     press('a', { metaKey: true })

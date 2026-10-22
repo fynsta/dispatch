@@ -27,9 +27,11 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | The tour of the window, after the first account and ⌘K → Take the tour | | `Tour.tsx`, `App.tsx` (`touring`, `tourSteps`) |
 | Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js` | `Access.tsx` |
 | IMAP connections, folders, flags, moves, drafts | `mail.js` (Outlook's mail folders from Graph's list in `apis.js`) | `App.tsx` (`star`, `markDone`, `chooseFolder`, …) |
+| Conversations dragged onto a folder | | `MessageList.tsx` (`onDrag`), `Sidebar.tsx` (`conversations`, `takes`), `App.tsx` (`dragRows`, `takesThreads`, `dropThreads`) |
+| Files dropped on the composer or the window | | `Composer.tsx` (`dropping`, `carriesFiles`), `App.tsx` (`composeWith`, `dropping`) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
 | Message list, conversations, mail opening to the list's right or below it | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
-| Panel sizes dragged at their edges | `accounts.js` (`settings.sizes`) | `Sash.tsx`, `App.tsx` (`SIZES`, `sash`, `panelFits`, `SIDEBAR_RAIL`), `Sidebar.tsx` (`rail`) |
+| Panel sizes dragged at their edges | `accounts.js` (`settings.sizes`) | `Sash.tsx` (`snap`), `App.tsx` (`SIZES`, `sash`, `panelFits`, `panelMax`, `SIDEBAR_RAIL`, the `…_HIDE` sizes), `Sidebar.tsx` (`rail`) |
 | Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |

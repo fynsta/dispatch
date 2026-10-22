@@ -1,5 +1,5 @@
 import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import { clock } from './times'
 import type { Thread } from './threads'
@@ -30,13 +30,16 @@ type Props = {
   /** The pointer is on a conversation, which may be opened next. */
   onHover?: (thread: Thread) => void
   onCheck: (index: number, event: MouseEvent) => void
+  /** A conversation dragged, to drop on a folder in the sidebar; and the drag over, dropped or not. */
+  onDrag?: (index: number, event: DragEvent<HTMLElement>) => void
+  onDragEnd?: () => void
   onMore: () => void
   onDone: (thread: Thread) => void
   onStar: (thread: Thread) => void
   onDelete: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -72,6 +75,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             // ⌘-click picks a conversation, ⇧-click every one from the last picked.
             onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
             onMouseEnter={() => onHover?.(t)}
+            draggable={!!onDrag}
+            onDragStart={onDrag && ((e) => onDrag(i, e))}
+            onDragEnd={onDragEnd}
           >
             <button className="pick" title={titled('Select', key('select'))} aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
               <span className="dot" />
