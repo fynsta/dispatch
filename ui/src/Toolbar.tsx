@@ -43,3 +43,35 @@ export function PickAll({ picked, total, onPick, onClear }: { picked: number; to
     </button>
   )
 }
+
+// What the toolbar leaves out as room runs short, in turn: the replies, which have their place below the conversation;
+// what has a place of its own besides (the position, the person panel, Commands, Compose's word); then what is done
+// now and then, which keys and ⌘K still do.
+const LEAVING = ['optional', 'dispensable', 'occasional']
+// The search field keeps this much before buttons give way to it.
+const SEARCH_ROOM = 240
+
+/** The toolbar's ref, which fits it in its width: `data-crowded` on it says how many of LEAVING's groups to leave out. */
+export function fitting(top: HTMLElement | null) {
+  if (!top || typeof ResizeObserver === 'undefined') return
+  const overflows = () => {
+    const search = top.querySelector<HTMLElement>('.search')
+    return (
+      top.scrollWidth > top.clientWidth ||
+      [...top.querySelectorAll<HTMLElement>('.actions')].some((a) => a.scrollWidth > a.clientWidth) ||
+      Boolean(search && search.clientWidth < SEARCH_ROOM)
+    )
+  }
+  const fit = () => {
+    let crowded = 0
+    top.dataset.crowded = '0'
+    while (crowded < LEAVING.length && overflows()) top.dataset.crowded = String(++crowded)
+  }
+  fit()
+  const resized = new ResizeObserver(fit)
+  resized.observe(top)
+  // Buttons coming and going, and the position's numbers, change what fits as much as the width does.
+  const changed = new MutationObserver(fit)
+  changed.observe(top, { childList: true, subtree: true, characterData: true })
+  return () => (resized.disconnect(), changed.disconnect())
+}

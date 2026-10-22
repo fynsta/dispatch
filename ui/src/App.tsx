@@ -135,7 +135,7 @@ import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, shown, titled } fr
 import { computer, mac, system } from './platform'
 import { hideSplash } from './splash'
 import { senderOf, threadsOf, type Thread } from './threads'
-import { Action, PickAll } from './Toolbar'
+import { Action, fitting, PickAll } from './Toolbar'
 import { Tooltip } from './Tooltip'
 import { Tour, type TourStep } from './Tour'
 import { When } from './When'
@@ -352,6 +352,8 @@ export function App() {
   // Whether AI is turning words typed after ? into a search.
   const [asking, setAsking] = useState(false)
   const [search, setSearch] = useState('')
+  // The search closed while reading what it found: it ends as that conversation is left, which stays open till then.
+  const [leavingSearch, setLeavingSearch] = useState(false)
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -385,6 +387,8 @@ export function App() {
   const anchor = useRef<number | null>(null)
   // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder.
   const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null } | null>(null)
+  // A conversation open as a search closes, open again if the list next loaded has it.
+  const keepOpen = useRef<Summary | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const commandsRef = useRef<Command[]>([])
   // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
@@ -598,6 +602,12 @@ export function App() {
           })}`,
         )
         if (id !== loadId.current) return
+        const kept = mode === 'replace' && keepOpen.current
+        if (kept) {
+          keepOpen.current = null
+          const again = page.messages.find((m) => m.id === kept.id || (m.accountId === kept.accountId && kept.messageId && m.messageId === kept.messageId))
+          if (again) (setSelectedId(again.id), setReading(true))
+        }
         setMessages((list) => {
           if (mode === 'replace') return page.messages
           if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(newestFirst)
@@ -962,6 +972,9 @@ export function App() {
   useEffect(() => {
     if (reading && !openThread) setReading(false)
   }, [reading, openThread])
+  useEffect(() => {
+    if (leavingSearch && !openThread) (setLeavingSearch(false), setSearch(''))
+  }, [leavingSearch, openThread])
 
   /**
    * Fetches ahead the bodies of what is likely opened next, so that it shows at once: the conversation under the pointer,
@@ -3098,6 +3111,7 @@ export function App() {
   }
 
   function openSearch() {
+    setLeavingSearch(false)
     setSearchText(search)
   }
 
@@ -3122,12 +3136,20 @@ export function App() {
     }
   }
 
+  /**
+   * Ends the search, back to the list it searched. A conversation read from what it found stays open: with the list
+   * beside it, if that list has it too; otherwise the search ends as the conversation is left.
+   */
   function closeSearch() {
     setSearchText(null)
+    if (openThread && search && !besideList) return setLeavingSearch(true)
+    keepOpen.current = openThread && search ? openThread.latest : null
+    setLeavingSearch(false)
     setSearch('')
   }
 
   function searchFor(text: string) {
+    setLeavingSearch(false)
     setSearchText(text)
     setSearch(text)
   }
@@ -3186,6 +3208,7 @@ export function App() {
 
   /** A search typed, or picked from the recent ones: it searches, and is the newest of the recent searches. */
   function searchTyped(query: string) {
+    setLeavingSearch(false)
     setSearch(query)
     if (query) saveSettings({ recentSearches: withRecent(settings.recentSearches ?? [], query) })
   }
@@ -3547,7 +3570,8 @@ export function App() {
       : accountOfView && folderOfView?.role === 'trash'
         ? [{ account: accountOfView, folder: folderOfView }]
         : []
-  const title = search
+  const searching = search && !leavingSearch
+  const title = searching
     ? t('Search')
     : inContacts
       ? t('People')
@@ -3560,7 +3584,7 @@ export function App() {
           : view.role
             ? roleName(view.role)
             : (splitShown?.name ?? t('Inbox'))
-  const subtitle = search ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
+  const subtitle = searching ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
@@ -4077,7 +4101,7 @@ export function App() {
         </>
       )}
       <div className="content">
-        <header className="top">
+        <header ref={fitting} className="top">
           {sidebar.hidden && !focusedWindow && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
           <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
@@ -4098,7 +4122,7 @@ export function App() {
               {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => taskFrom(openThread)} />}
               <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
-                <>
+                <span className="group occasional">
                   <span className="divider" />
                   <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} onClick={() => chooseFolder([openThread])} />
                   {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} onClick={() => chooseLabels([openThread])} />}
@@ -4109,7 +4133,7 @@ export function App() {
                     onClick={() => toggleMute([openThread])}
                   />
                   <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />
-                </>
+                </span>
               )}
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
               {mailOnly && (
@@ -4150,12 +4174,12 @@ export function App() {
                 onClick={() => toggleRead(listed)}
               />
               {mailOnly && (
-                <>
+                <span className="group occasional">
                   <span className="divider" />
                   <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
                   {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
                   <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
-                </>
+                </span>
               )}
             </div>
           )}

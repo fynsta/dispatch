@@ -1521,6 +1521,37 @@ describe('search and the palette', () => {
     await waitFor(() => expect(subjects()).toHaveLength(3))
   })
 
+  it('keeps a conversation found open as × closes the search, which ends as it is left', async () => {
+    await start()
+    press('/')
+    await userEvent.type(searchField()!, 'numbers{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    fireEvent.click(within(document.querySelector('.search') as HTMLElement).getByTitle(/^Close/))
+    expect(searchField()).toBeNull()
+    expect(reading()).toHaveTextContent('Text of Quarterly numbers')
+    expect(header().getByRole('button', { name: 'Back to Inbox' })).toBeInTheDocument()
+    press('u')
+    await waitFor(() => expect(subjects()).toHaveLength(3))
+    expect(title()).toBe('Inbox')
+  })
+
+  it('keeps it open beside the list too, where the list it goes back to has it', async () => {
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    press('/')
+    await userEvent.type(searchField()!, 'numbers{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers']))
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    fireEvent.click(within(document.querySelector('.search') as HTMLElement).getByTitle(/^Close/))
+    await waitFor(() => expect(subjects()).toHaveLength(3))
+    expect(await screen.findByText('Text of Quarterly numbers')).toBeInTheDocument()
+    expect(selected()).toBe('Quarterly numbers')
+  })
+
   it('adds what the servers find in older mail to what the copy on this Mac found', async () => {
     const server = await start()
     const old = mail({ subject: 'Lunch in 2024', date: '2024-05-01T09:00:00.000Z' })
