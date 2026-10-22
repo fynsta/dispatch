@@ -241,6 +241,14 @@ describe('a message', () => {
     await screen.findByRole('link', { name: /q3\.csv/ })
     expect(screen.queryByRole('button', { name: /Quick Look/ })).toBeNull()
   })
+
+  it('marks a password-protected file, which nothing has checked', async () => {
+    const files = [{ index: 0, filename: 'invoice.zip', contentType: 'application/zip', size: 512, locked: true }, { index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 512 }]
+    open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: files } })
+    expect(await screen.findByRole('link', { name: /invoice\.zip/ })).toHaveAttribute('title', 'Password-protected: nothing has checked what is in it')
+    expect(screen.getByLabelText('Password-protected')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /q3\.csv/ })).not.toHaveAttribute('title')
+  })
 })
 
 describe('HTML mail', () => {

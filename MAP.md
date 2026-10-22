@@ -38,6 +38,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
 | S/MIME and PGP: signing, encrypting, opening; people's certificates (from signed mail and the Keychain) and PGP keys (Autocrypt, Web Key Directory, keys.openpgp.org) | `smime.js`, `pgp.js`, `mime.js` (taking messages apart), `accounts.js` (`saveSmime`, `savePgp`), `keys.js` (`learn`, `learnKey`, `encryptionTo`, `lookUpKeys`), `send.js` (`encryptingTo`, `signingWith`), `mail.js` (`message`), `/api/encryption`, `/api/keys/lookup` | `Certificate.tsx`, `PgpKey.tsx`, `Composer.tsx` (`certified`, `unencryptable`, `lookForKeys`) |
+| Password-protected files: made for mail to people encryption can't reach, and marked and warned of in mail that comes | `protect.js` (`protect`, `isLocked`), `send.js` (`compose`), `phishing.js` (`lockedFiles`), `sources.js` | `Composer.tsx` (`toggleProtect`, `newPassword`), `Reader.tsx` (the lock on a file) |
 | Search syntax | `query.js` (Gmail-style operators), `cache.js` FTS | `App.tsx` (`openSearch`, `searchFor`) |
 | Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `Confirm.tsx` (Delete asks here), `App.tsx` (`newFolder`…) |
 | Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |

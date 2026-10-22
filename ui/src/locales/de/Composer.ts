@@ -71,4 +71,13 @@ export default {
   'Found no key for them': 'Keinen Schlüssel für sie gefunden',
   'Look for their keys': 'Nach ihren Schlüsseln suchen',
   'Looking for their keys…': 'Suche nach ihren Schlüsseln …',
+  'Protect it with a password instead': 'Stattdessen mit einem Passwort schützen',
+  'Its text and files go in files that open with {password}': 'Text und Dateien kommen in Dateien, die sich mit {password} öffnen',
+  Copied: 'Kopiert',
+  Copy: 'Kopieren',
+  'Send them the password another way, as a text or a call. Dispatch doesn’t keep it, and your copy in Sent opens with it too.':
+    'Gib ihnen das Passwort auf anderem Weg, per SMS oder Anruf. Dispatch behält es nicht, und auch deine Kopie in „Gesendet“ öffnet sich nur damit.',
+  'Send it as it is': 'So senden, wie sie ist',
+  'Protect it with a password, for people encryption can’t reach': 'Mit einem Passwort schützen, für alle, die Verschlüsselung nicht erreicht',
+  Password: 'Passwort',
 } satisfies Record<string, string>

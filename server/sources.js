@@ -6,6 +6,7 @@ import { readInvite, inviteText } from './invite.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 import { hintsOf } from './phishing.js'
+import { isLocked } from './protect.js'
 import { tokens } from './query.js'
 import * as reach from './reach.js'
 import * as sync from './sync.js'
@@ -84,7 +85,14 @@ function mailSource(account) {
         ...(hints.length && { hints }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
-        attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size }) => ({ index, filename, contentType, size })),
+        // A password-protected file says so, as nothing has checked what is in it.
+        attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size, content }) => ({
+          index,
+          filename,
+          contentType,
+          size,
+          ...(isLocked(content, filename) && { locked: true }),
+        })),
       }
     },
     async conversation(path, { threadId, ids }) {

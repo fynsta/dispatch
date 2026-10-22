@@ -228,6 +228,41 @@ describe('encrypting', () => {
   })
 })
 
+describe('protecting with a password', () => {
+  const protect = () => screen.getByRole('button', { name: /Password/ })
+
+  it('makes a password with ⌘⇧L, copies it, sends with it, and never saves it with the draft', async () => {
+    const user = userEvent.setup()
+    const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
+    fireEvent.keyDown(body(), { key: 'L', metaKey: true, shiftKey: true })
+    expect(protect()).toHaveAttribute('aria-pressed', 'true')
+    const password = document.querySelector('.protected .password')!.textContent!
+    expect(password).toMatch(/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/)
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await navigator.clipboard.readText()).toBe(password)
+    type(body(), 'The code is 4711')
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1), { timeout: 4000 })
+    expect(server.requests('POST drafts')[0].body.protect).toBeUndefined()
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: { password } })))
+  })
+
+  it('takes the place of encryption that can’t reach everyone, and the other way round', async () => {
+    const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
+    const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
+    server.on('GET encryption', () => ({ problem: 'Dispatch has no certificate for mira@example.com.', missing: ['mira@example.com'] }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Protect it with a password instead' }))
+    expect(protect()).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /Not encrypted/ })).toBeInTheDocument()
+    fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
+    expect(protect()).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.keyDown(body(), { key: 'L', metaKey: true, shiftKey: true })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: expect.anything() })))
+    expect(onSend.mock.calls[0][0].encrypt).toBeUndefined()
+  })
+})
+
 describe('sending later', () => {
   it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
     const { server, onSendLater, onSend } = open({ subject: 'Hi' })

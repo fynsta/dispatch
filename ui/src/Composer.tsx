@@ -1,4 +1,4 @@
-import { BellRing, Clock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
+import { BellRing, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
@@ -241,7 +241,8 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
-  const keep = (d: Draft, open = true) => api('kept', { id: kept, draft: { ...d, saved: saved.current }, open }).catch(() => {})
+  // As in Drafts, its password isn't kept.
+  const keep = (d: Draft, open = true) => api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current }, open }).catch(() => {})
   const unkeep = () => kept && api(`kept/${kept}`, undefined, 'DELETE').catch(() => {})
 
   function save(d: Draft) {
@@ -251,7 +252,8 @@ export function Composer(props: Props) {
       setStatus(t('Saving…'))
       try {
         // Encrypted only where the account has a certificate for the address it is from, as sending would be.
-        saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), saved: saved.current })
+        // Its password is never saved: a draft is kept as it was written.
+        saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
         setStatus(t('Saved'))
       } catch (e) {
@@ -286,7 +288,13 @@ export function Composer(props: Props) {
   const signing = canSign && (draft.sign ?? (own?.smime ?? own?.pgp)!.sign)
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
   const encrypting = canSign && Boolean(draft.encrypt)
-  const toggleEncrypt = () => canSign && setDraft((d) => ({ ...d, encrypt: !encrypting }))
+  const toggleEncrypt = () => canSign && setDraft(({ protect, ...d }) => ({ ...d, encrypt: !encrypting }))
+
+  // For people encryption can't reach, it can go password-protected instead, with a password made for it.
+  const protecting = Boolean(draft.protect) && !encrypting
+  const toggleProtect = () => setDraft(({ protect, ...d }) => (protecting ? d : { ...d, encrypt: false, protect: { password: newPassword() } }))
+  const [copied, setCopied] = useState(false)
+  const copyPassword = () => draft.protect && navigator.clipboard.writeText(draft.protect.password).then(() => setCopied(true))
 
   // While it is to be encrypted, why it can't be for some of its recipients, as the server says once they stop changing;
   // with a PGP key, it can look for theirs.
@@ -373,7 +381,7 @@ export function Composer(props: Props) {
     await save(draft)
     done.current = true
     if (kept) await keep(draft)
-    onSend(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, saved: saved.current }))
+    onSend(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current }))
   }
 
   async function sendLater(at: Date) {
@@ -381,7 +389,7 @@ export function Composer(props: Props) {
     await save(draft)
     done.current = true
     if (kept) await keep(draft)
-    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, saved: saved.current }), at)
+    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current }), at)
   }
 
   /** Saved, and on in a window of its own. */
@@ -560,6 +568,7 @@ export function Composer(props: Props) {
     else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
     else if (e.key.toLowerCase() === 's' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleSign()
     else if (e.key.toLowerCase() === 'e' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleEncrypt()
+    else if (e.key.toLowerCase() === 'l' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleProtect()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -760,6 +769,23 @@ export function Composer(props: Props) {
                 {t('Look for their keys')}
               </button>
             )}
+            <button className="link" onClick={toggleProtect}>
+              {t('Protect it with a password instead')}
+            </button>
+          </div>
+        )}
+        {protecting && (
+          <div className="protected">
+            <FileLock size={15} />
+            <div>
+              <p>
+                {tx('Its text and files go in files that open with {password}', { password: <strong className="password">{draft.protect!.password}</strong> })}
+                <button className="link" onClick={copyPassword}>
+                  {copied ? t('Copied') : t('Copy')}
+                </button>
+              </p>
+              <p className="muted small">{t('Send them the password another way, as a text or a call. Dispatch doesn’t keep it, and your copy in Sent opens with it too.')}</p>
+            </div>
           </div>
         )}
         {encrypting && looked === 'looking' && <div className="note unencryptable">{t('Looking for their keys…')}</div>}
@@ -844,6 +870,9 @@ export function Composer(props: Props) {
               {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? t('Signed') : t('Unsigned')}
             </button>
           )}
+          <button className="ghost" aria-pressed={protecting} onClick={toggleProtect} title={`${protecting ? t('Send it as it is') : t('Protect it with a password, for people encryption can’t reach')}  ⌘⇧L`}>
+            <FileLock size={15} /> {t('Password')}
+          </button>
           {canSign && (
             <button className="ghost" aria-pressed={encrypting} onClick={toggleEncrypt} title={`${encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}  ⌘⇧E`}>
               {encrypting ? <Lock size={15} /> : <LockOpen size={15} />} {encrypting ? t('Encrypted') : t('Not encrypted')}
@@ -866,6 +895,14 @@ export function Composer(props: Props) {
       )}
     </div>
   )
+}
+
+const UNMISTAKABLE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+/** A password to read out or type in: 16 letters and digits that can't be mistaken for each other, in groups of four. */
+export function newPassword() {
+  const chosen = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => UNMISTAKABLE[b % UNMISTAKABLE.length]).join('')
+  return chosen.match(/.{4}/g)!.join('-')
 }
 
 /** The address in a recipient as typed, “Anna <anna@example.com>” or the address alone. */

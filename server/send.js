@@ -12,6 +12,7 @@ import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
 import * as pgp from './pgp.js'
+import { coverNote, protect } from './protect.js'
 import * as smime from './smime.js'
 
 const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
@@ -60,13 +61,25 @@ function withImageParts(html) {
  * account's certificate, or else its PGP key, which must be for the address it is from; a draft never is. One to
  * `encrypt` is encrypted to every recipient's certificate or PGP key and the account's own, so its copy in Sent can be
  * read; a draft to the account's alone, so it doesn't sit readable on the server. Mail from an address the account's PGP
- * key is for carries it in an Autocrypt header, so the apps of those who get it can encrypt their answers.
+ * key is for carries it in an Autocrypt header, so the apps of those who get it can encrypt their answers. One to
+ * `protect` with a password goes, for people encryption can't reach, as a line saying where it is, with its text and
+ * files in files that open with the password (see protect.js); a draft stays as it was written.
  */
 export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
   const { html, parts } = formatted ? withImageParts(messageHtml(draft.text ?? '', draft.quote)) : { parts: [] }
   // An image deleted from the text goes from the message too.
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
+  const password = !forDrafts && !draft.encrypt ? draft.protect?.password : null
+  const sealed = password
+    ? await protect(
+        {
+          text: formatted ? htmlToText(html) : (draft.text ?? ''),
+          files: [...files.map((a) => ({ ...a, content: Buffer.from(a.content, 'base64') })), ...parts],
+        },
+        password,
+      )
+    : null
   const from = await sender(account, draft.from)
   const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : [draft.to, draft.cc, draft.bcc].flatMap(addresses)) : null
   const signer = draft.sign && !forDrafts ? signingWith(account, from.address, lock?.method) : null
@@ -78,21 +91,23 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     cc: draft.cc,
     bcc: draft.bcc,
     subject: draft.subject,
-    text: forDrafts || !formatted ? draft.text : htmlToText(html),
-    html,
+    text: sealed ? coverNote(sealed) : forDrafts || !formatted ? draft.text : htmlToText(html),
+    html: sealed ? undefined : html,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
     // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.
     messageId: draft.messageId,
-    attachments: [
-      ...files.map((a) => ({
-        filename: a.filename,
-        contentType: a.contentType,
-        content: Buffer.from(a.content, 'base64'),
-        ...(a.cid && { cid: a.cid, contentDisposition: 'inline' }),
-      })),
-      ...parts,
-    ],
+    attachments: sealed
+      ? sealed.files
+      : [
+          ...files.map((a) => ({
+            filename: a.filename,
+            contentType: a.contentType,
+            content: Buffer.from(a.content, 'base64'),
+            ...(a.cid && { cid: a.cid, contentDisposition: 'inline' }),
+          })),
+          ...parts,
+        ],
     // The answer to an invitation goes as a calendar part beside the text, which calendars read.
     icalEvent: draft.icalEvent,
     ...(autocrypt && { headers: { Autocrypt: { prepared: true, value: autocrypt } } }),

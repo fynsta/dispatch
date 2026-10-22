@@ -222,3 +222,44 @@ describe('Reply-To', () => {
     ])
   })
 })
+
+describe('password-protected attachments', () => {
+  /** Mail that passed every check, with `body` as its text and a file that is or isn't protected. */
+  async function withFile({ locked, body = 'Hi.', from = 'Anna Schmidt <anna@example.org>' }) {
+    const zip = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.from([20, 0, locked ? 1 : 0, 0]), Buffer.alloc(40)])
+    const raw = [
+      ...google(['dkim=pass header.i=@example.org', 'spf=pass smtp.mailfrom=anna@example.org', 'dmarc=pass header.from=example.org']),
+      `From: ${from}`,
+      'To: me@gmail.com',
+      'Subject: Invoice',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="b"',
+      '',
+      '--b',
+      'Content-Type: text/plain',
+      '',
+      body,
+      '--b',
+      'Content-Type: application/zip; name="invoice.zip"',
+      'Content-Disposition: attachment; filename="invoice.zip"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      zip.toString('base64'),
+      '--b--',
+    ].join('\r\n')
+    return simpleParser(raw)
+  }
+
+  it('says a stranger’s protected file went unchecked, and that its password came with it', async () => {
+    expect(hintsOf(await withFile({ locked: true }), { account: gmail })).toEqual(['“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses.'])
+    expect(hintsOf(await withFile({ locked: true, body: 'Open it, the password is 1234.' }), { account: gmail })).toEqual([
+      '“invoice.zip” is password-protected, so your mail provider couldn\'t check it for viruses, and the password is in the message.',
+    ])
+  })
+
+  it('says nothing of open files, or of protected ones from people you write to or from you', async () => {
+    expect(hintsOf(await withFile({ locked: false }), { account: gmail })).toEqual([])
+    expect(hintsOf(await withFile({ locked: true }), { account: gmail, known: new Set(['anna@example.org']) })).toEqual([])
+    expect(hintsOf(await withFile({ locked: true }), { account: gmail, own: ['Anna@example.org'] })).toEqual([])
+  })
+})

@@ -27,4 +27,6 @@ export default {
   'Quick Look {file}': 'Übersicht: {file}',
   Message: 'Nachricht',
   'Open in the browser': 'Im Browser öffnen',
+  'Password-protected: nothing has checked what is in it': 'Mit Passwort geschützt: Niemand hat geprüft, was darin ist',
+  'Password-protected': 'Mit Passwort geschützt',
 } satisfies Record<string, string>

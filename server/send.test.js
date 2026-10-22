@@ -5,6 +5,7 @@ import { anchor, authority } from '../test/smime.js'
 import { saveAccount, savePgp, saveSmime, setSecret, updateSettings } from './accounts.js'
 import { learn, learnKey } from './keys.js'
 import * as pgp from './pgp.js'
+import { coverNote, isLocked } from './protect.js'
 import { open, readIdentity } from './smime.js'
 
 const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
@@ -154,6 +155,31 @@ describe('compose', () => {
       learn(readIdentity(ca.person('Anna', 'anna@example.com').p12(''), '').certificates[0])
       await learnKey('anna@example.com', anna.publicKey)
       expect((await compose(saved, draft({ encrypt: true }))).toString()).toContain('application/pkcs7-mime')
+    })
+  })
+
+  describe('protected with a password', () => {
+    it('sends a line saying where the message is, and its text and files in files the password opens', async () => {
+      const raw = await compose(
+        account(),
+        draft({
+          text: 'Hi Mira, the **code** is 4711',
+          protect: { password: 'ABCD-EFGH-JKLM-NPQR' },
+          attachments: [{ filename: 'Budget.xlsx', contentType: 'application/vnd.ms-excel', content: Buffer.from('cells').toString('base64') }],
+        }),
+      )
+      const parsed = await simpleParser(raw)
+      expect(parsed.text.trim()).toBe(coverNote({ files: [{}, {}], zipped: ['Budget.xlsx'] }))
+      expect(parsed.html).toBe(false)
+      expect(raw.toString()).not.toContain('4711')
+      expect(parsed.attachments.map((a) => a.filename)).toEqual(['Message.pdf', 'Files.zip'])
+      expect(parsed.attachments.every((a) => isLocked(a.content, a.filename))).toBe(true)
+    })
+
+    it('keeps the draft as it was written', async () => {
+      const kept = await simpleParser(await compose(account(), draft({ text: 'code 4711', protect: { password: 'x' } }), { forDrafts: true }))
+      expect(kept.text.trim()).toBe('code 4711')
+      expect(kept.attachments).toEqual([])
     })
   })
 

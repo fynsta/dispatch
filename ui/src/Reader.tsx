@@ -1,4 +1,4 @@
-import { ArrowUpRight, Eye, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk } from './Ai'
@@ -383,9 +383,10 @@ function MessageBody({
                 className="file"
                 href={attachmentUrl(summary, a.index)}
                 download={a.filename}
+                title={a.locked ? t('Password-protected: nothing has checked what is in it') : undefined}
                 onKeyDown={(e) => onQuickLook && e.key === ' ' && (e.preventDefault(), e.stopPropagation(), onQuickLook(summary, a.index))}
               >
-                <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
+                {a.locked ? <FileLock size={14} aria-label={t('Password-protected')} /> : <Paperclip size={14} />} {a.filename} <span className="muted">{size(a.size)}</span>
               </a>
               {onQuickLook && (
                 <button className="icon" title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: a.filename })} onClick={() => onQuickLook(summary, a.index)}>

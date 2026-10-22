@@ -129,7 +129,8 @@ export type Message = {
   references: string[]
   html: string | null
   text: string
-  attachments: { index: number; filename: string; contentType: string; size: number }[]
+  /** `locked`: protected with a password, so nothing has checked what is in it. */
+  attachments: { index: number; filename: string; contentType: string; size: number; locked?: boolean }[]
   /** Whether it came through a list that says how to unsubscribe. */
   unsubscribe: boolean
   /** The calendar invitation it carries, or an answer to one. */
@@ -188,6 +189,8 @@ export type Draft = {
   sign?: boolean
   /** Whether it goes encrypted to its recipients' certificates or PGP keys and the account's. */
   encrypt?: boolean
+  /** Its text and files go in files that open with `password`, for people encryption can't reach; never saved with the draft. */
+  protect?: { password: string }
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */

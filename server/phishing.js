@@ -1,10 +1,11 @@
 import { domainToASCII, domainToUnicode } from 'node:url'
 import { getDomain, getDomainWithoutSuffix } from 'tldts'
+import { givesPassword, isLocked } from './protect.js'
 
 /*
  * Reasons to distrust a message, from its headers alone and on this Mac: whether the user's own mail provider could confirm
- * where it came from, whether its sender's name claims someone its address is not, and whether it comes from a domain that
- * only looks like one the user writes to. Each reason is a sentence for the reader to show above the message; most mail has none.
+ * where it came from, whether its sender's name claims someone its address is not, whether it comes from a domain that
+ * only looks like one the user writes to, and whether a stranger sends files nothing could check. Each reason is a sentence for the reader to show above the message; most mail has none.
  */
 
 // Who adds the Authentication-Results header that counts, by the kind of account: its authserv-id names one of these domains.
@@ -94,6 +95,9 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
     if (claimed) hints.push(`This says it's from ${claimed}, but it was sent from ${shown(home(domain))}.`)
     const like = lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
+    // What the user sent, in Sent, is theirs.
+    const locked = !own.some((o) => o.toLowerCase() === address) && lockedFiles(parsed)
+    if (locked) hints.push(locked)
   }
   // Answers going elsewhere is common enough alone, from mailing lists and help desks; with another reason, it is worth saying.
   if (hints.length) {
@@ -101,6 +105,18 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
     if (elsewhere) hints.push(`Replies would go to ${elsewhere.address.toLowerCase()}, not to ${shown(home(domain))}.`)
   }
   return hints
+}
+
+/**
+ * What to say of password-protected attachments from someone the user hasn't written to: a common way to send malware,
+ * as the provider's virus check can't look inside them, the more so with the password in the message beside them.
+ */
+function lockedFiles(parsed) {
+  const locked = (parsed.attachments ?? []).filter((a) => !a.related && isLocked(a.content, a.filename ?? ''))
+  if (!locked.length) return null
+  const what = locked.length > 1 ? 'Its attachments are' : `“${locked[0].filename ?? 'Its attachment'}” is`
+  const told = givesPassword(parsed.text) ? `, and the password is in the message` : ''
+  return `${what} password-protected, so your mail provider couldn't check ${locked.length > 1 ? 'them' : 'it'} for viruses${told}.`
 }
 
 /**

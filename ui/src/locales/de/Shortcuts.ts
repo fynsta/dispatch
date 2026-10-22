@@ -46,4 +46,5 @@ export default {
   '{first} then {second}': '{first}, dann {second}',
   ' or ': ' oder ',
   'Change shortcuts': 'Kurzbefehle ändern',
+  'Send password-protected / as it is': 'Mit Passwort geschützt / so senden, wie sie ist',
 } satisfies Record<string, string>

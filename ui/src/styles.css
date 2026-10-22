@@ -3293,6 +3293,37 @@ summary {
   color: var(--accent);
 }
 
+/* A message going password-protected: the password made for it, to give its recipients some other way. */
+.composer .protected {
+  display: flex;
+  gap: var(--s2);
+  margin: 0 var(--s6) 10px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+.composer .protected svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.composer .protected p {
+  margin: 0;
+}
+
+.composer .protected .password {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.composer .protected .link {
+  margin-left: var(--s2);
+  color: var(--accent);
+}
+
 /* Asked before sending, above the buttons that send: a file the text speaks of but nothing attached, or no subject. */
 .ask {
   display: flex;

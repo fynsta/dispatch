@@ -427,6 +427,21 @@ npm run package</code></pre>
               one, <em>Look for their keys</em> asks their domain's Web Key Directory and keys.openpgp.org; nothing is looked up until you pick it. Removing
               your key asks first: mail encrypted to a key made here opens with no other.
             </p>
+            <h3>Password-protected mail</h3>
+            <p>
+              For someone encryption can't reach, the composer's Password button, or <kbd>⌘⇧L</kbd>, sends a message password-protected; where encryption names
+              someone it can't reach, <em>Protect it with a password instead</em> does the same. What goes in the clear is a line saying where the message is.
+              Its text, its PDFs and its pictures go in PDFs with AES-256, which Preview, Acrobat, browsers and phones open with the password. Other files go in
+              one AES-256 ZIP, which needs 7-Zip or The Unarchiver: the Mac's and Windows' own can't open that kind, and the kind they can is easily broken.
+            </p>
+            <p>
+              Dispatch makes the password, sixteen letters and digits that can't be mistaken for each other, for you to copy and give them by phone or text. It
+              isn't kept, not even with the draft, and your copy in Sent opens with it too. The subject stays readable.
+            </p>
+            <p>
+              Password-protected files that come to you show a lock, as nothing has checked what is in them. From someone you haven't written to, a note above
+              the message says so, and whether the password is in the message too: a common way to send malware past the mail provider's virus check.
+            </p>
           </div>
         </section>
 
@@ -1018,6 +1033,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
                     <tr><td><kbd>⌘⇧S</kbd></td><td>Send signed / unsigned</td></tr>
                     <tr><td><kbd>⌘⇧E</kbd></td><td>Send encrypted / unencrypted</td></tr>
+                    <tr><td><kbd>⌘⇧L</kbd></td><td>Send password-protected / as it is</td></tr>
                     <tr><td><kbd>⌘⇧O</kbd></td><td>Open the draft in its own window</td></tr>
                     <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
