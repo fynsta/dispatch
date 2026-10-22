@@ -53,6 +53,21 @@ describe('Share availability', () => {
     expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*9:00.*–9:30/), expect.stringMatching(/^- Tue.*27/)])
   })
 
+  it('from the calendar, makes a link for anyone to copy, or offers one’s own link instead', async () => {
+    const onInsert = vi.fn()
+    const onCopyOwn = vi.fn()
+    render(<Availability copying to={[]} accountId="work" ownLink="https://book.example.com/book/fynn-abc234" onInsert={onInsert} onCopyOwn={onCopyOwn} onClose={() => {}} />)
+    await settle()
+    await settle()
+    expect(screen.getByRole('dialog', { name: 'Get a booking link' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Copy your own link/ }))
+    expect(onCopyOwn).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Copy link/ }))
+    await settle()
+    expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-23', '2026-10-26', '2026-10-27'], to: [], calendar: 'cal-work' }])
+    expect(onInsert.mock.calls[0][0]).toBe('https://book.example.com/book/o-7hq2mw')
+  })
+
   it('asks the server again for another length or calendar, Settings → Booking’s to begin with for an account without one', async () => {
     render(<Availability to={[]} accountId="other" onInsert={() => {}} onClose={() => {}} />)
     await settle()

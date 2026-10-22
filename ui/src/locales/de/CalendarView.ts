@@ -36,4 +36,5 @@ export default {
   '{n} going': '{n} nehmen teil',
   'Edit…': 'Bearbeiten…',
   'Duplicate…': 'Duplizieren…',
-} satisfies Record<string, string>
+  'Get a booking link': 'Buchungslink holen',
+}

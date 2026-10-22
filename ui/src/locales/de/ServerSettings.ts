@@ -1,10 +1,7 @@
 export default {
   'Dispatch server': 'Dispatch-Server',
-  'A server of your own, in Docker, that stays awake when this Mac sleeps: it wakes what you snooze, sends what waits to be sent later, brings back mail nobody answered, and runs mute and Dispatch’s own filters on new mail. This Mac hands it your accounts, with their passwords and sign-ins, and keeps reading and searching its own copy of your mail.':
-    'Ein eigener Server, in Docker, der wach bleibt, wenn dieser Mac schläft: Er weckt, was du zurückstellst, sendet, was später gesendet werden soll, holt unbeantwortete E-Mails zurück und wendet Stummschalten und Dispatchs eigene Filter auf neue E-Mails an. Dieser Mac gibt ihm deine Konten mit ihren Passwörtern und Anmeldungen und liest und durchsucht weiter seine eigene Kopie deiner E-Mails.',
   Address: 'Adresse',
   Token: 'Token',
-  'The server keeps its token in /data/token: docker compose exec dispatch cat /data/token': 'Der Server bewahrt sein Token in /data/token auf: docker compose exec dispatch cat /data/token',
   'Linking…': 'Wird verbunden …',
   'Link this Mac': 'Diesen Mac verbinden',
   'Linked to {host}.': 'Verbunden mit {host}.',
@@ -19,8 +16,14 @@ export default {
   'Unlink anyway': 'Trotzdem trennen',
   'Unlinking anyway leaves what the server runs, and your accounts, on it until you link again.': 'Trotzdem trennen lässt, was der Server erledigt, und deine Konten auf ihm, bis du wieder verbindest.',
   'Unlinking brings what the server runs back to this Mac, and takes your accounts off it.': 'Trennen holt, was der Server erledigt, auf diesen Mac zurück und nimmt deine Konten von ihm.',
-  'The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.': 'Die https://-Adresse, unter der andere den Server erreichen, um Zeit mit dir zu buchen. Sie kann sich von der unterscheiden, mit der dieser Mac verbunden ist, etwa eine Domain hinter einem Reverse Proxy. Ohne sie gibt es keine Buchungen.',
-  'A Dispatch server answers there.': 'Dort antwortet ein Dispatch-Server.',
   'No Dispatch server answered there. People can’t book until it does.': 'Dort hat kein Dispatch-Server geantwortet. Buchen geht erst, wenn er antwortet.',
-  'Taking it away closes every booking link at once.': 'Sie zu entfernen schließt alle Buchungslinks auf einmal.',
+  'Keeps snooze, send later, filters and booking links working while this Mac sleeps.': 'Hält Zurückstellen, später Senden, Filter und Buchungslinks am Laufen, während dieser Mac schläft.',
+  'How to set one up': 'So richtest du einen ein',
+  'On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.': 'Auf dem Server zeigt cat /var/lib/dispatch/token das Token; in Docker docker compose exec dispatch cat /data/token.',
+  'Booking links': 'Buchungslinks',
+  'People book at {address}.': 'Gebucht wird unter {address}.',
+  'Turn off': 'Ausschalten',
+  'Turning it off closes every booking link at once.': 'Ausschalten schließt alle Buchungslinks auf einmal.',
+  'Only if people outside reach the server at another address than this Mac does.': 'Nur wenn andere den Server unter einer anderen Adresse erreichen als dieser Mac.',
+  'Booking links need the https:// address people outside reach this server at.': 'Buchungslinks brauchen die https://-Adresse, unter der andere diesen Server erreichen.',
 }

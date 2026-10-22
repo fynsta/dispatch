@@ -10,10 +10,12 @@ let server
 let url
 const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
 let down = false
+let pages = true // whether its booking pages answer
 
 beforeAll(async () => {
   const app = express()
   app.use(express.json())
+  app.get('/book', (req, res) => (pages ? res.set('x-dispatch', 'booking').send('') : res.status(404).end()))
   app.use((req, res, next) => (down ? res.status(503).json({ error: 'Down for a moment.' }) : req.get('x-dispatch-token') === 'tok' ? next() : res.status(401).end()))
   app.get('/api/link', (req, res) => res.json({ dispatch: true }))
   app.put('/api/link/accounts/:id', (req, res) => ((held.accounts[req.params.id] = req.body), res.json({})))
@@ -195,6 +197,22 @@ describe('linked', () => {
 })
 
 describe('the public address', () => {
+  afterEach(() => {
+    delete process.env.DISPATCH_LOCAL_BOOKING
+    pages = true
+  })
+
+  it('is the address linked to when people outside reach its booking pages there', async () => {
+    // As a demo's server on this Mac stands for one people reach (link.js `publicProblem`).
+    process.env.DISPATCH_LOCAL_BOOKING = '1'
+    await link.link(url, 'tok')
+    expect(settings().server).toEqual({ url, public: url })
+    await link.unlink()
+    pages = false
+    await link.link(url, 'tok')
+    expect(settings().server).toEqual({ url })
+  })
+
   it('takes only an https:// address that people outside reach', () => {
     expect(link.publicProblem('https://book.example.com')).toBeNull()
     expect(link.publicProblem('http://book.example.com')).toMatch(/https/)

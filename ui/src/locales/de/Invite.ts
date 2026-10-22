@@ -23,4 +23,5 @@ export default {
   'Going?': 'Teilnehmen?',
   '{first} – {last}, all day': '{first} – {last}, ganztägig',
   '{day}, all day': '{day}, ganztägig',
-} satisfies Record<string, string>
+  'Show in the calendar': 'Im Kalender zeigen',
+}

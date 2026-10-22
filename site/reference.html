@@ -445,7 +445,8 @@ npm run package</code></pre>
             <p>
               A calendar invitation shows what, when and where above the message, with Yes, Maybe and No, which answer the organizer by mail the way calendars understand.
               An invitation already answered, in Dispatch or in the account's own calendar (Yes in Gmail, say), shows how.
-              With your calendars shown, it also says what it clashes with, and <kbd>D</kbd> shows its day beside it.
+              With your calendars shown, it also says what it clashes with, <kbd>D</kbd> shows its day beside it, and its title opens the calendar on that
+              day, with the event open once it is in a calendar.
             </p>
           </div>
           <figure>
@@ -909,9 +910,10 @@ npm run package</code></pre>
               <li>Settings → <strong>Booking</strong>, under Calendars, has your own booking link, which always works, to copy, make anew (the old one stops working) or close; your hours for each day of the week; how much notice, how far ahead and at most how many a day; days off, such as holidays; the lengths offered and a gap kept before and after each.</li>
               <li><strong>Busy in</strong> picks the calendars that count. Events marked busy count, all-day ones too, such as a conference; those marked free, as birthdays are, cancelled or declined don't. <strong>Booked in</strong> picks the calendar a booking goes into, its title, with <code>{name}</code> for the booker's, where (a place, or a Meet or Teams link Google or Microsoft makes) and a line of notes; then what the page says, your name and a sentence.</li>
               <li><code>{booking_link}</code> in a signature, snippet or template puts your link in, and <kbd>⌘K</kbd> → <strong>Copy booking link</strong> copies it.</li>
+              <li>In the calendar, the clock icon beside <strong>+</strong>, or <kbd>⌘K</kbd> → <strong>Get a booking link</strong>, shows the same two weeks as Share availability, below, and copies a link for one booking, for anyone to use, or your own link instead.</li>
               <li>In the composer, the calendar icon beside Send, or <kbd>⌘K</kbd> → <strong>Share availability</strong>, shows the next two weeks, a day to a row, with what is busy drawn in and the free times light. Pick the length, and the calendar a booking goes into: the main one of the account the message goes from, to begin with, or any other you can write to; a click leaves a day out; <strong>Also as text</strong> adds the next free times beneath the link, for people who'd rather answer. <kbd>↵</kbd> puts in a link for this message alone: for that length and those days, booked once and then closed, and gone after two weeks if nobody books. Discarding the message closes it.</li>
               <li><kbd>⌘K</kbd> → <strong>Booking links</strong> lists the links made from messages that are still open, whom they went to and until when, to close.</li>
-              <li>When someone books, Dispatch says so, with their note, which goes to you alone, never into the invitation, and the meeting is in your calendar at once.</li>
+              <li>When someone books, Dispatch says so, with their note, which goes to you alone, never into the invitation, and the meeting is in your calendar at once. Your account also mails you what was booked, by whom, with the note and the link to cancel, so it reaches your phone; answering that mail answers them. A cancelling mails you too.</li>
               <li>The invitation carries a link to cancel. Opening it only asks, as the scanners in Outlook, Gmail and Apple Mail open every link in a mail; cancelling deletes the meeting, tells the guests and tells you. A link for one message is open again then.</li>
             </ul>
             <p>
@@ -1159,7 +1161,7 @@ npm run package</code></pre>
                   <li>Show / Hide the day <kbd>D</kbd></li>
                   <li>Subscribe to a calendar</li>
                   <li>Manage calendars</li>
-                  <li>Copy booking link, Booking links and Booking settings, with a server people book through</li>
+                  <li>Copy booking link, Get a booking link, Booking links and Booking settings, with a server people book through</li>
                   <li>Share availability, in the composer, with a server people book through</li>
                 </ul>
                 <h3>Tasks</h3>
@@ -1481,13 +1483,19 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
             </p>
             <p>
               The address must be <code>https://</code>, as your passwords go to it, unless the server is on your Mac or reached over Tailscale. Unlinking brings what
-              the server holds back to your Mac and takes your accounts off it. The README on GitHub says how to set the server up.
+              the server holds back to your Mac and takes your accounts off it.
             </p>
             <p>
-              Its <strong>public address</strong>, below, is the <code>https://</code> address people outside reach it by, for <a href="#booking">booking time</a>
-              with you; it may differ from the one your Mac links to, such as a domain behind a reverse proxy. Dispatch looks once whether a Dispatch server answers
-              there. The booking pages, under <code>/book</code>, are the only ones it answers without the token. Taking the address away, or unlinking, closes every
-              booking link at once.
+              To set one up, run it in Docker with the <code>compose.yaml</code> in Dispatch's repository, or straight on Node under systemd with the files in
+              its <code>deploy/</code> folder, behind nginx or another proxy that gives it an <code>https://</code> address. The server shows its token on the first
+              start: <code>docker compose exec dispatch cat /data/token</code> in Docker, <code>cat /var/lib/dispatch/token</code> without. The
+              <a href="https://github.com/fynsta/dispatch#on-a-server-of-your-own">README</a> has every step.
+            </p>
+            <p>
+              People <a href="#booking">book time</a> with you at the address your Mac links to, once the server's booking pages answer there; the settings say
+              <em>People book at …</em>. Where your Mac reaches the server over Tailscale or its own network, <strong>Change</strong> sets the
+              <code>https://</code> address people outside reach it by instead. The booking pages, under <code>/book</code>, are the only ones it answers without
+              the token. <strong>Turn off</strong>, or unlinking, closes every booking link at once.
             </p>
           </div>
         </section>

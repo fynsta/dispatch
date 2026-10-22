@@ -93,6 +93,8 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     subject: draft.subject,
     text: sealed ? coverNote(sealed) : forDrafts || !formatted ? draft.text : htmlToText(html),
     html: sealed ? undefined : html,
+    // Only the mail the server writes to its owner sets it: a booking's news, answered to whoever booked.
+    replyTo: draft.replyTo,
     inReplyTo: draft.inReplyTo,
     references: draft.references,
     // Chosen beforehand only for a message to be reminded of; otherwise Nodemailer makes one.

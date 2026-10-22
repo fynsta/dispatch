@@ -31,10 +31,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function show(fields: Partial<Invite> = {}) {
+function show(fields: Partial<Invite> = {}, onShow?: (invite: Invite) => void) {
   const server = new FakeServer({ accounts: [me] }).install()
   const message = mail({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>' })
-  render(<InviteCard invite={invite(fields)} summary={message} isOwn={isOwn} />)
+  render(<InviteCard invite={invite(fields)} summary={message} isOwn={isOwn} onShow={onShow} />)
   return server
 }
 const pressed = () => screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)
@@ -51,6 +51,18 @@ describe('InviteCard', () => {
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
     expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted' })
     screen.getByText(/You said yes/)
+  })
+
+  it('shows the event in the calendar from its title, where there is one', () => {
+    const onShow = vi.fn()
+    show({}, onShow)
+    fireEvent.click(screen.getByRole('button', { name: 'Q3 budget review' }))
+    expect(onShow).toHaveBeenCalledWith(expect.objectContaining({ uid: 'review@example.com', start: '2026-10-22T08:00:00.000Z' }))
+  })
+
+  it('leaves the title as text without a calendar', () => {
+    show()
+    expect(screen.queryByRole('button', { name: 'Q3 budget review' })).toBeNull()
   })
 
   it('shows the answer given before', () => {

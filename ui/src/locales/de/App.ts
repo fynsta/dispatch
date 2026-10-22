@@ -484,4 +484,6 @@ export default {
   'Booking links': 'Buchungslinks',
   'Closed the booking link': 'Buchungslink geschlossen',
   'Booking settings': 'Buchungseinstellungen',
-} satisfies Record<string, string>
+  'Get a booking link': 'Buchungslink holen',
+  'Copied a booking link': 'Buchungslink kopiert',
+}

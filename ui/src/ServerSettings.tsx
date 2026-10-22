@@ -18,6 +18,7 @@ export function ServerSettings() {
   // The public address as typed, and whether a Dispatch server answered at the one saved.
   const [address, setAddress] = useState<string | null>(null)
   const [answers, setAnswers] = useState<boolean | null>(null)
+  const [changing, setChanging] = useState(false) // the public address's field shows though one is set
 
   // What it says changes as the Mac hands over and the server answers, so it is asked again while it shows.
   useEffect(() => {
@@ -65,6 +66,7 @@ export function ServerSettings() {
       setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
       setAnswers(saved.answers)
       setAddress(null)
+      setChanging(false)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -78,9 +80,10 @@ export function ServerSettings() {
     <div className="server-settings">
       <h2>{t('Dispatch server')}</h2>
       <Hint>
-        {computer(
-          t('A server of your own, in Docker, that stays awake when this Mac sleeps: it wakes what you snooze, sends what waits to be sent later, brings back mail nobody answered, and runs mute and Dispatch’s own filters on new mail. This Mac hands it your accounts, with their passwords and sign-ins, and keeps reading and searching its own copy of your mail.'),
-        )}
+        {computer(t('Keeps snooze, send later, filters and booking links working while this Mac sleeps.'))}{' '}
+        <a href="https://dispatch.fynnstarke.com/reference.html#server" target="_blank" rel="noreferrer">
+          {t('How to set one up')}
+        </a>
       </Hint>
 
       {state && !state.linked && (
@@ -93,7 +96,7 @@ export function ServerSettings() {
             <span>{t('Token')}</span>
             <input type="password" value={token} autoComplete="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} onKeyDown={onField} />
           </label>
-          <Hint>{t('The server keeps its token in /data/token: docker compose exec dispatch cat /data/token')}</Hint>
+          <Hint>{t('On the server, cat /var/lib/dispatch/token shows the token; in Docker, docker compose exec dispatch cat /data/token.')}</Hint>
           <div className="server-actions">
             <button className="primary" disabled={busy || !url.trim() || !token.trim()} onClick={link}>
               {busy ? t('Linking…') : computer(t('Link this Mac'))}
@@ -132,37 +135,49 @@ export function ServerSettings() {
                 : t('Unlinking brings what the server runs back to this Mac, and takes your accounts off it.'),
             )}
           </Hint>
-          <h3>{t('Public address')}</h3>
-          <Hint>
-            {computer(
-              t('The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.'),
-            )}
-          </Hint>
-          <div className="server-public">
-            <input
-              aria-label={t('Public address')}
-              value={address ?? state.public ?? ''}
-              placeholder="https://book.example.com"
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(e) => setAddress(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && address !== null && (e.preventDefault(), savePublic(address))}
-            />
-            {address !== null && address.trim() !== (state.public ?? '') ? (
-              <button className="primary" disabled={busy} onClick={() => savePublic(address)}>
-                {t('Save')}
-              </button>
-            ) : (
-              state.public && (
-                <button className="ghost" disabled={busy} onClick={() => savePublic('')}>
-                  {t('Remove')}
+          <h3>{t('Booking links')}</h3>
+          {state.public && !changing ? (
+            <>
+              <p className="setting-status">{t('People book at {address}.', { address: hostOf(state.public) })}</p>
+              <div className="server-actions">
+                <button className="ghost" disabled={busy} onClick={() => setChanging(true)}>
+                  {t('Change')}
                 </button>
-              )
-            )}
-          </div>
-          {state.public && answers === true && <p className="setting-status">{t('A Dispatch server answers there.')}</p>}
-          {state.public && answers === false && <p className="setting-warning">{t('No Dispatch server answered there. People can’t book until it does.')}</p>}
-          {state.public && <Hint>{t('Taking it away closes every booking link at once.')}</Hint>}
+                <button className="ghost" disabled={busy} onClick={() => savePublic('')}>
+                  {t('Turn off')}
+                </button>
+              </div>
+              {answers === false && <p className="setting-warning">{t('No Dispatch server answered there. People can’t book until it does.')}</p>}
+              <Hint>{t('Turning it off closes every booking link at once.')}</Hint>
+            </>
+          ) : (
+            <>
+              <Hint>
+                {state.public
+                  ? computer(t('Only if people outside reach the server at another address than this Mac does.'))
+                  : t('Booking links need the https:// address people outside reach this server at.')}
+              </Hint>
+              <div className="server-public">
+                <input
+                  aria-label={t('Public address')}
+                  value={address ?? state.public ?? ''}
+                  placeholder="https://dispatch.example.com"
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(e) => setAddress(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && address !== null && (e.preventDefault(), savePublic(address))}
+                />
+                <button className="primary" disabled={busy || address === null || !address.trim()} onClick={() => address !== null && savePublic(address)}>
+                  {t('Save')}
+                </button>
+                {changing && (
+                  <button className="ghost" disabled={busy} onClick={() => (setChanging(false), setAddress(null))}>
+                    {t('Cancel')}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </>
       )}
 

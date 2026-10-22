@@ -4513,6 +4513,17 @@ summary {
   margin-left: var(--s2);
 }
 
+/* The title shows the event in the calendar. */
+.invite-title {
+  all: unset;
+  cursor: pointer;
+}
+
+.invite-title:hover strong,
+.invite-title:focus-visible strong {
+  text-decoration: underline;
+}
+
 .invite-answers {
   display: flex;
   gap: var(--s1);

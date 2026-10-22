@@ -40,6 +40,7 @@ beforeEach(() => {
     occurrence: vi.fn((calendar, uid) => events.get(uid) ?? null),
     remove: vi.fn(async (calendar, uid) => events.delete(uid)),
     notice: vi.fn(),
+    mailOwner: vi.fn(async () => {}),
   }
   booking.start(deps)
   booking.configure({ settings: SETTINGS, personal: { id: 'fynn-abc234', open: true }, address: 'https://book.example.com/' })
@@ -97,6 +98,17 @@ describe('booking', () => {
     // The note goes to the Mac alone, never into the event the guests are sent.
     expect(JSON.stringify(draft)).not.toContain('About the deck')
     expect(deps.notice).toHaveBeenCalledWith('Anna Keller booked Thu 22 Oct, 09:00: “About the deck”')
+  })
+
+  it('mails its owner what was booked, with the note, answered to whoever booked', async () => {
+    await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
+    const [[calendar, mail]] = deps.mailOwner.mock.calls
+    expect(calendar).toBe('cal-work')
+    expect(mail).toMatchObject({ subject: 'Booked: Anna Keller and Fynn, Thu 22 Oct, 09:00', replyTo: 'anna@example.com' })
+    expect(mail.text).toContain('Anna Keller (anna@example.com) booked Thu 22 Oct, 09:00–10:00 (Europe/Zurich).')
+    expect(mail.text).toContain('Guests: bo@example.com')
+    expect(mail.text).toContain('Note: “About the deck”')
+    expect(mail.text).toMatch(/To cancel it: https:\/\/book\.example\.com\/book\/cancel\/[2-9a-z]{20}/)
   })
 
   it('gives a time to one of two who book it at once', async () => {
@@ -179,6 +191,11 @@ describe('cancelling', () => {
     await booking.cancel(token, NOW)
     expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0')
     expect(deps.notice).toHaveBeenLastCalledWith('Anna Keller cancelled Thu 22 Oct, 09:00.')
+    expect(deps.mailOwner).toHaveBeenLastCalledWith('cal-work', {
+      subject: 'Cancelled: Anna Keller and Fynn, Thu 22 Oct, 09:00',
+      replyTo: 'anna@example.com',
+      text: 'Anna Keller (anna@example.com) cancelled Thu 22 Oct, 09:00–10:00 (Europe/Zurich). It is gone from your calendar.',
+    })
     expect(booking.cancelling(token, NOW)).toBeNull()
     await expect(booking.cancel(token, NOW)).rejects.toMatchObject({ refused: 'closed' })
     expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).toContain(THURSDAY_9)

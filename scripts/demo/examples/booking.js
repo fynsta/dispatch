@@ -1,5 +1,7 @@
-// Booking time through a Dispatch server: linking to it with a public address, Settings → Booking, Share availability in
-// a reply, the page the link opens as Lena sees it, booking a time, the news and the event on the Mac, and cancelling.
+// Booking time through a Dispatch server: linking to it, where people book at the same address, Settings → Booking, Share
+// availability in a reply, the page the link opens as Lena sees it, booking a time, the news, the mail to the owner (in
+// Mailpit's list) and the event on the Mac, cancelling, a booking link from the calendar, and an invitation in a message
+// opening its event in the calendar.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot }) => {
   const seen = []
   // Off the Mac, ⌘ is Ctrl, as SYSTEM=windows or linux films it.
@@ -37,14 +39,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await typeIn(address, servers.dispatch.url, 20)
     await typeIn(token, servers.dispatch.token, 20)
     await click(button(/Link this (Mac|computer)/))
-    await until(() => /Linked to/.test(text('.server-settings')))
-    await say('Its public address is where people book', 2000)
-    await typeIn($('.server-public input'), servers.dispatch.url, 25)
-    await click(button(/^Save$/))
-    await until(() => /answers there/.test(text('.server-settings')))
+    await until(() => /People book at/.test(text('.server-settings')))
+    await say('People book at the same address', 2000)
     seen.push(
       `server: ${text('.server-settings')
-        .match(/Linked to [^.]+\.|A Dispatch server answers there\./g)
+        .match(/Linked to [^.]+\.|People book at [^ ]+\./g)
         ?.join(' ')}`,
     )
     await sleep(1200)
@@ -132,7 +131,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     saw = await guest({ click: 'form.book button[type="submit"]' })
     seen.push(`booked: ${saw.text.replace(/\s+/g, ' ').trim()}`)
     await showPage(saw)
-    await say('Booked: the invitation goes from your account', 2600)
+    await say('Booked: the invitation goes from your account, and a mail to you', 2800)
     await showPage(null)
 
     await until(() => /booked/.test(toast()), 30000)
@@ -164,6 +163,29 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await until(() => /cancelled/.test(toast()), 30000)
     seen.push(`notice: ${notices.find((n) => /cancelled/.test(n))}`)
     await say('…and Dispatch tells you, as the meeting leaves your calendar', 3000)
+
+    await say('A booking link from the calendar, for anyone')
+    await click($('.calendar-head button[aria-label="Get a booking link"]'))
+    await until(() => document.querySelectorAll('.availability-day:not(:disabled)').length > 0)
+    seen.push(`calendar picker: ${text('.availability h2')}, ${text('.sheet-buttons')}`)
+    await sleep(1600)
+    await click(button(/Copy link/))
+    await until(() => /Copied a booking link/.test(toast()))
+    seen.push(`copied: ${notices.at(-1)}`)
+    await sleep(1400)
+    await press('G I', () => (key('g'), key('i')))
+    await until(() => !$('.calendar') && row(/Invitation: Design review/))
+
+    await say('An invitation in a message…')
+    await click(row(/Invitation: Design review/))
+    await until(() => $('.invite-title'))
+    await sleep(1400)
+    seen.push(`invitation: ${text('.invite-what')}`)
+    await say('…its title opens it in the calendar', 2000)
+    await click($('.invite-title'))
+    await until(() => /Design review/.test(text('.event-detail')), 15000)
+    seen.push(`opened: ${text('.calendar-head h1')} | ${text('.event-detail').slice(0, 80)}`)
+    await sleep(2400)
   } catch (e) {
     seen.push(`failed: ${e.message}`, `notices: ${toast()}`)
   }

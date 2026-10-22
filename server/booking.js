@@ -10,7 +10,7 @@ import * as log from './log.js'
  *
  *   { settings, personal: { id, open }, address,
  *     links: [{ id, made, until, length, days, to: [address], calendar, booked: null | { at, start, uid } }],
- *     bookings: [{ token, link, made, start, end, calendar, uid, name }] }
+ *     bookings: [{ token, link, made, start, end, calendar, uid, name, address }] }
  *
  * What it does to calendars and mail goes through `deps`, which index.js gives it (`start`):
  *   busy(from, to, calendars)       what takes up the time in those calendars (ids, or null for all shown): [{ start, end, allDay }]
@@ -19,6 +19,7 @@ import * as log from './log.js'
  *   occurrence(calendar, uid)       the event as it is now, or null once it has gone
  *   remove(calendar, uid)           deletes it, telling the guests
  *   notice(text)                    tells the Mac
+ *   mailOwner(calendar, mail)       mails { subject, text, replyTo } to the account the calendar is in, from itself
  */
 
 // Random letters that can't be mistaken for each other: no 0, 1, i, l or o.
@@ -51,6 +52,7 @@ let deps = {
   occurrence: () => null,
   remove: async () => {},
   notice: () => {},
+  mailOwner: async () => {},
 }
 
 export function start(given) {
@@ -199,6 +201,10 @@ const whenText = (start, zone) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date(start))
 
+/** A booking's time for a mail: "Wed 29 Oct, 14:30–15:30 (Europe/Berlin)". */
+const spanText = (start, end, zone) =>
+  `${whenText(start, zone)}–${new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(end))} (${zone})`
+
 // Bookings are made one at a time, so that two people can't take the same time.
 let queue = Promise.resolve()
 
@@ -245,13 +251,27 @@ async function booking(id, form, now) {
   const { uid } = await deps.create(link.calendar, draft)
   // Whatever happened meanwhile, the booking is read again before it is kept.
   const after = load(now)
-  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar: link.calendar, uid, name })
+  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar: link.calendar, uid, name, address })
   if (link.kind === 'message') after.links = after.links.map((l) => (l.id === id ? { ...l, booked: { at: new Date(now).toISOString(), start, uid } } : l))
   save(after)
   log.info('booking: booked', { link: link.kind, guests: guests.length })
   const note = String(form.note ?? '').trim().slice(0, 1000)
   // The note is the Mac's alone: never in the event, which goes to the guests, nor in the mail.
   deps.notice(`${name} booked ${whenText(start, s.zone || 'UTC')}${note ? `: “${note}”` : '.'}`)
+  // And a mail, which reaches the user's phone too and stays: what was booked, by whom, and their note, answered to them.
+  await deps.mailOwner(link.calendar, {
+    subject: `Booked: ${draft.summary}, ${whenText(start, s.zone || 'UTC')}`,
+    replyTo: address,
+    text: [
+      `${name} (${address}) booked ${spanText(start, end, s.zone || 'UTC')}.`,
+      guests.length ? `Guests: ${guests.join(', ')}` : '',
+      note ? `Note: “${note}”` : '',
+      `It is in your calendar, and the invitation went to ${guests.length ? 'them' : name}. Answering this mail answers ${name}.`,
+      `To cancel it: ${cancelUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+  })
   return { start, end, address }
 }
 
@@ -279,7 +299,14 @@ export async function cancel(token, now = Date.now()) {
   after.bookings = after.bookings.filter((x) => x.token !== token)
   after.links = after.links.map((l) => (l.id === b.link && l.booked ? { ...l, booked: null } : l))
   save(after)
-  if (!was.gone) deps.notice(`${b.name} cancelled ${whenText(b.start, was.zone)}.`)
+  if (!was.gone) {
+    deps.notice(`${b.name} cancelled ${whenText(b.start, was.zone)}.`)
+    await deps.mailOwner(b.calendar, {
+      subject: `Cancelled: ${was.title}, ${whenText(b.start, was.zone)}`,
+      ...(b.address && { replyTo: b.address }),
+      text: `${b.name}${b.address ? ` (${b.address})` : ''} cancelled ${spanText(b.start, b.end, was.zone)}. It is gone from your calendar.`,
+    })
+  }
   log.info('booking: cancelled', { gone: was.gone })
   return was
 }

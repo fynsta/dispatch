@@ -327,6 +327,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       broadcast({ type: 'calendar' })
     },
     notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
+    // A booking stands whether or not its mail goes; the Mac's news has said so already.
+    mailOwner: async (calendar, { subject, text, replyTo }) => {
+      const owner = ownerOfCalendar(calendar)
+      if (!owner) return
+      try {
+        await smtp.send(owner, { to: owner.email, subject, text, replyTo })
+      } catch (error) {
+        log.warn('booking: could not mail the owner', { error })
+      }
+    },
   })
 
   // What the user does to mail while its server cannot be reached waits in the outbox until it can; see outbox.js.

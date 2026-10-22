@@ -212,7 +212,8 @@ export function handable(job) {
 }
 
 /**
- * Links this Mac to the server at `url`, which takes `token`, and hands it everything at once. Throws in words when the
+ * Links this Mac to the server at `url`, which takes `token`, and hands it everything at once; the public address is the
+ * same when people outside reach the booking pages there. Throws in words when the
  * address isn't safe for passwords, the server can't be reached or doesn't take the token.
  */
 export async function link(url, token) {
@@ -224,7 +225,9 @@ export async function link(url, token) {
   })
   if (!hello.dispatch) throw new Error(`What answers at ${new URL(url).host} isn’t a Dispatch server.`)
   setSecret(TOKEN, String(token).trim())
-  updateSettings({ server: { url } })
+  // People book at the same address, unless it is one only this Mac, or its own network, reaches; another can be set later.
+  const open = !publicProblem(url) && (await answersAt(url))
+  updateSettings({ server: { url, ...(open && { public: url }) } })
   saveHandedOver({})
   log.info('link: linked to a Dispatch server', { host: new URL(url).host })
   listen()

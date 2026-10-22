@@ -12,9 +12,26 @@ const DAYS = 14
  * in and the free times within the user's hours light; a length and the calendar to book into to pick, that of the account
  * the message goes from to begin with, else Settings → Booking's, and days to leave out by a click. ↵ makes a link for
  * this message on the server, for the people it goes to, and puts it in with `onInsert`; with *Also as text*, the next
- * free times beneath it.
+ * free times beneath it. With `copying`, from the calendar, the link is for anyone and goes to the clipboard instead, and
+ * `ownLink`, the user's booking link, can be copied in its place with `onCopyOwn`.
  */
-export function Availability({ to, accountId, onInsert, onClose }: { to: string[]; accountId: string; onInsert: (text: string, link: BookingLink) => void; onClose: () => void }) {
+export function Availability({
+  to,
+  accountId,
+  copying = false,
+  ownLink,
+  onInsert,
+  onCopyOwn,
+  onClose,
+}: {
+  to: string[]
+  accountId: string
+  copying?: boolean
+  ownLink?: string | null
+  onInsert: (text: string, link: BookingLink) => void
+  onCopyOwn?: () => void
+  onClose: () => void
+}) {
   const [lengths, setLengths] = useState<number[] | null>(null)
   const [length, setLength] = useState(30)
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
@@ -80,7 +97,8 @@ export function Availability({ to, accountId, onInsert, onClose }: { to: string[
     setError(null)
     try {
       const link = await api<BookingLink>('booking/links', { length, days: offered.map((d) => d.key), to, calendar })
-      const lines = [`${t('Pick a time that suits you:')} ${link.url}`]
+      // Copied alone, the link is what goes wherever it is pasted; with the times, a line to go with them.
+      const lines = [copying && !asText ? link.url : `${t('Pick a time that suits you:')} ${link.url}`]
       if (asText) {
         // The first free time of each of the first three days offered.
         const next = offered.slice(0, 3).map((d) => freeOn(d.key)[0])
@@ -107,10 +125,11 @@ export function Availability({ to, accountId, onInsert, onClose }: { to: string[
 
   return (
     <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet availability" role="dialog" aria-label={t('Share availability')} tabIndex={-1} ref={(el) => el?.focus()} onKeyDown={onKeyDown} onMouseDown={(e) => e.stopPropagation()}>
+      <div className="sheet availability" role="dialog" aria-label={copying ? t('Get a booking link') : t('Share availability')} tabIndex={-1} ref={(el) => el?.focus()} onKeyDown={onKeyDown} onMouseDown={(e) => e.stopPropagation()}>
         <h2>
-          <CalendarClock size={16} /> {t('Share availability')}
+          <CalendarClock size={16} /> {copying ? t('Get a booking link') : t('Share availability')}
         </h2>
+        {copying && <p className="muted small">{t('Booked once, then closed, and gone after two weeks if nobody books.')}</p>}
         {lengths && lengths.length > 1 && (
           <div className="choice" role="radiogroup" aria-label={t('How long')}>
             {lengths.map((n) => (
@@ -166,11 +185,16 @@ export function Availability({ to, accountId, onInsert, onClose }: { to: string[
         <Switch label={t('Also as text')} checked={asText} onChange={setAsText} />
         {error && <p className="setting-warning">{error}</p>}
         <div className="sheet-buttons">
+          {copying && ownLink && onCopyOwn && (
+            <button className="ghost" onClick={onCopyOwn}>
+              {t('Copy your own link instead')}
+            </button>
+          )}
           <button className="ghost" onClick={onClose}>
             {t('Cancel')}
           </button>
           <button className="primary" disabled={!offered.length || busy} onClick={insert}>
-            {busy ? t('Making the link…') : t('Put in  ↵')}
+            {busy ? t('Making the link…') : copying ? t('Copy link  ↵') : t('Put in  ↵')}
           </button>
         </div>
       </div>

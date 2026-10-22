@@ -38,6 +38,7 @@ import { bodyStore } from './bodies'
 import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
 import { AddressBookSettings } from './AddressBooks'
+import { Availability } from './Availability'
 import { CalendarView, type CalendarHandle } from './CalendarView'
 import {
   accountName,
@@ -72,7 +73,7 @@ import {
   type Draft,
   type Feed,
   type Folder,
-  type Identity,
+  type Identity, type Invite,
   type Message,
   type Moved,
   type Muted,
@@ -160,6 +161,7 @@ type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
+  | { name: 'booking-link' }
   | { name: 'address-books' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; person: Person; error: string }
@@ -890,19 +892,21 @@ export function App() {
   // Events made, changed and answered, from the calendar, the day beside the mail or the palette; and the day and event
   // a reminder or a link shows, once the calendar is there to show it.
   const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
-  const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode } | null>(null)
+  const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
   useEffect(() => {
     if (!showInCalendar || !calendarOpen || !calendarView.current) return
     if (showInCalendar.mode) calendarView.current.setMode(showInCalendar.mode)
-    calendarView.current.show(showInCalendar.day, showInCalendar.id)
+    calendarView.current.show(showInCalendar.day, showInCalendar.id, showInCalendar.uid)
     setShowInCalendar(null)
   }, [showInCalendar, calendarOpen])
-  function showEvent(day: Date, id?: string, mode?: Mode) {
+  function showEvent(day: Date, id?: string, mode?: Mode, uid?: string) {
     if (!calendarOn) return
     setOverlay(null)
     openCalendar()
-    setShowInCalendar({ day, id, mode })
+    setShowInCalendar({ day, id, mode, uid })
   }
+  /** An invitation in a message, in the calendar: its day, with the event open once it is in one. */
+  const showInvite = (invite: Invite) => showEvent(new Date(invite.allDay ? `${invite.start.slice(0, 10)}T00:00:00` : invite.start), undefined, undefined, invite.uid)
 
   useEffect(() => {
     const source = events()
@@ -3661,6 +3665,7 @@ export function App() {
     ...(bookable
       ? [
           { id: 'copy-booking-link', label: t('Copy booking link'), group: t('Booking'), run: () => copyBookingLink() },
+          { id: 'booking-link-new', label: t('Get a booking link'), group: t('Booking'), run: () => setOverlay({ name: 'booking-link' }) },
           { id: 'booking-links', label: t('Booking links'), group: t('Booking'), run: showBookingLinks },
           { id: 'booking-settings', label: t('Booking settings'), group: t('Settings'), run: () => openSettings('booking') },
           ...(composing && bookable.personal.open ? [{ id: 'share-availability', label: t('Share availability'), group: t('Booking'), run: () => setShareRequest((n) => n + 1) }] : []),
@@ -4227,6 +4232,7 @@ export function App() {
               pending={eventDialogs.pending}
               onSettled={eventDialogs.settle}
               onManage={() => openSettings('calendars')}
+              onBookingLink={bookable ? () => setOverlay({ name: 'booking-link' }) : undefined}
               tasks={calendarTasks}
             />
           ) : tasksOpen ? (
@@ -4267,6 +4273,7 @@ export function App() {
                 if (!personVisible) setPersonOver(true)
               }}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
+              onShowInvite={calendarOn ? showInvite : undefined}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
               onSuggested={
@@ -4482,6 +4489,23 @@ export function App() {
       )}
       {eventDialogs.element}
       {taskDialogs.element}
+      {overlay?.name === 'booking-link' && bookable && (
+        <Availability
+          copying
+          to={[]}
+          accountId={accounts[0]?.id ?? ''}
+          ownLink={bookable.personal.open ? bookable.url : null}
+          onCopyOwn={() => (setOverlay(null), copyBookingLink())}
+          onInsert={(text) => {
+            setOverlay(null)
+            navigator.clipboard
+              .writeText(text)
+              .then(() => notify(t('Copied a booking link')))
+              .catch((e) => notify(e.message))
+          }}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => openSettings('calendars')} />}
       {overlay?.name === 'address-books' && (
         <AddressBookSettings

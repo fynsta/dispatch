@@ -38,9 +38,9 @@ function useClashes(invite: Invite) {
 
 /**
  * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
- * answer the organizer.
+ * answer the organizer. With `onShow`, its title shows its day in the calendar.
  */
-export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary: Summary; isOwn: (p: Person) => boolean }) {
+export function InviteCard({ invite, summary, isOwn, onShow }: { invite: Invite; summary: Summary; isOwn: (p: Person) => boolean; onShow?: (invite: Invite) => void }) {
   const [answer, setAnswer] = useState(invite.answer)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -66,7 +66,13 @@ export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary
       <CalendarDays size={18} className="invite-icon" />
       <div className="invite-what">
         <div>
-          <strong>{invite.summary || t('Untitled event')}</strong>
+          {onShow ? (
+            <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
+              <strong>{invite.summary || t('Untitled event')}</strong>
+            </button>
+          ) : (
+            <strong>{invite.summary || t('Untitled event')}</strong>
+          )}
           {invite.cancelled && <span className="tag">{t('Cancelled')}</span>}
         </div>
         <div>

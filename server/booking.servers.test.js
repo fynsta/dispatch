@@ -83,6 +83,10 @@ describe('booking against Radicale and Mailpit', () => {
     const token = event.replace(/\r\n /g, '').match(/\/book\/cancel\/(\w+)/)[1]
     const [invitation] = await eventually(() => delivered(`to:anna@example.com subject:"Invitation: Anna Keller and Fynn"`).then((m) => m.length && m), 15_000)
     expect(invitation.Snippet).not.toContain('About the deck')
+    // Its owner hears of it by mail too, from their own account, with the note, answered to whoever booked.
+    const [news] = await eventually(() => delivered(`to:${account.email} subject:"Booked: Anna Keller and Fynn"`).then((m) => m.length && m), 15_000)
+    expect(news.Snippet).toContain('About the deck')
+    expect(news.ReplyTo.map((r) => r.Address)).toEqual(['anna@example.com'])
 
     // The same time again is taken.
     expect((await book({ start: tomorrow(14).toISOString() })).status).toBe(409)
@@ -94,6 +98,7 @@ describe('booking against Radicale and Mailpit', () => {
     expect(await cancelled.text()).toContain('Cancelled.')
     expect((await eventsThere()).some((ics) => ics.includes('Anna Keller and Fynn'))).toBe(false)
     await eventually(() => delivered(`to:anna@example.com subject:"Cancelled: Anna Keller and Fynn"`).then((m) => m.length), 15_000)
+    await eventually(() => delivered(`to:${account.email} subject:"Cancelled: Anna Keller and Fynn"`).then((m) => m.length), 15_000)
     expect((await fetch(`${base}/book/cancel/${token}`)).status).toBe(404)
   })
 })

@@ -19,8 +19,9 @@ Two kinds of link, both in the first version:
 ## Only with a server
 
 *Share availability* and Settings → Booking show once the Mac is linked to a server and Settings → Dispatch server has a
-**public address** for it: the `https://` address people outside reach it by, which may differ from the one the Mac
-links to (a Tailscale address for the Mac, a domain behind a reverse proxy for everyone else). `localhost`, `*.ts.net`
+**public address** for it: the `https://` address people outside reach it by. Linking makes it the address linked to
+when the booking pages answer there; it differs only where the Mac reaches the server another way (a Tailscale address
+for the Mac, a domain behind a reverse proxy for everyone else), which Change sets. `localhost`, `*.ts.net`
 and Tailscale's `100.64.0.0/10` are refused there with a line saying why. Unlinking, or taking the public address away,
 closes every link at once and hides the commands again.
 
@@ -225,6 +226,11 @@ palette list), `site/privacy.html` and [MAP.md](MAP.md).
   calendar shows it.
 - **The page** has one script of the server's own, `/book/zone.js`, which puts the browser's time zone into the address
   of a link's page opened without one; everything else is links and forms.
+- **Its owner hears by mail too:** after a booking or a cancelling, the account that owns the calendar mails itself what
+  was booked, by whom, with the note and the cancel link (`mailOwner`), Reply-To the booker, so it reaches the phone and
+  stays. The note is in that mail, which only the owner gets.
+- **A link from the calendar:** the clock icon in the calendar's head, and ⌘K → *Get a booking link*, open Share
+  availability's picker to copy a link for one booking, for anyone (`to` empty), or the user's own link instead.
 - **Demos** (`scripts/demo/run.sh` with `"server": true`) let the server's address on the Mac stand for a public one
   (`DISPATCH_LOCAL_BOOKING`), and `guest()` opens the page as someone booking would (`examples/booking.js`).
 

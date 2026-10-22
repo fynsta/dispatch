@@ -1,4 +1,4 @@
-import { AlignLeft, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { AlignLeft, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo, type Task } from './api'
 import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
@@ -682,8 +682,11 @@ export type CalendarHandle = {
   act: (id: string) => boolean
   setMode: (mode: Mode) => void
   today: () => void
-  /** Shows a day, and opens an event in it, as a reminder or a link asks. */
-  show: (day: Date, id?: string) => void
+  /**
+   * Shows a day, and opens an event in it, as a reminder or a link asks: by its occurrence's `id`, or by its `uid`, as an
+   * invitation in a message knows it, once it is in a calendar.
+   */
+  show: (day: Date, id?: string, uid?: string) => void
 }
 
 /**
@@ -704,10 +707,12 @@ export const CalendarView = forwardRef<
     pending?: Pending | null
     onSettled?: () => void
     onManage: () => void
+    /** Makes a booking link to send, from the times free in it; only with a Dispatch server people book through. */
+    onBookingLink?: () => void
     /** The tasks shown on their days, unless Settings leaves them out. */
     tasks?: CalendarTasks
   }
->(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, tasks }, ref) {
+>(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, onBookingLink, tasks }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -726,6 +731,19 @@ export const CalendarView = forwardRef<
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
   const { from, to } = spanOf(days)
   const { occurrences, error } = useOccurrences(from, to, version)
+  // An event asked for by its uid (`show`), opened once its day has come: the occurrence on that day, if it repeats.
+  const [wanted, setWanted] = useState<{ uid: string; day: number } | null>(null)
+  useEffect(() => {
+    if (!wanted || !occurrences) return
+    const found = occurrences.find((o) => o.uid === wanted.uid && startOfDay(new Date(o.start)).getTime() <= wanted.day && wanted.day < Date.parse(o.end))
+    if (found) (setSelected(found.id), setOpen(found.id), setWanted(null))
+  }, [occurrences, wanted])
+  // One not in any calendar, such as an invitation not answered yet, leaves only its day shown.
+  useEffect(() => {
+    if (!wanted) return
+    const timer = setTimeout(() => setWanted(null), 5000)
+    return () => clearTimeout(timer)
+  }, [wanted])
   const grid = useRef<HTMLDivElement>(null)
   useOpenAt(grid, mode)
 
@@ -818,9 +836,10 @@ export const CalendarView = forwardRef<
     },
     setMode: changeMode,
     today: () => setAnchor(startOfDay(new Date())),
-    show: (day, id) => {
+    show: (day, id, uid) => {
       setAnchor(startOfDay(day))
       if (id) (setSelected(id), setOpen(id))
+      else if (uid) setWanted({ uid, day: startOfDay(day).getTime() })
     },
   }))
 
@@ -854,6 +873,11 @@ export const CalendarView = forwardRef<
         <button className="icon" title={titled(t('New event'), key('calendar-new'))} aria-label={t('New event')} onClick={() => actions.create()}>
           <Plus size={16} />
         </button>
+        {onBookingLink && (
+          <button className="icon" title={t('Get a booking link')} aria-label={t('Get a booking link')} onClick={onBookingLink}>
+            <CalendarClock size={16} />
+          </button>
+        )}
         <button className="icon" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
