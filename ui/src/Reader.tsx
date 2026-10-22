@@ -608,6 +608,7 @@ export function MailFrame({ html, remote, dark, onLink }: { html: string; remote
     const doc = frame.current?.contentDocument
     if (!doc?.body || fitted.current.has(doc)) return
     fitted.current.add(doc)
+    keepHeights(doc)
     // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -647,6 +648,17 @@ function fitWidth(doc: Document) {
   doc.body.style.zoom = ''
   const wide = root.scrollWidth + (parseFloat(doc.defaultView?.getComputedStyle(doc.body).paddingRight ?? '') || 0)
   if (root.scrollWidth > root.clientWidth + 1) doc.body.style.zoom = String(Math.max(root.clientWidth / wide, SMALLEST))
+}
+
+/** Images sized by their height alone, as GitHub's avatars are (`height="60"` with `width: auto`), keep that height: the
+ * frame's `height: auto`, there so a shrunk image keeps its shape, would otherwise show them as large as the files are. */
+export function keepHeights(doc: Document) {
+  for (const img of doc.images) {
+    const height = img.getAttribute('height')?.trim()
+    if (!height || !/^\d+(?:\.\d+)?(?:px)?$/.test(height) || img.style.height) continue
+    if (img.hasAttribute('width') && img.style.width !== 'auto') continue
+    img.style.height = `${parseFloat(height)}px`
+  }
 }
 
 /** Text with its web addresses as links, which open in the browser. */

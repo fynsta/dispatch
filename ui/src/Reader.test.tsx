@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { Reader, SecurityNote, type ReaderControl } from './Reader'
+import { keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
 import { threadsOf } from './threads'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
@@ -528,6 +528,16 @@ describe('HTML mail', () => {
     expect(frame().srcdoc).not.toContain('Lunch?')
     fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
     expect(frame().srcdoc).toContain('Lunch?')
+  })
+
+  it('keeps the height of an image sized by its height alone, and lets one with a width keep its shape', () => {
+    const doc = new DOMParser().parseFromString(
+      '<img id="avatar" width="60" height="60" style="width: auto; max-width: 100%"><img id="plus" height="60"><img id="banner" width="600" height="300"><img id="set" height="60" style="height: 20px"><img id="share" height="50%">',
+      'text/html',
+    )
+    keepHeights(doc)
+    const height = (id: string) => doc.getElementById(id)!.style.height
+    expect([height('avatar'), height('plus'), height('banner'), height('set'), height('share')]).toEqual(['60px', '60px', '', '20px', ''])
   })
 })
 
