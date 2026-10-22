@@ -626,10 +626,11 @@ describe('search', () => {
 })
 
 describe('conversation', () => {
-  it('finds the replies in Sent and the earlier messages in Archive, oldest first', async () => {
+  it('finds the replies in Sent, the earlier messages in Archive and the drafts, oldest first', async () => {
     host.add('Archive', { messageId: '<1@x>', subject: 'Lunch?', date: day(1) })
     host.add('Sent', { messageId: '<2@x>', inReplyTo: '<1@x>', references: '<1@x>', date: day(2) })
     host.add('INBOX', { messageId: '<3@x>', inReplyTo: '<2@x>', references: '<1@x> <2@x>', date: day(3) })
+    host.add('Drafts', { messageId: '<4@x>', inReplyTo: '<3@x>', references: '<1@x> <2@x> <3@x>', date: day(5) })
     host.add('INBOX', { messageId: '<other@x>', date: day(4) })
     host.add('Junk', { messageId: '<spam@x>', references: '<1@x>', date: day(4) })
     const found = await mail.conversation(imapAccount(), 'INBOX', { ids: ['<3@x>', '<1@x>', '<2@x>'] })
@@ -637,6 +638,7 @@ describe('conversation', () => {
       ['Archive', '<1@x>'],
       ['Sent', '<2@x>'],
       ['INBOX', '<3@x>'],
+      ['Drafts', '<4@x>'],
     ])
   })
 

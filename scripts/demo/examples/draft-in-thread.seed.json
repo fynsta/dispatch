@@ -24,7 +24,7 @@
       "replyTo": "answer",
       "from": "Mila Krause <mila@test.local>",
       "to": "Lena Vogel <lena@test.local>",
-      "folder": "Sent",
+      "folder": "Drafts",
       "draft": true,
       "subject": "Re: Lunch on Thursday?",
       "html": "<p>One more thing: I'll bring the slides.</p><img src=\"https://images.example.com/logo.png\">",

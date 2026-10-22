@@ -556,9 +556,9 @@ export async function conversation(account, path, { threadId, ids }) {
     .sort((a, b) => a.date.localeCompare(b.date) || a.uid - b.uid)
 }
 
-/** Where a conversation in `path` is looked for: there, and in All Mail on Gmail, elsewhere in Sent and Archive. */
+/** Where a conversation in `path` is looked for: there, and in All Mail on Gmail, elsewhere in Sent, Archive and Drafts. */
 export async function conversationFolders(account, path) {
-  const others = account.kind === 'google' ? ['all'] : ['sent', 'archive']
+  const others = account.kind === 'google' ? ['all'] : ['sent', 'archive', 'drafts']
   return [...new Set([path, ...(await Promise.all(others.map((role) => folderFor(account, role))))].filter(Boolean))]
 }
 
