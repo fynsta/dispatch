@@ -1254,11 +1254,12 @@ export function watch(account, onNew, onChange) {
   // New messages are fetched one batch at a time, in the order the server announced them.
   let queue = Promise.resolve()
   async function start() {
+    let client = null
     try {
       // Some hosts drop a connection that idles for long; breaking IDLE every few minutes keeps it open.
       // The server only announces mail during IDLE, which ImapFlow otherwise starts 15 seconds after the last command:
       // this connection goes back to it at once, after opening the inbox and after fetching what arrived.
-      const client = await connect(account, undefined, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
+      client = await connect(account, undefined, { maxIdleTime: 4 * 60_000, autoIdleDelay: 0 })
       if (watchers.get(account.id) !== watcher) return client.logout().catch(() => {})
       watcher.client = client
       watcher.failures = 0
@@ -1279,10 +1280,21 @@ export function watch(account, onNew, onChange) {
       await client.mailboxOpen('INBOX')
       log.info('watcher: watching the inbox', about(account))
     } catch (error) {
+      // A connection made that could not open the inbox is closed, not left for the server to count against the account.
+      client?.removeAllListeners('close')
+      client?.logout().catch(() => {})
       retry(error)
     }
   }
   start()
+}
+
+/** Logs out every connection: the ones requests share and the ones idling in inboxes, as when Dispatch quits. */
+export async function closeAll() {
+  const shared = [...clients.values()]
+  clients.clear()
+  for (const id of [...watchers.keys()]) unwatch(id)
+  await Promise.all(shared.map((pending) => pending.then((client) => client.logout()).catch(() => {})))
 }
 
 function unwatch(id) {

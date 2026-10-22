@@ -51,7 +51,8 @@ const fake = vi.hoisted(() => {
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction }
+    fake.close = vi.fn(async () => {})
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close }
   })
   return fake
 })
@@ -180,7 +181,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // Quick Look's files go.
-  fake.appHandlers['will-quit']?.()
+  fake.appHandlers['will-quit']?.({ preventDefault() {} })
   delete process.env.DISPATCH_HEADLESS
   delete process.env.DISPATCH_TOKEN
   Object.defineProperty(process, 'platform', platform)
@@ -790,8 +791,21 @@ describe('Quick Look', () => {
     await launch()
     fake.options.desktop.quickLook('a.txt', Buffer.from('x'))
     const [path] = fake.windows[0].previewFile.mock.calls[0]
-    fake.appHandlers['will-quit']()
+    fake.appHandlers['will-quit']({ preventDefault() {} })
     expect(existsSync(path)).toBe(false)
+  })
+
+  it('logs out of the mail servers before it goes, then quits', async () => {
+    await launch()
+    const event = { preventDefault: vi.fn() }
+    fake.appHandlers['will-quit'](event)
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(fake.close).toHaveBeenCalled()
+    await vi.waitFor(() => expect(fake.app.quit).toHaveBeenCalled())
+    // Quitting again goes at once.
+    const again = { preventDefault: vi.fn() }
+    fake.appHandlers['will-quit'](again)
+    expect(again.preventDefault).not.toHaveBeenCalled()
   })
 })
 

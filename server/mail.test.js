@@ -1246,6 +1246,30 @@ describe('watch', () => {
     expect(onNew).not.toHaveBeenCalled()
   })
 
+  it('closes a connection that signed in but could not open the inbox, and tries again with another', async () => {
+    vi.useFakeTimers()
+    host.failOpen = 1
+    mail.watch(imapAccount(), () => {})
+    await vi.advanceTimersByTimeAsync(0)
+    const [failed] = watcherOf(host)
+    expect(failed.loggedOut).toBe(true)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(watcherOf(host)).toHaveLength(2)
+    expect(watcherOf(host)[1].watching).toBe('INBOX')
+    expect(host.clients.size).toBe(1)
+  })
+
+  it('logs out every connection when Dispatch quits, the shared ones and those idling', async () => {
+    const account = imapAccount()
+    mail.watch(account, () => {})
+    await mail.folders(account)
+    await settle()
+    expect(host.clients.size).toBe(2)
+    await mail.closeAll()
+    expect(host.connections.every((c) => c.loggedOut)).toBe(true)
+    expect(host.clients.size).toBe(0)
+  })
+
   it('watches each account once', async () => {
     const account = imapAccount()
     mail.watch(account, () => {})

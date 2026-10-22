@@ -213,6 +213,23 @@ describe('a message the server fails on', () => {
     expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
+  it('lets go of its connection once nothing waits to sync, and connects again for the next', async () => {
+    sync.timing.idle = 20
+    try {
+      host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
+      await sync.soon(account, 'INBOX')
+      const syncing = () => host.connections.filter((c) => host.calls.some((call) => call.client === c && call.name === 'fetchAll'))
+      const [first] = syncing()
+      expect(first.loggedOut).toBe(false)
+      await vi.waitFor(() => expect(first.loggedOut).toBe(true))
+      host.add('INBOX', [{ subject: 'Again', date: recent(1) }])
+      await sync.soon(account, 'INBOX')
+      expect(cache.count(account.id, 'INBOX')).toBe(2)
+    } finally {
+      sync.timing.idle = 60_000
+    }
+  })
+
   it('closes the connection of a sync that failed, rather than leaving it open on the server', async () => {
     host.add('INBOX', [{ subject: 'Hi', date: recent(0) }])
     vi.spyOn(cache, 'put').mockImplementationOnce(() => {

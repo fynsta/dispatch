@@ -2047,7 +2047,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     broadcast({ type: 'tasks' })
   }
 
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move, taskAction }
+  // Logs out of every mail server, as Dispatch quits: a connection only cut off is counted against the account a while longer.
+  const close = () => Promise.all([sync.stopAll(), mail.closeAll()])
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move, taskAction, close }
 }
 
 let written = { at: 0, addresses: new Set() }

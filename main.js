@@ -634,7 +634,16 @@ async function updating() {
   })
 }
 
-app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
+// Quick Look's files go; and it logs out of the mail servers before it goes, for at most three seconds, as they count a
+// connection only cut off against the account a while longer (Gmail allows 15, for every app).
+let loggedOut = false
+app.on('will-quit', (event) => {
+  if (previews) rmSync(previews, { recursive: true, force: true })
+  if (loggedOut || !server) return
+  event.preventDefault()
+  loggedOut = true
+  Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => app.quit())
+})
 
 app.whenReady().then(async () => {
   if (second) return

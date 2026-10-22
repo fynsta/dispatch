@@ -123,6 +123,7 @@ export class FakeHost {
     // Whether the host refuses to delete messages for good, answering EXPUNGE with NO.
     this.refuseExpunge = false
     this.failConnect = 0
+    this.failOpen = 0
     this.down = false
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
@@ -256,6 +257,11 @@ export class FakeImapFlow extends EventEmitter {
 
   async mailboxOpen(path) {
     this.record('mailboxOpen', path)
+    // `failOpen` opens no folder that many times, as a host does that is signed in to but fails meanwhile.
+    if (this.host.failOpen > 0) {
+      this.host.failOpen -= 1
+      throw new Error('Command failed')
+    }
     this.watching = path
     const box = this.host.box(path)
     this.mailbox = { path, exists: box.messages.length, uidValidity: 1n, uidNext: box.nextUid }

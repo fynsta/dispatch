@@ -44,7 +44,9 @@ const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'b
 // few in a row, signs nobody in for a while ("Temporary system problem"). After HANG_UPS in one sync of a folder the rest
 // waits for the next sync, which starts with the fewest messages a fetch still failed on (`suspect`).
 const HANG_UPS = 6
-export const timing = { pause: 2000 } // in milliseconds, times the hang-ups so far; tests shorten it
+// The sync's connection is let go once nothing waits to sync for a minute, rather than held open between rounds: hosts count
+// open connections against an account (Gmail allows 15, for every app), and the next round connects again.
+export const timing = { pause: 2000, idle: 60_000 } // in milliseconds; tests shorten them
 
 const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid">, suspect: Map<path, Set<uid>>, hangUps: number }
 let onChange = null
@@ -70,6 +72,7 @@ export async function stopAll() {
 export async function stop(id) {
   const syncer = syncers.get(id)
   syncers.delete(id)
+  clearTimeout(syncer?.idle)
   const client = await syncer?.client?.catch(() => null)
   await client?.logout().catch(() => {})
 }
@@ -96,6 +99,7 @@ export function soon(account, path) {
   if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0 }))
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
+  clearTimeout(syncer.idle)
   const run = syncer.queue.then(async () => {
     syncer.waiting.delete(path)
     if (syncers.get(account.id) !== syncer) return 0
@@ -116,7 +120,21 @@ export function soon(account, path) {
   })
   syncer.waiting.set(path, run)
   syncer.queue = run
+  run.then(() => {
+    if (syncer.queue !== run) return
+    clearTimeout(syncer.idle)
+    syncer.idle = setTimeout(() => letGo(syncer), timing.idle)
+    syncer.idle.unref?.()
+  })
   return run
+}
+
+/** Logs the sync's connection out, once its syncs are done; the next connects again. */
+function letGo(syncer) {
+  if (syncer.waiting.size) return
+  const was = syncer.client
+  syncer.client = null
+  was?.then((client) => client.logout()).catch(() => {})
 }
 
 /**

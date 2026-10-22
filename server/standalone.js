@@ -49,10 +49,11 @@ const server = await startServer({
 // The token never goes to the log: it is the one given, or the one kept in the data folder.
 const where = process.env.DISPATCH_TOKEN ? 'DISPATCH_TOKEN' : join(data, 'token')
 console.log(`Dispatch is listening on port ${port}. Its token is in ${where}.`)
-void server
 
-// Docker stops a container with SIGTERM; Node, as its first process, would otherwise wait to be killed.
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(0))
+// Docker and systemd stop it with SIGTERM; Node, as its first process, would otherwise wait to be killed. It logs out of the
+// mail servers first, for at most three seconds, as they count a connection only cut off against the account a while longer.
+for (const signal of ['SIGTERM', 'SIGINT'])
+  process.on(signal, () => Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => process.exit(0)))
 
 /** The token kept in `file`, made the first time. */
 function kept(file) {
