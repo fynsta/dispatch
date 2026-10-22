@@ -170,7 +170,7 @@ export async function folders(account) {
       // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
       parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
-  const shown = await mailFoldersOnly(account, exchangeOwn(result))
+  const shown = await mailFoldersOnly(account, isExchange(account, client) ? exchangeOwn(result) : result)
   folderCache.set(account.id, shown)
   cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
   return shown
@@ -220,18 +220,16 @@ const EXCHANGE_NAMES = {
   journal: ['Journal'],
 }
 const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
-// Those whose names only Exchange gives a folder; a mailbox with two of them at its top is Exchange's.
-const EXCHANGE_ONLY = ['sentitems', 'deleteditems', 'junkemail', 'conversationhistory', 'syncissues']
+
+/** Whether the account's mailbox is Exchange's: a Microsoft account's, or one whose server greets as Exchange does, as on premises. */
+export const isExchange = (account, client) => account.kind === 'microsoft' || /\bMicrosoft Exchange\b/i.test(client?.greeting ?? '')
 
 /**
  * Exchange's own folders marked with Graph's names for them (`builtIn`), and the role Outlook gives each where IMAP
- * gives none. A mailbox is Exchange's when it has two folders at its top that only Exchange names so, as Sent Items and
- * Deleted Items, in either language; other hosts' folders of those names are the user's own.
+ * gives none, in a mailbox `isExchange` says is Exchange's.
  */
 export function exchangeOwn(folders) {
   const named = (f) => Object.keys(EXCHANGE_NAMES).find((key) => EXCHANGE_NAMES[key].includes(f.name))
-  const top = folders.filter((f) => !f.parent).map(named)
-  if (EXCHANGE_ONLY.filter((key) => top.includes(key)).length < 2) return folders
   const syncIssues = folders.find((f) => !f.parent && named(f) === 'syncissues')?.path
   return folders.map((f) => {
     const builtIn = named(f)

@@ -96,7 +96,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
   translates, checked by `i18n.test.ts`), the menu's and notifications' in `server/words.js`; Exchange's own folders'
-  names: `server/mail.js` (`exchangeOwn`), shown by `folders.ts` (`folderName`). Picked in Settings → General.
+  names: `server/mail.js` (`isExchange`, `exchangeOwn`), shown by `folders.ts` (`folderName`). Picked in Settings → General.
 - Appearance and theme: `appearance.ts`; splash: `splash.ts` and `ui/index.html`; tooltips: `Tooltip.tsx`;
   toolbar buttons: `Toolbar.tsx`.
 

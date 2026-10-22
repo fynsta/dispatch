@@ -324,9 +324,28 @@ describe('Exchange’s own folders', () => {
     ])
   })
 
-  it('leave other hosts’ folders of those names as they are', () => {
-    const list = [folder('INBOX', null, 'inbox'), folder('Sent', null, 'sent'), folder('Archiv'), folder('Notes')]
-    expect(mail.exchangeOwn(list)).toEqual(list)
+  it('are named so where the server greets as Exchange, and left as they are on other servers', async () => {
+    const folders = [{ path: 'INBOX', specialUse: '\\Inbox' }, { path: 'Gesendete Elemente', specialUse: '\\Sent' }, { path: 'Unterhaltungsverlauf' }, { path: 'Archiv' }]
+    host = new FakeHost('imap.example.com', { folders, greeting: 'The Microsoft Exchange IMAP4 service is ready. [TQBOADIAUABSADAA]' })
+    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+      ['INBOX', undefined, 'inbox'],
+      ['Gesendete Elemente', 'sentitems', 'sent'],
+      ['Unterhaltungsverlauf', 'conversationhistory', 'history'],
+      ['Archiv', 'archive', 'archive'],
+    ])
+    host = new FakeHost('imap.example.com', { folders, greeting: 'Dovecot ready.' })
+    expect((await mail.folders(imapAccount())).map((f) => [f.path, f.builtIn, f.role])).toEqual([
+      ['INBOX', undefined, 'inbox'],
+      ['Gesendete Elemente', undefined, 'sent'],
+      ['Unterhaltungsverlauf', undefined, null],
+      ['Archiv', undefined, null],
+    ])
+  })
+
+  it('is a Microsoft account’s mailbox whatever its server says', () => {
+    expect(mail.isExchange({ kind: 'microsoft' }, { greeting: '' })).toBe(true)
+    expect(mail.isExchange({ kind: 'password' }, { greeting: 'The Microsoft Exchange IMAP4 service is ready.' })).toBe(true)
+    expect(mail.isExchange({ kind: 'password' }, { greeting: 'Dovecot ready.' })).toBe(false)
   })
 })
 

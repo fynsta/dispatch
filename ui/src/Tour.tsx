@@ -11,10 +11,10 @@ export type TourStep = {
   optional?: boolean
   /**
    * Called as the step comes up, it gives what says the step has been done, which then goes on by itself: a key pressed
-   * or a click made where it points. Without it, Next goes on.
+   * or a click made where it points. Without it, Continue goes on.
    */
   watch?: () => () => boolean
-  /** A button of the step's own beside Next. */
+  /** A button of the step's own beside Continue. */
   action?: { label: string; run: () => void }
 }
 
@@ -116,7 +116,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
             </button>
           )}
           <button className="primary" onClick={next}>
-            {last ? t('Done') : t('Next')}
+            {last ? t('Finish') : t('Continue')}
           </button>
         </div>
       </div>

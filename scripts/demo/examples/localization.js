@@ -1,13 +1,12 @@
 // Settings → General shows Dispatch in German: the sidebar, Settings, the list, the reader, the composer and the
-// palette. Exchange's own folders, which a German mailbox names Unterhaltungsverlauf, Synchronisierungsprobleme and
-// Postausgang, show in the language Dispatch shows, in English before and in German after.
+// palette, and back in English. (Exchange's own folders follow it too, but the test server doesn't greet as Exchange.)
 async ({ sleep, $, say, press, keydown, click, row }) => {
   const seen = []
   const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(' | ')
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
   const buttons = (scope) => [...document.querySelectorAll(`${scope} button`)].map((b) => b.textContent.trim() || b.getAttribute('aria-label')).filter(Boolean).slice(0, 8).join(' | ')
 
-  await say('A German Exchange mailbox, its folders in English', 2200)
+  await say('Dispatch in English', 2200)
   seen.push(`sidebar in English: ${sidebar()}`)
 
   await say('Settings → General → Language', 1200)
@@ -20,7 +19,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(800)
 
-  await say('The sidebar, Exchange’s folders too', 2000)
+  await say('The sidebar in German', 2000)
   seen.push(`sidebar in German: ${sidebar()}`)
   await click(row(/Q3-Zahlen/))
   await sleep(1500)

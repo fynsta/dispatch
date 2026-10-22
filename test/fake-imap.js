@@ -106,8 +106,9 @@ export class FakeHost {
    * `uidplus: false` answers moves and appends without the new UIDs; `headersEnd` is what follows fetched header fields,
    * which some hosts leave out.
    */
-  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, headersEnd = '\r\n\r\n' } = {}) {
+  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.' } = {}) {
     this.name = name
+    this.greeting = greeting
     this.uidplus = uidplus
     this.headersEnd = headersEnd
     this.mailboxes = new Map()
@@ -207,6 +208,7 @@ export class FakeImapFlow extends EventEmitter {
       throw new Error('connect ECONNREFUSED')
     }
     this.usable = true
+    this.greeting = this.host.greeting
     this.host.clients.add(this)
   }
 

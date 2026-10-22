@@ -1,12 +1,28 @@
 {
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
   "signature": "Mila",
   "messages": [
-    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Vertragsentwurf", "text": "Hallo Mila,\n\nanbei der Entwurf. Sag mir Bescheid, ob vor der Unterschrift noch etwas geändert werden muss.\n\nViele Grüße\nTom", "minutesAgo": 1500, "seen": true },
-    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240 },
-    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3-Zahlen", "text": "Hallo Mila,\n\nhier sind die Zahlen für Q3.\n\nJonas", "minutesAgo": 60 },
-    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Chat: Kickoff", "text": "Bis Donnerstag!", "minutesAgo": 3000, "folder": "Unterhaltungsverlauf" },
-    { "from": "Microsoft Outlook <outlook@test.local>", "subject": "Synchronisierungsprotokoll", "text": "Protokoll", "minutesAgo": 4000, "folder": "Synchronisierungsprobleme" },
-    { "from": "Mila Krause <mila@test.local>", "subject": "Noch nicht gesendet", "text": "Entwurf", "minutesAgo": 30, "folder": "Postausgang" }
+    {
+      "from": "Tom Becker <tom@becker-legal.test>",
+      "subject": "Vertragsentwurf",
+      "text": "Hallo Mila,\n\nanbei der Entwurf. Sag mir Bescheid, ob vor der Unterschrift noch etwas geändert werden muss.\n\nViele Grüße\nTom",
+      "minutesAgo": 1500,
+      "seen": true
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3-Zahlen",
+      "text": "Hallo Mila,\n\nhier sind die Zahlen für Q3.\n\nJonas",
+      "minutesAgo": 60
+    }
   ]
 }
