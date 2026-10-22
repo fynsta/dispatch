@@ -25,7 +25,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Accounts, adding, discovering servers, app-password notes, sign-in errors in words | `accounts.js` (store, keychain secrets, settings), `discover.js` (`passwordNote`, `loginError`) | `Accounts.tsx`, `AccountSettings.tsx` |
 | The welcome, and the service's mark after the address | `discover.js` (`serviceOf`) | `Welcome.tsx`, `Services.tsx` (hosts' logos in `logos/`, each naming its source), `Accounts.tsx` (`EmailStep`, `ServiceHead`) |
 | The tour of the window, after the first account and ⌘K → Take the tour | | `Tour.tsx`, `App.tsx` (`touring`, `tourSteps`) |
-| Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js` | `Access.tsx` |
+| Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js`, `notice.js` (the page the browser comes back to) | `Access.tsx` |
 | IMAP connections, folders, flags, moves, drafts | `mail.js` (Outlook's mail folders from Graph's list in `apis.js`) | `App.tsx` (`star`, `markDone`, `chooseFolder`, …) |
 | Conversations dragged onto a folder | | `MessageList.tsx` (`onDrag`), `Sidebar.tsx` (`conversations`, `takes`), `App.tsx` (`dragRows`, `takesThreads`, `dropThreads`) |
 | Files dropped on the composer or the window | | `Composer.tsx` (`dropping`, `carriesFiles`), `App.tsx` (`composeWith`, `dropping`) |

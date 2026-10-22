@@ -167,7 +167,8 @@ export async function finishSignIn({ state, code, error, error_description }) {
     setSecret(account.id, tokens.refresh_token)
     accessTokens.set(tokenKey(account), { token: tokens.access_token, expires: Date.now() + tokens.expires_in * 1000, scope: tokens.scope })
     Object.assign(signIn, { status: 'done', accountId: account.id })
-    log.info('oauth: signed in', { account: account.id, provider: signIn.provider })
+    // What the provider granted, which the account's settings check, so a permission it left out can be told from one checked wrongly.
+    log.info('oauth: signed in', { account: account.id, provider: signIn.provider, asked: signIn.asked.join(' '), granted: tokens.scope })
     return {}
   } catch (e) {
     Object.assign(signIn, { status: 'failed', error: e.message })

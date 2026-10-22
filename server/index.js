@@ -25,6 +25,7 @@ import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import { fileName, mboxEntry, messagesIn } from './mailfiles.js'
 import * as mute from './mute.js'
+import { notice } from './notice.js'
 import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
@@ -208,14 +209,21 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       const { next } = await finishSignIn(req.query)
       if (next) return res.redirect(next)
       // Signing in again may allow what the last sign-in didn't, such as reading contacts for their pictures.
-      const { accountId } = signInStatus(req.query.state)
-      pictures.forget(accountId)
-      identities.forget(accountId)
-      mailbox.forget(accountId)
-      const without = (await leftOut(accountId)) ? ' Not everything Dispatch asked for was allowed: the account’s settings in Dispatch list what is missing, and ask for it again.' : ''
-      res.send(notice(`You are signed in.${without} Close this tab and go back to Dispatch.`))
+      const signIn = signInStatus(req.query.state)
+      pictures.forget(signIn.accountId)
+      identities.forget(signIn.accountId)
+      mailbox.forget(signIn.accountId)
+      const missing = await leftOut(signIn)
+      res.send(
+        notice({
+          title: 'You are signed in',
+          text: missing.length ? 'Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:' : '',
+          list: missing,
+          footer: 'Close this tab and go back to Dispatch.',
+        }),
+      )
     } catch (e) {
-      res.status(400).send(notice(e.message))
+      res.status(400).send(notice({ title: 'Not signed in', text: e.message, failed: true }))
     }
   })
 
@@ -1393,18 +1401,17 @@ async function byFolder(items, work) {
 }
 
 /**
- * Whether the provider left out a permission an account signed in with may have; those only an admin may allow aren't
- * news, nor are those signing in doesn't ask for, such as Microsoft's calendars.
+ * What of what this sign-in asked for the provider left out, as the account's settings name it; those only an admin may
+ * allow aren't news. Signing in again asks for what it names; a new account for those signing in asks for, which leaves
+ * out some, such as Microsoft's calendars.
  */
-async function leftOut(accountId) {
+async function leftOut({ accountId, again, asked }) {
   try {
     const account = getAccount(accountId)
-    const asked = new Set(PERMISSIONS[account.kind].filter((p) => p.atSignIn).map((p) => p.id))
-    return (await permissions(account)).some((p) => !p.granted && !p.admin && asked.has(p.id))
+    const wanted = new Set(again ? asked : PERMISSIONS[account.kind].filter((p) => p.atSignIn).map((p) => p.id))
+    return (await permissions(account)).filter((p) => !p.granted && !p.admin && wanted.has(p.id)).map((p) => p.what)
   } catch {
-    return false
+    return []
   }
 }
 
-const notice = (text) =>
-  `<!doctype html><meta charset="utf-8"><title>Dispatch</title><body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#192127">${text.replace(/</g, '&lt;')}</body>`

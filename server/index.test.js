@@ -229,7 +229,10 @@ describe('sign-in', () => {
   it('finishes a sign-in the browser comes back with, without the token', async () => {
     const response = await fetch(`${base}/oauth/callback?state=s1&code=c1`)
     expect(response.status).toBe(200)
-    expect(await response.text()).toContain('You are signed in. Close this tab and go back to Dispatch.')
+    const page = await response.text()
+    expect(page).toContain('<h1>You are signed in</h1>')
+    expect(page).toContain('Close this tab and go back to Dispatch.')
+    expect(page).not.toContain('Not everything')
     expect(oauth.finishSignIn).toHaveBeenCalledWith({ state: 's1', code: 'c1' })
   })
 
@@ -251,20 +254,38 @@ describe('sign-in', () => {
   it('says when the provider left something out, which the account’s settings ask for again', async () => {
     saveAccount({ id: 'a1', kind: 'microsoft', name: '', email: 'me@work.org', username: 'me@work.org', imap: {}, smtp: {} })
     oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1' })
+    const page = async () => (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()
     oauth.permissions.mockResolvedValue([
       { id: 'send', what: 'Send mail', granted: true, admin: false },
       { id: 'pictures', what: 'Show colleagues’ pictures', granted: false, admin: true },
     ])
-    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain('You are signed in. Close this tab')
+    expect(await page()).not.toContain('Not everything')
 
     // Calendars, which signing in doesn't ask Microsoft for, aren't left out.
     oauth.permissions.mockResolvedValue([{ id: 'calendars', what: 'Show your calendars', granted: false, admin: false }])
-    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain('You are signed in. Close this tab')
+    expect(await page()).not.toContain('Not everything')
 
     oauth.permissions.mockResolvedValue([{ id: 'settings', what: 'Change the auto-reply and filters', granted: false, admin: false }])
-    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).toContain(
-      'You are signed in. Not everything Dispatch asked for was allowed: the account’s settings in Dispatch list what is missing, and ask for it again.',
-    )
+    const without = await page()
+    expect(without).toContain('Not everything Dispatch asked for was allowed.')
+    expect(without).toContain('<span>Change the auto-reply and filters</span>')
+  })
+
+  it('asks only about what signing in again asked for', async () => {
+    saveAccount({ id: 'a1', kind: 'google', name: '', email: 'me@gmail.com', username: 'me@gmail.com', imap: {}, smtp: {} })
+    oauth.permissions.mockResolvedValue([
+      { id: 'settings', what: 'Change the auto-reply, filters and signatures', granted: false, admin: false },
+      { id: 'calendars', what: 'Show your calendars', granted: true, admin: false },
+      { id: 'save-contacts', what: 'Save people to your contacts', granted: true, admin: false },
+    ])
+    // Allowed what it asked for, though the account still lacks what it didn't ask for.
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1', again: true, asked: ['calendars', 'save-contacts'] })
+    expect(await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()).not.toContain('Not everything')
+
+    oauth.signInStatus.mockReturnValue({ status: 'done', accountId: 'a1', again: true, asked: ['settings', 'calendars'] })
+    const page = await (await fetch(`${base}/oauth/callback?state=s1&code=c1`)).text()
+    expect(page).toContain('<span>Change the auto-reply, filters and signatures</span>')
+    expect(page).not.toContain('Show your calendars')
   })
 
   it('lists what the provider allows an account', async () => {
