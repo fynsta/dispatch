@@ -1,0 +1,11 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Which week works for you?\n\nLena", "minutesAgo": 240 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "The Q3 numbers are in.\n\nJonas", "minutesAgo": 60 },
+    { "from": "Shop News <news@shop.test>", "subject": "Last chance: autumn sale", "text": "Ends tonight.", "minutesAgo": 3000, "folder": "Trash" },
+    { "from": "Old Newsletter <hello@old.test>", "subject": "Issue 41", "text": "This week…", "minutesAgo": 4000, "folder": "Trash" },
+    { "from": "Mia Klein <mia@test.local>", "subject": "Re: parking", "text": "Sorted, thanks!", "minutesAgo": 5000, "folder": "Trash" }
+  ],
+  "others": [{ "name": "Mila at Work", "email": "work@test.local" }]
+}

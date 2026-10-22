@@ -375,10 +375,13 @@ const subtree = ({ list, delimiter }, path) =>
     .map((f) => f.path)
     .sort((a, b) => a.split(delimiter).length - b.split(delimiter).length)
 
-/** The folder and those in it: how many there are, and how many messages they hold; offline, as many as the copy has. */
-export async function folderSize(account, path) {
+/**
+ * The folder and those in it: how many there are, and how many messages they hold; offline, as many as the copy has.
+ * A folder of the user's own, or with `own` false any, such as Trash before Clear Trash.
+ */
+export async function folderSize(account, path, { own = true } = {}) {
   const tree = await folderTree(account)
-  ownFolder(account, tree, path)
+  if (own) ownFolder(account, tree, path)
   const inside = subtree(tree, path)
   const kept = () => ({ folders: inside.length, messages: inside.reduce((sum, p) => sum + cache.count(account.id, p), 0) })
   if (reach.isDown(account.id)) return kept()
@@ -741,6 +744,16 @@ export async function move(account, path, messages, to) {
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
     cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
     return { accountId: account.id, from: destination, to: path, messages: moved }
+  })
+}
+
+/** Deletes every message in `path` for good, as Clear Trash does, and returns how many went. */
+export async function emptyFolder(account, path) {
+  return inMailbox(account, path, async (client) => {
+    const uids = (await client.search({ all: true }, { uid: true })) || []
+    if (uids.length) answered(client, await client.messageDelete(pack(uids), { uid: true }))
+    cache.remove(account.id, path, uids)
+    return uids.length
   })
 }
 

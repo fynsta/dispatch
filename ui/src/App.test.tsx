@@ -1130,6 +1130,25 @@ describe('folders', () => {
     expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull()
   })
 
+  it('offers Clear Trash over Trash, asks first, keeps the mail on Esc and deletes it for good on ↵', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Trash', subject: 'Old plan' }), mail({ folder: 'Trash', subject: 'Older plan' }))
+    await start(server)
+    expect(document.querySelector('.list-banner')).toBeNull()
+    fireEvent.click(sidebarRow('Trash'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear Trash' }))
+    const dialog = () => within(screen.getByRole('alertdialog'))
+    await waitFor(() => expect(dialog().getByText('Its 2 messages are deleted for good. This can’t be undone.')).toBeInTheDocument())
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(server.requests('POST folders/empty')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Trash' }))
+    fireEvent.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: /Delete for good/ }))
+    await toasted('Deleted 2 messages in Trash for good')
+    expect(server.requests('POST folders/empty')[0].body).toEqual({ accountId: 'a1', path: 'Trash' })
+    await waitFor(() => expect(document.querySelector('.row')).toBeNull())
+  })
+
   it('makes the folder a name typed after V names, and moves the conversation there', async () => {
     const server = await start()
     press('v')

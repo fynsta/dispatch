@@ -81,7 +81,7 @@ import { Contacts, filterContacts } from './Contacts'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
-import { folderName, inOrder, ROLE_NAMES } from './folders'
+import { folderName, GMAIL_OWN, inOrder, ROLE_NAMES } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
@@ -112,6 +112,7 @@ import { WritingSettings } from './Writing'
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
+  | { name: 'clear-trash'; account: Account; folder: Folder; size?: FolderSize }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
@@ -203,8 +204,6 @@ const LIST_HEIGHT_HIDE = 70
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
-/** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
-const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
 /** The labels of the user's own a conversation's messages have, by their folders' paths. */
 const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
 /** A conversation as the server finds the rest of it: its messages, the Message-IDs they have and answer, and the host's thread ID. */
@@ -1078,6 +1077,25 @@ export function App() {
       if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
       await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
       notify(`Deleted ${folder.name}`)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** Clear Trash, over an account's Trash: asks first, saying how many messages go for good. */
+  function clearTrash(account: Account, folder: Folder) {
+    setOverlay({ name: 'clear-trash', account, folder })
+    api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
+      .then((size) => setOverlay((o) => (o?.name === 'clear-trash' && o.folder === folder ? { ...o, size } : o)))
+      .catch((e) => (setOverlay(null), notify(e.message)))
+  }
+
+  async function confirmClearTrash(account: Account, folder: Folder) {
+    notify('Clearing Trash…', false, 15_000)
+    try {
+      const { deleted } = await api<{ deleted: number }>('folders/empty', { accountId: account.id, path: folder.path })
+      if (view.account === account.id && view.folder === folder.path) load()
+      notify(deleted ? `Deleted ${counting(deleted, 'message')} in Trash for good` : 'Trash was already empty')
     } catch (e) {
       notify((e as Error).message)
     }
@@ -2256,6 +2274,9 @@ export function App() {
     )
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
+  // An account's Trash, outside a search, offers Clear Trash over its list.
+  const accountOfView = accounts?.find((a) => a.id === view.account)
+  const trashOfView = !search && accountOfView && folderOfView?.role === 'trash' ? { account: accountOfView, folder: folderOfView } : undefined
   const title = search ? `Search` : inContacts ? 'People' : folderOfView ? (inFeeds ? folderOfView.name : folderName(folderOfView)) : inFeeds ? 'All feeds' : 'Inbox'
   const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
@@ -2463,6 +2484,16 @@ export function App() {
       loading={loading}
       hasMore={hasMore}
       empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
+      banner={
+        trashOfView && (
+          <div className="list-banner">
+            <span>Messages in Trash can be deleted for good.</span>
+            <button className="link" onClick={() => clearTrash(trashOfView.account, trashOfView.folder)}>
+              Clear Trash
+            </button>
+          </div>
+        )
+      }
       onOpen={open}
       onHover={(t) => ((hovered.current = t), fetchAhead())}
       onCheck={onCheck}
@@ -2886,6 +2917,17 @@ export function App() {
           cancel="Keep"
           danger
           onConfirm={() => confirmDeleteFolder(overlay.account, overlay.folder)}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'clear-trash' && (
+        <Confirm
+          title={`Clear Trash of ${accountName(overlay.account)}?`}
+          detail={`${overlay.size ? (overlay.size.messages ? `Its ${counting(overlay.size.messages, 'message')} are` : 'It holds no messages, so nothing is') : 'Everything in it is'} deleted for good. This can’t be undone.`}
+          confirm="Delete for good"
+          cancel="Keep"
+          danger
+          onConfirm={() => confirmClearTrash(overlay.account, overlay.folder)}
           onClose={() => setOverlay(null)}
         />
       )}

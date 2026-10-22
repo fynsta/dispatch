@@ -319,14 +319,26 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ path, moved })
   })
 
-  // How many folders and messages deleting a folder takes with it, which the UI asks before it does.
-  app.get('/api/folders/size', async (req, res) => res.json(await mail.folderSize(getAccount(req.query.account), req.query.path)))
+  // How many folders and messages deleting a folder, or clearing Trash, takes with it, which the UI asks before it does.
+  app.get('/api/folders/size', async (req, res) => {
+    const account = getAccount(req.query.account)
+    const trash = await mail.folderFor(account, 'trash')
+    res.json(await mail.folderSize(account, req.query.path, { own: req.query.path !== trash }))
+  })
 
   app.post('/api/folders/delete', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const deleted = await outbox.deleteFolder(account, req.body.path)
     await mailbox.foldersChanged(account, deleted.map((from) => ({ from, to: null })))
     res.json({ deleted })
+  })
+
+  // Clear Trash: deletes everything in an account's Trash for good, and nothing in any other folder.
+  app.post('/api/folders/empty', async (req, res) => {
+    const account = getAccount(req.body.accountId)
+    const trash = await mail.folderFor(account, 'trash')
+    if (!trash || trash !== req.body.path) throw Object.assign(new Error('Only Trash can be cleared.'), { status: 400 })
+    res.json({ deleted: await mail.emptyFolder(account, trash) })
   })
 
   // The account's auto-reply, kept with its mail (see mailbox.js), or null where its host takes none.

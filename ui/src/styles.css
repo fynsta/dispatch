@@ -443,6 +443,26 @@ kbd {
   text-align: left;
 }
 
+/* Over a Gmail account's labels, lined up with the folders' names. */
+.sidebar-heading {
+  padding: var(--s3) var(--s2) var(--s1) 29px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sidebar.rail .sidebar-heading {
+  display: none;
+}
+
+/* A Gmail label's tag, filled with its color where it has one. */
+.sidebar .item .label-icon[style] {
+  color: var(--label);
+  fill: color-mix(in srgb, var(--label) 35%, transparent);
+}
+
 /* Folders line up under their account's name, the user's own indented under the folder they are in. */
 .sidebar-account .item {
   padding-left: calc(29px + var(--depth, 0) * 14px);
@@ -1066,12 +1086,26 @@ main {
   white-space: nowrap;
 }
 
+/* Which account a conversation is in: its name after a dot in its color, not a pill, so it doesn't look like a label. */
 .tag.account {
   max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 0;
+  background: none;
+  border-radius: 0;
+}
+
+.tag.account::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
   background: hsl(var(--hue) var(--avatar-saturation) var(--avatar-lightness));
-  color: var(--avatar-fg);
 }
 
 .star {
@@ -4246,6 +4280,29 @@ summary {
   justify-content: space-between;
   gap: var(--s3);
   padding: var(--s1) 0;
+}
+
+/* A line over a list's rows, as Trash's Clear Trash. */
+.list-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  margin: var(--s1) var(--s2) var(--s2);
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.list-banner .link {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.list-banner .link:hover {
+  text-decoration: underline;
 }
 
 /* A Gmail label on a conversation, tinted with its color where it has one. */

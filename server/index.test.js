@@ -34,6 +34,8 @@ const mocks = vi.hoisted(() => {
       makeFolder: fn(),
       renameFolder: fn(),
       folderSize: fn(),
+      folderFor: fn(async (account, role) => (role === 'trash' ? 'Trash' : null)),
+      emptyFolder: fn(async () => 0),
       deleteFolder: fn(),
       reconnect: fn(async () => {}),
     },
@@ -483,10 +485,23 @@ describe('folders of the user’s own', () => {
     expect(settings().sidebar.folders[one.id]).toEqual(['Job', 'Job/Projects', 'Receipts'])
   })
 
+  it('clears Trash, counting it first, and nothing but Trash', async () => {
+    const one = gmailOf('one@gmail.com')
+    mail.folderSize.mockResolvedValue({ folders: 1, messages: 3 })
+    expect((await api(`folders/size?account=${one.id}&path=Trash`)).body).toEqual({ folders: 1, messages: 3 })
+    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Trash', { own: false })
+    mail.emptyFolder.mockResolvedValue(3)
+    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).body).toEqual({ deleted: 3 })
+    const refused = await api('folders/empty', { accountId: one.id, path: 'INBOX' })
+    expect(refused.body.error).toBe('Only Trash can be cleared.')
+    expect(mail.emptyFolder).toHaveBeenCalledTimes(1)
+  })
+
   it('says what deleting one takes, deletes it, and says why it would not', async () => {
     const one = gmailOf('one@gmail.com')
     mail.folderSize.mockResolvedValue({ folders: 2, messages: 12 })
     expect((await api(`folders/size?account=${one.id}&path=Work`)).body).toEqual({ folders: 2, messages: 12 })
+    expect(mail.folderSize).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'Work', { own: true })
     mail.deleteFolder.mockResolvedValue(['Work/Projects', 'Work'])
     expect((await api('folders/delete', { accountId: one.id, path: 'Work' })).body).toEqual({ deleted: ['Work/Projects', 'Work'] })
     mail.deleteFolder.mockRejectedValue(new Error('Trash is one of the folders mail goes to by itself, so it stays as it is.'))

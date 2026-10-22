@@ -181,6 +181,18 @@ describe('mail against Dovecot', () => {
     expect(await flagsOf('Trash', uid)).toBeNull()
   })
 
+  it('clears Trash for good, leaving the inbox alone', async () => {
+    const kept = await put('INBOX', { subject: 'Keep me' })
+    const gone = [await put('Trash', { subject: 'Rubbish' }), await put('Trash', { subject: 'More rubbish' })]
+    await listed('Trash')
+    await expect(mail.folderSize(account, 'Trash')).rejects.toThrow()
+    const { messages } = await mail.folderSize(account, 'Trash', { own: false })
+    expect(messages).toBeGreaterThanOrEqual(2)
+    expect(await mail.emptyFolder(account, 'Trash')).toBe(messages)
+    for (const uid of gone) expect(await flagsOf('Trash', uid)).toBeNull()
+    expect(await flagsOf('INBOX', kept)).not.toBeNull()
+  })
+
   it('says when there is no folder for a role', async () => {
     await expect(mail.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no all folder.`)
   })

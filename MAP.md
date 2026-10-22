@@ -38,7 +38,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | S/MIME signing and encryption | `smime.js`, `accounts.js` (`saveSmime`) | `Certificate.tsx` |
 | Search syntax | `query.js` (Gmail-style operators), `cache.js` FTS | `App.tsx` (`openSearch`, `searchFor`) |
 | Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `Confirm.tsx` (Delete asks here), `App.tsx` (`newFolder`…) |
-| Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`) |
+| Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |
+| Clear Trash | `/api/folders/empty`, `mail.js` (`emptyFolder`) | `App.tsx` (`clearTrash`, `trashOfView`), `MessageList.tsx` (`banner`), `Confirm.tsx` |
 | Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `App.tsx` (`snooze`) |
 | Mute | `mute.js` | `App.tsx` (`toggleMute`) |
 | Block a sender | `block.js` | `App.tsx` (`personCommands`) |

@@ -157,6 +157,17 @@ describe('labels', () => {
     [...[...document.querySelectorAll('.row')].find((r) => r.querySelector('.subject')?.textContent === subject)!.querySelectorAll('.tag.label')].map((t) => t.textContent)
   const choices = () => [...document.querySelectorAll('.palette-item')].map((i) => `${i.querySelector('.check[data-on]') ? '✓' : '·'} ${i.querySelector('span:not(.check)')?.textContent}`)
 
+  it('lists a Gmail account’s labels in the sidebar under Labels, each a tag in its color, and Gmail’s own folders apart', async () => {
+    await start(labelled())
+    const nav = document.querySelector<HTMLElement>('nav.sidebar')!
+    expect([...nav.querySelectorAll('.sidebar-heading')].map((h) => h.textContent)).toEqual(['Labels'])
+    const rowOf = (name: string) => [...nav.querySelectorAll('.item')].find((i) => i.querySelector('.name')?.textContent === name)!
+    expect(rowOf('Travel').querySelector('.label-icon')).not.toBeNull()
+    // Gmail's green, drawn stronger as every folder color is.
+    expect(rowOf('Work').querySelector<HTMLElement>('.label-icon')!.style.getPropertyValue('--label')).toBe('#0f9d58')
+    expect(rowOf('Important').querySelector('.label-icon')).toBeNull()
+  })
+
   it('shows a conversation’s labels, and L puts more on it without moving it; Z takes them off again', async () => {
     const server = await start(labelled())
     expect(labelsOf('Flights to Lisbon')).toEqual(['Work'])

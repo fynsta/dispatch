@@ -313,6 +313,11 @@ export class FakeServer {
       this.mail = this.mail.filter((m) => m.accountId !== body.accountId || !inside(m.folder))
       return { deleted }
     },
+    'POST folders/empty': ({ body }) => {
+      const gone = this.mail.filter((m) => m.accountId === body.accountId && m.folder === body.path)
+      this.mail = this.mail.filter((m) => !gone.includes(m))
+      return { deleted: gone.length }
+    },
     'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),

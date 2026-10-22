@@ -1,5 +1,5 @@
 import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
-import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import { clock } from './times'
 import type { Thread } from './threads'
@@ -26,6 +26,8 @@ type Props = {
   loading: boolean
   hasMore: boolean
   empty: string
+  /** A line over the rows, such as Trash's Clear Trash. */
+  banner?: ReactNode
   onOpen: (index: number) => void
   /** The pointer is on a conversation, which may be opened next. */
   onHover?: (thread: Thread) => void
@@ -39,7 +41,7 @@ type Props = {
   onDelete: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -62,6 +64,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
 
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
+      {banner}
       {threads.map((t, i) => {
         const wakes = wake?.(t)
         const tag = accountTag?.(t.accountId)

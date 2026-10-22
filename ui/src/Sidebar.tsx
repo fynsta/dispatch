@@ -1,8 +1,8 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
-import { folderName, moved, sidebarFolders } from './folders'
+import { folderName, GMAIL_OWN, moved, sidebarFolders } from './folders'
 import type { Command } from './Palette'
 import { titled, useKey } from './keys'
 
@@ -279,11 +279,24 @@ export function Sidebar({
                 </button>
               </div>
               {open &&
-                listed(a).map(({ folder: f, depth, parent }) => {
+                listed(a).map(({ folder: f, depth, parent }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
-                  return f.role === 'inbox'
-                    ? item({ account: a.id }, 'Inbox', Inbox, unread[a.id], 0, undefined, dragged)
-                    : item({ account: a.id, folder: f.path }, folderName(f), (f.role && ICONS[f.role]) || FolderIcon, 0, depth, f.role ? undefined : f.path, dragged, false, shownColor(f.color))
+                  if (f.role === 'inbox') return item({ account: a.id }, 'Inbox', Inbox, unread[a.id], 0, undefined, dragged)
+                  // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
+                  const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path)
+                  const row = item(
+                    { account: a.id, folder: f.path },
+                    folderName(f),
+                    gmailLabel ? <Tag size={15} className="label-icon" style={f.color ? ({ '--label': shownColor(f.color) } as CSSProperties) : undefined} /> : (f.role && ICONS[f.role]) || FolderIcon,
+                    0,
+                    depth,
+                    f.role ? undefined : f.path,
+                    dragged,
+                    false,
+                    shownColor(f.color),
+                  )
+                  const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !GMAIL_OWN.test(folder.path))
+                  return first ? [<div key="labels" className="sidebar-heading">Labels</div>, row] : row
                 })}
             </section>
           )

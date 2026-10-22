@@ -16,6 +16,9 @@ export const ROLE_NAMES: Record<string, string> = {
 // The order the sidebar lists them in, as Gmail and Outlook do.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
+/** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
+export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
+
 export const folderName = (f: Folder) => (f.role && ROLE_NAMES[f.role]) || f.name
 
 /** The items in the order saved, those not in it after them in the order they came in. */
