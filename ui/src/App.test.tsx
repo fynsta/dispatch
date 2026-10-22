@@ -526,6 +526,32 @@ describe('moving around', () => {
     expect(document.querySelector('.listed')).toBeNull()
   })
 
+  it('gives an open conversation the list’s place when the list’s edge is dragged past its narrowest', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(380)
+    const server = inbox()
+    server.settings = { appearance: { readingPane: 'right' } }
+    await start(server)
+    const edge = () => screen.getByRole('separator', { name: 'Resize the list' })
+    const hiding = () => document.querySelector('.beside')!.classList.contains('list-hiding')
+    // With nothing open, there is nothing to give the place to.
+    fireEvent.pointerDown(edge(), { button: 0, clientX: 600 })
+    fireEvent.pointerMove(edge(), { clientX: 300 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerUp(edge())
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    fireEvent.pointerDown(edge(), { button: 0, clientX: 600 })
+    fireEvent.pointerMove(edge(), { clientX: 300 })
+    expect(hiding()).toBe(true)
+    fireEvent.pointerMove(edge(), { clientX: 560 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge(), { clientX: 300 })
+    fireEvent.pointerUp(edge())
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ appearance: { readingPane: 'off' } }))
+    expect(document.querySelector('.listed')).toBeNull()
+    expect(screen.getByText('Text of Quarterly numbers')).toBeInTheDocument()
+  })
+
   it('sizes the sidebar by its edge, keeping the size, and gives it back on a double-click', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
     const server = await start()

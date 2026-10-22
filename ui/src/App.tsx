@@ -194,6 +194,9 @@ const PERSON_HIDE = 160
 // The sidebar dragged this close to the window's edge hides, past its icons; the day this narrow closes.
 const SIDEBAR_HIDE = 40
 const DAY_HIDE = 160
+// The list beside an open conversation dragged this narrow (or low) gives it its place, as with the reading pane off.
+const LIST_HIDE = 160
+const LIST_HEIGHT_HIDE = 70
 /** At least `min`, at most `max`. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
@@ -2631,10 +2634,23 @@ export function App() {
           </button>
         </header>
 
-        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding'].filter(Boolean).join(' ')}>
+        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding', (sizeOf('list') === 0 || sizeOf('listHeight') === 0) && 'list-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
         {besideList && <main className="listed">{messageList}</main>}
-        {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
+        {besideList && (
+          <Sash
+            label="list"
+            down={pane === 'below'}
+            sizes="before"
+            {...(pane === 'below' ? sash('listHeight', room.height - READER_BELOW_LIST) : sash('list', room.width - READER_BESIDE_LIST))}
+            snap={openThread ? [{ below: pane === 'below' ? LIST_HEIGHT_HIDE : LIST_HIDE, to: 0 }] : undefined}
+            onDone={(size) =>
+              size === 0
+                ? (setDragged({}), saveSettings({ appearance: { ...settings.appearance, readingPane: 'off' } }))
+                : sash(pane === 'below' ? 'listHeight' : 'list').onDone(size)
+            }
+          />
+        )}
         <main>
           {calendarOpen ? (
             <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} onManage={() => setOverlay({ name: 'calendars' })} />

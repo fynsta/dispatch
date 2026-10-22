@@ -1833,6 +1833,7 @@ a.file:hover {
 
 /* Dragged past its narrowest, the panel goes, until it is let go there or dragged back. */
 .sidebar-hiding .sidebar,
+.list-hiding .listed,
 .day-hiding .day-panel,
 .person-hiding .person {
   display: none;
