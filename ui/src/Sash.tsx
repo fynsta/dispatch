@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
 type Props = {
   /** What it sizes, for its label: "sidebar", "list"… */
@@ -26,6 +26,19 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
   const drag = useRef<{ from: number; size: number; now: number } | null>(null)
   const [state, setState] = useState<'hovered' | 'dragged' | 'settled' | null>(null)
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
+  const done = useRef(onDone)
+  done.current = onDone
+  // Gone while dragged, it lets go there, rather than leave the pointer in its shape and the size half dragged.
+  useEffect(
+    () => () => {
+      const d = drag.current
+      if (!d) return
+      drag.current = null
+      delete document.documentElement.dataset.dragging
+      done.current(d.now)
+    },
+    [],
+  )
 
   function start(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return

@@ -189,6 +189,8 @@ const READER_BELOW_LIST = 300
 // The sidebar as icons only, which it snaps to when dragged narrower than SIDEBAR_SNAP; between the two, no size reads well.
 const SIDEBAR_RAIL = 60
 const SIDEBAR_SNAP = 130
+// The person panel dragged this much narrower than it goes hides, as with I; dragged back before letting go, it stays.
+const PERSON_HIDE = 160
 /** At least `min`, at most `max`. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
@@ -346,7 +348,11 @@ export function App() {
   const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
   const besideList = listKept && paneFits && !calendarOpen && !inContacts
   /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
-  const panelFits = (width: number) => room.width - (besideList && pane === 'right' ? listWidth : 0) - width >= READER_WIDTH
+  const panelFits = (width: number) => panelRoom() - width >= READER_WIDTH
+  const panelRoom = () => room.width - (besideList && pane === 'right' ? listWidth : 0)
+  // A panel on the right drags no wider than leaves the conversation its least (in People, the list), so it never gives
+  // way under the pointer.
+  const panelMax = measured ? (inContacts ? room.width - 312 : panelRoom() - READER_WIDTH) : undefined
   const roomForPerson = () => panelFits(sizeOf('person'))
   /** What a sash between panels needs: how far it drags, and to show and keep the size it is dragged to. */
   const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
@@ -2613,7 +2619,7 @@ export function App() {
           </button>
         </header>
 
-        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed'].filter(Boolean).join(' ')}>
+        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
         {besideList && <main className="listed">{messageList}</main>}
         {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
@@ -2675,7 +2681,15 @@ export function App() {
           )}
         </main>
         </div>
-        {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && <Sash label="person panel" sizes="after" {...sash('person')} />}
+        {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && (
+          <Sash
+            label="person panel"
+            sizes="after"
+            {...sash('person', panelMax)}
+            snap={inContacts ? undefined : { below: PERSON_HIDE, to: 0 }}
+            onDone={(size) => (size === 0 ? (setDragged({}), setPersonOver(false), savePerson({ hidden: true })) : sash('person').onDone(size))}
+          />
+        )}
         {personVisible && shownPerson && (
           <PersonPanel
             person={shownPerson}
@@ -2696,7 +2710,7 @@ export function App() {
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
           />
         )}
-        {dayShown && !calendarOpen && (!cramped || !measured) && <Sash label="day" sizes="after" {...sash('day')} />}
+        {dayShown && !calendarOpen && (!cramped || !measured) && <Sash label="day" sizes="after" {...sash('day', panelMax)} />}
         {dayShown && !calendarOpen && (
           <DayPanel
             day={dayShown}

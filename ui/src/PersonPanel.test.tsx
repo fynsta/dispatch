@@ -137,6 +137,32 @@ describe('the person panel', () => {
     expect(panel()).toBeTruthy()
   })
 
+  it('hides when its edge is dragged hard to the right, unless dragged back before letting go', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
+    const server = await start()
+    await readPlan()
+    await waitFor(() => expect(panel()).toBeTruthy())
+    const edge = screen.getByRole('separator', { name: 'Resize the person panel' })
+    const hiding = () => document.querySelector('.beside')!.classList.contains('person-hiding')
+    fireEvent.pointerDown(edge, { button: 0, clientX: 900 })
+    fireEvent.pointerMove(edge, { clientX: 960 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge, { clientX: 1100 })
+    expect(hiding()).toBe(true)
+    // Still held, it comes back.
+    fireEvent.pointerMove(edge, { clientX: 940 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge, { clientX: 1100 })
+    fireEvent.pointerUp(edge)
+    expect(panel()).toBeNull()
+    expect(hiding()).toBe(false)
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
+    // I shows it again at the size it had.
+    press('i')
+    expect(panel()).toBeTruthy()
+    expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--person-width')).toBe('288px')
+  })
+
   it('stays hidden when it was hidden last time', async () => {
     await start({ settings: { person: { hidden: true } } })
     await readPlan()

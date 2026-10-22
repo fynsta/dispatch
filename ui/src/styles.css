@@ -1831,6 +1831,11 @@ a.file:hover {
   box-shadow: var(--shadow);
 }
 
+/* Dragged past its narrowest, the panel goes, until it is let go there or dragged back. */
+.person-hiding .person {
+  display: none;
+}
+
 /* Beside People, the panel gives way to the list only where the list would have too little room left. */
 .squeezed .person.always {
   display: none;

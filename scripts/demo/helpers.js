@@ -124,18 +124,27 @@ window.demo = (() => {
     const r = rectOf(el)
     const x = r.left + r.width / 2
     const y = r.top + r.height / 2
-    const fire = (type, at) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + dx * at, clientY: y + dy * at }))
+    // `dx` may be a list of stops, gone through in one hold: [260, 0, 260] drags out, back and out again.
+    const stops = Array.isArray(dx) ? dx : [dx]
+    let at = [0, 0]
+    const fire = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + at[0], clientY: y + at[1] }))
     const moving = pointer.style.transition
     pointer.style.transition = 'transform .12s'
     pointer.style.transform = 'scale(.85)'
-    fire('pointerdown', 0)
-    for (let step = 1; step <= 30; step++) {
-      fire('pointermove', step / 30)
-      pointer.style.left = `${x + (dx * step) / 30 - 4}px`
-      pointer.style.top = `${y + (dy * step) / 30 - 2}px`
-      await sleep(25)
+    fire('pointerdown')
+    for (const stop of stops) {
+      const [fromX, fromY] = at
+      const toY = stops.length > 1 ? 0 : dy
+      for (let step = 1; step <= 30; step++) {
+        at = [fromX + ((stop - fromX) * step) / 30, fromY + ((toY - fromY) * step) / 30]
+        fire('pointermove')
+        pointer.style.left = `${x + at[0] - 4}px`
+        pointer.style.top = `${y + at[1] - 2}px`
+        await sleep(25)
+      }
+      if (stops.length > 1) await sleep(500)
     }
-    fire('pointerup', 1)
+    fire('pointerup')
     pointer.style.transform = ''
     await sleep(400)
     pointer.style.transition = moving
