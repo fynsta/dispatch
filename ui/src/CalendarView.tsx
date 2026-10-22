@@ -92,7 +92,8 @@ export function Hours() {
 function useOpenAt(ref: React.RefObject<HTMLDivElement | null>, key: string) {
   useLayoutEffect(() => {
     const hour = new Date().getHours()
-    if (ref.current) ref.current.scrollTop = Math.max(0, Math.min(hour - 1, OPENS_AT)) * HOUR
+    // A little above that hour's line, so its label, which is centred on the line, isn't cut off by the header.
+    if (ref.current) ref.current.scrollTop = Math.max(0, Math.min(hour - 1, OPENS_AT) * HOUR - HOUR / 4)
   }, [key])
 }
 

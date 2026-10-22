@@ -62,6 +62,15 @@ describe('the calendar', () => {
     expect(document.querySelector('.row')).toBeTruthy()
   })
 
+  it('opens the grid a little above the hour before now, or eight, so that hour’s label is not cut off', async () => {
+    await start()
+    go('c')
+    await waitFor(() => expect(document.querySelector('.week-grid')).toBeTruthy())
+    const hour = new Date().getHours()
+    // An hour is 48px and its label sits centred on its line: the grid starts a quarter of an hour above the line.
+    expect((document.querySelector('.week-grid') as HTMLElement).scrollTop).toBe(Math.max(0, Math.min(hour - 1, 8) * 48 - 12))
+  })
+
   it('goes back to the inbox under it with G then I', async () => {
     await start()
     go('c')
