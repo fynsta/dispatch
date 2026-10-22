@@ -119,7 +119,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await showPage(saw)
     await sleep(1800)
     saw = await guest({ click: '.times a.chip:nth-child(3)' })
-    seen.push(`picked: ${saw.text.match(/\w+day, \d+ \w+ \d{4}, [\d:–]+/)?.[0]}`)
+    seen.push(`picked: ${saw.text.match(/\w+day, \d+ \w+ \d{4}\s*[\d:–]+/)?.[0].replace(/\s+/g, " ")}`)
     saw = await guest({
       fill: {
         'input[name="name"]': 'Lena Vogel',

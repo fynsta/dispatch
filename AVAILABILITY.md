@@ -96,9 +96,12 @@ starts at once.
 One page, made by the server, with no script or font from elsewhere and the same Content-Security-Policy as the UI:
 Dispatch's colours, light or dark as the browser is, in English or German as the browser asks.
 
-- Your name and the sentence; the lengths, if there are several; the days with free times and, for the day picked, its
-  times, all in the browser's time zone, which it names and lets change.
-- A time picked, a form: name, address, guests (at most two more addresses, optional), a note (optional). A link for
+- One card in three columns: at the left your name and the sentence, the lengths, if there are several, and the
+  browser's time zone, which it names, with the time there, and lets change; in the middle a month, the days with free
+  times marked, stepping only to months that have some; at the right the times of the day picked. Narrower, the times
+  go under the month; on a phone the columns stack, and picking a day goes down to its times.
+- A time picked, what was picked at the left, and beside it a form: name, address, guests (at most two more addresses,
+  optional), a note (optional), which only you read. A link for
   one message has the address filled in when it went to one person.
 - Book: *You're booked. The invitation is on its way to anna@example.com.* If the time went meanwhile: *That time was
   just taken*, and the times again. If no mail can reach an address given, as at a domain that doesn't exist or has no

@@ -413,14 +413,17 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const tz = zoneOr(String(asked.tz ?? ''), about.zone)
       const times = booking.times(id, length)
       const day = String(req.query.day ?? '')
-      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, askZone: !asked.tz, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, unreached, form: given }))
+      const month = String(req.query.month ?? '')
+      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, month, askZone: !asked.tz, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, unreached, form: given }))
     }
     app.get('/book/:link', (req, res) => showLink(req, res))
     app.post('/book/:link', form, async (req, res) => {
       const given = { ...req.body, guests: [].concat(req.body.guests ?? []).filter(Boolean) }
+      // Asked first, as a link for one message closes once booked.
+      const about = booking.about(req.params.link)
       try {
         const made = await booking.book(req.params.link, given)
-        res.send(bookedPage({ lang: lang(req), tz: zoneOr(String(given.tz ?? ''), booking.about(req.params.link)?.zone ?? 'UTC'), ...made }))
+        res.send(bookedPage({ lang: lang(req), tz: zoneOr(String(given.tz ?? ''), about?.zone ?? 'UTC'), name: about?.name, ...made }))
       } catch (error) {
         if (error.refused === 'closed') return res.status(410).send(closedPage({ lang: lang(req) }))
         if (error.refused === 'form') return showLink(req, res, { status: 400, error: 'form', form: given, start: given.start })

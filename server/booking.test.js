@@ -179,6 +179,27 @@ describe('booking', () => {
     expect(page('en')).toContain('No mail reaches test@test.com. Is it spelt right?')
     expect(page('de')).toContain('An test@test.com kommt keine E-Mail an. Ist sie richtig geschrieben?')
     expect(page('en')).toContain('value="Anna"')
+    expect(page('en')).toContain('aria-invalid="true"')
+  })
+
+  it('shows a month with the days that have free times, and steps only to months that have some', () => {
+    const times = ['2026-10-22T07:00:00.000Z', '2026-10-27T07:00:00.000Z', '2026-11-03T08:00:00.000Z'].map((start) => ({ start, end: start.replace('T07', 'T08').replace('T08:', 'T09:') }))
+    const page = (fields) => linkPage({ lang: 'en', id: 'fynn-abc234', about: { name: 'Fynn', lengths: [60] }, tz: 'Europe/Zurich', length: 60, times, ...fields })
+    const first = page({})
+    expect(first).toContain('<h2>October 2026</h2>')
+    expect(first.match(/class="day chip"/g)).toHaveLength(2)
+    expect(first).toContain('href="/book/fynn-abc234?tz=Europe%2FZurich&amp;length=60&amp;day=2026-10-27#times"')
+    expect(first).toContain('href="/book/fynn-abc234?tz=Europe%2FZurich&amp;length=60&amp;month=2026-11" aria-label="Later month"')
+    expect(first).not.toContain('aria-label="Earlier month"')
+    expect(first).toContain('Pick a day.')
+
+    const picked = page({ day: '2026-11-03' })
+    expect(picked).toContain('<h2>November 2026</h2>')
+    expect(picked).toContain('class="day chip on"')
+    expect(picked).toContain('aria-label="Earlier month"')
+    expect(picked).toContain('>09:00</a>')
+    expect(page({ month: '2026-12' })).toContain('<h2>October 2026</h2>')
+    expect(page({ lang: 'de', month: '2026-11' })).toContain('<h2>November 2026</h2>')
   })
 
   it('takes links and anything else out of the name, and cuts it', async () => {

@@ -75,7 +75,7 @@ describe('booking against Radicale and Mailpit', () => {
 
     const booked = await book({ start: tomorrow(14).toISOString(), note: 'About the deck' })
     expect(booked.status).toBe(200)
-    expect(await booked.text()).toContain('The invitation is on its way to anna@example.com.')
+    expect(await booked.text()).toContain('The invitation is on its way to <strong>anna@example.com</strong>.')
 
     const event = (await eventsThere()).find((ics) => ics.includes('Anna Keller and Fynn'))
     expect(event).toMatch(/ATTENDEE[^:]*:mailto:anna@example\.com/i)
