@@ -54,7 +54,9 @@ import { writing } from './write.js'
  * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say; what the Dock
  * shows of unread mail, as Settings → General says, to `onBadge(text)`; `move(items, to)` moves messages as /api/move does;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`;
- * an event about to start, `onReminder(occurrence, { sound })`, as mail's notifications go (see calendars.js `due`).
+ * an event about to start, `onReminder(occurrence, { sound })`, as mail's notifications go (see calendars.js `due`); a task
+ * whose time to remind of it came, `onTaskReminder(task, { sound })`, and each morning what is due today,
+ * `onTasksDue(tasks, { sound })`, at the time Settings → Notifications says (see tasks.js `due` and `morningDue`).
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
@@ -67,7 +69,7 @@ import { writing } from './write.js'
  * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -127,11 +129,24 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const since = remindedTo
     remindedTo = now
     const notifications = settings().notifications ?? {}
-    if (!calendarOn() || notifications.on === false) return
+    if (notifications.on === false) return
+    const sound = notifications.sound !== false
     try {
-      for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound: notifications.sound !== false })
+      if (calendarOn()) for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound })
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })
+    }
+    // Tasks remind at their time, and each morning, at nine unless set otherwise or turned off, say what is due today.
+    if (!tasksOn()) return
+    try {
+      for (const task of tasks.due(since, now)) onTaskReminder?.(task, { sound })
+      const morning = notifications.tasksAt === undefined ? '09:00' : notifications.tasksAt
+      if (morning && onTasksDue && tasks.morningDue(morning, new Date(now))) {
+        const today = tasks.dueToday(new Date(now))
+        if (today.length) onTasksDue(today, { sound })
+      }
+    } catch (error) {
+      log.warn('tasks: could not look for reminders', { error })
     }
   }, 20_000)
   reminders.unref?.()
@@ -1411,7 +1426,18 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const listener = app.listen(port, '127.0.0.1')
   await once(listener, 'listening')
   listeningPort = listener.address().port
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move }
+  /** What a task's notification does: 'done' marks it done, 'tomorrow' moves it, and its reminder, a day on. */
+  async function taskAction(id, action) {
+    const task = tasks.task(id)
+    if (!task) return
+    const later = (at) => at && (at.length === 10 ? new Date(Date.parse(`${at}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : new Date(Date.parse(at) + 86_400_000).toISOString())
+    const today = new Date().toLocaleDateString('sv')
+    if (action === 'done') await tasks.change(id, { done: true })
+    else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(Date.now() + 86_400_000).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
+    broadcast({ type: 'tasks' })
+  }
+
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move, taskAction }
 }
 
 let written = { at: 0, addresses: new Set() }

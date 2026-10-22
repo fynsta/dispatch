@@ -6219,3 +6219,53 @@ button.tag.label:hover {
 .palette-item.quick-task-mail > svg + span {
   flex: 1;
 }
+
+/* A day's tasks in the calendar and the day beside the mail: each a ring and its title, in its list's color. */
+.day-task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--list, var(--accent));
+  background: var(--hover);
+  font-size: var(--text-sm);
+}
+
+.day-task-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+}
+
+.day-task-title.late {
+  color: var(--danger);
+}
+
+.day-task[data-done] .day-task-title {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.agenda-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--s1);
+  padding: 0 var(--s2);
+}
+
+.agenda-tasks:empty {
+  display: none;
+}
+
+.agenda-tasks .day-task {
+  min-height: 30px;
+  font-size: var(--text);
+}

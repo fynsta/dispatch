@@ -4,8 +4,10 @@ import type { Account, CalendarInfo } from './api'
 import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
-import { DayColumn, EventDetail, Hours, useOccurrences, useSettled } from './CalendarView'
+import { DayColumn, EventDetail, Hours, useOccurrences, useSettled, type CalendarTasks } from './CalendarView'
 import { locale, t } from './i18n'
+import { tasksOnDay } from './tasks'
+import { DayTasks } from './TasksView'
 import { shown, titled, useKey } from './keys'
 
 const HOUR = 48
@@ -25,6 +27,7 @@ export function DayPanel({
   onSettled,
   onDay: setDay,
   onClose,
+  tasks,
 }: {
   day: Date
   proposed: { start: string; end: string; summary: string } | null
@@ -36,6 +39,8 @@ export function DayPanel({
   onSettled?: () => void
   onDay: (day: Date) => void
   onClose: () => void
+  /** The day's tasks, shown above its hours. */
+  tasks?: CalendarTasks
 }) {
   const key = useKey()
   const [open, setOpen] = useState<Occurrence | null>(null)
@@ -76,8 +81,9 @@ export function DayPanel({
       ) : (
         <>
           {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}
-          {allDay.length > 0 && (
+          {(allDay.length > 0 || (tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length > 0)) && (
             <div className="all-day">
+              {tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
               {allDay.map((o) => (
                 <button key={o.id} className="event all-day-event" style={{ '--event': colors(o) } as React.CSSProperties} onClick={() => setOpen(o)}>
                   {o.summary || t('Untitled event')}

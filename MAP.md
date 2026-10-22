@@ -88,6 +88,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Making, changing, answering events; reminders | `events.js` (iCalendar), `calendars.js` (Writing, Reminders), `/api/event`, `remind` in `main.js` | `Events.tsx` (line, editor, `useEventActions`), `parseEvent` in `times.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |
 | Tasks (see [TASKS.md](TASKS.md)): the list on this Mac, CalDAV task lists, Google Tasks, To Do, steps, links to mail | `tasks.js` (store, sync, writing; `tasks.db`), `todos.js` (VTODO), `caldav.js` (`taskLists`), `gtasks.js`, `mstodo.js`, `/api/tasks`, `/api/accounts/:id/tasks`, `oauth.js` (`tasks` in `PERMISSIONS`) | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `TaskLists.tsx` (Manage task lists), `tasks.ts` (groups, days, lists), `parseTask` in `times.ts`, `App.tsx` (`openTasks`, `taskFrom`, `taskCommands`) |
+| Tasks on their days, reminders, links | `tasks.js` (`due`, `dueToday`, `morningDue`), `index.js` (the reminders loop, `taskAction`), `remindTask` and `tasksDue` in `main.js` | `DayTasks` in `TasksView.tsx`, `CalendarView.tsx`, `DayPanel.tsx`, `tasksOnDay` in `tasks.ts`, `links.ts`, `Settings.tsx` (`NotificationSettings`, `ViewSettings`) |
 | Opening mail by its Message-ID | `query.js` and `cache.js` (`rfc822msgid:`) | `App.tsx` (`openTaskMail`) |
 | Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
 | AI providers, keys, usage (see [AI.md](AI.md)) | `ai.js` | `Ai.tsx` (`AiSettings`) |

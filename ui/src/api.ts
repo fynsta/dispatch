@@ -72,8 +72,8 @@ export type TaskList = {
   writable: boolean
   /** Left out of the views, in Dispatch alone. */
   hidden: boolean
-  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, and steps. */
-  keeps: { time: boolean; important: boolean; steps: boolean }
+  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, and a reminder. */
+  keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean }
   error: string | null
 }
 /** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
@@ -82,9 +82,9 @@ export type TaskMail = { messageId: string; accountId: string | null; subject: s
  * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the
  * task it is a step of.
  */
-export type Task = { id: string; list: string; title: string; notes: string; due: string | null; important: boolean; done: string | null; parent: string | null; created: string; mail: TaskMail | null }
+export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; important: boolean; done: string | null; parent: string | null; created: string; mail: TaskMail | null }
 /** What a task can be given: its fields, and for a change `list`, to move it there. */
-export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'important' | 'parent'>> & { done?: boolean; list?: string }
+export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'important' | 'parent'>> & { done?: boolean; list?: string }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string
@@ -296,6 +296,8 @@ export type Settings = {
   feedsBehind?: boolean
   /** Whether Calendar and People show, in the sidebar and the palette: Settings → Views. On unless turned off. */
   calendar?: boolean
+  /** Whether tasks show in the calendar and the day beside the mail, on their day. On unless turned off. */
+  calendarTasks?: boolean
   /** Whether Tasks show, in the sidebar, the palette and beside the mail: Settings → Views. On unless turned off. */
   tasks?: boolean
   people?: boolean
@@ -315,7 +317,7 @@ export type SavedSearch = { id: string; name: string; query: string; account?: s
  * Which new mail notifies: on, with a sound, from everyone, in every account but those `left` out, unless set otherwise;
  * with `from` 'people', only mail from someone the user has written to.
  */
-export type Notifications = { on?: boolean; sound?: boolean; from?: 'everyone' | 'people'; left?: string[] }
+export type Notifications = { on?: boolean; sound?: boolean; from?: 'everyone' | 'people'; left?: string[]; tasksAt?: string | null }
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
 export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'

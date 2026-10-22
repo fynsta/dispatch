@@ -7,8 +7,8 @@ import { accessToken } from './oauth.js'
  * calendars have (see mscal.js): an account consents to it in a sign-in that asks for it, and at work or school its
  * organisation's admin may have to first. Its lists, but Flagged email, which is the account's flagged mail; their tasks,
  * fetched whole the first time and then by the list's delta link, which says what changed; and each task's checklist,
- * whose items are its steps, with a title and a tick and nothing more. To Do keeps a day without a time, and whether a
- * task is important.
+ * whose items are its steps, with a title and a tick and nothing more. To Do keeps a day without a time, whether a
+ * task is important, and a time to remind of it.
  *
  * A task made from mail keeps the mail as a linked resource of Dispatch's, its Message-ID the resource's external ID, so
  * another Mac finds it too.
@@ -24,7 +24,7 @@ const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 
 /** What a To Do list keeps of a task beside its title, notes and whether it is done. */
-export const KEEPS = { time: false, important: true, steps: true }
+export const KEEPS = { time: false, important: true, steps: true, reminder: true }
 
 /** Whether an account's tasks come from here: a Microsoft account whose tasks are shown. */
 export const of = (account) => account?.kind === 'microsoft' && account.tasks === true
@@ -100,6 +100,7 @@ function taskOf(t) {
     important: t.importance === 'high',
     done: t.status === 'completed' ? (instant(t.completedDateTime) ?? t.lastModifiedDateTime ?? new Date().toISOString()) : null,
     created: t.createdDateTime ?? new Date().toISOString(),
+    remind: t.isReminderOn ? instant(t.reminderDateTime) : null,
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
     steps: (t.checklistItems ?? []).map((item) => ({
@@ -150,6 +151,7 @@ function bodyOf(fields) {
   if ('due' in fields) body.dueDateTime = fields.due ? { dateTime: `${fields.due.length === 10 ? fields.due : new Date(fields.due).toLocaleDateString('sv')}T00:00:00.0000000`, timeZone: 'UTC' } : null
   if (typeof fields.important === 'boolean') body.importance = fields.important ? 'high' : 'normal'
   if (typeof fields.done === 'boolean') body.status = fields.done ? 'completed' : 'notStarted'
+  if ('remind' in fields) Object.assign(body, fields.remind ? { isReminderOn: true, reminderDateTime: { dateTime: new Date(fields.remind).toISOString().replace('Z', ''), timeZone: 'UTC' } } : { isReminderOn: false })
   return body
 }
 

@@ -92,6 +92,7 @@ let server
 let broadcast
 let tell
 let move
+let taskAction
 let scheduleEvents
 
 beforeAll(async () => {
@@ -105,6 +106,7 @@ beforeAll(async () => {
   broadcast = started.broadcast
   tell = started.tell
   move = started.move
+  taskAction = started.taskAction
   scheduleEvents = schedule.start.mock.calls[0][0]
   expect(started.url).toBe(`${base}/?token=${token}`)
 })
@@ -1391,6 +1393,14 @@ describe('tasks', () => {
     expect(deleted.gone).toEqual([expect.objectContaining({ title: 'Check the cost estimate' })])
     expect((await api('tasks')).body.tasks).toEqual([])
     expect((await api('tasks/restore', { gone: deleted.gone })).body).toMatchObject({ title: 'Check the cost estimate', mail })
+  })
+
+  it('marks a task done, or moves it and its reminder a day on, from its notification', async () => {
+    const { body: made } = await api('tasks', { list: 'local', title: 'Check in', due: '2026-10-23', remind: '2026-10-23T16:00:00.000Z' })
+    await taskAction(made.id, 'tomorrow')
+    expect((await api('tasks')).body.tasks[0]).toMatchObject({ due: '2026-10-24', remind: '2026-10-24T16:00:00.000Z' })
+    await taskAction(made.id, 'done')
+    expect((await api('tasks')).body.tasks[0].done).toEqual(expect.any(String))
   })
 
   it('says what is wrong with a task it cannot make or change', async () => {

@@ -205,6 +205,48 @@ function remind(occurrence, { sound = true } = {}) {
   notification.show()
 }
 
+/**
+ * A task whose time to remind of it came, with Done and Tomorrow, which mark it done or move it a day on without the
+ * window; clicking it shows it in Tasks.
+ */
+function remindTask(task, { sound = true } = {}) {
+  if (!Notification.isSupported()) return
+  const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null
+  const notification = new Notification({
+    title: task.title || 'Untitled task',
+    body: [due ? `Due ${due}` : 'Reminder', task.mail?.subject].filter(Boolean).join(' · '),
+    silent: !sound,
+    actions: [
+      { type: 'button', text: 'Done' },
+      { type: 'button', text: 'Tomorrow' },
+    ],
+  })
+  notification.on('click', () => show({ type: 'task', id: task.id }))
+  notification.on('action', ({ actionIndex }) =>
+    server.taskAction(task.id, actionIndex === 0 ? 'done' : 'tomorrow').catch((e) => alert(`“${task.title}” could not be changed: ${e.message}`)),
+  )
+  notification.on('close', () => notifications.delete(notification))
+  notifications.add(notification)
+  notification.show()
+}
+
+/** Each morning, what is due today and what is overdue, which a click shows in Tasks' Today. */
+function tasksDue(due, { sound = true } = {}) {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({
+    title: due.length === 1 ? '1 task due today' : `${due.length} tasks due today`,
+    body: due
+      .slice(0, 3)
+      .map((t) => t.title)
+      .join(', ') + (due.length > 3 ? ` and ${due.length - 3} more` : ''),
+    silent: !sound,
+  })
+  notification.on('click', () => show({ type: 'task' }))
+  notification.on('close', () => notifications.delete(notification))
+  notifications.add(notification)
+  notification.show()
+}
+
 /** Done from a notification: straight to the account's Done, without the window, which then shows the inbox without it. */
 async function markDone(account, item, subject) {
   try {
@@ -511,6 +553,8 @@ app.whenReady().then(async () => {
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
     onReminder: headless ? undefined : remind,
+    onTaskReminder: headless ? undefined : remindTask,
+    onTasksDue: headless ? undefined : tasksDue,
     onAlert: headless ? undefined : alert,
     // Making the default mail app and opening at login need the app's own bundle: run from the repository it would be Electron's.
     // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.

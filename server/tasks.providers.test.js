@@ -61,7 +61,7 @@ describe('Google Tasks', () => {
   })
 
   it('shows the account’s lists and tasks, with their steps, and keeps a day without a time and nothing important', () => {
-    expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true } })])
+    expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true, reminder: false } })])
     expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Check the cost estimate', 'Slides for the offsite', 'Usage numbers'])
     const slides = named('Slides for the offsite')
     expect(slides).toMatchObject({ due: '2026-10-23', done: null })
@@ -127,7 +127,7 @@ describe('Microsoft To Do', () => {
   const todo = () => fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[1].id)
 
   it('shows the account’s lists but Flagged email, with each task’s checklist as its steps', () => {
-    expect(own(account).map((l) => [l.name, l.kind, l.keeps])).toEqual([['Tasks', 'microsoft', { time: false, important: true, steps: true }]])
+    expect(own(account).map((l) => [l.name, l.kind, l.keeps])).toEqual([['Tasks', 'microsoft', { time: false, important: true, steps: true, reminder: true }]])
     expect(named('Send the receipts')).toMatchObject({ due: '2026-10-20', important: true })
     const slides = named('Slides for the offsite')
     expect(tasks.all().filter((t) => t.parent === slides.id).map((t) => [t.title, Boolean(t.done)])).toEqual([
@@ -185,5 +185,18 @@ describe('an account whose tasks are no longer shown', () => {
     saveAccount({ ...account, tasks: false })
     await tasks.refreshNow(account.id)
     expect(own(account)).toEqual([])
+  })
+})
+
+describe('reminders in To Do', () => {
+  it('reads and writes a task’s reminder', async () => {
+    const account = saveAccount({ kind: 'microsoft', name: 'Me', email: `r-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+    fake.addMicrosoft('me', { name: 'Tasks', tasks: [{ title: 'Check in' }] })
+    await tasks.refreshNow(account.id)
+    const made = named('Check in')
+    expect((await tasks.change(made.id, { remind: '2026-10-23T16:00:00.000Z' })).remind).toBe('2026-10-23T16:00:00.000Z')
+    const todo = fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)[0]
+    expect(todo).toMatchObject({ isReminderOn: true, reminderDateTime: { dateTime: '2026-10-23T16:00:00.000', timeZone: 'UTC' } })
+    expect((await tasks.change(made.id, { remind: null })).remind).toBeNull()
   })
 })

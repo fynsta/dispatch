@@ -1,12 +1,14 @@
 import { AlignLeft, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
-import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { api, query, type Account, type CalendarEvent, type CalendarInfo } from './api'
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { api, query, type Account, type CalendarEvent, type CalendarInfo, type Task } from './api'
 import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
 import { ContextMenu } from './Sidebar'
 import { titled, useKey } from './keys'
+import { tasksOnDay } from './tasks'
+import { DayTasks, type TaskActions, type TaskData } from './TasksView'
 import { linkify } from './Reader'
 
 // An hour of the grid is this tall, in pixels; the grid opens at the hour before now, or at eight.
@@ -404,6 +406,7 @@ function AllDay({
   selected,
   onOpen,
   onNew,
+  extra,
 }: {
   day: Date
   occurrences: Occurrence[]
@@ -411,9 +414,12 @@ function AllDay({
   selected: string | null
   onOpen: (o: Occurrence) => void
   onNew?: (day: Date) => void
+  /** What else the day has above its hours, such as its tasks. */
+  extra?: ReactNode
 }) {
   return (
     <div className="all-day" onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}>
+      {extra}
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
@@ -684,6 +690,9 @@ export type CalendarHandle = {
  * The calendar: a week, a day or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
  * to move back and ahead from, and the event opened beside it.
  */
+/** Tasks as the calendar shows them on their days: all of them, what changes them, and showing one in Tasks. */
+export type CalendarTasks = { data: TaskData | null; actions: TaskActions; onOpen: (task: Task) => void }
+
 export const CalendarView = forwardRef<
   CalendarHandle,
   {
@@ -695,8 +704,10 @@ export const CalendarView = forwardRef<
     pending?: Pending | null
     onSettled?: () => void
     onManage: () => void
+    /** The tasks shown on their days, unless Settings leaves them out. */
+    tasks?: CalendarTasks
   }
->(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage }, ref) {
+>(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage, tasks }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -866,7 +877,12 @@ export const CalendarView = forwardRef<
                 return (
                   <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'}>
                     <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
-                    {events.length === 0 && <p className="muted small">{t('Nothing')}</p>}
+                    {tasks && (
+                      <div className="agenda-tasks">
+                        <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />
+                      </div>
+                    )}
+                    {events.length === 0 && !(tasks && tasksOnDay(tasks.data?.tasks ?? [], day).length) && <p className="muted small">{t('Nothing')}</p>}
                     {events.map((o) => (
                       <button
                         key={o.id}
@@ -894,7 +910,15 @@ export const CalendarView = forwardRef<
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'}>
                     <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
                     <span className="date">{day.getDate()}</span>
-                    <AllDay day={day} occurrences={list} colors={colors} selected={selected} onOpen={openOne} onNew={(d) => actions.create(dayDraft(d), true)} />
+                    <AllDay
+                      day={day}
+                      occurrences={list}
+                      colors={colors}
+                      selected={selected}
+                      onOpen={openOne}
+                      onNew={(d) => actions.create(dayDraft(d), true)}
+                      extra={tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+                    />
                   </div>
                 ))}
               </div>

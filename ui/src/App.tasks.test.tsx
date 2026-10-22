@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { account, FakeServer, mail } from '../../test/fake-backend'
+import { account, emit, FakeServer, mail } from '../../test/fake-backend'
 import type { Task } from './api'
 import { App } from './App'
 
@@ -13,7 +13,7 @@ const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, mail: null, ...fields })
+const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, mail: null, ...fields })
 
 function withTasks() {
   const roadmap = mail({ subject: 'Re: Q4 roadmap review', from: anna })
@@ -135,7 +135,7 @@ describe('the Tasks view', () => {
 
   it('moves a task to another list with V', async () => {
     const server = withTasks()
-    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true }, error: null })
+    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true }, error: null })
     await openTasks(server)
     press('v')
     fireEvent.click(await screen.findByText('example.com · Reminders'))
@@ -240,5 +240,74 @@ describe('managing task lists', () => {
     const server = await openLists(false)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show On this Mac' }))
     await waitFor(() => expect(server.calls.find((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local')?.body).toEqual({ hidden: true }))
+  })
+})
+
+describe('tasks in the calendar', () => {
+  it('shows each task on its day, overdue ones today, to tick off there and open in Tasks', async () => {
+    const server = withTasks()
+    server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelectorAll('.week .day-task').length).toBeGreaterThanOrEqual(3))
+    const today = document.querySelector('.week-day.today')!
+    expect([...today.querySelectorAll('.day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment'])
+    expect(today.querySelector('.day-task-title')).toHaveClass('late')
+    fireEvent.click(within(today as HTMLElement).getByRole('checkbox', { name: 'Done: Make the passport appointment' }))
+    await waitFor(() => expect(patches('t22')[0]?.body).toEqual({ done: true }))
+    fireEvent.click(within(today as HTMLElement).getByRole('button', { name: /Check the cost estimate/ }))
+    await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
+  })
+
+  it('shows the day’s tasks beside the mail too', async () => {
+    await start()
+    press('d')
+    await waitFor(() => expect([...document.querySelectorAll('.day-panel .day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment']))
+  })
+
+  it('shows none once Settings → Views leaves them out', async () => {
+    const server = withTasks()
+    server.settings = { ...server.settings, calendarTasks: false }
+    await start(server)
+    press('d')
+    await waitFor(() => expect(document.querySelector('.day-panel')).toBeTruthy())
+    expect(document.querySelector('.day-task')).toBeNull()
+  })
+
+  it('opens a task from its reminder, and Today from the morning’s', async () => {
+    await start()
+    emit({ type: 'task', id: 't333' })
+    await waitFor(() => expect(picked()).toBe('Slides for the offsite'))
+    go('i')
+    await waitFor(() => expect(document.querySelector('.tasks-view')).toBeNull())
+    emit({ type: 'task' })
+    await waitFor(() => expect(document.querySelector('.tasks-head h1')?.textContent).toMatch(/^Today/))
+  })
+})
+
+describe('a task’s reminder', () => {
+  it('is set from its page', async () => {
+    await openTasks()
+    fireEvent.click(screen.getByRole('button', { name: /No reminder/ }))
+    const field = await screen.findByRole('textbox', { name: 'When to remind' })
+    fireEvent.change(field, { target: { value: 'tomorrow 9:00' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    const nine = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 9)
+    await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ remind: nine.toISOString() }))
+  })
+})
+
+describe('dispatch: links', () => {
+  it('open Tasks in the way asked, and the line that makes a task, filled in but not made', async () => {
+    const server = await start()
+    emit({ type: 'link', url: 'dispatch://tasks?view=upcoming' })
+    await waitFor(() => expect(rows()).toEqual(['Slides for the offsite']))
+    emit({ type: 'link', url: `dispatch://task?title=Send+the+receipts&due=${dayOf(1)}&notes=Both+of+them` })
+    const line = await screen.findByRole('textbox', { name: 'New task' })
+    expect(line).toHaveValue('Send the receipts')
+    expect(document.querySelector('.quick-task-read')?.textContent).toContain('Tomorrow')
+    expect(server.requests('POST tasks')).toHaveLength(0)
+    fireEvent.keyDown(line, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST tasks')[0]?.body).toEqual({ list: 'local', title: 'Send the receipts', due: dayOf(1), important: false, notes: 'Both of them' }))
   })
 })

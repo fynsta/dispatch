@@ -45,8 +45,11 @@ const SCHEMA = `
     -- Where a CalDAV task is, and its UID; a Google or Microsoft task's ID there; null for the Mac's own.
     href TEXT, uid TEXT, remote TEXT,
     parent TEXT, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', due TEXT, important INTEGER NOT NULL DEFAULT 0,
-    done TEXT, created TEXT NOT NULL
+    done TEXT, created TEXT NOT NULL,
+    -- When to remind of it, an instant; a task due at a time without one reminds then.
+    remind TEXT
   );
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE INDEX tasks_by_list ON tasks (list, href);
   -- The conversation a task was made from, by its Message-ID, with what the task shows of it.
   CREATE TABLE links (task TEXT PRIMARY KEY, message_id TEXT NOT NULL, account TEXT, subject TEXT, sender TEXT, date TEXT);
@@ -101,8 +104,8 @@ const hash = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16
 const listIdFor = (source, remote) => `${source}:${hash(remote)}`
 // Google's and Microsoft's sources, by the kind of account.
 const SOURCES = { google: gtasks, microsoft: mstodo }
-// What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, and steps.
-const ALL = { time: true, important: true, steps: true }
+// What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, steps, and a reminder.
+const ALL = { time: true, important: true, steps: true, reminder: true }
 /** A CalDAV task's ID: the same for as long as it is in its list. */
 const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
@@ -156,6 +159,7 @@ const shape = (row) => ({
   due: row.due ?? null,
   important: Boolean(row.important),
   done: row.done ?? null,
+  remind: row.remind ?? null,
   parent: row.parent ?? null,
   created: row.created,
   mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
@@ -264,7 +268,7 @@ function store(list, { href, etag, ics }) {
   db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
   for (const todo of todos) {
     const id = taskIdFor(list.id, todo.uid)
-    db.prepare('INSERT OR REPLACE INTO tasks (id, list, href, uid, parent, title, notes, due, important, done, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT OR REPLACE INTO tasks (id, list, href, uid, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       id,
       list.id,
       href,
@@ -276,6 +280,7 @@ function store(list, { href, etag, ics }) {
       todo.important ? 1 : 0,
       todo.done,
       todo.created ?? new Date().toISOString(),
+      todo.remind,
     )
     // The mail a task came from, as the server keeps it, where this Mac knows no more of it.
     if (todo.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id) VALUES (?, ?)').run(id, todo.messageId)
@@ -302,7 +307,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
     for (const remote of removed) drop(idOf(remote))
     const put = (t) => {
       const id = idOf(t.remote)
-      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id,
         list.id,
         t.remote,
@@ -313,6 +318,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
         t.important ? 1 : 0,
         t.done ?? null,
         t.created ?? new Date().toISOString(),
+        t.remind ?? null,
       )
       if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
       if (!t.steps) return
@@ -419,12 +425,19 @@ function dueOf(due) {
   throw new Error('That is not a day or a time.')
 }
 
+/** An instant, or a refusal for what is not one. */
+function instantOf(at) {
+  if (typeof at === 'string' && /T/.test(at) && !Number.isNaN(Date.parse(at))) return new Date(at).toISOString()
+  throw new Error('That is not a time to remind at.')
+}
+
 /** What a request may give a task, read and checked: only the fields it gives. */
 function fieldsOf(given) {
   const fields = {}
   if (typeof given.title === 'string') fields.title = given.title.trim()
   if (typeof given.notes === 'string') fields.notes = given.notes.trim()
   if ('due' in given) fields.due = dueOf(given.due)
+  if ('remind' in given) fields.remind = given.remind == null || given.remind === '' ? null : instantOf(given.remind)
   if (typeof given.important === 'boolean') fields.important = given.important
   if (typeof given.done === 'boolean') fields.done = given.done
   if ('parent' in given) fields.parent = given.parent ? String(given.parent) : null
@@ -439,7 +452,7 @@ const conflict = (error) => (error.status === 412 ? Object.assign(new Error('Tha
  * goes in the list of the task it is a step of.
  */
 export async function create(listId, given, { mail } = {}) {
-  const fields = { done: false, important: false, notes: '', due: null, parent: null, ...fieldsOf(given) }
+  const fields = { done: false, important: false, notes: '', due: null, remind: null, parent: null, ...fieldsOf(given) }
   if (!fields.title) throw new Error('Give the task a name.')
   const parent = fields.parent && row(fields.parent)
   if (parent && parent.parent) throw new Error('A step can’t have steps of its own.')
@@ -453,8 +466,8 @@ export async function create(listId, given, { mail } = {}) {
   } else if (!account) {
     id = randomUUID()
     data()
-      .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, list.id, parent?.id ?? null, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now)
+      .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, list.id, parent?.id ?? null, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind)
   } else {
     const { uid, ics } = newTodo({ ...fields, parent: parent?.uid ?? null, messageId: mail?.messageId ?? null })
     await caldav.put(account, caldav.hrefFor(list.remote, uid), ics)
@@ -504,6 +517,7 @@ export async function change(id, given) {
       ['title', 'title'],
       ['notes', 'notes'],
       ['due', 'due'],
+      ['remind', 'remind'],
       ['parent', 'parent'],
     ]) {
       if (field in fields) (set.push(`${column} = ?`), values.push(fields[field]))
@@ -534,7 +548,7 @@ export async function change(id, given) {
 /** A task made again with `fields` in its own list, as a step of another or one no longer, and deleted where it was. */
 async function remake(before, fields) {
   const was = task(before.id)
-  const made = await create(before.list, { title: was.title, notes: was.notes, due: was.due, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
+  const made = await create(before.list, { title: was.title, notes: was.notes, due: was.due, remind: was.remind, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
   await removeRows([before])
   return made
 }
@@ -545,7 +559,7 @@ async function move(before, to) {
   writerFor(to)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
-  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, important: Boolean(t.important), done: Boolean(t.done) })
+  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
   const made = await create(to, fieldsFrom(before), { mail: mailOf(before.id) })
   for (const step of steps) await create(to, { ...fieldsFrom(step), parent: made.id }, { mail: mailOf(step.id) })
   await removeRows([...steps, before])
@@ -592,8 +606,48 @@ async function removeRows(rows) {
 /** Makes again what `remove` deleted, the task and then its steps; returns the task. */
 export async function restore(gone) {
   const [first, ...steps] = gone
-  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, important: t.important, done: Boolean(t.done) })
+  const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: t.important, done: Boolean(t.done) })
   const made = await create(first.list, { ...fieldsFrom(first), parent: first.parent && task(first.parent) ? first.parent : null }, { mail: first.mail ?? undefined })
   for (const step of steps) await create(made.list, { ...fieldsFrom(step), parent: made.id }, { mail: step.mail ?? undefined })
   return task(made.id)
+}
+
+// --- Reminders
+
+/** When to remind of a task: its reminder, or the time it is due at; null for neither. */
+export const remindAt = (task) => task.remind ?? (task.due && task.due.length > 10 ? task.due : null)
+
+/**
+ * The tasks to remind of whose time came after `since` and by `until` (ms): not done, in the lists shown, a step's as its own.
+ */
+export function due(since, until) {
+  return all(until).filter((t) => {
+    const at = !t.done && remindAt(t) && Date.parse(remindAt(t))
+    return at && at > since && at <= until
+  })
+}
+
+const dayKey = (date) => date.toLocaleDateString('sv')
+
+/** The tasks due today or before and not done, but steps, as the morning's notification counts them, by when they are due. */
+export function dueToday(now = new Date()) {
+  const today = dayKey(now)
+  return all(now.getTime())
+    .filter((t) => !t.done && !t.parent && t.due && (t.due.length === 10 ? t.due : dayKey(new Date(t.due))) <= today)
+    .sort((a, b) => a.due.localeCompare(b.due))
+}
+
+/**
+ * Whether the morning's notification is due now: once a day, at `at` (HH:MM) or later that day, which it then keeps as
+ * told; a Mac that was asleep or a Dispatch that was closed tells it when it can, that same day.
+ */
+export function morningDue(at, now = new Date()) {
+  const [hours, minutes] = String(at).split(':').map(Number)
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return false
+  const time = new Date(now)
+  time.setHours(hours, minutes, 0, 0)
+  const today = dayKey(now)
+  if (now < time || data().prepare("SELECT value FROM meta WHERE key = 'morning'").get()?.value === today) return false
+  data().prepare("INSERT INTO meta (key, value) VALUES ('morning', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(today)
+  return true
 }

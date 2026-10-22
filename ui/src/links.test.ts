@@ -50,6 +50,14 @@ describe('dispatch: links', () => {
     expect(parseLink('dispatch://event?title=Sometime')).toEqual({ action: 'event', draft: { summary: 'Sometime', location: '', description: '' } })
   })
 
+  it('reads tasks as Tasks in a way to show them, and task as a new task to fill in', () => {
+    expect(parseLink('dispatch://tasks?view=Upcoming')).toEqual({ action: 'tasks', view: 'upcoming' })
+    expect(parseLink('dispatch://tasks?view=month')).toEqual({ action: 'tasks', view: null })
+    expect(parseLink('dispatch://task?title=Send+the+receipts&due=2026-10-23&notes=Both+of+them&list=Reminders')).toEqual({ action: 'task', title: 'Send the receipts', due: '2026-10-23', notes: 'Both of them', list: 'Reminders' })
+    expect(parseLink('dispatch://task?title=Call&due=2026-10-23T10:00:00%2B02:00')).toMatchObject({ due: '2026-10-23T08:00:00.000Z' })
+    expect(parseLink('dispatch://task?title=Call&due=soon')).toMatchObject({ due: null })
+  })
+
   it('knows no other action, and no other kind of link', () => {
     for (const url of ['dispatch://send?to=a@b.c', 'dispatch://delete', 'dispatch://', 'dispatch://open/inbox/more', 'mailto:a@b.c', 'https://example.com/']) {
       expect(parseLink(url)).toBeNull()

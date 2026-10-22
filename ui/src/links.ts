@@ -4,6 +4,7 @@ import { ROLE_NAMES, roleName } from './folders'
 import { t } from './i18n'
 import { parseMailto, type MailLink } from './mailto'
 import type { View } from './Sidebar'
+import type { TaskMode } from './tasks'
 
 /**
  * What a dispatch: link asks for, as Shortcuts, Raycast or a script opens it:
@@ -12,6 +13,8 @@ import type { View } from './Sidebar'
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
  *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week or agenda
  *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
+ *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime or lists (today without one)
+ *   dispatch://task?title=…&due=…&notes=…&list=…                 the line that makes a task, filled in
  * A link comes from anywhere, so it only ever opens: nothing is sent, moved, deleted or made for one.
  */
 export type AppLink =
@@ -20,6 +23,9 @@ export type AppLink =
   | { action: 'open'; account: string; folder: string }
   | { action: 'calendar'; date: Date | null; view: Mode | null }
   | { action: 'event'; draft: Partial<EventDraft> }
+  | { action: 'tasks'; view: TaskMode | null }
+  // `due`: a day (YYYY-MM-DD) or an instant; `list`: a list's name, as Tasks shows it, or its own.
+  | { action: 'task'; title: string; due: string | null; notes: string; list: string }
 
 /** Where a link takes the window, or why it cannot. */
 export type LinkTarget =
@@ -28,8 +34,9 @@ export type LinkTarget =
   // A folder several accounts have: the palette, filtered to it, picks one.
   | { pick: string }
   | { error: string }
-  // The calendar's, which the calendar opens.
+  // The calendar's, which the calendar opens, and Tasks', which Tasks does.
   | { calendar: Extract<AppLink, { action: 'calendar' | 'event' }> }
+  | { tasks: Extract<AppLink, { action: 'tasks' | 'task' }> }
 
 const decode = (text: string) => {
   try {
@@ -63,6 +70,15 @@ export function parseLink(url: string): AppLink | null {
     return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'agenda' ? view : null }
   }
   if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
+  if (action.toLowerCase() === 'tasks') {
+    const view = params.get('view')?.toLowerCase()
+    return { action: 'tasks', view: view === 'today' || view === 'upcoming' || view === 'anytime' || view === 'lists' ? view : null }
+  }
+  if (action.toLowerCase() === 'task') {
+    const due = params.get('due') ?? ''
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : due && !Number.isNaN(Date.parse(due)) ? new Date(due).toISOString() : null
+    return { action: 'task', title: params.get('title') ?? '', due: at, notes: params.get('notes') ?? '', list: params.get('list') ?? '' }
+  }
   return null
 }
 
@@ -116,6 +132,7 @@ export function resolveLink(
   { accounts, folders, identities, current }: { accounts: Account[]; folders: Record<string, Folder[]>; identities: Record<string, Identity[]>; current?: string },
 ): LinkTarget {
   if (link.action === 'calendar' || link.action === 'event') return { calendar: link }
+  if (link.action === 'tasks' || link.action === 'task') return { tasks: link }
   if (link.action === 'compose') {
     if (!link.from) {
       const accountId = current ?? accounts[0]?.id

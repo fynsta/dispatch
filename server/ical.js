@@ -69,7 +69,7 @@ export function calendarOf(ics) {
 
 /**
  * A VTODO as Dispatch reads it: its title and notes; when it is due, a day (YYYY-MM-DD) or an instant; when it was done,
- * or null; whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
+ * or null; when to remind of it, an instant, or null; whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
  * the task it is a step of; and the Message-ID its RFC 2392 `mid:` URL names, the mail it came from.
  */
 export function readTodo(todo, zones = []) {
@@ -78,6 +78,18 @@ export function readTodo(todo, zones = []) {
   const completed = time(first(todo, 'COMPLETED'), zones)
   const priority = Number(text(todo, 'PRIORITY')) || 0
   const parent = todo.lines.find((l) => l.name === 'RELATED-TO' && (l.params.RELTYPE ?? 'PARENT').toUpperCase() === 'PARENT')
+  // Its first alarm that shows or sounds: at a time, or as long before or after it is due as its trigger says.
+  let remind = null
+  for (const alarm of todo.children.filter((c) => c.name === 'VALARM' && ['DISPLAY', 'AUDIO'].includes(text(c, 'ACTION').toUpperCase()))) {
+    const trigger = first(alarm, 'TRIGGER')
+    if (trigger?.params.VALUE === 'DATE-TIME') remind = time(trigger, zones)?.at ?? null
+    else if (trigger && due) {
+      const offset = duration(trigger.value)
+      const from = due.allDay ? new Date(`${due.at}T00:00:00`).getTime() : Date.parse(due.at)
+      if (offset != null) remind = new Date(from + offset).toISOString()
+    }
+    if (remind) break
+  }
   const mid = text(todo, 'URL').match(/^mid:([^/]+)/i)
   let messageId = null
   if (mid) {
@@ -97,6 +109,7 @@ export function readTodo(todo, zones = []) {
     important: priority >= 1 && priority <= 4,
     parent: parent ? unescape(parent.value).trim() : null,
     created: time(first(todo, 'CREATED'), zones)?.at ?? null,
+    remind,
     messageId,
   }
 }

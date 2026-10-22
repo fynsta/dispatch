@@ -17,7 +17,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true }, error: null }])
+    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true }, error: null }])
     expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -142,6 +142,7 @@ describe('tasks as iCalendar', () => {
       important: true,
       parent: 'slides@x',
       created: '2026-10-22T09:00:00.000Z',
+      remind: null,
       messageId: '<renewal/1@acme.de>',
     })
   })
@@ -187,5 +188,47 @@ describe('tasks as iCalendar', () => {
     const read = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:a', 'SUMMARY:A', 'STATUS:COMPLETED', 'LAST-MODIFIED:20261020T100000Z', 'END:VTODO', 'BEGIN:VTODO', 'UID:b', 'STATUS:CANCELLED', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
     expect(readTodo(read.todos[0]).done).toBe('2026-10-20T10:00:00.000Z')
     expect(readTodo(read.todos[1]).cancelled).toBe(true)
+  })
+})
+
+describe('reminders', () => {
+  const at = (h, m = 0) => new Date(2026, 9, 22, h, m).getTime()
+
+  it('reminds of a task at its reminder, or at the time it is due, once, and not once it is done', async () => {
+    await tasks.create('local', { title: 'Call Anna', due: new Date(at(10)).toISOString() })
+    const flight = await tasks.create('local', { title: 'Check in', due: '2026-10-23', remind: new Date(at(18)).toISOString() })
+    await tasks.create('local', { title: 'No time', due: '2026-10-22' })
+    expect(titles(tasks.due(at(9, 59), at(10)))).toEqual(['Call Anna'])
+    expect(tasks.due(at(10), at(10, 1))).toEqual([])
+    expect(titles(tasks.due(at(17, 59), at(18)))).toEqual(['Check in'])
+    await tasks.change(flight.id, { done: true })
+    expect(tasks.due(at(17, 59), at(18))).toEqual([])
+    await expect(tasks.create('local', { title: 'Bad', remind: 'tomorrow' })).rejects.toThrow('That is not a time to remind at.')
+  })
+
+  it('counts what is due today or overdue for the morning, but steps and what is done', async () => {
+    const offsite = await tasks.create('local', { title: 'Offsite', due: '2026-10-22' })
+    await tasks.create('local', { title: 'Slides', parent: offsite.id, due: '2026-10-22' })
+    await tasks.create('local', { title: 'Receipts', due: '2026-10-20' })
+    await tasks.create('local', { title: 'Later', due: '2026-10-23' })
+    await tasks.create('local', { title: 'Done', due: '2026-10-22', done: true })
+    expect(tasks.dueToday(new Date(at(9))).map((t) => t.title)).toEqual(['Receipts', 'Offsite'])
+  })
+
+  it('tells the morning once a day, from its time on', () => {
+    expect(tasks.morningDue('09:00', new Date(at(8, 59)))).toBe(false)
+    expect(tasks.morningDue('09:00', new Date(at(11)))).toBe(true)
+    expect(tasks.morningDue('09:00', new Date(at(12)))).toBe(false)
+    expect(tasks.morningDue('09:00', new Date(2026, 9, 23, 9))).toBe(true)
+    expect(tasks.morningDue('later', new Date(2026, 9, 24, 9))).toBe(false)
+  })
+
+  it('writes a reminder as an alarm at its time, and reads one relative to when the task is due', () => {
+    const { ics } = newTodo({ title: 'Check in', due: '2026-10-23', remind: '2026-10-23T16:00:00.000Z' })
+    expect(ics).toContain('TRIGGER;VALUE=DATE-TIME:20261023T160000Z\r\n')
+    expect(readTodo(calendarOf(ics).todos[0]).remind).toBe('2026-10-23T16:00:00.000Z')
+    const relative = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:a', 'DUE:20261023T100000Z', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
+    expect(readTodo(relative.todos[0]).remind).toBe('2026-10-23T09:45:00.000Z')
+    expect(changeTodo(ics, readTodo(calendarOf(ics).todos[0]).uid, { remind: null })).not.toContain('VALARM')
   })
 })

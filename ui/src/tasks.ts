@@ -153,3 +153,15 @@ export function tasksByMail(tasks: Task[]) {
 
 /** What a conversation's task is, for its mark in the list. */
 export const taskMark = (task: Task) => `Task: ${task.title}${task.due ? `, due ${dueText(task.due, new Date(), { full: true }).toLowerCase()}` : ''}`
+
+/**
+ * The tasks a day shows in the calendar: those due that day, but steps, those due at a time first. Those overdue and not
+ * done show on today, not on the day gone.
+ */
+export function tasksOnDay(tasks: Task[], day: Date, now = new Date()) {
+  const today = startOfDay(now)
+  const overdue = (t: Task) => !t.done && dueDay(t)! < today
+  return topLevel(tasks)
+    .filter((t) => t.due && (sameDay(day, now) ? sameDay(dueDay(t)!, day) || overdue(t) : sameDay(dueDay(t)!, day) && !overdue(t)))
+    .sort(byDue)
+}

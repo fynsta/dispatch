@@ -61,6 +61,7 @@ import {
   type Attachment,
   type CalendarInfo,
   type Task,
+  type TaskList,
   type TaskMail,
   type Correspondent,
   type DirectoryPerson,
@@ -181,6 +182,8 @@ type ServerEvent =
   | { type: 'notice'; text: string }
   | { type: 'calendar' }
   | { type: 'tasks' }
+  // A task's notification clicked: that task in Tasks, or without one, Today.
+  | { type: 'task'; id?: string }
   | { type: 'event'; id: string; start: string }
   // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
   | { type: 'send'; draft: Draft; at?: string }
@@ -751,6 +754,11 @@ export function App() {
       refreshCalendars()
     } else if (event.type === 'tasks') {
       refreshTasks()
+    } else if (event.type === 'task') {
+      setOverlay(null)
+      openTasks()
+      const id = event.id
+      setTimeout(() => (id ? tasksView.current?.show(id) : tasksView.current?.setMode('today')))
     } else if (event.type === 'event') {
       // A reminder was clicked: its event, in the calendar.
       showEvent(new Date(event.start), event.id)
@@ -788,6 +796,9 @@ export function App() {
     onShow: (id) => (openTasks(), setTimeout(() => tasksView.current?.show(id))),
   })
   const taskActions = taskDialogs.actions
+  // Tasks on their days in the calendar and the day beside the mail, unless Settings → Views leaves them out.
+  const calendarTasks =
+    tasksOn && settings.calendarTasks !== false ? { data: taskData, actions: taskActions, onOpen: (task: Task) => (openTasks(), setTimeout(() => tasksView.current?.show(task.id))) } : undefined
   // The open tasks made from mail, by the mail's Message-ID: a conversation with one shows it.
   const mailTasks = useMemo(() => tasksByMail(tasksOn ? (taskData?.tasks ?? []) : []), [taskData, tasksOn])
   const taskOf = (t: Thread): Task | undefined => t.messages.map((m) => m.messageId && mailTasks.get(m.messageId)).find(Boolean) || undefined
@@ -1719,6 +1730,22 @@ export function App() {
       if (composing) return notify(t('Send or close this message first.'), false, 6000)
       if (asked.action === 'event') return eventDialogs.actions.create(asked.draft, true)
       return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
+    }
+    if ('tasks' in target) {
+      const asked = target.tasks
+      if (!tasksOn) return notify('Tasks are off: Settings → Views turns them on.', false, 6000)
+      if (composing) return notify('Send or close this message first.', false, 6000)
+      if (asked.action === 'tasks') {
+        setOverlay(null)
+        openTasks()
+        setTimeout(() => tasksView.current?.setMode(asked.view ?? 'today'))
+        return
+      }
+      const lists = taskData?.lists ?? []
+      const named = (l: TaskList) => [l.id, l.name, listName(l, accounts ?? [])].some((n) => n.toLowerCase() === asked.list.toLowerCase())
+      const list = asked.list ? lists.find(named) : undefined
+      if (asked.list && !list) notify(`There is no list ${asked.list}; the task goes in the one shown.`, false, 6000)
+      return taskActions.create({ text: asked.title, due: asked.due, notes: asked.notes, list: list?.id })
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
     if (composing) return notify(t('Send or close this message first.'), false, 6000)
@@ -3578,6 +3605,7 @@ export function App() {
               pending={eventDialogs.pending}
               onSettled={eventDialogs.settle}
               onManage={() => setOverlay({ name: 'calendars' })}
+              tasks={calendarTasks}
             />
           ) : tasksOpen ? (
             <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => setOverlay({ name: 'task-lists' })} />
@@ -3691,6 +3719,7 @@ export function App() {
             onSettled={eventDialogs.settle}
             onDay={setDayShown}
             onClose={() => setDayShown(null)}
+            tasks={calendarTasks}
           />
         )}
         </div>

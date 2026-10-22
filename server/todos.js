@@ -5,9 +5,10 @@ import { block, calendarOf, components, contentLine, escapeText, first, fold, st
  * Tasks written as iCalendar VTODOs, for the task lists kept on CalDAV servers (see tasks.js): a new one, and one changed,
  * keeping what Dispatch does not know of it as it came, as events.js does for events.
  *
- * What the user gives a task, its fields: { title, notes, due, important, done, parent, messageId }. `due` is a day
- * (YYYY-MM-DD), an ISO instant, or null for none; `done` whether it is done; `parent` the UID of the task it is a step of,
- * or null; `messageId` the Message-ID of the mail it came from, written as an RFC 2392 `mid:` URL.
+ * What the user gives a task, its fields: { title, notes, due, remind, important, done, parent, messageId }. `due` is a
+ * day (YYYY-MM-DD), an ISO instant, or null for none; `remind` an instant to remind of it at, as an alarm at that time,
+ * or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
+ * of the mail it came from, written as an RFC 2392 `mid:` URL.
  */
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
@@ -52,6 +53,10 @@ function apply(todo, patch, now = new Date()) {
     if (patch.parent) todo.lines.push(line(`RELATED-TO;RELTYPE=PARENT:${escapeText(patch.parent)}`))
   }
   if ('messageId' in patch) set('URL', patch.messageId ? `URL:${midOf(patch.messageId)}` : null)
+  if ('remind' in patch) {
+    todo.children = todo.children.filter((c) => c.name !== 'VALARM')
+    if (patch.remind) todo.children.push({ name: 'VALARM', lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER;VALUE=DATE-TIME:${stamp(new Date(patch.remind))}`].map(line), children: [] })
+  }
   set('DTSTAMP', `DTSTAMP:${stamp(now)}`)
   set('LAST-MODIFIED', `LAST-MODIFIED:${stamp(now)}`)
 }

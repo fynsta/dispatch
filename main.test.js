@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -46,7 +46,7 @@ const fake = vi.hoisted(() => {
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, toWindow: fake.toWindow, move: fake.move }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: fake.tell, toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction }
   })
   return fake
 })
@@ -404,6 +404,32 @@ describe('new mail notifications', () => {
     expect(notification).toBeInstanceOf(Notification)
     expect(notification.handlers.close).toBeTypeOf('function')
     notification.handlers.close()
+  })
+})
+
+describe('task notifications', () => {
+  const task = { id: 't1', title: 'Send Anna the contract', due: '2026-10-23T08:00:00.000Z', mail: { subject: 'Contract renewal' } }
+
+  it('reminds of a task with Done and Tomorrow, which change it without the window, and a click shows it', async () => {
+    await launch()
+    fake.options.onTaskReminder(task)
+    const [shown] = fake.notifications
+    expect(shown.options).toMatchObject({ title: 'Send Anna the contract', body: expect.stringMatching(/^Due .+ · Contract renewal$/), actions: [{ type: 'button', text: 'Done' }, { type: 'button', text: 'Tomorrow' }] })
+    expect(shown.shown).toBe(true)
+    shown.handlers.action({ actionIndex: 1 })
+    expect(fake.taskAction).toHaveBeenCalledWith('t1', 'tomorrow')
+    shown.handlers.action({ actionIndex: 0 })
+    expect(fake.taskAction).toHaveBeenCalledWith('t1', 'done')
+    shown.handlers.click()
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'task', id: 't1' })
+  })
+
+  it('says each morning how many tasks are due, naming the first three', async () => {
+    await launch()
+    fake.options.onTasksDue([1, 2, 3, 4].map((n) => ({ id: `t${n}`, title: `Task ${n}` })), { sound: false })
+    expect(fake.notifications[0].options).toEqual({ title: '4 tasks due today', body: 'Task 1, Task 2, Task 3 and 1 more', silent: true })
+    fake.notifications[0].handlers.click()
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'task' })
   })
 })
 

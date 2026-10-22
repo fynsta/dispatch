@@ -229,7 +229,8 @@ const FOLLOWS = {
 
 /**
  * Which new mail notifies while Dispatch is in the background: on or off, with a sound or without, from everyone or only
- * people you’ve written to, and in which accounts. How they look is macOS’s. Saved as each changes.
+ * people you’ve written to, and in which accounts; and when the morning's tasks are told. How they look is macOS’s.
+ * Saved as each changes.
  */
 export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void }) {
   const notifications = settings.notifications ?? {}
@@ -258,6 +259,18 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.')}</Hint>
 
           <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
+
+          {settings.tasks !== false && (
+            <>
+              <Choice
+                label="Tasks due today"
+                value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
+                options={[['off', 'Never'], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((t) => [t, `Each morning at ${t}`] as [string, string])]}
+                onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
+              />
+              <Hint>One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.</Hint>
+            </>
+          )}
 
           {accounts.length > 1 && (
             <div className="stacked">
@@ -386,7 +399,13 @@ export function ViewSettings({
         )}
       </Hint>
       <Switch label="Tasks" checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>Your tasks on this Mac and those your accounts’ servers keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.</Hint>
+      <Hint>Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.</Hint>
+      {settings.tasks !== false && settings.calendar !== false && (
+        <>
+          <Switch label="Tasks in the calendar" checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
+          <Hint>Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.</Hint>
+        </>
+      )}
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
       <Hint>
         {t('Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}{' '}

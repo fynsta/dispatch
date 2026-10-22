@@ -2,7 +2,7 @@
 
 A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
 on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
-they came from. Phases 1 and 2 are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
+they came from. Phases 1 to 3 are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do, tasks on their days in the calendar, reminders and links. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
 provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
 and permissions asked for when they are first wanted, as Save to contacts asks.
 
@@ -99,11 +99,14 @@ fetched again, so the copy is always what the source made of it. Offline, change
   The row then shows a small check circle beside its date, and the reader a strip under the subject: a ring to tick it
   off, the task and when it is due, and *Open in Tasks*. Marking the task done leaves the mail alone; marking the mail Done leaves the task.
   Later: search finding mail with an open task by `has:task`.
-- **In the calendar.** Tasks due on a day show in its all-day strip, in the week and the day panel (`D`), with a box
-  to tick; in the agenda, with that day's events. Manage calendars has *Show tasks* to hide them.
-- **Reminders.** A notification at the reminder's time where the task has one, with *Done* and *Tomorrow* on it, and
-  one each morning at a time set in Settings → Notifications, "3 tasks due today", which opens Today. Both follow the
-  notification settings, as mail's do.
+- **In the calendar.** Tasks due on a day show in its all-day strip, in the week and the day panel (`D`), with a ring
+  to tick; in the agenda, above that day's events. Those overdue and not done show on today, not on the day gone.
+  Settings → Views → *Tasks in the calendar* leaves them out.
+- **Reminders.** A notification at the reminder's time where the task has one, or at the time it is due at, with
+  *Done* and *Tomorrow* on it (`remindTask` in main.js, the server's `taskAction`), and one each morning at a time set
+  in Settings → Notifications, "3 tasks due today", which opens Today (`tasksDue`, `morningDue` in tasks.js, told once
+  a day). Both follow the notification settings, as mail's do. A reminder is a VALARM at a time in CalDAV, To Do's
+  `reminderDateTime`, and this Mac's own; Google keeps none, so its lists offer no reminder.
 - **Turning it on.** A Tasks switch in Settings → Views, on by default, as Calendar's is: off, the view,
   the keys, the strip in the reader and the fetching all go. ⌘K → Manage task lists, or the gear in Tasks' head, shows a
   Google or Microsoft account's tasks (*Show its tasks from Google Tasks*), which offers to sign in again while the
@@ -111,8 +114,8 @@ fetched again, so the copy is always what the source made of it. Offline, change
   them all again. Outlook's *Flagged email* list is left out.
 - **Commands.** ⌘K → New task, Tasks, Task from this conversation, Tasks: Today (and the other three), Fetch tasks
   again. Later: New list, Manage lists (show, hide, color, rename, delete a list).
-- **Links.** `dispatch://tasks?list=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the editor
-  with a task filled in. As with events, a link never makes one.
+- **Links.** `dispatch://tasks?view=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the line
+  that makes a task, filled in. As with events, a link never makes one.
 - **Colors.** A list has its provider's color, or else its account's; *On this Mac* is the app's accent.
 
 ## Where the code goes
@@ -148,8 +151,9 @@ fetched again, so the copy is always what the source made of it. Offline, change
 2. **Google, then Microsoft.** Built: `gtasks.js` with the Gmail-made links, `mstodo.js` with checklists as steps and the
    mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
    importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.
-3. **Calendar and reminders.** Tasks in the all-day strip, the day panel and the agenda; reminders and the morning
-   notification; `dispatch:` links.
+3. **Calendar and reminders.** Built: tasks in the all-day strip, the day panel and the agenda; reminders and the
+   morning notification; `dispatch:` links. Demo driver `tasks-calendar.js`; notifications don't show headless, so
+   main.test.js and the server's tests prove them.
 4. **Later, if wanted.** Repeating tasks (the next one made when one is ticked off, for CalDAV and this Mac), and
    ⌘J → *Tasks in this conversation*, where the AI suggests lines to make into tasks, one `↵` each.
 

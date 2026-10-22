@@ -810,6 +810,12 @@ npm run package</code></pre>
               <li><kbd>↵</kbd> edits the title, and its page its notes; <strong>Add a step</strong> adds steps to tick off, and <kbd>Tab</kbd> makes the task picked a step of the one above it.</li>
               <li><kbd>⇧O</kbd>, or the conversation on its page, opens the mail a task came from, wherever it is now.</li>
             </ul>
+            <h3>Tasks on their days, and reminders</h3>
+            <ul>
+              <li>The calendar's week, day and agenda, and the day beside the mail (<kbd>D</kbd>), show each task on its day above the hours, in its list's color, and on today those overdue too, in red. The ring ticks one off there; a click shows it in Tasks. Settings → Views → <strong>Tasks in the calendar</strong> leaves them out.</li>
+              <li>A task's page sets when to remind of it: when it is due, that morning, this evening, tomorrow morning, or a time you type. A notification comes then, or at the time a task is due at, with <strong>Done</strong> and <strong>Tomorrow</strong>, which mark it done or move it and its reminder a day on, without the window; clicking it shows the task. Google Tasks keep no reminder; To Do's and a CalDAV list's are theirs, so the phone reminds too.</li>
+              <li>Each morning, at nine unless Settings → Notifications → <strong>Tasks due today</strong> says another time or never, one notification says what is due today and what is overdue; clicking it shows Today. Reminders follow the notification settings, as mail's do.</li>
+            </ul>
             <h3>Making tasks</h3>
             <p>
               <kbd>⇧T</kbd>, anywhere, makes a task from one line, read as you type it: “Send Anna the contract friday 10:00 !” is due on Friday at ten, and the
@@ -1206,7 +1212,7 @@ npm run package</code></pre>
 
             <h3>dispatch:</h3>
             <p>
-              <code>dispatch:</code> links open the composer, a search, a folder, the calendar or a new event, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
+              <code>dispatch:</code> links open the composer, a search, a folder, the calendar, a new event, Tasks or a new task, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
               them. A link only ever opens something; what to send stays yours to send.
             </p>
             <table>
@@ -1219,6 +1225,8 @@ npm run package</code></pre>
                 <tr><td><code>dispatch://open</code></td><td>A folder, or without one the inbox</td><td><code>account</code>, <code>folder</code></td></tr>
                 <tr><td><code>dispatch://calendar</code></td><td>The calendar, at a day, or today</td><td><code>date</code>, <code>view</code> (<code>day</code>, <code>week</code> or <code>agenda</code>)</td></tr>
                 <tr><td><code>dispatch://event</code></td><td>The editor, with a new event filled in, to make or not</td><td><code>title</code>, <code>start</code>, <code>end</code>, <code>location</code>, <code>notes</code></td></tr>
+                <tr><td><code>dispatch://tasks</code></td><td>Tasks, in a way to show them, or Today</td><td><code>view</code> (<code>today</code>, <code>upcoming</code>, <code>anytime</code> or <code>lists</code>)</td></tr>
+                <tr><td><code>dispatch://task</code></td><td>The line that makes a task, filled in, to make or not</td><td><code>title</code>, <code>due</code> (a day or a time), <code>notes</code>, <code>list</code> (a list's name)</td></tr>
               </tbody>
             </table>
             <p>

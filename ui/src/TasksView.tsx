@@ -1,9 +1,9 @@
-import { CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Search, Settings2, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Search, Settings2, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { titled, useKey } from './keys'
-import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, stepsOf, TASK_MODES, whereKept, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
 /*
@@ -30,8 +30,11 @@ const rememberList = (id: string) => {
   }
 }
 
-/** What a new task starts from: a line already typed, the conversation it is made from, the list, and what ⌘↵ does too. */
-export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void } }
+/**
+ * What a new task starts from: a line already typed, the conversation it is made from, the list, what ⌘↵ does too, and
+ * as a link gives them, when it is due (unless the line says) and its notes.
+ */
+export type NewTask = { text?: string; mail?: TaskMail; list?: string; andDone?: { label: string; run: () => void }; due?: string | null; notes?: string }
 
 export type TaskActions = {
   /** Opens the line that makes a task. */
@@ -41,6 +44,8 @@ export type TaskActions = {
   remove: (task: Task) => void
   /** Opens the picker for when a task is due. */
   pickDue: (task: Task) => void
+  /** Opens the picker for when to remind of a task. */
+  pickRemind: (task: Task) => void
   /** Makes a step of a task at once, from its page. */
   addStep: (task: Task, title: string) => Promise<void>
 }
@@ -70,6 +75,7 @@ export function useTaskActions({
 }) {
   const [making, setMaking] = useState<NewTask | null>(null)
   const [dating, setDating] = useState<Task | null>(null)
+  const [reminding, setReminding] = useState<Task | null>(null)
   const lists = data?.lists ?? []
 
   const put = (task: Task) => setData((d) => ({ ...d, tasks: d.tasks.some((t) => t.id === task.id) ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task] }))
@@ -127,7 +133,7 @@ export function useTaskActions({
     }
   }
 
-  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, addStep }
+  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, addStep }
 
   const element = (
     <>
@@ -155,9 +161,19 @@ export function useTaskActions({
           onClose={() => setDating(null)}
         />
       )}
+      {reminding && (
+        <RemindPicker
+          task={reminding}
+          onPick={(remind) => {
+            change(reminding, { remind }).then((changed) => changed && remember(() => void change(changed, { remind: reminding.remind })))
+            notify(remind ? `Reminds ${dueText(remind, new Date(), { full: true }).toLowerCase()}` : 'No reminder', true)
+          }}
+          onClose={() => setReminding(null)}
+        />
+      )}
     </>
   )
-  return { actions, element, open: Boolean(making || dating) }
+  return { actions, element, open: Boolean(making || dating || reminding) }
 }
 
 /**
@@ -183,6 +199,8 @@ export function QuickTask({
   const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
   const line = useMemo(() => parseTask(text), [text])
   const keepsTime = list?.keeps.time !== false
+  // A day or time the line says, else the one it came with.
+  const due = line.due ? dueOf({ ...line, timed: line.timed && keepsTime }) : (from.due ?? null)
 
   async function make(then: 'close' | 'done' | 'show') {
     if (!list || busy) return
@@ -190,7 +208,7 @@ export function QuickTask({
     setBusy(true)
     setError(null)
     try {
-      await onMake(list.id, { title: line.title, due: dueOf({ ...line, timed: line.timed && keepsTime }), important: line.important }, then)
+      await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }) }, then)
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -230,10 +248,11 @@ export function QuickTask({
               {line.title || <span className="muted">Untitled task</span>}
             </span>
             <span className="muted">
-              {line.timed && keepsTime ? <Clock size={12} /> : <CalendarDays size={12} />} {line.due ? dueText(dueOf({ ...line, timed: line.timed && keepsTime })!, new Date(), { full: true }) : 'No day'}
+              {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : 'No day'}
               {line.timed && !keepsTime && ` · ${listName(list ?? undefined, accounts)} keeps the day alone`}
             </span>
           </div>
+          {from.notes && <div className="palette-item muted small quick-task-notes">{from.notes}</div>}
           {from.mail && (
             <div className="palette-item quick-task-mail">
               <Mail size={13} />
@@ -318,6 +337,66 @@ function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string
             </div>
           ))}
           {!choices.length && <div className="palette-item muted">That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * When to remind of a task: as it is due, if at a time; that day's morning; this evening; tomorrow morning; no reminder;
+ * or a time typed, as "fri 9:00".
+ */
+function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: string | null) => void; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [index, setIndex] = useState(0)
+  const now = new Date()
+  const at = (day: Date, hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
+  const typed = text.trim() ? read(text.trim(), now) : null
+  const day = task.due ? dueDay(task)! : null
+  const choices: { label: string; remind: string | null; typed?: boolean }[] = [
+    ...(typed ? [{ label: '', remind: (typed.timed ? typed.at : at(typed.at, 9)).toISOString(), typed: true }] : []),
+    ...[
+      ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: 'When it is due', remind: task.due }] : []),
+      ...(day && at(day, 9) > now ? [{ label: 'That morning', remind: at(day, 9).toISOString() }] : []),
+      ...(now.getHours() < 18 ? [{ label: 'This evening', remind: at(now, 18).toISOString() }] : []),
+      { label: 'Tomorrow morning', remind: at(addDays(now, 1), 9).toISOString() },
+      { label: 'No reminder', remind: null },
+    ].filter((c) => !text.trim() || c.label.toLowerCase().includes(text.trim().toLowerCase())),
+  ]
+  useEffect(() => setIndex(0), [text])
+
+  function pick(choice = choices[index]) {
+    if (!choice) return
+    onClose()
+    onPick(choice.remind)
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
+    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
+    else if (e.key === 'Enter') pick()
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <label className="palette-input">
+          <Bell size={16} />
+          <input autoFocus aria-label="When to remind" value={text} onChange={(e) => setText(e.target.value)} placeholder={`When to remind of “${task.title}”? Or type “fri 9:00”`} />
+        </label>
+        <div className="palette-list">
+          {choices.map((c, i) => (
+            <div key={c.typed ? 'typed' : c.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(c)}>
+              <span>{c.typed ? dueText(c.remind!, now, { full: true }) : c.label}</span>
+              {!c.typed && c.remind && <span className="muted small">{dueText(c.remind, now, { full: true })}</span>}
+            </div>
+          ))}
+          {!choices.length && <div className="palette-item muted">That is not a time: try “tomorrow 9:00” or “fri 18:00”.</div>}
         </div>
       </div>
     </div>
@@ -454,6 +533,12 @@ function TaskPage({
           </span>
           {key('task-list') && <kbd>{key('task-list')}</kbd>}
         </button>
+        {list?.keeps.reminder !== false && !task.parent && (
+          <button className="task-field" title="When to remind" onClick={() => actions.pickRemind(task)}>
+            <Bell size={13} />
+            {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">No reminder</span>}
+          </button>
+        )}
         {list?.keeps.important !== false && !task.parent && (
           <button className="task-field" aria-pressed={task.important} title={titled(task.important ? 'Not important' : 'Important', key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
             <span className={task.important ? 'important' : 'muted'}>!</span>
@@ -773,3 +858,26 @@ export function TaskStrip({ task, onToggle, onOpen }: { task: Task; onToggle: ()
   )
 }
 
+
+/**
+ * A day's tasks in the calendar or the day beside the mail, above its hours with the events of the whole day: each with
+ * its ring to tick it off, and a click shows it in Tasks.
+ */
+export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; data: TaskData | null; accounts: Account[]; actions: TaskActions; onOpen: (task: Task) => void }) {
+  const now = new Date()
+  const shown = tasksOnDay(data?.tasks ?? [], day, now)
+  if (!shown.length) return null
+  return (
+    <>
+      {shown.map((t) => (
+        <div key={t.id} className="day-task" data-done={t.done ? '' : undefined} style={listStyle(listColor(data?.lists.find((l) => l.id === t.list), accounts))}>
+          <Tick task={t} onToggle={() => actions.toggleDone(t)} size="step" />
+          <button className={late(t, now) ? 'day-task-title late' : 'day-task-title'} title={`${t.title}${t.due ? ` · ${dueText(t.due, now, { full: true })}` : ''}`} onClick={() => onOpen(t)}>
+            {t.due && t.due.length > 10 && !late(t, now) && <span className="muted">{dueText(t.due, now)} </span>}
+            {t.title}
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
