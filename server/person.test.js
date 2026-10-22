@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
 import * as cache from './cache.js'
-import { contactsOf, personOf } from './person.js'
+import { contactsOf, personOf, suggestionsOf } from './person.js'
 
 // Who people are comes from pictures.js, and what the user sends from from identities.js; both ask Google and Microsoft.
 const pictures = vi.hoisted(() => ({ profileOf: vi.fn(), savedContacts: vi.fn() }))
@@ -126,6 +126,17 @@ describe('a person, as the panel shows them', () => {
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
   })
 
+  it('gives their offset from UTC as their newest message that has one gave it, not yours', async () => {
+    cache.put(work.id, 'INBOX', [
+      record({ date: '2026-10-20T10:00:00.000Z', zone: '' }),
+      record({ date: '2026-10-10T10:00:00.000Z', zone: '-0400' }),
+      record({ date: '2026-09-10T10:00:00.000Z', zone: '+0200' }),
+    ])
+    cache.put(work.id, 'Sent', [record({ date: '2026-10-21T10:00:00.000Z', from: { address: 'me@work.example' }, to: [{ address: 'anna@acme.de' }], zone: '+0100' })])
+    expect((await personOf('anna@acme.de')).zone).toBe('-0400')
+    expect((await personOf('ben@acme.de')).zone).toBeNull()
+  })
+
   it('knows a list or a machine by its mail, and that the copy may not have everything yet', async () => {
     cache.put(work.id, 'INBOX', [record({ from: { address: 'news@shop.example' }, bulk: true })])
     cache.saveFolder(home.id, 'INBOX', { complete: false })
@@ -172,5 +183,28 @@ describe('contacts', () => {
       ['anna@acme.de', 'Anna Weber', 'Acme GmbH', true, 1],
       ['zoe@quiet.example', 'Zoë Quiet', null, true, 0],
     ])
+  })
+})
+
+describe('suggestions', () => {
+  it('weighs everyone in all the mail, three for each message to them and one for each from them, without no-reply addresses', async () => {
+    cache.put(work.id, 'INBOX', [
+      record(),
+      record({ from: { name: 'Ben', address: 'ben@gmail.com' } }),
+      record({ from: { name: 'Shop', address: 'noreply@shop.example' } }),
+      record({ from: { name: 'Spammer', address: 'spam@else.example' } }),
+    ])
+    cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ name: 'Anna', address: 'anna@acme.de' }, { address: 'me@home.example' }] })])
+    cache.put(home.id, 'Sent', [record({ from: { address: 'alias@home.example' }, to: [{ name: 'Carla', address: 'carla@example.com' }] })])
+    cache.put(work.id, 'Trash', [record({ from: { address: 'me@work.example' }, to: [{ address: 'gone@acme.de' }] })])
+    pictures.savedContacts.mockResolvedValue(new Map([['zoe@quiet.example', { name: 'Zoë Quiet', saved: true }]]))
+    expect(await suggestionsOf([work, home])).toEqual([
+      { name: 'Anna Weber', address: 'anna@acme.de', weight: 4 },
+      { name: 'Carla', address: 'carla@example.com', weight: 3 },
+      { name: 'Ben', address: 'ben@gmail.com', weight: 1 },
+      { name: 'Spammer', address: 'spam@else.example', weight: 1 },
+      { name: 'Zoë Quiet', address: 'zoe@quiet.example', weight: 0 },
+    ])
+    expect((await suggestionsOf([home])).map((p) => p.address)).toEqual(['carla@example.com', 'zoe@quiet.example'])
   })
 })

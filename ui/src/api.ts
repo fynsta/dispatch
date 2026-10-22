@@ -243,6 +243,8 @@ export type PersonInfo = {
   /** Newest first, each by its newest message, with what the reader finds it by. */
   conversations: { latest: Summary; count: number; threadId: string | null; ids: string[] }[]
   files: PersonFile[]
+  /** Their offset from UTC, "+0200", as their newest message that gives one gave it; for the time where they are. */
+  zone: string | null
   /** Until every account's inbox is in the copy on this Mac, there may be more. */
   syncing: boolean
 }

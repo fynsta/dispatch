@@ -19,6 +19,7 @@ const BATCH = 1000 // headers at a time after those
 const BODIES = 500 // plain texts per sync of a folder; a folder with more goes to the back of the queue for the rest
 const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: 64 * 1024 }] }
 const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
+const ZONES = 2000 // messages per sync of a folder whose Date header is fetched for the sender's offset from UTC, as for plain texts
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const HTML_RECENT = 90 * 24 * 3600_000 // how far back HTML is kept, so that recent mail reads offline as it shows online
@@ -138,6 +139,7 @@ async function unchanged(account, syncer, client, path) {
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
   if (cache.wantingBodies(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
   if (cache.wantingHtml(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
+  if (cache.wantingZones(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
   // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
   if (client.mailbox?.path === path) return false
@@ -174,10 +176,11 @@ async function sync(account, syncer, path) {
   const bodies = await recentBodies(account, client, path)
   const html = await recentHtml(account, client, path)
   const files = await attachedFiles(account, client, path)
+  const zones = await senderZones(account, client, path)
   const changes = gone.length + missing.length + flags
-  if (changes || bodies || html || files) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files })
+  if (changes || bodies || html || files || zones) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files, zones })
   if (changes) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || files === FILES) soon(account, path)
+  if (bodies === BODIES || html === HTMLS || files === FILES || zones === ZONES) soon(account, path)
   return changes
 }
 
@@ -280,6 +283,24 @@ async function recentBodies(account, client, path) {
     const bodies = new Map(uids.map((uid) => [uid, '']))
     for (const m of await client.fetchAll(mail.pack(uids), BODY, { uid: true })) bodies.set(m.uid, (await mail.bodyText(m)).slice(0, 64 * 1024))
     cache.putBodies(account.id, path, bodies)
+    done += uids.length
+  }
+  return done
+}
+
+/**
+ * Fetches the Date header of the last year's messages kept from before the copy had their sender's offset from UTC, up to
+ * ZONES of them; returns how many. Mail fetched since has it from the start.
+ */
+async function senderZones(account, client, path) {
+  const since = new Date(Date.now() - RECENT).toISOString()
+  let done = 0
+  while (done < ZONES) {
+    const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))
+    if (!uids.length) break
+    const zones = new Map(uids.map((uid) => [uid, '']))
+    for (const m of await client.fetchAll(mail.pack(uids), { uid: true, headers: ['date'] }, { uid: true })) zones.set(m.uid, mail.zoneIn(m.headers?.toString() ?? ''))
+    cache.putZones(account.id, path, zones)
     done += uids.length
   }
   return done

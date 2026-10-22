@@ -1,10 +1,11 @@
-import { Copy, Ellipsis, Eye, Mails, Paperclip, SquarePen } from 'lucide-react'
-import type { CSSProperties, MouseEvent } from 'react'
+import { Clock, Copy, Ellipsis, Eye, Mails, Paperclip, SquarePen } from 'lucide-react'
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from './api'
 import { shortDate } from './MessageList'
 import { Avatar, hueFor, size } from './Reader'
 import { AccountBadge } from './Sidebar'
 import { titled, useKey } from './keys'
+import { clock } from './times'
 
 /** A line of the panel the keys go up and down while they are in it: a conversation, or a file. */
 export type PersonRow = { kind: 'conversation'; summary: Summary } | { kind: 'file'; file: PersonFile }
@@ -116,6 +117,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           <span>{place}</span>
         </div>
       )}
+      {info?.zone && <TheirTime zone={info.zone} />}
       <div className="person-actions">
         {!info?.bulk && (
           <button title={`Write to ${firstName}  C`} onClick={onWrite}>
@@ -211,6 +213,37 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       )}
     </aside>
   )
+}
+
+/** The time where they are, by the offset their last message gave, while it isn't yours; it moves on with the clock. */
+function TheirTime({ zone }: { zone: string }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  const time = theirTime(zone, now)
+  if (!time) return null
+  return (
+    <div className="their-time" title={`By the time zone of their last message, UTC${zone.slice(0, 3)}:${zone.slice(3)}`}>
+      <Clock size={13} aria-hidden />
+      <span>{time} for them</span>
+    </div>
+  )
+}
+
+/**
+ * What the clock says for someone at `zone` ("+0200") when it is `now` here: "16:40", "02:10 tomorrow"; null where their
+ * offset is the same as yours now.
+ */
+export function theirTime(zone: string, now: Date) {
+  const offset = (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3, 5)))
+  if (Number.isNaN(offset) || offset === -now.getTimezoneOffset()) return null
+  // Their wall clock, read off a date shifted by their offset as if it were UTC.
+  const there = new Date(now.getTime() + offset * 60_000)
+  const time = clock(new Date(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate(), there.getUTCHours(), there.getUTCMinutes()))
+  const days = Math.round((Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate()) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000)
+  return days > 0 ? `${time} tomorrow` : days < 0 ? `${time} yesterday` : time
 }
 
 /** When mail with someone started: the month, and the year where it isn't this one. */

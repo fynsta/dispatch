@@ -24,6 +24,7 @@ const ROLES = {
 // The folder snoozed conversations wait in, which Dispatch makes; the second name is for hosts that keep the first for themselves.
 const SNOOZED = ['Snoozed', 'Dispatch Snoozed']
 // Envelope and flags, the headers that tie a message into its conversation and that say whether a list or a machine sent it,
+// the Date header for the sender's offset from UTC,
 // and the first 2 KB of the body for the preview line. Gmail, and hosts with OBJECTID, also say which thread a message is in,
 // and Gmail which labels it has.
 export const SUMMARY = {
@@ -33,7 +34,7 @@ export const SUMMARY = {
   internalDate: true,
   threadId: true,
   labels: true,
-  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted'],
+  headers: ['content-type', 'content-transfer-encoding', 'references', 'list-id', 'list-unsubscribe', 'precedence', 'auto-submitted', 'date'],
   bodyParts: [{ key: 'TEXT', maxLength: 2048 }],
 }
 // Mail that came through a list or that a machine sent, which the split inbox puts under Other.
@@ -588,7 +589,12 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(account, m),
       snippet: await snippet(m),
-      ...(full && { cc: m.envelope?.cc ?? [], bcc: m.envelope?.bcc ?? [], attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? '') }),
+      ...(full && {
+        cc: m.envelope?.cc ?? [],
+        bcc: m.envelope?.bcc ?? [],
+        attachment: /^content-type:\s*multipart\/mixed/im.test(m.headers?.toString() ?? ''),
+        zone: zoneIn(m.headers?.toString() ?? ''),
+      }),
     })),
   )
 }
@@ -599,6 +605,15 @@ export const ownLabels = (labels) => [...labels].filter((l) => !l.startsWith('\\
 function isBulk(account, m) {
   const from = m.envelope?.from?.[0]?.address?.toLowerCase() ?? ''
   return from !== account.email && (BULK.test(m.headers?.toString() ?? '') || ROBOT.test(from))
+}
+
+/**
+ * The sender's offset from UTC as their Date header gives it, "+0200", or '' where it gives none: "-0000" says it is
+ * unknown, and of the zone names RFC 822 allowed only UT and GMT are still sent, both "+0000".
+ */
+export function zoneIn(headers) {
+  const zone = headers.match(/^date:.*\s([+-]\d{4}|UTC?|GMT)\s*(?:\([^)]*\)\s*)?$/im)?.[1]?.toUpperCase() ?? ''
+  return zone === '-0000' ? '' : /^[+-]/.test(zone) ? zone : zone && '+0000'
 }
 
 function references(m) {

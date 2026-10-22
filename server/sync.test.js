@@ -89,6 +89,21 @@ describe('HTML', () => {
   })
 })
 
+describe('senders’ offsets from UTC', () => {
+  it('fetches the Date headers of the last year’s mail kept without them, and keeps none for a header without one', async () => {
+    const recent = new Date(Date.now() - DAY)
+    host.add('INBOX', [{ subject: 'From Berlin', date: recent }, { subject: 'Old', date: new Date(Date.now() - 400 * DAY) }])
+    await sync.soon(account, 'INBOX')
+    // A copy from before kept no offsets; the next sync fetches them.
+    cache.putZones(account.id, 'INBOX', new Map([[1, null]]))
+    host.add('INBOX', { subject: 'Later', date: recent })
+    await sync.soon(account, 'INBOX')
+    expect(cache.wantingZones(account.id, 'INBOX', new Date(Date.now() - 365 * DAY).toISOString(), 10)).toEqual([])
+    expect(host.called('fetchAll').some((c) => c.args[1].headers?.join() === 'date' && c.args[0] === '1')).toBe(true)
+    expect(cache.wantingZones(account.id, 'INBOX', '2000-01-01', 10)).toEqual([])
+  })
+})
+
 describe('unread counts', () => {
   it('come from the copy once the inbox is all there', async () => {
     host.add('INBOX', [{ subject: 'One' }, { subject: 'Two', flags: ['\\Seen'] }, { subject: 'Three' }])

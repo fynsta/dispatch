@@ -42,6 +42,7 @@ const info = (c: Correspondent): PersonInfo => ({
   fromYou: { count: c.fromYou, last: c.last },
   conversations: [],
   files: [],
+  zone: null,
   syncing: false,
 })
 

@@ -22,7 +22,7 @@ import * as mute from './mute.js'
 import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
-import { contactsOf, personOf } from './person.js'
+import { contactsOf, personOf, suggestionsOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as reach from './reach.js'
 import * as rules from './rules.js'
@@ -776,11 +776,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
   // People to suggest as recipients, the most written to first.
+  // Accounts whose inbox is all in the copy suggest from all their mail there; the rest from their newest 500 messages, over IMAP.
   app.get('/api/contacts', async (req, res) => {
     const accounts = listAccounts()
     const own = new Set(accounts.map((a) => a.email))
+    const copied = accounts.filter((a) => cache.folder(a.id, 'INBOX')?.complete)
     const people = new Map()
-    for (const result of await perAccount('contacts', accounts, async (account) => ({ people: await mail.contacts(account) }))) {
+    const fetched = await perAccount('contacts', accounts.filter((a) => !copied.includes(a)), async (account) => ({ people: await mail.contacts(account) }))
+    for (const result of [...(copied.length ? [{ people: await suggestionsOf(copied) }] : []), ...fetched]) {
       for (const person of result.people ?? []) {
         if (own.has(person.address)) continue
         const known = people.get(person.address)

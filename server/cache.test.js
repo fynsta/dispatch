@@ -355,19 +355,36 @@ describe('attachments in the copy', () => {
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
     cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '9', complete: true })
     cache.close()
-    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, nor what version 5 added.
+    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, what version 5 added nor the senders' offsets.
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
       ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
-      ALTER TABLE lists DROP COLUMN delimiter; PRAGMA user_version = 1`)
+      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; PRAGMA user_version = 1`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
     expect(cache.wantingHtml('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
+    expect(cache.wantingZones('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
     expect(cache.folder('a', 'INBOX')).toMatchObject({ complete: true, modseq: '1', uidnext: null, flagsChecked: null })
     cache.saveSummary('a', 'k', 'About lunch.')
     expect(cache.summaryOf('a', 'k')).toBe('About lunch.')
+  })
+})
+
+describe('senders’ offsets from UTC', () => {
+  it('keeps each message’s, finds those without, and gives the panel the ones there are', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, zone: '+0200' }), record({ uid: 2, date: '2026-10-02T10:00:00.000Z', zone: '' }), record({ uid: 3, date: '2026-10-03T10:00:00.000Z' })])
+    expect(cache.wantingZones('a', 'INBOX', '2026-01-01', 10)).toEqual([3])
+    expect(cache.wantingZones('a', 'INBOX', '2026-10-03T12:00:00.000Z', 10)).toEqual([])
+    cache.putZones('a', 'INBOX', new Map([[3, '-0500']]))
+    // A sync that fetches the message again without one keeps what was fetched before.
+    cache.put('a', 'INBOX', [record({ uid: 1 })])
+    expect(cache.withAddress('a', 'anna@example.com').map((m) => [m.uid, m.zone])).toEqual([
+      [3, '-0500'],
+      [2, null],
+      [1, '+0200'],
+    ])
   })
 })
 
@@ -429,7 +446,7 @@ describe('Gmail labels in the copy', () => {
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
-      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; PRAGMA user_version = 2`)
+      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

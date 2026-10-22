@@ -2003,6 +2003,16 @@ a.file:hover {
   margin-top: var(--s3);
 }
 
+.their-time {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
 .person-actions {
   display: flex;
   gap: var(--s2);

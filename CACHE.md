@@ -15,7 +15,7 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 
@@ -23,6 +23,7 @@ The schema has a version (`PRAGMA user_version`). A copy of an older version tha
 - **Plain text** of the messages of the last 12 months, at most 64 KB each, fetched as the snippet is: the first part of the body, parsed, not the whole source. Search reads it, and it is what offline reading will show. Twelve months is Outlook's default for mail kept offline; Apple Mail and Thunderbird keep all of it. It is one constant (`RECENT` in sync.js).
 - **HTML** of the messages of the last 90 days, at most 1 MB each as encoded, gzipped: the part the BODYSTRUCTURE says is the HTML (in multipart/alternative the HTML one), fetched by itself and decoded, without the images it shows from the message's other parts. It is what offline reading shows, as online. Three months, not twelve, as HTML is ten times the size of the text; `HTML_RECENT` in sync.js.
 - **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
+- **The sender's offset from UTC**, from the Date header ("+0200"), for the time where they are in the person panel. Mail fetched since comes with it; of a copy from before, the last 12 months' messages get it over the next syncs, 2,000 a folder at a time.
 - **Not** attachments or sources: opening a message still fetches it from the server.
 
 ## Syncing
@@ -35,12 +36,13 @@ A folder syncs when Dispatch starts or an account is added (the inbox first, the
 2. with **QRESYNC** (Dovecot, Fastmail; the sync connection ENABLEs it), the SELECT names the UIDVALIDITY and HIGHESTMODSEQ last synced, and the server answers with what went since (VANISHED (EARLIER)) and the flags that changed (FETCH); what is new is `UID SEARCH UIDNEXT:*` from the UIDNEXT the last sync saw. Should the copy then not have as many messages as the folder, the sync goes on as without it;
 3. without QRESYNC (Gmail, Outlook), it compares `UID SEARCH ALL` with the UIDs kept: what went is dropped; and brings flags up to date: with **CONDSTORE** (Gmail) `FETCH 1:* (FLAGS) (CHANGEDSINCE …)` from the HIGHESTMODSEQ last synced, and nothing at all when it has not moved; without it (Outlook) the flags of the newest 2,000 messages, and once a day those of all, so that a message read elsewhere long ago shows read here too;
 4. fetches what is new, newest first, 200 and then 1,000 at a time;
-5. fetches the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the last 90 days', and the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and queues the folder again for the rest.
+5. fetches the plain text of up to 500 recent messages that have none yet, the HTML of up to 200 of the last 90 days', the BODYSTRUCTURE of up to 500 with attachments whose names it hasn't, and the Date header of up to 2,000 of the last year's kept without their sender's offset, and queues the folder again for the rest.
 
 When a sync changed anything, the server sends `{ type: 'mail', accountId }`, as for new mail, and the UI loads the top of its list again.
 
 ## Reading from the copy
 
+- **Recipient suggestions.** `GET /api/contacts` weighs everyone in an account's mail once its inbox is all in the copy: three for each message you sent them, one for each they sent you, without Spam, Trash and Drafts; the contacts saved in Google and Outlook follow. An account still on its first sync suggests from the newest 500 messages of its Sent and inbox, over IMAP.
 - **Lists.** `GET /api/messages` answers from the copy for a folder whose headers are all there, and syncs it; the cursor is then `cache:` and how many have loaded. A folder still on its first sync is listed from the server, as before.
 - **Conversations.** `POST /api/conversation` finds a conversation in the copy, in the same folders as before (the folder, and Sent and Archive, or All Mail on Gmail), by the host's thread ID or else by Message-IDs, following replies to replies.
 - **Folders.** An account whose server cannot be reached lists the folders it had.
@@ -77,6 +79,5 @@ The log says what a sync did by account ID, folder and counts, and never names a
 
 ## Next
 
-- Recipient suggestions from the copy.
 - The images an HTML message shows from its own parts, for the newest mail, so that it reads offline with them.
 - Asking questions about the inbox, from the plain text and index kept here.

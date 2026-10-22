@@ -46,7 +46,7 @@ export function rawMessage({
     `To: ${to}`,
     cc && `Cc: ${cc}`,
     `Subject: ${subject}`,
-    `Date: ${date.toUTCString()}`,
+    `Date: ${typeof date === 'string' ? date : date.toUTCString()}`,
     messageId && `Message-ID: ${messageId}`,
     inReplyTo && `In-Reply-To: ${inReplyTo}`,
     references && `References: ${references}`,

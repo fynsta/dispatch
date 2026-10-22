@@ -15,7 +15,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 5
+const VERSION = 6
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -24,6 +24,7 @@ const MIGRATIONS = {
   3: 'CREATE TABLE summaries (account TEXT NOT NULL, key TEXT NOT NULL, text TEXT NOT NULL, made TEXT NOT NULL, PRIMARY KEY (account, key))',
   4: `ALTER TABLE folders ADD COLUMN uidnext INTEGER; ALTER TABLE folders ADD COLUMN flags_checked TEXT;
       ALTER TABLE lists ADD COLUMN delimiter TEXT; ALTER TABLE messages ADD COLUMN html BLOB`,
+  5: 'ALTER TABLE messages ADD COLUMN zone TEXT',
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -52,6 +53,8 @@ const SCHEMA = `
     labels TEXT,
     -- The HTML, gzipped, null until fetched and empty for a message without any; only the newest mail has it.
     html BLOB,
+    -- The sender's offset from UTC, from the Date header, "+0200"; empty where it gives none, null until fetched.
+    zone TEXT,
     UNIQUE (account, folder, uid)
   );
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
@@ -224,13 +227,14 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
        starred = excluded.starred, draft = excluded.draft, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
-       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels
+       body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
+       zone = coalesce(excluded.zone, zone)
      RETURNING rowid`,
   )
   const unref = db.prepare('DELETE FROM refs WHERE message = ?')
@@ -266,6 +270,7 @@ export function put(accountId, path, records) {
         m.body ?? null,
         m.files ? JSON.stringify(m.files) : null,
         m.labels ? JSON.stringify(m.labels) : null,
+        m.zone ?? null,
       )
       unref.run(rowid)
       for (const id of m.parents ?? []) ref.run(rowid, accountId, id)
@@ -314,6 +319,22 @@ export function wantingFiles(accountId, path, limit) {
     .map((r) => r.uid)
 }
 
+/** The UIDs of up to `limit` messages of a folder since `since` whose sender's offset from UTC is not kept yet, newest first. */
+export function wantingZones(accountId, path, since, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND zone IS NULL AND date >= ? ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, since, limit)
+    .map((r) => r.uid)
+}
+
+/** Keeps the senders' offsets from UTC of messages, `zones` mapping UIDs to "+0200" or ''. */
+export function putZones(accountId, path, zones) {
+  if (!db || !zones.size) return
+  const set = db.prepare('UPDATE messages SET zone = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => zones.forEach((zone, uid) => set.run(zone, accountId, path, uid)))
+}
+
 /** Keeps the attachments of messages, `files` mapping UIDs to [{ name, size, type }]. */
 export function putFiles(accountId, path, files) {
   if (!db || !files.size) return
@@ -341,7 +362,7 @@ export function withAddress(accountId, address, skip = []) {
   const seen = new Set()
   return withWoke(
     accountId,
-    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]') })),
+    rows.filter((row) => !row.message_id || (!seen.has(row.message_id) && seen.add(row.message_id))).map((row) => ({ ...summary(row), files: JSON.parse(row.files ?? '[]'), zone: row.zone || null })),
   )
 }
 
@@ -417,7 +438,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;

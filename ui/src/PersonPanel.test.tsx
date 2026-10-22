@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
 import type { PersonInfo, Summary } from './api'
 import { App } from './App'
+import { theirTime } from './PersonPanel'
+import { clock } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
@@ -40,6 +42,7 @@ const annaInfo: PersonInfo = {
     { name: 'numbers.xlsx', size: 2048, type: 'application/vnd.ms-excel', date: day(10), fromYou: false, message: plan[0] },
     { name: 'plan.pdf', size: 4096, type: 'application/pdf', date: day(2), fromYou: false, message: older },
   ],
+  zone: '-0400',
   syncing: false,
 }
 const nobody = (address: string): PersonInfo => ({
@@ -97,6 +100,20 @@ describe('the person panel', () => {
     expect(panel()!.querySelector('.numbers')!.textContent).toMatch(/^42 messages since March 2024/)
     expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
     expect(panel()!.querySelector('.entry .gist')!.textContent).toBe('You: About message ' + sent.uid)
+    expect(panel()!.querySelector('.their-time')!.textContent).toMatch(/^\d?\d:\d\d( [AP]M)?( tomorrow| yesterday)? for them$/)
+  })
+
+  it('says what the clock says where they are, by their last message’s offset, while it isn’t yours', () => {
+    // 16:40 in Berlin, in summer time. The time reads as the app's clock does.
+    const at = (h: number, m: number) => clock(new Date(2026, 0, 1, h, m))
+    const now = new Date('2026-07-01T14:40:00Z')
+    expect(theirTime('-0400', now)).toBe(at(10, 40))
+    expect(theirTime('+0530', now)).toBe(at(20, 10))
+    expect(theirTime('+0200', now)).toBeNull()
+    expect(theirTime('+1000', new Date('2026-07-01T20:00:00Z'))).toBe(`${at(6, 0)} tomorrow`)
+    // 01:30 on the 2nd in Berlin is still the 1st in California.
+    expect(theirTime('-0700', new Date('2026-07-01T23:30:00Z'))).toBe(`${at(16, 30)} yesterday`)
+    expect(theirTime('-0700', new Date('2026-07-01T20:30:00Z'))).toBe(at(13, 30))
   })
 
   it('goes through the people in the conversation with [ and ], and follows N and P', async () => {

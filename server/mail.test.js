@@ -1109,3 +1109,21 @@ describe('watch', () => {
     expect(host.connections).toHaveLength(1)
   })
 })
+
+describe('the sender’s offset from UTC', () => {
+  it('is read from the Date header, as the sender’s clock gave it', () => {
+    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 16:40:00 +0200\r\n')).toBe('+0200')
+    expect(mail.zoneIn('Subject: Hi\r\nDate: Wed, 22 Oct 2026 09:40:00 -0500 (CDT)\r\n')).toBe('-0500')
+    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 GMT\r\n')).toBe('+0000')
+    expect(mail.zoneIn('Date: Wed, 22 Oct 2026 14:40:00 -0000\r\n')).toBe('')
+    expect(mail.zoneIn('Subject: No date\r\n')).toBe('')
+  })
+
+  it('comes with each message kept in the copy', async () => {
+    host.add('INBOX', { date: 'Wed, 30 Sep 2026 17:00:00 +0530' })
+    const account = imapAccount()
+    const { uidvalidity } = await mail.arrivedSince(account, '', 0)
+    const [summary] = (await mail.arrivedSince(account, uidvalidity, 0)).messages
+    expect(summary).toMatchObject({ zone: '+0530', date: '2026-09-30T11:30:00.000Z' })
+  })
+})

@@ -69,6 +69,8 @@ export async function personOf(address) {
     since: messages.at(-1)?.date ?? null,
     fromThem: { count: fromThem.length, last: fromThem[0]?.date ?? null },
     fromYou: { count: fromYou.length, last: fromYou[0]?.date ?? null },
+    // Their offset from UTC as their newest message gave it, for the time it is where they are.
+    zone: relay ? null : (fromThem.find((m) => m.zone)?.zone ?? null),
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
     // Until every account's inbox is in the copy, there may be more than it knows.
@@ -124,6 +126,48 @@ export async function contactsOf() {
   return contacts.sort((a, b) => (b.last ?? '').localeCompare(a.last ?? '') || (a.name || a.address).localeCompare(b.name || b.address))
 }
 
+// Addresses no one answers, which are never suggested as recipients.
+const ROBOT = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce|notifications?)\b/i
+
+/**
+ * The people to suggest as recipients, from the copy of all mail in `accounts`: whom you have written to, three for each
+ * message, and who wrote to you, one for each, as mail.contacts weighs the newest 500 it fetches; then the contacts saved
+ * in Google and Outlook, which may have no mail yet. Each as { name, address, weight }, the weightiest first.
+ */
+export async function suggestionsOf(accounts) {
+  const own = new Set((await Promise.all(listAccounts().map(identities))).flat().map((i) => i.email))
+  const people = new Map()
+  const of = (address) => {
+    let person = people.get(address)
+    if (!person) people.set(address, (person = { address, names: [], toNames: [], weight: 0 }))
+    return person
+  }
+  for (const account of accounts) {
+    const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
+    for (const m of cache.correspondence(account.id, skip)) {
+      const sender = m.from?.address?.toLowerCase()
+      if (own.has(sender)) {
+        for (const [address, name] of new Map(m.to.map((p) => [p.address, p.name]))) {
+          if (own.has(address)) continue
+          const person = of(address)
+          if (name) person.toNames.push(name)
+          person.weight += 3
+        }
+      } else if (sender) {
+        const person = of(sender)
+        if (m.from.name?.trim()) person.names.push(m.from.name)
+        person.weight += 1
+      }
+    }
+  }
+  const saved = await savedContacts().catch(() => new Map())
+  for (const address of saved.keys()) if (!own.has(address)) of(address)
+  return [...people.values()]
+    .filter((p) => !ROBOT.test(p.address))
+    .map((p) => ({ name: many(p.names) ? '' : mostOften(p.names) || mostOften(p.toNames) || saved.get(p.address)?.name || '', address: p.address, weight: p.weight }))
+    .sort((a, b) => b.weight - a.weight)
+}
+
 function contact(person, profile) {
   const domain = person.address.split('@')[1]
   return {
@@ -140,7 +184,7 @@ function contact(person, profile) {
   }
 }
 
-const strip = ({ files, ...summary }) => summary
+const strip = ({ files, zone, ...summary }) => summary
 
 /** The name given most often, or ''. */
 function mostOften(names) {
