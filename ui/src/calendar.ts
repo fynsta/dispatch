@@ -16,6 +16,8 @@ export type Occurrence = {
   busy: boolean
   answer: string | null
   repeats: boolean
+  /** Whether it is the calendar owner's own, rather than an invitation, which only its organizer changes. */
+  mine: boolean
 }
 
 export type Mode = 'day' | 'week' | 'agenda'
@@ -164,4 +166,33 @@ export function instantIn(date: string, time: string, zone = hereZone()) {
     return Date.UTC(+w.date.slice(0, 4), +w.date.slice(5, 7) - 1, +w.date.slice(8, 10), +w.time.slice(0, 2), +w.time.slice(3, 5)) - instant
   }
   return new Date(wall - offset(wall - offset(wall)))
+}
+
+/** What a meeting link joins, by where it goes: "Google Meet", "Zoom", "Teams"…, or "the meeting". */
+export function meetingName(url: string) {
+  let host = ''
+  try {
+    host = new URL(url).hostname
+  } catch {
+    // Not a link: a meeting all the same.
+  }
+  if (/(^|\.)meet\.google\.com$/.test(host)) return 'Google Meet'
+  if (/(^|\.)zoom\.us$/.test(host)) return 'Zoom'
+  if (/(^|\.)teams\.(microsoft|live)\.com$/.test(host)) return 'Teams'
+  if (/(^|\.)webex\.com$/.test(host)) return 'Webex'
+  if (/(^|\.)whereby\.com$/.test(host)) return 'Whereby'
+  if (/(^|\.)meet\.jit\.si$/.test(host)) return 'Jitsi'
+  return t('the meeting')
+}
+
+/** A meeting link as typed: with https:// when it has no scheme; null for what is not a web address. */
+export function linkOf(typed: string) {
+  const text = typed.trim()
+  if (!text) return null
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`)
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') ? url.href : null
+  } catch {
+    return null
+  }
 }

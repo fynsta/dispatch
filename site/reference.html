@@ -622,8 +622,11 @@ npm run package</code></pre>
               3 days” lasts three. <kbd>↵</kbd> makes it, in the calendar you last made one in; <kbd>Tab</kbd> opens the whole editor with it.
             </p>
             <ul>
-              <li>The editor, also double-clicking an empty hour or day, or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, picks the calendar, the times and the time zone they are in, where, the guests, the reminder and notes; for a Google or Microsoft account, it also adds a Meet or Teams link. <kbd>⌘↵</kbd> makes or saves it.</li>
-              <li><kbd>E</kbd> edits the event picked, if it is your own; dragging it moves it to another time, or another day of the week, and dragging its bottom edge changes how long it is.</li>
+              <li>The editor, also double-clicking an empty hour or day, or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, picks the calendar, the times and the time zone they are in, where, the guests, a meeting link, the reminder and notes. Any Zoom, Teams, Meet or other link pasted there is kept as a “Join:” line atop the notes, which other calendars show too, and <strong>Join</strong> opens it; for a Google or Microsoft account, the editor can have them make a Meet or Teams link instead. <kbd>⌘↵</kbd> makes or saves it.</li>
+              <li>Dragging over empty time makes an event for that span: its time shows as you drag, and letting go opens the editor with it.</li>
+              <li><kbd>E</kbd> edits the event picked, if it is your own; dragging it moves it to another time, or another day of the week, and dragging its bottom edge changes how long it is, the new time showing as you go. Held with <kbd>⌥</kbd>, the drag copies it there instead. <kbd>Esc</kbd> calls a drag off.</li>
+              <li>An invitation is its organizer's to change, as in Google and Outlook: it doesn't move, <kbd>E</kbd> says who can change it, and <kbd>#</kbd> declines it after asking, telling them, rather than deleting it; one they called off can be deleted. <kbd>⌥</kbd>-drag or <kbd>⌘D</kbd> copies it into an event of your own.</li>
+              <li><kbd>⌘D</kbd> duplicates the event picked into the editor, and a right-click on an event offers to open, join, edit, duplicate, answer or delete it.</li>
               <li><kbd>#</kbd> deletes it, after asking. A repeating event asks whether to change or delete this one (<kbd>T</kbd>) or all of them (<kbd>A</kbd>).</li>
               <li><kbd>Y</kbd>, <kbd>M</kbd> and <kbd>N</kbd>, or the buttons in the event, answer an invitation in the calendar: Google, Microsoft or the CalDAV server tell the organizer, or else Dispatch mails them the answer. Yes, Maybe and No on an invitation in the inbox answer the same way, once its account's calendar is shown, so the calendar shows the answer too.</li>
               <li>Guests are invited by Google and Microsoft themselves; for a CalDAV calendar whose server does not invite them, Dispatch mails the invitation from the account, and tells them when the event moves or is called off.</li>
@@ -929,6 +932,7 @@ npm run package</code></pre>
                     <tr><td><kbd>C</kbd></td><td>New event</td></tr>
                     <tr><td><kbd>E</kbd></td><td>Edit an event</td></tr>
                     <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete an event</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Duplicate an event</td></tr>
                     <tr><td><kbd>Y</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
                   </tbody>
                 </table>

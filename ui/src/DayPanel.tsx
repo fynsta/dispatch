@@ -3,8 +3,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Account, CalendarInfo } from './api'
 import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
-import { slotDraft, writableOf, type EventActions } from './Events'
-import { DayColumn, EventDetail, Hours, useOccurrences } from './CalendarView'
+import { rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
+import { DayColumn, EventDetail, Hours, useOccurrences, useSettled } from './CalendarView'
 import { locale, t } from './i18n'
 import { titled, useKey } from './keys'
 
@@ -21,6 +21,8 @@ export function DayPanel({
   accounts,
   version,
   actions,
+  pending,
+  onSettled,
   onDay: setDay,
   onClose,
 }: {
@@ -30,6 +32,8 @@ export function DayPanel({
   accounts: Account[]
   version: number
   actions: EventActions
+  pending?: Pending | null
+  onSettled?: () => void
   onDay: (day: Date) => void
   onClose: () => void
 }) {
@@ -44,6 +48,7 @@ export function DayPanel({
   const allDay = list.filter((o) => onDay(o, day) && isAllDay(o, day))
   const hours = useRef<HTMLDivElement>(null)
   const writable = new Set(writableOf(calendars).map((c) => c.id))
+  useSettled(list, pending, onSettled)
 
   // Opens at the invitation's time, or the hour before now.
   useLayoutEffect(() => {
@@ -89,8 +94,11 @@ export function DayPanel({
               proposed={proposed && onDay({ ...proposed, allDay: false } as Occurrence, day) ? proposed : null}
               onOpen={setOpen}
               onMove={actions.move}
-              movable={(o) => writable.has(o.calendar)}
+              onCopy={actions.copy}
+              movable={(o) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'}
               onSlot={(at) => actions.create(slotDraft(at), true)}
+              pending={pending}
+              onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
             />
           </div>
         </>

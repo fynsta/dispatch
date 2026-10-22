@@ -1,10 +1,11 @@
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, Video, X } from 'lucide-react'
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { AlignLeft, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo } from './api'
-import { addDays, daysOf, isAllDay, layoutDay, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
-import { dayDraft, slotDraft, writableOf, type EventActions } from './Events'
-import { locale, phrase, t } from './i18n'
+import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
+import { locale, phrase, t, tn } from './i18n'
+import { ContextMenu } from './Sidebar'
 import { titled, useKey } from './keys'
 import { linkify } from './Reader'
 
@@ -40,12 +41,49 @@ const eventStyle = (color: string): CSSProperties => ({ '--event': color }) as C
 const SNAP = 15
 const DRAGS_AFTER = 4
 
-type Drag = { id: string; resize: boolean; x: number; y: number; dx: number; minutes: number; days: number; moved: boolean }
+/** An event dragged: by its bottom edge to change how long it is, or to move it, or with ⌥ to copy it. */
+type Drag = {
+  id: string
+  resize: boolean
+  copy: boolean
+  x: number
+  y: number
+  dx: number
+  minutes: number
+  days: number
+  moved: boolean
+  // Let go, it stays where it was dragged to until the calendar has it there (`done`), or goes back if it is not.
+  settling?: boolean
+  done?: boolean
+}
+/** Empty time dragged over for a new event, as minutes of the day where it began and where the pointer is. */
+type Making = { from: number; to: number; moved: boolean }
+
+const snapped = (minutes: number) => Math.max(0, Math.min(24 * 60, Math.round(minutes / SNAP) * SNAP))
+const clockOf = (d: Date) =>
+  new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(d)
+
+/** When an event dragged would be, moved or made longer or shorter as `drag` says. */
+function dragged(o: Occurrence, drag: Drag): [Date, Date] {
+  const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
+  if (drag.resize) return [start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000))]
+  const shift = (d: Date) => {
+    const moved = addDays(d, drag.days)
+    moved.setHours(d.getHours(), d.getMinutes() + drag.minutes, 0, 0)
+    return moved
+  }
+  return [shift(start), shift(end)]
+}
 
 /**
  * A day as a column of hours, its events where they happen, the time now across it today, and `proposed` drawn over it.
- * With `onMove`, an event that `movable` allows is dragged to another time, or another day of the week beside it, and its
- * bottom edge changes how long it is; double-clicking an empty hour asks `onSlot` for a new event there.
+ * With `onMove`, an event that `movable` allows is dragged to another time, or another day of the week beside it, its
+ * bottom edge changes how long it is, and with ⌥ held it is copied there (`onCopy`); the time it would have shows as it
+ * goes, and Esc calls the drag off. Dragging over empty time asks `onRange` for a new event then, and double-clicking an
+ * empty hour `onSlot`; a right-click on an event `onMenu`.
  */
 export function DayColumn({
   day,
@@ -55,8 +93,12 @@ export function DayColumn({
   proposed,
   onOpen,
   onMove,
+  onCopy,
   onSlot,
+  onRange,
+  onMenu,
   movable,
+  pending,
 }: {
   day: Date
   occurrences: Occurrence[]
@@ -64,29 +106,102 @@ export function DayColumn({
   selected?: string | null
   proposed?: { start: string; end: string; summary: string } | null
   onOpen: (o: Occurrence) => void
-  onMove?: (o: Occurrence, start: Date, end: Date) => void
+  onMove?: (o: Occurrence, start: Date, end: Date) => Promise<boolean> | void
+  onCopy?: (o: Occurrence, start: Date, end: Date) => Promise<boolean> | void
   onSlot?: (at: Date) => void
+  onRange?: (start: Date, end: Date) => void
+  onMenu?: (o: Occurrence, x: number, y: number) => void
   movable?: (o: Occurrence) => boolean
+  pending?: Pending | null
 }) {
   const now = new Date()
   const placed = layoutDay(occurrences, day)
-  const proposedAt = proposed && layoutDay([{ id: 'proposed', calendar: '', uid: '', start: proposed.start, end: proposed.end, allDay: false, summary: proposed.summary, location: '', status: '', busy: true, answer: null, repeats: false }], day)[0]
+  const proposedAt =
+    proposed &&
+    layoutDay(
+      [
+        {
+          id: 'proposed',
+          calendar: '',
+          uid: '',
+          start: proposed.start,
+          end: proposed.end,
+          allDay: false,
+          summary: proposed.summary,
+          location: '',
+          status: '',
+          busy: true,
+          answer: null,
+          repeats: false,
+          mine: true,
+        },
+      ],
+      day,
+    )[0]
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [making, setMaking] = useState<Making | null>(null)
+  // The events as they were, to know when they have loaded again after a move.
+  const shown = useRef(occurrences)
+  useEffect(() => {
+    shown.current = occurrences
+    if (drag?.settling && drag.done) setDrag(null)
+  }, [occurrences])
   // A drag ends in a click, which is not to open the event.
-  const dragged = useRef(false)
+  const justDragged = useRef(false)
+  const swallowClick = () => {
+    // The click that follows letting go comes before this.
+    justDragged.current = true
+    setTimeout(() => (justDragged.current = false))
+  }
+  const at = (minutes: number) => {
+    const d = startOfDay(day)
+    d.setMinutes(minutes)
+    return d
+  }
 
-  function down(e: ReactPointerEvent, o: Occurrence) {
-    if (e.button !== 0 || !onMove || !movable?.(o)) return
+  // Esc calls a drag off, before it reaches the calendar's own Esc, which closes the event open.
+  useEffect(() => {
+    if ((!drag?.moved || drag.settling) && !making?.moved) return
+    const cancel = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      setDrag(null)
+      setMaking(null)
+      swallowClick()
+    }
+    window.addEventListener('keydown', cancel, true)
+    return () => window.removeEventListener('keydown', cancel, true)
+  }, [drag?.moved, making?.moved])
+
+  const capture = (e: ReactPointerEvent) => {
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
-      // A pointer that is not the Mac's own, as a script's, cannot be captured, and moves over the event anyway.
+      // A pointer that is not the Mac's own, as a script's, cannot be captured, and moves over the element anyway.
     }
-    setDrag({ id: o.id, resize: (e.target as HTMLElement).classList.contains('event-resize'), x: e.clientX, y: e.clientY, dx: 0, minutes: 0, days: 0, moved: false })
+  }
+
+  function down(e: ReactPointerEvent, o: Occurrence) {
+    // An event that cannot be moved can still be copied, with ⌥.
+    if (drag?.settling || e.button !== 0 || !onMove || !(movable?.(o) || (e.altKey && onCopy))) return
+    e.stopPropagation()
+    capture(e)
+    setDrag({
+      id: o.id,
+      resize: (e.target as HTMLElement).classList.contains('event-resize'),
+      copy: e.altKey,
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+      minutes: 0,
+      days: 0,
+      moved: false,
+    })
   }
 
   function moveTo(e: ReactPointerEvent) {
-    if (!drag) return
+    if (!drag || drag.settling) return
     const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y]
     if (!drag.moved && Math.hypot(dx, dy) < DRAGS_AFTER) return
     const minutes = Math.round(((dy / HOUR) * 60) / SNAP) * SNAP
@@ -94,66 +209,153 @@ export function DayColumn({
     const column = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('day-column')) as HTMLElement | undefined
     const over = column?.dataset.day ? Math.round((new Date(column.dataset.day).getTime() - startOfDay(day).getTime()) / 86_400_000) : drag.days
     const width = (e.currentTarget.closest('.day-column') as HTMLElement | null)?.clientWidth ?? 0
-    setDrag({ ...drag, dx: drag.resize ? 0 : over * width, minutes, days: drag.resize ? 0 : over, moved: true })
+    setDrag({
+      ...drag,
+      copy: !drag.resize && e.altKey,
+      dx: drag.resize ? 0 : over * width,
+      minutes,
+      days: drag.resize ? 0 : over,
+      moved: true,
+    })
   }
 
   function up(o: Occurrence) {
-    if (!drag) return
-    setDrag(null)
-    if (!drag.moved || (!drag.minutes && !drag.days)) return
-    // The click that follows letting go comes before this.
-    dragged.current = true
-    setTimeout(() => (dragged.current = false))
-    const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
-    const shift = (d: Date) => {
-      const moved = addDays(d, drag.days)
-      moved.setHours(d.getHours(), d.getMinutes() + drag.minutes, 0, 0)
-      return moved
-    }
-    if (drag.resize) onMove!(o, start, new Date(Math.max(end.getTime() + drag.minutes * 60_000, start.getTime() + SNAP * 60_000)))
-    else onMove!(o, shift(start), shift(end))
+    if (!drag || drag.settling) return
+    const copying = drag.copy && onCopy
+    if (!drag.moved || (!drag.minutes && !drag.days) || (!copying && !movable?.(o))) return setDrag(null)
+    swallowClick()
+    const [start, end] = dragged(o, drag)
+    const before = shown.current
+    setDrag({ ...drag, settling: true })
+    Promise.resolve(copying ? onCopy(o, start, end) : onMove!(o, start, end)).then((ok) => {
+      // Not moved, or the calendar already loaded again with it moved.
+      if (!ok || shown.current !== before) setDrag(null)
+      else setDrag((d) => d && { ...d, done: true })
+    })
   }
+
+  // Dragging over empty time: from the quarter hour it began at to the one the pointer is at, either way.
+  const minutesAt = (e: ReactPointerEvent) => ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60
+  function makeFrom(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!onRange || e.button !== 0 || e.target !== e.currentTarget) return
+    capture(e)
+    const from = Math.floor(minutesAt(e) / SNAP) * SNAP
+    setMaking({ from, to: from + SNAP, moved: false })
+  }
+  function makeTo(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!making) return
+    const to = snapped(minutesAt(e))
+    if (!making.moved && Math.abs(to - making.from) < SNAP) return
+    setMaking({
+      ...making,
+      to: to === making.from ? making.from + SNAP : to,
+      moved: true,
+    })
+  }
+  function made() {
+    if (!making) return
+    setMaking(null)
+    if (!making.moved) return
+    const [from, to] = [Math.min(making.from, making.to), Math.max(making.from, making.to)]
+    onRange!(at(from), at(Math.max(to, from + SNAP)))
+  }
+  // What is dragged over, or else the time of a new event in the editor, or just made, until it shows.
+  const pendingSpan = (() => {
+    if (!pending) return null
+    const midnight = startOfDay(day).getTime()
+    const [from, to] = [(msOf(pending.start) - midnight) / 60_000, (msOf(pending.end) - midnight) / 60_000]
+    return to > 0 && from < 24 * 60 ? [Math.max(0, from), Math.min(24 * 60, to)] : null
+  })()
+  const makingSpan = making?.moved ? [Math.min(making.from, making.to), Math.max(making.from, making.to)] : pendingSpan
 
   function slot(e: React.MouseEvent<HTMLDivElement>) {
     if (!onSlot || e.target !== e.currentTarget) return
-    const minutes = Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30
-    const at = startOfDay(day)
-    at.setMinutes(minutes)
-    onSlot(at)
+    onSlot(at(Math.floor(((e.nativeEvent.offsetY / HOUR) * 60) / 30) * 30))
   }
 
   return (
-    <div className="day-column" data-day={startOfDay(day).toISOString()} style={{ height: 24 * HOUR }} onDoubleClick={slot}>
+    <div
+      className={making?.moved ? 'day-column making' : 'day-column'}
+      data-day={startOfDay(day).toISOString()}
+      style={{ height: 24 * HOUR }}
+      onDoubleClick={slot}
+      onPointerDown={makeFrom}
+      onPointerMove={makeTo}
+      onPointerUp={made}
+      onPointerCancel={() => setMaking(null)}
+    >
       {placed.map(({ occurrence: o, top, height, column, columns }) => {
         const moving = drag?.id === o.id && drag.moved ? drag : null
         const shownHeight = moving?.resize ? Math.max(SNAP, height + moving.minutes) : height
+        const box = {
+          top: (top / 60) * HOUR,
+          left: `${(column / columns) * 100}%`,
+          width: `calc(${100 / columns}% - 4px)`,
+        }
+        const when = moving ? dragged(o, moving) : null
         return (
-          <button
-            key={o.id}
-            className={['event', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && 'tentative', o.status === 'cancelled' && 'cancelled', shownHeight < 30 && 'short', moving && 'dragging', onMove && movable?.(o) && 'movable']
-              .filter(Boolean)
-              .join(' ')}
-            style={{
-              ...eventStyle(colors(o)),
-              top: (top / 60) * HOUR,
-              height: (shownHeight / 60) * HOUR - 2,
-              left: `${(column / columns) * 100}%`,
-              width: `calc(${100 / columns}% - 4px)`,
-              ...(moving && !moving.resize && { transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }),
-            }}
-            title={[o.summary || t('Untitled event'), whenOf(o), o.location].filter(Boolean).join('\n')}
-            onPointerDown={(e) => down(e, o)}
-            onPointerMove={moveTo}
-            onPointerUp={() => up(o)}
-            onPointerCancel={() => setDrag(null)}
-            onClick={() => (dragged.current ? (dragged.current = false) : onOpen(o))}
-          >
-            <span className="event-title">{o.summary || t('Untitled event')}</span>
-            {shownHeight >= 45 && <span className="event-when">{whenOf(o, day)}</span>}
-            {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
-          </button>
+          <Fragment key={o.id}>
+            <button
+              className={[
+                'event',
+                o.id === selected && 'selected',
+                o.answer === 'declined' && 'declined',
+                o.answer === 'tentative' && 'tentative',
+                o.status === 'cancelled' && 'cancelled',
+                shownHeight < 30 && 'short',
+                moving?.resize && 'dragging',
+                moving && !moving.resize && !moving.copy && 'dragged-from',
+                onMove && movable?.(o) && 'movable',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={{ ...eventStyle(colors(o)), ...box, height: (shownHeight / 60) * HOUR - 2 }}
+              title={[o.summary || t('Untitled event'), whenOf(o), o.location].filter(Boolean).join('\n')}
+              onPointerDown={(e) => down(e, o)}
+              onPointerMove={moveTo}
+              onPointerUp={() => up(o)}
+              onPointerCancel={() => setDrag(null)}
+              onClick={() => (justDragged.current ? (justDragged.current = false) : onOpen(o))}
+              onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY)))}
+            >
+              <span className="event-title">{o.summary || t('Untitled event')}</span>
+              {shownHeight >= 45 && <span className="event-when">{when && moving?.resize ? `${clockOf(when[0])} – ${clockOf(when[1])}` : whenOf(o, day)}</span>}
+              {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
+            </button>
+            {moving && !moving.resize && when && (
+              // Where it goes, and when that is, while the event stays where it was until let go.
+              <div
+                className={moving.copy ? 'event ghost copying' : 'event ghost'}
+                aria-hidden
+                style={{ ...eventStyle(colors(o)), ...box, height: (height / 60) * HOUR - 2, transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }}
+              >
+                <span className="event-title">
+                  {moving.copy ? '+ ' : ''}
+                  {o.summary || t('Untitled event')}
+                </span>
+                <span className="event-when">
+                  {clockOf(when[0])} – {clockOf(when[1])}
+                </span>
+              </div>
+            )}
+          </Fragment>
         )
       })}
+      {makingSpan && (
+        <div
+          className="event making-event"
+          aria-hidden
+          style={{
+            top: (makingSpan[0] / 60) * HOUR,
+            height: ((makingSpan[1] - makingSpan[0]) / 60) * HOUR - 2,
+          }}
+        >
+          <span className="event-title">{t('New event')}</span>
+          <span className="event-when">
+            {clockOf(at(makingSpan[0]))} – {clockOf(at(makingSpan[1]))}
+          </span>
+        </div>
+      )}
       {proposedAt && (
         <div className="event proposed" style={{ top: (proposedAt.top / 60) * HOUR, height: (proposedAt.height / 60) * HOUR - 2 }} aria-label={t('Invitation: {summary}', { summary: proposed!.summary })}>
           <span className="event-title">{proposed!.summary || t('Invitation')}</span>
@@ -162,6 +364,13 @@ export function DayColumn({
       {sameDay(day, now) && <div className="now-line" style={{ top: (minutesOfDay(now) / 60) * HOUR }} />}
     </div>
   )
+}
+
+/** Says, once a new event just made has loaded at its time, that the time drawn for it can go. */
+export function useSettled(list: Occurrence[], pending: Pending | null | undefined, onSettled?: () => void) {
+  useEffect(() => {
+    if (pending?.made && list.some((o) => msOf(o.start) === msOf(pending.start) && msOf(o.end) === msOf(pending.end))) onSettled?.()
+  }, [list, pending?.made])
 }
 
 /** The hours down the side of the grid. */
@@ -231,87 +440,235 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
       .catch((e) => setError(e.message))
   }, [id, version])
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
+  const at = event && new Date(msOf(event.start))
+  const guests = event?.attendees.filter((a) => a.address !== event.organizer?.address) ?? []
+  const going = guests.filter((a) => a.status === 'accepted').length
+  // The link given on a Join line is the Join button already.
+  const notes = (event?.description ?? '')
+    .split(/\r?\n/)
+    .filter((line) => !(event?.meeting && line.trim() === `Join: ${event.meeting}`))
+    .join('\n')
+    .trim()
   return (
     <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
-      <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
-        <X size={16} />
-      </button>
+      <div className="event-detail-tools">
+        {actions && event?.writable && event.mine && (
+          <button className="icon" aria-label={t('Edit')} title={titled(t('Edit'), key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
+            <Pencil size={15} />
+          </button>
+        )}
+        {actions && event?.writable && (event.mine || event.cancelled) && (
+          <button className="icon" aria-label={t('Delete')} title={titled(t('Delete'), key('calendar-delete'))} onClick={() => actions.remove(event)}>
+            <Trash2 size={15} />
+          </button>
+        )}
+        <button className="icon" aria-label={t('Close')} onClick={onClose} title={t('Close  Esc')}>
+          <X size={16} />
+        </button>
+      </div>
       {error && <p className="error">{error}</p>}
       {!event && !error && <span className="spinner" />}
-      {event && (
+      {event && at && (
         <>
-          <h2>{event.summary || t('Untitled event')}</h2>
-          <p>
-            {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, new Date(msOf(event.start)))}
-            {' · '}
-            {new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(msOf(event.start)))}
-            {event.repeats && (
-              <span className="muted">
-                {' '}
-                · <Repeat size={12} /> {t('repeats')}
-              </span>
-            )}
-          </p>
-          <p className="muted small calendar-name">
-            <span className="dot" /> {event.calendarName}
-          </p>
-          {event.cancelled && <p className="tag">{t('Cancelled')}</p>}
-          {actions && event.writable && (
-            <div className="event-actions">
-              {event.mine && (
-                <button className="ghost" title={titled(t('Edit'), key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
-                  <Pencil size={13} /> {t('Edit')}
-                </button>
+          <header className="event-detail-head">
+            <h2>{event.summary || t('Untitled event')}</h2>
+            <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
+            <p className="event-detail-time">
+              {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
+              {event.repeats && (
+                <span className="event-detail-repeats">
+                  <Repeat size={12} /> {t('Repeats')}
+                </span>
               )}
-              <button className="ghost" title={titled(t('Delete'), key('calendar-delete'))} onClick={() => actions.remove(event)}>
-                <Trash2 size={13} /> {t('Delete')}
-              </button>
-            </div>
-          )}
-          {actions && invited && (
-            <div className="invite-answers" role="group" aria-label={t('Going?')}>
-              {(
-                [
-                  ['accepted', phrase('Yes'), 'calendar-yes'],
-                  ['tentative', phrase('Maybe'), 'calendar-maybe'],
-                  ['declined', phrase('No'), 'calendar-no'],
-                ] as const
-              ).map(([value, label, shortcut]) => (
-                <button key={value} className="ghost" aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={() => actions.answer(event, value)}>
-                  {t(label)}
-                </button>
-              ))}
-            </div>
-          )}
+            </p>
+            <p className="calendar-name">
+              <span className="dot" /> {event.calendarName}
+              {event.cancelled && <span className="tag">{t('Cancelled')}</span>}
+            </p>
+          </header>
           {event.meeting && (
             <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
-              <Video size={15} /> {t('Join')}
+              <Video size={15} /> {t('Join {meeting}', { meeting: meetingName(event.meeting) })}
             </a>
           )}
-          {event.location && (
-            <p>
-              <MapPin size={13} /> {linkify(event.location)}
-            </p>
+          {actions && invited && (
+            <div className="event-going">
+              <span>{t('Going?')}</span>
+              <div className="segmented" role="group" aria-label={t('Going?')}>
+                {(
+                  [
+                    ['accepted', phrase('Yes'), 'calendar-yes'],
+                    ['tentative', phrase('Maybe'), 'calendar-maybe'],
+                    ['declined', phrase('No'), 'calendar-no'],
+                  ] as const
+                ).map(([value, label, shortcut]) => (
+                  <button key={value} aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={() => actions.answer(event, value)}>
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
-          {event.organizer && (
-            <p className="small">
-              <span className="muted">{t('Organizer')}</span> {event.organizer.name || event.organizer.address}
-            </p>
-          )}
-          {event.attendees.length > 0 && (
-            <ul className="attendees small">
-              {event.attendees.map((a) => (
-                <li key={a.address}>
-                  {a.name || a.address} <span className="muted">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {event.description && <div className="description small">{linkify(event.description)}</div>}
+          <dl className="event-facts">
+            {event.location && (
+              <div>
+                <dt aria-label={t('Where')}>
+                  <MapPin size={15} />
+                </dt>
+                <dd>{linkify(event.location)}</dd>
+              </div>
+            )}
+            {event.organizer && (
+              <div>
+                <dt aria-label={t('Organizer')}>
+                  <UserRound size={15} />
+                </dt>
+                <dd>
+                  {event.organizer.name || event.organizer.address}
+                  <span className="muted"> · {t('Organizer')}</span>
+                </dd>
+              </div>
+            )}
+            {guests.length > 0 && (
+              <div>
+                <dt aria-label={t('Guests')}>
+                  <Users size={15} />
+                </dt>
+                <dd>
+                  <span className="event-guests-count">
+                    {tn(guests.length, '{n} guest', '{n} guests')}
+                    <span className="muted"> · {t('{n} going', { n: going })}</span>
+                  </span>
+                  <ul className="attendees">
+                    {guests.map((a) => (
+                      <li key={a.address} className={`answer-${a.status}`}>
+                        <span className="initials" aria-hidden>
+                          {initialsOf(a.name || a.address || '?')}
+                        </span>
+                        <span className="attendee-name">{a.name || a.address}</span>
+                        <span className="attendee-answer">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {notes && (
+              <div>
+                <dt aria-label={t('Notes')}>
+                  <AlignLeft size={15} />
+                </dt>
+                <dd className="description">{linkify(notes)}</dd>
+              </div>
+            )}
+          </dl>
         </>
       )}
     </aside>
   )
+}
+
+/** Up to two initials of a name, or an address's first letter. */
+const initialsOf = (name: string) =>
+  (name.includes('@')
+    ? name[0]
+    : name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .slice(0, 2)
+        .join('')
+  ).toUpperCase()
+
+/**
+ * What to do with an event, as a right-click on it offers: open it, edit, duplicate or delete it, join its meeting, and
+ * answer it when it is an invitation. What it offers waits for the event, which says whether it is one's own.
+ */
+export function EventMenu({
+  occurrence,
+  x,
+  y,
+  writable,
+  actions,
+  onOpen,
+  onClose,
+}: {
+  occurrence: Occurrence
+  x: number
+  y: number
+  writable: boolean
+  actions: EventActions
+  onOpen: (o: Occurrence) => void
+  onClose: () => void
+}) {
+  const [event, setEvent] = useState<CalendarEvent | null>(null)
+  useEffect(() => {
+    api<CalendarEvent>(`event?${query({ id: occurrence.id })}`)
+      .then(setEvent)
+      .catch(onClose)
+  }, [occurrence.id])
+  if (!event) return null
+  const items = [
+    {
+      id: 'event-open',
+      label: t('Open'),
+      group: 'Event',
+      run: () => onOpen(occurrence),
+    },
+    ...(event.meeting
+      ? [
+          {
+            id: 'event-join',
+            label: t('Join {meeting}', { meeting: meetingName(event.meeting) }),
+            group: 'Event',
+            run: () => void window.open(event.meeting!, '_blank', 'noreferrer'),
+          },
+        ]
+      : []),
+    ...(writable && event.mine
+      ? [
+          {
+            id: 'event-edit',
+            label: t('Edit…'),
+            group: 'Event',
+            run: () => actions.edit(event.id),
+          },
+        ]
+      : []),
+    {
+      id: 'event-duplicate',
+      label: t('Duplicate…'),
+      group: 'Event',
+      run: () => actions.duplicate(event.id),
+    },
+    ...(writable && !event.mine && event.answer && !event.cancelled
+      ? (
+          [
+            ['accepted', phrase('Going: Yes')],
+            ['tentative', phrase('Going: Maybe')],
+            ['declined', phrase('Going: No')],
+          ] as const
+        )
+          .filter(([value]) => value !== event.answer)
+          .map(([value, label]) => ({
+            id: `event-${value}`,
+            label: t(label),
+            group: 'Event',
+            run: () => actions.answer(event, value),
+          }))
+      : []),
+    ...(writable && (event.mine || event.cancelled)
+      ? [
+          {
+            id: 'event-delete',
+            label: t('Delete…'),
+            group: 'Event',
+            run: () => actions.remove(event),
+          },
+        ]
+      : []),
+  ]
+  return <ContextMenu x={x} y={y} items={items} onClose={onClose} />
 }
 
 export type CalendarHandle = {
@@ -327,10 +684,19 @@ export type CalendarHandle = {
  * The calendar: a week, a day or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
  * to move back and ahead from, and the event opened beside it.
  */
-export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo[]; accounts: Account[]; version: number; actions: EventActions; onManage: () => void }>(function CalendarView(
-  { calendars, accounts, version, actions, onManage },
-  ref,
-) {
+export const CalendarView = forwardRef<
+  CalendarHandle,
+  {
+    calendars: CalendarInfo[]
+    accounts: Account[]
+    version: number
+    actions: EventActions
+    /** A new event's time, drawn until it shows (see useEventActions), which `onSettled` says. */
+    pending?: Pending | null
+    onSettled?: () => void
+    onManage: () => void
+  }
+>(function CalendarView({ calendars, accounts, version, actions, pending, onSettled, onManage }, ref) {
   const [mode, setMode] = useState<Mode>(() => {
     try {
       return (localStorage.getItem('calendar-mode') as Mode) || 'week'
@@ -341,6 +707,11 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
   const [selected, setSelected] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{
+    occurrence: Occurrence
+    x: number
+    y: number
+  } | null>(null)
   const days = useMemo(() => daysOf(mode, anchor), [mode, anchor.getTime()])
   const { from, to } = spanOf(days)
   const { occurrences, error } = useOccurrences(from, to, version)
@@ -351,8 +722,10 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
   const colors = (o: Occurrence) => colorOf(byId.get(o.calendar), accounts)
   const list = occurrences ?? []
   const writable = new Set(writableOf(calendars).map((c) => c.id))
-  const movable = (o: Occurrence) => writable.has(o.calendar) && o.status !== 'cancelled'
+  // Only its organizer changes an event, as in Google and Outlook; an invitation is answered, or copied with ⌥.
+  const movable = (o: Occurrence) => writable.has(o.calendar) && o.mine && o.status !== 'cancelled'
   const chosen = list.find((o) => o.id === (open ?? selected))
+  useSettled(list, pending, onSettled)
 
   function changeMode(next: Mode) {
     setMode(next)
@@ -367,7 +740,13 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
   function move(by: number) {
     if (!list.length) return
     const at = list.findIndex((o) => o.id === selected)
-    const next = at < 0 ? Math.max(0, list.findIndex((o) => msOf(o.end) > Date.now())) : Math.min(list.length - 1, Math.max(0, at + by))
+    const next =
+      at < 0
+        ? Math.max(
+            0,
+            list.findIndex((o) => msOf(o.end) > Date.now()),
+          )
+        : Math.min(list.length - 1, Math.max(0, at + by))
     setSelected(list[next].id)
     if (open) setOpen(list[next].id)
     requestAnimationFrame(() => document.querySelector('.calendar .selected')?.scrollIntoView({ block: 'nearest' }))
@@ -411,6 +790,9 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
           return Boolean(chosen)
         case 'calendar-delete':
           if (chosen) actions.remove(chosen)
+          return Boolean(chosen)
+        case 'calendar-duplicate':
+          if (chosen) actions.duplicate(chosen.id)
           return Boolean(chosen)
         case 'calendar-yes':
         case 'calendar-maybe':
@@ -486,7 +868,14 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
                     <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
                     {events.length === 0 && <p className="muted small">{t('Nothing')}</p>}
                     {events.map((o) => (
-                      <button key={o.id} role="listitem" className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} onClick={() => openOne(o)}>
+                      <button
+                        key={o.id}
+                        role="listitem"
+                        className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined'].filter(Boolean).join(' ')}
+                        style={eventStyle(colors(o))}
+                        onClick={() => openOne(o)}
+                        onContextMenu={(e) => (e.preventDefault(), setSelected(o.id), setMenu({ occurrence: o, x: e.clientX, y: e.clientY }))}
+                      >
                         <span className="dot" />
                         <span className="agenda-when">{isAllDay(o, day) ? t('All day') : whenOf(o, day)}</span>
                         <span className="agenda-what">{o.summary || t('Untitled event')}</span>
@@ -520,13 +909,18 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
                     selected={selected}
                     onOpen={openOne}
                     onMove={actions.move}
+                    onCopy={actions.copy}
                     movable={movable}
                     onSlot={(at) => actions.create(slotDraft(at), true)}
+                    onRange={writable.size ? (start, end) => actions.create(rangeDraft(start, end), true) : undefined}
+                    onMenu={(o, x, y) => (setSelected(o.id), setMenu({ occurrence: o, x, y }))}
+                    pending={pending}
                   />
                 ))}
               </div>
             </div>
           )}
+          {menu && <EventMenu {...menu} writable={writable.has(menu.occurrence.calendar)} actions={actions} onOpen={openOne} onClose={() => setMenu(null)} />}
           {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} />}
         </div>
       )}

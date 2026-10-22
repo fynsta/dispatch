@@ -3010,7 +3010,11 @@ export function App() {
         )}
         <main>
           {calendarOpen ? (
-            <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} actions={eventDialogs.actions} onManage={() => setOverlay({ name: 'calendars' })} />
+            <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} actions={eventDialogs.actions}
+              pending={eventDialogs.pending}
+              onSettled={eventDialogs.settle}
+              onManage={() => setOverlay({ name: 'calendars' })}
+            />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -3112,6 +3116,8 @@ export function App() {
             accounts={accounts}
             version={calendarVersion}
             actions={eventDialogs.actions}
+            pending={eventDialogs.pending}
+            onSettled={eventDialogs.settle}
             onDay={setDayShown}
             onClose={() => setDayShown(null)}
           />

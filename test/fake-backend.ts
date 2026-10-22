@@ -60,7 +60,7 @@ const msOf = (at: string) => (at.length === 10 ? new Date(`${at}T00:00:00`).getT
 
 /** An occurrence in a calendar, `c1` unless said, from `start` to `end`: ISO instants, or days for an all-day one. */
 export function occurrence(summary: string, start: string, end: string, fields: Partial<Occurrence> = {}): Occurrence {
-  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, ...fields }
+  return { id: `${summary}@${start}`, calendar: 'c1', uid: summary, start, end, allDay: start.length === 10, summary, location: '', status: 'confirmed', busy: true, answer: null, repeats: false, mine: !fields.answer, ...fields }
 }
 
 /** A day in October 2026, at nine in the morning UTC. */

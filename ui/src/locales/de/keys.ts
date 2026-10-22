@@ -71,4 +71,5 @@ export default {
   'Subscribe to a calendar': 'Kalender abonnieren',
   '{key} always does what it does': '{key} hat immer seine feste Funktion',
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
+  'Duplicate an event': 'Ereignis duplizieren',
 } satisfies Record<string, string>

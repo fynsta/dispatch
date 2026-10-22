@@ -117,8 +117,12 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
-  /** Presses on `el` and drags it `dx` across and `dy` down with the pointer, as a sash between panels is dragged. */
-  async function drag(el, dx, dy = 0) {
+  /**
+   * Presses on `el` and drags it `dx` across and `dy` down with the pointer, as a sash between panels is dragged. `hold`
+   * ({ altKey: true, label: '⌥' }, say) holds keys through the drag, its label showing as a key pressed.
+   */
+  async function drag(el, dx, dy = 0, hold = {}) {
+    const { label, ...modifiers } = hold
     if (!el) throw new Error('Nothing to drag')
     await pointAt(el)
     const r = rectOf(el)
@@ -127,7 +131,8 @@ window.demo = (() => {
     // `dx` may be a list of stops, gone through in one hold: [260, 0, 260] drags out, back and out again.
     const stops = Array.isArray(dx) ? dx : [dx]
     let at = [0, 0]
-    const fire = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + at[0], clientY: y + at[1] }))
+    const fire = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + at[0], clientY: y + at[1], ...modifiers }))
+    if (label) (key.textContent = label), (key.style.opacity = 1)
     const moving = pointer.style.transition
     pointer.style.transition = 'transform .12s'
     pointer.style.transform = 'scale(.85)'
@@ -145,6 +150,7 @@ window.demo = (() => {
       if (stops.length > 1) await sleep(500)
     }
     fire('pointerup')
+    if (label) key.style.opacity = 0
     pointer.style.transform = ''
     await sleep(400)
     pointer.style.transition = moving

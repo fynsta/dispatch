@@ -100,6 +100,7 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-new', phrase('New event'), 'C'),
   calendar('calendar-edit', phrase('Edit an event'), 'E'),
   calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
+  calendar('calendar-duplicate', phrase('Duplicate an event'), '⌘D'),
   calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
   calendar('calendar-maybe', phrase('Going: Maybe'), 'M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),

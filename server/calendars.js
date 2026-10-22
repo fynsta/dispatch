@@ -30,7 +30,7 @@ import { expand } from './recur.js'
  * and `stored(href)`, a resource's iCalendar as it is kept.
  */
 
-const VERSION = 2
+const VERSION = 3
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -48,8 +48,9 @@ const SCHEMA = `
     summary TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL,
     -- Whether it takes up the time (not TRANSPARENT, nor cancelled), and how the calendar's owner answered it, if invited.
     busy INTEGER NOT NULL, answer TEXT, repeats INTEGER NOT NULL,
-    -- How long before it starts to remind of it, in ms; null for never.
-    remind INTEGER,
+    -- How long before it starts to remind of it, in ms; null for never. Whether it is the calendar owner's own, which they
+    -- organize or nobody does, rather than an invitation, which only its organizer changes.
+    remind INTEGER, mine INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (calendar, href, uid, key)
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
@@ -258,13 +259,13 @@ const owners = new Map()
 /** Works out a resource's occurrences in `window` and keeps them. */
 function store({ calendar, href, ics }, window) {
   const insert = db.prepare(
-    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, remind)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, remind, mine)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
   for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source))) {
-    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.remind)
+    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.remind, o.mine ? 1 : 0)
   }
 }
 
@@ -292,8 +293,15 @@ function occurrencesIn(ics, from, to, me = new Set()) {
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
       remind: reminderOf(o.event, o.allDay),
+      mine: isMine(o.event, me),
     }
   })
+}
+
+/** Whether an event is its calendar owner's own: one they organize, or that nobody does; else an invitation. */
+const isMine = (event, me) => {
+  const organizer = first(event, 'ORGANIZER')
+  return !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
 }
 
 // Without a reminder of its own, a timed event reminds this long before it.
@@ -342,6 +350,7 @@ const shape = (o) => ({
   busy: Boolean(o.busy),
   answer: o.answer ?? null,
   repeats: Boolean(o.repeats),
+  mine: Boolean(o.mine ?? true),
 })
 
 /**
@@ -391,8 +400,14 @@ export function answerOf(accountId, uid) {
 // Where meetings are held online, by the hosts their links go to.
 const MEETINGS = /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
 
-/** The link to join a meeting online, from what an event says: its URL, its location or its description. */
+/**
+ * The link to join a meeting online, from what an event says: a "Join:" line at the start of a line of its description,
+ * as Dispatch writes one, whatever the link's host; else its URL, its location or its description, a link to a host that
+ * holds meetings.
+ */
 export function meetingLink(event) {
+  const given = text(event, 'DESCRIPTION').match(/^Join: (https?:\/\/\S+)/im)?.[1]
+  if (given) return given
   const links = [text(event, 'URL'), text(event, 'LOCATION'), text(event, 'DESCRIPTION'), text(event, 'X-GOOGLE-CONFERENCE')].join(' ').match(/https:\/\/[^\s<>"')\]]+/g) ?? []
   return links.find((l) => MEETINGS.test(l)) ?? null
 }
@@ -415,7 +430,6 @@ export function event(id) {
   const source = calendarRow(name.calendar)?.source
   const me = ownersOf(source)
   const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
-  const organizer = first(occurrence.event, 'ORGANIZER')
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
   const remind = reminderOf(occurrence.event, occurrence.allDay)
   return {
@@ -424,7 +438,7 @@ export function event(id) {
     writable: Boolean(calendar?.writable && source !== SUBSCRIPTION && writerOf(kindOf(source))),
     kind: kindOf(source) ?? null,
     answer: own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null,
-    mine: !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase()),
+    mine: isMine(occurrence.event, me),
     reminder: remind == null ? null : Math.round(remind / 60_000),
     timeZone: knownZone(tzid) ? tzid : null,
     id,
@@ -685,6 +699,8 @@ export async function create(calendarId, draft) {
 /** Changes an occurrence, `which` 'one' or 'all' of a repeating event's; returns { mail }. */
 export async function change(id, patch, { which = 'all' } = {}) {
   const resource = resourceFor(id)
+  // As in Google and Outlook, only its organizer changes an event; a guest answers it.
+  if (!event(id).mine) throw new Error('Only its organizer can change this event. You can answer it, or copy it into your own calendar.')
   const { calendar, account, writer } = writerFor(resource.calendar)
   const result = await writer.update(account, calendar, resource, patch, { which })
   log.info('calendars: event changed', { calendar: calendar.id, which })
@@ -695,6 +711,9 @@ export async function change(id, patch, { which = 'all' } = {}) {
 /** Deletes an occurrence, or all of a repeating event's; returns { mail }. */
 export async function remove(id, { which = 'all' } = {}) {
   const resource = resourceFor(id)
+  // An invitation is declined rather than deleted, as Google and Outlook do, unless it was called off.
+  const read = event(id)
+  if (!read.mine && !read.cancelled) throw new Error('Only its organizer can delete this event. Answer No to decline it.')
   const { calendar, account, writer } = writerFor(resource.calendar)
   const result = await writer.remove(account, calendar, resource, { which })
   log.info('calendars: event deleted', { calendar: calendar.id, which })

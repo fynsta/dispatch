@@ -18,7 +18,6 @@ export default {
   'Going?': 'Teilnehmen?',
   Yes: 'Ja',
   No: 'Nein',
-  Join: 'Teilnehmen',
   Organizer: 'Organisator',
   Back: 'Zurück',
   Today: 'Heute',
@@ -32,4 +31,9 @@ export default {
   Nothing: 'Nichts',
   'All day': 'Ganztägig',
   'Every calendar is hidden; Manage calendars shows them.': 'Alle Kalender sind ausgeblendet; „Kalender verwalten“ zeigt sie.',
+  Repeats: 'Wiederholt sich',
+  'Join {meeting}': '{meeting} beitreten',
+  '{n} going': '{n} nehmen teil',
+  'Edit…': 'Bearbeiten…',
+  'Duplicate…': 'Duplizieren…',
 } satisfies Record<string, string>

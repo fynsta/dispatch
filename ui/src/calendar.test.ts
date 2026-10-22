@@ -16,6 +16,7 @@ const occurrence = (start: string, end: string, extra: Partial<Occurrence> = {})
   busy: true,
   answer: null,
   repeats: false,
+  mine: true,
   ...extra,
 })
 const day = new Date(2026, 9, 22)

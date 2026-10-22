@@ -42,6 +42,8 @@ A copy, as the mail cache is: the servers have the events, so it can be built ag
 
 **Writing** goes to the source and then fetches the calendar again, which brings back what the source made of it. A change to an occurrence of a repeating event is, for CalDAV, a VEVENT with its RECURRENCE-ID; for Google, a change to the instance (`<id>_<start>`); for Graph, to the occurrence, whose series `X-DISPATCH-SERIES` names. Changing all of them moves the event's own start by as much as the occurrence moved. A CalDAV PUT carries the ETag it was read with, so a change made elsewhere meanwhile is refused rather than lost.
 
+**Invitations** are their organizer's to change, as Google and Outlook have it: `calendars.js` refuses to change one (`mine` in `occurrences` says which are the owner's own), and to delete one unless it was called off; the UI declines it instead. Proposing another time, which Graph allows with an answer and Google's API does not, is left for later.
+
 **Reminders** are kept per occurrence in `calendars.db` (`remind`, ms before the start): the event's first VALARM that shows or sounds; none when Google or Graph say it has none (`X-DISPATCH-NO-ALARM`); else ten minutes for a timed event. The server looks every twenty seconds for those come due and hands them to `onReminder` in main.js.
 
 ## What the user sees

@@ -4285,9 +4285,9 @@ summary {
   --event: var(--accent);
   position: relative;
   flex: none;
-  width: 320px;
+  width: 340px;
   overflow-y: auto;
-  padding: var(--s5) var(--s4) var(--s8);
+  padding: var(--s4) var(--s5) var(--s8);
   border-left: 1px solid var(--line);
   background: var(--sidebar);
 }
@@ -4296,36 +4296,85 @@ summary {
   width: auto;
   flex: 1;
   border-left: 0;
+  padding-inline: var(--s4);
 }
 
-.event-detail .close {
-  position: absolute;
-  top: var(--s3);
-  right: var(--s3);
+.event-detail-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--s2)) var(--s1) 0;
 }
 
-.event-detail h2 {
-  margin: 0 var(--s6) var(--s2) 0;
-  padding-left: var(--s2);
-  border-left: 3px solid var(--event);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
+.event-detail-tools .icon {
+  color: var(--muted);
 }
 
-.event-detail p {
-  margin: var(--s2) 0;
+.event-detail-tools .icon:hover {
+  color: var(--fg);
 }
 
-.event-detail svg {
-  vertical-align: -2px;
+/* What and when, beside a bar in the calendar's color. */
+.event-detail-head {
+  padding-left: var(--s3);
+  border-left: 4px solid var(--event);
+}
+
+.event-detail-head h2 {
+  margin: 0 0 var(--s2);
+  font: 800 20px / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  overflow-wrap: anywhere;
+}
+
+.event-detail-head p {
+  margin: 2px 0;
+}
+
+.event-detail-day {
+  font-weight: 600;
+}
+
+.event-detail-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-detail-repeats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.event-detail .calendar-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.event-detail .calendar-name .dot {
+  width: 8px;
+  height: 8px;
+}
+
+.event-detail .calendar-name .tag {
+  margin-left: var(--s1);
 }
 
 .event-detail .join {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--s2);
-  margin: var(--s2) 0;
-  padding: 6px var(--s3);
+  margin-top: var(--s5);
+  padding: 9px var(--s3);
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-fg);
@@ -4333,23 +4382,123 @@ summary {
   text-decoration: none;
 }
 
+.event-detail .join:hover {
+  filter: brightness(1.08);
+}
+
+/* Going? and the answer, in one row. */
+.event-going {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.event-going .segmented button {
+  min-width: 52px;
+}
+
+.event-going .segmented button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Where, who organizes, who comes and what it says: an icon beside each. */
+.event-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: var(--s5) 0 0;
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+.event-facts > div {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+
+.event-facts dt {
+  display: flex;
+  padding-top: 1px;
+  color: var(--muted);
+}
+
+.event-facts dd {
+  min-width: 0;
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.event-guests-count {
+  display: block;
+  margin-bottom: var(--s2);
+}
+
 .event-detail .attendees {
-  margin: var(--s2) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .event-detail .attendees li {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--s2);
-  padding: 2px 0;
+  font-size: var(--text-sm);
+}
+
+.event-detail .initials {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.event-detail .attendee-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-detail .attendee-answer {
+  flex: none;
+  color: var(--muted);
+}
+
+.event-detail .answer-accepted .attendee-answer {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.event-detail .answer-declined .attendee-answer {
+  color: var(--danger);
 }
 
 .event-detail .description {
-  margin-top: var(--s3);
+  color: var(--muted);
+  font-size: var(--text-sm);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* The day beside the mail, with 0: where the person panel otherwise is. */
@@ -4978,86 +5127,218 @@ button.tag.label:hover {
 }
 
 .sheet.event-editor {
-  width: min(540px, 92vw);
+  --event: var(--accent);
+  width: min(520px, 92vw);
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  padding: var(--s6) var(--s6) var(--s5);
+  border-top: 4px solid var(--event);
 }
 
-.event-editor .event-title-input {
-  margin-bottom: var(--s3);
-  padding: var(--s2) 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  outline: 0;
-  background: none;
-  font: 700 var(--text-lg) / 1.3 var(--font-display);
-}
-
-.event-editor .field {
-  margin: 0;
-}
-
-.event-editor .field > span:first-child {
-  width: 84px;
-}
-
-.event-editor .event-times {
+.event-editor-head {
   display: flex;
-  flex-direction: column;
-}
-
-.event-editor .event-time {
-  flex: 1;
-  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--s3);
 }
 
-.event-editor .event-time input {
-  flex: none;
+.event-editor-kind {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.event-editor label.check {
-  display: flex;
+/* The calendar, as a pill in its color. */
+.event-calendar-pick {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: var(--s2);
-  padding: var(--s2) 0;
+  gap: 6px;
+  padding: 3px var(--s2) 3px var(--s3);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--event) 14%, var(--raised));
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
-.event-editor textarea {
-  margin-top: var(--s3);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+.event-calendar-pick .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+.event-calendar-pick select {
+  appearance: none;
+  padding: 0 14px 0 0;
+  margin-right: -14px;
+  border: 0;
+  outline: 0;
   background: none;
   color: inherit;
   font: inherit;
-  resize: vertical;
+  cursor: pointer;
 }
 
-.event-editor .error {
-  margin: var(--s2) 0 0;
+.event-calendar-pick select:disabled {
+  margin-right: 0;
+  padding-right: 0;
+  cursor: default;
+  opacity: 1;
 }
 
-.event-editor .confirm-actions {
-  margin-top: var(--s5);
+.event-calendar-pick svg {
+  pointer-events: none;
+  color: var(--muted);
 }
 
-.event-detail .event-actions {
+.event-editor .event-title-input {
+  margin: var(--s3) 0 var(--s2);
+  padding: var(--s1) 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: 800 22px / 1.25 var(--font-display);
+  letter-spacing: var(--display-tracking);
+}
+
+.event-editor .event-title-input::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+/* Each row: an icon for what it is, and its field, which looks like text until it is pointed at. */
+.event-row {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: var(--s3);
+  align-items: start;
+  padding: var(--s1) 0;
+}
+
+.event-row-icon {
   display: flex;
-  gap: var(--s2);
-  margin: var(--s3) 0;
+  justify-content: center;
+  padding-top: 9px;
+  color: var(--muted);
 }
 
-.event-detail .event-actions .ghost,
-.event-detail .invite-answers .ghost {
+.event-row-field {
+  min-width: 0;
+}
+
+.event-editor .event-row-field > input,
+.event-editor .event-row-field > select,
+.event-editor .event-row-field > textarea,
+.event-editor .event-row-field .address input,
+.event-editor .event-when-line input {
+  width: 100%;
+  padding: 7px var(--s2);
+  margin-left: calc(-1 * var(--s2));
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.event-editor .event-row-field > :is(input, select, textarea):hover,
+.event-editor .event-row-field .address input:hover,
+.event-editor .event-when-line input:hover {
+  background: var(--chip);
+}
+
+.event-editor .event-row-field > :is(input, select, textarea):focus,
+.event-editor .event-row-field .address input:focus,
+.event-editor .event-when-line input:focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.event-editor .event-row-field .address {
+  display: flex;
+}
+
+.event-editor textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.event-when-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s1);
+}
+
+.event-editor .event-when-line input {
+  width: auto;
+  margin-left: 0;
+  font-weight: 600;
+}
+
+.event-editor .event-when-line input:first-child {
+  margin-left: calc(-1 * var(--s2));
+}
+
+.event-when-to {
+  color: var(--muted);
+}
+
+.event-when-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.event-editor label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.event-row > .event-row-field > label.check {
+  padding: 7px 0;
+}
+
+.event-zone {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
 }
 
-.event-detail .invite-answers {
-  margin: var(--s3) 0;
+.event-zone select {
+  max-width: 220px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.event-zone select:hover {
+  color: var(--fg);
+}
+
+.event-editor .error {
+  margin: var(--s2) 0 0 32px;
+}
+
+.event-editor .confirm-actions {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
 }
 
 /* An event that can be dragged moves; its bottom edge changes how long it is. */
@@ -5080,4 +5361,76 @@ button.tag.label:hover {
   bottom: 0;
   height: 6px;
   cursor: ns-resize;
+}
+
+/* The editor's menus and pickers say what they hold, not that they are menus, until pointed at. */
+.event-editor .event-row-field > select,
+.event-zone select {
+  appearance: none;
+  cursor: pointer;
+}
+
+.event-editor input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.event-editor input:hover::-webkit-calendar-picker-indicator,
+.event-editor input:focus::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+}
+
+/* The meeting link: one given, or one Google or Microsoft make. */
+.event-made-link {
+  margin: 0;
+  padding: 7px 0;
+}
+
+.event-made-link a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.event-make-link {
+  display: block;
+  margin-top: 2px;
+}
+
+/* While an event is dragged it stays, faded, where it was, and a ghost shows where it goes and when; held with ⌥, it is copied. */
+.event.dragged-from {
+  opacity: 0.35;
+}
+
+.event.ghost {
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--event) 28%, var(--bg));
+}
+
+.event.ghost.copying {
+  outline: 2px dashed var(--event);
+  outline-offset: -1px;
+}
+
+.event.ghost .event-when,
+.event.making-event .event-when,
+.event.dragging .event-when {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Empty time dragged over, which becomes a new event when let go. */
+.day-column.making {
+  cursor: ns-resize;
+}
+
+.event.making-event {
+  left: 0;
+  right: 4px;
+  z-index: 2;
+  pointer-events: none;
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg));
+  box-shadow: var(--shadow);
 }

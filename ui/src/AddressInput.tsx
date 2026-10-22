@@ -29,7 +29,19 @@ function suggest(list: Contact[], text: string, taken: string) {
 }
 
 /** A recipients field: comma-separated addresses, with people suggested as you type. */
-export function AddressInput({ value, onChange, autoFocus }: { value: string; onChange: (value: string) => void; autoFocus?: boolean }) {
+export function AddressInput({
+  value,
+  onChange,
+  autoFocus,
+  label,
+  placeholder,
+}: {
+  value: string
+  onChange: (value: string) => void
+  autoFocus?: boolean
+  label?: string
+  placeholder?: string
+}) {
   const [people, setPeople] = useState<Contact[]>([])
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
@@ -63,6 +75,8 @@ export function AddressInput({ value, onChange, autoFocus }: { value: string; on
       <input
         value={value}
         autoFocus={autoFocus}
+        aria-label={label}
+        placeholder={placeholder}
         spellCheck={false}
         onChange={(e) => (onChange(e.target.value), setOpen(true), setIndex(0))}
         onKeyDown={onKeyDown}

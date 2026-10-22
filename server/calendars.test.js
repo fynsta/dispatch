@@ -173,6 +173,14 @@ describe('occurrences', () => {
     expect(calendars.event(third.id)).toMatchObject({ summary: 'Standup', start: new Date(soon + 24 * HOUR).toISOString(), repeats: true })
     expect(calendars.event('nonsense')).toBeNull()
   })
+
+  it('takes a link given on a Join line as the link to join, whatever its host', async () => {
+    const own = [...lunch.slice(0, -2), 'SUMMARY:Call', 'DESCRIPTION:Join: https://video.example.org/room/42\n\nBring the numbers. https://zoom.us/j/1']
+    pages['/team.ics'] = { body: ics([own]) }
+    await calendars.subscribe(`${base}/team.ics`)
+    const [call] = calendars.between(soon, soon + 24 * HOUR)
+    expect(calendars.event(call.id).meeting).toBe('https://video.example.org/room/42')
+  })
 })
 
 describe('accounts’ calendars', () => {
@@ -315,6 +323,21 @@ describe('writing to an account’s calendar', () => {
     await calendars.respond(id, 'accepted')
     expect(done).toEqual([['respond', 'lunch', 'accepted']])
     await expect(calendars.respond(id, 'perhaps')).rejects.toThrow('not an answer')
+  })
+
+  it('leaves changing an invitation to its organizer, as Google and Outlook do, and has it declined rather than deleted', async () => {
+    const [, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
+    expect(lunchShown).toMatchObject({ summary: 'Lunch', mine: false })
+    expect(calendars.between(soon, soon + HOUR)[0]).toMatchObject({ summary: 'Standup', mine: true })
+    await expect(calendars.change(lunchShown.id, { summary: 'Mine now' })).rejects.toThrow('Only its organizer can change this event')
+    await expect(calendars.remove(lunchShown.id)).rejects.toThrow('Answer No to decline it')
+    expect(done).toEqual([])
+    // Called off, it can go.
+    stored['/cal/home/lunch.ics'] = stored['/cal/home/lunch.ics'].replace('SUMMARY:Lunch', 'SUMMARY:Lunch\r\nSTATUS:CANCELLED')
+    await calendars.refreshNow()
+    const [, cancelled] = calendars.between(soon, soon + 24 * HOUR)
+    await calendars.remove(cancelled.id)
+    expect(done).toEqual([['remove', '/cal/home/lunch.ics', 'all']])
   })
 
   it('refuses to write to a subscription', async () => {

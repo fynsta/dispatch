@@ -112,10 +112,10 @@ describe('the calendar', () => {
     await waitFor(() => expect(agendaRows()).toContain('Planning'))
     fireEvent.click(screen.getByText('Planning'))
     const detail = await screen.findByRole('complementary', { name: 'Event' })
-    await waitFor(() => expect(within(detail).getByRole('link', { name: 'Join' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij'))
+    await waitFor(() => expect(within(detail).getByRole('link', { name: 'Join Google Meet' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg-hij'))
     expect(detail).toHaveTextContent('Room 4')
     expect(detail).toHaveTextContent('Team')
-    expect(detail).toHaveTextContent('Anna Going')
+    expect(within(detail).getByText('Anna').closest('li')).toHaveTextContent('Going')
     expect(within(detail).getByRole('link', { name: 'https://docs.example/plan' })).toBeTruthy()
   })
 
@@ -330,6 +330,70 @@ describe('making and changing events', () => {
     fireEvent.click(within(detail).getByRole('button', { name: 'No' }))
     await waitFor(() => expect(server.changed.at(-1)).toEqual({ answered: 'Party@' + at(1, 20), answer: 'declined' }))
     expect(await screen.findByText(/You said no to “Party”/)).toBeTruthy()
+  })
+
+  it('gives an event a meeting link as a Join line atop its notes, and shows it in its own field again', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    pick('Dentist')
+    press('e')
+    let editor = await screen.findByRole('form', { name: 'Edit event' })
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Meeting link' }), { target: { value: 'zoom.us/j/123' } })
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Notes' }), { target: { value: 'Bring the card.' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', description: 'Join: https://zoom.us/j/123\n\nBring the card.' } }]))
+    server.eventDetails['Dentist@' + at(0, 16)] = { description: 'Join: https://zoom.us/j/123\n\nBring the card.', meeting: 'https://zoom.us/j/123' }
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit event' })).toBeNull())
+    press('e')
+    editor = await screen.findByRole('form', { name: 'Edit event' })
+    expect(within(editor).getByRole('textbox', { name: 'Meeting link' })).toHaveValue('https://zoom.us/j/123')
+    expect(within(editor).getByRole('textbox', { name: 'Notes' })).toHaveValue('Bring the card.')
+    fireEvent.change(within(editor).getByRole('textbox', { name: 'Meeting link' }), { target: { value: 'not a link' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    expect(await within(editor).findByRole('alert')).toHaveTextContent('not a web address')
+  })
+
+  it('declines an invitation for #, as Google and Outlook do, and leaves changing it to its organizer', async () => {
+    const server = withHome()
+    server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' } }
+    await start(server)
+    await openAgenda()
+    pick('Party')
+    press('e')
+    expect(await screen.findByText(/Only Lena Vogel can change “Party”/)).toBeTruthy()
+    press('#')
+    const asked = await screen.findByRole('alertdialog', { name: 'Decline “Party”?' })
+    expect(asked).toHaveTextContent('Only Lena Vogel can delete it')
+    fireEvent.click(within(asked).getByRole('button', { name: /Decline/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'declined' }]))
+    expect(server.requests('DELETE event')).toEqual([])
+  })
+
+  it('duplicates an event with ⌘D, in the editor, filled in, into its own calendar', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    pick('Dentist')
+    press('d', { metaKey: true })
+    const editor = await screen.findByRole('form', { name: 'New event' })
+    expect(within(editor).getByRole('textbox', { name: 'Title' })).toHaveValue('Dentist')
+    expect(within(editor).getByLabelText('Start time')).toHaveValue('16:00')
+    fireEvent.click(within(editor).getByRole('button', { name: /Make event/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Dentist', start: at(0, 16), end: at(0, 17) }) }]))
+  })
+
+  it('offers what to do with an event on a right-click: for an invitation, to answer it but not edit or delete it', async () => {
+    const server = await start(withHome())
+    await openAgenda()
+    const party = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Party'))!
+    fireEvent.contextMenu(party, { clientX: 300, clientY: 200 })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Duplicate…', 'Going: Yes', 'Going: Maybe', 'Going: No'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Going: Maybe' }))
+    await waitFor(() => expect(server.changed).toEqual([{ answered: 'Party@' + at(1, 20), answer: 'tentative' }]))
+    const dentist = [...document.querySelectorAll('.agenda-row')].find((r) => r.textContent?.includes('Dentist'))!
+    fireEvent.contextMenu(dentist, { clientX: 300, clientY: 200 })
+    const own = await screen.findByRole('menu')
+    expect(within(own).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit…', 'Duplicate…', 'Delete…'])
   })
 
   it('edits an event of one’s own with E, sending only what changed', async () => {
