@@ -2,13 +2,13 @@ import express from 'express'
 import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { jobs, removeAccount, saveAccount, saveJobs, saveLocalRules, saveMuted, setSecret, settings } from './accounts.js'
+import { jobs, removeAccount, saveAccount, saveCalendarChoices, saveJobs, saveLocalRules, saveMuted, setSecret, settings, updateSettings } from './accounts.js'
 import * as link from './link.js'
 
 // A Dispatch server as link.js sees it: what it was handed, and what it answers.
 let server
 let url
-const held = { accounts: {}, oauth: null, muted: null, rules: null, jobs: [], forgot: [] }
+const held = { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] }
 let down = false
 
 beforeAll(async () => {
@@ -21,6 +21,9 @@ beforeAll(async () => {
   app.put('/api/link/oauth', (req, res) => ((held.oauth = req.body.clients), res.json({})))
   app.put('/api/link/muted', (req, res) => ((held.muted = req.body.muted), res.json({})))
   app.put('/api/link/rules', (req, res) => ((held.rules = req.body.rules), res.json({})))
+  app.put('/api/link/calendars', (req, res) => ((held.calendars = req.body.choices), res.json({})))
+  app.put('/api/link/booking', (req, res) => ((held.booking = req.body), res.json({})))
+  app.get('/api/link/booking/links', (req, res) => res.json([{ id: 'o-abcdef' }]))
   app.get('/api/link/jobs', (req, res) => res.json(held.jobs))
   app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
   app.delete('/api/link/jobs/:id', (req, res) => {
@@ -39,7 +42,7 @@ afterAll(() => server.close())
 let account
 beforeEach(() => {
   resetData()
-  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, jobs: [], forgot: [] })
+  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, calendars: null, booking: null, jobs: [], forgot: [] })
   down = false
   account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
   setSecret(account.id, 'hunter2')
@@ -165,5 +168,40 @@ describe('linked', () => {
     expect(link.linked()).toBe(true)
     await link.unlink({ anyway: true })
     expect(link.linked()).toBe(false)
+  })
+
+  it('hands over the calendars followed, and booking once the server has a public address, which unlinking takes away', async () => {
+    saveCalendarChoices({ hidden: ['cal-1'] })
+    await link.link(url, 'tok')
+    expect(held.calendars).toMatchObject({ hidden: ['cal-1'] })
+    expect(held.booking).toEqual({ settings: null })
+    expect(link.bookable()).toBe(false)
+    updateSettings({ server: { ...settings().server, public: 'https://book.example.com' } })
+    await handedOver()
+    expect(link.bookable()).toBe(true)
+    expect(held.booking.address).toBe('https://book.example.com')
+    expect(held.booking.personal).toEqual({ id: expect.stringMatching(/^me-[2-9a-z]{6}$/), open: true })
+    expect(held.booking.settings).toMatchObject({ name: 'Me', title: '{name} and Me', lengths: [30, 60], zone: expect.any(String) })
+    expect(await link.booking('GET', '/links')).toEqual([{ id: 'o-abcdef' }])
+    // Booking turned off with the calendars hands over nothing to book with.
+    updateSettings({ calendar: false })
+    await handedOver()
+    expect(held.booking).toEqual({ settings: null })
+    updateSettings({ calendar: true })
+    await handedOver()
+    await link.unlink()
+    expect(held.booking).toEqual({ settings: null })
+  })
+})
+
+describe('the public address', () => {
+  it('takes only an https:// address that people outside reach', () => {
+    expect(link.publicProblem('https://book.example.com')).toBeNull()
+    expect(link.publicProblem('http://book.example.com')).toMatch(/https/)
+    expect(link.publicProblem('https://localhost:4517')).toMatch(/this machine/)
+    expect(link.publicProblem('https://box.tail1234.ts.net')).toMatch(/Tailscale/)
+    expect(link.publicProblem('https://100.101.102.103')).toMatch(/private/)
+    expect(link.publicProblem('https://192.168.1.20')).toMatch(/private/)
+    expect(link.publicProblem('nonsense')).toMatch(/address/)
   })
 })

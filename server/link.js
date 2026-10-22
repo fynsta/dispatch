@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto'
+import { DEFAULTS } from './availability.js'
+import { linkId } from './booking.js'
+import * as calendars from './calendars.js'
 import {
+  calendarChoices,
   getSecret,
   handedOver,
   hasSecret,
@@ -28,7 +32,11 @@ import * as log from './log.js'
  * stay on the Mac), and a snooze moved offline whose messages have no UIDs yet. What the Mac changes goes again, every
  * 20 seconds or at once when it changes; the server's own news (sent, not sent, no reply yet) is relayed to the window.
  *
- * Settings keep { server: { url } }; the token is kept as the passwords are, under TOKEN.
+ * Booking time (AVAILABILITY.md) goes through the server too, once it has a public address people outside reach it by:
+ * the Mac hands it which calendars it follows and Settings → Booking, and makes and lists the links for one message there.
+ *
+ * Settings keep { server: { url, public } } and { booking: { settings, personal: { id, open } } }; the token is kept as
+ * the passwords are, under TOKEN.
  */
 
 const TOKEN = 'dispatch-server'
@@ -61,6 +69,103 @@ export function safe(url) {
   if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.ts.net')) return true
   const [a, b] = host.split('.').map(Number)
   return a === 100 && b >= 64 && b < 128 && /^\d+\.\d+\.\d+\.\d+$/.test(host)
+}
+
+/** Why `url` can't be the address people outside reach the server by, in words; null when it can be. */
+export function publicProblem(url) {
+  let parsed
+  try {
+    parsed = new URL(url)
+  } catch {
+    return 'That isn’t an address.'
+  }
+  if (parsed.protocol !== 'https:') return 'People book through it from anywhere, so it needs an https:// address.'
+  const host = parsed.hostname.replace(/^\[|\]$/g, '')
+  if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.localhost')) return 'That address is this machine’s own, which nobody else reaches.'
+  if (host.endsWith('.ts.net')) return 'That is a Tailscale address, which only your own devices reach.'
+  const [a, b] = host.split('.').map(Number)
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) && ((a === 100 && b >= 64 && b < 128) || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b < 32)))
+    return 'That address is a private network’s, which people outside don’t reach.'
+  return null
+}
+
+/** The address people outside reach the server by, once given. */
+export const publicAddress = () => (linked() ? (settings().server?.public ?? null) : null)
+
+/** Whether booking time can show at all: linked to a server with a public address, and calendars on. */
+export const bookable = () => Boolean(publicAddress()) && settings().calendar !== false
+
+/**
+ * Sets the address people outside reach the server by, or takes it away with ''; returns whether a Dispatch server
+ * answered at it, which is as far as the Mac can tell, as it may be on the same network.
+ */
+export async function setPublic(address) {
+  if (!linked()) throw new Error('Link Dispatch to a server first.')
+  address = String(address ?? '').trim().replace(/\/+$/, '')
+  if (!address) {
+    updateSettings({ server: { ...settings().server, public: undefined } })
+    soon()
+    return { public: null, answers: null }
+  }
+  if (!/^[a-z]+:\/\//i.test(address)) address = `https://${address}`
+  const problem = publicProblem(address)
+  if (problem) throw new Error(problem)
+  updateSettings({ server: { ...settings().server, public: address } })
+  soon()
+  return { public: address, answers: await answersAt(address) }
+}
+
+/** Whether the server's booking pages answer at `address`. */
+export async function answersAt(address) {
+  try {
+    const res = await fetch(`${address}/book`, { signal: AbortSignal.timeout(10_000), redirect: 'follow' })
+    return res.headers.get('x-dispatch') === 'booking'
+  } catch {
+    return false
+  }
+}
+
+/** Settings → Booking as kept, with the user's own link made the first time it is asked for. */
+export function bookingSettings() {
+  const kept = settings().booking ?? {}
+  if (kept.personal?.id) return kept
+  const name = kept.settings?.name || listAccounts()[0]?.name || ''
+  const made = { ...kept, personal: { id: linkId(name), open: true } }
+  updateSettings({ booking: made })
+  return made
+}
+
+/** Settings → Booking to begin with, beside availability.js's: the first account's name, the first calendar written to. */
+export function bookingDefaults() {
+  const first = listAccounts()[0]
+  const name = first?.name || ''
+  const into = calendars.writable()[0]
+  const kind = listAccounts().find((a) => a.id === into?.source)?.kind
+  return {
+    ...DEFAULTS,
+    busyIn: null,
+    bookedIn: into?.id ?? null,
+    title: name ? `{name} and ${name.split(' ')[0]}` : '{name}',
+    place: ['google', 'microsoft'].includes(kind) ? 'meeting' : '',
+    notes: '',
+    name,
+    line: 'Pick a time for a call.',
+  }
+}
+
+/** What the server is handed of Settings → Booking: the settings with the defaults and this Mac's time zone, the link and the address. */
+function bookingHanded() {
+  if (!bookable()) return { settings: null }
+  const { settings: own = {}, personal } = bookingSettings()
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return { settings: { ...bookingDefaults(), ...own, zone }, personal, address: publicAddress() }
+}
+
+/** A request about booking to the server; throws in words, and when not linked. */
+export async function booking(method, path, body) {
+  if (!bookable()) throw Object.assign(new Error('Booking needs a Dispatch server with a public address.'), { status: 409 })
+  await tick()
+  return call(method, `/api/link/booking${path}`, body)
 }
 
 const hash = (value) => createHash('sha256').update(JSON.stringify(value)).digest('base64url')
@@ -122,6 +227,7 @@ export async function unlink({ anyway = false } = {}) {
     for (const id of Object.keys(handedOver().accounts ?? {})) await call('DELETE', `/api/link/accounts/${encodeURIComponent(id)}`)
     await call('PUT', '/api/link/muted', { muted: [] })
     await call('PUT', '/api/link/rules', { rules: {} })
+    await call('PUT', '/api/link/booking', { settings: null })
   } catch (error) {
     if (!anyway) throw new Error(`The server can’t be reached to take back what it runs (${error.message}).`)
   }
@@ -141,6 +247,7 @@ export function status() {
   return {
     linked: true,
     url: settings().server.url,
+    public: settings().server.public ?? null,
     ...state,
     waiting: jobs().filter(handable).length,
     accounts: Object.keys(handedOver().accounts ?? {}).length,
@@ -238,6 +345,11 @@ async function handOver() {
     if (hash(quiet) !== was.muted) (await call('PUT', '/api/link/muted', { muted: quiet }), (now.muted = hash(quiet)))
     const rules = localRules()
     if (hash(rules) !== was.rules) (await call('PUT', '/api/link/rules', { rules }), (now.rules = hash(rules)))
+    // Which calendars are followed, named and hidden, and the subscriptions: the server's free times read the same.
+    const choices = calendarChoices()
+    if (hash(choices) !== was.calendars) (await call('PUT', '/api/link/calendars', { choices }), (now.calendars = hash(choices)))
+    const book = bookingHanded()
+    if (hash(book) !== was.booking) (await call('PUT', '/api/link/booking', book), (now.booking = hash(book)))
   } finally {
     save()
   }

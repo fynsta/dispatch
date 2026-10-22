@@ -273,6 +273,11 @@ export const saveMuted = (list) => write('muted.json', list)
 export const handedOver = () => read('link.json', {})
 export const saveHandedOver = (state) => write('link.json', state)
 
+// On a Dispatch server, what booking.js keeps: the booking settings and link the Mac handed it, the links for one message
+// and the bookings made, as AVAILABILITY.md has it.
+export const bookingData = () => read('booking.json', {})
+export const saveBookingData = (data) => write('booking.json', data)
+
 // What the user did to mail while its server could not be reached, as outbox.js keeps it until it is done.
 export const outbox = () => read('outbox.json', [])
 export const saveOutbox = (list) => write('outbox.json', list)

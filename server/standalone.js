@@ -33,6 +33,8 @@ const port = Number(process.env.DISPATCH_PORT) || 4517
 const server = await startServer({
   host: process.env.DISPATCH_HOST || '0.0.0.0',
   anyHost: true,
+  // The booking pages people outside book time through (booking.js), never on the app's own server.
+  booking: true,
   port,
   token,
   staticDir: fileURLToPath(new URL('../dist/ui', import.meta.url)),

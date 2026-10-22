@@ -8,6 +8,7 @@ import { startAiStub } from '../test/ai-stub.js'
 import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
+import * as booking from './booking.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import * as tasks from './tasks.js'
@@ -1394,6 +1395,104 @@ describe('calendars', () => {
   it('refuses a span that is not one, and an event that has gone', async () => {
     expect((await api('occurrences?from=tomorrow&to=later')).body).toEqual({ error: 'That is not a span of time.' })
     expect((await api('event?id=gone')).status).toBe(404)
+  })
+})
+
+describe('booking pages', () => {
+  // A calendar with a board meeting tomorrow at ten, whose title, place and guests are no one else's business.
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  tomorrow.setHours(10, 0, 0, 0)
+  const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+  const site = createServer((req, res) =>
+    res.writeHead(200, { 'content-type': 'text/calendar' }).end(
+      ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Work', 'BEGIN:VEVENT', 'UID:board', `DTSTART:${stamp(tomorrow)}`, `DTEND:${stamp(new Date(+tomorrow + 3600_000))}`, 'SUMMARY:Secret board meeting', 'LOCATION:Room Moon', 'ATTENDEE;CN=Cleo:mailto:cleo@example.com', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+    ),
+  )
+  let pages
+  let pagesServer
+  beforeAll(async () => {
+    await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
+    const listen = vi.spyOn(Server.prototype, 'listen')
+    const started = await startServer({ port: 0, token: 'other-token', staticDir, booking: true, anyHost: true })
+    pagesServer = listen.mock.contexts[0]
+    listen.mockRestore()
+    pages = new URL(started.url).origin
+  })
+  afterAll(async () => {
+    site.close()
+    pagesServer.closeAllConnections()
+    await new Promise((resolve) => pagesServer.close(resolve))
+  })
+  beforeEach(() => {
+    calendars.close()
+    booking.resetLimits()
+  })
+  const all = { 0: [['00:00', '24:00']], 1: [['00:00', '24:00']], 2: [['00:00', '24:00']], 3: [['00:00', '24:00']], 4: [['00:00', '24:00']], 5: [['00:00', '24:00']], 6: [['00:00', '24:00']] }
+  const setUp = () =>
+    booking.configure({
+      settings: { hours: all, notice: 0, ahead: 3, lengths: [60], zone: 'Europe/Berlin', bookedIn: 'nowhere', name: 'Fynn Starke', line: 'Pick a time for a call.' },
+      personal: { id: 'fynn-abc234', open: true },
+      address: 'https://book.example.com',
+    })
+
+  it('are only on a server of its own, never on the app’s', async () => {
+    expect((await fetch(`${base}/book`)).headers.get('x-dispatch')).toBeNull()
+    expect((await fetch(`${base}/book/fynn-abc234`)).status).toBe(404)
+    const home = await fetch(`${pages}/book`)
+    expect(home.status).toBe(200)
+    expect(home.headers.get('x-dispatch')).toBe('booking')
+    expect(home.headers.get('content-security-policy')).toContain("default-src 'none'")
+  })
+
+  it('show free times only, never what fills the rest, and ask for no token, which reaches nothing else', async () => {
+    setUp()
+    await fetch(`${pages}/api/calendars`, { method: 'POST', headers: { 'x-dispatch-token': 'other-token', 'content-type': 'application/json' }, body: JSON.stringify({ url: `http://127.0.0.1:${site.address().port}/work.ics` }) })
+    const res = await fetch(`${pages}/book/fynn-abc234/times?length=60`)
+    expect(res.status).toBe(200)
+    const sent = await res.text()
+    const { times } = JSON.parse(sent)
+    expect(times.length).toBeGreaterThan(10)
+    expect(times.map((t) => t.start)).not.toContain(tomorrow.toISOString())
+    expect(times.map((t) => t.start)).toContain(new Date(+tomorrow + 3600_000).toISOString())
+    expect(Object.keys(times[0]).sort()).toEqual(['end', 'start'])
+    for (const word of ['Secret', 'board', 'Moon', 'cleo', 'Work']) expect(sent).not.toContain(word)
+    const page = await (await fetch(`${pages}/book/fynn-abc234?tz=Europe/Berlin&day=${tomorrow.toLocaleDateString('sv')}`)).text()
+    expect(page).toContain('Book time with Fynn Starke')
+    expect(page).toContain('11:00')
+    for (const word of ['Secret', 'Moon', 'cleo']) expect(page).not.toContain(word)
+    expect((await fetch(`${pages}/api/calendars`)).status).toBe(401)
+    expect((await fetch(`${pages}/api/calendars?token=x`, { headers: { cookie: 'fynn-abc234' } })).status).toBe(401)
+  })
+
+  it('say a link is closed, and nothing else, not even whose it was', async () => {
+    setUp()
+    const res = await fetch(`${pages}/book/fynn-zzzzzz`)
+    expect(res.status).toBe(404)
+    const page = await res.text()
+    expect(page).toContain('This link is closed.')
+    expect(page).not.toContain('Fynn')
+    expect((await fetch(`${pages}/book/fynn-zzzzzz`, { method: 'POST', body: new URLSearchParams({ name: 'A', address: 'a@example.com' }) })).status).toBe(410)
+  })
+
+  it('cancel nothing when a cancel link is only opened', async () => {
+    setUp()
+    const res = await fetch(`${pages}/book/cancel/aaaaaaaaaaaaaaaaaaaa`)
+    expect(res.status).toBe(404)
+    expect(await res.text()).toContain('can’t be cancelled here any more')
+  })
+
+  it('speak German to a browser that asks for it', async () => {
+    setUp()
+    const page = await (await fetch(`${pages}/book/fynn-abc234`, { headers: { 'accept-language': 'de-CH,de;q=0.9,en;q=0.5' } })).text()
+    expect(page).toContain('Termin mit Fynn Starke buchen')
+  })
+
+  it('keep to the limits on requests', async () => {
+    setUp()
+    let last
+    for (let i = 0; i < 61; i++) last = await fetch(`${pages}/book`)
+    expect(last.status).toBe(429)
   })
 })
 

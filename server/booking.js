@@ -1,0 +1,293 @@
+import { randomInt } from 'node:crypto'
+import { bookingData, saveBookingData } from './accounts.js'
+import { freeTimes, isFree, settled } from './availability.js'
+import * as log from './log.js'
+
+/*
+ * Booking time with the user, on a Dispatch server of their own (see AVAILABILITY.md): their booking link, which always
+ * works, and links for one message, booked once. The Mac hands over the settings and the link (`configure`); the server
+ * makes the links for one message, offers the free times, books and cancels. Kept in booking.json:
+ *
+ *   { settings, personal: { id, open }, address,
+ *     links: [{ id, made, until, length, days, to: [address], booked: null | { at, start, uid } }],
+ *     bookings: [{ token, link, made, start, end, calendar, uid, name }] }
+ *
+ * What it does to calendars and mail goes through `deps`, which index.js gives it (`start`):
+ *   busy(from, to, calendars)       what takes up the time in those calendars (ids, or null for all shown): [{ start, end, allDay }]
+ *   refresh(calendars)              fetches them now; true when every one was fetched
+ *   create(calendar, draft)         makes the event and sends its invitation; { uid }
+ *   occurrence(calendar, uid)       the event as it is now, or null once it has gone
+ *   remove(calendar, uid)           deletes it, telling the guests
+ *   notice(text)                    tells the Mac
+ */
+
+// Random letters that can't be mistaken for each other: no 0, 1, i, l or o.
+const LETTERS = '23456789abcdefghjkmnpqrstuvwxyz'
+export const randomLetters = (n) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.length)]).join('')
+
+/** A new booking link: the start of a name, or 'o' for one message's, and six random letters. */
+export function linkId(name) {
+  const word = String(name ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .match(/[a-z]+/)?.[0]
+    ?.slice(0, 16)
+  return `${word || 'book'}-${randomLetters(6)}`
+}
+
+const DAY = 86_400_000
+const MINUTE = 60_000
+// A link for one message runs out two weeks after it is made; a booking's token once its meeting is over.
+const RUNS = 14 * DAY
+const MOST_GUESTS = 2
+const HOURLY = 5
+const LIMITS = { one: 60, all: 600 }
+
+let deps = {
+  busy: () => [],
+  refresh: async () => true,
+  create: async () => ({ uid: null }),
+  occurrence: () => null,
+  remove: async () => {},
+  notice: () => {},
+}
+
+export function start(given) {
+  deps = { ...deps, ...given }
+}
+
+/** What booking.json holds, without bookings whose meeting is over. */
+function load(now = Date.now()) {
+  const data = { settings: null, personal: null, address: null, links: [], bookings: [], ...bookingData() }
+  data.bookings = data.bookings.filter((b) => Date.parse(b.end) > now)
+  return data
+}
+const save = (data) => saveBookingData(data)
+
+/** Whether there is anything to book: settings from the Mac, an address people reach the server by, a calendar to book in. */
+export const ready = () => {
+  const { settings, address } = load()
+  return Boolean(settings?.bookedIn && address)
+}
+
+/**
+ * Takes the booking settings, the user's own link and the server's public address from the Mac; null takes them all
+ * away, and with them every link and booking kept.
+ */
+export function configure(given) {
+  if (!given?.settings) return save({})
+  const data = load()
+  save({ ...data, settings: given.settings, personal: given.personal ?? null, address: String(given.address ?? '').replace(/\/+$/, '') || null })
+}
+
+const settingsOf = (data) => settled(data.settings)
+export const urlOf = (data, id) => `${data.address}/book/${id}`
+
+/** Makes a link for one message: meetings of `length` minutes on `days`, for the people it goes to. */
+export function makeLink({ length, days, to }, now = Date.now()) {
+  const data = load(now)
+  if (!data.settings) throw Object.assign(new Error('Booking isn’t set up on the server yet.'), { status: 409 })
+  const s = settingsOf(data)
+  length = Number(length)
+  if (!s.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw Object.assign(new Error('That isn’t a length a meeting can have.'), { status: 400 })
+  const link = {
+    id: `o-${randomLetters(6)}`,
+    made: new Date(now).toISOString(),
+    until: new Date(now + RUNS).toISOString(),
+    length,
+    days: Array.isArray(days) ? days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [],
+    to: (Array.isArray(to) ? to : []).map((a) => String(a).trim().toLowerCase()).filter(isAddress),
+    booked: null,
+  }
+  save({ ...data, links: [...data.links.filter((l) => Date.parse(l.until) > now), link] })
+  log.info('booking: made a link for one message', { days: link.days.length })
+  return { ...link, url: urlOf(data, link.id) }
+}
+
+/** The links for one message still open, newest first. */
+export function openLinks(now = Date.now()) {
+  const data = load(now)
+  return data.links
+    .filter((l) => !l.booked && Date.parse(l.until) > now)
+    .map((l) => ({ ...l, url: urlOf(data, l.id) }))
+    .reverse()
+}
+
+export function closeLink(id) {
+  const data = load()
+  save({ ...data, links: data.links.filter((l) => l.id !== id) })
+}
+
+/** A link by its ID, if it is open: { kind, lengths, days, to }; null for one that is closed, booked or run out. */
+function find(data, id, now) {
+  if (!data.settings || !data.address) return null
+  if (data.personal?.id && data.personal.id === id) return data.personal.open === false ? null : { kind: 'personal', id, lengths: settingsOf(data).lengths }
+  const link = data.links.find((l) => l.id === id)
+  if (!link || link.booked || Date.parse(link.until) <= now) return null
+  return { kind: 'message', id, lengths: [link.length], days: link.days.length ? link.days : undefined, to: link.to, until: link.until }
+}
+
+/** What the page shows of an open link: the name, the line, the lengths, the address to fill in; null for none. */
+export function about(id, now = Date.now()) {
+  const data = load(now)
+  const link = find(data, id, now)
+  if (!link) return null
+  const s = settingsOf(data)
+  return { kind: link.kind, name: s.name || '', line: s.line || '', lengths: link.lengths, zone: s.zone || 'UTC', to: link.to?.length === 1 ? link.to[0] : '' }
+}
+
+/**
+ * What takes up the time from now as far ahead as the settings offer, in the calendars that count, and the bookings made,
+ * which take theirs before the calendar shows them.
+ */
+function busyFor(data, now) {
+  const s = settingsOf(data)
+  const own = data.bookings.map((b) => ({ start: b.start, end: b.end }))
+  return [...deps.busy(now - DAY, now + (s.ahead + 2) * DAY, Array.isArray(s.busyIn) ? s.busyIn : null), ...own]
+}
+const booked = (data) => data.bookings.map((b) => b.start)
+
+/** The free times of an open link for a meeting of `length` minutes: [{ start, end }]; none for a link that isn't open. */
+export function times(id, length, now = Date.now()) {
+  const data = load(now)
+  const link = find(data, id, now)
+  if (!link || !link.lengths.includes(Number(length))) return []
+  const s = settingsOf(data)
+  return freeTimes(s, { busy: busyFor(data, now), booked: booked(data), now, length: Number(length), days: link.days })
+}
+
+/** The free times for the Mac's picker, for a length and the days it shows. */
+export function free(length, now = Date.now()) {
+  const data = load(now)
+  if (!data.settings) return []
+  const s = settingsOf(data)
+  return freeTimes(s, { busy: busyFor(data, now), booked: booked(data), now, length: Number(length) })
+}
+
+/** Why a booking was refused, as the page says it: 'closed', 'taken', 'later' or 'form'. */
+const refused = (why, message = why) => Object.assign(new Error(message), { refused: why })
+const isAddress = (a) => typeof a === 'string' && a.length <= 254 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(a)
+
+/** A name as it may go into a title: one line, no links, at most 60 characters. */
+export function cleanName(name) {
+  return String(name ?? '')
+    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
+    .replace(/\b(https?:\/\/|www\.)\S*/gi, ' ')
+    .replace(/\S+\.(com|net|org|de|ch|io|ru|cn|xyz|info|biz|top|co|me|app|link|ly)\b\S*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .trim()
+}
+
+const whenText = (start, zone) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+    .format(new Date(start))
+
+// Bookings are made one at a time, so that two people can't take the same time.
+let queue = Promise.resolve()
+
+/**
+ * Books a time on an open link, for { start, length, name, address, guests, note }; returns { start, end, address }, or
+ * throws with `refused` saying why. The calendars that count are fetched first, and the time checked against them and the
+ * link's rules again, whatever the page offered.
+ */
+export function book(id, form, now = Date.now()) {
+  const run = queue.then(() => booking(id, form, now))
+  queue = run.catch(() => {})
+  return run
+}
+
+async function booking(id, form, now) {
+  const data = load(now)
+  const link = find(data, id, now)
+  if (!link) throw refused('closed')
+  const s = settingsOf(data)
+  const name = cleanName(form.name)
+  const address = String(form.address ?? '').trim().toLowerCase()
+  const guests = [...new Set((Array.isArray(form.guests) ? form.guests : [form.guests]).map((g) => String(g ?? '').trim().toLowerCase()).filter(Boolean))]
+  if (!name || !isAddress(address) || guests.length > MOST_GUESTS || !guests.every(isAddress)) throw refused('form')
+  const length = Number(form.length)
+  if (!link.lengths.includes(length)) throw refused('taken')
+  if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - 3600_000).length >= HOURLY) throw refused('later')
+  const counting = Array.isArray(s.busyIn) ? s.busyIn : null
+  if (!(await deps.refresh(counting))) throw refused('later', 'A calendar that counts could not be fetched.')
+  if (!isFree(s, form.start, length, { busy: busyFor(data, now), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
+  const start = new Date(Date.parse(form.start)).toISOString()
+  const end = new Date(Date.parse(start) + length * MINUTE).toISOString()
+  const token = randomLetters(20)
+  const cancelUrl = `${data.address}/book/cancel/${token}`
+  const draft = {
+    summary: (s.title || '{name}').replace(/\{name\}/g, name).slice(0, 200),
+    start,
+    end,
+    allDay: false,
+    timeZone: s.zone,
+    ...(s.place === 'meeting' ? { meeting: true } : s.place ? { location: s.place } : {}),
+    description: [s.notes, `To cancel: ${cancelUrl}`].filter(Boolean).join('\n\n'),
+    guests: [{ name, address }, ...guests.map((g) => ({ name: '', address: g }))],
+  }
+  const { uid } = await deps.create(s.bookedIn, draft)
+  // Whatever happened meanwhile, the booking is read again before it is kept.
+  const after = load(now)
+  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar: s.bookedIn, uid, name })
+  if (link.kind === 'message') after.links = after.links.map((l) => (l.id === id ? { ...l, booked: { at: new Date(now).toISOString(), start, uid } } : l))
+  save(after)
+  log.info('booking: booked', { link: link.kind, guests: guests.length })
+  const note = String(form.note ?? '').trim().slice(0, 1000)
+  // The note is the Mac's alone: never in the event, which goes to the guests, nor in the mail.
+  deps.notice(`${name} booked ${whenText(start, s.zone || 'UTC')}${note ? `: “${note}”` : '.'}`)
+  return { start, end, address }
+}
+
+/** A booking by its cancel token: { name, start, end, zone, gone } where `gone` says it was deleted or moved meanwhile; null for none. */
+export function cancelling(token, now = Date.now()) {
+  const data = load(now)
+  const b = data.bookings.find((x) => x.token === token)
+  if (!b) return null
+  const s = settingsOf(data)
+  const occurrence = b.uid ? deps.occurrence(b.calendar, b.uid) : null
+  return { name: s.name || '', title: (s.title || '{name}').replace(/\{name\}/g, b.name), start: b.start, end: b.end, zone: s.zone || 'UTC', gone: !occurrence || Date.parse(occurrence.start) !== Date.parse(b.start), link: b.link === data.personal?.id ? urlOf(data, b.link) : null }
+}
+
+/**
+ * Cancels the booking `token` names: deletes its event, which tells the guests, gives a link for one message its time back
+ * while it runs, and tells the Mac. Returns what `cancelling` does; a booking already gone is only forgotten.
+ */
+export async function cancel(token, now = Date.now()) {
+  const was = cancelling(token, now)
+  if (!was) throw refused('closed')
+  const data = load(now)
+  const b = data.bookings.find((x) => x.token === token)
+  if (!was.gone) await deps.remove(b.calendar, b.uid)
+  const after = load(now)
+  after.bookings = after.bookings.filter((x) => x.token !== token)
+  after.links = after.links.map((l) => (l.id === b.link && l.booked ? { ...l, booked: null } : l))
+  save(after)
+  if (!was.gone) deps.notice(`${b.name} cancelled ${whenText(b.start, was.zone)}.`)
+  log.info('booking: cancelled', { gone: was.gone })
+  return was
+}
+
+// Requests to /book, by address, in the last minute; in memory only.
+const hits = new Map()
+let all = []
+
+/** Whether a request to /book from `ip` is within the limits: 60 a minute from one address, 600 from all. */
+export function allowed(ip, now = Date.now()) {
+  const since = now - MINUTE
+  all = all.filter((t) => t > since)
+  const mine = (hits.get(ip) ?? []).filter((t) => t > since)
+  if (mine.length >= LIMITS.one || all.length >= LIMITS.all) return false
+  mine.push(now)
+  all.push(now)
+  hits.set(ip, mine)
+  if (hits.size > 10_000) for (const [key, times] of hits) if (!times.some((t) => t > since)) hits.delete(key)
+  return true
+}
+
+export function resetLimits() {
+  hits.clear()
+  all = []
+}

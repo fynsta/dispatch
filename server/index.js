@@ -3,12 +3,14 @@ import { simpleParser } from 'mailparser'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { basename } from 'node:path'
-import { getAccount, jobs, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
 import * as addressBooks from './addressbooks.js'
 import * as caldav from './caldav.js'
+import * as booking from './booking.js'
+import { bookedPage, cancelledPage, cancelPage, closedPage, homePage, languageOf, linkPage, ZONE_SCRIPT, zoneOr } from './bookpage.js'
 import { block, unblock } from './block.js'
 import * as calendars from './calendars.js'
 import * as gcal from './gcal.js'
@@ -81,7 +83,7 @@ import { writing } from './write.js'
  * `windows.view(id, link)` opens another main window, known by `id`, which the server then tells to go to the dispatch:
  * link `link`; with one, the window shows that alone, and its size suits it.
  */
-export async function startServer({ host = '127.0.0.1', anyHost = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -278,10 +280,42 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     },
     { leave: (job) => link.linked() && link.handable(job) },
   )
-  // What the server says, mail it sent or couldn't, is told here as if this Mac had done it.
+  // What the server says, mail it sent or couldn't, is told here as if this Mac had done it. A booking made or cancelled
+  // there is in the calendar at once.
   link.start((event) => {
     broadcast(event)
     if (event.alert) onAlert?.(event.text)
+    if (event.booking && calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+  })
+
+  // Booking time with the user, on a server of their own (booking.js): what it reads and writes of the calendars.
+  booking.start({
+    busy: (from, to, ids) =>
+      calendars
+        .between(from, to, { hidden: Boolean(ids) })
+        .filter((o) => o.busy && (!ids || ids.includes(o.calendar)))
+        .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay })),
+    refresh: async (ids) => {
+      const counting = ids ?? calendars.list().filter((c) => !c.hidden).map((c) => c.id)
+      for (const id of counting) await calendars.fetchNow(id)
+      return counting.every(calendars.fetched)
+    },
+    create: async (calendar, draft) => {
+      const { mail, uid } = await calendars.create(calendar, draftOf(draft))
+      await mailGuests(ownerOfCalendar(calendar), mail)
+      broadcast({ type: 'calendar' })
+      return { uid }
+    },
+    occurrence: (calendar, uid) => calendars.occurrenceOf(calendar, uid),
+    remove: async (calendar, uid) => {
+      const occurrence = calendars.occurrenceOf(calendar, uid)
+      if (!occurrence) return
+      const owner = ownerOfCalendar(calendar)
+      const { mail } = await calendars.remove(occurrence.id)
+      await mailGuests(owner, mail)
+      broadcast({ type: 'calendar' })
+    },
+    notice: (text) => broadcast({ type: 'notice', text, alert: true, booking: true }),
   })
 
   // What the user does to mail while its server cannot be reached waits in the outbox until it can; see outbox.js.
@@ -303,6 +337,73 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
   // A server of its own (standalone.js) answers to its own name, behind the token.
   app.use((req, res, next) => (anyHost || /^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
+
+  // The booking pages (booking.js, bookpage.js), the only ones without the token, on a server of its own alone: people
+  // outside see the free times of a link that is open, book one, and cancel what they booked. Nothing else.
+  if (bookingPages) {
+    // Behind a reverse proxy, as such a server usually is, who asks is who the proxy says; the limits go by that.
+    app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+    const lang = (req) => languageOf(req.get('accept-language'))
+    const form = express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 })
+    app.use('/book', (req, res, next) => {
+      res.set({
+        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
+        'x-robots-tag': 'noindex',
+        'x-dispatch': 'booking',
+      })
+      if (booking.allowed(req.ip)) return next()
+      res.status(429).type('text').send(lang(req) === 'de' ? 'Versuche es später noch einmal.' : 'Try again later.')
+    })
+    app.get('/book', (req, res) => res.send(homePage({ lang: lang(req) })))
+    app.get('/book/zone.js', (req, res) => res.type('js').send(ZONE_SCRIPT))
+    app.get('/book/cancel/:token', (req, res) => {
+      const found = booking.cancelling(req.params.token)
+      res.status(found && !found.gone ? 200 : 404).send(cancelPage({ lang: lang(req), token: req.params.token, booking: found }))
+    })
+    app.post('/book/cancel/:token', form, async (req, res) => {
+      try {
+        const was = await booking.cancel(req.params.token)
+        res.send(was.gone ? cancelPage({ lang: lang(req), booking: was }) : cancelledPage({ lang: lang(req), booking: was }))
+      } catch (error) {
+        if (!error.refused) log.warn('booking: could not cancel', { error })
+        res.status(error.refused ? 404 : 503).send(cancelPage({ lang: lang(req), booking: null }))
+      }
+    })
+    // The free times alone, start and end, as JSON.
+    app.get('/book/:link/times', (req, res) => {
+      const about = booking.about(req.params.link)
+      if (!about) return res.status(404).json({ error: 'This link is closed.' })
+      const length = about.lengths.includes(Number(req.query.length)) ? Number(req.query.length) : about.lengths[0]
+      res.json({ length, lengths: about.lengths, times: booking.times(req.params.link, length) })
+    })
+    const showLink = (req, res, { status = 200, error, form: given, start } = {}) => {
+      const id = req.params.link
+      const about = booking.about(id)
+      if (!about) return res.status(404).send(closedPage({ lang: lang(req) }))
+      const asked = given ?? req.query
+      const length = about.lengths.includes(Number(asked.length)) ? Number(asked.length) : about.lengths[0]
+      const tz = zoneOr(String(asked.tz ?? ''), about.zone)
+      const times = booking.times(id, length)
+      const day = String(req.query.day ?? '')
+      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, form: given }))
+    }
+    app.get('/book/:link', (req, res) => showLink(req, res))
+    app.post('/book/:link', form, async (req, res) => {
+      const given = { ...req.body, guests: [].concat(req.body.guests ?? []).filter(Boolean) }
+      try {
+        const made = await booking.book(req.params.link, given)
+        res.send(bookedPage({ lang: lang(req), tz: zoneOr(String(given.tz ?? ''), booking.about(req.params.link)?.zone ?? 'UTC'), ...made }))
+      } catch (error) {
+        if (error.refused === 'closed') return res.status(410).send(closedPage({ lang: lang(req) }))
+        if (error.refused === 'form') return showLink(req, res, { status: 400, error: 'form', form: given, start: given.start })
+        if (error.refused === 'taken') return showLink(req, res, { status: 409, error: 'taken', form: { tz: given.tz, length: given.length } })
+        if (!error.refused) log.warn('booking: could not book', { error })
+        showLink(req, res, { status: 503, error: 'later', form: { tz: given.tz, length: given.length } })
+      }
+    })
+  }
 
   app.get('/oauth/callback', async (req, res) => {
     try {
@@ -997,6 +1098,41 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     }
   })
 
+  // The address people outside reach the server by, for booking time; '' takes it away, and every booking link with it.
+  app.put('/api/server/public', async (req, res) => {
+    try {
+      res.json(await link.setPublic(req.body.address))
+    } catch (error) {
+      res.status(400).json({ error: error.message })
+    }
+  })
+
+  // Settings → Booking, the user's own link, and the links for one message, made and kept on the server (booking.js);
+  // `available` false while there is no server with a public address, or calendars are off, and nothing of it shows.
+  app.get('/api/booking', (req, res) => {
+    if (!link.bookable()) return res.json({ available: false })
+    const { settings: own = {}, personal } = link.bookingSettings()
+    res.json({ available: true, settings: { ...link.bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}` })
+  })
+  app.put('/api/booking', (req, res) => {
+    const kept = link.bookingSettings()
+    const { personal, ...own } = req.body ?? {}
+    const open = typeof personal?.open === 'boolean' ? personal.open : kept.personal.open
+    updateSettings({ booking: { settings: { ...kept.settings, ...own }, personal: { ...kept.personal, open } } })
+    res.json({})
+  })
+  // A new link of the user's own: the old one stops working.
+  app.post('/api/booking/renew', (req, res) => {
+    const kept = link.bookingSettings()
+    const name = kept.settings?.name || link.bookingDefaults().name
+    updateSettings({ booking: { ...kept, personal: { id: booking.linkId(name), open: true } } })
+    res.json({})
+  })
+  app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET', '/links')))
+  app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST', '/links', req.body)))
+  app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
+  app.get('/api/booking/free', async (req, res) => res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}`)))
+
   // What a Mac linked to this server hands it, as link.js there does: its accounts with their passwords or sign-ins, the
   // sign-in clients, muted conversations, Dispatch's own filters and jobs, which this server then runs as its own.
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
@@ -1039,6 +1175,20 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     if (!job) return res.status(404).json({ error: 'That has gone already, or is being sent.' })
     res.json({ job })
   })
+  app.put('/api/link/calendars', (req, res) => {
+    const { subscriptions, names, colors, hidden } = req.body.choices ?? {}
+    saveCalendarChoices({ subscriptions: subscriptions ?? [], names: names ?? {}, colors: colors ?? {}, hidden: hidden ?? [] })
+    if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+    res.json({})
+  })
+  app.put('/api/link/booking', (req, res) => {
+    booking.configure(req.body)
+    res.json({})
+  })
+  app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
+  app.post('/api/link/booking/links', (req, res) => res.json(booking.makeLink(req.body)))
+  app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
+  app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length))))
   app.post('/api/link/forget', (req, res) => {
     schedule.forget(req.body.accountId, req.body.folder, req.body.items ?? [])
     res.json({})

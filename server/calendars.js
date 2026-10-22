@@ -687,14 +687,29 @@ function resourceFor(id) {
 /** The calendars events can be made in, by name. */
 export const writable = () => list().filter((c) => c.writable && c.source !== SUBSCRIPTION && writerOf(kindOf(c.source)))
 
-/** Makes an event from a draft (see events.js) in a calendar; returns { mail }. */
+/**
+ * Makes an event from a draft (see events.js) in a calendar; returns { mail, uid }, `uid` the event's as it came back, or
+ * null when the source names it by what it didn't say.
+ */
 export async function create(calendarId, draft) {
   const { calendar, account, writer } = writerFor(calendarId)
   const result = await writer.create(account, calendar, draft)
   log.info('calendars: event made', { calendar: calendarId })
   await refresh(calendarId)
-  return { mail: result?.mail ?? [] }
+  const made = data()
+    .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
+    .get(calendarId, result?.href ?? '', result?.uid ?? '')
+  return { mail: result?.mail ?? [], uid: made?.uid ?? null }
 }
+
+/** The first occurrence of the event `uid` in a calendar, as `between` gives it; null once it has gone. */
+export function occurrenceOf(calendarId, uid) {
+  const row = data().prepare('SELECT * FROM occurrences WHERE calendar = ? AND uid = ? ORDER BY start_ms LIMIT 1').get(calendarId, uid)
+  return row ? shape(row) : null
+}
+
+/** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
+export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
 
 /** Changes an occurrence, `which` 'one' or 'all' of a repeating event's; returns { mail }. */
 export async function change(id, patch, { which = 'all' } = {}) {
@@ -754,7 +769,7 @@ const absoluteHref = (calendar, href) => new URL(href, calendar.remote).href
 async function davCreate(account, calendar, draft) {
   const { uid, ics } = newEvent(draft, { organizer: meOf(account) })
   await caldav.put(account, caldav.hrefFor(calendar.remote, uid), ics)
-  return { mail: await invitations(account, calendar, ics, uid, { guests: guestsOf(ics, uid, account.email) }) }
+  return { uid, mail: await invitations(account, calendar, ics, uid, { guests: guestsOf(ics, uid, account.email) }) }
 }
 
 async function davUpdate(account, calendar, resource, patch, { which }) {
