@@ -4,7 +4,8 @@ set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
 # Apple's Reminders come through EventKit, by native/reminders.swift, which goes into the app's Resources; Info.plist
-# says why Dispatch asks for them, which macOS shows when it asks.
+# says why Dispatch asks for them, which macOS shows when it asks. native/keychain.swift, the helper for S/MIME keys in
+# the Keychain, is built with it.
 npm run helper
 # Dictation's helper for Apple's speech recognition, and whisper.cpp's server where vendor/whisper/ has one.
 scripts/build-speech.sh
@@ -19,7 +20,7 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(ui|scripts|site|assets|native|vendor|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"

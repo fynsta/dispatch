@@ -1839,6 +1839,31 @@ main {
   margin: var(--s2) 0;
 }
 
+/* The identities in the Keychain, one to use. */
+.keychain-identities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.keychain-identities li {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.keychain-identities li > span {
+  flex: 1;
+}
+
+.keychain-identities svg {
+  flex: none;
+  color: var(--accent);
+}
+
 /* A PGP key's fingerprint, in groups of four, to compare by eye. */
 .certificate .fingerprint {
   display: block;

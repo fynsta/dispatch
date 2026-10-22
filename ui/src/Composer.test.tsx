@@ -227,6 +227,26 @@ describe('encrypting', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: false })))
   })
 
+  it('attaches the account’s public key as a file, and takes it off again, only with a PGP key for the address it is from', async () => {
+    const withKey = { ...me, pgp: { addresses: ['me@example.com'], sign: false } }
+    const { server, onSend } = open({ to: 'dora@example.org', subject: 'Plans' }, { accounts: [withKey] })
+    server.on('GET accounts/a1/pgp/public', () => ({ key: '-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----\n' }))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Key' }))
+    expect(await screen.findByText('me@example.com.asc')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Key' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const [file] = onSend.mock.calls[0][0].attachments
+    expect(file).toMatchObject({ filename: 'me@example.com.asc', contentType: 'application/pgp-keys' })
+    expect(atob(file.content)).toContain('BEGIN PGP PUBLIC KEY BLOCK')
+  })
+
+  it('offers no key without one for the address it is from', () => {
+    open({ to: 'dora@example.org' }, { accounts: [{ ...me, pgp: { addresses: ['other@example.com'], sign: false } }] })
+    expect(screen.queryByRole('button', { name: 'Key' })).not.toBeInTheDocument()
+  })
+
   it('offers nothing, and saves the draft unencrypted, without a certificate for the address it is from', async () => {
     const { server } = open({ to: 'anna@example.com', subject: 'Plans', encrypt: true })
     expect(lock()).not.toBeInTheDocument()

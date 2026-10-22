@@ -1,6 +1,6 @@
 import express from 'express'
 import { simpleParser } from 'mailparser'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, jobs, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
@@ -42,7 +42,8 @@ import { saveFiles } from './save-files.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import * as pgp from './pgp.js'
-import { readIdentity } from './smime.js'
+import * as keychain from './keychain.js'
+import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as sync from './sync.js'
@@ -396,12 +397,22 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
   // The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: added from a .p12 file and
   // its password, signing new mail or not by default, and removed.
   app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
-  app.post('/api/accounts/:id/smime', (req, res) => {
+  app.post('/api/accounts/:id/smime', async (req, res) => {
     const account = getAccount(req.params.id)
-    const identity = readIdentity(Buffer.from(req.body.file ?? '', 'base64'), req.body.password ?? '')
+    const identity = req.body.keychain ? await keychainIdentity(String(req.body.keychain)) : readIdentity(Buffer.from(req.body.file ?? '', 'base64'), req.body.password ?? '')
     if (!identity.addresses.length) return res.status(400).json({ error: 'This certificate isn’t for an email address, so it can’t sign mail.' })
     log.info('smime: added', { account: account.id, expires: identity.expires })
     res.json(saveSmime(account.id, identity))
+  })
+  // The identities in the macOS Keychain that can sign and open mail, which an account may use in place of a .p12 file:
+  // the certificate stays with its key there. `here` is whether the Keychain can be asked at all.
+  app.get('/api/keychain/identities', async (req, res) => {
+    if (!keychain.available()) return res.json({ here: false, identities: [] })
+    const found = await keychain.identities()
+    res.json({
+      here: true,
+      identities: found.flatMap((der) => (keychainProblem(der) ? [] : [{ id: createHash('sha256').update(der).digest('hex'), ...describeCertificate(der) }])),
+    })
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
   // The account's PGP key, which signs its mail and opens mail encrypted to it: made here for its address, or brought
@@ -1779,6 +1790,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
 let written = { at: 0, addresses: new Set() }
 
 /** Whom the user has written to, from the Sent folders of every account in the copy, worked out again after a sync changed it. */
+/** The Keychain's identity with the certificate whose SHA-256 is `id`, with the chain its certificates make, as smime.js takes it. */
+async function keychainIdentity(id) {
+  const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
+  const leaf = found.find((der) => createHash('sha256').update(der).digest('hex') === id)
+  if (!leaf) throw Object.assign(new Error('That certificate isn’t in the Keychain any more.'), { status: 404 })
+  const problem = keychainProblem(leaf)
+  if (problem) throw Object.assign(new Error(`That certificate ${problem}.`), { status: 400 })
+  return { certificates: [leaf, ...chainFrom(leaf, others)], key: null, ...describeCertificate(leaf) }
+}
+
 function writtenTo() {
   if (!cache.isOpen()) return new Set()
   if (written.at) return written.addresses

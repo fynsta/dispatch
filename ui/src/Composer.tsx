@@ -1,4 +1,4 @@
-import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { Confirm } from './Confirm'
@@ -403,6 +403,17 @@ export function Composer(props: Props) {
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
   const encrypting = canSign && Boolean(draft.encrypt)
   const toggleEncrypt = () => canSign && setDraft(({ protect, ...d }) => ({ ...d, encrypt: !encrypting }))
+
+  // The account's PGP key as a file, .asc, for people whose apps don't read the Autocrypt header it comes with: attached
+  // for them to keep, or taken off again.
+  const fromAddress = (draft.from ?? own?.email ?? '').toLowerCase()
+  const keyHere = Boolean(own?.pgp?.addresses.includes(fromAddress))
+  const attachedKey = draft.attachments.find((a) => a.contentType === 'application/pgp-keys')
+  async function toggleKey() {
+    if (attachedKey) return setDraft((d) => ({ ...d, attachments: d.attachments.filter((a) => a !== attachedKey) }))
+    const { key } = await api<{ key: string | null }>(`accounts/${draft.accountId}/pgp/public`).catch(() => ({ key: null }))
+    if (key) setDraft((d) => ({ ...d, attachments: [...d.attachments, { filename: `${fromAddress}.asc`, contentType: 'application/pgp-keys', size: key.length, content: btoa(key) }] }))
+  }
 
   // For people encryption can't reach, it can go password-protected instead, with a password made for it.
   const protecting = Boolean(draft.protect) && !encrypting
@@ -1151,6 +1162,15 @@ export function Composer(props: Props) {
           )}
           <Action icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
+          {keyHere && (
+            <Action
+              icon={<KeyRound size={15} />}
+              label={t('Key')}
+              aria-pressed={Boolean(attachedKey)}
+              onClick={toggleKey}
+              tip={attachedKey ? t('Take my public key off') : t('Attach my public key, for people whose apps don’t read it from the mail')}
+            />
+          )}
           {onSaveTemplate && (
             <Action icon={<LayoutTemplate size={15} />} label={t('Template')} tip={t('Save as template, to start other messages from with ;')} onClick={() => (setAsking(null), setNaming(''))} />
           )}

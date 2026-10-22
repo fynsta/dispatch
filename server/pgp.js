@@ -3,7 +3,7 @@ import libqp from 'libqp'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
-import { contentOf, decoded, entity, partsOf, signedParts, valueOf, withContent } from './mime.js'
+import { contentOf, crlf as crlfBytes, decoded, entity, nameOf, partsOf, signedParts, valueOf, withContent } from './mime.js'
 
 /**
  * OpenPGP: the user's own key, made here or brought from another app, which signs what they send and opens mail
@@ -104,11 +104,24 @@ export async function autocryptOf(value) {
   return read && read.addresses.includes(address) ? { address, key: read.key } : null
 }
 
-/** The Autocrypt header for mail from `address`, carrying the public key `armored`, folded as headers are. */
-export async function autocryptHeader(address, armored) {
+/** The value of an Autocrypt header for `address` carrying the public key `armored`, folded as headers are. */
+async function keyHeader(address, armored, attributes) {
   const key = await openpgp.readKey({ armoredKey: armored })
   const data = Buffer.from(key.toPacketList().write()).toString('base64')
-  return `addr=${address}; prefer-encrypt=mutual; keydata=\r\n ${data.match(/.{1,76}/g).join('\r\n ')}`
+  return `addr=${address};${attributes} keydata=\r\n ${data.match(/.{1,76}/g).join('\r\n ')}`
+}
+
+/** The Autocrypt header for mail from `address`, carrying the public key `armored`. */
+export const autocryptHeader = (address, armored) => keyHeader(address, armored, ' prefer-encrypt=mutual;')
+
+/** The Autocrypt-Gossip header that tells the others a message is for the key `armored` of `address`. */
+export const gossipHeader = (address, armored) => keyHeader(address, armored, '')
+
+/** The keys the Autocrypt-Gossip headers among `headers` carry, each { address, key }; those that don't read are left out. */
+async function gossipOf(headers) {
+  const lines = headers.filter((l) => nameOf(l) === 'autocrypt-gossip').map((l) => l.slice(l.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim())
+  const found = await Promise.all(lines.map((line) => autocryptOf(line).catch(() => null)))
+  return found.filter(Boolean)
 }
 
 /** What a signature says, against the keys of the address the mail is from: { result, key }, `key` the one that held. */
@@ -147,8 +160,10 @@ const plainPart = (text) => Buffer.from(`Content-Type: text/plain; charset=utf-8
 /**
  * Opens the PGP layers of the message `source`: decrypts with `keys`, the user's own (armoured), and checks signatures
  * with the keys `keysFor` gives for the address it is from, or else the key its own Autocrypt header carries. Returns the
- * message as it reads inside, with the outer headers; `security` as smime.js has it, null for mail with no PGP; and
- * `autocrypt`, the key the header carried for its sender, to keep.
+ * message as it reads inside, with the outer headers; `security` as smime.js has it, null for mail with no PGP;
+ * `autocrypt`, the key the header carried for its sender, to keep; and `gossip`, the keys the sender says the others it
+ * wrote to have, [{ address, key }], from the Autocrypt-Gossip headers inside what was encrypted, for those among its
+ * recipients only, and never the sender's own or that of anyone whose key `keysFor` has.
  */
 export async function open(source, { keys = [], keysFor = () => [] } = {}) {
   let raw = source
@@ -163,6 +178,8 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
   const known = from ? keysFor(from) : []
   const senders = await parsed(known.length ? known : carried ? [carried.key] : [])
   const own = await Promise.all(keys.map((k) => openpgp.readPrivateKey({ armoredKey: k })))
+  const recipients = new Set(['to', 'cc'].flatMap((name) => addressparser(valueOf(outer, name), { flatten: true })).map((a) => a.address?.toLowerCase()))
+  let gossip = []
 
   /** Decrypts `armored`, checking the signature inside it, if any: the content, or why there is none. */
   async function decrypt(armored, format) {
@@ -194,6 +211,7 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
       const opened = await decrypt(decoded(partHeaders, partBody).toString('latin1'), 'binary')
       security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
       if (!opened.content) break
+      gossip = await gossipOf(entity(crlfBytes(Buffer.from(opened.content))).headers)
       raw = withContent(headers, Buffer.from(opened.content))
     } else if (kind === 'multipart/signed' && /pgp-signature/i.test(type.params.protocol ?? '')) {
       const parts = type.params.boundary && signedParts(body, type.params.boundary)
@@ -236,7 +254,9 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
       break
     } else break
   }
-  return { source: raw, security: Object.keys(security).length ? security : null, autocrypt: carried }
+  // Only the keys of those it was written to count: it could be said of anyone otherwise.
+  gossip = gossip.filter((g) => g.address !== from && recipients.has(g.address) && !keysFor(g.address).length)
+  return { source: raw, security: Object.keys(security).length ? security : null, autocrypt: carried, gossip: security.encrypted?.ok ? gossip : [] }
 }
 
 const boundaryOf = (what) => `----=_pgp_${what}_${randomBytes(12).toString('hex')}`
@@ -276,10 +296,14 @@ export async function sign(raw, armored) {
 
 /**
  * Encrypts the message `raw` to each of the keys `recipients` (armoured), signed inside with the user's key `signing`
- * where given, as PGP/MIME: its content, as it is, is what is encrypted, and its other headers stay outside.
+ * where given, as PGP/MIME: its content, as it is, is what is encrypted, and its other headers stay outside. `gossip`,
+ * [{ address, key }], are the keys of the others it goes to, which go with it as Autocrypt-Gossip headers inside, for
+ * the apps of those it goes to to encrypt a reply to everyone.
  */
-export async function encrypt(raw, recipients, signing) {
-  const { outer, content } = contentOf(raw)
+export async function encrypt(raw, recipients, signing, gossip = []) {
+  const { outer, content: written } = contentOf(raw)
+  const headers = await Promise.all(gossip.map(async (g) => `Autocrypt-Gossip: ${await gossipHeader(g.address, g.key)}\r\n`))
+  const content = headers.length ? Buffer.concat([Buffer.from(headers.join(''), 'latin1'), written]) : written
   const encrypted = await openpgp.encrypt({
     message: await openpgp.createMessage({ binary: content }),
     encryptionKeys: await Promise.all(recipients.map((armoredKey) => openpgp.readKey({ armoredKey }))),

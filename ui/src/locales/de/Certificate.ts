@@ -18,4 +18,9 @@ export default {
   'Certificate file': 'Zertifikatsdatei',
   'A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.':
     'Ein Zertifikat signiert deine E-Mails, damit andere sehen, dass sie von dir sind, und öffnet an dich verschlüsselte E-Mails. Deine Hochschule oder Firma stellt dir vielleicht eines aus, als .p12-Datei.',
+  'Its key stays in your Keychain, so macOS decides whether Dispatch may use it, and asks you once. Choose Always Allow to be asked no more.':
+    'Der Schlüssel bleibt in deinem Schlüsselbund, daher entscheidet macOS, ob Dispatch ihn nutzen darf, und fragt dich einmal. Wähle „Immer erlauben“, um nicht mehr gefragt zu werden.',
+  'These are in your Keychain, where Mail finds them too. Dispatch signs and opens mail with the key where it is.':
+    'Diese liegen in deinem Schlüsselbund, wo auch Mail sie findet. Dispatch signiert und öffnet E-Mails mit dem Schlüssel dort, wo er liegt.',
+  Use: 'Verwenden',
 } satisfies Record<string, string>

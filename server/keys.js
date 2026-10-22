@@ -13,7 +13,9 @@ import { addressesOf, unusable } from './smime.js'
  * seen. A PGP key comes from the Autocrypt header of mail from its address, or is looked up when the user asks: in the
  * Web Key Directory of the address's domain, then at keys.openpgp.org, which gives keys only for addresses that confirmed
  * them. The first key an address brings is kept: another in later mail is taken only once that one no longer works, as
- * mail can say it is from anyone; looking one up replaces it.
+ * mail can say it is from anyone; looking one up replaces it. The same goes for a key mail carries as a file, `.asc`.
+ * A key the sender of mail encrypted to several says another of them has, in an Autocrypt-Gossip header, is kept only
+ * where nothing better is known, and a key from that person's own mail replaces it.
  */
 
 const KEPT = 3
@@ -32,11 +34,35 @@ export function learn(der) {
   if (changed) savePeopleKeys(keys)
 }
 
-/** Keeps the PGP key (armoured) an Autocrypt header in mail from `address` carried, unless one that works is kept already. */
-export async function learnKey(address, key) {
+/**
+ * Keeps the PGP key (armoured) mail from `address` carried, in an Autocrypt header or as a file (`from` 'attachment'),
+ * unless one that works is kept already, but for one that came as gossip, which it replaces.
+ */
+export async function learnKey(address, key, from = 'mail') {
   const known = peopleKeys().pgp[address]
-  if (known?.key === key || (known && !(await unusableKey(known.key)))) return
-  savePgp(address, key, 'mail')
+  if (known && known.from !== 'gossip' && (known.key === key || !(await unusableKey(known.key)))) return
+  savePgp(address, key, from)
+}
+
+/** Keeps the PGP key (armoured) that mail encrypted to several said `address` has, if there is none that works already. */
+export async function learnGossip(address, key) {
+  const known = peopleKeys().pgp[address]
+  if ((known && !(await unusableKey(known.key))) || (await unusableKey(key))) return
+  savePgp(address, key, 'gossip')
+}
+
+const KEY_FILE = /\.(asc|gpg|pgp)$/i
+const KEY_FILE_MAX = 256 * 1024
+
+/** Keeps the PGP key that mail from `address` carries as a file, a .asc one, when it is for that address. */
+export async function learnKeyFiles(address, attachments) {
+  if (!address) return
+  for (const file of attachments ?? []) {
+    if (!(KEY_FILE.test(file.filename ?? '') || /^application\/pgp-keys/i.test(file.contentType ?? '')) || !file.content?.length || file.content.length > KEY_FILE_MAX) continue
+    const armoured = file.content.subarray(0, 40).toString('latin1').includes('-----BEGIN')
+    const read = await readPublicKey(armoured ? file.content.toString('utf8') : file.content)
+    if (read?.addresses.includes(address)) return learnKey(address, read.key, 'attachment')
+  }
 }
 
 function savePgp(address, key, from) {
@@ -89,7 +115,8 @@ const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0,
 
 /**
  * How mail to `addresses` can be encrypted, with S/MIME, PGP or either, as the account has a certificate, a key or both:
- * { method, keys (DER certificates or armoured keys), missing: addresses it can't be for, problem: why, in a sentence }.
+ * { method, keys (DER certificates or armoured keys), found: [{ address, key }] the same by address, missing: addresses
+ * it can't be for, problem: why, in a sentence }.
  * The way that reaches them all is taken, S/MIME first; where none does, the one that reaches most, and `problem` says
  * who it misses.
  */
@@ -106,9 +133,9 @@ export async function encryptionTo(addresses, { smime = true, pgp = false } = {}
     }),
   )
   const best = tried.find((t) => !t.missing.length) ?? [...tried].sort((a, b) => a.missing.length - b.missing.length)[0]
-  if (!best) return { method: null, keys: [], missing: unique, problem: 'There is no certificate or PGP key to encrypt with.' }
+  if (!best) return { method: null, keys: [], found: [], missing: unique, problem: 'There is no certificate or PGP key to encrypt with.' }
   if (best.missing.length) log.info('keys: cannot encrypt', { method: best.method, recipients: unique.length, missing: best.missing.length })
-  return { method: best.method, keys: best.found.map(best.pick), missing: best.missing.map((m) => m.address), problem: problemOf(best, tried) }
+  return { method: best.method, keys: best.found.map(best.pick), found: best.found.map((f) => ({ address: f.address, key: best.pick(f) })), missing: best.missing.map((m) => m.address), problem: problemOf(best, tried) }
 }
 
 /** Why mail can't be encrypted the way `best` would, to those it misses, in sentences; null when it misses nobody. */

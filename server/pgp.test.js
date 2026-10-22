@@ -7,6 +7,7 @@ import { autocryptHeader, autocryptOf, encrypt, generate, open, readIdentity, re
 const alice = await generate({ name: 'Alice Example', address: 'alice@example.test' })
 const bob = await generate({ name: 'Bob Example', address: 'bob@example.test' })
 const carol = await generate({ name: 'Carol', address: 'carol@example.test' })
+const dave = await generate({ name: 'Dave', address: 'dave@example.test' })
 
 const headers = 'From: Alice Example <alice@example.test>\r\nTo: bob@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0'
 const content = Buffer.from('Content-Type: text/plain; charset=utf-8\r\n\r\nHi Bob,\r\nthis is private.\r\n')
@@ -99,6 +100,38 @@ describe('encrypt', () => {
   })
 })
 
+describe('Autocrypt-Gossip', () => {
+  const group = Buffer.concat([Buffer.from('From: Alice Example <alice@example.test>\r\nTo: Bob <bob@example.test>\r\nCc: carol@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0\r\n'), content])
+  const told = [{ address: 'bob@example.test', key: bob.publicKey }, { address: 'carol@example.test', key: carol.publicKey }]
+  const addressesOf = (gossip) => gossip.map((g) => g.address)
+
+  it('carries the keys of the others a message goes to inside what is encrypted, and gives them to those who open it', async () => {
+    const raw = await encrypt(group, [alice.publicKey, bob.publicKey, carol.publicKey], alice.key, told)
+    expect(raw.toString()).not.toContain('Autocrypt-Gossip')
+    const { source, gossip } = await open(raw, { keys: [bob.key], keysFor: alices })
+    expect(addressesOf(gossip)).toEqual(['bob@example.test', 'carol@example.test'])
+    expect(gossip[1].key).toBe((await readPublicKey(carol.publicKey)).key)
+    expect(await textOf(source)).toBe('Hi Bob,\nthis is private.\n')
+  })
+
+  it('writes no gossip where there is none to tell', async () => {
+    expect((await open(await encrypt(group, [bob.publicKey]), { keys: [bob.key] })).gossip).toEqual([])
+  })
+
+  it('takes none for people it wasn’t written to, for its sender, or for those whose keys are known', async () => {
+    const said = [...told, { address: 'dave@example.test', key: dave.publicKey }, { address: 'alice@example.test', key: dave.publicKey }]
+    const raw = await encrypt(group, [bob.publicKey], undefined, said)
+    expect(addressesOf((await open(raw, { keys: [bob.key] })).gossip)).toEqual(['bob@example.test', 'carol@example.test'])
+    const known = (address) => (address === 'carol@example.test' ? [carol.publicKey] : [])
+    expect(addressesOf((await open(raw, { keys: [bob.key], keysFor: known })).gossip)).toEqual(['bob@example.test'])
+  })
+
+  it('takes none from mail that could not be opened', async () => {
+    const raw = await encrypt(group, [bob.publicKey], undefined, told)
+    expect((await open(raw, { keys: [carol.key] })).gossip).toEqual([])
+  })
+})
+
 describe('inline PGP', () => {
   const inline = (body, encoding = '8bit') => Buffer.from(`${headers}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n${body.replace(/\r?\n/g, '\r\n')}`)
 
@@ -118,5 +151,5 @@ describe('inline PGP', () => {
 })
 
 it('leaves mail without PGP as it is', async () => {
-  expect(await open(plain)).toEqual({ source: plain, security: null, autocrypt: null })
+  expect(await open(plain)).toEqual({ source: plain, security: null, autocrypt: null, gossip: [] })
 })

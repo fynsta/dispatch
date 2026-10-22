@@ -45,7 +45,7 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 ## Signed and encrypted mail (S/MIME and PGP)
 
-**When:** done, for S/MIME and PGP: checking signatures, opening encrypted mail, signing, and encrypting what you send. Left: S/MIME keys from the Keychain itself rather than a `.p12`, keys attached to mail (`.asc`), and Autocrypt's gossip headers.
+**When:** done, for S/MIME and PGP: checking signatures, opening encrypted mail, signing, and encrypting what you send, with S/MIME keys used where they are in the Keychain (`native/keychain.swift`, through the Security framework, not `security cms`, which can't open enveloped data here), keys attached to mail (`.asc`) and Autocrypt's gossip headers.
 
 **Why:** Dispatch can neither read nor write either. A signed message shows its signature (`smime.p7s`, `signature.asc`) as an attachment, with nothing checked. An encrypted one shows no text at all, only `smime.p7m` or `encrypted.asc`, or the armoured PGP block as its body. Someone who gets encrypted mail has to open another app to read it.
 

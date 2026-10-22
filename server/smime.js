@@ -10,6 +10,7 @@ import forge from 'node-forge'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
+import * as keychain from './keychain.js'
 import { contentOf, decoded, entity, signedParts, valueOf, withContent } from './mime.js'
 import { here } from './system.js'
 
@@ -18,11 +19,22 @@ import { here } from './system.js'
  * Dispatch, and signing what they send with it and encrypting it to the people it goes to.
  *
  * An identity is a certificate with its private key, as a .p12 file holds them: { certificates: [DER, leaf first],
- * key: PKCS#8 DER }. Whether a signer's certificate is to be trusted is for macOS to say, as it does for Mail, with
+ * key: PKCS#8 DER }; or a certificate whose key stays in the macOS Keychain, { certificates, key: null, keychain: true },
+ * which signs and opens through keychain.js. Whether a signer's certificate is to be trusted is for macOS to say, as it does for Mail, with
  * the authorities of the user's own certificates trusted too: colleagues' certificates mostly come from the same one.
  */
 
 pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto }))
+
+/** Signs with a private key that is in the Keychain, a stand-in `{ algorithm, certificate }`, and otherwise as the engine does. */
+class KeychainEngine extends pkijs.CryptoEngine {
+  async signWithPrivateKey(data, key, parameters) {
+    if (!key.certificate) return super.signWithPrivateKey(data, key, parameters)
+    const hash = parameters.algorithm.hash.name.replace('-', '').toLowerCase()
+    return arrayBuffer(await keychain.sign(key.certificate, Buffer.from(data), `${key.algorithm.name === 'ECDSA' ? 'ecdsa' : 'rsa'}-${hash}`))
+  }
+}
+const keychainEngine = new KeychainEngine({ name: 'node', crypto: webcrypto })
 
 const OID = {
   data: '1.2.840.113549.1.7.1',
@@ -196,7 +208,7 @@ const isOurs = (recipient, cert) => {
 }
 
 /** The content of the CMS EnvelopedData `der`, opened with whichever of `keys` it was encrypted for, or why it can't be. */
-function decrypt(der, keys) {
+async function decrypt(der, keys) {
   const info = pkijs.ContentInfo.fromBER(arrayBuffer(der))
   if (info.contentType === OID.authEnvelopedData) return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
   const enveloped = new pkijs.EnvelopedData({ schema: info.content })
@@ -207,7 +219,20 @@ function decrypt(der, keys) {
     const wrapped = Buffer.from(recipient.encryptedKey.valueBlock.valueHexView)
     const algorithm = recipient.keyEncryptionAlgorithm.algorithmId
     let secret
-    if (algorithm === OID.rsaEncryption) {
+    if (!key) {
+      // The key is in the Keychain, which opens what was wrapped with it.
+      let how
+      if (algorithm === OID.rsaEncryption) how = 'pkcs1'
+      else if (algorithm === OID.rsaesOaep) {
+        const params = recipient.keyEncryptionAlgorithm.algorithmParams
+        how = `oaep-${params ? HASHES[new pkijs.RSAESOAEPParams({ schema: params }).hashAlgorithm.algorithmId] : 'sha1'}`
+      } else return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+      try {
+        secret = await keychain.decrypt(certificates[0], wrapped, how)
+      } catch (error) {
+        return { problem: error.keychain ? error.message : 'It couldn’t be decrypted.' }
+      }
+    } else if (algorithm === OID.rsaEncryption) {
       // Node refuses PKCS #1 v1.5 decryption, which nearly all mail apps encrypt keys with, where its OpenSSL is old.
       const privateKey = forge.pki.privateKeyFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(key.toString('binary'))))
       secret = Buffer.from(privateKey.decrypt(wrapped.toString('binary'), 'RSAES-PKCS1-V1_5'), 'binary')
@@ -265,7 +290,7 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
         if (security.encrypted) break
         let opened
         try {
-          opened = decrypt(der, keys)
+          opened = await decrypt(der, keys)
         } catch {
           opened = { problem: 'It couldn’t be decrypted.' }
         }
@@ -310,8 +335,9 @@ export async function sign(raw, { certificates, key }) {
   const algorithm = publicKey.asymmetricKeyType === 'ec'
     ? { name: 'ECDSA', namedCurve: { prime256v1: 'P-256', secp384r1: 'P-384', secp521r1: 'P-521' }[publicKey.asymmetricKeyDetails.namedCurve] }
     : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }
-  const privateKey = await webcrypto.subtle.importKey('pkcs8', key, algorithm, false, ['sign'])
-  await signed.sign(privateKey, 0, 'SHA-256', arrayBuffer(content))
+  // A key in the Keychain stays there, and signs through keychain.js.
+  const privateKey = key ? await webcrypto.subtle.importKey('pkcs8', key, algorithm, false, ['sign']) : { algorithm: { ...algorithm, ...(algorithm.hash && { hash: { name: algorithm.hash } }) }, certificate: certificates[0] }
+  await signed.sign(privateKey, 0, 'SHA-256', arrayBuffer(content), key ? undefined : keychainEngine)
   const der = Buffer.from(new pkijs.ContentInfo({ contentType: OID.signedData, content: signed.toSchema(true) }).toSchema().toBER())
   const boundary = `----=_smime_${randomBytes(12).toString('hex')}`
   const outer = [
@@ -403,13 +429,46 @@ export function readIdentity(p12, password) {
   const ownKey = spki(createPublicKey(createPrivateKey({ key, format: 'der', type: 'pkcs8' })))
   const leaf = certs.find((c) => spki(new X509Certificate(c).publicKey).equals(ownKey))
   if (!leaf) throw new Error('This file’s private key doesn’t belong to any certificate in it.')
-  const cert = new X509Certificate(leaf)
+  return { certificates: [leaf, ...certs.filter((c) => !c.equals(leaf))], key, ...describe(leaf) }
+}
+
+/** What the certificate `der` says: the addresses it is for, the name in it, who issued it and when it expires. */
+export function describe(der) {
+  const cert = new X509Certificate(der)
   return {
-    certificates: [leaf, ...certs.filter((c) => !c.equals(leaf))],
-    key,
-    addresses: addressesOf(leaf),
-    name: nameIn(leaf),
+    addresses: addressesOf(der),
+    name: nameIn(der),
     issuer: cert.issuer.match(/(?:^|\n)(?:O|CN)=([^\n]+)/)?.[1]?.trim() ?? null,
     expires: new Date(cert.validTo).toISOString(),
   }
+}
+
+/** The certificates of `others` (DER) that lead from `leaf` up to a self-signed authority, which ends the chain, nearest first, as a .p12 file holds them. */
+export function chainFrom(leaf, others) {
+  const chain = []
+  let current = new X509Certificate(leaf)
+  const parsed = others.map((der) => ({ der, cert: new X509Certificate(der) }))
+  for (let i = 0; i < 6; i++) {
+    const next = parsed.find((p) => current.checkIssued(p.cert) && current.verify(p.cert.publicKey) && !p.cert.raw.equals(current.raw))
+    if (!next) break
+    chain.push(next.der)
+    if (next.cert.checkIssued(next.cert)) break
+    current = next.cert
+  }
+  return chain
+}
+
+/** Why an identity in the Keychain with the certificate `der` can't sign or open mail now, in a sentence; null when it can. */
+export function keychainProblem(der, at = new Date()) {
+  let cert
+  try {
+    cert = new X509Certificate(der)
+  } catch {
+    return 'can’t be read'
+  }
+  if (!addressesOf(der).length) return 'isn’t for an email address'
+  if (at > new Date(cert.validTo)) return `expired on ${day(new Date(cert.validTo))}`
+  if (at < new Date(cert.validFrom)) return 'isn’t valid yet'
+  if (cert.keyUsage && !cert.keyUsage.includes(EMAIL_PROTECTION) && !cert.keyUsage.includes(ANY_USE)) return 'isn’t for mail'
+  return null
 }

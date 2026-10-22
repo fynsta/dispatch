@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../test/fake-imap.js'
-import { addWoken, setSecret } from './accounts.js'
+import { addWoken, peopleKeys, savePgp, setSecret } from './accounts.js'
+import * as pgp from './pgp.js'
 import * as mail from './mail.js'
 import { accessToken } from './oauth.js'
 
@@ -691,6 +692,60 @@ describe('message', () => {
     expect(parsed.subject).toBe('Hello')
     expect(parsed.text.trim()).toBe('Hi there.')
     expect([...host.messages('INBOX')[0].flags]).toEqual(['\\Seen'])
+  })
+
+  describe('PGP keys', () => {
+    const keyMail = (from, key, name = 'Key.asc') =>
+      [
+        `From: ${from}`,
+        'To: Me <me@example.com>',
+        'Subject: My key',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="b"',
+        '',
+        '--b',
+        'Content-Type: text/plain',
+        '',
+        'Here is my key.',
+        '--b',
+        `Content-Type: application/pgp-keys; name="${name}"`,
+        `Content-Disposition: attachment; filename="${name}"`,
+        '',
+        key,
+        '--b--',
+        '',
+      ].join('\r\n')
+
+    it('keeps the key a file attached to mail brings for its sender', async () => {
+      const lena = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
+      host.add('INBOX', { source: keyMail('Lena <lena@example.com>', lena.publicKey) })
+      const parsed = await mail.message(imapAccount(), 'INBOX', 1)
+      expect(parsed.attachments.map((a) => a.filename)).toEqual(['Key.asc'])
+      expect(peopleKeys().pgp['lena@example.com']).toMatchObject({ key: lena.publicKey, from: 'attachment' })
+    })
+
+    it('keeps no key for another address than the sender’s', async () => {
+      const lena = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
+      host.add('INBOX', { source: keyMail('Mallory <mallory@example.com>', lena.publicKey) })
+      await mail.message(imapAccount(), 'INBOX', 1)
+      expect(peopleKeys().pgp).toEqual({})
+    })
+
+    it('keeps the keys of the others that mail encrypted to several tells of', async () => {
+      const account = imapAccount()
+      const me = await pgp.generate({ name: 'Me', address: 'me@example.com' })
+      const lena = await pgp.generate({ name: 'Lena', address: 'lena@example.com' })
+      const ben = await pgp.generate({ name: 'Ben', address: 'ben@example.com' })
+      savePgp(account.id, me)
+      const written = Buffer.from(`From: Lena <lena@example.com>\r\nTo: Me <me@example.com>, ben@example.com\r\nSubject: Us three\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\nHello both.\r\n`)
+      const told = [{ address: 'ben@example.com', key: ben.publicKey }, { address: 'me@example.com', key: me.publicKey }]
+      host.add('INBOX', { source: await pgp.encrypt(written, [me.publicKey, ben.publicKey], undefined, told) })
+      const parsed = await mail.message(account, 'INBOX', 1)
+      expect(parsed.text.trim()).toBe('Hello both.')
+      expect(peopleKeys().pgp['ben@example.com']).toMatchObject({ key: (await pgp.readPublicKey(ben.publicKey)).key, from: 'gossip' })
+      // Not the account's own, which it has.
+      expect(Object.keys(peopleKeys().pgp)).toEqual(['ben@example.com'])
+    })
   })
 
   it('leaves a message unread when it is only fetched ahead', async () => {

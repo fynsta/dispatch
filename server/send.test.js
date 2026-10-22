@@ -148,6 +148,30 @@ describe('compose', () => {
       }
     })
 
+    describe('gossip', () => {
+      let ben
+      beforeEach(async () => {
+        ben ??= await pgp.generate({ name: 'Ben', address: 'ben@example.com' })
+        await learnKey('anna@example.com', anna.publicKey)
+        await learnKey('ben@example.com', ben.publicKey)
+      })
+
+      it('tells each of several recipients the keys of the others, inside what is encrypted', async () => {
+        const raw = await compose(mine(), draft({ encrypt: true, to: 'anna@example.com', cc: 'ben@example.com' }))
+        expect(raw.toString()).not.toContain('Autocrypt-Gossip')
+        const { gossip } = await pgp.open(raw, { keys: [anna.key] })
+        expect(gossip.map((g) => g.address).sort()).toEqual(['anna@example.com', 'ben@example.com'])
+        expect(gossip.find((g) => g.address === 'ben@example.com').key).toBe((await pgp.readPublicKey(ben.publicKey)).key)
+      })
+
+      it('tells nothing of one recipient, or of those in Bcc', async () => {
+        const one = await compose(mine(), draft({ encrypt: true, to: 'anna@example.com' }))
+        expect((await pgp.open(one, { keys: [anna.key] })).gossip).toEqual([])
+        const hidden = await compose(mine(), draft({ encrypt: true, to: 'anna@example.com', bcc: 'ben@example.com' }))
+        expect((await pgp.open(hidden, { keys: [anna.key] })).gossip).toEqual([])
+      })
+    })
+
     it('encrypts with S/MIME where the account has a certificate too and every recipient one', async () => {
       const saved = mine()
       const ca = authority()

@@ -86,6 +86,10 @@ if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
   for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$serverport/" && break; sleep 0.5; done
 fi
 
+# The Keychain's identities as the stand-in keeps them (keychain.mjs), never the user's own.
+node scripts/demo/keychain.mjs "$seed" "$work/keychain.json"
+export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.js DISPATCH_FAKE_KEYCHAIN=$work/keychain.json
+
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"

@@ -24,7 +24,9 @@ export type Account = {
   pgp?: { addresses: string[]; sign: boolean } | null
 }
 /** An account's S/MIME certificate: the addresses it is for, the name in it, who issued it, when it expires. */
-export type Certificate = { addresses: string[]; name: string | null; issuer: string | null; expires: string; sign: boolean }
+export type Certificate = { addresses: string[]; name: string | null; issuer: string | null; expires: string; sign: boolean; keychain?: boolean }
+/** A certificate with a private key in the macOS Keychain, which an account can use where it stays. */
+export type KeychainIdentity = { id: string; addresses: string[]; name: string | null; issuer: string | null; expires: string }
 /** An account's PGP key: its fingerprint, the addresses and name in it, when it was made and expires (null: never). */
 export type PgpKey = { fingerprint: string; addresses: string[]; name: string | null; created: string; expires: string | null; sign: boolean }
 /**

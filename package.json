@@ -13,7 +13,7 @@
     "start": "vite build && electron .",
     "typecheck": "tsc --noEmit -p ui",
     "package": "scripts/package.sh",
-    "helper": "mkdir -p dist/helper && swiftc -O -target \"$(uname -m)-apple-macos12\" native/reminders.swift -o dist/helper/dispatch-reminders",
+    "helper": "mkdir -p dist/helper && swiftc -O -target \"$(uname -m)-apple-macos12\" native/reminders.swift -o dist/helper/dispatch-reminders && swiftc -O -target \"$(uname -m)-apple-macos12\" native/keychain.swift -o dist/helper/dispatch-keychain",
     "package:windows": "vite build && electron-builder --win --publish never",
     "package:linux": "vite build && electron-builder --linux --publish never",
     "test": "node scripts/test.mjs",

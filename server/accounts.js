@@ -118,7 +118,7 @@ export function removeSecret(id) {
 
 // S/MIME certificates, at most one per account, as smime.js reads them from a .p12 file: { [account id]: { certificates:
 // [base64 DER, its own first], addresses, name, issuer, expires, sign (whether new mail from it is signed), key: its private
-// key, sealed as the passwords are } }.
+// key, sealed as the passwords are; or, for a certificate whose key stays in the macOS Keychain, keychain: true and no key) } }.
 const certificates = () => read('smime.json', {})
 
 /** What the account's certificate says, and whether its mail is signed, without the certificate and key; null without one. */
@@ -126,7 +126,7 @@ export function smimeInfo(id) {
   const saved = certificates()[id]
   if (!saved) return null
   const { certificates: _, key, ...info } = saved
-  return info
+  return { ...info, keychain: Boolean(saved.keychain) }
 }
 
 /** The account's certificates and private key, as smime.js signs and decrypts with them, or null. */
@@ -136,15 +136,16 @@ export function smimeIdentity(id) {
   return {
     ...saved,
     certificates: saved.certificates.map((c) => Buffer.from(c, 'base64')),
-    key: Buffer.from(safeStorage.decryptString(Buffer.from(saved.key, 'base64')), 'base64'),
+    key: saved.key ? Buffer.from(safeStorage.decryptString(Buffer.from(saved.key, 'base64')), 'base64') : null,
   }
 }
 
 /** Every account's identity, which mail encrypted to any of them opens with. */
 export const smimeIdentities = () => Object.keys(certificates()).map(smimeIdentity)
 
+/** Keeps the identity, its key sealed here, or left in the Keychain where `key` is null. */
 export function saveSmime(id, { certificates: certs, key, addresses, name, issuer, expires }) {
-  const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), key: safeStorage.encryptString(key.toString('base64')).toString('base64') }
+  const saved = { addresses, name, issuer, expires, sign: true, certificates: certs.map((c) => c.toString('base64')), ...(key ? { key: safeStorage.encryptString(key.toString('base64')).toString('base64') } : { keychain: true }) }
   write('smime.json', { ...certificates(), [id]: saved })
   return smimeInfo(id)
 }
@@ -202,7 +203,7 @@ export function removePgp(id) {
 }
 
 // Other people's certificates and PGP keys, which mail to them is encrypted with (see keys.js): { smime: { [address]:
-// [base64 DER, the newest last] }, pgp: { [address]: { key: armoured, from: 'mail' | 'directory' | 'keys.openpgp.org', at } } }.
+// [base64 DER, the newest last] }, pgp: { [address]: { key: armoured, from: 'mail' | 'attachment' | 'gossip' | 'directory' | 'keys.openpgp.org', at } } }.
 export const peopleKeys = () => ({ smime: {}, pgp: {}, ...read('keys.json', {}) })
 export const savePeopleKeys = (keys) => write('keys.json', keys)
 

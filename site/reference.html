@@ -477,8 +477,9 @@ npm run package</code></pre>
               expired, or nobody vouches for it.
             </p>
             <p>
-              Add your certificate in the account's settings, from the <code>.p12</code> file your school or company gives you, or Keychain Access exports, and
-              its password. Mail encrypted to you then opens as any other, and what you send from its address goes signed. The composer's Signed button, or
+              Add your certificate in the account's settings: on a Mac, pick one of those already in your Keychain, where Mail finds them too, and its key stays
+              there, so macOS decides whether Dispatch may use it and asks you once (choose Always Allow to be asked no more); or take the <code>.p12</code>
+              file your school or company gives you, or Keychain Access exports, with its password. Mail encrypted to you then opens as any other, and what you send from its address goes signed. The composer's Signed button, or
               <kbd>⌘⇧S</kbd>, sends a message unsigned; turning off <em>Sign new mail with it</em> in the account's settings makes that the default. Decrypted
               mail is shown, never kept on this Mac, so its words aren't found by search.
             </p>
@@ -498,7 +499,15 @@ npm run package</code></pre>
               sender.
             </p>
             <p>
-              Dispatch keeps the key that mail from someone first carries, until it no longer works, as mail can say it is from anyone. With Encrypted on, a
+              The composer's <em>Key</em> button attaches your public key to a message as a <code>.asc</code> file, for people whose apps don't read it from the
+              mail's Autocrypt header, and takes it off again. A <code>.asc</code> file that comes with mail from the address it is for is kept as the key of its
+              sender, as the Autocrypt header's is.
+            </p>
+            <p>
+              Dispatch keeps the key that mail from someone first carries, until it no longer works, as mail can say it is from anyone. When you encrypt to
+              several people with PGP, each message carries, inside the encryption, the keys of the others it goes to, as Autocrypt-Gossip headers (not those in
+              Bcc), so their apps can answer all of you encrypted; and when mail encrypted to several comes with such keys, Dispatch keeps those of the people it
+              was written to that it has no key for, until that person's own mail brings theirs. With Encrypted on, a
               message goes with S/MIME where every recipient has a certificate, else with PGP where every one has a key, signed inside. For recipients without
               one, <em>Look for their keys</em> asks their domain's Web Key Directory and keys.openpgp.org; nothing is looked up until you pick it. Removing
               your key asks first: mail encrypted to a key made here opens with no other.

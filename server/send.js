@@ -117,9 +117,18 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   message.keepBcc = keepBcc || forDrafts
   const raw = await message.build()
   // PGP signs inside what it encrypts.
-  if (lock?.method === 'pgp') return pgp.encrypt(raw, lock.keys, signer?.identity.key)
+  if (lock?.method === 'pgp') return pgp.encrypt(raw, lock.keys, signer?.identity.key, gossipTo(lock.found, from.address, [draft.to, draft.cc]))
   const signed = !signer ? raw : signer.method === 'smime' ? await smime.sign(raw, signer.identity) : await pgp.sign(raw, signer.identity.key)
   return lock ? smime.encrypt(signed, lock.keys) : signed
+}
+
+/**
+ * The keys to tell each of those a PGP message goes to about the others, as Autocrypt-Gossip does: those of all it goes to
+ * in To and Cc but its sender, where that is more than one of them. Bcc is left out, so nobody learns of it.
+ */
+function gossipTo(found, sender, lists) {
+  const together = [...new Set(lists.flatMap(addresses).map((a) => a.toLowerCase()))].filter((a) => a !== sender.toLowerCase())
+  return together.length > 1 ? found.filter((f) => together.includes(f.address)) : []
 }
 
 /**
@@ -129,9 +138,9 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
 async function encryptingTo(account, recipients) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
   if (!own.smime && !own.pgp) throw new Error(`${account.email} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in its settings, or send it unencrypted.`)
-  const { method, keys, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
+  const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(`It can’t be encrypted. ${problem} Send it unencrypted, or without them.`)
-  return { method, keys: [method === 'smime' ? own.smime.certificates[0] : own.pgp.publicKey, ...keys] }
+  return { method, keys: [method === 'smime' ? own.smime.certificates[0] : own.pgp.publicKey, ...keys], found }
 }
 
 /**

@@ -3,7 +3,7 @@ import { simpleParser } from 'mailparser'
 import { getSecret, pgpIdentities, smimeIdentities, woken } from './accounts.js'
 import { graphFolders } from './apis.js'
 import * as cache from './cache.js'
-import { keysOf, learn, learnKey } from './keys.js'
+import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from './keys.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
@@ -802,13 +802,21 @@ export function message(account, path, uid, { peek = false } = {}) {
     const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
     // A signature that holds brings the certificate to encrypt mail to its signer with.
     if (opened.signer) learn(opened.signer)
-    if (opened.security) return Object.assign(await simpleParser(opened.source), { security: opened.security })
+    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source), { security: opened.security }))
     const own = pgpIdentities()
-    const { source, security, autocrypt } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
+    const { source, security, autocrypt, gossip } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
     // So does an Autocrypt header, for PGP.
     if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
-    return Object.assign(await simpleParser(source), { security })
+    // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
+    for (const { address, key } of gossip) await learnGossip(address, key)
+    return withKeys(Object.assign(await simpleParser(source), { security }))
   })
+}
+
+/** The message, having kept the key a file attached to it, a .asc, brings for its sender. */
+async function withKeys(parsed) {
+  await learnKeyFiles(parsed.from?.value?.[0]?.address?.toLowerCase(), parsed.attachments)
+  return parsed
 }
 
 /** The message as it came, headers and all, without marking it read. */

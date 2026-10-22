@@ -1,0 +1,34 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Mira Klein <mira@test.local>",
+      "subject": "Lunch on Friday?",
+      "text": "Hi Mila,\n\nlunch on Friday at the usual place?\n\nMira",
+      "minutesAgo": 300
+    },
+    {
+      "from": "Ben Maier <ben@test.local>",
+      "subject": "My PGP key",
+      "text": "Hi Mila,\n\nI have a PGP key now: it is attached, so you can write to me encrypted.\n\nBen",
+      "attachments": [
+        {
+          "filename": "ben@test.local.asc",
+          "text": "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEato9BRYJKwYBBAHaRw8BAQdAuSQl6NN9X+P9W+Z6k+VnK2IIdDZa2jSc\nb4Ao1/y3wC7NGkJlbiBNYWllciA8YmVuQHRlc3QubG9jYWw+wsATBBMWCgCF\nBYJq2j0FAwsJBwkQGco4HmlAM/VFFAAAAAAAHAAgc2FsdEBub3RhdGlvbnMu\nb3BlbnBncGpzLm9yZ4VppJiJq8T9rj6jLIBOsIlVrNIKdUDU+EBlUgsFzbMv\nBRUKCA4MBBYAAgECGQECmwMCHgEWIQQdJIlVPkherxxezCsZyjgeaUAz9QAA\nRGcBAOhP3pKvJ4Lxr5QRyRKAwcHgT5BxZ3it8PVgEuloNwa7AQCNEwC7rJBU\nQ/TXIbRZwy7CAmvdOXQI3sOH/sRfSjXWB844BGraPQUSCisGAQQBl1UBBQEB\nB0A8l7VdlX+CGXoDKxsDdFrM6O7hsh+SveyHSAfDoHfXFAMBCAfCvgQYFgoA\ncAWCato9BQkQGco4HmlAM/VFFAAAAAAAHAAgc2FsdEBub3RhdGlvbnMub3Bl\nbnBncGpzLm9yZ1FWC5NU7K+M7BOwJS4oPet4jGR1ekNGvsHser8cc6JXApsM\nFiEEHSSJVT5IXq8cXswrGco4HmlAM/UAAKVlAP9KhuWiTboaf6UYuBEs6Sj4\n/2Y/gB5LigrFqwR96/r5CAD9ESCH2yst87jDUD09UtrtYu8W0roSbcdIAc7m\nGNXdpwU=\n=Z5AO\n-----END PGP PUBLIC KEY BLOCK-----\n"
+        }
+      ],
+      "minutesAgo": 120
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "to": "Mila Krause <mila@test.local>, Max Becker <max@test.local>, Carla Weiss <carla@test.local>",
+      "subject": "Offsite: the house",
+      "mime": "Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\";\r\n boundary=\"----=_pgp_encrypted_fe19f8358eff1c607b335519\"\r\n\r\nThis is an OpenPGP/MIME encrypted message (RFC 4880 and 3156)\r\n------=_pgp_encrypted_fe19f8358eff1c607b335519\r\nContent-Type: application/pgp-encrypted\r\nContent-Description: PGP/MIME version identification\r\n\r\nVersion: 1\r\n\r\n------=_pgp_encrypted_fe19f8358eff1c607b335519\r\nContent-Type: application/octet-stream; name=\"encrypted.asc\"\r\nContent-Description: OpenPGP encrypted message\r\nContent-Disposition: inline; filename=\"encrypted.asc\"\r\n\r\n-----BEGIN PGP MESSAGE-----\r\n\r\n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\r\n=HF+L\r\n-----END PGP MESSAGE-----\r\n------=_pgp_encrypted_fe19f8358eff1c607b335519--\r\n",
+      "minutesAgo": 45
+    }
+  ]
+}

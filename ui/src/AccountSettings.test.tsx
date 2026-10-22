@@ -162,6 +162,26 @@ describe('AccountSettings', () => {
       expect(screen.getByLabelText('Sign new mail with it')).toBeChecked()
     })
 
+    it('uses a certificate from the Keychain, whose key stays there', async () => {
+      answers['GET accounts/a2/smime'] = null
+      answers['GET keychain/identities'] = {
+        here: true,
+        identities: [
+          { id: 'abc', addresses: ['other@home.org'], name: 'Other One', issuer: null, expires: '2027-10-21T00:00:00.000Z' },
+          { id: 'def', addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z' },
+        ],
+      }
+      answers['POST accounts/a2/smime'] = { addresses: ['me@work.org'], name: 'Me Myself', issuer: 'Work Authority', expires: '2027-10-21T00:00:00.000Z', sign: true, keychain: true }
+      const user = userEvent.setup()
+      setup()
+      const uses = await screen.findAllByRole('button', { name: 'Use' })
+      expect(uses).toHaveLength(2)
+      // The one for this account's address comes first.
+      await user.click(uses[0])
+      expect(await screen.findByText(/Its key stays in your Keychain/)).toBeInTheDocument()
+      expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ keychain: 'def' })
+    })
+
     it('turns signing off, and says when the certificate is for another address', async () => {
       answers['GET accounts/a2/smime'] = { addresses: ['me@home.org'], name: null, issuer: null, expires: '2027-10-21T00:00:00.000Z', sign: true }
       answers['PATCH accounts/a2/smime'] = { ...(answers['GET accounts/a2/smime'] as object), sign: false }
