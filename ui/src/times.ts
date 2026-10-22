@@ -196,10 +196,13 @@ export function describe(date: Date, now = new Date()) {
 /** A new event as a line types it: what, when, for how long and where. */
 export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean }
 
-const LENGTH = / for (\d+(?:[.,]\d+)?|an?|half an?) ?(m|mins?|minutes?|h|hrs?|hours?|d|days?)(?= |$)/
-const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm)?'
-const RANGE = new RegExp(` (?:from )?(${CLOCK}) ?(?:-|–|to|until|till) ?(${CLOCK})(?= |$)`)
-const JOINS = new Set(['at', 'on', 'in'])
+// In German as well: "für 1 Std", "für eine halbe Stunde", "von 10 bis 11:30 Uhr", "ganztägig", "um 12", "bei Rosa".
+const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?)(?= |$)/
+const CLOCK = '\\d{1,2}(?::\\d{2})? ?(?:am|pm|uhr)?'
+const RANGE = new RegExp(` (?:from |von )?(${CLOCK}) ?(?:-|–|to|until|till|bis) ?(${CLOCK})(?= |$)`)
+const JOINS = new Set(['at', 'on', 'in', 'um', 'am'])
+// Where the event is: after a last "at", or in German "bei".
+const PLACES = new Set(['at', 'bei'])
 
 /**
  * A new event in a line, as "Lunch with Anna tomorrow 12:30 for 1h at Café Rosa": the longest run of words that is a
@@ -216,15 +219,15 @@ export function parseEvent(input: string, now = new Date()): EventLine {
 
   const lasts = lower().match(LENGTH)
   if (lasts) {
-    const count = /^an?$/.test(lasts[1]) ? 1 : /^half/.test(lasts[1]) ? 0.5 : Number(lasts[1].replace(',', '.'))
-    length = count * UNITS.find(([pattern]) => pattern.test(lasts[2]))![1]
+    const count = /halb/.test(lasts[1]) ? 0.5 : /^(an?|eine[mnr]?)$/.test(lasts[1]) ? 1 : Number(lasts[1].replace(',', '.'))
+    length = count * UNITS.find(([pattern]) => pattern.test(lasts[2].replace(/\.$/, '')))![1]
     cut(lasts)
   }
-  const whole = lower().match(/ all[ -]day(?= |$)/)
+  const whole = lower().match(/ (?:all[ -]day|ganztägig|den ganzen tag)(?= |$)/)
   if (whole) (allDay = true), cut(whole)
   const range = lower().match(RANGE)
-  // A range is two times, one of them at least with minutes or am or pm, not two numbers.
-  if (range && /:|am|pm/.test(range[1] + range[2])) {
+  // A range is two times, one of them at least with minutes, am, pm or Uhr, not two numbers, unless "von … bis" says so.
+  if (range && (/:|am|pm|uhr/.test(range[1] + range[2]) || /^ von .* bis /.test(range[0]))) {
     until = range[2]
     cut(range, ` ${range[1]} `)
   }
@@ -235,7 +238,9 @@ export function parseEvent(input: string, now = new Date()): EventLine {
     for (let to = words.length; to > from; to--) {
       if (best && to - from <= best.to - best.from) break
       const run = words.slice(from, to)
-      if (JOINS.has(run[0].toLowerCase()) || JOINS.has(run.at(-1)!.toLowerCase())) continue
+      const last = run.at(-1)!.toLowerCase()
+      // A run doesn't end on a joining word, though "9 am" ends on a time.
+      if (JOINS.has(run[0].toLowerCase()) || (JOINS.has(last) && !(last === 'am' && /^\d{1,2}(:\d{2})?$/.test(run.at(-2) ?? '')))) continue
       const found = read(run.join(' '), now, { past: true })
       if (found) best = { from, to, ...found }
     }
@@ -259,7 +264,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
       if (end <= start) end = new Date(end.getTime() + DAY)
     }
   }
-  const at = rest.findLastIndex((w, i) => i > 0 && (w.toLowerCase() === 'at' || w === '@' || (w.startsWith('@') && w.length > 1)))
+  const at = rest.findLastIndex((w, i) => i > 0 && (PLACES.has(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))
   const place = at < 0 ? [] : rest[at].length > 1 && rest[at].startsWith('@') ? [rest[at].slice(1), ...rest.slice(at + 1)] : rest.slice(at + 1)
   const what = at < 0 ? rest : rest.slice(0, at)
   return { summary: what.join(' '), location: place.join(' '), start, end, allDay }

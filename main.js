@@ -143,13 +143,19 @@ function remind(occurrence, { sound = true } = {}) {
   if (!Notification.isSupported()) return
   const at = new Date(occurrence.start)
   const minutes = Math.round((at.getTime() - Date.now()) / 60_000)
-  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  const when = occurrence.allDay ? 'Today' : minutes <= 0 ? `Now, ${time}` : `In ${minutes} minute${minutes === 1 ? '' : 's'}, ${time}`
+  const time = at.toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' })
+  const when = occurrence.allDay
+    ? t('Today')
+    : minutes <= 0
+      ? t('Now, {time}', { time })
+      : minutes === 1
+        ? t('In 1 minute, {time}', { time })
+        : t('In {n} minutes, {time}', { n: minutes, time })
   const notification = new Notification({
-    title: occurrence.summary || 'Untitled event',
+    title: occurrence.summary || t('Untitled event'),
     body: [when, occurrence.location].filter(Boolean).join(' · '),
     silent: !sound,
-    ...(occurrence.meeting && { actions: [{ type: 'button', text: 'Join' }] }),
+    ...(occurrence.meeting && { actions: [{ type: 'button', text: t('Join') }] }),
   })
   notification.on('click', () => show({ type: 'event', id: occurrence.id, start: occurrence.start }))
   notification.on('action', ({ actionIndex }) => actionIndex === 0 && occurrence.meeting && shell.openExternal(occurrence.meeting))

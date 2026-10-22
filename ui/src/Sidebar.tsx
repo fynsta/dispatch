@@ -86,7 +86,7 @@ type Props = {
   onSubscribe: () => void
   onManageFeeds: () => void
   /** Whether the calendar shows, in place of mail; it is opened, and its calendars managed, from its row. */
-  /** Whether Calendar and People are on, in Settings → Calendar and People; off, they are not in the sidebar. */
+  /** Whether Calendar and People are on, in Settings → Views; off, they are not in the sidebar. */
   calendar: boolean
   people: boolean
   calendarOpen: boolean

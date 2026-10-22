@@ -383,7 +383,7 @@ export function App() {
     onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
     onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
   })
-  // Calendar and People are on unless turned off in Settings → Calendar and People.
+  // Calendar and People are on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
   const peopleOn = settings.people !== false
   // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
@@ -1509,8 +1509,8 @@ export function App() {
     if ('error' in target) return notify(target.error, false, 6000)
     if ('calendar' in target) {
       const asked = target.calendar
-      if (!calendarOn) return notify('The calendar is off: Settings → Calendar and People turns it on.', false, 6000)
-      if (composing) return notify('Send or close this message first.', false, 6000)
+      if (!calendarOn) return notify(t('The calendar is off: Settings → Views turns it on.'), false, 6000)
+      if (composing) return notify(t('Send or close this message first.'), false, 6000)
       if (asked.action === 'event') return eventDialogs.actions.create(asked.draft, true)
       return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
     }
@@ -1901,7 +1901,7 @@ export function App() {
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
         ? [{ id: 'person-images', label: t('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
         : []),
-      ...(savable(address).length ? [{ id: 'person-save', label: `Save ${name} to contacts`, group: 'People', run: () => chooseAccounts('Save to the contacts of…', ([a]) => saveToContacts(person, a), { among: savable(address) }) }] : []),
+      ...(savable(address).length ? [{ id: 'person-save', label: t('Save {name} to contacts', { name }), group, run: () => chooseAccounts(t('Save to the contacts of…'), ([a]) => saveToContacts(person, a), { among: savable(address) }) }] : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', label: t('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
         : { id: 'person-block', label: t('Block {name}', { name }), group, run: () => blockPerson(address, name) },
@@ -1929,7 +1929,7 @@ export function App() {
       await api('contacts/save', { accountId: account.id, address, name, organization: info?.organization ?? contact?.organization ?? '' })
       setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
       setContacts((list) => list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-      notify(`Saved ${name} to ${accountName(account)}’s contacts`)
+      notify(t('Saved {name} to {account}’s contacts', { name, account: accountName(account) }))
     } catch (e) {
       const error = e as Error & { access?: string }
       if (error.access) setOverlay({ name: 'save-contact', account, person: { name, address }, error: error.message })

@@ -99,5 +99,25 @@ async ({ sleep, $, keydown, shot, row }) => {
   await sleep(1200)
   audit('calendar')
   await shot('calendar')
+  // An event open, with what can be done with it.
+  ;[...document.querySelectorAll('.event')].find((e) => e.textContent.includes('Quartalsplanung'))?.click()
+  await sleep(900)
+  audit('event')
+  await shot('event')
+  keydown(document.body, 'Escape')
+  await sleep(500)
+  // A new event: the line to type it in, then the editor with every field.
+  keydown(document.body, 'c')
+  await sleep(900)
+  audit('new event')
+  await shot('new-event')
+  keydown(document.activeElement ?? document.body, 'Escape')
+  await sleep(600)
+  keydown(document.body, 'k', { metaKey: true })
+  await sleep(600)
+  ;[...document.querySelectorAll('.palette-item')].find((i) => i.textContent.startsWith('Neues Ereignis im Editor'))?.click()
+  await sleep(1000)
+  audit('event editor')
+  await shot('event-editor')
   return seen
 }

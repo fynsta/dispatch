@@ -4,9 +4,9 @@ export default {
   Appearance: 'Erscheinungsbild',
   Shortcuts: 'Kurzbefehle',
   Accounts: 'Konten',
-  'Signatures, snippets and templates': 'Signaturen, Textbausteine und Vorlagen',
+  Writing: 'Schreiben',
   'Send-as addresses': 'Absenderadressen',
-  'Calendar, People and Feeds': 'Kalender, Personen und Feeds',
+  Views: 'Ansichten',
   AI: 'KI',
   Settings: 'Einstellungen',
   'Close  Esc': 'Schließen  Esc',
@@ -65,10 +65,10 @@ export default {
   'To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don’t fit, mail opens in place of the list.':
     'Rechts oder unten bleibt die Liste neben der Unterhaltung, die du liest; zieh die Kante dazwischen, um die Größe anzupassen. Wo beides nicht passt, öffnen sich E-Mails anstelle der Liste.',
   'All accounts in the sidebar': 'Alle Konten in der Seitenleiste',
-  'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own.':
-    'Mit mehr als einem Konto ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails zusammen, über denen jedes Kontos.',
-  'Their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own. Off, Dispatch opens on the first account’s inbox.':
-    'Ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails zusammen, über denen jedes Kontos. Ausgeschaltet öffnet Dispatch mit dem Posteingang des ersten Kontos.',
+  'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.':
+    'Mit mehr als einem Konto ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails, Spam und Papierkörbe zusammen, über denen der einzelnen Konten.',
+  'Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.':
+    'Ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails, Spam und Papierkörbe zusammen, über denen der einzelnen Konten. Ausgeschaltet öffnet Dispatch mit dem Posteingang des ersten Kontos.',
   Calendar: 'Kalender',
   'Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.':
     'Die Kalender deiner Konten und die, denen du folgst, in der Seitenleiste und der Befehlspalette, und der Tag neben den E-Mails. Ausgeschaltet werden sie nicht geladen und ihre Kurzbefehle tun nichts.',

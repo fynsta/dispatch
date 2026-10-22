@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { AllowAccess } from './Access'
 import type { Account } from './api'
+import { t } from './i18n'
 
 /*
  * Save to contacts asks here for what the account hasn't allowed yet (see server/save-contact.js): signing in to Google or
@@ -19,13 +20,13 @@ export function SaveContactAccess({ account, name, error, onAllowed, onClose }: 
 
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <div ref={sheet} className="sheet confirm" role="dialog" aria-label={`Save ${name} to contacts`} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <h2>Save {name} to contacts</h2>
+      <div ref={sheet} className="sheet confirm" role="dialog" aria-label={t('Save {name} to contacts', { name })} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <h2>{t('Save {name} to contacts', { name })}</h2>
         <p className="muted">{error}</p>
         <AllowAccess account={account} permission="save-contacts" onAllowed={onAllowed} />
         <div className="confirm-actions">
           <button className="ghost" onClick={onClose}>
-            Not now <kbd>Esc</kbd>
+            {t('Not now')} <kbd>Esc</kbd>
           </button>
         </div>
       </div>

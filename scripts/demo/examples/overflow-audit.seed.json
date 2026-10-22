@@ -24,5 +24,33 @@
       "text": "Hallo Mila,\n\nhier sind die Zahlen für Q3.\n\nJonas",
       "minutesAgo": 60
     }
+  ],
+  "calendars": [
+    {
+      "name": "Arbeit",
+      "color": "#1BADF8",
+      "events": [
+        {
+          "summary": "Standup",
+          "day": -1,
+          "at": "09:30",
+          "minutes": 15,
+          "rrule": "FREQ=DAILY;COUNT=10"
+        },
+        {
+          "summary": "Quartalsplanung mit dem gesamten Team",
+          "day": 0,
+          "at": "11:00",
+          "minutes": 90,
+          "location": "Besprechungsraum 2.01"
+        },
+        {
+          "summary": "Designbesprechung",
+          "day": 1,
+          "at": "14:30",
+          "minutes": 60
+        }
+      ]
+    }
   ]
 }

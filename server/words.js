@@ -13,6 +13,13 @@ export const GERMAN = {
   Done: 'Erledigt',
   Reply: 'Antworten',
   '“{subject}” could not be marked done: {error}': '„{subject}“ konnte nicht als erledigt markiert werden: {error}',
+  // main.js: reminders of events.
+  Today: 'Heute',
+  'Now, {time}': 'Jetzt, {time}',
+  'In 1 minute, {time}': 'In 1 Minute, {time}',
+  'In {n} minutes, {time}': 'In {n} Minuten, {time}',
+  'Untitled event': 'Ereignis ohne Titel',
+  Join: 'Teilnehmen',
   // main.js: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
   'Appearance…': 'Erscheinungsbild…',

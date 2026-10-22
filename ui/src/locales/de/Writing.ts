@@ -1,5 +1,5 @@
 export default {
-  'Signatures, snippets and templates': 'Signaturen, Textbausteine und Vorlagen',
+  Writing: 'Schreiben',
   Signatures: 'Signaturen',
   'Added below new messages, replies and forwards from the account.': 'Wird unter neue Nachrichten, Antworten und Weiterleitungen von diesem Konto gesetzt.',
   'No signature': 'Keine Signatur',

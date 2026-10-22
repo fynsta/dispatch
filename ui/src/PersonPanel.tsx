@@ -231,9 +231,9 @@ function TheirTime({ zone }: { zone: string }) {
   const time = theirTime(zone, now)
   if (!time) return null
   return (
-    <div className="their-time" title={`By the time zone of their last message, UTC${zone.slice(0, 3)}:${zone.slice(3)}`}>
+    <div className="their-time" title={t('By the time zone of their last message, UTC{offset}', { offset: `${zone.slice(0, 3)}:${zone.slice(3)}` })}>
       <Clock size={13} aria-hidden />
-      <span>{time} for them</span>
+      <span>{t('{time} for them', { time })}</span>
     </div>
   )
 }
@@ -249,7 +249,7 @@ export function theirTime(zone: string, now: Date) {
   const there = new Date(now.getTime() + offset * 60_000)
   const time = clock(new Date(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate(), there.getUTCHours(), there.getUTCMinutes()))
   const days = Math.round((Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), there.getUTCDate()) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000)
-  return days > 0 ? `${time} tomorrow` : days < 0 ? `${time} yesterday` : time
+  return days > 0 ? t('{time} tomorrow', { time }) : days < 0 ? t('{time} yesterday', { time }) : time
 }
 
 /** How much mail there is with someone, and since when: all of it, or what has synced so far. */

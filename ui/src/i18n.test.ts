@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage, t, tn, tx } from './i18n'
 import { GERMAN, TABLES } from './locales/de'
@@ -20,8 +23,14 @@ describe('t', () => {
   })
 })
 
-// Every text the app marks for translating, from its source: t('…'), tn(n, '…', '…'), tx('…'), phrase('…').
-const SOURCES = import.meta.glob<string>(['./**/*.{ts,tsx}', '!./**/*.test.{ts,tsx}', '!./locales/**'], { query: '?raw', import: 'default', eager: true })
+// Every text the app marks for translating, from its source: t('…'), tn(n, '…', '…'), tx('…'), phrase('…'). Read from
+// the disk rather than through import.meta.glob, whose list Vitest's cache keeps after a file is added.
+const SRC = join(process.cwd(), 'ui/src/')
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? (e.name === 'locales' ? [] : files(join(dir, e.name))) : /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
+  )
+const SOURCES = Object.fromEntries(files(SRC).map((file) => [file.slice(SRC.length), readFileSync(file, 'utf8')]))
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x60\\$]|\\.)*)\x60`
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
 const marked = new Map<string, string>() // text → the file that has it

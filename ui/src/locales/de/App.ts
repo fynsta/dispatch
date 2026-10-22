@@ -72,6 +72,8 @@ export default {
   'Deleted {n} message in Trash for good': '{n} E-Mail im Papierkorb endgültig gelöscht',
   'Deleted {n} messages in Trash for good': '{n} E-Mails im Papierkorb endgültig gelöscht',
   'Trash was already empty': 'Der Papierkorb war schon leer',
+  'The calendar is off: Settings → Views turns it on.':
+    'Der Kalender ist aus: Unter Einstellungen → Ansichten schaltest du ihn ein.',
   'New folder inside…': 'Neuer Ordner darin …',
   'New folder…': 'Neuer Ordner …',
   'Rename…': 'Umbenennen …',
@@ -140,6 +142,9 @@ export default {
   'Files with {name}': 'Dateien mit {name}',
   'Copy {address}': '{address} kopieren',
   'Always show images from {name}': 'Bilder von {name} immer anzeigen',
+  'Save {name} to contacts': '{name} zu Kontakten hinzufügen',
+  'Save to the contacts of…': 'Zu den Kontakten hinzufügen von …',
+  'Saved {name} to {account}’s contacts': '{name} zu den Kontakten von {account} hinzugefügt',
   'Unblock {name}': '{name} nicht mehr blockieren',
   'Block {name}': '{name} blockieren',
   '{name} is no longer blocked': '{name} ist nicht mehr blockiert',
@@ -168,6 +173,8 @@ export default {
   Agenda: 'Agenda',
   'Hide the day': 'Tag ausblenden',
   'Show the day': 'Tag einblenden',
+  'New event': 'Neues Ereignis',
+  'New event in the editor': 'Neues Ereignis im Editor',
   'Subscribe to a calendar': 'Kalender abonnieren',
   'Manage calendars': 'Kalender verwalten',
   Compose: 'Neue E-Mail',
@@ -241,7 +248,10 @@ export default {
   'Back {time} if nobody answers': 'Zurück {time}, wenn niemand antwortet',
   'Nothing matches.': 'Keine Treffer.',
   'All done. {folder} is empty.': 'Alles erledigt. {folder} ist leer.',
+  '{folder} is empty.': '{folder} ist leer.',
   'Messages in Trash can be deleted for good.': 'E-Mails im Papierkorb können endgültig gelöscht werden.',
+  'Messages in every account’s Trash can be deleted for good.': 'E-Mails in den Papierkörben aller Konten können endgültig gelöscht werden.',
+  'Clear Trash of all accounts': 'Papierkorb aller Konten leeren',
   'Clear Trash': 'Papierkorb leeren',
   'Your inbox': 'Dein Posteingang',
   'Press {next} and {previous} to go down and up the list. Try it now.':
@@ -304,6 +314,18 @@ export default {
   'Everything in it is deleted for good. This can’t be undone.':
     'Alles darin wird endgültig gelöscht. Das kann nicht widerrufen werden.',
   'Delete for good': 'Endgültig löschen',
+  '{n} in {account}': '{n} in {account}',
+  'Clear Trash of all {n} accounts?': 'Papierkorb aller {n} Konten leeren?',
+  'Everything in each account’s Trash is deleted for good: {each}.': 'Alles im Papierkorb jedes Kontos wird endgültig gelöscht: {each}.',
+  'The {n} message goes at once, from every account, and can’t be brought back.':
+    'Die {n} E-Mail wird sofort aus allen Konten gelöscht und kann nicht wiederhergestellt werden.',
+  'All {n} messages go at once, from every account, and can’t be brought back.':
+    'Alle {n} E-Mails werden sofort aus allen Konten gelöscht und können nicht wiederhergestellt werden.',
+  'All of it goes at once, from every account, and can’t be brought back.':
+    'Alles wird sofort aus allen Konten gelöscht und kann nicht wiederhergestellt werden.',
+  'Delete {n} message for good': '{n} E-Mail endgültig löschen',
+  'Delete {n} messages for good': '{n} E-Mails endgültig löschen',
+  'Delete all for good': 'Alles endgültig löschen',
   'Auto-reply on for {n} accounts': 'Automatische Antwort für {n} Konten an',
   'Auto-reply off for {n} accounts': 'Automatische Antwort für {n} Konten aus',
   'Auto-reply on': 'Automatische Antwort an',

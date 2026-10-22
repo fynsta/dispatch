@@ -24,4 +24,8 @@ export default {
   '{n} messages since {since} so far': '{n} Nachrichten seit {since} bisher',
   '{n} message since {since}': '{n} Nachricht seit {since}',
   '{n} messages since {since}': '{n} Nachrichten seit {since}',
+  'By the time zone of their last message, UTC{offset}': 'Nach der Zeitzone ihrer letzten Nachricht, UTC{offset}',
+  '{time} for them': 'Bei ihnen {time}',
+  '{time} tomorrow': 'morgen {time}',
+  '{time} yesterday': 'gestern {time}',
 } satisfies Record<string, string>

@@ -275,6 +275,28 @@ describe('parseEvent', () => {
     expect(event('Review today 9:00')).toMatchObject({ start: at(10, 21, 9).getTime() })
   })
 
+  it('reads German lines as well', () => {
+    expect(event('Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')).toEqual({
+      summary: 'Mittagessen mit Anna',
+      location: 'Café Rosa',
+      start: at(10, 22, 12, 30).getTime(),
+      end: at(10, 22, 13, 30).getTime(),
+      allDay: false,
+    })
+    expect(event('Ben anrufen um 15 Uhr')).toMatchObject({ summary: 'Ben anrufen', start: at(10, 21, 15).getTime(), end: at(10, 21, 16).getTime() })
+    expect(event('Standup am Freitag 9:30 für 15 Minuten')).toMatchObject({ summary: 'Standup', start: at(10, 23, 9, 30).getTime(), end: at(10, 23, 9, 45).getTime() })
+    expect(event('Kaffee morgen 10 Uhr für eine halbe Stunde')).toMatchObject({ summary: 'Kaffee', end: at(10, 22, 10, 30).getTime() })
+    expect(event('Workshop 3.11. von 10 bis 12:30 Uhr @Raum 4')).toMatchObject({ summary: 'Workshop', location: 'Raum 4', start: at(11, 3, 10).getTime(), end: at(11, 3, 12, 30).getTime() })
+    expect(event('Planung Donnerstag von 9 bis 11')).toMatchObject({ summary: 'Planung', start: at(10, 22, 9).getTime(), end: at(10, 22, 11).getTime() })
+    expect(event('Konferenz in Lissabon nächste Woche für 3 Tage')).toMatchObject({ summary: 'Konferenz in Lissabon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
+    expect(event('Klausur morgen ganztägig')).toMatchObject({ summary: 'Klausur', allDay: true, start: at(10, 22, 0).getTime() })
+    expect(event('Abendessen bei Rosa')).toEqual({ summary: 'Abendessen', location: 'Rosa', start: null, end: null, allDay: false })
+  })
+
+  it('reads "9 am" as a time, not as German "am"', () => {
+    expect(event('Call Ben 9 am')).toMatchObject({ summary: 'Call Ben', start: at(10, 21, 9).getTime() })
+  })
+
   it('has no start until the line gives a time', () => {
     expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false })
   })

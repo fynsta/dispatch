@@ -11,6 +11,7 @@ import ComposeWindow from './de/ComposeWindow'
 import Composer from './de/Composer'
 import Contacts from './de/Contacts'
 import DayPanel from './de/DayPanel'
+import Events from './de/Events'
 import Feeds from './de/Feeds'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
@@ -20,6 +21,7 @@ import MessageList from './de/MessageList'
 import Palette from './de/Palette'
 import PersonPanel from './de/PersonPanel'
 import Reader from './de/Reader'
+import SaveContact from './de/SaveContact'
 import Sash from './de/Sash'
 import Settings from './de/Settings'
 import Shortcuts from './de/Shortcuts'
@@ -53,6 +55,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Composer: Composer,
   Contacts: Contacts,
   DayPanel: DayPanel,
+  Events: Events,
   Feeds: Feeds,
   Identities: Identities,
   Invite: Invite,
@@ -62,6 +65,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Palette: Palette,
   PersonPanel: PersonPanel,
   Reader: Reader,
+  SaveContact: SaveContact,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,

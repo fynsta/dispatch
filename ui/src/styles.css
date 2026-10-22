@@ -4514,7 +4514,7 @@ summary {
   right: var(--s6);
 }
 
-/* Settings → Calendar and People: the link to the calendars in its hint, and who is blocked, to unblock. */
+/* Settings → Views: the link to the calendars in its hint, and who is blocked, to unblock. */
 .views .hint .link {
   color: var(--accent);
 }
