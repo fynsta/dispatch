@@ -10,6 +10,8 @@
     { "account": "mila@studio.test", "from": "Mila Krause <mila@studio.test>", "to": "Mara Klein <mara@client.test>", "folder": "Sent", "subject": "Invoice for September", "text": "Hi Mara,\n\nthe invoice for September is attached.\n\nMila", "minutesAgo": 120 },
     { "account": "mila@studio.test", "from": "Mila Krause <mila@studio.test>", "to": "Tom Berger <tom@print.test>", "folder": "Sent", "subject": "Print run of 500", "text": "Hi Tom,\n\nplease go ahead with the print run of 500.\n\nMila", "minutesAgo": 900 },
     { "from": "Anna Schmidt <anna@test.local>", "folder": "Archive", "subject": "Your train tickets", "text": "Your tickets for Friday are attached.", "minutesAgo": 1500 },
-    { "account": "mila@studio.test", "from": "Mara Klein <mara@client.test>", "folder": "Archive", "subject": "Brief for the rebrand", "text": "Here's the brief for the rebrand.", "minutesAgo": 2000 }
+    { "account": "mila@studio.test", "from": "Mara Klein <mara@client.test>", "folder": "Archive", "subject": "Brief for the rebrand", "text": "Here's the brief for the rebrand.", "minutesAgo": 2000 },
+    { "from": "Shop News <news@shop.test>", "folder": "Trash", "subject": "Last chance: 20% off", "text": "Only today.", "minutesAgo": 3000 },
+    { "account": "mila@studio.test", "from": "Tom Berger <tom@print.test>", "folder": "Trash", "subject": "Old quote", "text": "Our quote from March.", "minutesAgo": 4000 }
   ]
 }

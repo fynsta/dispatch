@@ -192,7 +192,9 @@ describe('sidebar', () => {
     const all = folderItems('All accounts')[0]
     expect(all).toHaveAttribute('aria-current')
     await waitFor(() => expect(all).toHaveTextContent('Inbox3'))
-    expect(folderItems('All accounts').map((item) => item.textContent)).toEqual(['Inbox3', 'Drafts', 'Sent', 'Snoozed', 'Done'])
+    expect(folderItems('All accounts').map((item) => item.textContent)).toEqual(['Inbox3', 'Drafts', 'Sent', 'Snoozed', 'Done', 'Spam', 'Trash'])
+    // Nothing is being dragged, so no row is lit as where it would go.
+    expect(sidebar()!.querySelector('.drop-into')).toBeNull()
     // The feeds come last, to subscribe to one from.
     expect([...sidebar()!.querySelectorAll('.sidebar-account:not(.sidebar-together) .account-head .name')].map((n) => n.textContent)).toEqual(['me@example.com', 'me@work.org'])
     expect(folderItems('me@example.com').map((item) => item.textContent)).toEqual(['Inbox2', 'Snoozed', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash', 'Projects'])
@@ -1148,6 +1150,30 @@ describe('folders', () => {
     await toasted('Deleted 2 messages in Trash for good')
     expect(server.requests('POST folders/empty')[0].body).toEqual({ accountId: 'a1', path: 'Trash' })
     await waitFor(() => expect(document.querySelector('.row')).toBeNull())
+  })
+
+  it('clears every account’s Trash from All accounts, warning in red first', async () => {
+    const server = twoAccounts()
+    server.mail.push(mail({ folder: 'Trash', subject: 'Old plan' }), mail({ folder: 'Trash', subject: 'Older plan' }), mail({ accountId: 'a2', folder: 'Trash', subject: 'Old memo' }))
+    await start(server)
+    fireEvent.click(folderItems('All accounts').find((item) => item.textContent === 'Trash')!)
+    await waitFor(() => expect(rows()).toHaveLength(3))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Trash of all accounts' }))
+    const dialog = () => within(screen.getByRole('alertdialog'))
+    await waitFor(() => expect(dialog().getByText('Everything in each account’s Trash is deleted for good: 2 in me@example.com, 1 in me@work.org.')).toBeInTheDocument())
+    expect(dialog().getByText('All 3 messages go at once, from every account, and can’t be brought back.')).toHaveClass('warning')
+    // ↵ deletes, as in every dialog; Esc keeps them.
+    expect(dialog().getByRole('button', { name: /Delete 3 messages for good/ })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+    expect(server.requests('POST folders/empty')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Trash of all accounts' }))
+    fireEvent.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: /Delete 3 messages for good/ }))
+    await toasted('Deleted 3 messages in Trash for good')
+    expect(server.requests('POST folders/empty').map((r) => r.body)).toEqual([
+      { accountId: 'a1', path: 'Trash' },
+      { accountId: 'a2', path: 'Trash' },
+    ])
+    await waitFor(() => expect(rows()).toEqual([]))
   })
 
   it('makes the folder a name typed after V names, and moves the conversation there', async () => {

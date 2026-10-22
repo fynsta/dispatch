@@ -1,6 +1,6 @@
-// All accounts at the top of the sidebar: every account's inbox, Sent and Done together, the G keys going there, the +
+// All accounts at the top of the sidebar: every account's inbox, Sent, Done and Trash together, clearing all their Trash, the G keys going there, the +
 // that adds an account beside it, Calendar and People at the foot, and Settings → Appearance turning it off and on.
-async ({ sleep, $, say, press, keydown, click }) => {
+async ({ sleep, $, say, press, keydown, click, button }) => {
   const seen = []
   const section = (name) => [...document.querySelectorAll('.sidebar-account')].find((s) => s.querySelector('.account-head .name')?.textContent === name)
   const folder = (name, label) => [...(section(name)?.querySelectorAll('.item') ?? [])].find((i) => i.querySelector('.name')?.textContent === label)
@@ -15,7 +15,7 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await say('All accounts, at the top of the sidebar', 2200)
   seen.push(`All accounts lists: ${together().join(', ')}`)
   seen.push(where())
-  await say('Inbox, Drafts, Sent and Done of every account together', 2400)
+  await say('Inbox, Drafts, Sent, Done, Spam and Trash of every account together', 2400)
 
   await say('G T: every account’s Sent, in one list')
   await press('G T', () => go('t'))
@@ -29,6 +29,20 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await sleep(900)
   seen.push(where())
   await say('Done too, across both accounts', 1800)
+
+  await click(folder('All accounts', 'Trash'))
+  await until(() => document.querySelectorAll('.row').length === 2)
+  await sleep(700)
+  seen.push(where())
+  await say('Trash of every account, which can be cleared at once')
+  await click(button(/^Clear Trash of all accounts$/))
+  await until(() => /2 messages for good/.test($('[role=alertdialog]')?.textContent ?? ''))
+  seen.push(`asked: ${$('[role=alertdialog] h2')?.textContent} ${$('[role=alertdialog] .warning')?.textContent} focus on ${document.activeElement?.textContent}`)
+  await say('It asks first, in red, with how many go from each', 2800)
+  await say('Esc keeps them')
+  await press('Esc', () => keydown($('[role=alertdialog]'), 'Escape'))
+  await sleep(700)
+  seen.push(`after Esc: ${$('[role=alertdialog]') ? 'still asking' : 'kept'}, ${where()}`)
 
   await say('An account’s own folder has just its own')
   await click(folder('mila@studio.test', 'Sent'))

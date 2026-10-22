@@ -122,7 +122,7 @@ npm run package</code></pre>
           <div class="prose">
             <h3>Sidebar</h3>
             <p>
-              The sidebar starts with All accounts: their inboxes together, and their drafts, sent mail, snoozed and done mail, each in one list tagged by account.
+              The sidebar starts with All accounts: their inboxes together, and their drafts, sent mail, snoozed and done mail, spam and trash, each in one list tagged by account.
               Then come each account with its folders, your own nested as they are on the server, and the feeds; Calendar and People stay at its foot, in view
               however far the folders scroll. From All accounts, the <kbd>G</kbd> keys go to the folders of all of them, and from an account to its own. With one
               account there is no All accounts, and Settings → Appearance can leave it out with more, when Dispatch opens on the first account's inbox. A Microsoft
@@ -161,7 +161,8 @@ npm run package</code></pre>
             </p>
             <p>
               Over an account's Trash, <strong>Clear Trash</strong> deletes everything in it for good. It asks first, with how many messages go:
-              <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them.
+              <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them. Over the Trash of All accounts, <strong>Clear Trash of all accounts</strong> empties
+              every account's at once. It asks first in red, with how many messages go from each: <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them.
             </p>
 
             <h3>Gmail labels</h3>
@@ -785,7 +786,7 @@ npm run package</code></pre>
                   <li>Move folder</li>
                   <li>Delete folder</li>
                   <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
-                  <li>Drafts, Sent, Snoozed and Done of all accounts</li>
+                  <li>Drafts, Sent, Snoozed, Done, Spam and Trash of all accounts</li>
                   <li>People <kbd>G</kbd> <kbd>P</kbd></li>
                   <li>Every folder of every account, by name</li>
                 </ul>

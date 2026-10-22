@@ -4693,6 +4693,24 @@ button.tag.label:hover {
   width: min(420px, 92vw);
 }
 
+/* For what can't be taken back across several accounts: its title and warning in red. */
+.sheet.confirm.careful {
+  width: min(480px, 92vw);
+}
+
+.sheet.confirm.careful .confirm-actions button {
+  white-space: nowrap;
+}
+
+.sheet.confirm.careful h2,
+.sheet.confirm .warning {
+  color: var(--danger);
+}
+
+.sheet.confirm .warning {
+  font-weight: 600;
+}
+
 .confirm-actions {
   display: flex;
   justify-content: flex-end;

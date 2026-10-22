@@ -1,12 +1,16 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 
-/** A question with two answers, asked in a dialog of its own: ↵ answers yes, Esc no. */
+/**
+ * A question with two answers, asked in a dialog of its own: ↵ answers yes, Esc no. `careful`, for what can't be taken
+ * back across several accounts, is a warning in red under the detail, the title red too.
+ */
 export function Confirm({
   title,
   detail,
   confirm,
   cancel,
   danger,
+  careful,
   onConfirm,
   onClose,
 }: {
@@ -15,6 +19,7 @@ export function Confirm({
   confirm: string
   cancel: string
   danger?: boolean
+  careful?: string
   onConfirm: () => void
   onClose: () => void
 }) {
@@ -30,9 +35,10 @@ export function Confirm({
 
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <div className="sheet confirm" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className={careful ? 'sheet confirm careful' : 'sheet confirm'} role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2>{title}</h2>
         <p className="muted">{detail}</p>
+        {careful && <p className="warning">{careful}</p>}
         <div className="confirm-actions">
           <button className="ghost" onClick={onClose}>
             {cancel} <kbd>Esc</kbd>

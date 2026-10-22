@@ -112,7 +112,7 @@ import { WritingSettings } from './Writing'
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
-  | { name: 'clear-trash'; account: Account; folder: Folder; size?: FolderSize }
+  | { name: 'clear-trash'; trashes: Trash[] }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
@@ -148,6 +148,8 @@ type ServerEvent =
 /** What the Mac app offers beyond the browser; see /api/desktop. */
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 type FolderSize = { folders: number; messages: number }
+/** An account's Trash, to clear, with how much is in it once counted. */
+type Trash = { account: Account; folder: Folder; size?: FolderSize }
 type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
@@ -1087,23 +1089,36 @@ export function App() {
     }
   }
 
-  /** Clear Trash, over an account's Trash: asks first, saying how many messages go for good. */
-  function clearTrash(account: Account, folder: Folder) {
-    setOverlay({ name: 'clear-trash', account, folder })
-    api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
-      .then((size) => setOverlay((o) => (o?.name === 'clear-trash' && o.folder === folder ? { ...o, size } : o)))
-      .catch((e) => (setOverlay(null), notify(e.message)))
+  /**
+   * Clear Trash, over an account's Trash or, in All accounts, every account's: asks first, saying how many messages go for
+   * good, from each.
+   */
+  function clearTrash(trashes: Trash[]) {
+    setOverlay({ name: 'clear-trash', trashes })
+    trashes.forEach(({ account, folder }) =>
+      api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
+        .then((size) =>
+          setOverlay((o) => (o?.name === 'clear-trash' ? { ...o, trashes: o.trashes.map((t) => (t.folder === folder && t.account === account ? { ...t, size } : t)) } : o)),
+        )
+        .catch((e) => (setOverlay(null), notify(e.message))),
+    )
   }
 
-  async function confirmClearTrash(account: Account, folder: Folder) {
+  async function confirmClearTrash(trashes: Trash[]) {
     notify('Clearing Trash…', false, 15_000)
-    try {
-      const { deleted } = await api<{ deleted: number }>('folders/empty', { accountId: account.id, path: folder.path })
-      if (view.account === account.id && view.folder === folder.path) load()
-      notify(deleted ? `Deleted ${counting(deleted, 'message')} in Trash for good` : 'Trash was already empty')
-    } catch (e) {
-      notify((e as Error).message)
+    let deleted = 0
+    const failed: string[] = []
+    // One account at a time, so one that fails leaves the others' done.
+    for (const { account, folder } of trashes) {
+      try {
+        deleted += (await api<{ deleted: number }>('folders/empty', { accountId: account.id, path: folder.path })).deleted
+      } catch (e) {
+        failed.push(`${accountName(account)}: ${(e as Error).message}`)
+      }
     }
+    if (view.role === 'trash' || trashes.some(({ account, folder }) => view.account === account.id && view.folder === folder.path)) load()
+    if (failed.length) notify(failed.join(' · '))
+    else notify(deleted ? `Deleted ${counting(deleted, 'message')} in Trash for good` : 'Trash was already empty')
   }
 
   /** A folder's right-click menu in the sidebar, or the account's: what can be done with it there. */
@@ -2281,9 +2296,15 @@ export function App() {
     )
 
   const folderOfView = view.folder ? folders[view.account ?? '']?.find((f) => f.path === view.folder) : undefined
-  // An account's Trash, outside a search, offers Clear Trash over its list.
+  // An account's Trash, outside a search, offers Clear Trash over its list; all accounts' Trash, clearing all of them.
   const accountOfView = accounts?.find((a) => a.id === view.account)
-  const trashOfView = !search && accountOfView && folderOfView?.role === 'trash' ? { account: accountOfView, folder: folderOfView } : undefined
+  const trashesOfView: Trash[] = search
+    ? []
+    : view.role === 'trash'
+      ? (accounts ?? []).flatMap((a) => (folders[a.id] ?? []).filter((f) => f.role === 'trash').map((folder) => ({ account: a, folder })))
+      : accountOfView && folderOfView?.role === 'trash'
+        ? [{ account: accountOfView, folder: folderOfView }]
+        : []
   const title = search
     ? `Search`
     : inContacts
@@ -2512,11 +2533,11 @@ export function App() {
       hasMore={hasMore}
       empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
       banner={
-        trashOfView && (
+        trashesOfView.length > 0 && (
           <div className="list-banner">
-            <span>Messages in Trash can be deleted for good.</span>
-            <button className="link" onClick={() => clearTrash(trashOfView.account, trashOfView.folder)}>
-              Clear Trash
+            <span>{view.role ? 'Messages in every account’s Trash can be deleted for good.' : 'Messages in Trash can be deleted for good.'}</span>
+            <button className="link" onClick={() => clearTrash(trashesOfView)}>
+              {view.role ? 'Clear Trash of all accounts' : 'Clear Trash'}
             </button>
           </div>
         )
@@ -2950,17 +2971,7 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'clear-trash' && (
-        <Confirm
-          title={`Clear Trash of ${accountName(overlay.account)}?`}
-          detail={`${overlay.size ? (overlay.size.messages ? `Its ${counting(overlay.size.messages, 'message')} are` : 'It holds no messages, so nothing is') : 'Everything in it is'} deleted for good. This can’t be undone.`}
-          confirm="Delete for good"
-          cancel="Keep"
-          danger
-          onConfirm={() => confirmClearTrash(overlay.account, overlay.folder)}
-          onClose={() => setOverlay(null)}
-        />
-      )}
+      {overlay?.name === 'clear-trash' && <ClearTrash trashes={overlay.trashes} onConfirm={() => confirmClearTrash(overlay.trashes)} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(`Subscribed to ${c.name}`))} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'calendars' && (
         <CalendarSettings
@@ -3077,5 +3088,41 @@ export function App() {
       <Tooltip />
     </div>
     </Keys.Provider>
+  )
+}
+
+/**
+ * Asks before Clear Trash: of one account, how many messages go for good; of all of them, how many from each, with a
+ * warning in red.
+ */
+function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfirm: () => void; onClose: () => void }) {
+  const counted = trashes.every((t) => t.size)
+  const total = trashes.reduce((sum, t) => sum + (t.size?.messages ?? 0), 0)
+  if (trashes.length === 1) {
+    const [{ account, size }] = trashes
+    return (
+      <Confirm
+        title={`Clear Trash of ${accountName(account)}?`}
+        detail={`${size ? (size.messages ? `Its ${counting(size.messages, 'message')} are` : 'It holds no messages, so nothing is') : 'Everything in it is'} deleted for good. This can’t be undone.`}
+        confirm="Delete for good"
+        cancel="Keep"
+        danger
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />
+    )
+  }
+  const each = trashes.map((t) => `${t.size ? t.size.messages : '…'} in ${accountName(t.account)}`).join(', ')
+  return (
+    <Confirm
+      title={`Clear Trash of all ${trashes.length} accounts?`}
+      detail={`Everything in each account’s Trash is deleted for good: ${each}.`}
+      careful={`${counted ? `All ${counting(total, 'message')}` : 'All of it'} go at once, from every account, and can’t be brought back.`}
+      confirm={counted ? `Delete ${counting(total, 'message')} for good` : 'Delete all for good'}
+      cancel="Keep"
+      danger
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   )
 }

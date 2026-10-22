@@ -296,8 +296,8 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       <Switch label="All accounts in the sidebar" checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
       <Hint>
         {single
-          ? 'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own.'
-          : 'Their inboxes, drafts, sent mail, snoozed and done mail together, above each account’s own. Off, Dispatch opens on the first account’s inbox.'}
+          ? 'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.'
+          : 'Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.'}
       </Hint>
     </div>
   )

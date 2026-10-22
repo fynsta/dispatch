@@ -13,7 +13,7 @@ import { titled, useKey } from './keys'
 export type View = { account?: string; folder?: string; role?: string }
 
 /** The folders All accounts has, in this order, of the roles any account has a folder for: the inbox always. */
-export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive']
+export const TOGETHER = ['inbox', 'drafts', 'sent', 'snoozed', 'archive', 'spam', 'trash']
 /** All accounts' key among the folded-away accounts. */
 export const ALL_ACCOUNTS = 'all-accounts'
 
@@ -228,7 +228,8 @@ export function Sidebar({
   // A row's icon is one of lucide's, or a picture of its own, such as a feed's site's icon.
   const item = (to: View, label: string, Icon: LucideIcon | ReactElement, count = 0, depth = 0, title?: string, dragged?: Drag, alert?: boolean, color?: string) => {
     const on = !calendarOpen && to.account === here.account && to.folder === here.folder && to.role === here.role
-    const lit = into?.account === to.account && into?.folder === to.folder
+    // Only while conversations are dragged over it: with nothing dragged, a row of All accounts, with no account, would match.
+    const lit = into !== null && into.account === to.account && into.folder === to.folder
     const base = [on ? 'item on' : 'item', lit && 'drop-into'].filter(Boolean).join(' ')
     const reorder = dragged && target(dragged)
     const take = takes(to)

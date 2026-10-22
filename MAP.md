@@ -30,7 +30,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Conversations dragged onto a folder | | `MessageList.tsx` (`onDrag`), `Sidebar.tsx` (`conversations`, `takes`), `App.tsx` (`dragRows`, `takesThreads`, `dropThreads`) |
 | Files dropped on the composer or the window | | `Composer.tsx` (`dropping`, `carriesFiles`), `App.tsx` (`composeWith`, `dropping`) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
-| All accounts: every account's inbox, Drafts, Sent, Snoozed and Done together, and whether the sidebar shows it | `index.js` `/api/messages` (`role`) | `Sidebar.tsx` (`TOGETHER`), `App.tsx` (`together`, `goTo`), `Settings.tsx` (`AppearanceSettings`) |
+| All accounts: every account's inbox, Drafts, Sent, Snoozed, Done, Spam and Trash together, clearing all their Trash, and whether the sidebar shows it | `index.js` `/api/messages` (`role`) | `Sidebar.tsx` (`TOGETHER`), `App.tsx` (`together`, `goTo`, `ClearTrash`), `Settings.tsx` (`AppearanceSettings`) |
 | Message list, conversations, mail opening to the list's right or below it | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
 | Panel sizes dragged at their edges | `accounts.js` (`settings.sizes`) | `Sash.tsx` (`snap`), `App.tsx` (`SIZES`, `sash`, `panelFits`, `panelMax`, `SIDEBAR_RAIL`, the `…_HIDE` sizes), `Sidebar.tsx` (`rail`) |
 | Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
