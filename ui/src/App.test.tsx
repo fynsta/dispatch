@@ -1855,6 +1855,49 @@ describe('writing', () => {
     await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toHaveTextContent('Draft'))
   })
 
+  /** The open conversation's messages, as [folder, state] from their IDs and outlines. */
+  const shown = () =>
+    [...document.querySelectorAll('.conversation .message')].map((m) => [
+      m.getAttribute('data-id')!.split(':')[1],
+      m.classList.contains('is-sending') ? 'sending' : m.classList.contains('is-draft') ? 'draft' : 'message',
+    ])
+
+  it('shows a draft sent from the conversation as sending while Undo can call it back, then as the message sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = withReply()
+    await start(server)
+    await openLunch()
+    fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(document.querySelector('.message.is-sending .draft-tag')).toHaveTextContent('Sending…'))
+    expect(document.querySelector('.draft-actions')).toBeNull()
+    // Undone, it is a draft again, with its buttons.
+    press('z')
+    await waitFor(() => expect(document.querySelector('.message.is-sending')).toBeNull())
+    press('Escape')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(document.querySelector('.message.is-sending')).not.toBeNull())
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await toasted('Sent')
+    await waitFor(() => expect(shown()).toEqual([['INBOX', 'message'], ['Sent', 'message'], ['INBOX', 'message'], ['Sent', 'message']]))
+  })
+
+  it('shows a draft sent from the composer as sending, then as the message sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = withReply()
+    await start(server)
+    await openLunch()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit draft' }))
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    await waitFor(() => expect(shown().at(-1)).toEqual(['Drafts', 'sending']))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await toasted('Sent')
+    await waitFor(() => expect(shown().at(-1)).toEqual(['Sent', 'message']))
+    expect(shown().filter(([, state]) => state !== 'message')).toEqual([])
+  })
+
   it('carries on with the reply begun when R answers its conversation, rather than starting another', async () => {
     const { server, reply } = withReply()
     await start(server)

@@ -899,8 +899,8 @@ describe('sending', () => {
   it('sends, and then discards the draft it was saved as', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
     const { body } = await api('send', { accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
-    expect(body).toEqual({})
-    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
+    expect(body).toEqual({ messageId: '<chosen@example.com>' })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: '<chosen@example.com>' })
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
     expect(smtp.send.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
   })

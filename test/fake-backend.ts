@@ -717,6 +717,7 @@ export class FakeServer {
           bcc: '',
           subject: m.subject,
           text: `Text of ${m.subject}`,
+          ...(m.parents.length && { inReplyTo: m.parents.at(-1), references: m.parents }),
           attachments: [],
           saved: { accountId: m.accountId, folder: m.folder, uid: m.uid },
         }
@@ -795,8 +796,18 @@ export class FakeServer {
       this.scheduled.sends = this.scheduled.sends.filter((s) => s.id !== body.id)
       return draft
     },
+    // Sent, as the server does: the draft it was saved as goes, and its copy is in Sent with the Message-ID it went with.
     'POST send': ({ body }) => {
-      if (!this.outbox.offline.includes(body.accountId)) return {}
+      if (!this.outbox.offline.includes(body.accountId)) {
+        const { saved } = body as { saved?: Item }
+        if (saved) this.mail = this.mail.filter((m) => !(m.accountId === saved.accountId && m.folder === saved.folder && m.uid === saved.uid))
+        const uid = this.nextUid++
+        const messageId = `<sent-${uid}@test>`
+        const parents = [...((body.references as string[] | undefined) ?? []), ...(body.inReplyTo ? [body.inReplyTo as string] : [])]
+        const me = this.accounts.find((a) => a.id === body.accountId)
+        this.mail.push(mail({ accountId: body.accountId, folder: 'Sent', uid, messageId, parents: [...new Set(parents)], from: { name: 'Me', address: me?.email ?? '' }, subject: body.subject ?? '', date: new Date().toISOString(), seen: true, snippet: body.text ?? '' }))
+        return { messageId }
+      }
       this.scheduled.sends.push({ id: `s${this.nextUid++}`, at: new Date().toISOString(), accountId: body.accountId, to: body.to, subject: body.subject, error: null, soon: true })
       return { queued: true }
     },

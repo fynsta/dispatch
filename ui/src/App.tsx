@@ -185,6 +185,11 @@ type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | {
 type Undo = { run: () => Promise<void> | void }
 /** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
 type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean }
+/**
+ * A draft on its way out, as the conversation `thread` shows it, by the IDs of its copies there and the one it showed:
+ * sending while Undo can call it back, waiting for its server, or sent at `at` as `messageId`.
+ */
+type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; state: 'sending' | 'waiting' | 'sent'; messageId?: string; at?: string }
 type ServerEvent =
   | { type: 'mail'; accountId: string }
   | { type: 'open'; id: string }
@@ -364,6 +369,9 @@ export function App() {
   const [lone, setLone] = useState(false)
   const loneOpened = useRef(false)
   const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
+  // Asks for the open conversation again, as when a draft in it was sent.
+  const [conversationAsked, setConversationAsked] = useState(0)
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([])
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
@@ -432,6 +440,16 @@ export function App() {
   const openThread = reading && found >= 0 ? threads[found] : null
   // Only once it has been looked up for the open thread: the one before would show, and load, in its place until then.
   const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
+  /** The send a draft is on its way out with, if it is. */
+  const outgoingOf = (m: Summary) => (m.draft ? outgoing.find((o) => o.ids.includes(m.id)) : undefined)
+  // A draft sent shows as sent, in place of whatever copy of it is left, until the conversation has its copy in Sent.
+  const shownConversation = useMemo(() => {
+    if (!openConversation) return null
+    const sent = outgoing.filter((o) => o.state === 'sent' && o.thread === openThread?.id)
+    const arrived = (o: Outgoing) => openConversation.some((m) => m.messageId && m.messageId === o.messageId)
+    const standIns = sent.flatMap((o) => (o.shown && !arrived(o) ? [{ ...o.shown, draft: false, date: o.at ?? o.shown.date }] : []))
+    return [...openConversation.filter((m) => !sent.some((o) => o.ids.includes(m.id))), ...standIns].sort(oldestFirst)
+  }, [openConversation, outgoing, openThread?.id])
   const current = openThread ?? threads[index]
   // Pinned to the conversation it shows, so that mail arriving above it doesn't move it. One that left the list, as
   // another device moved it, hands the selection to the one now in its place, and for a moment keys don't act on that one,
@@ -786,6 +804,8 @@ export function App() {
       else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
     } else if (event.type === 'mail') {
       refreshUnread()
+      // The open conversation as the copy has it now: with a message sent from it in Sent, or a draft saved again.
+      if (reading) setConversationAsked((n) => n + 1)
       if ((!reading || listKept) && !search) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
@@ -952,7 +972,8 @@ export function App() {
 
   // The whole conversation, with the replies kept in other folders, for the reader.
   useEffect(() => {
-    setConversation(null)
+    // Asked for again, it shows as it was until it comes.
+    setConversation((c) => (c && c.threadId === openThread?.id ? c : null))
     if (!openThread) return
     const thread = openThread
     let current = true
@@ -966,7 +987,7 @@ export function App() {
     return () => {
       current = false
     }
-  }, [openThread?.id])
+  }, [openThread?.id, conversationAsked])
 
   useEffect(() => {
     if (reading && !openThread) setReading(false)
@@ -2158,9 +2179,19 @@ export function App() {
    */
   function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
     const delay = (settings.undoSend ?? 5) * 1000
+    // The conversation the draft is in shows it on its way, and once sent as sent: the copy it was saved as, or the one of
+    // the open conversation that answers what it answers, as Gmail's All Mail has it while Drafts has another.
+    const { saved, inReplyTo } = draft
+    const savedAs = saved && `${saved.accountId}:${saved.folder}:${saved.uid}`
+    const copies = (openConversation ?? []).filter((m) => m.draft && (m.id === savedAs || (inReplyTo && m.parents.includes(inReplyTo))))
+    const going: Outgoing = { key: crypto.randomUUID(), thread: openThread?.id, ids: [...(savedAs ? [savedAs] : []), ...copies.map((m) => m.id)], shown: copies.find((m) => m.id === savedAs) ?? copies.at(-1), state: 'sending' }
+    const update = (change: Partial<Outgoing> | null) =>
+      setOutgoing((list) => (change ? list.map((o) => (o.key === going.key ? { ...o, ...change } : o)) : list.filter((o) => o.key !== going.key)))
+    setOutgoing((list) => [...list, going])
     const undo: Undo = {
       run: () => {
         clearTimeout(timer)
+        update(null)
         back(draft)
         notify(t('Sending undone'))
       },
@@ -2169,7 +2200,12 @@ export function App() {
       undos.current = undos.current.filter((u) => u !== undo)
       try {
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
-        const { warning, queued } = await api<{ warning?: string; queued?: boolean }>('send', draft)
+        const { warning, queued, messageId } = await api<{ warning?: string; queued?: boolean; messageId?: string }>('send', draft)
+        if (queued) update({ state: 'waiting' })
+        else {
+          update({ state: 'sent', messageId, at: new Date().toISOString() })
+          setConversationAsked((n) => n + 1)
+        }
         // Without its server, it waits with what is sent later, and goes once the server answers.
         if (queued) {
           const email = accounts?.find((a) => a.id === draft.accountId)?.email
@@ -2184,6 +2220,7 @@ export function App() {
         // Its draft has gone, and with it the conversation's mark.
         if (draft.saved) refreshUnread()
       } catch (e) {
+        update(null)
         back(draft, (e as Error).message)
       }
     }, delay)
@@ -4274,7 +4311,8 @@ export function App() {
             <Reader
               key={openThread.id}
               thread={openThread}
-              conversation={openConversation}
+              conversation={shownConversation}
+              sending={(m) => outgoingOf(m)?.state}
               account={accounts.find((a) => a.id === openThread.accountId)}
               bodies={bodies}
               imagesFrom={settings.imagesFrom ?? []}

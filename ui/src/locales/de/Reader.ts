@@ -5,6 +5,8 @@ export default {
   Me: 'Ich',
   Unsubscribe: 'Abbestellen',
   Draft: 'Entwurf',
+  'Sending…': 'Senden …',
+  'Not sent yet': 'Noch nicht gesendet',
   'Edit draft': 'Entwurf bearbeiten',
   'Delete draft': 'Entwurf löschen',
   Send: 'Senden',

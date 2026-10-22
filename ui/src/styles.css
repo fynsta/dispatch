@@ -1228,6 +1228,16 @@ main {
   background: color-mix(in srgb, var(--danger) 6%, transparent);
 }
 
+/* On its way out: outlined in the accent, solid, as it is no longer to be written on; once sent it is a message like any. */
+.message.is-draft.is-sending {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.message.is-sending .draft-tag {
+  color: var(--accent);
+}
+
 .message.is-draft[data-focused]::before {
   top: var(--s4);
 }

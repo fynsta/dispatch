@@ -52,6 +52,8 @@ type Props = {
   onReply: (kind: ReplyKind) => void
   /** A draft in the conversation: Edit opens it in the composer, Send sends it as it is. */
   onDraft?: (draft: Summary, send: boolean) => void
+  /** Whether a draft in the conversation is on its way out: sending, while Undo can call it back, or waiting for its server. */
+  sending?: (draft: Summary) => 'sending' | 'waiting' | 'sent' | undefined
   /** A draft in the conversation deleted, for good rather than to Trash. */
   onDiscard?: (draft: Summary) => void
   /** Shows an attachment in Quick Look, where the Mac app offers it. */
@@ -80,7 +82,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -201,8 +203,10 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.
             const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined }
+            const going = m.draft ? sending?.(m) : undefined
+            const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
             return isOpen(m) ? (
-              <section key={m.id} className={m.draft ? 'message is-draft' : 'message'} {...marks}>
+              <section key={m.id} className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} {...marks}>
                 <div
                   className="meta"
                   onClick={list.length > 1 ? () => toggle(m) : undefined}
@@ -232,7 +236,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                           {t('Unsubscribe')}
                         </button>
                       )}
-                      {m.draft && <span className="draft-tag">{t('Draft')}</span>}
+                      {m.draft && <span className="draft-tag">{tag}</span>}
                     </div>
                     {m.accountId !== FEEDS && <div className="muted small">{t('to {people}', { people: m.to.map(displayName).join(', ') || t('undisclosed recipients') })}</div>}
                   </div>
@@ -245,7 +249,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
                   isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onFindMail={onFindMail} onShowEvent={onShowEvent} />
-                {m.draft && onDraft && (
+                {m.draft && !going && onDraft && (
                   <div className="draft-actions">
                     <button className="primary" onClick={() => onDraft(m, false)}>
                       <Pencil size={14} /> {t('Edit draft')}
@@ -265,7 +269,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
                 <Avatar person={m.from} small />
                 <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
-                <span className="snippet">{m.draft ? t('Draft') : m.snippet}</span>
+                <span className="snippet">{m.draft ? tag : m.snippet}</span>
                 <time className="muted small">{shortDate(m.date)}</time>
               </button>
             )

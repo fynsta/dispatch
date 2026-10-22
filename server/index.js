@@ -1108,8 +1108,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       res.json({ queued: true })
     }
     if (reach.isDown(account.id)) return later()
-    // A message to be reminded of goes with a Message-ID chosen here, by which replies to it are known.
-    const messageId = remind ? schedule.messageIdFor(account) : undefined
+    // It goes with a Message-ID chosen here, by which replies to a message to be reminded of are known, and by which the
+    // conversation open in the app knows its copy in Sent from the draft it was.
+    const messageId = schedule.messageIdFor(account)
     let unsaved
     try {
       unsaved = await smtp.send(account, { ...draft, messageId })
@@ -1120,7 +1121,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
     if (draft.inReplyTo) await outbox.markAnswered(account, draft.inReplyTo)
     await discard()
-    res.json(unsaved ? { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` } : {})
+    // The copy takes its copy in Sent, All Mail on Gmail, soon, for the conversation open in the app to show it.
+    mail
+      .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
+      .then((path) => path && sync.soon(account, path))
+      .catch(() => {})
+    res.json({ messageId, ...(unsaved && { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` }) })
   })
 
   // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
