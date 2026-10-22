@@ -48,6 +48,8 @@ type Props = {
   onDragEnd?: () => void
   onMore: () => void
   onDone: (thread: Thread) => void
+  /** Whether a conversation is never marked done, as a draft or one in Sent, Done, Spam or Trash, so its row offers no Done. */
+  doneless?: (thread: Thread) => boolean
   onStar: (thread: Thread) => void
   onDelete: (thread: Thread) => void
 }
@@ -55,7 +57,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -154,8 +156,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
             </span>
             <span className="quick" onClick={(e) => e.stopPropagation()}>
-              {/* Feed items are never done, only read; drafts are sent or deleted. */}
-              {thread.messages.every((m) => m.draft) ? null : thread.accountId !== FEEDS ? (
+              {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, Done, Spam and Trash are never done. */}
+              {thread.messages.every((m) => m.draft) || doneless?.(thread) ? null : thread.accountId !== FEEDS ? (
                 <button title={titled(t('Done'), key('done'))} onClick={() => onDone(thread)}>
                   <Check size={15} />
                 </button>

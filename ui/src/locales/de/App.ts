@@ -19,6 +19,8 @@ export default {
   'Marked done': 'Als erledigt markiert',
   '{n} marked done': '{n} als erledigt markiert',
   'Drafts aren’t marked done: send them or delete them.': 'Entwürfe werden nicht als erledigt markiert: Sende oder lösche sie.',
+  'That’s done already.': 'Das ist schon erledigt.',
+  'Mail in Sent, Spam or Trash isn’t marked done.': 'Mail in „Gesendet“, „Spam“ oder „Papierkorb“ wird nicht als erledigt markiert.',
   'Draft deleted': 'Entwurf gelöscht',
   '{n} drafts deleted': '{n} Entwürfe gelöscht',
   'Draft back in Drafts': 'Entwurf wieder in „Entwürfe“',

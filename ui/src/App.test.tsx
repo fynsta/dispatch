@@ -1878,6 +1878,29 @@ describe('writing', () => {
     expect(subjects()).toEqual(['Re: Lunch on Friday?'])
   })
 
+  it.each([
+    ['Sent', 't', 'Sent', 'Mail in Sent, Spam or Trash isn’t marked done.'],
+    ['Done', 'e', 'Archive', 'That’s done already.'],
+    ['Spam', '!', 'Junk', 'Mail in Sent, Spam or Trash isn’t marked done.'],
+    ['Trash', '#', 'Trash', 'Mail in Sent, Spam or Trash isn’t marked done.'],
+  ])('marks nothing in %s done', async (name, key, folder, said) => {
+    const server = inbox()
+    server.mail.push(mail({ folder, subject: 'Old thing', from: shop, seen: true, date: day(9) }))
+    await start(server)
+    go(key)
+    await waitFor(() => expect(title()).toBe(name))
+    await waitFor(() => expect(subjects()).toContain('Old thing'))
+    // Done shows greyed out there, and not at all on a row or in its menu.
+    expect(header().getByRole('button', { name: 'Done' })).toBeDisabled()
+    expect(within(rows()[0]).queryByRole('button', { name: /^Done/ })).toBeNull()
+    fireEvent.contextMenu(rows()[0])
+    expect(screen.queryByRole('menuitem', { name: /^Done/ })).toBeNull()
+    press('Escape')
+    press('e')
+    await toasted(said)
+    expect(server.requests('POST move')).toHaveLength(0)
+  })
+
   /** Opens the conversation about lunch, the second in the list. */
   async function openLunch() {
     press('j')
