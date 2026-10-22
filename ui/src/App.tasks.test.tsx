@@ -439,7 +439,11 @@ describe('tasks in the calendar', () => {
     server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
     await start(server)
     go('c')
-    await waitFor(() => expect(document.querySelectorAll('.week .day-task').length).toBeGreaterThanOrEqual(3))
+    // Tomorrow's task is in this week unless today is the week's last day.
+    await waitFor(() => expect(document.querySelector('.week-day.today')).toBeTruthy())
+    const days = [...document.querySelectorAll('.week-day')]
+    const tasks = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
+    await waitFor(() => expect(document.querySelectorAll('.week .day-task').length).toBeGreaterThanOrEqual(tasks))
     const today = document.querySelector('.week-day.today')!
     expect([...today.querySelectorAll('.day-task-title')].map((n) => n.textContent)).toEqual(['Check the cost estimate', 'Make the passport appointment'])
     expect(today.querySelector('.day-task-title')).toHaveClass('late')

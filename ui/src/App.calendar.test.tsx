@@ -55,7 +55,11 @@ describe('the calendar', () => {
     expect(document.querySelector('.row')).toBeNull()
     expect(screen.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: /^Week/ })).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(3))
+    // Tomorrow's Review is in this week unless today is the week's last day.
+    await waitFor(() => expect(document.querySelector('.week-day.today')).toBeTruthy())
+    const days = [...document.querySelectorAll('.week-day')]
+    const events = days.findIndex((d) => d.classList.contains('today')) < days.length - 1 ? 3 : 2
+    await waitFor(() => expect(document.querySelectorAll('.week .event').length).toBeGreaterThanOrEqual(events))
     expect(server.requests('GET occurrences')[0].params.get('from')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Inbox/ }))
     await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())

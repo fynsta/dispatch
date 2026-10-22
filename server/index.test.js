@@ -1573,10 +1573,17 @@ describe('tasks', () => {
   })
 
   it('marks a task done, or moves it and its reminder a day on, from its notification', async () => {
-    const { body: made } = await api('tasks', { list: 'local', title: 'Check in', due: '2026-10-23', remind: '2026-10-23T16:00:00.000Z' })
+    const day = (n) => {
+      const d = new Date()
+      d.setDate(d.getDate() + n)
+      return d.toLocaleDateString('sv')
+    }
+    // 16:00 on the clock that day, whatever the clocks did in between.
+    const at = (n) => new Date(`${day(n)}T16:00:00`).toISOString()
+    const { body: made } = await api('tasks', { list: 'local', title: 'Check in', due: day(0), remind: at(0) })
     await taskAction(made.id, 'tomorrow')
     const mine = async () => (await api('tasks')).body.tasks.find((t) => t.id === made.id)
-    expect(await mine()).toMatchObject({ due: '2026-10-24', remind: '2026-10-24T16:00:00.000Z' })
+    expect(await mine()).toMatchObject({ due: day(1), remind: at(1) })
     await taskAction(made.id, 'done')
     expect((await mine()).done).toEqual(expect.any(String))
   })

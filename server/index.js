@@ -2049,10 +2049,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   async function taskAction(id, action) {
     const task = tasks.task(id)
     if (!task) return
-    const later = (at) => at && (at.length === 10 ? new Date(Date.parse(`${at}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : new Date(Date.parse(at) + 86_400_000).toISOString())
+    // A reminder keeps its time on the clock across a change to or from summer time, as a day of the calendar, not 24 hours.
+    const nextDay = (at) => {
+      const day = new Date(at)
+      day.setDate(day.getDate() + 1)
+      return day.toISOString()
+    }
+    const later = (at) => at && (at.length === 10 ? new Date(Date.parse(`${at}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : nextDay(at))
     const today = new Date().toLocaleDateString('sv')
     if (action === 'done') await tasks.change(id, { done: true })
-    else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(Date.now() + 86_400_000).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
+    else await tasks.change(id, { due: !task.due || task.due.slice(0, 10) < today ? new Date(nextDay(Date.now())).toLocaleDateString('sv') : later(task.due), ...(task.remind && { remind: later(task.remind) }) })
     broadcast({ type: 'tasks' })
   }
 

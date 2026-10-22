@@ -294,7 +294,11 @@ describe('reminders', () => {
 
 describe('repeating tasks', () => {
   const today = new Date().toLocaleDateString('sv')
-  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv')
+  const inDays = (n) => {
+    const day = new Date()
+    day.setDate(day.getDate() + n)
+    return day.toLocaleDateString('sv')
+  }
 
   it('makes the next one when one is ticked off, with its steps undone, and the one done repeats no more', async () => {
     const plants = await tasks.create('local', { title: 'Water the plants', due: today, repeat: 'FREQ=WEEKLY' })
@@ -306,7 +310,7 @@ describe('repeating tasks', () => {
   })
 
   it('makes the next one today or later for one done late, and moves its reminder as far', async () => {
-    const late = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString('sv')
+    const late = inDays(-3)
     const remind = new Date(`${late}T08:00:00`).toISOString()
     const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind })
     const { next } = await tasks.change(pills.id, { done: true })
