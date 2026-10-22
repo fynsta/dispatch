@@ -303,6 +303,13 @@ describe('HTML mail', () => {
     expect(onTrust).toHaveBeenCalledWith('news@shop.example')
   })
 
+  it("trusts the sender's whole domain for good when asked", async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    const { onTrust } = open([message], {}, bodies)
+    fireEvent.click(await screen.findByRole('button', { name: 'Always from shop.example' }))
+    expect(onTrust).toHaveBeenCalledWith('@shop.example')
+  })
+
   it('keeps the colours mail was sent with in the light scheme', async () => {
     const { message, bodies } = html('<table bgcolor="#ffffff"><tr><td style="color: #000">Sale</td></tr></table>')
     open([message], {}, bodies)
@@ -373,6 +380,20 @@ describe('HTML mail', () => {
     await waitFor(() => expect(frame()).toBeInTheDocument())
     expect(screen.queryByText(/Images are off/)).toBeNull()
     expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+  })
+
+  it('shows the images of anyone at a trusted domain at once', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    open([message], { imagesFrom: ['@shop.example'] }, bodies)
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame().getAttribute('srcdoc')).not.toContain(NO_REMOTE)
+  })
+
+  it('keeps images off for another domain that ends the same', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    open([message], { imagesFrom: ['@op.example', 'shop.example'] }, bodies)
+    expect(await screen.findByText(/Images are off/)).toBeInTheDocument()
   })
 })
 

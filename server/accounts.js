@@ -123,7 +123,7 @@ export function removeSmime(id) {
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
 export const oauthClients = () => read('oauth.json', {})
 
-// Preferences: { imagesFrom: [addresses whose mail shows remote images without asking],
+// Preferences: { imagesFrom: [addresses, and @domains, whose mail shows remote images without asking],
 // signatures: { [account id]: text }, snippets: [{ name, text }],
 // folderColors: { [account id]: { [path]: color } } for hosts whose folders have none,
 // gmailSignatures: { [signature key]: Markdown } as Gmail last had each signature, see identities.js }.

@@ -283,6 +283,7 @@ function MessageBody({
   const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
   // A feed is known by its address, which is long; its site's name says which it is.
   const senderName = /^https?:/.test(sender) ? hostOf(sender) : sender
+  const domain = domainOf(sender)
   return (
     <>
       {message.link && (
@@ -313,6 +314,11 @@ function MessageBody({
           {sender && (
             <button className="link" onClick={() => onTrust(sender)}>
               Always from {senderName}
+            </button>
+          )}
+          {domain && (
+            <button className="link" onClick={() => onTrust(`@${domain}`)}>
+              Always from {domain}
             </button>
           )}
         </div>
@@ -355,11 +361,18 @@ function MessageBody({
   )
 }
 
-/** Whether a message's images show: once asked for, or from senders always allowed, or in a feed's items. */
+/** Whether a message's images show: once asked for, or from senders or domains always allowed, or in a feed's items. */
 function imagesOn(summary: Summary, message: Message, imagesFrom: string[], shown = new Set<string>()) {
   // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
-  return shown.has(summary.id) || summary.accountId === FEEDS || imagesFrom.includes(message.from.address?.toLowerCase() ?? '')
+  return shown.has(summary.id) || summary.accountId === FEEDS || imagesAllowed(message.from.address?.toLowerCase() ?? '', imagesFrom)
 }
+
+/** The domain of a mail address, after its @; none for a feed's address. */
+const domainOf = (address: string) => (address.includes('@') ? address.slice(address.lastIndexOf('@') + 1) : '')
+
+/** Whether images from an address always show: it is allowed itself, or its whole domain is, kept as `@domain`. */
+export const imagesAllowed = (address: string, imagesFrom: string[]) =>
+  !!address && (imagesFrom.includes(address) || (!!domainOf(address) && imagesFrom.includes(`@${domainOf(address)}`)))
 
 /** A hue of its own for a person or a domain, from its address or name. */
 export const hueFor = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)

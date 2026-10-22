@@ -87,7 +87,7 @@ import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
-import { Reader, type ReaderControl } from './Reader'
+import { Reader, imagesAllowed, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
@@ -1629,7 +1629,7 @@ export function App() {
       { id: 'person-mail', label: `All mail with ${name}`, group: 'People', keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
       { id: 'person-files', label: `Files with ${name}`, group: 'People', run: () => searchWith(`with:${address} has:attachment`) },
       { id: 'person-copy', label: `Copy ${address}`, group: 'People', run: () => copyAddress(address) },
-      ...(!(settings.imagesFrom ?? []).includes(address)
+      ...(!imagesAllowed(address, settings.imagesFrom ?? [])
         ? [{ id: 'person-images', label: `Always show images from ${first}`, group: 'People', run: () => trust(address) }]
         : []),
       settings.blocked?.[address]
@@ -1825,7 +1825,7 @@ export function App() {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
     api('settings', { imagesFrom }).catch((e) => notify(e.message))
-    notify(`Images from ${address} will show`)
+    notify(`Images from ${address.replace(/^@/, '')} will show`)
   }
 
   /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */

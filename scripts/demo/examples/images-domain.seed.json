@@ -1,0 +1,19 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Shop News <news@shop.test>",
+      "subject": "Autumn sale starts today",
+      "text": "Our autumn sale starts today.",
+      "html": "<div style=\"font-family:Helvetica,sans-serif;max-width:560px;margin:auto\"><img src=\"https://images.shop.test/autumn.png\" alt=\"Autumn sale\" width=\"560\" height=\"120\"><h1>Autumn sale starts today</h1><p>Everything is 30% off until Sunday.</p></div>",
+      "minutesAgo": 120
+    },
+    {
+      "from": "Shop Orders <orders@shop.test>",
+      "subject": "Your order has shipped",
+      "text": "Your order has shipped.",
+      "html": "<div style=\"font-family:Helvetica,sans-serif;max-width:560px;margin:auto\"><img src=\"https://images.shop.test/truck.png\" alt=\"On its way\" width=\"560\" height=\"120\"><h1>Your order has shipped</h1><p>It arrives on Friday.</p></div>",
+      "minutesAgo": 60
+    }
+  ]
+}
