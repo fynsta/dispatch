@@ -200,8 +200,7 @@ again about every second, and a `final` one when its voice-activity detection he
   - *The provider*, where the voice goes to one: a wrong key, no credit, a limit reached or no connection, in words,
     as AI's are; offline, it says that dictation needs the connection with this provider and offers the engine on the
     computer for now. What was final is kept.
-- **The microphone at the composer's top**, beside its pop-out and close buttons (in a draft's own window, in its
-  foot, as it has no head), where the foot had no room left, with `⌘D` in its tooltip, so the feature can be found
+- **The microphone among the icons beside Send**, before Write with AI, with `⌘D` in its tooltip, so the feature can be found
   by pointer too. While listening it is lit.
 
 ## Permissions
