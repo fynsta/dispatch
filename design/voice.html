@@ -245,7 +245,7 @@
         <button data-state="tidying">Tidying up, ⌘J</button>
         <button data-state="refused">Microphone refused</button>
         <button data-state="download">Language to download</button>
-        <button data-state="whisper">Windows, first ⌘D</button>
+        <button data-state="whisper">Windows, first Ctrl+D</button>
         <button data-state="settings">Settings → Writing</button>
         <span class="note">A reply to Anna, started with ⌘D while reading her mail; Ctrl+D on Windows and Linux. Light or dark follows the system.</span>
       </div>
@@ -330,8 +330,9 @@ Fynn</span></div>
 
             <div class="dictation" data-strip="whisper" role="status" hidden>
               <span data-icon="download" data-size="14"></span>
-              <span class="said">Dictation on this computer needs a speech model, 574 MB, downloaded once. Nothing you say leaves this computer.</span>
-              <button class="ghost small">Download</button>
+              <span class="said" style="flex-basis: calc(100% - 30px)">How should Dispatch hear you? <b>Whisper</b>: a model of 574 MB, downloaded once; works offline, and nothing you say leaves this computer. <b>A speech provider</b>, such as Groq or Mistral: your voice goes there with your key, only while you dictate.</span>
+              <button class="ghost small">Download Whisper</button>
+              <button class="ghost small">Use a speech provider</button>
               <button class="ghost small">Not now</button>
             </div>
 
@@ -364,7 +365,15 @@ Fynn</span></div>
           </div>
           <div class="row">
             <div>Recognise speech with<p>On this Mac, nothing you say leaves it, also offline.</p></div>
-            <select><option>This Mac</option><option>Whisper, also for mixed languages</option><option>OpenAI, your AI provider</option></select>
+            <select><option>This Mac</option><option>Whisper, also for mixed languages</option><option>A speech provider</option></select>
+          </div>
+          <div class="row">
+            <div>Speech provider<p>Shown when a provider is picked. Your voice goes there with your key, only while you dictate.</p></div>
+            <span class="muted small"><select><option>Groq</option><option>Mistral</option><option>OpenAI</option><option>ElevenLabs</option><option>Other (OpenAI-compatible)</option></select> gsk_…4f2a <button class="link">Check</button></span>
+          </div>
+          <div class="row">
+            <div>Give it the names in the conversation<p>So people and places come out right. Only the names go, never the mail.</p></div>
+            <input type="checkbox" checked />
           </div>
           <div class="row">
             <div>Whisper's model<p>Shown when Whisper is picked, and always on Windows and Linux.</p></div>

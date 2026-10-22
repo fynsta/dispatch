@@ -33,16 +33,16 @@ Below, keys are written as on the Mac; `shown` writes them as `Ctrl+…` elsewhe
 
 ## How speech becomes text
 
-| | Apple's on-device recognition (SpeechAnalyzer) | Whisper (whisper.cpp) | The systems' own dictation APIs on Windows and Linux | Web Speech API in Electron | The AI provider set in Settings → AI |
+| | Apple's on-device recognition (SpeechAnalyzer) | Whisper (whisper.cpp) | The systems' own dictation APIs on Windows and Linux | Web Speech API in Electron | A speech provider, with your own key |
 |---|---|---|---|---|---|
 | Systems | macOS 26 and later; `SFSpeechRecognizer` on 12–15 | Mac, Windows, Linux | Windows' `Windows.Media.SpeechRecognition`; Linux has none | All | All |
-| Where the audio goes | Nowhere: no network call | Nowhere | To Microsoft: dictation on Windows needs its *Online speech recognition* | To Google | To OpenAI or Google, with the user's key |
+| Where the audio goes | Nowhere: no network call | Nowhere | To Microsoft: dictation on Windows needs its *Online speech recognition* | To Google | To the provider picked (Groq, Mistral, OpenAI, ElevenLabs…), with the user's key |
 | Offline | Yes, once the language's model is there | Yes | No, for free dictation | No | No |
 | German and English | Both, one language at a time | Both, and either within one sentence | Both | Both | Both, and mixed |
 | Punctuation | Yes | Yes | Yes | Yes | Yes |
-| Accuracy | Close to Whisper's large models; best of those tested in German in one benchmark | Best on device with `large-v3-turbo`; `small` falls off in German | Good | Good, when it works | Best, with names given as a prompt |
-| Live words while speaking | Yes: volatile results, then final ones | Not natively: the phrase so far, heard again every second or so | Yes | Yes | Yes, over a realtime API |
-| What Dispatch carries | A Swift helper well under a megabyte; macOS keeps the models | A binary of a few MB per system, and a model of 190–574 MB downloaded when first wanted | A native module for WinRT | Nothing | Nothing; it costs per minute |
+| Accuracy | Close to Whisper's large models; best of those tested in German in one benchmark | Best on device with `large-v3-turbo`; `small` falls off in German | Good | Good, when it works | Best, with names given as a prompt or as key terms |
+| Live words while speaking | Yes: volatile results, then final ones | Not natively: the phrase so far, heard again every second or so | Yes | Yes | Phrase by phrase over OpenAI's file API; live over a provider's realtime API |
+| What Dispatch carries | A Swift helper well under a megabyte; macOS keeps the models | A binary of a few MB per system, and a model of 190–574 MB downloaded when first wanted | A native module for WinRT | Nothing | Nothing; it costs $0.04 to $0.75 an hour of speech |
 
 Notes on each:
 
@@ -65,16 +65,54 @@ Notes on each:
   It costs a model download several times Dispatch's own size, and while it runs, memory and battery, more on a
   laptop without a GPU it can use. `large-v3-turbo` quantised to `q5_0` is 574 MB; `small` at `q5_1` is 190 MB.
   whisper.cpp builds for all three systems, on the CPU and on Vulkan, Metal or CUDA where there is one.
-- **The AI provider** is the most accurate and needs nothing packaged, but sends the user's voice to a cloud service,
-  which AI.md's rules allow only when asked for. OpenAI transcribes files with `gpt-transcribe` and live audio with
-  `gpt-live-transcribe`; Gemini takes audio in a request. Anthropic's API takes no audio, so with Claude set up this
-  choice isn't offered. A server on the computer that speaks OpenAI's transcription API fits here as *Other*, as Ollama
-  does for text.
+- **A speech provider** is the most accurate and needs nothing packaged or downloaded, but sends the user's voice to a
+  cloud service, which AI.md's rules allow only when asked for. See below.
 
-**Recommendation: Apple's recognition on the Mac, Whisper on Windows and Linux,** behind one engine interface, with the
-audio taken in the page on every system. Both keep what Dispatch promises, that nothing leaves the computer unless the
+### Speech providers, with your own key
+
+As with AI, there is no Dispatch server and no Dispatch account: the user brings a key, and the voice goes from the
+computer to the provider picked, and nowhere else. Many sell speech-to-text alone, cheaply enough that dictating ten
+minutes a day, about five hours a month, costs between twenty cents and a few dollars:
+
+| Provider | Live words while speaking | German | List price an hour of speech | Its API |
+|---|---|---|---|---|
+| Groq (Whisper `large-v3-turbo`) | No: files | Yes, and mixed | about $0.04; each request counts as at least 10 s | OpenAI's |
+| Mistral (Voxtral Transcribe 2) | Yes: Voxtral Realtime, about half a second behind | Yes, among 13 | $0.18 for files, $0.36 live | Its own; close to OpenAI's for files |
+| OpenAI (`gpt-transcribe`, `gpt-live-transcribe`) | Yes | Yes | about $0.36 (Whisper's old rate) | Its own, which the others copy |
+| ElevenLabs (Scribe v2) | Yes, about 150 ms behind | Yes | $0.22–0.27 for files, $0.39 live | A WebSocket of its own |
+| Deepgram (Nova-3) | Yes, under 300 ms | Yes, multilingual | $0.29–0.75 by plan | A WebSocket of its own |
+| AssemblyAI (Universal) | Yes | Yes, switching between languages | $0.15–0.62 | A WebSocket of its own |
+| Gemini | Not for dictation | Yes | by tokens | Audio in a request |
+
+The prices come from comparisons that disagree with each other by up to a half, and change; Settings shows none of them,
+as AI's month shows tokens rather than money. Anthropic's API takes no audio.
+
+They come in two kinds, and Dispatch speaks them in two ways:
+
+- **OpenAI's transcription API** (`POST /v1/audio/transcriptions`), which OpenAI, Groq and Whisper servers on the
+  computer speak, and Mistral nearly. One adapter covers them all, as *Other (OpenAI-compatible)* covers Ollama for
+  text, with the address and the model to fill in. It takes whole files, so Dispatch sends each phrase as it ends: the
+  voice-activity detection Whisper already needs cuts at each pause, and the phrase goes as a short WAV with the
+  conversation's names as its `prompt`. Nothing shows grey while speaking; each phrase comes in whole, about half a
+  second after the pause. This is the first kind built.
+- **Realtime APIs**, each a WebSocket of its own: Mistral's Voxtral Realtime, ElevenLabs', Deepgram's, AssemblyAI's,
+  OpenAI's. They give `volatile` and `final` words as Apple's recognition does, so the strip shows grey words. Each is an
+  adapter of its own, so only a few are built, later: Voxtral Realtime first, as Mistral is European and cheap, then
+  ElevenLabs, the quickest; both are good in German.
+
+The key is the speech provider's own, kept as the AI key is (`setSecret('speech:groq', key)`, sealed with
+`safeStorage`, shown as "gsk_…4f2a" with *Check*, *Replace* and *Remove*, never given back to the page). An OpenAI or
+Gemini key already in Settings → AI is offered instead of asking for it again. The page never talks to the provider:
+audio goes to the local server, which sends it on, as AI's requests do.
+
+**Recommendation: Apple's recognition on the Mac, Whisper on Windows and Linux, and a speech provider with the user's
+own key as the choice beside them on all three,** behind one engine interface, with the audio taken in the page on
+every system. The first two keep what Dispatch promises, that nothing leaves the computer unless the
 user sends it somewhere, and both work offline. On the Mac, Apple's costs nothing to package or download and is as
 good as Whisper in German; off it, Whisper is the only engine that is private, offline, punctuated and good enough.
+A provider is never the default, as a dictated draft is mail not yet sent, but on a slow PC it is the better choice:
+Groq costs a few cents a month, is faster and more accurate than Whisper on a laptop's CPU, and needs no download. So the
+first `Ctrl+D` on Windows and Linux offers both.
 
 That makes Whisper a second engine on the Mac at no further cost: Settings offers it there for people who mix
 languages. The fallbacks:
@@ -84,17 +122,17 @@ languages. The fallbacks:
    Keyboard → Dictation, where macOS downloads it, or Whisper instead; it never quietly falls back to Apple's servers.
 2. **A slow PC:** Whisper's `small` model in place of `turbo`, which Dispatch picks when a test phrase heard on first
    use takes longer than it lasted, and Settings can change.
-3. **The AI provider, by choice,** on any system: Settings → Writing → Dictation → *Recognise speech with* offers
-   *OpenAI* or *Gemini* when one is set up, with a line saying the voice then goes there.
+3. **A speech provider, by choice,** on any system: Settings → Writing → Dictation → *Recognise speech with* →
+   *A speech provider*, with the provider, its key and a line saying the voice then goes there.
 
 ### One path for the audio
 
 The page takes the microphone with `getUserMedia({ audio: true })` on every system, makes it 16 kHz mono PCM in an
 `AudioWorklet` (which also gives the loudness the strip shows), and sends it to the local server over a WebSocket on
 the same port, with the token the page was opened with, which `connect-src 'self'` already allows. The server hands it
-to the engine: the Swift helper on its stdin, Whisper in a process of its own, or the provider. Neither helper touches
-the microphone itself, so on the Mac only Dispatch is ever asked for it, and an engine can be swapped without the page
-knowing.
+to the engine: the Swift helper on its stdin, Whisper in a process of its own, or a provider, phrase by phrase or live.
+Neither helper touches the microphone itself, so on the Mac only Dispatch is ever asked for it, and an engine can be
+swapped without the page knowing.
 
 Each engine gives the same lines back, which `/api/voice` streams to the page: `volatile` (the phrase so far, which may
 change), `final` (a phrase that won't), `error` and `stopped`. Whisper makes `volatile` lines by hearing the phrase so far
@@ -142,9 +180,13 @@ again about every second, and a `final` one when its voice-activity detection he
   every stop. It obeys the accounts AI may send from: in a draft from a left-out account it isn't offered.
 - **Speaking to AI.** In the ⌘J line, `⌘D` fills the line with what is said. Tapped, the words wait there for `↵`; held,
   letting go asks at once, as it is the instruction, not the message, and the message is still read before it is sent.
-- **The first time, off the Mac,** `⌘D` says what Whisper needs before it starts: "Dictation on this computer needs a
-  speech model, 574 MB, downloaded once. Nothing you say leaves this computer." with *Download* and *Not now*. It shows
-  how far it has come, then hears a test phrase to pick `turbo` or `small`, and starts listening.
+- **The first time, off the Mac,** `⌘D` asks how before it starts, with two ways side by side:
+  - *Download Whisper*: "A speech model, 574 MB, downloaded once. Works offline, and nothing you say leaves this
+    computer." It shows how far it has come, then hears a test phrase to pick `turbo` or `small`, and starts listening.
+  - *Use a speech provider*: "Your voice goes to the provider you pick, with your key, and only while you dictate."
+    It opens Settings → Writing → Dictation on the provider and its key, and listens once *Check* has passed.
+
+  *Not now* closes it, and the next `⌘D` asks again. On the Mac, Apple's recognition needs no such question.
 - **Errors**, said where it was asked, in the strip:
   - *No microphone*: "No microphone. Connect one, or pick it in the system's sound settings."
   - *The microphone not allowed*: "Dispatch may not use the microphone." with *Open settings*, which opens the
@@ -155,7 +197,9 @@ again about every second, and a `final` one when its voice-activity detection he
     Try the smaller model in Settings → Writing." and keeps what it has.
   - *Silence*: after 20 seconds without a word it stops by itself, and says so.
   - *The engine stopped*: "Dictation stopped." with what was final kept, and `⌘D` starts it again.
-  - *The provider*, where the voice goes to one: AI's own errors, a wrong key or no credit, in its words.
+  - *The provider*, where the voice goes to one: a wrong key, no credit, a limit reached or no connection, in words,
+    as AI's are; offline, it says that dictation needs the connection with this provider and offers the engine on the
+    computer for now. What was final is kept.
 - **The microphone in the composer's foot**, beside Write with AI, with `⌘D` in its tooltip, so the feature can be found
   by pointer too. While listening it is lit.
 
@@ -191,9 +235,10 @@ organisation's profile or policy, the strip says that instead, without the butto
 - On Apple's recognition and on Whisper, nothing leaves the computer, offline or not. One of them is the default on every
   system and stays so.
 - The only download is Whisper's model, from Hugging Face, asked for first and saying so; it sends nothing of the user's.
-- Sending the voice to an AI provider is a choice in Settings, never a fallback that happens on its own, and it says
-  where the voice then goes. AI.md's privacy section and `site/privacy.html` name it as one more thing the provider may
-  get, at the user's request and with their key.
+- Sending the voice to a speech provider is a choice in Settings or at the first `Ctrl+D`, never a fallback that happens
+  on its own, and it says where the voice then goes. Only audio goes: neither the draft nor the conversation, beyond the
+  names given as a prompt, which Settings can turn off. `site/privacy.html` names it as one more place the user's data
+  may go, at their request and with their key, under their own agreement with the provider.
 - The log names the engine, the model, the language, how many seconds were heard and why it stopped; never what was said.
 - Listening shows: the strip, the lit microphone, and the system's own sign where it has one (macOS's orange dot,
   Windows' microphone in the taskbar).
@@ -207,12 +252,14 @@ A part of its own in **Settings → Writing**, under Spelling, as dictation belo
 2. **Languages:** the two `⌘⇧D` switches between, English and German to begin with when the system has both among its
    languages; on the Mac, each with whether its model is there and *Download* if not.
 3. **Recognise speech with:** on the Mac *This Mac* (Apple's, the default) or *Whisper, also for mixed languages*;
-   elsewhere *Whisper on this computer*; on all, the AI provider when it is OpenAI or Gemini, with the line that says the
-   voice goes there.
-4. **Whisper's model**, where Whisper is picked: *Accurate* (`turbo`, 574 MB) or *Fast* (`small`, 190 MB), with the size
+   elsewhere *Whisper on this computer*; on all, *A speech provider*, with the line that says the voice goes there.
+4. **The speech provider**, where it is picked: Groq, Mistral, OpenAI, ElevenLabs, or *Other (OpenAI-compatible)* with
+   its address; the model, with *Check* listing them; the key, or *Use the key from Settings → AI* where that is OpenAI or
+   Gemini; *Give it the names in the conversation*, on to begin with; and this month's minutes.
+5. **Whisper's model**, where Whisper is picked: *Accurate* (`turbo`, 574 MB) or *Fast* (`small`, 190 MB), with the size
    on disk and *Remove*.
-5. **Tidy up what I dictate with AI:** *When I press ⌘J* (the default) or *Every time I stop*. Shown only with AI on.
-6. **Spoken commands** on or off, for people who say "new paragraph" meaning it.
+6. **Tidy up what I dictate with AI:** *When I press ⌘J* (the default) or *Every time I stop*. Shown only with AI on.
+7. **Spoken commands** on or off, for people who say "new paragraph" meaning it.
 
 Push-to-talk against a toggle is not a setting, as both work on the same key.
 
@@ -222,7 +269,7 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 |---|---|---|---|
 | Taking the audio | `main.js`: the permission handler, `askForMediaAccess` on the Mac, given to the server as `onMicrophone` | the WebSocket on the server's port, checked by token | `voice.ts` (`getUserMedia`, the worklet's 16 kHz PCM and loudness, the socket) |
 | Engines | `native/speech/` (Swift: PCM on stdin into `SpeechAnalyzer`, or `SFSpeechRecognizer` before macOS 26); whisper.cpp's binary per system | `voice.js` (the engine interface, starting and stopping, commands into edits), `whisper.js` (the process, the phrase heard again, VAD, picking the model), `models.js` (downloads and checksums) | |
-| The provider | | `voice.js`, with OpenAI's realtime transcription and Gemini's audio in `ai.js`'s manner | |
+| Speech providers | | `speech.js`: the providers, their keys and minutes, as `ai.js` has AI's; `transcribe(wav, { prompt, language })` over OpenAI's API, phrase by phrase; one realtime adapter per provider, later | |
 | Routes | | `POST /api/voice` streams lines of JSON, as `/api/ai/write` does, and stops the engine when the page drops it; `GET /api/voice` says what is set up and downloaded; `POST /api/voice/models` downloads one | `api.ts` |
 | Composer | | | `Dictation.tsx` (the strip, `useDictation`), `Composer.tsx` (`⌘D`, the microphone button, inserting at the caret, the one-step undo) |
 | Commands and language | | | `dictation.ts` (the commands in both languages, `languageOf`), beside `forgotten.ts` |
@@ -243,6 +290,9 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 - `whisper.test.js` runs the real binary with `ggml-tiny` (75 MB, cached in CI) on a short WAV of German and one of
   English kept in `test/`, on Windows and Linux in CI and on the Mac by hand: words come out, `final` follows a pause,
   and stopping ends the process.
+- `speech.test.js` against `test/ai-stub.js`, which also answers `/v1/audio/transcriptions` as OpenAI and Groq do,
+  with the seed's text for each phrase: phrases cut at pauses, the prompt with the names, a wrong key's words, and
+  dictation going on after a phrase that failed. The demos use the same stub, so videos need no real key.
 - `Composer.test.tsx`: what is final goes in at the caret, what is volatile doesn't, typing while listening, `⌘Z`
   taking back the whole of it, the keys as `Ctrl+D` off the Mac, and each error's line.
 - The Swift helper is tried by hand on this Mac with a sound file piped in. No test asks for or takes the microphone.
@@ -254,12 +304,15 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 
 1. **Dictating into the message, on the Mac.** The audio path, the engine interface, the Swift helper on macOS 26 and
    `SFSpeechRecognizer` before it, the permissions, the strip, `⌘D` tapped and held, a reply by voice, the commands,
-   undo, the language of the conversation, and Settings → Writing → Dictation without the provider. Off the Mac the
+   undo, the language of the conversation, and Settings → Writing → Dictation without the providers. Off the Mac the
    feature is hidden until phase 2.
-2. **Whisper, for Windows and Linux.** `whisper.js`, the binary in the installers, the model's download and choice, and
-   the same on the Mac as the mixed-language engine.
+2. **Whisper and speech providers, for Windows and Linux.** `whisper.js`, the binary in the installers, the model's
+   download and choice, and the same on the Mac as the mixed-language engine. Speech providers over OpenAI's
+   transcription API, phrase by phrase, with their keys, on all three systems, and the choice at the first `Ctrl+D`: on
+   Windows and Linux they and Whisper arrive together.
 3. **Speaking to AI.** `⌘D` in the ⌘J lines, Tidy up, and the subject.
-4. **The provider, and the rest.** OpenAI's and Gemini's transcription as a choice, recipients by voice, and search.
+4. **Live providers, and the rest.** Realtime adapters for Voxtral and ElevenLabs, then others if asked for;
+   recipients by voice, and search.
 
 Each phase adds what it brings to the README, `site/reference.html` and [MAP.md](MAP.md).
 
@@ -273,7 +326,8 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
   >   "bullet" and "delete that" (or "neuer Absatz", "Aufzählung", "lösch das") do what they say, and `⌘Z` takes back
   >   all of it. Speech is recognised on this Mac, also offline, and nothing you say leaves it: by macOS, or by Whisper,
   >   which hears German and English in one sentence. On Windows and Linux, Whisper does it, after a download of its
-  >   model the first time. Settings → Writing can send it to your AI provider instead. With AI on, `⌘J` after
+  >   model the first time. Or a speech provider does, such as Groq or Mistral, with your own key, as AI uses
+  >   yours: picked in Settings → Writing, it gets your voice while you dictate, and nothing else. With AI on, `⌘J` after
   >   dictating tidies it up in your own tone, and `⌘D` in the ⌘J line says what Write with AI should write. Dispatch
   >   asks for the microphone the first time you press `⌘D`.
 
@@ -281,8 +335,8 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
 - **`site/reference.html`:** a Dictation section in the same voice, after Write with AI; `⌘D` and `⌘⇧D` in the
   composer's shortcut table, `⌘D` in Reading's (*Reply by voice*), each with its `Ctrl` form where the page gives them;
   Dictate a message and Dictate a reply in the palette list; and a still of the strip, taken by `site-screens.js`.
-- **`site/privacy.html` and AI.md:** the voice, when sent to the AI provider by choice, joins what may go there; the
-  model's download from Hugging Face is named. `PLANS.md`'s scope justification for Google needs no change: nothing of
+- **`site/privacy.html`:** the voice, when sent to a speech provider by choice, joins what may go to providers the
+  user picks; the model's download from Hugging Face is named. AI.md gets a line pointing here. `PLANS.md`'s scope justification for Google needs no change: nothing of
   Gmail's goes anywhere new.
 - **Security in the README:** a line that the microphone is used only while dictating, and what is said stays on the
   computer.
@@ -305,6 +359,13 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
 - **Custom words.** Names of people and places come out wrong most. Apple's recognisers take words to expect
   (`contextualStrings`), and Whisper a prompt; giving them the recipients' and the conversation's names would help,
   without sending anything anywhere. Worth it in phase 1?
+- **Which providers, live.** Voxtral Realtime and ElevenLabs are the plan; Deepgram and AssemblyAI are as good, and
+  each costs an adapter and a stand-in for the tests. Are two enough, with the rest phrase by phrase?
+- **Phrase by phrase, or a fall-back to grey words?** Over OpenAI's file API nothing shows until a pause. Whisper on the
+  computer could show grey words meanwhile and the provider's phrase replace them, but that runs both at once. Is the
+  half second after each pause acceptable?
+- **Groq's ten seconds.** Groq counts each request as at least ten seconds, so short phrases cost more than they last;
+  at its price that hardly matters, but sending a few phrases together would halve the requests at the cost of waiting.
 - **Where the models come from.** Hugging Face is where whisper.cpp keeps them; a copy on Dispatch's own site would not
   depend on it, but costs hosting half a gigabyte per download.
 - **The settings' place.** Writing grows with spelling, signatures, snippets, templates and now dictation; Dictation may
@@ -339,6 +400,13 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
 - The [W3C speech list on Electron's network error](https://lists.w3.org/Archives/Public/public-speech-api/2018Feb/0000.html),
   [electron-speech](https://github.com/jrichardsz/electron-speech) (Google's speech service shut to shells such as
   Electron), and [Brave's language packs that never arrive](https://github.com/brave/brave-browser/issues/55414).
+- Speech providers' prices: [Soniox's comparison](https://soniox.com/compare/stt/pricing),
+  [CometAPI's](https://www.cometapi.com/best-speech-to-text-apis/) and
+  [futureagi's benchmarks](https://futureagi.com/blog/speech-to-text-apis-in-2026-benchmarks-pricing-developer-s-decision-guide)
+  (which disagree); Groq on [Whisper large-v3-turbo](https://groq.com/whisper-large-v3-turbo-now-available-on-groq-combining-speed-quality-for-speech-recognition/)
+  and a [summary of its prices](https://www.morphllm.com/groq-pricing); Mistral on
+  [Voxtral Transcribe 2](https://mistral.ai/news/voxtral-transcribe-2) and
+  [The Decoder on its price](https://the-decoder.com/voxtral-transcribe-2-offers-speech-recognition-at-0-003-per-minute/).
 - OpenAI, [speech to text](https://developers.openai.com/api/docs/guides/speech-to-text): `gpt-transcribe`,
   `gpt-live-transcribe` for live audio, prompts and keywords, and the older models' shutdown in February 2027.
 - Google, [Gemini audio understanding](https://ai.google.dev/gemini-api/docs/audio).
