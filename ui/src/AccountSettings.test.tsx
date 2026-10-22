@@ -114,7 +114,7 @@ describe('AccountSettings', () => {
     expect(screen.getByText('Send mail').closest('li')).toHaveClass('granted')
     expect(screen.getByText('Change the auto-reply and filters')).toHaveAttribute(
       'title',
-      'https://graph.microsoft.com/MailboxSettings.ReadWrite, https://graph.microsoft.com/Mail.ReadBasic',
+      'https://graph.microsoft.com/MailboxSettings.ReadWrite\nhttps://graph.microsoft.com/Mail.ReadBasic',
     )
     expect(screen.getByText(/only your organisation’s admin can allow it/)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Ask' })).toHaveLength(2)

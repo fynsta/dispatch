@@ -2175,12 +2175,22 @@ a.file:hover {
 
 .person-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
   margin-top: var(--s4);
 }
 
+/* Each as wide as its words, which never wrap in its one line; where they don't all fit, the last two go to a row below. */
+.person-actions .last {
+  flex: 1 1 auto;
+  display: flex;
+  gap: var(--s2);
+}
+
 .person-actions button {
-  flex: 1;
+  flex: 1 1 auto;
+  padding: 0 10px;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2740,6 +2750,10 @@ a.file:hover {
   border-radius: var(--radius-sm);
   color: var(--muted);
   text-align: left;
+}
+
+.settings-nav [role='tab'] svg {
+  flex: none;
 }
 
 .settings-nav [role='tab']:hover {
@@ -3516,7 +3530,7 @@ summary {
 
 /* Shortcut sheet. */
 .shortcuts {
-  width: min(760px, 94vw);
+  width: min(840px, 94vw);
 }
 
 .columns {
@@ -3535,15 +3549,29 @@ summary {
   color: var(--faint);
 }
 
+/* A column's descriptions line up after its widest keys. */
+.columns section {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 10px;
+  align-content: start;
+}
+
+.columns h3 {
+  grid-column: 1 / -1;
+}
+
 .shortcut {
-  display: flex;
-  gap: 10px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: baseline;
   padding: 5px 0;
 }
 
 .shortcut kbd {
   min-width: 64px;
+  white-space: nowrap;
 }
 
 .toast {
@@ -3587,8 +3615,11 @@ summary {
 /* Tips for icon buttons and other titled controls, drawn by Tooltip.tsx instead of the browser. */
 .tooltip {
   position: fixed;
+  /* Laid out from the window's corner, so it is as wide as its words before it is placed. */
+  left: 0;
+  top: 0;
   z-index: 30;
-  max-width: 320px;
+  max-width: min(440px, calc(100vw - 16px));
   padding: var(--s1) var(--s2);
   border-radius: var(--radius-sm);
   background: var(--fg);
@@ -3601,6 +3632,13 @@ summary {
   align-items: center;
   gap: var(--s2);
   animation: fade var(--fast) var(--ease-out);
+}
+
+.tooltip > span {
+  min-width: 0;
+  /* Lines of their own where the title has them, as the scopes of a permission do, and long addresses broken anywhere. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .tooltip kbd {

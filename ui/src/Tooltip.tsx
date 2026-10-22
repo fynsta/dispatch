@@ -106,7 +106,7 @@ export function Tooltip() {
   if (!tip) return null
   return (
     <div ref={ref} className="tooltip" role="tooltip">
-      {tip.text}
+      <span>{tip.text}</span>
       {tip.keys && <kbd>{tip.keys}</kbd>}
     </div>
   )

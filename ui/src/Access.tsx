@@ -87,7 +87,7 @@ export function Permissions({ account }: { account: Account }) {
           <li key={p.id} className={p.granted ? 'granted' : 'missing'}>
             {p.granted ? <Check size={14} aria-label={t('Allowed')} /> : <X size={14} aria-label={t('Not allowed')} />}
             {/* Hovering names the scopes, as the provider's consent page and an admin's approval do. */}
-            <span title={p.scopes.join(', ')}>
+            <span title={p.scopes.join('\n')}>
               {p.what}
               {!p.granted && p.admin && <span className="muted small"> · {t('only your organisation’s admin can allow it')}</span>}
             </span>

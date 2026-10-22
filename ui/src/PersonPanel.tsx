@@ -125,14 +125,17 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
             <SquarePen size={14} /> {t('Write')}
           </button>
         )}
-        <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
-          <Mails size={14} /> {t('All mail')}
-        </button>
-        {onMenu && (
-          <button className="more" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
-            <Ellipsis size={14} />
+        {/* Kept together on a row of their own where the words don't all fit on one. */}
+        <div className="last">
+          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
+            <Mails size={14} /> {t('All mail')}
           </button>
-        )}
+          {onMenu && (
+            <button className="more" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
+              <Ellipsis size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
       {info && info.count > 0 && (

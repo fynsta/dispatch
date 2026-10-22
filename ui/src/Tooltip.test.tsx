@@ -63,7 +63,7 @@ describe('Tooltip', () => {
     const search = screen.getByTitle('Search')
     over(search)
     await wait(300)
-    const inner = screen.getByText('Search', { selector: 'span' })
+    const inner = screen.getByText('Search', { selector: 'button span' })
     out(search, inner)
     over(inner)
     expect(tip()).toHaveTextContent('Search')
