@@ -1,5 +1,4 @@
 export default {
-  'Task lists': 'Aufgabenlisten',
   'Accounts’ lists are fetched every five minutes while Dispatch runs, and what you change goes to them.': 'Die Listen der Konten werden alle fünf Minuten geladen, solange Dispatch läuft, und was du änderst, geht an sie.',
   'Its calendar server keeps no task lists.': 'Sein Kalenderserver hat keine Aufgabenlisten.',
   'Its task lists show once its calendars do, from the same server.': 'Seine Aufgabenlisten erscheinen, sobald seine Kalender es tun, vom selben Server.',

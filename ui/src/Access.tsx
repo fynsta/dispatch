@@ -80,8 +80,19 @@ export function Permissions({ account }: { account: Account }) {
   if (failed) return <p className="error small">{failed}</p>
   if (!permissions) return <span className="spinner" />
   const missing = permissions.filter((p) => !p.granted)
+  const allowed = permissions.length - missing.length
   return (
     <div className="permissions">
+      <div className="permissions-head">
+        <span className="muted small">{missing.length ? t('{n} of {total} allowed', { n: allowed, total: permissions.length }) : t('Everything is allowed.')}</span>
+        {missing.length > 1 &&
+          askButton(
+            missing.map((p) => p.id),
+            t('Allow everything'),
+            'primary',
+            t('Ask {provider} for all of them at once', { provider }),
+          )}
+      </div>
       <ul>
         {permissions.map((p) => (
           <li key={p.id} className={p.granted ? 'granted' : 'missing'}>
@@ -95,17 +106,7 @@ export function Permissions({ account }: { account: Account }) {
           </li>
         ))}
       </ul>
-      {missing.length > 0 && (
-        <>
-          {missing.length > 1 &&
-            askButton(
-              missing.map((p) => p.id),
-              t('Ask {provider} for all of them', { provider }),
-              'ghost',
-            )}
-          {account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organisation’s admin decides; Microsoft offers to ask them.')}</p>}
-        </>
-      )}
+      {missing.length > 0 && account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organisation’s admin decides; Microsoft offers to ask them.')}</p>}
       {error && <p className="error small">{error}</p>}
     </div>
   )

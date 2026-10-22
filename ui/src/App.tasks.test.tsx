@@ -277,7 +277,7 @@ describe('managing task lists', () => {
     if (allowed) server.taskAccess = ['g1']
     await openTasks(server)
     fireEvent.click(screen.getByRole('button', { name: 'Manage task lists' }))
-    await screen.findByRole('heading', { name: 'Task lists' })
+    await screen.findByRole('button', { name: 'Fetch all again' })
     return server
   }
 

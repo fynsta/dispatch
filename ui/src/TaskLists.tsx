@@ -1,9 +1,10 @@
-import { CircleAlert, CircleCheck, RotateCw, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from './Access'
 import { accountName, api, type Account, type TaskList } from './api'
 import { t } from './i18n'
 import { mac } from './platform'
+import { AccountBadge } from './Sidebar'
 import { listColor } from './tasks'
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
@@ -14,7 +15,7 @@ const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
  * Reminders, once asked to show them, which macOS asks the user about the first time. Each list to show or hide in the
  * views, and all of them to fetch again.
  */
-export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClose }: { accounts: Account[]; onChanged: () => void; onManageCalendars: () => void; onClose: () => void }) {
+export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { accounts: Account[]; onChanged: () => void; onManageCalendars: () => void }) {
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -102,12 +103,8 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
   const local = lists?.filter((l) => l.source === 'local') ?? []
   const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet feeds calendars" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title={`${t('Close')}  Esc`}>
-          <X size={16} />
-        </button>
-        <h2>{t('Task lists')}</h2>
+    <div className="calendars connections">
+        <h2>{t('Tasks')}</h2>
         <p className="muted small">{t('Accounts’ lists are fetched every five minutes while Dispatch runs, and what you change goes to them.')}</p>
         {lists === null && !error && <span className="spinner" />}
 
@@ -115,7 +112,9 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
           const own = lists?.filter((l) => l.source === account.id) ?? []
           return (
             <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
-              <h3>{accountName(account)}</h3>
+              <h3>
+                <AccountBadge account={account} /> {accountName(account)}
+              </h3>
               {account.kind === 'password' ? (
                 account.calendar ? (
                   <>
@@ -125,7 +124,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
                 ) : (
                   <p className="muted small">
                     {t('Its task lists show once its calendars do, from the same server.')}{' '}
-                    <button className="link" onClick={() => (onClose(), onManageCalendars())}>
+                    <button className="link" onClick={onManageCalendars}>
                       {t('Manage calendars')}
                     </button>
                   </p>
@@ -193,7 +192,6 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
             <RotateCw size={15} /> {t('Fetch all again')}
           </button>
         </div>
-      </div>
     </div>
   )
 }

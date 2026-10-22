@@ -123,7 +123,7 @@ fetched again, so the copy is always what the source made of it. Offline, change
   a day). Both follow the notification settings, as mail's do. A reminder is a VALARM at a time in CalDAV, To Do's
   `reminderDateTime`, and this Mac's own; Google keeps none, so its lists offer no reminder.
 - **Turning it on.** A Tasks switch in Settings → Views, on by default, as Calendar's is: off, the view,
-  the keys, the strip in the reader and the fetching all go. ⌘K → Manage task lists, or the gear in Tasks' head, shows a
+  the keys, the strip in the reader and the fetching all go. ⌘K → Manage task lists, or the gear in Tasks' head, opens Settings → Tasks, which shows a
   Google or Microsoft account's tasks (*Show its tasks from Google Tasks*), which offers to sign in again while the
   account hasn't allowed them; an IMAP account's come with its calendars. It also shows and hides each list, and fetches
   them all again. Outlook's *Flagged email* list is left out.

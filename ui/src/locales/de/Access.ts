@@ -9,6 +9,9 @@ export default {
   'only your organisation’s admin can allow it': 'nur der Admin deiner Organisation kann es erlauben',
   Ask: 'Anfragen',
   'Ask {provider} for this': '{provider} danach fragen',
-  'Ask {provider} for all of them': '{provider} nach allem fragen',
+  'Allow everything': 'Alles erlauben',
+  'Ask {provider} for all of them at once': '{provider} nach allem auf einmal fragen',
+  '{n} of {total} allowed': '{n} von {total} erlaubt',
+  'Everything is allowed.': 'Alles ist erlaubt.',
   'At work or school, your organisation’s admin decides; Microsoft offers to ask them.': 'In der Arbeit oder Schule entscheidet der Admin deiner Organisation; Microsoft bietet an, ihn zu fragen.',
 } satisfies Record<string, string>

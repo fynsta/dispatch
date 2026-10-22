@@ -13,7 +13,7 @@ Each source of calendars is a small provider module with one shape, as [sources.
 
 | Source | Protocol | Incremental sync | Consent |
 |---|---|---|---|
-| Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for at sign-in with the others, as Gmail's settings are; an account added before offers to sign in again |
+| Google | Calendar API v3 | `syncToken` | `calendar.events` and `calendar.calendarlist.readonly`, asked for at sign-in with all the others, on one consent page; an account added before offers to sign in again |
 | Microsoft | Graph `calendarView/delta` | delta link | `Calendars.ReadWrite`, kept apart from mail as `ProfilePhoto.Read.All` is, so mail never waits on it: a token of its own, from a sign-in that asks for it once calendars are wanted |
 | Password accounts (iCloud, Fastmail, Nextcloud…) | CalDAV (a new `caldav.js`, XML through `fast-xml-parser`) | `sync-collection` REPORT, ctag and etags otherwise | The account's password; found by SRV and `/.well-known/caldav` in [discover.js](server/discover.js) |
 | Subscriptions (`webcal://`, `.ics` addresses) | HTTP GET with ETag, as feeds are | The whole file | None |

@@ -3026,6 +3026,26 @@ a.file:hover {
   padding: var(--s8) var(--s8) var(--s7);
 }
 
+/* The sections in groups, each under a small heading. */
+.settings-group + .settings-group {
+  margin-top: var(--s4);
+}
+
+.settings-heading {
+  padding: 0 var(--s2) var(--s1);
+  font-size: var(--text-xs, 11px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 /* A few values to pick from, side by side. */
 .choice {
   display: inline-flex;
@@ -3135,6 +3155,21 @@ a.file:hover {
 
 .account-row:hover {
   background: var(--hover);
+}
+
+/* What an account is used for, under its name in the list. */
+.account-uses {
+  display: flex;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}
+
+.account-uses span {
+  padding: 1px var(--s2);
+  border-radius: 99px;
+  background: var(--chip);
+  font-size: var(--text-xs, 11px);
+  color: var(--muted);
 }
 
 /* One account's settings. */
@@ -4361,8 +4396,22 @@ summary {
   margin: 0 0 var(--s3);
 }
 
+.permissions {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.permissions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s2);
+}
+
 .permissions ul {
-  margin: 0 0 var(--s3);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -5050,9 +5099,19 @@ summary {
   flex: 1;
 }
 
-/* Calendars in their settings, by account and then subscriptions. */
+/* Calendars and task lists in their settings, by account and then subscriptions, each group a card. */
+.connections .calendar-group {
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
 .calendar-group h3 {
-  margin: var(--s4) 0 var(--s2);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: var(--s1) 0 var(--s2);
   font-size: var(--text);
 }
 

@@ -1,9 +1,10 @@
-import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api, type Account, type CalendarInfo } from './api'
 import { AllowAccess } from './Access'
 import { t } from './i18n'
 import { shortDate } from './MessageList'
+import { AccountBadge } from './Sidebar'
 
 /** Follows a calendar by its address: an .ics file's, or a webcal:// link's. */
 export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: CalendarInfo) => void; onClose: () => void }) {
@@ -78,7 +79,7 @@ export function colorOf(calendar: CalendarInfo | undefined, accounts: Account[] 
  * CalDAV server, once asked to; and those subscribed to by their address. Each to name, color, hide, fetch again or, for a subscription,
  * unfollow.
  */
-export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: { accounts: Account[]; onSubscribe: () => void; onChanged: () => void; onClose: () => void }) {
+export function CalendarSettings({ accounts, onSubscribe, onChanged }: { accounts: Account[]; onSubscribe: () => void; onChanged: () => void }) {
   const [calendars, setCalendars] = useState<CalendarInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -191,11 +192,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
 
 
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet feeds calendars" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
-          <X size={16} />
-        </button>
+    <div className="calendars connections">
         <h2>{t('Calendars')}</h2>
         <p className="muted small">{t('Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.')}</p>
         {calendars === null && !error && <span className="spinner" />}
@@ -204,7 +201,9 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
           const own = calendars?.filter((c) => c.source === account.id) ?? []
           return (
             <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
-              <h3>{account.label || account.email}</h3>
+              <h3>
+                <AccountBadge account={account} /> {account.label || account.email}
+              </h3>
               {account.calendar ? (
                 <>
                   {own.map(row)}
@@ -244,11 +243,10 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
 
         {error && <div className="error">{error}</div>}
         <div className="feed-actions">
-          <button className="ghost" onClick={() => (onClose(), onSubscribe())}>
+          <button className="ghost" onClick={onSubscribe}>
             <Plus size={15} /> {t('Subscribe')}
           </button>
         </div>
-      </div>
     </div>
   )
 }

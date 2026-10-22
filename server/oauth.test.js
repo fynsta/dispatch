@@ -59,7 +59,7 @@ describe('startSignIn', () => {
       response_type: 'code',
       redirect_uri: 'http://127.0.0.1:4517/oauth/callback',
       scope:
-        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events',
+        'openid email profile https://mail.google.com/ https://www.googleapis.com/auth/gmail.settings.basic https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/contacts https://www.googleapis.com/auth/tasks',
       state,
       code_challenge: expect.stringMatching(/^[\w-]{43}$/),
       code_challenge_method: 'S256',
@@ -366,9 +366,9 @@ describe('permissions', () => {
     expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true, tasks: false })
   })
 
-  it('never asks for saving to contacts at sign-in, only when asked', () => {
+  it('asks Google for saving to contacts at sign-in with the rest, and Microsoft only when asked', () => {
     const scopesOf = (url) => new URL(url).searchParams.get('scope').split(' ')
-    expect(scopesOf(startSignIn('google', '', 4000).url)).not.toContain(GOOGLE_CONTACTS_WRITE_SCOPE)
+    expect(scopesOf(startSignIn('google', '', 4000).url)).toContain(GOOGLE_CONTACTS_WRITE_SCOPE)
     expect(scopesOf(startSignIn('microsoft', '', 4000).url)).not.toContain('https://graph.microsoft.com/Contacts.ReadWrite')
     expect(scopesOf(startSignIn('google', '', 4000, ['save-contacts']).url)).toContain(GOOGLE_CONTACTS_WRITE_SCOPE)
     expect(scopesOf(startSignIn('microsoft', '', 4000, ['save-contacts']).url)).toEqual(

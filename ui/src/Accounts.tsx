@@ -68,8 +68,13 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       const { status, error, accountId } = await api<{ status: string; error?: string; accountId?: string }>(`oauth/${step.state}`)
       if (status === 'waiting') return
       clearInterval(timer)
-      if (status === 'done') finish(accountId)
-      else setStep({ ...step, state: undefined, error: error ?? t('The sign-in did not finish.') })
+      if (status === 'done') {
+        // Google was asked for everything at once, so what it allowed shows at once: a refusal of one leaves it for Calendars or Tasks to ask again.
+        if (accountId && step.provider === 'google') {
+          await Promise.allSettled([api(`accounts/${accountId}/calendar`, {}), api(`accounts/${accountId}/tasks`, {})])
+        }
+        finish(accountId)
+      } else setStep({ ...step, state: undefined, error: error ?? t('The sign-in did not finish.') })
     }, 1200)
     return () => clearInterval(timer)
   }, [step])
@@ -97,6 +102,11 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                   {a.label ? `${a.email} · ` : ''}
                   {KIND[a.kind]}
                   {a.name && ` · ${a.name}`}
+                </div>
+                <div className="account-uses">
+                  <span>{t('Mail')}</span>
+                  {a.calendar && <span>{t('Calendars')}</span>}
+                  {(a.kind === 'password' ? a.calendar : a.tasks) && <span>{t('Tasks')}</span>}
                 </div>
               </div>
               <ChevronRight size={16} className="muted" />

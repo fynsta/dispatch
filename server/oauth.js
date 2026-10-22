@@ -10,9 +10,9 @@ export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.setti
 // The account's calendars (see gcal.js): which it has, and their events, to read now and to change later. Mail works
 // without them, if someone unticks them.
 // Adding someone to the contacts, when the user asks (see save-contact.js). It reads them too, so an account that has it
-// needs contacts.readonly no more; signing in doesn't ask for it.
+// needs contacts.readonly no more.
 export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/contacts'
-// Google Tasks (see gtasks.js), asked for when an account's tasks are first shown, not at sign-in.
+// Google Tasks (see gtasks.js).
 export const GOOGLE_TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks'
 export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
 
@@ -43,8 +43,8 @@ const PROVIDERS = {
 /**
  * What an account may do besides reading its mail, each with the scopes it takes. Signing in asks for those `atSignIn`,
  * and an account works without any of them: what lacks one says so when used, and the account's settings list what is
- * missing and ask for it again. Google lets people untick each; at work or school, Microsoft's are what the
- * organisation's admin approved. `admin`: only an admin may allow it, so signing in leaves it out, lest the approval
+ * missing and ask for it again. Google asks for all of them at once, on one consent page, where people may untick each;
+ * at work or school, Microsoft's are what the organisation's admin approved. `admin`: only an admin may allow it, so signing in leaves it out, lest the approval
  * that mail needs wait on it (see pictures.js). Microsoft's calendars are left out of signing in for the same reason, though
  * people may allow them where their organisation lets them.
  */
@@ -59,8 +59,8 @@ export const PERMISSIONS = {
       atSignIn: true,
     },
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
-    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE] },
-    { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE] },
+    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], atSignIn: true },
+    { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE], atSignIn: true },
   ],
   microsoft: [
     // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh

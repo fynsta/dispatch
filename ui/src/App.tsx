@@ -153,9 +153,7 @@ type Overlay =
   | { name: 'source'; summary: Summary }
   | { name: 'subscribe' }
   | { name: 'subscribe-calendar' }
-  | { name: 'calendars' }
   | { name: 'address-books' }
-  | { name: 'task-lists' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; person: Person; error: string }
   | null
@@ -3363,7 +3361,7 @@ export function App() {
     { id: 'new-event', label: t('New event'), group: t('Calendar'), keys: k('new-event'), run: () => eventDialogs.actions.create() },
     { id: 'new-event-editor', label: t('New event in the editor'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
     { id: 'subscribe-calendar', label: t('Subscribe to a calendar'), group: t('Calendar'), run: () => setOverlay({ name: 'subscribe-calendar' }) },
-    { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => setOverlay({ name: 'calendars' }) },
+    { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => openSettings('calendars') },
   ]
 
   /** In the app: a new window, and what shows, the calendar, Tasks or People in one of their own. */
@@ -3396,7 +3394,7 @@ export function App() {
           run: () => tasksView.current?.setMode(mode),
         }))
       : []),
-    { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => setOverlay({ name: 'task-lists' }) },
+    { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => openSettings('tasks') },
     { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
   ]
 
@@ -3789,7 +3787,7 @@ export function App() {
           tasksOpen={tasksOpen}
           tasksDue={dueCount(taskData?.tasks ?? [])}
           onTasks={openTasks}
-          onManageCalendars={() => setOverlay({ name: 'calendars' })}
+          onManageCalendars={() => openSettings('calendars')}
           onHide={toggleSidebar}
           rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
@@ -3962,11 +3960,11 @@ export function App() {
             <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} actions={eventDialogs.actions}
               pending={eventDialogs.pending}
               onSettled={eventDialogs.settle}
-              onManage={() => setOverlay({ name: 'calendars' })}
+              onManage={() => openSettings('calendars')}
               tasks={calendarTasks}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => setOverlay({ name: 'task-lists' })} />
+            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => openSettings('tasks')} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -4200,18 +4198,7 @@ export function App() {
       )}
       {eventDialogs.element}
       {taskDialogs.element}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => setOverlay(null)} />}
-      {overlay?.name === 'task-lists' && (
-        <TaskListSettings accounts={accounts} onChanged={() => (refreshTasks(), refreshAccounts())} onManageCalendars={() => setOverlay({ name: 'calendars' })} onClose={() => setOverlay(null)} />
-      )}
-      {overlay?.name === 'calendars' && (
-        <CalendarSettings
-          accounts={accounts}
-          onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })}
-          onChanged={() => (refreshCalendars(), refreshAccounts())}
-          onClose={() => setOverlay(null)}
-        />
-      )}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => openSettings('calendars')} />}
       {overlay?.name === 'address-books' && (
         <AddressBookSettings
           accounts={accounts ?? []}
@@ -4286,6 +4273,10 @@ export function App() {
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
+          {overlay.section === 'calendars' && (
+            <CalendarSettings accounts={accounts} onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })} onChanged={() => (refreshCalendars(), refreshAccounts())} />
+          )}
+          {overlay.section === 'tasks' && <TaskListSettings accounts={accounts} onChanged={() => (refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
           {overlay.section === 'writing' && (
             <WritingSettings
               accounts={accounts}
@@ -4313,7 +4304,7 @@ export function App() {
                 />
               }
               onSave={saveSettings}
-              onManageCalendars={() => setOverlay({ name: 'calendars' })}
+              onManageCalendars={() => openSettings('calendars')}
               onManageAddressBooks={() => setOverlay({ name: 'address-books' })}
               onUnblock={(address) => unblockPerson(address)}
             />

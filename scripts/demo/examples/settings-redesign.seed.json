@@ -1,0 +1,9 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" }],
+  "signature": "Mila",
+  "messages": [
+    { "from": "Lena Vogel <lena@northwind.test>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "from": "Anna Schmidt <anna@studio-schmidt.test>", "subject": "Logo drafts", "text": "Hi Mila,\n\nthree drafts are ready.\n\nAnna", "minutesAgo": 60 }
+  ]
+}

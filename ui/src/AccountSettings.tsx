@@ -79,6 +79,7 @@ export function AccountSettings({
         </div>
       </div>
 
+      <h3>{t('Profile')}</h3>
       <label className="stacked">
         <span>{t('Name in Dispatch')}</span>
         <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
@@ -118,8 +119,8 @@ export function AccountSettings({
       <p className="muted small hint">{t('Added below new messages, replies and forwards from this account.')}</p>
 
       {onMailbox && (
-        <div className="stacked">
-          <span>{t('With the mail on the server')}</span>
+        <>
+          <h3>{t('With the mail on the server')}</h3>
           <div className="mailbox-buttons">
             <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
               {t('Auto-reply…')}
@@ -128,9 +129,10 @@ export function AccountSettings({
               {t('Filters…')}
             </button>
           </div>
-        </div>
+        </>
       )}
 
+      <h3>{t('Signing and encryption')}</h3>
       <div className="stacked">
         <span>{t('Certificate (S/MIME)')}</span>
         <CertificateSettings account={account} onChanged={onCertificate} />
@@ -142,10 +144,10 @@ export function AccountSettings({
       </div>
 
       {account.kind !== 'password' && (
-        <div className="stacked">
-          <span>{t('What {provider} allows Dispatch besides your mail', { provider: KIND[account.kind] })}</span>
+        <>
+          <h3>{t('Connected to {provider}', { provider: KIND[account.kind] })}</h3>
           <Permissions account={account} />
-        </div>
+        </>
       )}
 
       <div className="danger-zone">

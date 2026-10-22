@@ -1,4 +1,4 @@
-import { AtSign, Bell, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings } from './api'
 import type { Appearance } from './appearance'
@@ -6,20 +6,43 @@ import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'searches' | 'ai'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai'
 
-const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
-  { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
-  { id: 'notifications', label: phrase('Notifications'), icon: Bell },
-  { id: 'appearance', label: phrase('Appearance'), icon: Palette },
-  { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
-  { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
-  { id: 'writing', label: phrase('Writing'), icon: PenLine },
-  { id: 'identities', label: phrase('Send-as addresses'), icon: Send },
-  { id: 'views', label: phrase('Views'), icon: LayoutGrid },
-  { id: 'searches', label: phrase('Searches'), icon: Search },
-  { id: 'ai', label: phrase('AI'), icon: Sparkles },
+/** The sections, in groups under a heading each, the first group's with none. */
+const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
+  {
+    sections: [
+      { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
+      { id: 'notifications', label: phrase('Notifications'), icon: Bell },
+      { id: 'appearance', label: phrase('Appearance'), icon: Palette },
+      { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
+    ],
+  },
+  {
+    heading: phrase('Your accounts'),
+    sections: [
+      { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
+      { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
+      { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck },
+    ],
+  },
+  {
+    heading: phrase('Mail'),
+    sections: [
+      { id: 'writing', label: phrase('Writing'), icon: PenLine },
+      { id: 'identities', label: phrase('Send-as addresses'), icon: Send },
+      { id: 'searches', label: phrase('Searches'), icon: Search },
+    ],
+  },
+  {
+    heading: phrase('More'),
+    sections: [
+      { id: 'views', label: phrase('Views'), icon: LayoutGrid },
+      { id: 'ai', label: phrase('AI'), icon: Sparkles },
+    ],
+  },
 ]
+const SECTIONS = GROUPS.flatMap((g) => g.sections)
 
 /**
  * Settings, a window of sections: the sections down the side, ↑ and ↓ going through them, and the one picked, `children`,
@@ -49,18 +72,23 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
       <div className="sheet settings" role="dialog" aria-label={t('Settings')} onMouseDown={(e) => e.stopPropagation()}>
         <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label={t('Settings')} onKeyDown={onKeyDown}>
           <div className="settings-title">{t('Settings')}</div>
-          {SECTIONS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              id={`settings-${id}`}
-              role="tab"
-              aria-selected={id === section}
-              aria-controls="settings-panel"
-              tabIndex={id === section ? 0 : -1}
-              onClick={() => onSection(id)}
-            >
-              <Icon size={15} /> {t(label)}
-            </button>
+          {GROUPS.map(({ heading, sections }) => (
+            <div key={heading ?? ''} role="presentation" className="settings-group">
+              {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
+              {sections.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  id={`settings-${id}`}
+                  role="tab"
+                  aria-selected={id === section}
+                  aria-controls="settings-panel"
+                  tabIndex={id === section ? 0 : -1}
+                  onClick={() => onSection(id)}
+                >
+                  <Icon size={15} /> {t(label)}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
         <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>

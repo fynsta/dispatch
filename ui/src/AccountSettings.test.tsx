@@ -107,7 +107,7 @@ describe('AccountSettings', () => {
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
     expect(await screen.findByText('Send mail')).toBeInTheDocument()
-    expect(screen.getByText('What Microsoft allows Dispatch besides your mail')).toBeInTheDocument()
+    expect(screen.getByText('Connected to Microsoft')).toBeInTheDocument()
     expect(screen.getByText('Change the auto-reply and filters').closest('li')).toHaveClass('missing')
     expect(screen.getByText('Send mail').closest('li')).toHaveClass('granted')
     expect(screen.getByText('Change the auto-reply and filters')).toHaveAttribute(
@@ -121,7 +121,7 @@ describe('AccountSettings', () => {
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['settings'] })
     // Only the button that asked waits; the others can't ask meanwhile.
     expect(await screen.findByRole('button', { name: 'Waiting for Microsoft…' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Ask Microsoft for all of them' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Allow everything' })).toBeDisabled()
   })
 
   it('asks for every one missing at once', async () => {
@@ -132,7 +132,7 @@ describe('AccountSettings', () => {
     answers['POST oauth'] = { state: 's1' }
     answers['GET oauth/s1'] = { status: 'waiting' }
     setup()
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ask Microsoft for all of them' }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Allow everything' }))
     expect(sent.find((s) => s.key === 'POST oauth')?.body).toEqual({ provider: 'microsoft', email: 'me@work.org', ask: ['send', 'settings'] })
   })
 
@@ -143,7 +143,7 @@ describe('AccountSettings', () => {
     expect(screen.queryByRole('button', { name: /Ask/ })).not.toBeInTheDocument()
     unmount()
     setup(home)
-    expect(screen.queryByText(/allows Dispatch besides your mail/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Connected to/)).not.toBeInTheDocument()
     expect(sent.filter((s) => s.key === 'GET accounts/a1/permissions')).toEqual([])
   })
 

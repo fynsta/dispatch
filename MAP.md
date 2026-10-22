@@ -117,8 +117,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).
 - Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
   lists).
-- Settings window: `Settings.tsx` (sections in `Section`; General, Notifications, Appearance, Views, which holds
-  Feeds' `FeedSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
+- Settings window: `Settings.tsx` (sections in `GROUPS`, under headings; General, Notifications, Appearance, Views, which holds
+  Feeds' `FeedSettings`; Calendars and Tasks are `CalendarSettings` and `TaskListSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
   (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it

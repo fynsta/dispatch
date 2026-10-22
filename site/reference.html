@@ -162,10 +162,11 @@ npm run package</code></pre>
               in Settings → Accounts, which the gear beside the account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, which asks which account next, opens on it.
             </p>
             <p>
-              A Google or Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
-              signatures, showing people's pictures and who they are, and saving people to your contacts. You may have unticked one when signing in to Google, or your organisation's admin may not
-              have approved it. Hovering one names its exact scopes. <strong>Ask</strong> beside one signs in for it, and <strong>Ask Google for all of them</strong> (or
-              Microsoft) for everything missing. The account works without them: what isn't allowed
+              Settings groups its sections: Accounts, Calendars and Tasks sit together under Your accounts, and each account in the list says what Dispatch uses it for. A Google or
+              Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
+              signatures, showing people's pictures and who they are, saving people to your contacts, and your calendars and tasks. Google is asked for all of them at once when you add the
+              account, on one consent page, and shows the calendars and tasks it allowed at once. You may have unticked one there, or your organisation's admin may not
+              have approved it. Hovering one names its exact scopes. <strong>Ask</strong> beside one signs in for it, and <strong>Allow everything</strong> for everything missing. The account works without them: what isn't allowed
               says so when you try it, as when a mail server lacks a feature.
             </p>
             <p>
@@ -856,9 +857,9 @@ npm run package</code></pre>
             </ul>
             <h3>Setting calendars up</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, sets them up: <strong>Show its calendars</strong> shows a Google or Microsoft
+              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, opens Settings → Calendars, which sets them up: <strong>Show its calendars</strong> shows a Google or Microsoft
               account's calendars from Google or Microsoft, and an IMAP account's from its host's CalDAV server, as iCloud, Fastmail, Nextcloud and most others keep them, which Dispatch finds
-              where the host usually keeps it, or at an address you give. A Google account added before Dispatch asked for calendars offers to sign in again first, and so
+              where the host usually keeps it, or at an address you give. A Google account added before Dispatch asked for everything at once offers to sign in again first, and so
               does a Microsoft account, whose sign-in for mail never asks for them, so that what organisations approve for mail stays the same; at work or school, the
               organisation's admin may have to approve calendars first.
               Any calendar with an <code>.ics</code> or <code>webcal://</code> address, such as one of holidays or a team's, can be subscribed to there, or with
@@ -893,7 +894,7 @@ npm run package</code></pre>
           <div class="prose">
             <ul>
               <li>Tasks come from a list on this Mac, which Dispatch keeps itself; from the task lists an IMAP account's CalDAV server keeps beside its calendars, as Fastmail, Nextcloud and the like do, once its calendars are shown; and from Google Tasks and Microsoft To Do. Those are fetched every five minutes, and what you change goes where they are kept, so Gmail, Outlook and your phone see it too.</li>
-              <li><kbd>⌘K</kbd> → <strong>Manage task lists</strong>, or the gear in Tasks' head, shows a Google or Microsoft account's tasks with <strong>Show its tasks</strong>. An account that hasn't allowed Dispatch its tasks offers to sign in again first; at work or school, the organisation's admin may have to approve To Do first. It also shows and hides each list, and fetches them all again. Outlook's Flagged email list stays out: it is your flagged mail.</li>
+              <li><kbd>⌘K</kbd> → <strong>Manage task lists</strong>, or the gear in Tasks' head, opens Settings → Tasks, which shows a Google or Microsoft account's tasks with <strong>Show its tasks</strong>. An account that hasn't allowed Dispatch its tasks offers to sign in again first; at work or school, the organisation's admin may have to approve To Do first. It also shows and hides each list, and fetches them all again. Outlook's Flagged email list stays out: it is your flagged mail.</li>
               <li>On a Mac, <strong>Manage task lists</strong> → <strong>Show your Reminders</strong> shows the lists of Apple's Reminders app, after macOS asks once whether Dispatch may see them. If it was refused, <strong>Open Privacy &amp; Security</strong> goes to where System Settings allows it. They are your Mac's copy, which iCloud keeps in step with your iPhone, so what you change in Dispatch reaches the phone, and what you add on the phone shows at once. Reminders keep a day or a time, a reminder, a repeat and whether one is important, but no steps or files; a task made from mail opens it in Dispatch, and in Mail on the phone. Windows and Linux have no Reminders.</li>
               <li>A task Gmail's Add to Tasks made opens its message with <kbd>⇧O</kbd>. To Do's checklists are a task's steps. Google keeps only a task's day, not a time or whether it is important; To Do keeps its day and whether it is important.</li>
               <li><kbd>J</kbd> and <kbd>K</kbd> go from task to task. <kbd>E</kbd> marks one done, as it does mail, and again not done; <kbd>H</kbd> gives it another day, from a list or typed (“fri”, “3.11. 10:00”); <kbd>V</kbd> moves it to another list; <kbd>!</kbd> marks it important; <kbd>#</kbd> deletes it; <kbd>Z</kbd> takes any of these back.</li>
