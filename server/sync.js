@@ -286,7 +286,7 @@ async function unchanged(account, syncer, client, path) {
 
 async function sync(account, syncer, path) {
   syncer.hangUps = 0
-  let client = await connection(account, syncer)
+  const client = await connection(account, syncer)
   if (await unchanged(account, syncer, client, path)) return 0
   let state = cache.folder(account.id, path)
   const { box, vanished, flagged } = await open(client, path, state)
@@ -313,11 +313,9 @@ async function sync(account, syncer, path) {
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
   cache.saveFolder(account.id, path, { uidvalidity, modseq, complete: true, uidnext: Number(box.uidNext) || null, flagsChecked })
   syncer.seen.set(path, { status, at: Date.now() })
-  // A message the server failed on may have closed the connection the folder was opened with.
   const bodies = await recentBodies(account, syncer, path)
   const html = await recentHtml(account, syncer, path)
-  client = await reopened(account, syncer, path)
-  const images = await recentImages(account, client, path)
+  const images = await recentImages(account, syncer, path)
   const files = await attachedFiles(account, syncer, path)
   const zones = await senderZones(account, syncer, path)
   // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
@@ -433,13 +431,15 @@ async function recentHtml(account, syncer, path) {
  * Fetches the images the HTML of recent messages shows from their own parts, up to IMAGES messages; returns how many. They
  * come after the HTML in the same round, for the same days, and stop once the images kept come to IMAGES_TOTAL.
  */
-async function recentImages(account, client, path) {
+async function recentImages(account, syncer, path) {
   const since = keptSince()
   let done = 0
   while (done < IMAGES && cache.imageBytes() < IMAGES_TOTAL) {
     const wanting = cache.wantingImages(account.id, path, since, Math.min(50, IMAGES - done))
     if (!wanting.length) break
-    cache.putImages(account.id, path, await mail.imagesOf(client, wanting))
+    const of = new Map(wanting.map((w) => [w.uid, w]))
+    const fetch = (client, uids) => mail.imagesOf(client, uids.map((uid) => of.get(uid)))
+    await eachKept(account, syncer, path, [...of.keys()], fetch, (images) => images, [], (images) => cache.putImages(account.id, path, images))
     done += wanting.length
   }
   return done

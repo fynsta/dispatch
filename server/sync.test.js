@@ -213,6 +213,22 @@ describe('a message the server fails on', () => {
     expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
+  it('keeps the images of the rest when the server hangs up on one message’s', async () => {
+    host.add('INBOX', Array.from({ length: 6 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), contentType: 'text/html; charset=utf-8', body: `<p>${i + 1}</p>` })))
+    const real = mail.imagesOf
+    // As Gmail hung up on BODY[2] of some messages, whichever others came with them.
+    vi.spyOn(mail, 'imagesOf').mockImplementation(async (client, wanting) => {
+      if (wanting.some((w) => w.uid === 3)) {
+        client.drop()
+        throw Object.assign(new Error('Connection not available'), { code: 'NoConnection' })
+      }
+      return real(client, wanting)
+    })
+    await sync.soon(account, 'INBOX')
+    expect(cache.wantingImages(account.id, 'INBOX', sync.keptSince(), 50)).toEqual([])
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
+  })
+
   it('lets go of its connection once nothing waits to sync, and connects again for the next', async () => {
     sync.timing.idle = 20
     try {
