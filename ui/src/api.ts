@@ -230,6 +230,8 @@ export type PersonInfo = {
   organization: string | null
   title: string | null
   department: string | null
+  /** Whether an account has them among its saved contacts. */
+  saved: boolean
   /** Their address's domain, unless it is free mail. */
   domain: string | null
   /** Whether everything from them came from a list or a machine. */
@@ -294,10 +296,11 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for settings may. `servers`: a
+  // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for `permission` may. `servers`: a
   // server being added isn't there or doesn't answer, so its settings are what to check.
   if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
       access: data.access as Account['kind'] | undefined,
+      permission: data.permission as string | undefined,
       servers: data.servers as boolean | undefined,
     })
   return data as T

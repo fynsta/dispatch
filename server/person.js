@@ -23,6 +23,7 @@ export async function personOf(address) {
   const accounts = listAccounts()
   const own = new Set((await Promise.all(accounts.map(identities))).flat().map((i) => i.email))
   const profile = (await profileOf(address).catch(() => undefined)) ?? {}
+  const saved = (await savedContacts().catch(() => new Map())).has(address)
   const messages = accounts
     .flatMap((account) => {
       const skip = (cache.folderList(account.id) ?? []).filter((f) => LEFT_OUT.includes(f.role)).map((f) => f.path)
@@ -59,6 +60,8 @@ export async function personOf(address) {
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
+    // Whether an account has them among its saved contacts, or Save to contacts may add them.
+    saved,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
     // Mail from a list or a machine says nothing of what you have to do with each other.
     bulk: fromThem.length > 0 && fromThem.every((m) => m.bulk),

@@ -26,6 +26,7 @@ import { contactsOf, personOf } from './person.js'
 import * as pictures from './pictures.js'
 import * as reach from './reach.js'
 import * as rules from './rules.js'
+import { saveContact } from './save-contact.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import { readIdentity } from './smime.js'
@@ -813,6 +814,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
 
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
+
+  // Save to contacts: adds someone to a Google or Microsoft account's contacts; see save-contact.js.
+  app.post('/api/contacts/save', async (req, res) => {
+    const { accountId, address, name, organization } = req.body
+    await saveContact(getAccount(accountId), { address, name, organization })
+    res.json({ saved: true })
+  })
 
   // `feeds` is whether feeds are on, as feedsOn() works it out where it was never set.
   // `calendar` and `people` are on unless turned off.

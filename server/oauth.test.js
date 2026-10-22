@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData, userData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret } from './accounts.js'
 import { GRAPH_SEND_SCOPE } from './graph.js'
-import { accessToken, finishSignIn, GOOGLE_CALENDAR_SCOPES, hasScope, permissions, signInStatus, startSignIn } from './oauth.js'
+import { accessToken, finishSignIn, GOOGLE_CALENDAR_SCOPES, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope, permissions, signInStatus, startSignIn } from './oauth.js'
 
 const MICROSOFT_SCOPE = 'openid email profile offline_access https://outlook.office.com/IMAP.AccessAsUser.All'
 const SETTINGS = 'https://www.googleapis.com/auth/gmail.settings.basic'
@@ -354,8 +354,25 @@ describe('permissions', () => {
       { id: 'settings', what: 'Change the auto-reply, filters and signatures', scopes: [SETTINGS], admin: false, granted: true },
       { id: 'contacts', what: 'Show your contacts’ pictures and who they are', scopes: CONTACTS.split(' '), admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, admin: false, granted: false },
+      { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], admin: false, granted: false },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts Google’s contacts scope, which saving someone asks for, as reading them too', async () => {
+    reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${GOOGLE_CONTACTS_WRITE_SCOPE} https://www.googleapis.com/auth/contacts.other.readonly` })
+    const granted = Object.fromEntries((await permissions(add('google'))).map((p) => [p.id, p.granted]))
+    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true })
+  })
+
+  it('never asks for saving to contacts at sign-in, only when asked', () => {
+    const scopesOf = (url) => new URL(url).searchParams.get('scope').split(' ')
+    expect(scopesOf(startSignIn('google', '', 4000).url)).not.toContain(GOOGLE_CONTACTS_WRITE_SCOPE)
+    expect(scopesOf(startSignIn('microsoft', '', 4000).url)).not.toContain('https://graph.microsoft.com/Contacts.ReadWrite')
+    expect(scopesOf(startSignIn('google', '', 4000, ['save-contacts']).url)).toContain(GOOGLE_CONTACTS_WRITE_SCOPE)
+    expect(scopesOf(startSignIn('microsoft', '', 4000, ['save-contacts']).url)).toEqual(
+      expect.arrayContaining(['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite']),
+    )
   })
 
   it('asks Microsoft for a token for each, which it refuses for what nobody allowed', async () => {
@@ -378,9 +395,16 @@ describe('permissions', () => {
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
       { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: ['https://graph.microsoft.com/Contacts.Read'], admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite'], admin: false, granted: false },
+      {
+        id: 'save-contacts',
+        what: 'Save people to your contacts',
+        scopes: ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite'],
+        admin: false,
+        granted: false,
+      },
     ])
     // A personal account has no admin to ask, and may allow its contacts and calendars itself.
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars'])
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

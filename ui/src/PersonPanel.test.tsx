@@ -27,6 +27,7 @@ const annaInfo: PersonInfo = {
   organization: 'Acme GmbH',
   title: 'Product Lead',
   department: null,
+  saved: true,
   domain: 'example.com',
   bulk: false,
   count: 42,

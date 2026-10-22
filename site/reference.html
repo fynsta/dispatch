@@ -135,7 +135,7 @@ npm run package</code></pre>
             </p>
             <p>
               A Google or Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
-              signatures, and showing people's pictures and who they are. You may have unticked one when signing in to Google, or your organisation's admin may not
+              signatures, showing people's pictures and who they are, and saving people to your contacts. You may have unticked one when signing in to Google, or your organisation's admin may not
               have approved it. Hovering one names its exact scopes. <strong>Ask</strong> beside one signs in for it, and <strong>Ask Google for all of them</strong> (or
               Microsoft) for everything missing. The account works without them: what isn't allowed
               says so when you try it, as when a mail server lacks a feature.
@@ -220,8 +220,14 @@ npm run package</code></pre>
             <p>
               What can be done with someone is the same wherever you ask: on a contact, on their picture or name in the person panel, or with a right-click on
               someone's picture or name in a conversation. <strong>Write to</strong> them, <strong>All mail with</strong> them, <strong>Files with</strong> them
-              (<code>with:</code> and <code>has:attachment</code>), <strong>Copy</strong> their address, <strong>Always show images</strong> from them, and <strong>Block</strong> them. <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>↵</kbd> pick, <kbd>Esc</kbd> closes.
-              The list comes from the copy of your mail on this Mac and your Google and Outlook contacts, read only; nothing is changed in them. A Microsoft account's contacts need its permission to read them, which its settings ask for.
+              (<code>with:</code> and <code>has:attachment</code>), <strong>Copy</strong> their address, <strong>Always show images</strong> from them, <strong>Save to contacts</strong>, and <strong>Block</strong> them. <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>↵</kbd> pick, <kbd>Esc</kbd> closes.
+              The list comes from the copy of your mail on this Mac and your Google and Outlook contacts; only Save to contacts adds to them. A Microsoft account's contacts need its permission to read them, which its settings ask for.
+            </p>
+            <p>
+              <strong>Save to contacts</strong> shows for someone who isn't among your saved contacts yet, while you have a Google or Microsoft account. It adds them
+              as a new contact, with their name, their address and, where Dispatch knows it, their organisation, to the account's Google contacts or Outlook, so
+              your phone has them too; with several such accounts it asks which. The first time, the account asks Google or Microsoft for the permission to add
+              contacts, which signing in leaves out. Nothing else is changed: Dispatch never edits or deletes a contact.
             </p>
             <p>
               <strong>Block</strong> puts a filter in each account that sends their mail to Trash, where the account keeps its filters (Gmail, Outlook or
@@ -736,6 +742,7 @@ npm run package</code></pre>
                   <li>Files with <em>person</em></li>
                   <li>Copy <em>address</em></li>
                   <li>Always show images from <em>person</em></li>
+                  <li>Save <em>person</em> to contacts, while they aren't saved</li>
                   <li>Block / Unblock <em>person</em></li>
                   <li>Turn on People, while it is off</li>
                 </ul>

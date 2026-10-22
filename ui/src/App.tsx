@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
+import { SaveContactAccess } from './SaveContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
@@ -124,6 +125,7 @@ type Overlay =
   | { name: 'subscribe-calendar' }
   | { name: 'calendars' }
   | { name: 'ask' }
+  | { name: 'save-contact'; account: Account; person: Person; error: string }
   | null
 const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
@@ -1829,10 +1831,40 @@ export function App() {
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
         ? [{ id: 'person-images', label: `Always show images from ${first}`, group: 'People', run: () => trust(address) }]
         : []),
+      ...(savable(address).length ? [{ id: 'person-save', label: `Save ${name} to contacts`, group: 'People', run: () => chooseAccounts('Save to the contacts of…', ([a]) => saveToContacts(person, a), { among: savable(address) }) }] : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', label: `Unblock ${name}`, group: 'People', run: () => unblockPerson(address) }
         : { id: 'person-block', label: `Block ${name}`, group: 'People', run: () => blockPerson(address, name) },
     ]
+  }
+
+  /**
+   * The accounts Save to contacts may add someone to: Google's and Microsoft's, while they are known to be saved in none,
+   * and aren't a list or a machine.
+   */
+  function savable(address: string) {
+    const info = people[address]
+    const saved = info?.saved ?? contacts?.find((c) => c.address === address)?.saved
+    if (saved !== false || info?.bulk) return []
+    return (accounts ?? []).filter((a) => a.kind !== 'password')
+  }
+
+  /** Adds someone to an account's contacts, asking for the permission first where the account hasn't given it. */
+  async function saveToContacts(person: Person, account: Account) {
+    const address = person.address!.toLowerCase()
+    const info = people[address]
+    const contact = contacts?.find((c) => c.address === address)
+    const name = info?.name || contact?.name || displayName(person)
+    try {
+      await api('contacts/save', { accountId: account.id, address, name, organization: info?.organization ?? contact?.organization ?? '' })
+      setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
+      setContacts((list) => list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
+      notify(`Saved ${name} to ${accountName(account)}’s contacts`)
+    } catch (e) {
+      const error = e as Error & { access?: string }
+      if (error.access) setOverlay({ name: 'save-contact', account, person: { name, address }, error: error.message })
+      else notify(error.message)
+    }
   }
 
   async function refreshBlocked() {
@@ -2972,6 +3004,15 @@ export function App() {
         />
       )}
       {overlay?.name === 'clear-trash' && <ClearTrash trashes={overlay.trashes} onConfirm={() => confirmClearTrash(overlay.trashes)} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'save-contact' && (
+        <SaveContactAccess
+          account={overlay.account}
+          name={overlay.person.name || overlay.person.address!}
+          error={overlay.error}
+          onAllowed={() => (setOverlay(null), saveToContacts(overlay.person, overlay.account))}
+          onClose={() => setOverlay(null)}
+        />
+      )}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(`Subscribed to ${c.name}`))} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'calendars' && (
         <CalendarSettings

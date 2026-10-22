@@ -9,6 +9,8 @@ export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
 // The account's own Outlook contacts, read only, for People and who they are (see pictures.js). People may allow it
 // themselves where their organisation lets them; signing in doesn't ask for it, so mail's approval never waits on it.
 export const CONTACTS_SCOPE = 'https://graph.microsoft.com/Contacts.Read'
+// Adding someone to them, when the user asks (see save-contact.js); asked for apart, when it is first used.
+export const CONTACTS_WRITE_SCOPE = 'https://graph.microsoft.com/Contacts.ReadWrite'
 // The calendars (see mscal.js), to read now and to answer invitations in later. Signing in does not ask for it, so the
 // approval organisations are asked for mail stays as it was; showing an account's calendars asks for it.
 export const CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite'

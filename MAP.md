@@ -72,6 +72,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Person panel (see [PERSON.md](PERSON.md)) | `person.js`, `/api/person` | `PersonPanel.tsx`, `App.tsx` (`personCommands`, `onPersonKey`) |
 | Pictures of people | `pictures.js` | `Reader.tsx` (`Avatar`) |
 | People / Contacts view | `person.js` (`contactsOf`) | `Contacts.tsx`, `App.tsx` (`onContactsKey`) |
+| Save to contacts (Google, Outlook) | `save-contact.js`, `/api/contacts/save`, `oauth.js` (`save-contacts` in `PERMISSIONS`) | `App.tsx` (`savable`, `saveToContacts`), `SaveContact.tsx` (asking for the permission) |
 | RSS / Atom / JSON feeds, OPML | `feeds.js` (store, fetching), `rss.js` (parsing) | `Feeds.tsx`, `Subscribe.tsx` (following one), `Sidebar.tsx` (`FeedsSection`) |
 | Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |

@@ -98,6 +98,14 @@ describe('a person, as the panel shows them', () => {
     expect((await personOf('anna@gmail.com')).domain).toBeNull()
   })
 
+  it('says whether an account has them among its saved contacts, for Save to contacts', async () => {
+    pictures.savedContacts.mockResolvedValue(new Map([['anna@acme.de', { name: 'Anna Weber', saved: true }]]))
+    expect((await personOf('Anna@Acme.de')).saved).toBe(true)
+    expect((await personOf('ben@acme.de')).saved).toBe(false)
+    pictures.savedContacts.mockRejectedValue(new Error('offline'))
+    expect((await personOf('anna@acme.de')).saved).toBe(false)
+  })
+
   it('names them as their mail does before their contact, and as you wrote to them before that', async () => {
     pictures.profileOf.mockResolvedValue({ name: 'Contact name' })
     cache.put(work.id, 'Sent', [record({ from: { address: 'me@work.example' }, to: [{ name: 'Lea B.', address: 'lea@example.org' }] })])

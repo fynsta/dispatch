@@ -12,7 +12,7 @@ Work for later, with what is already known about it.
 
 **Steps,** in Google Auth Platform → *Verification Center* → data access:
 
-1. Check that *Data Access* declares exactly the scopes Dispatch requests: `openid`, `email`, `profile`, `https://mail.google.com/` and `https://www.googleapis.com/auth/gmail.settings.basic` (restricted), and `https://www.googleapis.com/auth/contacts.readonly`, `https://www.googleapis.com/auth/contacts.other.readonly`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events` (sensitive).
+1. Check that *Data Access* declares exactly the scopes Dispatch requests: `openid`, `email`, `profile`, `https://mail.google.com/` and `https://www.googleapis.com/auth/gmail.settings.basic` (restricted), and `https://www.googleapis.com/auth/contacts.readonly`, `https://www.googleapis.com/auth/contacts.other.readonly`, `https://www.googleapis.com/auth/contacts`, `https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events` (sensitive).
 2. Choose the application type that fits a mail client.
 3. Justify the scope (draft below).
 4. Record the demo video (outline below), upload it to YouTube as *Unlisted* and submit the link.
@@ -23,7 +23,7 @@ Once verified, Google re-verifies every 12 months, and adding a restricted scope
 
 ### Scope justification (draft)
 
-> Dispatch is a desktop mail client for macOS. It connects from the user's Mac directly to Gmail over IMAP (`imap.gmail.com`) and SMTP (`smtp.gmail.com`), authenticating with XOAUTH2. Gmail's IMAP and SMTP servers accept only the `https://mail.google.com/` scope; the narrower Gmail API scopes do not work with these protocols. Dispatch uses the access to show the user's mail, to search, mark, star, move, archive and delete messages, and to send mail the user writes, all at the user's request. With the same scope it reads, through the Gmail API, the user's *Send mail as* addresses and their signatures, auto-reply, filters and labels, to show them in Dispatch, and sets the colors of labels the user recolors. `gmail.settings.basic`, asked for at sign-in with the mail scope, is used only to change the auto-reply, filters and signatures when the user changes them in Dispatch. There is no Dispatch server: mail, tokens and account data never leave the user's Mac, except that an optional feature, off by default, sends the AI provider the user picked, with the user's own key, what the user asks it about and only when they ask: a draft and the message it answers, a conversation to summarize, or the messages a search on the Mac found for a question; and the refresh token is stored encrypted with a key kept in the macOS Keychain. `openid`, `email` and `profile` give the name and address that label the account and appear on outgoing mail. `contacts.readonly` and `contacts.other.readonly` give the pictures of the user's contacts and of the people they have mailed, which Dispatch shows next to their names, as Gmail does; Dispatch reads only their addresses and photos, keeps them in memory on the Mac and never changes the contacts. `calendar.calendarlist.readonly` and `calendar.events` show the user's calendars and their events in Dispatch, and what an invitation clashes with, once the user asks it to show them; Dispatch keeps a copy of the events on the Mac, out of backups, and does not change them yet (answering invitations and making events, at the user's request, are to come).
+> Dispatch is a desktop mail client for macOS. It connects from the user's Mac directly to Gmail over IMAP (`imap.gmail.com`) and SMTP (`smtp.gmail.com`), authenticating with XOAUTH2. Gmail's IMAP and SMTP servers accept only the `https://mail.google.com/` scope; the narrower Gmail API scopes do not work with these protocols. Dispatch uses the access to show the user's mail, to search, mark, star, move, archive and delete messages, and to send mail the user writes, all at the user's request. With the same scope it reads, through the Gmail API, the user's *Send mail as* addresses and their signatures, auto-reply, filters and labels, to show them in Dispatch, and sets the colors of labels the user recolors. `gmail.settings.basic`, asked for at sign-in with the mail scope, is used only to change the auto-reply, filters and signatures when the user changes them in Dispatch. There is no Dispatch server: mail, tokens and account data never leave the user's Mac, except that an optional feature, off by default, sends the AI provider the user picked, with the user's own key, what the user asks it about and only when they ask: a draft and the message it answers, a conversation to summarize, or the messages a search on the Mac found for a question; and the refresh token is stored encrypted with a key kept in the macOS Keychain. `openid`, `email` and `profile` give the name and address that label the account and appear on outgoing mail. `contacts.readonly` and `contacts.other.readonly` give the pictures of the user's contacts and of the people they have mailed, which Dispatch shows next to their names, as Gmail does; Dispatch reads only their addresses and photos and keeps them in memory on the Mac. `contacts`, which signing in does not ask for, is asked for the first time the user picks *Save to contacts* for someone they have mail with: Dispatch then adds that person as a new contact, with their name, address and, where it knows it, their organisation, and only when the user asks; it never changes or deletes a contact. `calendar.calendarlist.readonly` and `calendar.events` show the user's calendars and their events in Dispatch, and what an invitation clashes with, once the user asks it to show them; Dispatch keeps a copy of the events on the Mac, out of backups, and does not change them yet (answering invitations and making events, at the user's request, are to come).
 
 ### Demo video (outline)
 
@@ -33,30 +33,15 @@ In English, recorded on a Mac with a fresh test Gmail account:
 2. In the browser, show the address bar with the OAuth client ID in the URL and the consent screen with the name *Dispatch* and its logo, listing mail and Gmail settings. Grant access, and show "You are signed in".
 3. Back in Dispatch: the inbox loads. Open a message, search, star, archive and delete one, so each use of the scope is visible. Open a message from a contact, so their picture shows next to their name.
 4. Open ⌘K → Auto-reply and turn it on, ⌘K → New filter and add one, and change the signature; then show all three in Gmail's settings on the web.
-5. Write and send a message, then show it arrived in Gmail's Sent folder on the web.
-6. Remove the account in Dispatch, and show that access can also be withdrawn under Google Account → *Third-party apps and services*.
+5. Right-click the sender of a message who isn't a contact and pick *Save to contacts*; show the consent screen asking to see, edit, download and permanently delete contacts, grant it, and show the new contact in Google Contacts on the web.
+6. Write and send a message, then show it arrived in Gmail's Sent folder on the web.
+7. Remove the account in Dispatch, and show that access can also be withdrawn under Google Account → *Third-party apps and services*.
 
 ### Security assessment (CASA)
 
 Google requires a paid assessment by an approved lab when an app accesses restricted data "from or through a third-party server". Dispatch has none, so by that wording it should be exempt. Google doesn't say so explicitly for apps that run only on the user's device, though. If Google asks anyway, point to the architecture above before paying for an assessment.
 
 Sources: [Restricted scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [App Identity & Branding](https://support.google.com/cloud/answer/13804963).
-
-## Save someone to your contacts
-
-**When:** after People and Outlook contacts have been used for a while; not started.
-
-**Why:** People lists everyone you've written to, but someone you've mailed and never saved stays only in Dispatch. One action, *Save to contacts* in the menu for a person, would put them in the address book your phone uses too, without Dispatch becoming a contacts editor.
-
-**What it would be:**
-
-- *Save to contacts* in the menu for someone who isn't a saved contact, asking which account when there are several Google or Microsoft ones. It writes their name and address, and their organisation where Dispatch knows it, as a new contact; it never changes or deletes one.
-- An optional permission per account, which its settings list and ask for, as Outlook contacts are: Google's `https://www.googleapis.com/auth/contacts` (in place of `contacts.readonly` for that account), Microsoft's `Contacts.ReadWrite`. Signing in doesn't ask for them.
-- IMAP accounts have no contacts to write to, unless their host offers CardDAV, which would come later if ever.
-
-**Before starting:** the Google scope justification above says Dispatch never changes the contacts; it would say Dispatch adds a contact when the user asks, and the demo video would show it. Adding `contacts` to *Data access* is a sensitive scope, so it goes through verification with the rest.
-
-**Not planned:** editing or deleting contacts, merging duplicates, or syncing both ways. Those would make Dispatch a contacts app, which it isn't meant to be.
 
 ## Signed and encrypted mail (S/MIME and PGP)
 

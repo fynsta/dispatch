@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { CALENDAR_SCOPE, CONTACTS_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
@@ -9,6 +9,9 @@ import * as log from './log.js'
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
 // The account's calendars (see gcal.js): which it has, and their events, to read now and to change later. Mail works
 // without them, if someone unticks them.
+// Adding someone to the contacts, when the user asks (see save-contact.js). It reads them too, so an account that has it
+// needs contacts.readonly no more; signing in doesn't ask for it.
+export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/contacts'
 export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
@@ -54,6 +57,7 @@ export const PERMISSIONS = {
       atSignIn: true,
     },
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
+    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE] },
   ],
   microsoft: [
     // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh
@@ -64,6 +68,8 @@ export const PERMISSIONS = {
     { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
     { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: [CONTACTS_SCOPE] },
     { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
+    // With Contacts.Read, which Outlook contacts are read with: Microsoft grants each scope apart.
+    { id: 'save-contacts', what: 'Save people to your contacts', scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
   ],
 }
 
@@ -185,10 +191,14 @@ export async function accessToken(account, scope) {
   return tokens.access_token
 }
 
+// Google scopes that grant another: reading the contacts comes with changing them.
+const GRANTS = { 'https://www.googleapis.com/auth/contacts.readonly': GOOGLE_CONTACTS_WRITE_SCOPE }
+
 /** Whether Google has granted the account `scope`, as its latest access token says; Google lists them all with each. */
 export async function hasScope(account, scope) {
   await accessToken(account)
-  return (accessTokens.get(tokenKey(account))?.scope ?? '').split(' ').includes(scope)
+  const granted = (accessTokens.get(tokenKey(account))?.scope ?? '').split(' ')
+  return granted.includes(scope) || granted.includes(GRANTS[scope])
 }
 
 /** Whether the account may get a token for `scopes`: Microsoft refuses one with an AADSTS error until they are allowed. */

@@ -1,0 +1,67 @@
+import { needsAccess } from './apis.js'
+import { CONTACTS_WRITE_SCOPE } from './graph.js'
+import * as log from './log.js'
+import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from './oauth.js'
+import { forget, savedContacts } from './pictures.js'
+
+// Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
+// account's Outlook, so the address book your phone uses has them too. It writes their name, their address and, where
+// Dispatch knows it, their organisation, and never changes or deletes a contact. Each account allows it apart (the
+// `save-contacts` permission in oauth.js), which signing in doesn't ask for. Password accounts have no contacts to write to.
+
+const NO_GOOGLE = 'Google hasn’t allowed Dispatch to add to this account’s contacts.'
+const NO_MICROSOFT = 'Microsoft hasn’t allowed Dispatch to add to this account’s contacts.'
+
+/** Adds whoever has `address` to the account's contacts, as `name` at `organization`, unless they are saved already. */
+export async function saveContact(account, { address, name = '', organization = '' }) {
+  address = String(address ?? '').trim().toLowerCase()
+  name = String(name ?? '').trim()
+  organization = String(organization ?? '').trim()
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error('That isn’t an address to save.')
+  if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error('Only Google and Microsoft accounts have contacts Dispatch can add to.')
+  // Someone saved in any account is saved: a second contact would only be a duplicate to merge.
+  if ((await savedContacts()).has(address)) throw new Error(`${name || address} is among your contacts already.`)
+  await (account.kind === 'google' ? googleContact : outlookContact)(account, { address, name, organization })
+  // What the accounts' contacts were read as is out of date; People and the panel read them again.
+  forget(account.id)
+  log.info('contacts: saved someone', { account: account.id })
+}
+
+/** Google's People API, `people:createContact`. */
+async function googleContact(account, { address, name, organization }) {
+  if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  const response = await fetch('https://people.googleapis.com/v1/people:createContact?personFields=names,emailAddresses,organizations', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...(name && { names: [{ unstructuredName: name }] }),
+      emailAddresses: [{ value: address }],
+      ...(organization && { organizations: [{ name: organization }] }),
+    }),
+  })
+  const answer = await response.json().catch(() => ({}))
+  if (response.ok) return
+  if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  throw new Error(answer.error?.message ?? `Google answered ${response.status}.`)
+}
+
+/** Microsoft Graph, `POST /me/contacts`; Outlook shows a contact by its given name and surname, so the name is split too. */
+async function outlookContact(account, { address, name, organization }) {
+  const token = await accessToken(account, CONTACTS_WRITE_SCOPE).catch((error) => {
+    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_MICROSOFT, 'save-contacts') : error
+  })
+  const [given, ...rest] = name.split(/\s+/).filter(Boolean)
+  const response = await fetch('https://graph.microsoft.com/v1.0/me/contacts', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...(name && { displayName: name, givenName: given, ...(rest.length && { surname: rest.join(' ') }) }),
+      emailAddresses: [{ address, ...(name && { name }) }],
+      ...(organization && { companyName: organization }),
+    }),
+  })
+  const answer = await response.json().catch(() => ({}))
+  if (response.ok) return
+  if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
+  throw new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`)
+}

@@ -51,6 +51,11 @@
                 organisations, to show the picture of the person a message is from and, beside a conversation, who they are;
               </li>
               <li>
+                if you allow it when you first save someone, access to change your contacts (scope <code>https://www.googleapis.com/auth/contacts</code>), used
+                only to add a contact when you ask Dispatch to save someone: their name, their address and, where Dispatch knows it, their organisation. Dispatch
+                never changes or deletes a contact;
+              </li>
+              <li>
                 read-only access to the list of your calendars (scope <code>https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>) and access to
                 their events (scope <code>https://www.googleapis.com/auth/calendar.events</code>), once you ask Dispatch to show them, to show your calendars,
                 their events and what an invitation clashes with. Dispatch does not change your events.
@@ -66,7 +71,7 @@
               Dispatch uses this access only to show you your mail and to do what you ask: open, search, mark, star, move, archive and delete messages, and send the
               mail you write, and change the Gmail settings you change in it: your auto-reply, your filters, your signatures and your labels' colors. It does nothing
               with your mail in the background beyond checking for new messages, and with your calendars beyond checking for changed events. It never changes your
-              contacts or your events.
+              events, and changes your contacts only to add someone you ask it to save.
             </p>
           </div>
         </section>

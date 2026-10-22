@@ -65,9 +65,20 @@ None of `I`, `⇧I`, `[` and `]` does anything today. In the panel the row the k
 
 ## What can be done with someone
 
-A click on their picture or name in the panel, the *…* beside *All mail*, `.`, or a right-click on someone's picture or name in a message opens a menu of what can be done with them, the sidebar's right-click menu: *Write to*, *All mail with*, *Files with* (`with:` and `has:attachment`), *Copy* the address, *Always show images from them* while they aren't trusted, and *Block* (or *Unblock*). ⌘K lists the same under People.
+A click on their picture or name in the panel, the *…* beside *All mail*, `.`, or a right-click on someone's picture or name in a message opens a menu of what can be done with them, the sidebar's right-click menu: *Write to*, *All mail with*, *Files with* (`with:` and `has:attachment`), *Copy* the address, *Always show images from them* while they aren't trusted, *Save to contacts* while they aren't a saved contact, and *Block* (or *Unblock*). ⌘K lists the same under People.
 
 Blocking (`server/block.js`) saves a filter in every account, `from` them, to Trash, where the account keeps its filters as Filters does, so the host runs it with Dispatch closed where it can. The filters made are kept by address in `settings.blocked`, which Unblock deletes, and which Settings → Calendar and People lists to unblock. Their mail in the inboxes goes to Trash at once; `Z` unblocks and brings it back. An account whose host won't take the filter says so, and the rest are blocked.
+
+### Save to contacts
+
+People lists everyone you've written to, but someone you've mailed and never saved would stay only in Dispatch. *Save to contacts* puts them in the address book your phone uses too, without Dispatch becoming a contacts editor. `server/save-contact.js` does it, through `POST /api/contacts/save`; `saveToContacts` in `App.tsx` asks for it.
+
+- **Who.** It shows for someone known not to be saved: `saved` in `/api/person` and `/api/people`, from `savedContacts` in `pictures.js`, which counts every Google account's contacts and every Outlook's. Not for mail from a list or a machine, and not without a Google or Microsoft account. The server checks again, and adds no one saved in any account.
+- **Where.** With several Google or Microsoft accounts, the palette asks which, as other commands for one account do; IMAP accounts have no contacts to write to, unless their host offers CardDAV, which would come later if ever.
+- **What.** A new contact with their name (as the panel shows it), their address and, where Dispatch knows it, their organisation: Google's People API `people:createContact`, or Graph's `POST /me/contacts` with the name split into given name and surname as Outlook shows them. It never changes or deletes a contact. Afterwards the account's contacts as `pictures.js` read them are forgotten, so People and the panel read them again and show them as saved.
+- **The permission.** An optional one per account, `save-contacts` in `oauth.js`'s `PERMISSIONS`, which the account's settings list and ask for, as Outlook's contacts are: Google's `https://www.googleapis.com/auth/contacts`, which reads them too and counts as `contacts.readonly` for that account, and Microsoft's `Contacts.ReadWrite` with `Contacts.Read`, since Microsoft grants each scope apart. Signing in never asks for it. When an account lacks it, *Save to contacts* says so in a sheet (`SaveContact.tsx`) that signs in to Google or Microsoft again for it, then saves them.
+
+Editing or deleting contacts, merging duplicates, or syncing both ways are not planned: they would make Dispatch a contacts app, which it isn't meant to be.
 
 People can be turned off in Settings → Calendar and People (`settings.people`), as can the calendar; off, it leaves the sidebar, `G P` and ⌘K, and the panel beside a conversation stays.
 

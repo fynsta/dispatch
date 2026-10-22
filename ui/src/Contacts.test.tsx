@@ -33,6 +33,7 @@ const info = (c: Correspondent): PersonInfo => ({
   organization: c.organization,
   title: c.title,
   department: null,
+  saved: c.saved,
   domain: c.domain,
   bulk: false,
   count: c.count,
@@ -44,9 +45,9 @@ const info = (c: Correspondent): PersonInfo => ({
   syncing: false,
 })
 
-async function start(settings = {}) {
+async function start(settings = {}, accounts = [me]) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
-  const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
+  const server = new FakeServer({ accounts, mail: [mail({ subject: 'Hello', from: anna, to: [self], date: day(10) })] })
   server.on('GET settings', () => settings)
   server.on('GET people', () => people)
   server.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address'))!))
@@ -155,6 +156,60 @@ describe('what can be done with someone', () => {
     await waitFor(() => expect(document.querySelector('.reader .meta strong')).toBeTruthy())
     fireEvent.contextMenu(document.querySelector('.reader .meta strong')!)
     expect(menu()[0]).toBe('Write to Anna Schmidt')
+  })
+})
+
+describe('saving someone to contacts', () => {
+  const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+  const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
+
+  it('is offered for someone not saved, in a Google or Microsoft account, and asks which one when there are several', async () => {
+    const server = await start({}, [work])
+    server.on('POST contacts/save', () => ({ saved: true }))
+    await openContacts()
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[2], { clientX: 300, clientY: 200 })
+    // Zoë is saved already.
+    expect(menu()).not.toContain('Save Zoë Quiet to contacts')
+    fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
+
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Anna Schmidt to contacts' }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/^Saved Anna Schmidt to .*contacts/))
+    expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a1', address: 'anna@acme.example', name: 'Anna Schmidt', organization: 'Acme GmbH' })
+    // Saved, it isn't offered again.
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[0], { clientX: 300, clientY: 200 })
+    expect(menu()).not.toContain('Save Anna Schmidt to contacts')
+  })
+
+  it('asks which account with several, and none for an account with a password', async () => {
+    const server = await start({}, [me, work, home])
+    server.on('POST contacts/save', () => ({ saved: true }))
+    await openContacts()
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Ben Okafor to contacts' }))
+    const choices = [...document.querySelectorAll('.palette-item')].map((i) => i.textContent)
+    expect(choices).toHaveLength(2)
+    expect(choices.some((c) => c?.includes('me@outlook.com'))).toBe(true)
+    fireEvent.click(document.querySelectorAll('.palette-item')[1])
+    await waitFor(() => expect(server.requests('POST contacts/save')).toHaveLength(1))
+    expect(server.requests('POST contacts/save')[0].body).toMatchObject({ accountId: 'a2', address: 'ben@gmail.com', organization: '' })
+  })
+
+  it('asks the account for the permission where it lacks it', async () => {
+    const server = await start({}, [work])
+    server.on('POST contacts/save', () => {
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google' })
+    })
+    server.on('POST oauth', () => ({ state: 's1' }))
+    await openContacts()
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save Ben Okafor to contacts' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Save Ben Okafor to contacts' })
+    expect(sheet.textContent).toContain('Google hasn’t allowed Dispatch to add to this account’s contacts.')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Google again' }))
+    await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'google', email: 'me@work.example', ask: ['save-contacts'] }))
+    fireEvent.keyDown(sheet, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
