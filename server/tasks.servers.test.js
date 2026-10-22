@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CALDAV, PASSWORD, serversReady, testAccount } from '../test/mail-servers.js'
 import { saveAccount } from './accounts.js'
 import * as caldav from './caldav.js'
@@ -112,6 +112,40 @@ describe('an account’s task lists on its CalDAV server', () => {
     const back = await tasks.change(moved.id, { list: listId })
     expect(back.list).toBe(listId)
     expect((await onServer(path)).length).toBe(1)
+  })
+
+  it('keeps what is changed while the server can’t be reached, and puts it there in order once it answers', async () => {
+    await put(path, 'plants', todo('plants', 'Water the plants'))
+    await put(path, 'old', todo('old', 'Back up the laptop'))
+    await tasks.refreshNow(account.id)
+    listId = ownList()
+    const named = (title) => tasks.all().find((t) => t.title === title)
+    const heard = []
+    tasks.onNotice((text) => heard.push(text))
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }) })
+    })
+    try {
+      const made = await tasks.create(listId, { title: 'Send Anna the contract' })
+      await tasks.change(made.id, { important: true })
+      await tasks.remove((await tasks.create(listId, { title: 'Never sent' })).id)
+      await tasks.change(named('Water the plants').id, { done: true })
+      await tasks.remove(named('Back up the laptop').id)
+      expect(tasks.all().filter((t) => t.list === listId).map((t) => [t.title, t.important, Boolean(t.done)]).sort()).toEqual([
+        ['Send Anna the contract', true, false],
+        ['Water the plants', false, true],
+      ])
+      expect(heard).toEqual([`${account.email} can’t be reached. Dispatch makes your changes to its tasks once it can.`])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    await tasks.refreshNow(account.id)
+    const ics = await onServer(path)
+    expect(ics).toHaveLength(2)
+    expect(ics.find((t) => t.includes('Send Anna the contract'))).toContain('PRIORITY:1')
+    expect(ics.find((t) => t.includes('Water the plants'))).toContain('STATUS:COMPLETED')
+    expect(tasks.lists().find((l) => l.id === listId).waiting).toBe(false)
+    expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
   })
 
   it('forgets an account’s lists when it goes', async () => {

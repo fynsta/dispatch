@@ -1,5 +1,5 @@
 import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Paperclip, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type KeyboardEvent, type RefObject } from 'react'
 import { api, taskFileUrl, type Account, type Task, type TaskFields, type TaskFile, type TaskList, type TaskMail } from './api'
 import { carriesFiles, read as readFile } from './Composer'
 import type { Command } from './Palette'
@@ -8,7 +8,7 @@ import { addDays, dayKey, startOfDay } from './calendar'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown, titled, useKey } from './keys'
 import { size } from './Reader'
-import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, reordered, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, withOrder, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
 /*
@@ -60,6 +60,8 @@ export type TaskActions = {
   detach: (task: Task, file: TaskFile) => Promise<void>
   /** Makes a task at once, in the list of the account `mail` came from or the one last used, as a suggestion is made. */
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
+  /** Puts tasks in the order `ids` gives among themselves, as reordered in tasks.ts says, and Z puts them back. */
+  order: (ids: string[], undoable?: boolean) => Promise<void>
   /** Picks another list for a task, where the app offers it. */
   pickList?: (task: Task) => void
   /** Opens the conversation a task came from, where the app offers it. */
@@ -198,6 +200,19 @@ export function useTaskActions({
     }
   }
 
+  async function order(ids: string[], undoable = true) {
+    // Z puts the same tasks back in the order they had.
+    const places = new Map(withOrder(data?.tasks ?? [], []).map((t) => [t.id, t.position!]))
+    const back = ids.toSorted((a, b) => places.get(a)! - places.get(b)!)
+    setData((d) => ({ ...d, tasks: withOrder(d.tasks, ids) }))
+    try {
+      await api('tasks/order', { ids })
+      if (undoable) remember(() => order(back, false))
+    } catch (e) {
+      failed(e)
+    }
+  }
+
   /** A task made at once: in the account's own list for mail, else the last used; a time on its day where the list keeps one. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
@@ -208,7 +223,7 @@ export function useTaskActions({
     return made
   }
 
-  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, attach, detach, make: makeNow }
+  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, attach, detach, make: makeNow, order }
 
   const element = (
     <>
@@ -561,14 +576,30 @@ function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'tit
   )
 }
 
+/** What dragging a row to put it in another order takes, and where a task dragged over it would go. */
+type RowDrag = { handlers?: Pick<HTMLAttributes<HTMLDivElement>, 'draggable' | 'onDragStart' | 'onDragOver' | 'onDragLeave' | 'onDrop' | 'onDragEnd'>; over?: 'above' | 'below'; dragged?: boolean }
+
 /** A task as a row: its ring, its title, and under it when it is due, its list, its steps and the mail it came from. */
-function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, onOpen, onToggle, onMenu }: { task: Task; steps: Task[]; lists: TaskList[]; accounts: Account[]; showList: boolean; selected: boolean; onSelect: () => void; onOpen: () => void; onToggle: () => void; onMenu: (x: number, y: number) => void }) {
+function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, onOpen, onToggle, onMenu, drag = {} }: { task: Task; steps: Task[]; lists: TaskList[]; accounts: Account[]; showList: boolean; selected: boolean; onSelect: () => void; onOpen: () => void; onToggle: () => void; onMenu: (x: number, y: number) => void; drag?: RowDrag }) {
   const list = lists.find((l) => l.id === task.list)
   const now = new Date()
   const today = dueDay(task)?.getTime() === startOfDay(now).getTime()
   const doneSteps = steps.filter((s) => s.done).length
   return (
-    <div className="task" role="option" aria-selected={selected} data-selected={selected || undefined} data-done={task.done ? '' : undefined} data-id={task.id} onClick={onSelect} onDoubleClick={onOpen} onContextMenu={(e) => (e.preventDefault(), onSelect(), onMenu(e.clientX, e.clientY))}>
+    <div
+      className="task"
+      role="option"
+      aria-selected={selected}
+      data-selected={selected || undefined}
+      data-done={task.done ? '' : undefined}
+      data-id={task.id}
+      data-over={drag.over}
+      data-dragging={drag.dragged || undefined}
+      onClick={onSelect}
+      onDoubleClick={onOpen}
+      onContextMenu={(e) => (e.preventDefault(), onSelect(), onMenu(e.clientX, e.clientY))}
+      {...drag.handlers}
+    >
       <Tick task={task} onToggle={onToggle} />
       <span className="task-title">
         {task.important && (
@@ -757,7 +788,7 @@ function TaskPage({
       <footer className="task-foot">
         <p className="task-source">
           {whereKept(list, accounts)}
-          {list?.error && <span className="danger"> {list.error}</span>}
+          {list?.waiting ? <span className="muted"> {t('What you change in it waits until its server can be reached.')}</span> : list?.error && <span className="danger"> {list.error}</span>}
         </p>
         <button className="ghost small danger" title={titled(t('Delete the task'), key('task-delete'))} onClick={() => actions.remove(task)}>
           <Trash2 size={13} /> {t('Delete')} {key('task-delete') && <kbd>{key('task-delete')}</kbd>}
@@ -837,14 +868,20 @@ export const TasksView = forwardRef<
     onOpenMail: (mail: TaskMail) => void
     onPickList: (task: Task) => void
     onManage: () => void
+    onNewList: () => void
+    /** What a right-click on a list's heading offers, as a folder's does in the sidebar. */
+    listMenu: (list: TaskList) => Command[]
   }
->(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage }, ref) {
+>(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage, onNewList, listMenu }, ref) {
   const key = useKey()
   const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
+  const [listAt, setListAt] = useState<{ list: TaskList; x: number; y: number } | null>(null)
+  // The task dragged to put it in another order, in its group, and the task it is over.
+  const [dragging, setDragging] = useState<{ id: string; group: string; over: string | null } | null>(null)
   const titleField = useRef<HTMLInputElement | null>(null)
   const findField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
@@ -873,6 +910,46 @@ export const TasksView = forwardRef<
 
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
   const switchTo = (next: TaskMode) => (setMode(next), setFinding(null), (lastAt.current = 0), setSelected(null))
+
+  /** ⌥↑ and ⌥↓: the task picked goes up or down its group, but past a task of another day where tasks go by their day. */
+  function shift(task: Task, by: number) {
+    const group = !finding?.trim() && groups.find((g) => g.tasks.some((t) => t.id === task.id))
+    const ids = group && reordered(group.tasks, task.id, { by }, mode)
+    if (ids) actions.order(ids)
+  }
+
+  /** What a row needs to be dragged to another place in its group, and to have one dropped on it. */
+  function dragFor(group: TaskGroup, task: Task): RowDrag {
+    if (finding?.trim() || task.done) return {}
+    const target = dragging && dragging.group === group.key && dragging.id !== task.id ? reordered(group.tasks, dragging.id, { to: task.id }, mode) : null
+    const from = group.tasks.findIndex((t) => t.id === dragging?.id)
+    const at = group.tasks.findIndex((t) => t.id === task.id)
+    return {
+      over: dragging?.over === task.id && target ? (from > at ? 'above' : 'below') : undefined,
+      dragged: dragging?.id === task.id,
+      handlers: {
+        draggable: true,
+        onDragStart: (e) => {
+          e.dataTransfer.effectAllowed = 'move'
+          e.dataTransfer.setData('text/plain', task.title)
+          setDragging({ id: task.id, group: group.key, over: null })
+        },
+        onDragOver: (e) => {
+          if (!target) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          if (dragging?.over !== task.id) setDragging((d) => d && { ...d, over: task.id })
+        },
+        onDragLeave: () => setDragging((d) => (d?.over === task.id ? { ...d, over: null } : d)),
+        onDrop: (e) => {
+          e.preventDefault()
+          if (target) actions.order(target)
+          setDragging(null)
+        },
+        onDragEnd: () => setDragging(null),
+      },
+    }
+  }
 
   /** Tab: the task picked becomes a step of the task above it, in its list, where the list keeps steps. */
   function makeStep(task: Task) {
@@ -920,6 +997,10 @@ export const TasksView = forwardRef<
         }
         case 'task-step':
           if (task) makeStep(task)
+          return Boolean(task)
+        case 'task-up':
+        case 'task-down':
+          if (task && !task.done) shift(task, id === 'task-up' ? -1 : 1)
           return Boolean(task)
         case 'task-new':
           actions.create(mode === 'lists' && task ? { list: task.list } : {})
@@ -1008,7 +1089,7 @@ export const TasksView = forwardRef<
             {groups.map((g) => (
               <div key={g.key} className="task-group-block">
                 {(groups.length > 1 || mode !== 'anytime') && (
-                  <div className={g.late ? 'task-group late' : 'task-group'}>
+                  <div className={g.late ? 'task-group late' : 'task-group'} onContextMenu={g.list ? (e) => (e.preventDefault(), setListAt({ list: g.list!, x: e.clientX, y: e.clientY })) : undefined}>
                     {g.list ? (
                       <span className="list-tag" style={listStyle(listColor(g.list, accounts))}>
                         {listName(g.list, accounts)}
@@ -1017,11 +1098,18 @@ export const TasksView = forwardRef<
                       g.label
                     )}{' '}
                     <span className="muted">{g.detail ?? (g.tasks.length || '')}</span>
-                    {g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>}
+                    {g.list?.waiting ? (
+                      <span className="muted" title={t('What you change in it waits until its server can be reached.')}>
+                        {' '}
+                        {t('changes waiting')}
+                      </span>
+                    ) : (
+                      g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>
+                    )}
                   </div>
                 )}
                 {g.tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />
+                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} drag={dragFor(g, t)} />
                 ))}
                 {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
@@ -1034,6 +1122,11 @@ export const TasksView = forwardRef<
                   g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />)}
               </div>
             ))}
+            {mode === 'lists' && !finding && (
+              <button className="ghost small tasks-new-list" onClick={onNewList}>
+                <Plus size={14} /> {t('New list')}
+              </button>
+            )}
             {!shownCount && !rows.length && (
               <div className="tasks-empty">
                 <p>{finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}</p>
@@ -1045,6 +1138,7 @@ export const TasksView = forwardRef<
               </div>
             )}
           </div>
+          {listAt && <ContextMenu x={listAt.x} y={listAt.y} items={listMenu(listAt.list)} onClose={() => setListAt(null)} />}
           {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
             {picked ? (

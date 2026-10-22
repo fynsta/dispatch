@@ -78,6 +78,7 @@ export const OPERATORS: { term: string; hint: string }[] = [
   { term: 'cc:', hint: phrase('Mail copied to someone') },
   { term: 'subject:', hint: phrase('Words in the subject') },
   { term: 'has:attachment', hint: phrase('Mail with files') },
+  { term: 'has:task', hint: phrase('Mail with a task not yet done') },
   { term: 'is:unread', hint: phrase('Unread mail') },
   { term: 'is:read', hint: phrase('Read mail') },
   { term: 'is:starred', hint: phrase('Starred mail') },

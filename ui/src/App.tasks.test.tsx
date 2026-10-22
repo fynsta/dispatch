@@ -172,6 +172,54 @@ describe('the Tasks view', () => {
   })
 })
 
+describe('putting tasks in order', () => {
+  const orders = () => server.requests('POST tasks/order').map((c) => c.body.ids)
+
+  it('moves the task picked down and up its list with ⌥↓ and ⌥↑, and Z puts it back', async () => {
+    await openTasks()
+    press('4', { metaKey: true })
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    press('ArrowDown', { altKey: true })
+    await waitFor(() => expect(rows()).toEqual(['!Make the passport appointment', 'Check the cost estimate', 'Slides for the offsite', 'Read Lea’s notes']))
+    expect(orders()).toEqual([['t22', 't1']])
+    expect(picked()).toBe('Check the cost estimate')
+    press('ArrowDown', { altKey: true })
+    await waitFor(() => expect(rows()[2]).toBe('Check the cost estimate'))
+    press('ArrowUp', { altKey: true })
+    await waitFor(() => expect(rows()[1]).toBe('Check the cost estimate'))
+    press('z')
+    await waitFor(() => expect(rows()[1]).toBe('Slides for the offsite'))
+    expect(orders().at(-1)).toEqual(['t333', 't1'])
+  })
+
+  it('moves a task only among those of its own day where tasks go by their day', async () => {
+    const server = withTasks()
+    server.tasks.push(task('t666666', 'Call the bank', { due: dayOf(0) }), task('t7777777', 'Pay the invoice', { due: dayOf(-1) }))
+    await openTasks(server)
+    expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', '!Make the passport appointment', 'Call the bank'])
+    press('j')
+    press('ArrowUp', { altKey: true })
+    press('j')
+    press('ArrowDown', { altKey: true })
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Pay the invoice', 'Call the bank', '!Make the passport appointment']))
+    expect(orders()).toEqual([['t666666', 't22']])
+  })
+
+  it('moves a task by dragging it onto another in its list', async () => {
+    await openTasks()
+    press('4', { metaKey: true })
+    await waitFor(() => expect(rows()).toHaveLength(4))
+    const row = (title: string) => [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes(title))!
+    const dataTransfer = { types: ['text/plain'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    fireEvent.dragStart(row('Read Lea’s notes'), { dataTransfer })
+    fireEvent.dragOver(row('Make the passport appointment'), { dataTransfer })
+    expect(row('Make the passport appointment')).toHaveAttribute('data-over', 'above')
+    fireEvent.drop(row('Make the passport appointment'), { dataTransfer })
+    await waitFor(() => expect(rows()).toEqual(['Check the cost estimate', 'Read Lea’s notes', '!Make the passport appointment', 'Slides for the offsite']))
+    expect(orders()).toEqual([['t4444', 't22', 't333']])
+  })
+})
+
 describe('a task’s menu', () => {
   const items = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
 
@@ -320,6 +368,62 @@ describe('managing task lists', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Privacy & Security' }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === 'tasks/reminders/privacy')).toBe(true))
     expect(screen.queryByRole('button', { name: 'Stop showing Reminders' })).toBeNull()
+  })
+
+  it('makes another list on this Mac from ⌘K, and shows it in Lists', async () => {
+    const server = await openTasks()
+    press('k', { metaKey: true })
+    fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: 'New task list' } })
+    fireEvent.click(screen.getByText('New task list'))
+    fireEvent.change(screen.getByPlaceholderText('Name of the new list on this Mac…'), { target: { value: 'Errands' } })
+    fireEvent.keyDown(screen.getByPlaceholderText('Name of the new list on this Mac…'), { key: 'Enter' })
+    await waitFor(() => expect(groups()).toEqual(['On this Mac 4', 'Errands']))
+    expect(server.requests('POST tasks/lists')[0].body).toEqual({ name: 'Errands' })
+    expect(screen.getByText('Nothing to do here.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New list' })).toBeInTheDocument()
+  })
+
+  it('renames, colors and deletes a list on this Mac from its menu in Tasks, as a folder, asking before its tasks go', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'local:2', name: 'Errands' })
+    server.tasks.push(task('e1', 'Buy stamps', { list: 'local:2' }))
+    await openTasks(server)
+    press('4', { metaKey: true })
+    const heading = (name: string) => [...document.querySelectorAll('.task-group')].find((g) => g.textContent?.startsWith(name))!
+    await waitFor(() => expect(heading('Errands')).toBeTruthy())
+    fireEvent.contextMenu(heading('Errands'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'New list…', 'Rename…', 'Color…', 'Delete…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    const field = screen.getByPlaceholderText('New name for Errands…')
+    fireEvent.change(field, { target: { value: 'Shopping' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('PATCH tasks/lists/local%3A2')[0]?.body).toEqual({ name: 'Shopping' }))
+    await waitFor(() => expect(heading('Shopping')).toBeTruthy())
+
+    fireEvent.contextMenu(heading('Shopping'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Color…' }))
+    fireEvent.click(await screen.findByText('Green'))
+    await waitFor(() => expect(server.taskLists.find((l) => l.id === 'local:2')?.color).toBe('#0f9d58'))
+
+    fireEvent.contextMenu(heading('Shopping'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    expect(await screen.findByText('Its 1 task goes too. This can’t be undone.')).toBeInTheDocument()
+    expect(server.requests('DELETE tasks/lists/local%3A2')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /Delete Shopping/ }))
+    await waitFor(() => expect(heading('Shopping')).toBeUndefined())
+    expect(server.tasks.map((t) => t.title)).not.toContain('Buy stamps')
+    // The last list on this Mac stays; an account's can't be renamed here.
+    fireEvent.contextMenu(heading('On this Mac'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New task in it…', 'New list…', 'Rename…', 'Color…'])
+  })
+
+  it('says a list’s changes wait while its server can’t be reached', async () => {
+    const server = withTasks()
+    server.taskLists[0] = { ...server.taskLists[0], waiting: true }
+    await openTasks(server)
+    expect(screen.getByText(/What you change in it waits until its server can be reached\./)).toBeInTheDocument()
+    press('4', { metaKey: true })
+    await waitFor(() => expect(groups()).toEqual(['On this Mac 4 changes waiting']))
   })
 
   it('hides a list from the views', async () => {

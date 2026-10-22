@@ -143,6 +143,7 @@ import { dueCount, listColor, listName, TASK_MODES, taskMark, tasksByMail } from
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
+  | { name: 'delete-task-list'; list: TaskList }
   | { name: 'clear-trash'; trashes: Trash[] }
   | { name: 'delete-for-good'; threads: Thread[]; messages: number }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
@@ -2744,6 +2745,113 @@ export function App() {
     setTasksOpen(true)
   }
 
+  // ——— Task lists on this Mac: made, renamed, colored and deleted as folders are, from ⌘K and the menu on a list in Tasks. ———
+
+  /** The step after a list command: which list on this Mac; one alone needs no choosing. */
+  function chooseOwnList(placeholder: string, onPick: (list: TaskList) => void) {
+    const own = (taskData?.lists ?? []).filter((l) => l.source === 'local')
+    if (own.length === 1) return onPick(own[0])
+    setOverlay({ name: 'palette', commands: own.map((l) => ({ id: `list:${l.id}`, label: listName(l, accounts ?? []), group: t('On this Mac'), swatch: listColor(l, accounts ?? []), run: () => onPick(l) })), placeholder })
+  }
+
+  async function changeTaskList(list: TaskList, patch: Partial<Pick<TaskList, 'name' | 'color'>>, done: string) {
+    try {
+      await api(`tasks/lists/${encodeURIComponent(list.id)}`, patch, 'PATCH')
+      await refreshTasks()
+      notify(done)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** ⌘K → Rename task list, or Rename… on a list in Tasks: its new name in the palette. */
+  function renameTaskList(list?: TaskList) {
+    if (!list) return chooseOwnList(t('Rename task list…'), renameTaskList)
+    const name = listName(list, accounts ?? [])
+    setOverlay({
+      name: 'palette',
+      commands: [],
+      text: name,
+      placeholder: t('New name for {list}…', { list: name }),
+      typed: (to) => ({ id: 'name', label: t('Rename {list} to “{name}”', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
+    })
+  }
+
+  /** ⌘K → Task list color, or Color… on a list in Tasks: the folders' colors, or none for the accent. */
+  function colorTaskList(list?: TaskList) {
+    if (!list) return chooseOwnList(t('Color for which list…'), colorTaskList)
+    const name = listName(list, accounts ?? [])
+    const set = (color: string | null) => changeTaskList(list, { color }, color ? t('Colored {list}', { list: name }) : t('Took the color off {list}', { list: name }))
+    setOverlay({
+      name: 'palette',
+      commands: [
+        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: t('On this Mac'), swatch: c.shown, run: () => set(c.shown) })),
+        { id: 'color:none', label: t('No color'), group: t('On this Mac'), swatch: null, run: () => set(null) },
+      ],
+      placeholder: t('Color for {list}…', { list: name }),
+    })
+  }
+
+  /** ⌘K → Delete task list, or Delete… on a list in Tasks: asks first, saying how many tasks go with it. The last stays. */
+  function deleteTaskList(list?: TaskList) {
+    if (!list) return chooseOwnList(t('Delete task list…'), deleteTaskList)
+    if ((taskData?.lists ?? []).filter((l) => l.source === 'local').length < 2) return notify(t('The last list on this Mac can’t be deleted.'))
+    setOverlay({ name: 'delete-task-list', list })
+  }
+
+  async function confirmDeleteTaskList(list: TaskList) {
+    try {
+      await api(`tasks/lists/${encodeURIComponent(list.id)}`, undefined, 'DELETE')
+      await refreshTasks()
+      notify(t('Deleted {list}', { list: listName(list, accounts ?? []) }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** A list's right-click menu in Tasks: a task in it, another list, and for one on this Mac what a folder's menu has. */
+  function taskListMenu(list: TaskList): Command[] {
+    const own = list.source === 'local'
+    const more = (taskData?.lists ?? []).filter((l) => l.source === 'local').length > 1
+    return [
+      ...(list.writable ? [{ id: 'menu:task', label: t('New task in it…'), group: '', run: () => taskActions.create({ list: list.id }) }] : []),
+      { id: 'menu:new', label: t('New list…'), group: '', run: newTaskList },
+      ...(own
+        ? [
+            { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameTaskList(list) },
+            { id: 'menu:color', label: t('Color…'), group: '', run: () => colorTaskList(list) },
+            ...(more ? [{ id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteTaskList(list) }] : []),
+          ]
+        : []),
+    ]
+  }
+
+  /** ⌘K → New task list: its name, then it is made on this Mac and shown in Tasks' Lists, where C makes a task in it. */
+  function newTaskList() {
+    setOverlay({
+      name: 'palette',
+      commands: [],
+      text: '',
+      placeholder: t('Name of the new list on this Mac…'),
+      typed: (name) => ({
+        id: 'name',
+        label: t('New list “{name}”', { name }),
+        group: t('Tasks'),
+        run: async () => {
+          try {
+            const list = await api<TaskList>('tasks/lists', { name })
+            await refreshTasks()
+            notify(t('Made the list {name}', { name: list.name }))
+            openTasks()
+            setTimeout(() => tasksView.current?.setMode('lists'))
+          } catch (e) {
+            notify((e as Error).message)
+          }
+        },
+      }),
+    })
+  }
+
   /** A task's conversation, found by its Message-ID among all mail, so U goes back to that. */
   const openTaskMail = (mail: TaskMail) => openMail(mail.messageId, mail.accountId ?? undefined)
 
@@ -3417,6 +3525,10 @@ export function App() {
         }))
       : []),
     { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => openSettings('tasks') },
+    { id: 'new-task-list', label: t('New task list'), group: t('Tasks'), run: newTaskList },
+    { id: 'rename-task-list', label: t('Rename task list'), group: t('Tasks'), run: () => renameTaskList() },
+    { id: 'task-list-color', label: t('Task list color'), group: t('Tasks'), run: () => colorTaskList() },
+    ...((taskData?.lists ?? []).filter((l) => l.source === 'local').length > 1 ? [{ id: 'delete-task-list', label: t('Delete task list'), group: t('Tasks'), run: () => deleteTaskList() }] : []),
     { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
   ]
 
@@ -3993,7 +4105,7 @@ export function App() {
               tasks={calendarTasks}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => openSettings('tasks')} />
+            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => openSettings('tasks')} onNewList={newTaskList} listMenu={taskListMenu} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -4205,6 +4317,22 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
+      {overlay?.name === 'delete-task-list' &&
+        (() => {
+          const count = (taskData?.tasks ?? []).filter((task) => task.list === overlay.list.id && !task.parent).length
+          const name = listName(overlay.list, accounts ?? [])
+          return (
+            <Confirm
+              title={t('Delete {list}?', { list: name })}
+              detail={count ? tn(count, 'Its {n} task goes too. This can’t be undone.', 'Its {n} tasks go too. This can’t be undone.') : t('It holds no tasks.')}
+              confirm={t('Delete {list}', { list: name })}
+              cancel={t('Keep')}
+              danger
+              onConfirm={() => confirmDeleteTaskList(overlay.list)}
+              onClose={() => setOverlay(null)}
+            />
+          )
+        })()}
       {overlay?.name === 'delete-for-good' && (
         <Confirm
           title={tn(overlay.messages, 'Delete {n} message for good?', 'Delete {n} messages for good?')}

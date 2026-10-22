@@ -3583,7 +3583,7 @@ describe('completing a search', () => {
     const server = await start()
     press('/')
     await userEvent.type(searchField()!, 'lunch ha')
-    expect(options()).toEqual(['has:attachmentMail with files'])
+    expect(options()).toEqual(['has:attachmentMail with files', 'has:taskMail with a task not yet done'])
     await userEvent.keyboard('{Tab}')
     expect(searchField()).toHaveValue('lunch has:attachment ')
     expect(searchField()).toHaveFocus()

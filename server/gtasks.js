@@ -39,7 +39,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Google Tasks took too long to answer.' : 'Could not reach Google Tasks.')
+    throw new Error(error.name === 'TimeoutError' ? 'Google Tasks took too long to answer.' : 'Could not reach Google Tasks.', { cause: error })
   })
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer

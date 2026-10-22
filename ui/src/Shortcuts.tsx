@@ -120,6 +120,7 @@ const GROUPS: [string, Line[]][] = [
       ['from:anna', phrase('From, also to: cc: subject:')],
       [phrase('"two words"'), phrase('Exactly that')],
       ['has:attachment', phrase('With files')],
+      ['has:task', phrase('With a task not yet done')],
       ['is:unread', phrase('Also is:read, is:starred')],
       ['is:bulk', phrase('Newsletters, lists and mail machines send')],
       ['before:2026-10-01', phrase('Also after:, 1.10.2026')],

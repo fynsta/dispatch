@@ -76,12 +76,21 @@ nowhere else. The providers' tasks in it are a copy that can be fetched again.
   their ID, a hash of name and content, so one can be taken out of the resource again); To Do's are listed without them
   and fetched when one is opened. A trigger drops a task's files with it. A database made before this takes the table up
   when opened, with no new version.
+- `positions`: `(task, position)`, the order the user gave tasks with `⌥↑`, `⌥↓` or dragging, Dispatch's own for every
+  list and kept apart from the tasks, which a sync makes again. A task never put in order has none and comes after,
+  as made; the first reorder gives every task a place, so nothing else moves (`order`).
+- `waiting`: what is to be done at an account's server that can't be reached, in order (see Sync).
 - An FTS table over title and notes.
 
 **Sync** runs beside the calendars' in the same round (`start` in [calendars.js](server/calendars.js) shows it): at
 start, every five minutes, and at once after a change made here. A change goes to the source first and the list is
-fetched again, so the copy is always what the source made of it. Offline, changes wait in
-[outbox.js](server/outbox.js) as mail's actions do, and show as done at once.
+fetched again, so the copy is always what the source made of it. While the server can't be reached (`unreachable` in
+[reach.js](server/reach.js)), a change is made in the copy at once and waits in `waiting`, as mail's actions wait in
+[outbox.js](server/outbox.js): for CalDAV the resource to put or delete, coalesced per resource; for Google and Microsoft
+the task to make, change or delete, a task made meanwhile with an ID of its own (`w…`) until the server gives it one
+(`renamed`). Anything changed after waits behind it, and the account's lists are not fetched meanwhile, which would take
+the changes back. Each round, and Fetch again, does what waits in order (`flush`): what the server refuses is dropped and
+told of, a server still away stops it, and the lists are then fetched whole. Files don't wait; they say so.
 
 **Tasks from Gmail.** A task Gmail's *Add to Tasks* made carries a link to its thread. Dispatch asks the Gmail API
 (which the mail scope covers) for that thread's Message-IDs, so the task opens its conversation here as well.
@@ -98,7 +107,8 @@ fetched again, so the copy is always what the source made of it. Offline, change
   done (and again, not done), `H` gives it another day with a picker of its own, `V` moves it to another list, `!` makes
   it important, `#` deletes it, `Z` undoes, `⇧O` opens the conversation it came from. `C` makes a new one; `Tab` on a
   task makes it a step of the one above, and its page adds and deletes steps. `/` finds tasks.
-  Later: `⌥↑` and `⌥↓` to reorder, as dragging would.
+  `⌥↑` and `⌥↓`, or dragging a task onto another, reorder: anywhere in Lists, which show the user's order, and Anytime;
+  in Today and Upcoming, which go by day, only among tasks of the same day (`reordered` in tasks.ts). `Z` puts it back.
 - **Files.** A task's page has Files, below its steps: each file a link that opens or saves it, × to take it away, **Add a
   file** or files dropped on the section to add more; a paperclip on the task's row. A list that keeps none (Google's,
   Reminders') says so in place of the button. Files go with a task that is deleted and brought back with `Z`, and with
@@ -113,7 +123,8 @@ fetched again, so the copy is always what the source made of it. Offline, change
   task to it; `↵` makes it in the account's own list, `⌘↵` makes it and marks the conversation Done, for inbox zero.
   The row then shows a small check circle beside its date, and the reader a strip under the subject: a ring to tick it
   off, the task and when it is due, and *Open in Tasks*. Marking the task done leaves the mail alone; marking the mail Done leaves the task.
-  Later: search finding mail with an open task by `has:task`.
+  Search finds mail with an open task by `has:task`, which the server turns into the Message-IDs of that mail as
+  `rfc822msgid:` terms every host reads (`withTasks` in query.js); `-has:task` leaves it out.
 - **In the calendar.** Tasks due on a day show in its all-day strip, in the week and the day panel (`D`), with a ring
   to tick; in the agenda, above that day's events. Those overdue and not done show on today, not on the day gone.
   Settings → Views → *Tasks in the calendar* leaves them out.
@@ -128,7 +139,11 @@ fetched again, so the copy is always what the source made of it. Offline, change
   account hasn't allowed them; an IMAP account's come with its calendars. It also shows and hides each list, and fetches
   them all again. Outlook's *Flagged email* list is left out.
 - **Commands.** ⌘K → New task, Tasks, Task from this conversation, Tasks: Today (and the other three), Fetch tasks
-  again. Later: New list, Manage lists (show, hide, color, rename, delete a list).
+  again, New task list, Rename task list, Task list color and Delete task list (on this Mac), Manage task lists.
+- **Lists on this Mac.** More than the first, handled as folders are: a right-click on a list's heading in Tasks
+  (`taskListMenu` in App.tsx) offers New task in it, New list, Rename, Color and Delete, and ⌘K has New task list, Rename
+  task list, Task list color and Delete task list. Delete asks first, saying how many tasks go; the last stays. The first is named "On this Mac" in the language shown until
+  it is renamed. Lists in accounts are made and named where they are kept.
 - **Links.** `dispatch://tasks?view=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the line
   that makes a task, filled in. As with events, a link never makes one.
 - **Colors.** A list has its provider's color, or else its account's; *On this Mac* is the app's accent.
@@ -160,8 +175,9 @@ fetched again, so the copy is always what the source made of it. Offline, change
 ## Phases
 
 1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.js`, VTODO, the view, the keys, `T` from mail with the mark and the
-   strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Left for later: `has:task`, changes made
-   offline waiting in the outbox (now they fail and say so), reordering, and more lists on this Mac than one.
+   strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Then: `has:task`, changes made offline
+   waiting for the server (for every source, not CalDAV's alone), reordering, and more lists on this Mac than one; demo
+   driver `tasks-phase1.js`.
 2. **Google, then Microsoft.** Built: `gtasks.js` with the Gmail-made links, `mstodo.js` with checklists as steps and the
    mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
    importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.

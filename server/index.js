@@ -35,6 +35,7 @@ import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 import * as pictures from './pictures.js'
+import { withTasks } from './query.js'
 import * as reach from './reach.js'
 import * as rules from './rules.js'
 import { saveContact } from './save-contact.js'
@@ -156,7 +157,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
   // Tasks too, those of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views; and
   // Apple's Reminders, on a Mac, once shown.
   const tasksOn = () => settings().tasks !== false
+  // has:task in a search, as the Message-IDs of the mail open tasks came from; with Tasks off, it finds nothing.
+  const withTaskMail = (q) => withTasks(q, tasksOn() ? tasks.mailWithTasks() : [])
   const remindersShown = () => settings().reminders === true && appleReminders.available()
+  // Changes made while a list's server can't be reached wait, and are told of, as mail's do in the outbox.
+  tasks.onNotice((text, alert) => {
+    broadcast({ type: 'notice', text, ...(alert && { alert }) })
+    if (alert) onAlert?.(text)
+  })
   const fetchTasks = () => {
     if (tasksOn()) tasks.start(() => broadcast({ type: 'tasks' }))
     else tasks.stop()
@@ -574,7 +582,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     const sources = all.filter((s) => !cursor || cursor[s.id])
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const path = folder ?? pathOf(source) ?? 'INBOX'
-      if (q) return { accountId: source.id, ...(await source.search(path, q, Boolean(deep))), next: null }
+      if (q) return { accountId: source.id, ...(await source.search(path, withTaskMail(q), Boolean(deep))), next: null }
       return { accountId: source.id, ...(await source.page(path, cursor?.[source.id], splitOf(source))) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
@@ -1159,7 +1167,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
     const mail = from?.messageId ? from : undefined
-    const task = await tasks.create(String(list ?? tasks.LOCAL), fields, { mail })
+    const task = await tasks.create(String(list ?? tasks.firstList()), fields, { mail })
     broadcast({ type: 'tasks' })
     res.json(withMail(task))
   })
@@ -1225,11 +1233,29 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     res.json(shown(saved))
   })
 
-  // Shows or hides a list in the views, in Dispatch alone.
+  // Shows or hides a list in the views, in Dispatch alone; one on this Mac also takes another name or color, and more are
+  // made and deleted.
   app.patch('/api/tasks/lists/:id', (req, res) => {
-    const list = tasks.setHidden(req.params.id, req.body.hidden === true)
+    const list = tasks.changeList(req.params.id, req.body)
     broadcast({ type: 'tasks' })
     res.json(list)
+  })
+  app.post('/api/tasks/lists', (req, res) => {
+    const list = tasks.makeList(req.body)
+    broadcast({ type: 'tasks' })
+    res.json(list)
+  })
+  app.delete('/api/tasks/lists/:id', (req, res) => {
+    const deleted = tasks.deleteList(req.params.id)
+    broadcast({ type: 'tasks' })
+    res.json({ deleted })
+  })
+
+  // Tasks put in another order among themselves, as ⌥↑ and ⌥↓ or dragging do.
+  app.post('/api/tasks/order', (req, res) => {
+    tasks.order(req.body.ids)
+    broadcast({ type: 'tasks' })
+    res.json({})
   })
 
   app.post('/api/tasks/refresh', async (req, res) => {
@@ -1641,7 +1667,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, port, t
     const accounts = listAccounts().filter((a) => !left.has(a.id))
     const me = accounts[0] ?? { email: '' }
     const search = async (query) =>
-      (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', query, false).then((r) => r.messages ?? [], () => []))))
+      (await Promise.all(accounts.map((a) => sourceOf(a.id).search('INBOX', withTaskMail(query), false).then((r) => r.messages ?? [], () => []))))
         .flat()
         .sort((a, b) => b.date.localeCompare(a.date))
     await streamed(res, 'ask', async (signal, say) => {

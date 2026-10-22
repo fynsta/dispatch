@@ -81,6 +81,8 @@ export type TaskList = {
   /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, a reminder, repeats, and files. */
   keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean; repeat: boolean; files: boolean }
   error: string | null
+  /** Whether changes wait to go to it, as its server can't be reached. */
+  waiting?: boolean
 }
 /** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
 export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
@@ -90,7 +92,8 @@ export type TaskMail = { messageId: string; accountId: string | null; subject: s
  */
 /** A file kept with a task; `taskFileUrl` opens or saves it. */
 export type TaskFile = { id: string; name: string; type: string; size: number }
-export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; attachments: TaskFile[]; mail: TaskMail | null }
+/** `position` is its place in the order the user gave, lower first; null for one never put in order, which comes after, as made. */
+export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; position?: number | null; attachments: TaskFile[]; mail: TaskMail | null }
 /** What a task can be given: its fields, and for a change `list`, to move it there. */
 export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'repeat' | 'important' | 'parent'>> & { done?: boolean; list?: string }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */

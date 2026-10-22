@@ -21,10 +21,14 @@ const mstodo = await import('./mstodo.js')
 // Google Tasks and To Do in memory, answering every request; `asked` keeps them, by method and path.
 let fake
 let asked
+// While true, no server can be reached, as without a network.
+let down
 beforeEach(() => {
   fake = fakeTasks()
   asked = []
+  down = false
   vi.stubGlobal('fetch', async (input, init) => {
+    if (down) throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' }) })
     const url = new URL(String(input))
     asked.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.pathname)}`)
     return fake.answer(url, init, 'me') ?? new Response('{}', { status: 404 })
@@ -94,6 +98,55 @@ describe('Google Tasks', () => {
     expect(titles()).toEqual(['Back up the laptop', 'Check the cost estimate'])
   })
 
+  it('keeps what is changed while Google can’t be reached, shows it at once, and does it in order once Google answers', async () => {
+    const heard = []
+    tasks.onNotice((text) => heard.push(text))
+    const google = () => fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).filter((t) => !t.deleted)
+    down = true
+    const room = await tasks.create(listId, { title: 'Book the room', due: '2026-10-26' })
+    await tasks.create(listId, { title: 'Ask for a projector', parent: room.id })
+    await tasks.change(named('Slides for the offsite').id, { title: 'Slides for Friday', done: true })
+    await tasks.remove(named('Back up the laptop').id)
+    const shown = ['Ask Jonas', 'Ask for a projector', 'Book the room', 'Check the cost estimate', 'Slides for Friday', 'Usage numbers']
+    expect(titles()).toEqual(shown)
+    expect(named('Slides for Friday').done).toEqual(expect.any(String))
+    expect(own(account)[0].waiting).toBe(true)
+    expect(heard).toEqual([`${account.email} can’t be reached. Dispatch makes your changes to its tasks once it can.`])
+    // Still offline, nothing is done, and nothing fetched takes it back.
+    expect(await tasks.refreshNow(account.id)).toBe(false)
+    expect(titles()).toEqual(shown)
+
+    down = false
+    // A round and Fetch again at once do it once.
+    expect(await Promise.all([tasks.refreshNow(account.id), tasks.refreshNow(account.id)])).toEqual([true, true])
+    expect(google().map((t) => t.title).sort()).toEqual(shown)
+    expect(google().find((t) => t.title === 'Slides for Friday').status).toBe('completed')
+    expect(google().find((t) => t.title === 'Ask for a projector').parent).toBe(google().find((t) => t.title === 'Book the room').id)
+    expect(titles()).toEqual(shown)
+    expect(named('Book the room').id).not.toBe(room.id)
+    expect(named('Ask for a projector').parent).toBe(named('Book the room').id)
+    expect(own(account)[0].waiting).toBe(false)
+    expect(heard.at(-1)).toBe(`${account.email} is back. What you changed in its tasks meanwhile is done.`)
+  })
+
+  it('never sends a task made and deleted while offline, and tells of a change the server refuses, which the copy then drops', async () => {
+    const heard = []
+    tasks.onNotice((text, alert) => heard.push([text, Boolean(alert)]))
+    down = true
+    const made = await tasks.create(listId, { title: 'Water the plants' })
+    await tasks.change(made.id, { important: true })
+    await tasks.remove(made.id)
+    await tasks.change(named('Check the cost estimate').id, { title: 'Check the estimate' })
+    // Meanwhile, the phone deletes it.
+    fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id).find((t) => t.title === 'Check the cost estimate').deleted = true
+    down = false
+    asked.length = 0
+    await tasks.refreshNow(account.id)
+    expect(asked.filter((a) => a.startsWith('POST'))).toEqual([])
+    expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Slides for the offsite', 'Usage numbers'])
+    expect(heard.at(-1)).toEqual([`${account.email} is back, but would not take all you changed in its tasks: Change “Check the cost estimate” (Not found.).`, true])
+  })
+
   it('fetches what changed in Google since, and what was deleted there', async () => {
     const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
     google.find((t) => t.title === 'Back up the laptop').deleted = true
@@ -160,6 +213,26 @@ describe('Microsoft To Do', () => {
     const moved = await tasks.change(receipts.id, { parent: slides.id })
     expect(moved).toMatchObject({ title: 'Send the receipts', parent: slides.id })
     expect(todo().map((t) => t.title)).not.toContain('Send the receipts')
+  })
+
+  it('adds and ticks steps while To Do can’t be reached, as checklist items once it answers, and refuses files meanwhile', async () => {
+    down = true
+    const slides = named('Slides for the offsite')
+    const step = await tasks.create(listId, { title: 'Book the room', parent: slides.id })
+    await tasks.change(step.id, { done: true })
+    await expect(tasks.attach(slides.id, { filename: 'a.txt', content: 'YQ==' })).rejects.toThrow('Tasks can’t be reached now. Its files change once it can.')
+    down = false
+    await tasks.refreshNow(account.id)
+    expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems.map((i) => [i.displayName, i.isChecked])).toEqual([
+      ['Usage numbers', true],
+      ['Ask Jonas', false],
+      ['Book the room', true],
+    ])
+    expect(tasks.all().filter((t) => t.parent === slides.id).map((t) => [t.title, Boolean(t.done)])).toEqual([
+      ['Usage numbers', true],
+      ['Ask Jonas', false],
+      ['Book the room', true],
+    ])
   })
 
   it('keeps a task’s files in To Do, lists them without their bytes, fetches one when it is opened, and takes it away', async () => {

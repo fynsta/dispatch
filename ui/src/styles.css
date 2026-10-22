@@ -6591,6 +6591,23 @@ button.tag.label:hover {
   background: var(--selected);
 }
 
+/* Where a task dragged goes: above the task it is over when it comes from below, under it when from above. */
+.task[data-over='above'] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.task[data-over='below'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.task[data-dragging] {
+  opacity: 0.5;
+}
+
+.tasks-new-list {
+  margin: var(--s3) var(--s3) var(--s4);
+}
+
 .task[data-selected]::before {
   content: '';
   position: absolute;

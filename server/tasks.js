@@ -9,6 +9,7 @@ import * as gtasks from './gtasks.js'
 import { calendarOf, readTodo } from './ical.js'
 import * as log from './log.js'
 import * as mstodo from './mstodo.js'
+import { unreachable } from './reach.js'
 import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 
@@ -22,6 +23,10 @@ import { changeTodo, newTodo } from './todos.js'
  * Google's, Microsoft's and Reminders' are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
  * removed }, each task { remote, parent, title, notes, due, important, done, created, messageId, subject, steps? }, and
  * create, update and remove, with KEEPS, what their lists keep beside a title, notes and a tick.
+ *
+ * While an account's server can't be reached, what is changed in its lists is changed in the copy at once and waits in
+ * `waiting`, in order, to be done there once it answers (see `flush`); meanwhile its lists are not fetched, which would
+ * take the changes back. A task made meanwhile in Google's or Microsoft's has an ID of its own until then.
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
  * (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the task it is a step of;
@@ -69,6 +74,18 @@ const FILES = `
   CREATE INDEX IF NOT EXISTS files_by_task ON files (task);
   CREATE TRIGGER IF NOT EXISTS files_gone AFTER DELETE ON tasks BEGIN DELETE FROM files WHERE task = old.id; END;
 `
+// What waits for an account's server, in the order it was done: a CalDAV resource to put or delete, { kind: 'put', href,
+// ics, etag, create } or { kind: 'delete', href, etag }; or a task of Google's or Microsoft's to make, change or delete,
+// { kind: 'create', task, fields, parent, mail }, { kind: 'update', task, was, patch }, { kind: 'remove', remote, parent },
+// naming tasks by their IDs here. Each with the `title` of its task, to say what it was.
+const WAITING = `
+  CREATE TABLE IF NOT EXISTS waiting (seq INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, list TEXT NOT NULL, action TEXT NOT NULL);
+`
+// The order the user gave tasks, Dispatch's own for every list, apart from the tasks a sync makes again: lower first, and
+// a task never moved after every one that was, as they were made.
+const POSITIONS = `
+  CREATE TABLE IF NOT EXISTS positions (task TEXT PRIMARY KEY, position REAL NOT NULL);
+`
 /** The most a task can be given in one file, in bytes; a source may take less. */
 export const LARGEST = 25_000_000
 export const LOCAL = 'local'
@@ -94,9 +111,13 @@ export function open(dir = app.getPath('userData')) {
     db.exec(`PRAGMA user_version = ${VERSION}`)
   }
   db.exec(FILES)
+  db.exec(WAITING)
+  db.exec(POSITIONS)
+  db.exec('DELETE FROM positions WHERE task NOT IN (SELECT id FROM tasks)')
   chmodSync(file, 0o600)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
-  db.prepare("INSERT OR IGNORE INTO lists (id, source, name, writable) VALUES (?, ?, 'On this Mac', 1)").run(LOCAL, LOCAL)
+  // The first list on this Mac, unless there is another: one that was deleted stays so.
+  db.prepare("INSERT INTO lists (id, source, name, writable) SELECT ?, ?, 'On this Mac', 1 WHERE NOT EXISTS (SELECT 1 FROM lists WHERE source = ?)").run(LOCAL, LOCAL, LOCAL)
   return db
 }
 
@@ -142,8 +163,9 @@ function kindOf(list) {
 }
 
 /**
- * The task lists: { id, source, kind, name, color, writable, hidden, keeps, error }, the accounts' by name, then the one on
- * this Mac. `source` is 'local' or the account's ID; `keeps` what the list keeps beside a title, notes and a tick.
+ * The task lists: { id, source, kind, name, color, writable, hidden, keeps, error, waiting }, the accounts' by name, then
+ * those on this Mac, the first of them first. `source` is 'local' or the account's ID; `keeps` what the list keeps beside
+ * a title, notes and a tick; `waiting` whether changes wait for its server.
  */
 export function lists() {
   const accounts = listAccounts()
@@ -164,14 +186,75 @@ export function lists() {
       hidden: Boolean(l.hidden),
       keeps: SOURCES[l.kind]?.KEEPS ?? ALL,
       error: l.error ?? null,
+      waiting: waitsFor(l.source),
     }))
-    .sort((a, b) => order(a.source) - order(b.source) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .sort((a, b) => order(a.source) - order(b.source) || Number(b.id === LOCAL) - Number(a.id === LOCAL) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
 }
 
-/** Shows or hides a list in the views, in Dispatch alone. */
-export function setHidden(id, hidden) {
-  if (!data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id).changes) throw new Error('That list no longer exists.')
+/** The list a task goes in when none is named: the first on this Mac. */
+export const firstList = () => lists().find((l) => l.source === LOCAL)?.id ?? null
+
+/** Makes another list on this Mac; returns it. */
+export function makeList(given = {}) {
+  const name = nameOf(given.name)
+  const id = `local:${randomUUID()}`
+  data().prepare('INSERT INTO lists (id, source, name, color, writable) VALUES (?, ?, ?, ?, 1)').run(id, LOCAL, name, colorOf(given.color))
+  log.info('tasks: list made')
+  return lists().find((l) => l.id === id)
+}
+
+/** Shows or hides a list in the views, in Dispatch alone; and one on this Mac takes another name or color. */
+export function changeList(id, given) {
+  const list = listRow(id)
+  if (!list) throw new Error('That list no longer exists.')
+  if (typeof given.hidden === 'boolean') data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(given.hidden ? 1 : 0, id)
+  if (('name' in given || 'color' in given) && list.source !== LOCAL) throw new Error(`${list.name} is named where it is kept.`)
+  if ('name' in given) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(nameOf(given.name), id)
+  if ('color' in given) data().prepare('UPDATE lists SET color = ? WHERE id = ?').run(colorOf(given.color), id)
   return lists().find((l) => l.id === id) ?? null
+}
+
+/** Deletes a list on this Mac and the tasks in it, but the last; returns how many tasks went with it. */
+export function deleteList(id) {
+  const list = listRow(id)
+  if (!list) throw new Error('That list no longer exists.')
+  if (list.source !== LOCAL) throw new Error(`${list.name} is deleted where it is kept.`)
+  if (data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL).n < 2) throw new Error('The last list on this Mac can’t be deleted.')
+  const { n } = data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id)
+  drop(id)
+  log.info('tasks: list deleted', { tasks: n })
+  return n
+}
+
+function nameOf(name) {
+  const named = typeof name === 'string' ? name.trim() : ''
+  if (!named) throw new Error('Give the list a name.')
+  return named.slice(0, 200)
+}
+
+/** A list's color as #rrggbb, or null for its account's or the accent. */
+function colorOf(color) {
+  if (color == null || color === '') return null
+  if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase()
+  throw new Error('That is not a color.')
+}
+
+/**
+ * Puts tasks in the order `ids` gives, among themselves: they take the places they had, in that order, so that the rest
+ * keep theirs. Every task gets a place first, those never moved after the others as they were made, which is how they show.
+ */
+export function order(ids) {
+  if (!Array.isArray(ids) || !ids.length) throw new Error('There is nothing to put in order.')
+  inTransaction(() => {
+    let last = db.prepare('SELECT max(position) AS last FROM positions').get().last ?? 0
+    for (const { id } of db.prepare('SELECT id FROM tasks WHERE id NOT IN (SELECT task FROM positions) ORDER BY created, rowid').all()) {
+      db.prepare('INSERT INTO positions (task, position) VALUES (?, ?)').run(id, ++last)
+    }
+    const places = ids.map((id) => db.prepare('SELECT position FROM positions WHERE task = ?').get(String(id))?.position)
+    if (places.some((p) => p === undefined)) throw new Error('That task is no longer there.')
+    places.sort((a, b) => a - b).forEach((place, i) => db.prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, String(ids[i])))
+  })
+  log.info('tasks: put in order', { tasks: ids.length })
 }
 
 const shape = (row, files = []) => ({
@@ -186,13 +269,14 @@ const shape = (row, files = []) => ({
   repeat: row.repeat ?? null,
   parent: row.parent ?? null,
   created: row.created,
+  position: row.position ?? null,
   attachments: files,
   mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
 })
 
 const fileShape = (f) => ({ id: f.id, name: f.name, type: f.type, size: f.size })
 
-const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date FROM tasks t LEFT JOIN links k ON k.task = t.id'
+const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date, p.position FROM tasks t LEFT JOIN links k ON k.task = t.id LEFT JOIN positions p ON p.task = t.id'
 
 /** Every task not done, and those done in the last month, in the lists shown. */
 export function all(now = Date.now()) {
@@ -200,11 +284,14 @@ export function all(now = Date.now()) {
   const files = new Map()
   for (const f of data().prepare('SELECT id, task, name, type, size FROM files ORDER BY rowid').all()) files.set(f.task, [...(files.get(f.task) ?? []), fileShape(f)])
   return data()
-    .prepare(`${SELECT} WHERE t.done IS NULL OR t.done >= ? ORDER BY t.created`)
+    .prepare(`${SELECT} WHERE t.done IS NULL OR t.done >= ? ORDER BY t.created, t.rowid`)
     .all(new Date(now - DONE_SHOWN).toISOString())
     .filter((t) => shown.has(t.list))
     .map((t) => shape(t, files.get(t.id)))
 }
+
+/** The Message-IDs of the mail open tasks were made from, in the lists shown, as has:task finds it. */
+export const mailWithTasks = () => [...new Set(all().filter((t) => !t.done && t.mail).map((t) => t.mail.messageId))]
 
 /** One task by its ID; null once it has gone. */
 export function task(id) {
@@ -217,11 +304,12 @@ const filesOf = (id) => data().prepare('SELECT id, name, type, size FROM files W
 /** Forgets the lists of an account that is removed, or whose calendars are no longer shown. */
 export function forget(accountId) {
   for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(accountId)) drop(id)
+  data().prepare('DELETE FROM waiting WHERE source = ?').run(accountId)
 }
 
 function drop(id) {
   inTransaction(() => {
-    db.prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ?)').run(id)
+    for (const table of ['links', 'positions']) db.prepare(`DELETE FROM ${table} WHERE task IN (SELECT id FROM tasks WHERE list = ?)`).run(id)
     for (const table of ['tasks', 'resources']) db.prepare(`DELETE FROM ${table} WHERE list = ?`).run(id)
     db.prepare('DELETE FROM lists WHERE id = ?').run(id)
   })
@@ -296,7 +384,10 @@ function store(list, { href, etag, ics }) {
   const todos = (read?.todos ?? []).map((t) => readTodo(t, read.zones)).filter((t) => t.uid && !t.cancelled)
   db.prepare('INSERT OR REPLACE INTO resources (list, href, etag, ics) VALUES (?, ?, ?, ?)').run(list.id, href, etag ?? null, todos.length ? ics : null)
   const kept = new Set(todos.map((t) => taskIdFor(list.id, t.uid)))
-  for (const { id } of db.prepare('SELECT id FROM tasks WHERE list = ? AND href = ?').all(list.id, href)) {
+  // A task that says not when it was made keeps when it was first seen, so that those never put in order keep theirs.
+  const seen = new Map()
+  for (const { id, created } of db.prepare('SELECT id, created FROM tasks WHERE list = ? AND href = ?').all(list.id, href)) {
+    seen.set(id, created)
     if (!kept.has(id)) db.prepare('DELETE FROM links WHERE task = ?').run(id)
   }
   db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
@@ -313,7 +404,7 @@ function store(list, { href, etag, ics }) {
       todo.due,
       todo.important ? 1 : 0,
       todo.done,
-      todo.created ?? new Date().toISOString(),
+      todo.created ?? seen.get(id) ?? new Date().toISOString(),
       todo.remind,
       todo.repeat,
     )
@@ -391,7 +482,8 @@ export async function refresh(id) {
   const list = listRow(id)
   const kind = list && kindOf(list)
   const account = kind && kind !== LOCAL && accountOf(list.source)
-  if (!account) return false
+  // What waits for the account would be taken back by what its server has now.
+  if (!account || waitsFor(list.source)) return false
   const key = `tasks ${id}`
   try {
     const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id).map((r) => [r.href, r.etag]))
@@ -409,7 +501,9 @@ export async function refresh(id) {
 
 /** Fetches now what may have changed: one account's lists, after asking it which it has, or all of them. */
 export async function refreshNow(source) {
-  let changed = await discover(source)
+  let changed = false
+  for (const waiting of sourcesWaiting().filter((s) => !source || s === source)) changed = (await flush(waiting)) || changed
+  changed = (await discover(source)) || changed
   const rows = data().prepare(`SELECT id FROM lists WHERE source != ?${source ? ' AND source = ?' : ''}`).all(LOCAL, ...(source ? [source] : []))
   for (const { id } of rows) changed = (await refresh(id)) || changed
   return changed
@@ -417,6 +511,7 @@ export async function refreshNow(source) {
 
 let timer = null
 let notify = null
+let tell = () => {}
 let unwatch = null
 
 /**
@@ -443,7 +538,12 @@ function watchReminders() {
   })
 }
 
-/** Fetches each list when it is due, one at a time, and calls `onChange` when any changed. */
+/** Hears `(text, alert)` that changes wait for an account's server, and what became of them once it answered. */
+export function onNotice(listener) {
+  tell = listener
+}
+
+/** Fetches each list when it is due, one at a time, after doing what waits for its account, and calls `onChange` when any changed. */
 export function start(onChange) {
   notify = onChange
   if (timer) return
@@ -454,6 +554,7 @@ export function start(onChange) {
     busy = true
     try {
       let changed = false
+      for (const source of sourcesWaiting()) changed = (await flush(source)) || changed
       if (Date.now() - listed > LONGEST / 4) (changed = await discover()), (listed = Date.now())
       for (const list of data().prepare('SELECT id, checked, failures FROM lists WHERE source != ?').all(LOCAL)) {
         const wait = Math.min(EVERY * 2 ** list.failures, LONGEST)
@@ -549,26 +650,47 @@ export async function create(listId, given, { mail } = {}) {
   const parent = fields.parent && row(fields.parent)
   if (parent && parent.parent) throw new Error('A step can’t have steps of its own.')
   const { list, account, source } = writerFor(parent ? parent.list : listId)
-  const now = new Date().toISOString()
   let id
   if (source) {
-    const remote = await source.create(account, list, { ...fields, parent: parent?.remote ?? null, messageId: mail?.messageId ?? null, subject: mail?.subject ?? null })
-    id = taskIdFor(list.id, remote)
-    await refresh(list.id)
+    const { parent: _, ...rest } = fields
+    id = await reaching(
+      list,
+      async () => {
+        const remote = await source.create(account, list, { ...fields, parent: parent?.remote ?? null, messageId: mail?.messageId ?? null, subject: mail?.subject ?? null })
+        await refresh(list.id)
+        return taskIdFor(list.id, remote)
+      },
+      () => {
+        const made = `w${randomUUID()}`
+        insertRow(made, list.id, parent?.id ?? null, fields)
+        wait(list, { kind: 'create', task: made, title: fields.title, fields: rest, parent: parent?.id ?? null, mail: mail?.messageId ? { messageId: mail.messageId, subject: mail.subject ?? null } : null })
+        return made
+      },
+    )
   } else if (!account) {
     id = randomUUID()
-    data()
-      .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, list.id, parent?.id ?? null, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind, fields.repeat)
+    insertRow(id, list.id, parent?.id ?? null, fields)
   } else {
     const { uid, ics } = newTodo({ ...fields, parent: parent?.uid ?? null, messageId: mail?.messageId ?? null })
-    await caldav.put(account, caldav.hrefFor(list.remote, uid), ics)
+    const href = caldav.hrefFor(list.remote, uid)
+    await reaching(
+      list,
+      async () => (await caldav.put(account, href, ics), await refresh(list.id)),
+      () => putLater(list, new URL(href).pathname, ics, { create: true, title: fields.title }),
+    )
     id = taskIdFor(list.id, uid)
-    await refresh(list.id)
   }
   if (mail?.messageId) link(id, mail)
   log.info('tasks: made', { list: list.id })
   return task(id) ?? { id }
+}
+
+/** A task kept here, as it is made: on this Mac, or in an account's list until it is there too. */
+function insertRow(id, list, parent, fields) {
+  const now = new Date().toISOString()
+  data()
+    .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, list, parent, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind, fields.repeat)
 }
 
 /** Keeps the conversation a task came from, with what the task shows of it. */
@@ -612,26 +734,21 @@ async function changeFields(id, before, fields) {
     if (fields.done && before.done) delete patch.done
     // To Do repeats from the day a task is due, which goes with the rule.
     if (patch.repeat && !('due' in patch)) patch.due = before.due
-    await source.update(account, list, { remote: before.remote, parent: before.parent ? row(before.parent).remote : null }, patch)
-    await refresh(list.id)
+    await reaching(
+      list,
+      async () => {
+        await source.update(account, list, { remote: before.remote, parent: before.parent ? remoteOf(before.parent) : null }, patch)
+        await refresh(list.id)
+      },
+      () => {
+        setRow(id, before, fields)
+        wait(list, { kind: 'update', task: id, was: before.parent, title: before.title, patch: { ...patch, ...('parent' in fields && { parent: fields.parent }) } })
+      },
+    )
     return task(id)
   }
   if (!account) {
-    const set = []
-    const values = []
-    for (const [field, column] of [
-      ['title', 'title'],
-      ['notes', 'notes'],
-      ['due', 'due'],
-      ['remind', 'remind'],
-      ['repeat', 'repeat'],
-      ['parent', 'parent'],
-    ]) {
-      if (field in fields) (set.push(`${column} = ?`), values.push(fields[field]))
-    }
-    if ('important' in fields) (set.push('important = ?'), values.push(fields.important ? 1 : 0))
-    if ('done' in fields) (set.push('done = ?'), values.push(fields.done ? (before.done ?? new Date().toISOString()) : null))
-    if (set.length) data().prepare(`UPDATE tasks SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
+    setRow(id, before, fields)
   } else {
     const patch = { ...fields }
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).uid : null
@@ -643,18 +760,35 @@ async function changeFields(id, before, fields) {
   return task(id)
 }
 
+/** Changes the fields of a task kept here (see fieldsOf), as they are given. */
+function setRow(id, before, fields) {
+  const set = []
+  const values = []
+  for (const field of ['title', 'notes', 'due', 'remind', 'repeat', 'parent']) if (field in fields) (set.push(`${field} = ?`), values.push(fields[field]))
+  if ('important' in fields) (set.push('important = ?'), values.push(fields.important ? 1 : 0))
+  if ('done' in fields) (set.push('done = ?'), values.push(fields.done ? (before.done ?? new Date().toISOString()) : null))
+  if (set.length) data().prepare(`UPDATE tasks SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
+}
+
 /** Changes a CalDAV task's resource by `patch` (see todos.js), refusing if it changed elsewhere meanwhile, and fetches the list again. */
 async function writeTodo(list, account, before, patch) {
   const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
   if (!resource?.ics) throw new Error('That task is no longer there.')
   const ics = changeTodo(resource.ics, before.uid, patch)
-  try {
-    await caldav.put(account, new URL(before.href, list.remote).href, ics, { etag: resource.etag, create: false })
-  } catch (error) {
-    await refresh(list.id)
-    throw conflict(error)
-  }
-  await refresh(list.id)
+  await reaching(
+    list,
+    async () => {
+      try {
+        await caldav.put(account, new URL(before.href, list.remote).href, ics, { etag: resource.etag, create: false })
+      } catch (error) {
+        if (unreachable(error)) throw error
+        await refresh(list.id)
+        throw conflict(error)
+      }
+      await refresh(list.id)
+    },
+    () => putLater(list, before.href, ics, { etag: resource.etag, title: before.title }),
+  )
 }
 
 // --- Files
@@ -670,6 +804,7 @@ export async function attach(id, given) {
   if (before.parent) throw new Error('A step can’t have files.')
   const { list, account, source } = writerFor(before.list)
   if (source && !source.KEEPS.files) throw new Error(`${list.name} keeps no files.`)
+  if (source && waitsFor(list.source)) throw offline(list)
   const content = typeof given.content === 'string' ? given.content : ''
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error('That file could not be read.')
   const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
@@ -679,7 +814,7 @@ export async function attach(id, given) {
   if (size > most) throw new Error(`${name} is too large for ${list.name}, which takes files up to ${megabytes(most)}.`)
   const file = { name, type, content, size }
   if (source) {
-    await source.attach(account, list, { remote: before.remote }, file)
+    await source.attach(account, list, { remote: before.remote }, file).catch(offlineSays(list))
     const kept = await source.files(account, list, { remote: before.remote })
     inTransaction(() => setFiles(id, kept))
   } else if (!account) {
@@ -697,8 +832,9 @@ export async function detach(id, fileId) {
   const file = data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id)
   if (!file) throw new Error('That file is no longer there.')
   const { list, account, source } = writerFor(before.list)
+  if (source && waitsFor(list.source)) throw offline(list)
   if (source) {
-    await source.detach(account, list, { remote: before.remote }, file.remote)
+    await source.detach(account, list, { remote: before.remote }, file.remote).catch(offlineSays(list))
     const kept = await source.files(account, list, { remote: before.remote })
     inTransaction(() => setFiles(id, kept))
   } else if (!account) {
@@ -708,6 +844,12 @@ export async function detach(id, fileId) {
   }
   log.info('tasks: file taken away', { list: list.id })
   return task(id)
+}
+
+/** A refusal of what can't wait, a file, while a list's server can't be reached. */
+const offline = (list) => new Error(`${list.name} can’t be reached now. Its files change once it can.`)
+const offlineSays = (list) => (error) => {
+  throw unreachable(error) ? offline(list) : error
 }
 
 const attachCopy = (id, f) => attach(id, { filename: f.name, contentType: f.type, content: f.content.toString('base64') })
@@ -738,6 +880,7 @@ async function move(before, to) {
   const { list: target, source: into } = writerFor(to)
   const files = data().prepare('SELECT id FROM files WHERE task = ?').all(before.id)
   if (files.length && into && !into.KEEPS.files) throw new Error(`${target.name} keeps no files, and this task has some.`)
+  if (files.length && into && waitsFor(target.source)) throw offline(target)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
   const fieldsFrom = (t) => ({ title: t.title, notes: t.notes, due: t.due, remind: t.remind ?? null, important: Boolean(t.important), done: Boolean(t.done) })
@@ -775,23 +918,46 @@ async function removeRows(rows) {
   for (const r of rows) {
     const { list, account, source } = writerFor(r.list)
     if (source) {
-      await source.remove(account, list, { remote: r.remote, parent: r.parent ? (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(r.parent)?.remote ?? null) : null })
+      const parent = r.parent ? remoteOf(r.parent) : null
+      // One made while its account couldn't be reached was never there: what waits to make and change it goes with it.
+      if (!r.remote) {
+        unwaitTask(r.id)
+        deleteRow(r.id)
+        continue
+      }
+      await reaching(
+        list,
+        () => source.remove(account, list, { remote: r.remote, parent }),
+        () => (unwaitTask(r.id), deleteRow(r.id), wait(list, { kind: 'remove', remote: r.remote, parent, title: r.title })),
+      )
       continue
     }
     if (!account) {
-      data().prepare('DELETE FROM links WHERE task = ?').run(r.id)
-      data().prepare('DELETE FROM tasks WHERE id = ?').run(r.id)
+      deleteRow(r.id)
       continue
     }
     const resource = data().prepare('SELECT etag FROM resources WHERE list = ? AND href = ?').get(list.id, r.href)
-    try {
-      await caldav.remove(account, new URL(r.href, list.remote).href, { etag: resource?.etag })
-    } catch (error) {
-      await refresh(list.id)
-      throw conflict(error)
-    }
+    await reaching(
+      list,
+      async () => {
+        try {
+          await caldav.remove(account, new URL(r.href, list.remote).href, { etag: resource?.etag })
+        } catch (error) {
+          if (unreachable(error)) throw error
+          await refresh(list.id)
+          throw conflict(error)
+        }
+      },
+      () => deleteLater(list, r.href, resource?.etag ?? null, r.title),
+    )
   }
   for (const listId of new Set(rows.map((r) => r.list))) if (listRow(listId)?.source !== LOCAL) await refresh(listId)
+}
+
+function deleteRow(id) {
+  data().prepare('DELETE FROM links WHERE task = ?').run(id)
+  data().prepare('DELETE FROM positions WHERE task = ?').run(id)
+  data().prepare('DELETE FROM tasks WHERE id = ?').run(id)
 }
 
 /** Makes again what `remove` deleted, the task and then its steps; returns the task. */
@@ -803,6 +969,152 @@ export async function restore(gone) {
   for (const f of first.files ?? []) await attach(made.id, f).catch((error) => log.warn('tasks: could not give a file back', { error }))
   return task(made.id)
 }
+
+// --- What waits for an account's server
+
+const sourcesWaiting = () => data().prepare('SELECT source FROM waiting GROUP BY source ORDER BY min(seq)').all().map((w) => w.source)
+const waitsFor = (source) => Boolean(data().prepare('SELECT 1 FROM waiting WHERE source = ?').get(source))
+const waitingIn = (listId) => data().prepare('SELECT seq, action FROM waiting WHERE list = ? ORDER BY seq').all(listId).map((w) => ({ seq: w.seq, action: JSON.parse(w.action) }))
+const setWaiting = (seq, action) => data().prepare('UPDATE waiting SET action = ? WHERE seq = ?').run(JSON.stringify(action), seq)
+const unwait = (seq) => data().prepare('DELETE FROM waiting WHERE seq = ?').run(seq)
+const unwaitTask = (id) => data().prepare("DELETE FROM waiting WHERE json_extract(action, '$.task') = ?").run(id)
+/** A task's ID at its source, or null for one not there yet, or gone. */
+const remoteOf = (id) => data().prepare('SELECT remote FROM tasks WHERE id = ?').get(id)?.remote ?? null
+/** Whose tasks they are, as a notice names them. */
+const ownerOf = (source) => (source === REMINDERS ? 'Reminders' : (accountOf(source)?.email ?? 'An account'))
+
+/** Keeps what is to be done in a list once its account's server answers; the first to wait says so. */
+function wait(list, action) {
+  const first = !waitsFor(list.source)
+  data().prepare('INSERT INTO waiting (source, list, action) VALUES (?, ?, ?)').run(list.source, list.id, JSON.stringify(action))
+  log.info('tasks: kept until the server answers', { list: list.id, kind: action.kind })
+  if (first) tell(`${ownerOf(list.source)} can’t be reached. Dispatch makes your changes to its tasks once it can.`)
+}
+
+/**
+ * Does `work` against a list's server, unless something waits for its account already; then, or when the server can't be
+ * reached, `instead`, which changes the copy and keeps what is to be done. Returns what either returned.
+ */
+async function reaching(list, work, instead) {
+  if (!waitsFor(list.source)) {
+    try {
+      return await work()
+    } catch (error) {
+      if (!unreachable(error)) throw error
+      log.warn('tasks: the server can’t be reached', { list: list.id, error })
+    }
+  }
+  return instead()
+}
+
+/** A CalDAV resource changed here, to put once the server answers: in what waits to put it already, if anything does. */
+function putLater(list, href, ics, { etag = null, create = false, title }) {
+  inTransaction(() => store(list, { href, etag, ics }))
+  const waiting = waitingIn(list.id).find((w) => w.action.href === href)
+  if (waiting) setWaiting(waiting.seq, { ...waiting.action, ics })
+  else wait(list, { kind: 'put', href, ics, etag, create, title })
+}
+
+/** A CalDAV resource deleted here, to delete once the server answers; one made meanwhile was never there. */
+function deleteLater(list, href, etag, title) {
+  inTransaction(() => {
+    db.prepare('DELETE FROM links WHERE task IN (SELECT id FROM tasks WHERE list = ? AND href = ?)').run(list.id, href)
+    db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
+    db.prepare('DELETE FROM resources WHERE list = ? AND href = ?').run(list.id, href)
+  })
+  const waiting = waitingIn(list.id).find((w) => w.action.href === href)
+  if (waiting?.action.create) unwait(waiting.seq)
+  else if (waiting) setWaiting(waiting.seq, { kind: 'delete', href, etag: waiting.action.etag, title })
+  else wait(list, { kind: 'delete', href, etag, title })
+}
+
+// The runs doing what waits, by account: a round and Fetch again at once share one, so nothing is done twice.
+const flushing = new Map()
+
+/**
+ * Does what waits for an account, in order, once its server answers: what the server refuses is dropped and told of, and
+ * one that can't be reached again stops it, to go on next round. Its lists are then fetched whole, so the copy is what the
+ * server made of it all. Resolves to whether anything was done.
+ */
+function flush(source) {
+  if (!flushing.has(source)) flushing.set(source, flushNow(source).finally(() => flushing.delete(source)))
+  return flushing.get(source)
+}
+
+async function flushNow(source) {
+  const account = accountOf(source)
+  let done = 0
+  const refused = []
+  for (let next; (next = data().prepare('SELECT * FROM waiting WHERE source = ? ORDER BY seq LIMIT 1').get(source)); ) {
+    const action = JSON.parse(next.action)
+    try {
+      const list = listRow(next.list)
+      if (!list || !account) throw new Error('its list is gone')
+      await replay(list, account, action)
+      done++
+    } catch (error) {
+      if (unreachable(error)) return done > 0
+      log.warn('tasks: the server refused', { list: next.list, kind: action.kind, error })
+      refused.push(`${what(action)} (${error.message})`)
+      // A task it would not make goes, and what waits to change it with it.
+      if (action.kind === 'create') (unwaitTask(action.task), deleteRow(action.task))
+    }
+    unwait(next.seq)
+  }
+  data().prepare('UPDATE lists SET cursor = NULL, checked = NULL WHERE source = ?').run(source)
+  for (const { id } of data().prepare('SELECT id FROM lists WHERE source = ?').all(source)) await refresh(id)
+  log.info('tasks: done what waited', { source, done, refused: refused.length })
+  if (refused.length) tell(`${ownerOf(source)} is back, but would not take all you changed in its tasks: ${refused.join('; ')}.`, true)
+  else tell(`${ownerOf(source)} is back. What you changed in its tasks meanwhile is done.`)
+  return true
+}
+
+/** Does at its server what waited for it. */
+async function replay(list, account, action) {
+  const url = action.href && new URL(action.href, list.remote).href
+  if (action.kind === 'put') return void (await caldav.put(account, url, action.ics, action.create ? {} : { etag: action.etag, create: false }))
+  if (action.kind === 'delete') return void (await caldav.remove(account, url, { etag: action.etag }))
+  const source = SOURCES[kindOf(list)]
+  if (!source) throw new Error(`${list.name} cannot be changed from Dispatch`)
+  if (action.kind === 'create') {
+    const parent = action.parent ? remoteOf(action.parent) : null
+    if (action.parent && !parent) throw new Error('the task it is a step of is not there')
+    const remote = await source.create(account, list, { ...action.fields, parent, messageId: action.mail?.messageId ?? null, subject: action.mail?.subject ?? null })
+    return renamed(action.task, list.id, remote)
+  }
+  if (action.kind === 'update') {
+    const remote = remoteOf(action.task)
+    if (!remote) throw new Error('it is no longer there')
+    const patch = { ...action.patch }
+    if ('parent' in patch) patch.parent = patch.parent ? remoteOf(patch.parent) : null
+    return void (await source.update(account, list, { remote, parent: action.was ? remoteOf(action.was) : null }, patch))
+  }
+  if (action.kind === 'remove') await source.remove(account, list, { remote: action.remote, parent: action.parent })
+}
+
+/** A task made while its account couldn't be reached takes the ID it has now that it is there, here and in what waits. */
+function renamed(made, listId, remote) {
+  const id = taskIdFor(listId, remote)
+  inTransaction(() => {
+    db.prepare('UPDATE tasks SET id = ?, remote = ? WHERE id = ?').run(id, remote, made)
+    for (const [table, column] of [
+      ['tasks', 'parent'],
+      ['links', 'task'],
+      ['files', 'task'],
+      ['positions', 'task'],
+    ])
+      db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`).run(id, made)
+    for (const w of db.prepare('SELECT seq, action FROM waiting').all()) {
+      const action = JSON.parse(w.action)
+      const swap = (value) => (value === made ? id : value)
+      const next = { ...action, task: swap(action.task), parent: swap(action.parent), was: swap(action.was), ...(action.patch && { patch: { ...action.patch, ...('parent' in action.patch && { parent: swap(action.patch.parent) }) } }) }
+      if (JSON.stringify(next) !== JSON.stringify(action)) setWaiting(w.seq, next)
+    }
+  })
+}
+
+/** What waited, as a notice says it. */
+const what = (action) => `${{ create: 'Make', update: 'Change', put: action.create ? 'Make' : 'Change', remove: 'Delete', delete: 'Delete' }[action.kind]} “${action.title}”`
 
 // --- Reminders
 

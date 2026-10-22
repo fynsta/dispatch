@@ -54,7 +54,7 @@ async function graph(account, url, { method = 'GET', body, params } = {}) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.')
+    throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.', { cause: error })
   })
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer

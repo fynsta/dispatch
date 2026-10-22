@@ -262,7 +262,7 @@ app.whenReady().then(async () => {
  */
 function switchNetwork(on) {
   const { execFile } = require('child_process')
-  const names = ['dovecot', 'mailpit'].map((s) => `${process.env.DEMO_DOCKER}-${s}`)
+  const names = ['dovecot', 'mailpit', 'radicale'].map((s) => `${process.env.DEMO_DOCKER}-${s}`)
   return new Promise((resolve, reject) =>
     execFile('docker', on ? ['start', ...names] : ['stop', '-t', '0', ...names], (error) => (error ? reject(error) : setTimeout(resolve, on ? 3000 : 500))),
   )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task, TaskList } from './api'
-import { dueCount, dueText, groupsOf, late, listFor, tasksByMail, tasksOnDay } from './tasks'
+import { dueCount, dueText, groupsOf, late, listFor, listName, reordered, tasksByMail, tasksOnDay, withOrder } from './tasks'
 import { clock } from './times'
 
 // Thursday 22 October 2026, 13:00 in Berlin.
@@ -93,5 +93,35 @@ describe('lists and mail', () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4', from: null, date: null }
     const found = tasksByMail([task('Done one', { mail, done: '2026-10-21T09:00:00.000Z' }), task('Open one', { mail })])
     expect(found.get('<q4@acme.de>')?.title).toBe('Open one')
+  })
+})
+
+describe('order', () => {
+  const list = ['Milk', 'Bread', 'Eggs', 'Coffee'].map((title) => task(title))
+  it('moves a task by a place, or to another’s place, giving the tasks between in their new order', () => {
+    expect(reordered(list, 'Milk', { by: 1 }, 'lists')).toEqual(['Bread', 'Milk'])
+    expect(reordered(list, 'Milk', { to: 'Eggs' }, 'lists')).toEqual(['Bread', 'Eggs', 'Milk'])
+    expect(reordered(list, 'Coffee', { to: 'Bread' }, 'lists')).toEqual(['Coffee', 'Bread', 'Eggs'])
+    expect(reordered(list, 'Milk', { by: -1 }, 'lists')).toBeNull()
+  })
+
+  it('moves one only among tasks of its own day where tasks go by their day', () => {
+    const today = [task('A', { due: '2026-10-22' }), task('B', { due: '2026-10-22' }), task('C', { due: '2026-10-23' })]
+    expect(reordered(today, 'A', { by: 1 }, 'upcoming')).toEqual(['B', 'A'])
+    expect(reordered(today, 'B', { by: 1 }, 'upcoming')).toBeNull()
+    expect(reordered(today, 'B', { by: 1 }, 'lists')).toEqual(['C', 'B'])
+  })
+
+  it('gives every task a place, those never put in order after, and the tasks moved theirs among themselves', () => {
+    const placed = withOrder([task('X', { position: 1 }), ...list], ['Coffee', 'Bread'])
+    expect(placed.toSorted((a, b) => a.position! - b.position!).map((t) => t.title)).toEqual(['X', 'Milk', 'Coffee', 'Eggs', 'Bread'])
+  })
+})
+
+describe('lists on this Mac', () => {
+  it('name the first “On this Mac” until it has another name, and the others by theirs', () => {
+    expect(listName(local, [])).toBe('On this Mac')
+    expect(listName({ ...local, name: 'Home' }, [])).toBe('Home')
+    expect(listName({ ...local, id: 'local:2', name: 'Errands' }, [])).toBe('Errands')
   })
 })

@@ -5,6 +5,7 @@ export default {
   'Mail copied to someone': 'E-Mails in Kopie an jemanden',
   'Words in the subject': 'Wörter im Betreff',
   'Mail with files': 'E-Mails mit Dateien',
+  'Mail with a task not yet done': 'E-Mails mit einer offenen Aufgabe',
   'Unread mail': 'Ungelesene E-Mails',
   'Read mail': 'Gelesene E-Mails',
   'Starred mail': 'Markierte E-Mails',

@@ -17,6 +17,7 @@ const OPERATORS = [
   'to:, cc:, with: (from, to or cc)',
   'subject:invoice',
   'has:attachment',
+  'has:task — mail the user made a task from that is not done yet',
   'is:unread, is:read, is:starred',
   'after:2026/3/1, before:2026/6/1 (dates as YYYY/M/D), newer_than:7d, older_than:1y (d, w, m, y)',
   'in:sent, in:inbox, in:anywhere',

@@ -587,8 +587,30 @@ export class FakeServer {
     'POST tasks/refresh': () => ({ changed: false }),
     'PATCH tasks/lists/:id': ({ path, body }) => {
       const id = decodeURIComponent(path.split('/')[2])
-      this.taskLists = this.taskLists.map((l) => (l.id === id ? { ...l, hidden: Boolean(body.hidden) } : l))
+      const given = Object.fromEntries((['hidden', 'name', 'color'] as const).filter((k) => k in body).map((k) => [k, body[k]]))
+      this.taskLists = this.taskLists.map((l) => (l.id === id ? { ...l, ...given } : l))
       return this.taskLists.find((l) => l.id === id)
+    },
+    // Lists on this Mac, made after the others, and deleted with their tasks.
+    'POST tasks/lists': ({ body }) => {
+      const made: TaskList = { ...this.taskLists.find((l) => l.source === 'local')!, id: `local:${this.nextTask++}`, name: body.name, color: body.color ?? null, hidden: false }
+      this.taskLists.push(made)
+      return made
+    },
+    'DELETE tasks/lists/:id': ({ path }) => {
+      const id = decodeURIComponent(path.split('/')[2])
+      const deleted = this.tasks.filter((t) => t.list === id && !t.parent).length
+      this.taskLists = this.taskLists.filter((l) => l.id !== id)
+      this.tasks = this.tasks.filter((t) => t.list !== id)
+      return { deleted }
+    },
+    // The tasks given take the places they had among themselves, in the order given; see tasks.js `order`.
+    'POST tasks/order': ({ body }) => {
+      let last = Math.max(0, ...this.tasks.map((t) => t.position ?? 0))
+      for (const t of this.tasks.filter((t) => t.position == null).sort((a, b) => a.created.localeCompare(b.created))) t.position = ++last
+      const places = (body.ids as string[]).map((id) => this.tasks.find((t) => t.id === id)!.position!).sort((a, b) => a - b)
+      ;(body.ids as string[]).forEach((id, i) => (this.tasks.find((t) => t.id === id)!.position = places[i]))
+      return {}
     },
     // Showing a Google or Microsoft account's tasks: `taskAccess` says which accounts Google or Microsoft allow it.
     'POST accounts/:id/tasks': ({ path }) => {

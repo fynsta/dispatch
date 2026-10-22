@@ -107,4 +107,6 @@ export default {
   'Eighth tab': 'Achter Tab',
   'Ninth tab': 'Neunter Tab',
   'Reply by voice': 'Per Stimme antworten',
+  'Move a task up': 'Aufgabe nach oben',
+  'Move a task down': 'Aufgabe nach unten',
 } satisfies Record<string, string>

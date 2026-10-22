@@ -15,4 +15,5 @@ export default {
   'Show your Reminders': 'Deine Erinnerungen zeigen',
   'macOS doesn’t let Dispatch see your Reminders. Allow it under Reminders in Privacy & Security, then show them again.': 'macOS lässt Dispatch deine Erinnerungen nicht sehen. Erlaube es unter „Erinnerungen“ in „Datenschutz & Sicherheit“ und zeige sie dann erneut.',
   'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
+  'Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.': 'Rechtsklick auf eine Liste in „Aufgaben“ oder ⌘K legt eine an, benennt sie um, färbt oder löscht sie.',
 } satisfies Record<string, string>

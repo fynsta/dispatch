@@ -77,4 +77,7 @@ export default {
   'Added {n} files to {title}': '{n} Dateien zu {title} hinzugefügt',
   '{n} file': '{n} Datei',
   '{n} files': '{n} Dateien',
+  'New list': 'Neue Liste',
+  'What you change in it waits until its server can be reached.': 'Was du darin änderst, wartet, bis ihr Server erreichbar ist.',
+  'changes waiting': 'Änderungen warten',
 } satisfies Record<string, string>

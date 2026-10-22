@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clauses, criteria, day, forGmail, matches, scope, tokens } from './query.js'
+import { clauses, criteria, day, forGmail, matches, scope, tokens, withTasks } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -177,5 +177,27 @@ describe('matches', () => {
     expect(finds('from:ben OR from:anna')).toBe(true)
     expect(finds('from:ben OR is:starred')).toBe(false)
     expect(finds('')).toBe(true)
+  })
+})
+
+describe('has:task', () => {
+  const ids = ['<q4@acme.de>', '<lunch@ben.de>']
+
+  it('finds the mail open tasks came from, by Message-ID, with the rest of the query', () => {
+    expect(withTasks('has:task from:anna', ids)).toBe('rfc822msgid:q4@acme.de OR rfc822msgid:lunch@ben.de from:anna')
+    expect(clauses(withTasks('has:task from:anna', ids)).map((g) => g.map((t) => t.value))).toEqual([['q4@acme.de', 'lunch@ben.de'], ['anna']])
+    expect(matches(withTasks('has:task', ids), { messageId: '<lunch@ben.de>' })).toBe(true)
+    expect(matches(withTasks('has:task', ids), { messageId: '<other@ben.de>' })).toBe(false)
+  })
+
+  it('leaves them out turned around, and finds nothing while no task came from mail', () => {
+    expect(withTasks('-has:task is:unread', ids)).toBe('-rfc822msgid:q4@acme.de -rfc822msgid:lunch@ben.de is:unread')
+    expect(matches(withTasks('-has:task', ids), { messageId: '<q4@acme.de>' })).toBe(false)
+    expect(matches(withTasks('-has:task', ids), { messageId: '<other@ben.de>' })).toBe(true)
+    expect(matches(withTasks('has:task', []), { messageId: '<q4@acme.de>' })).toBe(false)
+  })
+
+  it('leaves alone a query without it, and words that only start so', () => {
+    expect(withTasks('has:attachment has:tasklist', ids)).toBe('has:attachment has:tasklist')
   })
 })

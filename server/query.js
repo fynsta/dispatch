@@ -1,10 +1,11 @@
 /*
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
- *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred  is:bulk
+ *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  has:task  is:unread  is:read  is:starred  is:bulk
  *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent  rfc822msgid:<id@host>
  * each of them turned around by a leading -, and OR, in capitals, between two to find either. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
  * to or copied to someone, and is:bulk, mail sent to many: newsletters, lists and what machines send. Other hosts get it as IMAP SEARCH.
- * `in:` says which folders to look in, for every host.
+ * `in:` says which folders to look in, for every host. has:task, mail a task not yet done was made from, is Dispatch's own
+ * too, which `withTasks` turns into the Message-IDs of that mail before anything else reads the query.
  */
 
 const DAY = 24 * 3600_000
@@ -68,6 +69,18 @@ export function scope(text) {
     else (token.negated ? without : places).push(PLACES[token.value.toLowerCase()] ?? token.value)
   }
   return { places: places.length ? places : null, without, text: rest.join(' ') }
+}
+
+/**
+ * The query with each `has:task` as the Message-IDs of the mail open tasks were made from (`ids`, see tasks.js
+ * `mailWithTasks`): any of them, or with a leading - none of them, as rfc822msgid: terms every host and the copy can find.
+ * With no such mail, has:task finds nothing.
+ */
+export function withTasks(text, ids) {
+  return text.replace(/(^|\s)(-?)has:tasks?(?=\s|$)/gi, (all, space, minus) => {
+    const terms = (ids.length ? ids : ['none@dispatch.invalid']).map((id) => `${minus}rfc822msgid:${id.replace(/^<|>$/g, '')}`)
+    return space + terms.join(minus ? ' ' : ' OR ')
+  })
 }
 
 /** A day as people write it: 2026-10-01, 2026/10/01, 1.10.2026 or 1.10.26; its start, in local time. */

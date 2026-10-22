@@ -39,6 +39,7 @@ export default {
   '"two words"': '"zwei Wörter"',
   'Exactly that': 'Genau so',
   'With files': 'Mit Anhängen',
+  'With a task not yet done': 'Mit offener Aufgabe',
   'Also is:read, is:starred': 'Auch is:read, is:starred',
   'Also after:, 1.10.2026': 'Auch after:, 1.10.2026',
   'Also newer_than: 3d 6m 1y': 'Auch newer_than: 3d 6m 1y',

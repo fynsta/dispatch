@@ -17,7 +17,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null }])
+    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true, files: true }, error: null, waiting: false }])
     if (process.platform !== 'win32') expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -71,11 +71,68 @@ describe('the list on this Mac', () => {
 describe('hiding a list', () => {
   it('leaves its tasks out until it is shown again', async () => {
     await tasks.create('local', { title: 'Book the table' })
-    expect(tasks.setHidden('local', true)).toMatchObject({ hidden: true })
+    expect(tasks.changeList('local', { hidden: true })).toMatchObject({ hidden: true })
     expect(tasks.all()).toEqual([])
-    tasks.setHidden('local', false)
+    tasks.changeList('local', { hidden: false })
     expect(titles(tasks.all())).toEqual(['Book the table'])
-    expect(() => tasks.setHidden('gone', true)).toThrow('That list no longer exists.')
+    expect(() => tasks.changeList('gone', { hidden: true })).toThrow('That list no longer exists.')
+  })
+})
+
+describe('more lists on this Mac', () => {
+  it('makes, renames, colors and deletes them, the first first and the others by name', async () => {
+    const work = tasks.makeList({ name: ' Work ', color: '#3B82F6' })
+    tasks.makeList({ name: 'Errands' })
+    expect(tasks.lists().map((l) => [l.name, l.kind, l.color])).toEqual([
+      ['On this Mac', 'local', null],
+      ['Errands', 'local', null],
+      ['Work', 'local', '#3b82f6'],
+    ])
+    expect(tasks.changeList(work.id, { name: 'Office', color: null })).toMatchObject({ name: 'Office', color: null })
+    const made = await tasks.create(work.id, { title: 'Order toner' })
+    await tasks.create(work.id, { title: 'Ask IT', parent: made.id })
+    expect(tasks.deleteList(work.id)).toBe(1)
+    expect(tasks.all()).toEqual([])
+    expect(tasks.lists().map((l) => l.name)).toEqual(['On this Mac', 'Errands'])
+  })
+
+  it('refuses a list without a name, a color that is not one, and deleting the last', () => {
+    expect(() => tasks.makeList({ name: '  ' })).toThrow('Give the list a name.')
+    expect(() => tasks.makeList({ name: 'Work', color: 'blue' })).toThrow('That is not a color.')
+    expect(() => tasks.deleteList('local')).toThrow('The last list on this Mac can’t be deleted.')
+  })
+
+  it('keeps the first deleted once another is there, when Dispatch opens again', () => {
+    const errands = tasks.makeList({ name: 'Errands' })
+    tasks.deleteList('local')
+    tasks.close()
+    tasks.open(dir)
+    expect(tasks.lists().map((l) => l.id)).toEqual([errands.id])
+    expect(tasks.firstList()).toBe(errands.id)
+  })
+})
+
+describe('order', () => {
+  const order = () => tasks.all().sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)).map((t) => t.title)
+
+  it('puts tasks in another order among themselves, leaving the rest where they were, and new ones last', async () => {
+    for (const title of ['Milk', 'Bread', 'Eggs', 'Coffee']) await tasks.create('local', { title }), await new Promise((r) => setTimeout(r, 2))
+    expect(order()).toEqual(['Milk', 'Bread', 'Eggs', 'Coffee'])
+    const id = (title) => tasks.all().find((t) => t.title === title).id
+    tasks.order([id('Coffee'), id('Bread')])
+    expect(order()).toEqual(['Milk', 'Coffee', 'Eggs', 'Bread'])
+    tasks.order([id('Eggs'), id('Milk'), id('Coffee')])
+    expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread'])
+    await tasks.create('local', { title: 'Butter' })
+    expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
+    tasks.close()
+    tasks.open(dir)
+    expect(order()).toEqual(['Eggs', 'Milk', 'Coffee', 'Bread', 'Butter'])
+  })
+
+  it('refuses a task that is no longer there', async () => {
+    const made = await tasks.create('local', { title: 'Milk' })
+    expect(() => tasks.order([made.id, 'gone'])).toThrow('That task is no longer there.')
   })
 })
 

@@ -43,7 +43,7 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
+    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`, { cause: error })
   })
   if (res.status === 401) throw Object.assign(new Error(`${hostOf(url)} did not accept ${whose} password for its ${what}.`), { status: 401 })
   // What changed meanwhile elsewhere no longer has the ETag it was changed from.

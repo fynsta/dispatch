@@ -36,7 +36,8 @@ describe('saved searches', () => {
   })
 
   it('completes the operator typed last, in place, keeping a - before it', () => {
-    expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment '])
+    expect(completions('lunch ha', null).map((c) => c.text)).toEqual(['lunch has:attachment ', 'lunch has:task '])
+    expect(completions('lunch has:t', null).map((c) => c.text)).toEqual(['lunch has:task '])
     expect(completions('in:s', null).map((c) => c.label)).toEqual(['in:sent', 'in:snoozed'])
     expect(completions('-fr', null)).toEqual([{ text: '-from:', label: '-from:', hint: 'Mail from someone' }])
     expect(completions('is:unread', null)).toEqual([])

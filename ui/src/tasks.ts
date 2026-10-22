@@ -61,11 +61,14 @@ export function whereKept(list: TaskList | undefined, accounts: Account[]) {
   return t('In {list} of {account}, on its server, where its other apps see it too.', vars)
 }
 
-/** A list as the views name it: its account's short name and its own, Reminders and its own, or "On this Mac". */
+/**
+ * A list as the views name it: its account's short name and its own, Reminders and its own, or one on this Mac by its
+ * name, the first "On this Mac" until it is given another.
+ */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return t('No list')
-  // The list on this Mac is named by Dispatch, in the language shown.
-  if (list.source === 'local') return t('On this Mac')
+  // The first list on this Mac is named by Dispatch, in the language shown.
+  if (list.source === 'local') return list.id === 'local' && list.name === 'On this Mac' ? t('On this Mac') : list.name
   // Reminders' own list, which Reminders names so, is named once.
   if (list.kind === 'reminders') return [t('Reminders'), 'Reminders'].includes(list.name) ? list.name : `${t('Reminders')} · ${list.name}`
   const account = accounts.find((a) => a.id === list.source)
@@ -85,8 +88,11 @@ export function listFor(lists: TaskList[], { accountId, last }: { accountId?: st
   return (accountId && writable.find((l) => l.source === accountId)) || writable.find((l) => l.id === last) || writable[0] || null
 }
 
-/** The steps of a task, in the order they were made. */
-export const stepsOf = (tasks: Task[], id: string) => tasks.filter((t) => t.parent === id).sort((a, b) => a.created.localeCompare(b.created))
+/** In the order the user gave them, those never put in order after, as they were made. */
+export const byOrder = (a: Task, b: Task) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.created.localeCompare(b.created)
+
+/** The steps of a task, in their order. */
+export const stepsOf = (tasks: Task[], id: string) => tasks.filter((t) => t.parent === id).sort(byOrder)
 
 /** Tasks that are steps of no task there is: those that stand alone in the lists, by when they are due, then made. */
 export function topLevel(tasks: Task[]) {
@@ -94,9 +100,44 @@ export function topLevel(tasks: Task[]) {
   return tasks.filter((t) => !t.parent || !ids.has(t.parent))
 }
 
-/** By the day each is due, those without last; on a day, those due at a time first, by it; then as they were made. */
-const byDue = (a: Task, b: Task) =>
-  (a.due && b.due ? dueDay(a)!.getTime() - dueDay(b)!.getTime() || Number(timed(b)) - Number(timed(a)) || msOf(a.due) - msOf(b.due) : a.due ? -1 : b.due ? 1 : 0) || a.created.localeCompare(b.created)
+/** By the day each is due, those without last; on a day, those due at a time first, by it; then in their order. */
+const byDue = (a: Task, b: Task) => (a.due && b.due ? dueDay(a)!.getTime() - dueDay(b)!.getTime() || Number(timed(b)) - Number(timed(a)) || msOf(a.due) - msOf(b.due) : a.due ? -1 : b.due ? 1 : 0) || byOrder(a, b)
+
+/** Where a task's day puts it among others: tasks with the same can be put in another order where tasks go by their day. */
+export const slotOf = (task: Pick<Task, 'due'>) => (!task.due ? '' : timed(task) ? task.due : dayKey(dueDay(task)!))
+
+/** Whether the views show `mode`'s groups by when their tasks are due, so that only tasks of the same day change places. */
+export const byDay = (mode: TaskMode) => mode === 'today' || mode === 'upcoming'
+
+/**
+ * The tasks a task moved `by` places in its group puts in another order, in their new order, for the server to give
+ * their places among themselves; null where it can't go, at either end, or past a task of another day where tasks go by
+ * their day. `to` moves it to that task's place instead, as dropping it there does.
+ */
+export function reordered(group: Task[], id: string, { by, to }: { by?: number; to?: string }, mode: TaskMode): string[] | null {
+  const from = group.findIndex((t) => t.id === id)
+  const target = to ? group.findIndex((t) => t.id === to) : from + (by ?? 0)
+  if (from < 0 || target < 0 || target >= group.length || target === from) return null
+  const [low, high] = [Math.min(from, target), Math.max(from, target)]
+  if (byDay(mode) && group.slice(low, high + 1).some((t) => slotOf(t) !== slotOf(group[from]))) return null
+  const moved = group.slice(low, high + 1).filter((t) => t.id !== id)
+  // Down, it goes after the task it passes; dropped on a task, before it, where that is above.
+  moved.splice(target < from ? 0 : moved.length, 0, group[from])
+  return moved.map((t) => t.id)
+}
+
+/**
+ * The tasks with `ids` put in that order among themselves, as the server does it: every task given a place first, those
+ * never put in order after the rest as they were made, then these taking the places they had in the new order.
+ */
+export function withOrder(tasks: Task[], ids: string[]) {
+  let last = Math.max(0, ...tasks.map((t) => t.position ?? 0))
+  const placed = new Map(tasks.filter((t) => t.position != null).map((t) => [t.id, t.position!]))
+  for (const t of tasks.filter((t) => t.position == null).sort(byOrder)) placed.set(t.id, ++last)
+  const places = ids.map((id) => placed.get(id)!).sort((a, b) => a - b)
+  ids.forEach((id, i) => placed.set(id, places[i]))
+  return tasks.map((t) => ({ ...t, position: placed.get(t.id)! }))
+}
 
 /** Whether a task matches what is typed to find it: every word in its title or notes. */
 export function matches(task: Task, text: string) {
@@ -107,8 +148,8 @@ export function matches(task: Task, text: string) {
 
 /**
  * The groups a way of showing tasks has. Today: those overdue, then today's, and those done today folded under them.
- * Upcoming: from tomorrow, by day for a week, then by month. Anytime: those without a day. Lists: each list's, those done
- * folded at its foot. Steps are in their task, not here.
+ * Upcoming: from tomorrow, by day for a week, then by month. Anytime: those without a day. Lists: each list's, in the
+ * order the user gave them, those done folded at its foot. Steps are in their task, not here.
  */
 export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = new Date()): TaskGroup[] {
   const tasks = topLevel(all)
@@ -142,7 +183,8 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     key: list.id,
     label: list.name,
     list,
-    tasks: open.filter((t) => t.list === list.id),
+    // From the tasks as the server gives them, not by their day, so that those made at once keep the order the server's places have.
+    tasks: tasks.filter((t) => !t.done && t.list === list.id).sort(byOrder),
     done: tasks.filter((t) => t.done && t.list === list.id).sort((a, b) => b.done!.localeCompare(a.done!)),
   }))
 }

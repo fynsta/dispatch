@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react'
 import { AllowAccess } from './Access'
 import { accountName, api, type Account, type TaskList } from './api'
 import { t } from './i18n'
+import { shown as keysShown } from './keys'
 import { mac } from './platform'
 import { AccountBadge } from './Sidebar'
-import { listColor } from './tasks'
+import { listColor, listName } from './tasks'
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 
 /**
- * The task lists: the one on this Mac, an IMAP account's, which come with its calendars, and a Google or Microsoft
+ * The task lists: those on this Mac, which Tasks and ⌘K make, rename, color and delete as folders, an IMAP account's, which come with its calendars, and a Google or Microsoft
  * account's, once asked to show them, which asks Google or Microsoft first if they haven't allowed it; and on a Mac, Apple's
  * Reminders, once asked to show them, which macOS asks the user about the first time. Each list to show or hide in the
  * views, and all of them to fetch again.
@@ -78,8 +79,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
     })
   const stopReminders = () => run('reminders', () => api('tasks/reminders', undefined, 'DELETE'))
 
-  // The list on this Mac is named by Dispatch, in the language shown.
-  const nameOf = (list: TaskList) => (list.source === 'local' ? t('On this Mac') : list.name)
+  const nameOf = (list: TaskList) => (list.source === 'local' ? listName(list, shown) : list.name)
   const row = (list: TaskList) => (
     <div key={list.id} className="feed-row calendar-row" aria-busy={busy === list.id || undefined}>
       <input
@@ -184,6 +184,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
         <section className="calendar-group">
           <h3>{t('On this Mac')}</h3>
           {local.map(row)}
+          <p className="muted small">{keysShown(t('Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.'))}</p>
         </section>
 
         {error && <div className="error">{error}</div>}
