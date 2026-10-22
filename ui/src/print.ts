@@ -83,7 +83,7 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 // Always light, whatever the app's scheme, in the colours of the reader's light one.
 const PAGE_STYLE = `
 :root { color-scheme: light; }
-body { margin: 0; font: 11pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: anywhere; }
+body { margin: 0; font: 11pt/1.5 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #192127; background: #fff; overflow-wrap: break-word; }
 h1 { font-size: 17pt; line-height: 1.25; margin: 0 0 14pt; }
 .message { padding-top: 12pt; border-top: 1px solid #e2e7eb; margin-bottom: 16pt; }
 header { margin-bottom: 10pt; font-size: 9.5pt; color: #525e66; }

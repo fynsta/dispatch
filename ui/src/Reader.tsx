@@ -417,7 +417,8 @@ const frameStyle = (dark: boolean, size: number) => {
     : ['light', '#192127', '#fff', '#245acb', '#e2e7eb', '#525e66']
   return `<base target="_blank"><style>
   :root { color-scheme: ${scheme}; }
-  body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: anywhere; }
+  /* break-word, not anywhere: anywhere lets tables shrink a narrow column to a letter a line. */
+  body { margin: 0; padding: 28px 32px; font: ${size}px/1.6 -apple-system, "Helvetica Neue", Arial, sans-serif; color: ${ink}; background: ${page}; overflow-wrap: break-word; }
   /* Mail sized to its frame would grow the frame it is measured by, without end. */
   html, body { height: auto !important; min-height: 0 !important; }
   img { max-width: 100%; height: auto; }
