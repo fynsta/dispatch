@@ -2742,39 +2742,41 @@ export function App() {
       )}
       <div className="content">
         <header className="top">
-          {sidebar.hidden && <Action icon={<PanelLeftOpen size={16} />} label="Show sidebar" keys={k('sidebar')} onClick={toggleSidebar} />}
+          {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label="Show sidebar" keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
           <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? 'Calendar' : title}</h1>
           {sidebar.hidden && !search && subtitle && !calendarOpen && <span className="where-in muted">{subtitle}</span>}
           {calendarOpen ? null : openThread ? (
             <div className="actions">
-              <Action icon={<ArrowLeft size={16} />} label={`Back to ${title}`} keys={k('back')} onClick={() => setReading(false)} />
+              <Action icon={<ArrowLeft size={18} />} label={`Back to ${title}`} keys={k('back')} onClick={() => setReading(false)} />
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys={k('done')} onClick={() => move([openThread], 'archive', 'Marked done')} />}
-              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys={k('snooze')} onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={16} className={openThread.starred ? 'star' : undefined} />} label="Star" keys={k('star')} onClick={() => star([openThread])} />
-              <Action icon={<Mail size={16} />} label="Mark unread" keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              {/* What's done most comes first; after the divider, what's done now and then. */}
+              {mailOnly && <Action icon={<Check size={18} />} label="Done" keys={k('done')} onClick={() => move([openThread], 'archive', 'Marked done')} />}
+              <Action icon={<Trash2 size={18} />} label="Delete" keys={k('delete')} onClick={() => move([openThread], 'trash', 'Deleted')} />
+              {mailOnly && <Action icon={<Clock size={18} />} label="Snooze" keys={k('snooze')} onClick={() => snooze([openThread])} />}
+              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label="Star" keys={k('star')} onClick={() => star([openThread])} />
+              <Action icon={<Mail size={18} />} label="Mark unread" keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <>
-                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} onClick={() => chooseFolder([openThread])} />
-                  {isGmail(openThread.accountId) && <Action icon={<Tag size={16} />} label="Label" keys={k('label')} onClick={() => chooseLabels([openThread])} />}
+                  <span className="divider" />
+                  <Action icon={<FolderInput size={18} />} label="Move to folder" keys={k('move')} onClick={() => chooseFolder([openThread])} />
+                  {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label="Label" keys={k('label')} onClick={() => chooseLabels([openThread])} />}
                   <Action
-                    icon={isMuted(openThread) ? <Bell size={16} /> : <BellOff size={16} />}
+                    icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
                     label={isMuted(openThread) ? 'Unmute' : 'Mute'}
                     keys={k('mute')}
                     onClick={() => toggleMute([openThread])}
                   />
+                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />
                 </>
               )}
-              {mailOnly && <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />}
-              <Action icon={<Trash2 size={16} />} label="Delete" keys={k('delete')} onClick={() => move([openThread], 'trash', 'Deleted')} />
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
               {mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
-                  <Action icon={<Reply size={16} />} label="Reply" keys={k('reply')} onClick={() => reply('reply')} />
-                  <Action icon={<ReplyAll size={16} />} label="Reply all" keys={k('reply-all')} onClick={() => reply('all')} />
-                  <Action icon={<Forward size={16} />} label="Forward" keys={k('forward')} onClick={() => reply('forward')} />
+                  <Action icon={<Reply size={18} />} label="Reply" keys={k('reply')} onClick={() => reply('reply')} />
+                  <Action icon={<ReplyAll size={18} />} label="Reply all" keys={k('reply-all')} onClick={() => reply('all')} />
+                  <Action icon={<Forward size={18} />} label="Forward" keys={k('forward')} onClick={() => reply('forward')} />
                 </span>
               )}
             </div>
@@ -2782,10 +2784,10 @@ export function App() {
             <div className="actions">
               {shownPerson && (
                 <>
-                  <Action icon={<SquarePen size={16} />} label="Write" keys="C" onClick={() => writeToPerson()} />
-                  <Action icon={<Mails size={16} />} label="All mail" keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
-                  <Action icon={<Copy size={16} />} label="Copy address" onClick={() => copyAddress(shownAddress!)} />
-                  <Action icon={<Ellipsis size={16} />} label="More" keys="." onClick={() => openPersonMenu(shownPerson)} />
+                  <Action icon={<SquarePen size={18} />} label="Write" keys="C" onClick={() => writeToPerson()} />
+                  <Action icon={<Mails size={18} />} label="All mail" keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
+                  <Action icon={<Copy size={18} />} label="Copy address" onClick={() => copyAddress(shownAddress!)} />
+                  <Action icon={<Ellipsis size={18} />} label="More" keys="." onClick={() => openPersonMenu(shownPerson)} />
                 </>
               )}
             </div>
@@ -2794,11 +2796,12 @@ export function App() {
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
               {picked > 0 && <span className="picked">{picked} selected</span>}
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={16} />} label="Done" keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
-              {mailOnly && <Action icon={<Clock size={16} />} label="Snooze" keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={16} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys={k('star')} disabled={!current} onClick={() => star(listed)} />
+              {mailOnly && <Action icon={<Check size={18} />} label="Done" keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
+              <Action icon={<Trash2 size={18} />} label="Delete" keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label="Snooze" keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
+              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys={k('star')} disabled={!current} onClick={() => star(listed)} />
               <Action
-                icon={marksRead ? <MailOpen size={16} /> : <Mail size={16} />}
+                icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
                 label={marksRead ? 'Mark read' : 'Mark unread'}
                 keys={k('read')}
                 disabled={!current}
@@ -2806,12 +2809,12 @@ export function App() {
               />
               {mailOnly && (
                 <>
-                  <Action icon={<FolderInput size={16} />} label="Move to folder" keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
-                  {labelling && <Action icon={<Tag size={16} />} label="Label" keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
-                  <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
+                  <span className="divider" />
+                  <Action icon={<FolderInput size={18} />} label="Move to folder" keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
+                  {labelling && <Action icon={<Tag size={18} />} label="Label" keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
+                  <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
                 </>
               )}
-              <Action icon={<Trash2 size={16} />} label="Delete" keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
             </div>
           )}
           <span className="spacer" />
@@ -2820,9 +2823,9 @@ export function App() {
               <span className="position">
                 {index + 1} of {threads.length}
               </span>
-              <Action icon={<ChevronUp size={16} />} label="Previous" keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-              <Action icon={<ChevronDown size={16} />} label="Next" keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
-              <Action icon={<PanelRight size={16} />} label={personVisible ? 'Hide person' : 'Show person'} keys={k('person-panel')} onClick={togglePerson} />
+              <Action icon={<ChevronUp size={18} />} label="Previous" keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
+              <Action icon={<ChevronDown size={18} />} label="Next" keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+              <Action icon={<PanelRight size={18} />} label={personVisible ? 'Hide person' : 'Show person'} keys={k('person-panel')} onClick={togglePerson} />
             </div>
           )}
           {searchText !== null ? (
@@ -2836,7 +2839,7 @@ export function App() {
                 ;(document.activeElement as HTMLElement)?.blur()
               }}
             >
-              <Search size={15} />
+              <Search size={17} />
               <input
                 autoFocus
                 aria-label="Search"
@@ -2852,11 +2855,11 @@ export function App() {
               </button>
             </form>
           ) : (
-            <Action icon={<Search size={16} />} label="Search" keys={k('search')} onClick={openSearch} />
+            <Action icon={<Search size={18} />} label="Search" keys={k('search')} onClick={openSearch} />
           )}
-          <Action icon={<CommandIcon size={16} />} label="Commands" keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
+          <Action icon={<CommandIcon size={18} />} label="Commands" keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
           <button className="compose" title={titled('Compose', k('compose'))} aria-label="Compose" onClick={compose}>
-            <SquarePen size={15} />
+            <SquarePen size={17} />
             <span className="dispensable">Compose</span>
           </button>
         </header>
