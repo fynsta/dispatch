@@ -105,6 +105,19 @@ describe('a person, as the panel shows them', () => {
     expect((await personOf('nobody@example.org')).name).toBe('Contact name')
   })
 
+  it('gives an address many people send through, as GitHub’s, no name, and none of the addresses gathered under it', async () => {
+    pictures.profileOf.mockResolvedValue({ name: 'Some One', addresses: ['rubocop@noreply.github.com', 'subscribed@noreply.github.com'] })
+    const from = (name) => ({ name, address: 'noreply@github.com' })
+    cache.put(work.id, 'INBOX', [record({ from: from('Anna Weber') }), record({ from: from('Anna Weber') }), record({ from: from('Ben Ott') }), record({ from: from('Cleo Park') }), record({ from: from('Dan Ruiz') })])
+    expect(await personOf('noreply@github.com')).toMatchObject({ name: '', addresses: [] })
+  })
+
+  it('names someone whose mail goes by a few names as most of it does, without the no-reply addresses among their others', async () => {
+    pictures.profileOf.mockResolvedValue({ addresses: ['anna@weber.de', 'anna@noreply.example', 'no-reply@acme.de'] })
+    cache.put(work.id, 'INBOX', [record(), record(), record({ from: { name: 'A. Weber', address: 'anna@acme.de' } }), record({ from: { name: 'Weber, Anna', address: 'anna@acme.de' } })])
+    expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', addresses: ['anna@weber.de'] })
+  })
+
   it('knows a list or a machine by its mail, and that the copy may not have everything yet', async () => {
     cache.put(work.id, 'INBOX', [record({ from: { address: 'news@shop.example' }, bulk: true })])
     cache.saveFolder(home.id, 'INBOX', { complete: false })

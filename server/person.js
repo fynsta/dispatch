@@ -14,6 +14,8 @@ const FREE_MAIL = new Set(
 )
 // Mail in these is left out: what nobody sent, and what was thrown away.
 const LEFT_OUT = ['spam', 'trash', 'drafts']
+// Addresses nobody reads, as GitHub's rubocop@noreply.github.com: no one's other address worth showing.
+const NO_REPLY = /(^|[.@_+-])(no-?reply|do-?not-?reply)([.@_+-]|$)/i
 
 /** Everything the panel shows of whoever has `address`. */
 export async function personOf(address) {
@@ -47,10 +49,13 @@ export async function personOf(address) {
     .slice(0, FILES)
 
   const domain = address.split('@')[1]
+  // Mail many people send through one address, as GitHub's, gives it no name of its own: each message's is the one to show.
+  // What a Google other contact gathered under it is as mixed.
+  const relay = many(fromThem.map((m) => m.from.name))
   return {
     address,
-    name: mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
-    addresses: profile.addresses ?? [],
+    name: relay ? '' : mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
+    addresses: relay ? [] : (profile.addresses ?? []).filter((a) => !NO_REPLY.test(a)),
     organization: profile.organization ?? null,
     title: profile.title ?? null,
     department: profile.department ?? null,
@@ -120,7 +125,7 @@ function contact(person, profile) {
   const domain = person.address.split('@')[1]
   return {
     address: person.address,
-    name: mostOften(person.names) || mostOften(person.toNames) || profile?.name || '',
+    name: many(person.names) ? '' : mostOften(person.names) || mostOften(person.toNames) || profile?.name || '',
     organization: profile?.organization ?? null,
     title: profile?.title ?? null,
     domain: domain && !FREE_MAIL.has(domain) ? domain : null,
@@ -139,4 +144,11 @@ function mostOften(names) {
   const counts = new Map()
   for (const name of names) if (name?.trim()) counts.set(name.trim(), (counts.get(name.trim()) ?? 0) + 1)
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
+}
+
+/** Whether `names` are many people's, not one person's: three or more, none of them on half. */
+function many(names) {
+  const given = names.map((n) => n?.trim()).filter(Boolean)
+  const counts = Map.groupBy(given, (n) => n)
+  return counts.size >= 3 && Math.max(...[...counts.values()].map((c) => c.length)) * 2 < given.length
 }
