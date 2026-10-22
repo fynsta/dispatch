@@ -28,7 +28,7 @@ async ({ sleep, $, say, press, keydown, click, row, typeIn }) => {
   await say('Writing', 600)
   await press('R', () => keydown(document.body, 'r'))
   await sleep(1500)
-  seen.push(`composer: ${[...document.querySelectorAll('.composer input, .composer textarea')].map((f) => f.getAttribute('placeholder') || f.getAttribute('aria-label')).filter(Boolean).join(' | ')}; ${buttons('.composer')}`)
+  seen.push(`composer: ${[...document.querySelectorAll('.composer input, .composer .rich-text')].map((f) => f.getAttribute('placeholder') || f.getAttribute('aria-label')).filter(Boolean).join(' | ')}; ${buttons('.composer')}`)
   await sleep(1600)
   await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))
   await sleep(800)

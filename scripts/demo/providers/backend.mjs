@@ -44,7 +44,7 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, welcome: seed.welcome === true, realFetch: globalThis.fetch })
+const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, files: seed.files, welcome: seed.welcome === true, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 

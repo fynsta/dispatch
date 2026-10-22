@@ -72,7 +72,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await click(row(/Time for the offsite plan/))
     await sleep(1200)
     await press('R', () => key('r'))
-    await until(() => $('.composer textarea'))
+    await until(() => $('.composer .rich-text'))
     await sleep(600)
     await say('Share availability, from the composer')
     await click($('.composer button[aria-label="Share availability"]'))
@@ -97,8 +97,8 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await click($('.availability .switch input'))
     await sleep(600)
     await click(button(/Put in/))
-    await until(() => /\/book\/o-/.test($('.composer textarea').value))
-    const written = $('.composer textarea').value
+    await until(() => /\/book\/o-/.test($('.composer .rich-text').value))
+    const written = $('.composer .rich-text').value
     const link = written.match(/https?:\/\/\S+\/book\/o-\w+/)[0]
     seen.push(
       `put in: ${written

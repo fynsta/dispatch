@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesIn, nearest, replaceAll, replaceOne } from './find'
+import { matchesIn, nearest, replaceOne } from './find'
 
 const changed = (text: string, { from, to, insert }: { from: number; to: number; insert: string }) => text.slice(0, from) + insert + text.slice(to)
 
@@ -41,14 +41,5 @@ describe('replacing', () => {
     const edit = replaceOne(matchesIn(text, 'monday'), 1, 'Tuesday')
     expect(changed(text, edit)).toBe('Monday and Tuesday')
     expect(edit.select).toEqual([18, 18])
-  })
-
-  it('replaces them all in one edit', () => {
-    const text = 'Dear Bob, Bob said bob'
-    const edit = replaceAll(text, matchesIn(text, 'bob', true), 'Rob')!
-    expect(changed(text, edit)).toBe('Dear Bob, Bob said Rob')
-    const all = replaceAll(text, matchesIn(text, 'bob'), 'Rob')!
-    expect(changed(text, all)).toBe('Dear Rob, Rob said Rob')
-    expect(replaceAll(text, [], 'Rob')).toBeUndefined()
   })
 })

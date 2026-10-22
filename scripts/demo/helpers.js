@@ -59,17 +59,32 @@ window.demo = (() => {
   /** A keydown on `target`, as typed: keydown(document.body, 'c'), keydown(el, 'Enter', { metaKey: true }). */
   const keydown = (target, k, modifiers = {}) => target.dispatchEvent(new (realm(target).KeyboardEvent)('keydown', { key: k, bubbles: true, cancelable: true, ...modifiers }))
 
-  /** Sets an input's value so React sees the change, with the caret at `caret` by then, as typing leaves it. */
+  /**
+   * Sets an input's value so React sees the change, with the caret at `caret` by then, as typing leaves it. The composer's
+   * text (Editor.tsx) takes a value as a text area does, its Markdown.
+   */
   function setValue(el, value, caret) {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
+    if (el.isContentEditable) el.value = value
+    else Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, value)
     // An email field has no caret to set, and throws when asked to.
     if (caret !== undefined && el.type !== 'email') el.setSelectionRange?.(caret, caret)
     el.dispatchEvent(new (realm(el).Event)('input', { bubbles: true }))
   }
 
-  /** Types `text` into an input or text area at its caret, a character at a time. */
+  /**
+   * Types `text` into an input or text area at its caret, a character at a time. In the composer's text each goes in as
+   * typed there, so Markdown typed formats as it would (**so** turns bold), and ↵ is the key.
+   */
   async function typeIn(el, text, speed = 40) {
     el.focus()
+    if (el.isContentEditable) {
+      for (const c of text) {
+        if (c === '\n') keydown(el, 'Enter')
+        else el.ownerDocument.execCommand('insertText', false, c)
+        await sleep(c === '\n' ? 180 : speed)
+      }
+      return
+    }
     const start = el.selectionStart ?? el.value.length
     const before = el.value.slice(0, start)
     const after = el.value.slice(el.selectionEnd ?? start)
@@ -77,6 +92,15 @@ window.demo = (() => {
       setValue(el, before + text.slice(0, i) + after, before.length + i)
       await sleep(text[i - 1] === '\n' ? 180 : speed)
     }
+  }
+
+  /** Pastes into `el` what the clipboard would hold, by type: { 'text/plain': …, 'text/html': … }, as ⌘V would. */
+  function paste(el, data) {
+    const view = realm(el)
+    const clipboard = new view.DataTransfer()
+    for (const [type, value] of Object.entries(data)) clipboard.setData(type, value)
+    el.focus()
+    el.dispatchEvent(new view.ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }))
   }
 
   /** Scrolls `el` into view where a list (the sidebar, say) has it below the fold of the window filmed. */
@@ -126,8 +150,11 @@ window.demo = (() => {
     pointer.style.transform = 'scale(.85)'
     await sleep(120)
     pointer.style.transform = ''
-    // A real click moves focus to what it clicks, so a focus ring follows it.
-    el.focus?.()
+    // A real click moves focus to what it clicks, so a focus ring follows it, unless pressing it says not to, as the
+    // composer's toolbar does to keep the caret in the text.
+    const r = rectOf(el)
+    const pressed = el.dispatchEvent(new (realm(el).MouseEvent)('mousedown', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }))
+    if (pressed) el.focus?.()
     el.click()
     await sleep(500)
     pointer.style.opacity = 0
@@ -197,7 +224,7 @@ window.demo = (() => {
     /** A composer field by its label: To, Cc, Bcc, Subject. */
     const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
     /** The composer's text. */
-    const body = () => $('.composer textarea')
+    const body = () => $('.composer .rich-text')
     /** Puts the caret at the top of the composer's text, above the signature and any quote. */
     function top() {
       const b = body()
@@ -272,7 +299,7 @@ window.demo = (() => {
     desk.append(frame)
     const title = setInterval(() => (bar.querySelector('.title').textContent = page.contentDocument?.title || (main ? 'Dispatch' : 'New message')), 100)
     shown.set(id, { frame, title })
-    for (let waited = 0; !page.contentDocument?.querySelector(main ? '.content header' : '.composer textarea'); waited += 100) {
+    for (let waited = 0; !page.contentDocument?.querySelector(main ? '.content header' : '.composer .rich-text'); waited += 100) {
       if (waited > 10000) throw new Error(main ? 'The window shows no app' : 'The window shows no composer')
       await sleep(100)
     }
@@ -474,7 +501,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, paste, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

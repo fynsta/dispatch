@@ -7,6 +7,11 @@ configure({ asyncUtilTimeout: 5000 })
 
 // What jsdom leaves out and the UI uses.
 Element.prototype.scrollIntoView = function () {}
+// The composer's editor (ProseMirror) measures the caret to keep it in view; nothing is laid out here.
+const nowhere = () => ({ x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON() {} }) as DOMRect
+Range.prototype.getBoundingClientRect = nowhere
+Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList
+document.elementFromPoint ??= () => null
 class NoIntersections {
   observe() {}
   unobserve() {}

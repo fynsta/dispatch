@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer } from '../../test/fake-backend'
 import type { Draft, VoiceState } from './api'
+import type { RichText } from './Editor'
 import { Composer } from './Composer'
 import type { Heard } from './voice'
 
@@ -65,7 +66,7 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
   const view = render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} voice={voice} {...handlers} {...props} />)
   return { server, unmount: view.unmount, ...handlers }
 }
-const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const strip = () => document.querySelector('.dictation') as HTMLElement | null
 const dictate = (modifiers: { shiftKey?: boolean; repeat?: boolean } = {}) => fireEvent.keyDown(body(), { key: 'd', metaKey: true, ...modifiers })
 const hear = (line: Heard) => act(() => ear.hear(line))
@@ -78,7 +79,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('dictating a message', () => {
   it('listens on ⌘D, shows what is still changing at the foot, and writes what is sure where the caret is', async () => {
     open({ to: 'Anna Weber <anna@example.org>' })
-    expect(body().placeholder).toBe('Write your message… ⌘D dictates.')
+    expect(body().getAttribute('placeholder')).toBe('Write your message… ⌘D dictates.')
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
     expect(ear.started).toEqual([{ language: 'en', names: ['Anna Weber', 'Me'] }])
@@ -187,7 +188,7 @@ describe('dictating a message', () => {
     dictate()
     expect(ear.started).toEqual([])
     expect(screen.queryByRole('button', { name: /Dictate/ })).toBeNull()
-    expect(body().placeholder).toBe('Write your message…')
+    expect(body().getAttribute('placeholder')).toBe('Write your message…')
   })
 
   it('drops what it hears when the message closes', async () => {

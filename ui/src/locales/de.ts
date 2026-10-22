@@ -15,6 +15,7 @@ import ComposeWindow from './de/ComposeWindow'
 import Composer from './de/Composer'
 import Contacts from './de/Contacts'
 import Dictation from './de/Dictation'
+import Editor from './de/Editor'
 import DayPanel from './de/DayPanel'
 import Events from './de/Events'
 import Feeds from './de/Feeds'
@@ -74,6 +75,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Composer: Composer,
   Contacts: Contacts,
   Dictation: Dictation,
+  Editor: Editor,
   DayPanel: DayPanel,
   Events: Events,
   Feeds: Feeds,

@@ -1,8 +1,8 @@
 /*
- * Find and replace in the composer's text: where what is looked for is, and the edit that replaces it. Case is ignored
+ * Find and replace in the composer's text, as it shows: where what is looked for is, and the edit that replaces it. Case is ignored
  * unless asked for; letters with accents are only themselves, so "e" finds no "é".
  */
-import type { Edit } from './markdown'
+import type { Edit } from './rich'
 
 export type Match = [start: number, end: number]
 
@@ -30,18 +30,4 @@ export function replaceOne(matches: Match[], i: number, replacement: string): Ed
   const [from, to] = matches[i]
   const end = from + replacement.length
   return { from, to, insert: replacement, select: [end, end] }
-}
-
-/** Replaces every match in one edit, from the first to the last, so a single ⌘Z takes them all back. */
-export function replaceAll(text: string, matches: Match[], replacement: string): Edit | undefined {
-  if (!matches.length) return
-  const from = matches[0][0]
-  const to = matches[matches.length - 1][1]
-  let insert = ''
-  let last = from
-  for (const [start, end] of matches) {
-    insert += text.slice(last, start) + replacement
-    last = end
-  }
-  return { from, to, insert, select: [from + insert.length, from + insert.length] }
 }

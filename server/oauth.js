@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, TASKS_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, TASKS_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
@@ -15,6 +15,9 @@ export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/cont
 // Google Tasks (see gtasks.js).
 export const GOOGLE_TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks'
 export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
+// The names of Drive files the user links to, which a link pasted into the composer shows in its place (see doclinks.js):
+// their names and the like, never what is in them.
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
 
@@ -61,6 +64,7 @@ export const PERMISSIONS = {
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], atSignIn: true },
     { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE], atSignIn: true },
+    { id: 'files', what: 'Show the names of Drive files you link to', scopes: [GOOGLE_DRIVE_SCOPE], atSignIn: true },
   ],
   microsoft: [
     // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh
@@ -74,6 +78,8 @@ export const PERMISSIONS = {
     // With Contacts.Read, which Outlook contacts are read with: Microsoft grants each scope apart.
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
     { id: 'tasks', what: 'Show and change your tasks', scopes: [TASKS_SCOPE] },
+    // Asked for at sign-in, as Google's is; where an organisation allows mail but not this, signing in falls back to mail.
+    { id: 'files', what: 'Show the names of OneDrive and SharePoint files you link to', scopes: [FILES_SCOPE], atSignIn: true },
   ],
 }
 

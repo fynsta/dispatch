@@ -1,0 +1,11 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "files": {
+    "mila@gmail.com": [{ "link": "https://docs.google.com/spreadsheets/d/1Q3bUdGeTnUmBeRs2026/edit?usp=sharing", "name": "Q3 Budget – Northwind" }]
+  },
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to Thursday. Could you send the plan beforehand?\n\nAnna", "minutesAgo": 90 },
+    { "from": "Jonas Weber <jonas@acme.test>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "minutesAgo": 200, "seen": true }
+  ]
+}

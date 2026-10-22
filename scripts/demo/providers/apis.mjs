@@ -4,6 +4,7 @@
 // the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
 // to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
+import { documentOf } from '../../../server/doclinks.js'
 import { PERMISSIONS } from '../../../server/oauth.js'
 import { fakeTasks } from '../../../test/fake-tasks.js'
 
@@ -14,6 +15,8 @@ const GRAPH_READ_CONTACTS = ['https://graph.microsoft.com/Contacts.Read', 'https
 const GRAPH_WRITE_CONTACTS = 'https://graph.microsoft.com/Contacts.ReadWrite'
 const GOOGLE_TASKS = 'https://www.googleapis.com/auth/tasks'
 const GRAPH_TASKS = 'https://graph.microsoft.com/Tasks.ReadWrite'
+const DRIVE = 'https://www.googleapis.com/auth/drive.metadata.readonly'
+const GRAPH_FILES = 'https://graph.microsoft.com/Files.Read.All'
 // What Microsoft asks for with every token, which needs no consent of its own here.
 const BASIC = new Set(['openid', 'email', 'profile', 'offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'])
 
@@ -25,10 +28,11 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
  * list of { name, email, organization }) and `allowed` (by account address: PERMISSIONS ids granted besides sign-in's).
  * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
- * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs.
+ * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
+ * account address: [{ link, name }]) are the documents its Drive or OneDrive has, which their links are named by.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, welcome = false, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, welcome = false, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -192,8 +196,22 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
   }
 
+  /** A document's name, by Drive's file ID or the link Graph's shares have it by, where the account has it and allowed it. */
+  function document(url, email) {
+    const google = url.host === 'www.googleapis.com' && url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)
+    const shared = url.host === 'graph.microsoft.com' && url.pathname.match(/^\/v1\.0\/shares\/u!([^/]+)\/driveItem$/)
+    if (!google && !shared) return null
+    if (!has(email, [google ? DRIVE : GRAPH_FILES])) return google ? scopeShort(403) : answer({ error: { code: 'accessDenied', message: 'Access denied.' } }, 403)
+    const file = (files[email] ?? []).find((f) =>
+      google ? documentOf(f.link)?.id === decodeURIComponent(google[1]) : f.link === Buffer.from(shared[1], 'base64url').toString(),
+    )
+    return file ? answer({ name: file.name }) : answer({ error: { code: 404, message: 'File not found.' } }, 404)
+  }
+
   async function fetch(input, init) {
     const url = new URL(String(input))
+    const named = document(url, whose(init))
+    if (named) return named
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return realFetch(input, init)
     if (url.host === 'oauth2.googleapis.com') return token('google', new URLSearchParams(String(init.body)))
     if (url.host === 'login.microsoftonline.com') return token('microsoft', new URLSearchParams(String(init.body)))

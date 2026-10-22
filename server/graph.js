@@ -16,6 +16,9 @@ export const CONTACTS_WRITE_SCOPE = 'https://graph.microsoft.com/Contacts.ReadWr
 export const CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite'
 // Microsoft To Do (see mstodo.js), asked for apart, as calendars are, when an account's tasks are first shown.
 export const TASKS_SCOPE = 'https://graph.microsoft.com/Tasks.ReadWrite'
+// The names of OneDrive and SharePoint files the user links to, which a link pasted into the composer shows in its place
+// (see doclinks.js); signing in asks for it.
+export const FILES_SCOPE = 'https://graph.microsoft.com/Files.Read.All'
 
 /**
  * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy

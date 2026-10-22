@@ -3823,42 +3823,180 @@ summary {
   min-height: 0;
 }
 
-/* The text, and the matches find marks behind it, laid out alike, so each mark sits under its words. */
-.composer textarea,
-.find-marks {
-  padding: var(--s5) var(--s6);
-  font-size: var(--text-md);
-  line-height: 1.65;
-  scrollbar-gutter: stable;
-}
-
-.composer textarea {
+/* The text, formatted as it is written (Editor.tsx): the toolbar, then the text, which scrolls under it. */
+.rich {
   position: relative;
   flex: 1;
-  border: 0;
-  outline: 0;
-  resize: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rich-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: var(--s1) calc(var(--s6) - 6px) 0;
+}
+
+.rich-tools .icon.small {
+  width: 26px;
+  height: 26px;
+}
+
+.rich-tools .icon[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent);
+}
+
+.rich-tools .icon:disabled {
+  opacity: 0.35;
   background: none;
 }
 
-.find-marks {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
+.rich-gap {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--s1);
+  background: var(--line);
+}
+
+.rich-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.rich-text {
+  min-height: 100%;
+  padding: var(--s3) var(--s6) var(--s5);
+  font-size: var(--text-md);
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  color: transparent;
+  outline: 0;
+}
+
+/* Each line is a paragraph of its own, as in the mail it becomes; a blank line one with nothing in it. */
+.rich-text p,
+.rich-text ul,
+.rich-text ol,
+.rich-text blockquote {
+  margin: 0;
+}
+
+.rich-text h1,
+.rich-text h2,
+.rich-text h3 {
+  margin: 0.3em 0 0.15em;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.rich-text h1 {
+  font-size: 1.4em;
+}
+
+.rich-text h2 {
+  font-size: 1.2em;
+}
+
+.rich-text h3 {
+  font-size: 1.05em;
+}
+
+.rich-text ul,
+.rich-text ol {
+  padding-left: 1.6em;
+}
+
+.rich-text blockquote {
+  padding-left: 1ex;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+
+.rich-text a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rich-text code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--chip);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.9em;
+}
+
+.rich-text img {
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.rich-text img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+.rich-text.empty::before {
+  content: attr(placeholder);
+  position: absolute;
+  color: var(--faint);
   pointer-events: none;
 }
 
-.find-marks mark {
+.rich-text[readonly] {
+  color: var(--muted);
+}
+
+.rich-text .find-mark {
   border-radius: 3px;
-  color: transparent;
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-.find-marks mark[data-current] {
+.rich-text .find-mark[data-current] {
   background: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+/* ⌘K: the address of a link, under the words it is for. */
+.rich-link {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: min(360px, calc(100% - var(--s4)));
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+}
+
+.rich-link input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+
+.ProseMirror {
+  position: relative;
+  word-wrap: break-word;
+  font-variant-ligatures: none;
+}
+
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.ProseMirror-hideselection {
+  caret-color: transparent;
 }
 
 /* ⌘F in the composer: what to find, and with ⌘⌥F what to put in its place. */
@@ -6063,10 +6201,6 @@ button.tag.label:hover {
   width: auto;
   margin: 0;
   accent-color: var(--accent);
-}
-
-.composer textarea[readonly] {
-  color: var(--muted);
 }
 
 @keyframes pulse {

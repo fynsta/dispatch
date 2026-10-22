@@ -171,7 +171,8 @@ npm run package</code></pre>
             <p>
               Settings groups its sections: Accounts, Calendars and Tasks sit together under Your accounts, and each account in the list says what Dispatch uses it for. A Google or
               Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
-              signatures, showing people's pictures and who they are, saving people to your contacts, and your calendars and tasks. Google is asked for all of them at once when you add the
+              signatures, showing people's pictures and who they are, saving people to your contacts, your calendars and tasks, and the names of the Drive, OneDrive
+              and SharePoint files you link to. Google is asked for all of them at once when you add the
               account, on one consent page, and shows the calendars and tasks it allowed at once. You may have unticked one there, or your organisation's admin may not
               have approved it. Hovering one names its exact scopes. <strong>Ask</strong> beside one signs in for it, and <strong>Allow everything</strong> for everything missing. The account works without them: what isn't allowed
               says so when you try it, as when a mail server lacks a feature.
@@ -614,23 +615,32 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/composer.webp" alt="The composer, with To, Subject, a message in Markdown with bold, italics and a list, the signature, Send, then the icons for Later, Remind, Attach, Template, Dictate and Password, Discard at the far right, and beside the close button the one that opens it in a window of its own." width="2000" height="1250" loading="lazy" />
-            <figcaption>The composer. Markdown goes out as formatted HTML beside plain text.</figcaption>
+            <img src="images/composer.webp" alt="The composer, with To, Subject, the formatting buttons, a message with bold, italics and a list, the signature, Send, then the icons for Later, Remind, Attach, Template, Dictate and Password, Discard at the far right, and beside the close button the one that opens it in a window of its own." width="2000" height="1250" loading="lazy" />
+            <figcaption>The composer. It formats as you write, and goes out as formatted HTML beside plain text.</figcaption>
           </figure>
           <div class="prose">
             <h3>Formatting</h3>
             <p>
-              Messages are written in Markdown, with shortcuts that write it for you. A formatted message goes out as HTML beside plain text; one without formatting,
-              as plain text alone. A reply or forward of formatted mail quotes it with its formatting.
+              The composer formats as you write: bold shows bold and a list as a list, with no marks to see. The buttons above the text, or the keys below, format
+              what is selected, and Markdown typed formats as you type it: <code>**so**</code>, <code>*so*</code>, <code>`so`</code>, <code>~~so~~</code>, and at the
+              start of a line <code>- </code>, <code>1. </code>, <code>&gt; </code> and <code># </code>; <kbd>⌫</kbd> right after takes it back. A message is still
+              kept and sent as Markdown: a formatted one goes out as HTML beside plain text; one without formatting, as plain text alone. A reply or forward of
+              formatted mail quotes it with its formatting.
             </p>
             <table>
               <tbody>
                 <tr><td><kbd>⌘B</kbd></td><td>Bold</td></tr>
                 <tr><td><kbd>⌘I</kbd></td><td>Italic</td></tr>
-                <tr><td><kbd>⌘K</kbd></td><td>A link</td></tr>
+                <tr><td><kbd>⌘⇧X</kbd></td><td>Struck through</td></tr>
+                <tr><td><kbd>⌘E</kbd></td><td>Code</td></tr>
+                <tr><td><kbd>⌘K</kbd></td><td>A link: it asks for the address, and an empty one takes the link off. What is selected that is an address links to itself.</td></tr>
                 <tr><td><kbd>⌘⇧8</kbd></td><td>A bulleted list</td></tr>
                 <tr><td><kbd>⌘⇧7</kbd></td><td>A numbered list</td></tr>
                 <tr><td><kbd>⌘⇧9</kbd></td><td>A quote</td></tr>
+                <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Indent a list item more, or less</td></tr>
+                <tr><td><kbd>⌘Z</kbd> <kbd>⌘⇧Z</kbd></td><td>Undo, redo</td></tr>
+                <tr><td>Paste</td><td>Formatted text keeps its formatting, from a web page, Word or Google Docs. Markdown shows what it formats, also as text from a code editor. <kbd>⌘⇧V</kbd> pastes it plain.</td></tr>
+                <tr><td>Paste an address</td><td>Over words, it links them. Alone, a Google Docs, Sheets, Slides or Drive link, or a OneDrive or SharePoint one, shows the document's name in its place, as the account it's from, or another, sees it; <kbd>⌘Z</kbd> puts the link back.</td></tr>
                 <tr><td>Paste or drop an image</td><td>It goes in where the caret is.</td></tr>
                 <tr><td>Drop other files</td><td>On the message or beside it: they are attached. On the window with no message open: a new one starts with them.</td></tr>
               </tbody>
@@ -1385,6 +1395,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘⇧O</kbd></td><td>Open the draft in its own window</td></tr>
                     <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
+                    <tr><td><kbd>⌘⇧X</kbd> <kbd>⌘E</kbd></td><td>Struck through / code</td></tr>
                     <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
                     <tr><td><kbd>⌘⇧9</kbd></td><td>Quote</td></tr>
                     <tr><td><kbd>;</kbd></td><td>Snippet or template</td></tr>

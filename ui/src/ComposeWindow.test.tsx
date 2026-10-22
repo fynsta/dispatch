@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeEvents, FakeServer } from '../../test/fake-backend'
 import type { Draft } from './api'
+import type { RichText } from './Editor'
 import { ComposeWindow } from './ComposeWindow'
 import { parse } from './times'
 
@@ -17,7 +18,7 @@ function open(opened: { draft: Draft; error?: string } = { draft }) {
   return server
 }
 
-const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 
 afterEach(() => {
   vi.unstubAllGlobals()

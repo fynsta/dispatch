@@ -104,4 +104,5 @@ export default {
   '⌘D dictates.': '⌘D diktiert.',
   'Share availability': 'Verfügbarkeit teilen',
   'Share availability: a link to book a time with you': 'Verfügbarkeit teilen: ein Link, um eine Zeit mit dir zu buchen',
+  Message: 'Nachricht',
 } satisfies Record<string, string>

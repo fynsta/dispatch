@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, fie
   const seen = []
   const bar = () => $('.write-bar')
   const line = () => bar()?.querySelector('input')
-  const own = () => ($('.composer textarea')?.value ?? '').split('\n\n-- \n')[0].replace(/\n/g, ' ⏎ ')
+  const own = () => ($('.composer .rich-text')?.value ?? '').split('\n\n-- \n')[0].replace(/\n/g, ' ⏎ ')
   const until = async (done, ms = 20000) => {
     for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
   }

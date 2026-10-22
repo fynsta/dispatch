@@ -35,6 +35,7 @@ import { notice } from './notice.js'
 import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
+import { documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 import * as pictures from './pictures.js'
 import { withTasks } from './query.js'
@@ -586,6 +587,13 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const own = { smime: Boolean(smimeInfo(account.id)), pgp: Boolean(pgpInfo(account.id)) }
     const { method, missing, problem } = await encryptionTo(String(req.query.addresses ?? '').split(',').filter(Boolean), own)
     res.json({ method, missing, problem })
+  })
+
+  // The name of the shared document a link pasted into the composer is to, as the message's account, or another, sees it.
+  app.get('/api/links/name', async (req, res) => {
+    const first = String(req.query.account ?? '')
+    const accounts = listAccounts()
+    res.json({ name: await documentName(String(req.query.url ?? ''), [...accounts.filter((a) => a.id === first), ...accounts.filter((a) => a.id !== first)]) })
   })
 
   // Looks for the PGP keys of `addresses` in their domains' Web Key Directories and at keys.openpgp.org, as the user asks.

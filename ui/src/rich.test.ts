@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import { normalized, parseMarkdown, parser, schema, serialize, sliceOfMarkdown, toOffset, toPosition } from './rich'
+
+const { doc, paragraph: p, bullet_list, ordered_list, list_item, blockquote, heading, image } = schema.nodes
+const { strong, em, link, code, strike } = schema.marks
+const t = (text: string, ...marks: ReturnType<typeof strong.create>[]) => schema.text(text, marks)
+const md = (d: ReturnType<typeof doc.create>) => serialize(d).markdown
+
+describe('Markdown read and written back', () => {
+  it.each([
+    'Hi Anna,\n\nthanks for the files.\n\n-- \nFynn',
+    '**bold**, *italic* and _italic_, ~~struck~~, `code`',
+    'A [link](https://example.com/a) and https://example.com/bare.',
+    '- one\n- two\n  more of two\n  - nested\n- three',
+    '3. third\n4. fourth',
+    '> quoted\n>\n> > deeper',
+    '# Heading\n## Smaller\nText',
+    '![logo.png](cid:abc@dispatch)',
+    'un*believ*able',
+    '\\- not a list, \\> not a quote, 1\\. not a number',
+    'snake_case and a\\*b',
+    '',
+    '\n\n',
+  ])('%j', (text) => {
+    const written = md(parseMarkdown(text))
+    // What is written reads back as the same document, and the second time is written the same.
+    expect(parseMarkdown(written).eq(parseMarkdown(text))).toBe(true)
+    expect(md(parseMarkdown(written))).toBe(written)
+  })
+
+  it('keeps Markdown as it was typed where it can', () => {
+    for (const text of ['Hi Anna,\n\nthanks.\n\n-- \nFynn', '**bold** and *italic*', '- one\n- two', '> quoted', 'https://example.com'])
+      expect(md(parseMarkdown(text))).toBe(text)
+  })
+
+  it('reads one line as one paragraph and a blank line as an empty one', () => {
+    expect(parseMarkdown('a\nb\n\nc').eq(doc.create(null, [p.create(null, t('a')), p.create(null, t('b')), p.create(), p.create(null, t('c'))]))).toBe(true)
+  })
+})
+
+describe('formatting written as Markdown', () => {
+  const written = (...content: ReturnType<typeof t>[]) => md(doc.create(null, p.create(null, content)))
+
+  it('marks what is formatted, with spaces outside the marks', () => {
+    expect(written(t('so '), t('bold ', strong.create()), t('here'))).toBe('so **bold** here')
+    expect(written(t('so', em.create()), t(' it'))).toBe('*so* it')
+    expect(written(t('un'), t('believ', em.create()), t('able'))).toBe('un*believ*able')
+    // Beside each other, where *so* and **so** would read back otherwise, the other marks.
+    expect(written(t('a '), t('b', strong.create()), t('c', strong.create(), em.create()), t(' d'))).toBe('a __b*c*__ d')
+    expect(written(t('a '), t('b', strong.create(), em.create()), t(' d'))).toBe('a ***b*** d')
+    expect(written(t('a '), t('b', em.create()), t('c', em.create(), strong.create()), t(' d'))).toBe('a *b**c*** d')
+    expect(written(t('gone', strike.create()))).toBe('~~gone~~')
+    expect(written(t('npm *test*', code.create()))).toBe('`npm *test*`')
+  })
+
+  it('writes links, and an address that links to itself as the address alone', () => {
+    const to = (href: string) => link.create({ href })
+    expect(written(t('the '), t('site', to('https://example.com')))).toBe('the [site](https://example.com)')
+    expect(written(t('https://example.com', to('https://example.com')), t(' now'))).toBe('https://example.com now')
+    expect(written(t('https://example.com', to('https://example.com')), t('.'))).toBe('https://example.com.')
+    expect(written(t('a [1]', to('https://example.com/a b)')))).toBe('[a \\[1\\]](https://example.com/a%20b%29)')
+  })
+
+  it('escapes what would format, and nothing else', () => {
+    expect(written(t('2*3 = 6, a_b, _c_, ~~d~~, [e](f)'))).toBe('2\\*3 = 6, a_b, \\_c\\_, \\~\\~d\\~\\~, [e\\](f)')
+    expect(written(t('- not a list'))).toBe('\\- not a list')
+    expect(written(t('# not a heading'))).toBe('\\# not a heading')
+    expect(written(t('C:\\Users and \\*'))).toBe('C:\\Users and \\\\\\*')
+  })
+
+  it('writes images', () => {
+    expect(md(doc.create(null, p.create(null, image.create({ src: 'cid:x@dispatch', alt: 'a [b]' }))))).toBe('![a b](cid:x@dispatch)')
+  })
+})
+
+describe('positions', () => {
+  it('maps the document to the Markdown and back', () => {
+    const d = parseMarkdown('Hi **Anna**,\n- one')
+    const { anchors, text } = serialize(d)
+    expect(text).toBe('Hi Anna,\none')
+    // "Hi |" is 3 in both; "Anna|" is after the opening marks; the list item's text is after "- ".
+    expect(toOffset(anchors, 1 + 3)).toBe(3)
+    expect(toOffset(anchors, 1 + 4)).toBe(6)
+    expect(toOffset(anchors, 1 + 7)).toBe(9)
+    expect(toPosition(anchors, 9)).toBe(8)
+    const item = d.child(1).firstChild!.firstChild!
+    const at = d.content.size - 2 - item.nodeSize
+    expect(toOffset(anchors, at + 1)).toBe('Hi **Anna**,\n- '.length)
+    expect(toPosition(anchors, 'Hi **Anna**,\n- o'.length)).toBe(at + 2)
+  })
+})
+
+describe('pasting', () => {
+  const pasted = (html: string) => {
+    const div = document.createElement('div')
+    div.innerHTML = html
+    const { content } = normalized(parser.parseSlice(div))
+    return md(content.firstChild!.isInline ? doc.create(null, p.create(null, content)) : doc.create(null, content))
+  }
+
+  it('reads formatted HTML', () => {
+    expect(pasted('<p>One <b>two</b></p><p>Three<br>four</p>')).toBe('One **two**\n\nThree\nfour')
+    expect(pasted('<ul><li>a</li><li>b</li></ul><h4>Deep</h4>')).toBe('- a\n- b\n### Deep')
+    // Google Docs: a <b> around it all that isn't bold, and spans that are.
+    expect(pasted('<b style="font-weight:normal"><span style="font-weight:700">Bold</span> <span style="font-style:italic">it</span></b>')).toBe('**Bold** *it*')
+    expect(pasted('<div>line</div><div><br></div><div>after</div>')).toBe('line\n\nafter')
+  })
+
+  it('reads Markdown as what it formats', () => {
+    const slice = sliceOfMarkdown('**Hi** there\n- a\n')
+    expect(md(doc.create(null, slice.content))).toBe('**Hi** there\n- a')
+    expect(slice.openStart).toBe(1)
+    expect(slice.openEnd).toBe(0)
+  })
+
+  it('keeps quotes, lists and headings apart from the text', () => {
+    expect(md(doc.create(null, [blockquote.create(null, p.create(null, t('q'))), bullet_list.create(null, list_item.create(null, p.create(null, t('x')))), ordered_list.create({ order: 2 }, list_item.create(null, p.create(null, t('y')))), heading.create({ level: 2 }, t('h'))]))).toBe('> q\n- x\n2. y\n## h')
+  })
+})

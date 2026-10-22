@@ -17,7 +17,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, button, row }) => {
   await say('R carries on with the reply begun, rather than starting another', 2000)
   await press('R', () => keydown(document.body, 'r'))
   await sleep(1500)
-  seen.push(`composer: ${$('.composer') ? 'open' : 'closed'}, text: ${$('.composer textarea')?.value.split('\n')[0]}`)
+  seen.push(`composer: ${$('.composer') ? 'open' : 'closed'}, text: ${$('.composer .rich-text')?.value.split('\n')[0]}`)
   await sleep(1200)
   await press('Esc', () => keyHere('Escape'))
   await sleep(1500)

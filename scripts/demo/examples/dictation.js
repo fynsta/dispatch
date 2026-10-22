@@ -6,7 +6,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, row, speak }) => {
   const seen = []
   const strip = () => $('.dictation')?.textContent.replace(/\s+/g, ' ').trim() ?? 'no strip'
   // What is written above the signature, read without moving the caret, as top() would.
-  const text = () => $('.composer textarea').value.split('\n\n--')[0]
+  const text = () => $('.composer .rich-text').value.split('\n\n--')[0]
 
   await say('Dictation: say a reply instead of typing it', 2000)
   await click(row(/Workshop/))

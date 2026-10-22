@@ -74,11 +74,13 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Feature | Server | UI |
 | --- | --- | --- |
 | Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `Composer.tsx`, `forgotten.ts` |
-| Find and replace in the composer: the bar, the matches marked behind the text | | `find.ts` (`matchesIn`, `replaceAll`), `Composer.tsx` (`openFind`, `replace`, `find-marks`) |
+| Find and replace in the composer: the bar, the matches marked in the text | | `find.ts` (`matchesIn`), `Composer.tsx` (`openFind`, `replace`), `Editor.tsx` (`found`) |
 | Spelling: on or off, suggestions on a right-click | `main.js` (`offerSpelling`) | `Writing.tsx` (the switch), `Composer.tsx` (`spellcheck`) |
 | Dictation, ⌘D (see [VOICE.md](VOICE.md)): the microphone in the page, engines (Apple's through `native/speech/`, Whisper, speech providers), sessions, spoken commands, Tidy up | `voice.js` (settings, engines, sessions), `phrases.js` (cutting at pauses, WAV), `speech.js` (providers and keys), `whisper.js` (whisper.cpp's server, models), `/api/voice…` in `index.js`, `write.js` (`tidy`); `main.js` (`microphone`, `hearOnlyHere`); `native/speech/main.swift` (built by `scripts/build-speech.sh`) | `voice.ts` and `pcm-worklet.js` (audio to the server), `Dictation.tsx` (`useDictation`, the strip, `useSpokenLine`, `DictationSettings`), `spoken.ts` (commands, language, fitting phrases in), `Composer.tsx` (`hear`, `obey`, `tidy`), `Ai.tsx` (⌘D in the ⌘J lines), `App.tsx` (`dictate-reply`) |
 | Drafts kept on this Mac while written, and until Drafts takes them | `kept.js`, `/api/kept`, `saveToDrafts` in `index.js` | `Composer.tsx` (`keep`, `close`), `App.tsx` (`showDraft`, `keepAside`, `openKept`) |
-| Markdown → HTML mail, quotes | `format.js` | `markdown.ts` (editing shortcuts) |
+| Markdown → HTML mail, quotes | `markdown.js` (Markdown → HTML, shared with the UI), `format.js` | |
+| The composer's text, formatted as written: the toolbar, keys and Markdown typed, the link field, pasting (Markdown, HTML, links), find's marks; kept as Markdown, its element answering as a text area in Markdown positions | | `Editor.tsx` (`RichText`), `rich.ts` (schema, `parseMarkdown`, `serialize`, positions) |
+| A shared document's name for its link pasted alone: Google Drive, OneDrive, SharePoint (the `files` permission) | `doclinks.js`, `/api/links/name`, `oauth.js` (`PERMISSIONS`) | `Composer.tsx` (`documentName`), `Editor.tsx` (`pasteLink`) |
 | Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
 | Sending, Undo | `send.js`, `/api/send` | `App.tsx` (`send`) |
 | Addresses and suggestions | `/api/contacts` | `AddressInput.tsx` |

@@ -99,7 +99,9 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   await sleep(500)
   keydown(field('To'), 'Enter')
   await typeIn(field('Subject'), 'Re: Q3 numbers', 10)
-  await typeIn(top(), 'Hi Jonas,\n\nthanks, these look **great**. Two things for the board:\n\n- the *new plans* on their own slide\n- churn next to revenue\n\nThe deck is attached.', 5)
+  // Typed as in the composer, where ↵ in a list starts the next item and twice ends it.
+  await typeIn(top(), 'Hi Jonas,\n\nthanks, these look **great**. Two things for the board:\n\n- the *new plans* on their own slide\nchurn next to revenue\n\n\nThe deck is attached.', 5)
+  seen.push(`composer: ${JSON.stringify($('.composer .rich-text').value)}`)
   await sleep(400)
   await shot('composer')
   keyHere('Enter', { metaKey: true })

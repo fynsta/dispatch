@@ -6,6 +6,7 @@ import { account, FakeServer, Refusal } from '../../test/fake-backend'
 import type { Attachment, Draft } from './api'
 import { Composer } from './Composer'
 import { signatureBlock } from './drafts'
+import type { RichText } from './Editor'
 import { parse } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -21,7 +22,7 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
 
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
-const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
 const offered = () => screen.queryAllByRole('option').map((o) => o.querySelector('strong')!.textContent)
@@ -92,11 +93,11 @@ describe('spelling', () => {
   it('checks the subject and the body, unless Settings → Writing has it off', () => {
     open()
     expect(field('Subject')).toHaveAttribute('spellcheck', 'true')
-    expect(document.querySelector('.composer textarea')).toHaveAttribute('spellcheck', 'true')
+    expect(document.querySelector('.composer .rich-text')).toHaveAttribute('spellcheck', 'true')
     cleanup()
     open({}, { spellcheck: false })
     expect(field('Subject')).toHaveAttribute('spellcheck', 'false')
-    expect(document.querySelector('.composer textarea')).toHaveAttribute('spellcheck', 'false')
+    expect(document.querySelector('.composer .rich-text')).toHaveAttribute('spellcheck', 'false')
   })
 })
 
@@ -792,7 +793,7 @@ describe('find and replace', () => {
   const finder = () => screen.getByRole('textbox', { name: 'Find' }) as HTMLInputElement
   const replacer = () => screen.getByRole('textbox', { name: 'Replace with' }) as HTMLInputElement
   const count = () => document.querySelector('.find-bar [aria-live]')?.textContent
-  const marked = () => [...document.querySelectorAll('.find-marks mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent))
+  const marked = () => [...document.querySelectorAll('.rich-text .find-mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent))
 
   it('finds with ⌘F, marking each match and going through them with ↵, ⇧↵ and ⌘G', () => {
     open({ text: 'Lunch on Friday? Friday works, or friday next week.' })
@@ -865,26 +866,54 @@ describe('find and replace', () => {
 describe('formatting', () => {
   const select = (start: number, end = start) => body().setSelectionRange(start, end)
 
-  it('makes the selection bold with ⌘B and italic with ⌘I, as Markdown', () => {
+  it('makes the selection bold with ⌘B and italic with ⌘I, kept as Markdown', () => {
     open({ text: 'Say hello' })
     select(4, 9)
     fireEvent.keyDown(body(), { key: 'b', metaKey: true })
     expect(body().value).toBe('Say **hello**')
+    expect(body().querySelector('strong')?.textContent).toBe('hello')
     expect([body().selectionStart, body().selectionEnd]).toEqual([6, 11])
     fireEvent.keyDown(body(), { key: 'i', metaKey: true })
     expect(body().value).toBe('Say ***hello***')
+    expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Italic' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Italic' }))
+    expect(body().value).toBe('Say **hello**')
   })
 
-  it('links with ⌘K, and leaves the command palette to the app', () => {
+  it('links with ⌘K, asking for the address, and leaves the command palette to the app', () => {
     const outside = vi.fn()
     window.addEventListener('keydown', outside)
     open({ text: 'the plan' })
     select(0, 8)
     fireEvent.keyDown(body(), { key: 'k', metaKey: true })
     window.removeEventListener('keydown', outside)
-    expect(body().value).toBe('[the plan]()')
-    expect(body().selectionStart).toBe(11)
     expect(outside).not.toHaveBeenCalled()
+    const address = screen.getByRole('textbox', { name: 'Address' })
+    expect(address).toHaveFocus()
+    type(address, 'example.com/plan')
+    fireEvent.submit(address)
+    expect(body().value).toBe('[the plan](https://example.com/plan)')
+    expect(body().querySelector('a')).toHaveAttribute('href', 'https://example.com/plan')
+    // Again on the link, the field has its address; emptied, the words are no longer a link.
+    select(2)
+    fireEvent.keyDown(body(), { key: 'k', metaKey: true })
+    expect(screen.getByRole('textbox', { name: 'Address' })).toHaveValue('https://example.com/plan')
+    type(screen.getByRole('textbox', { name: 'Address' }), '')
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Address' }))
+    expect(body().value).toBe('the plan')
+  })
+
+  it('links what is selected to itself with ⌘K where it is an address, and Esc in the field only closes it', () => {
+    const { onClose } = open({ text: 'see www.example.com' })
+    select(4, 19)
+    fireEvent.keyDown(body(), { key: 'k', metaKey: true })
+    expect(body().value).toBe('see [www.example.com](https://www.example.com)')
+    select(0, 3)
+    fireEvent.keyDown(body(), { key: 'k', metaKey: true })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Address' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'Address' })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('makes lists and quotes with ⌘⇧8, ⌘⇧7 and ⌘⇧9, and carries a list on with Enter', () => {
@@ -892,12 +921,30 @@ describe('formatting', () => {
     select(5)
     fireEvent.keyDown(body(), { key: '*', code: 'Digit8', metaKey: true, shiftKey: true })
     expect(body().value).toBe('- bread')
+    expect(body().querySelector('ul li')?.textContent).toBe('bread')
     fireEvent.keyDown(body(), { key: 'Enter' })
     expect(body().value).toBe('- bread\n- ')
     fireEvent.keyDown(body(), { key: 'Enter' })
     expect(body().value).toBe('- bread\n')
     fireEvent.keyDown(body(), { key: '(', code: 'Digit9', metaKey: true, shiftKey: true })
-    expect(body().value).toBe('- bread\n> ')
+    expect(body().value).toBe('- bread\n>')
+    expect(body().querySelector('blockquote')).toBeInTheDocument()
+    select(0)
+    fireEvent.keyDown(body(), { key: '&', code: 'Digit7', metaKey: true, shiftKey: true })
+    expect(body().value).toBe('1. bread\n>')
+  })
+
+  it('shows Markdown in the draft formatted', () => {
+    open({ text: '# Plan\n**Bold** and *italic*, ~~gone~~, `code`, a [link](https://example.com)\n- one\n> quoted' })
+    expect(body().querySelector('h1')?.textContent).toBe('Plan')
+    expect(body().querySelector('strong')?.textContent).toBe('Bold')
+    expect(body().querySelector('em')?.textContent).toBe('italic')
+    expect(body().querySelector('s')?.textContent).toBe('gone')
+    expect(body().querySelector('code')?.textContent).toBe('code')
+    expect(body().querySelector('a')).toHaveAttribute('href', 'https://example.com')
+    expect(body().querySelector('li')?.textContent).toBe('one')
+    expect(body().querySelector('blockquote')?.textContent).toBe('quoted')
+    expect(body().textContent).not.toContain('**')
   })
 
   it('still sends with ⌘↵ from a list', async () => {
@@ -911,7 +958,7 @@ describe('formatting', () => {
   it('puts a pasted image in the text where the caret is, to be sent by its cid:', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Look', text: 'Look:  Nice?' })
     select(6)
-    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } })
+    fireEvent.paste(body(), { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })], getData: () => '' } })
     await waitFor(() => expect(body().value).toMatch(/^Look: !\[image\.png\]\(cid:[\w-]+@dispatch\) Nice\?$/))
     // An image in the text is not one of the files listed.
     expect(screen.queryByText('image.png')).toBeNull()
@@ -932,10 +979,52 @@ describe('formatting', () => {
     expect(screen.queryByText('photo.png')).toBeNull()
   })
 
-  it('leaves pasted text to the text area', () => {
+  const clipboard = (data: Record<string, string>) => ({ clipboardData: { files: [], types: Object.keys(data), getData: (type: string) => data[type] ?? '' } })
+
+  it('pastes Markdown as what it formats, and formatted text as it was', () => {
     open({ text: '' })
-    const pasted = fireEvent.paste(body(), { clipboardData: { files: [], getData: () => 'words' } })
-    expect(pasted).toBe(true)
+    body().focus()
+    fireEvent.paste(body(), clipboard({ 'text/plain': '**Agenda**\n- one\n- two' }))
+    expect(body().value).toBe('**Agenda**\n- one\n- two')
+    expect(body().querySelector('strong')?.textContent).toBe('Agenda')
+    body().value = ''
+    fireEvent.input(body())
+    // From a code editor: Markdown shown as text, which is what was meant.
+    fireEvent.paste(body(), clipboard({ 'text/plain': '# Notes\n*soon*', 'text/html': '<div><span># Notes</span></div><div><span>*soon*</span></div>' }))
+    expect(body().value).toBe('# Notes\n*soon*')
+    body().value = ''
+    fireEvent.input(body())
+    fireEvent.paste(body(), clipboard({ 'text/plain': 'Hello world', 'text/html': '<p>Hello <b>world</b></p><ul><li>a</li></ul>' }))
+    // A paragraph keeps the blank line after it, as it showed.
+    expect(body().value).toBe('Hello **world**\n\n- a')
+  })
+
+  it('pastes text that only happens to have stars in it as it is', () => {
+    open({ text: '' })
+    body().focus()
+    fireEvent.paste(body(), clipboard({ 'text/plain': '2*3*4 = 24' }))
+    expect(body().value).toBe('2\\*3\\*4 = 24')
+    expect(body().textContent).toBe('2*3*4 = 24')
+  })
+
+  it('links what is selected to an address pasted over it', () => {
+    open({ text: 'the plan' })
+    select(4, 8)
+    fireEvent.paste(body(), clipboard({ 'text/plain': 'https://example.com/plan' }))
+    expect(body().value).toBe('the [plan](https://example.com/plan)')
+  })
+
+  it('puts the name of a shared document in place of its link pasted alone, which ⌘Z takes back', async () => {
+    const { server } = open({ text: 'See ' })
+    const link = 'https://docs.google.com/document/d/1AbCdEfGhIjK/edit'
+    server.on('GET links/name', ({ params }) => ({ name: params.get('url') === link && params.get('account') === 'a1' ? 'Q3 Budget' : null }))
+    select(4)
+    fireEvent.paste(body(), clipboard({ 'text/plain': link }))
+    expect(body().value).toBe(`See ${link}`)
+    await waitFor(() => expect(body().value).toBe(`See [Q3 Budget](${link})`))
+    expect(body().querySelector('a')).toHaveAttribute('href', link)
+    fireEvent.keyDown(body(), { key: 'z', metaKey: true })
+    expect(body().value).toBe(`See ${link}`)
   })
 
   it('shows the formatted original a reply quotes on asking, and can leave it out', async () => {
@@ -1165,14 +1254,14 @@ describe('write with AI', () => {
     press(body(), 'j', { metaKey: true })
     expect(bar()).toBeNull()
     expect(screen.queryByText('Write with AI')).toBeNull()
-    expect(body().placeholder).toBe('Write your message…')
+    expect(body().getAttribute('placeholder')).toBe('Write your message…')
   })
 
   it('writes a new message above the signature from a line of instruction, and ⌘Z puts back what was there', async () => {
     const { server } = open({ to: 'Anna <anna@example.com>', subject: 'Lunch', text: '\n\n-- \nFynn' }, { ai: true, signatures: { a1: 'Fynn' } })
     const answer = streaming()
     server.on('POST ai/write', () => answer.response)
-    expect(body().placeholder).toBe('Write your message… ⌘J writes it with AI.')
+    expect(body().getAttribute('placeholder')).toBe('Write your message… ⌘J writes it with AI.')
     press(body(), 'j', { metaKey: true })
     expect(line()).toHaveFocus()
     expect(line().placeholder).toBe('What should it say?')

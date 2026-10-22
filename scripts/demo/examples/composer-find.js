@@ -3,7 +3,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, field, top }) => {
   const seen = []
   const count = () => $('.find-bar [aria-live]')?.textContent || 'nothing'
   const marked = () => [...document.querySelectorAll('.find-marks mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent)).join(' ')
-  const text = () => $('.composer textarea').value.split('\n\n').slice(0, 2).join(' / ')
+  const text = () => $('.composer .rich-text').value.split('\n\n').slice(0, 2).join(' / ')
   const finder = () => $('.find-bar input[aria-label="Find"]')
   const replacer = () => $('.find-bar input[aria-label="Replace with"]')
 

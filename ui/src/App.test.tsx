@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import { App } from './App'
+import type { RichText } from './Editor'
 import { applyAppearance } from './appearance'
 import { describe as describeTime, parse } from './times'
 
@@ -71,7 +72,7 @@ const reading = () => document.querySelector('.reader')
 const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
-const body = () => screen.getByPlaceholderText(/Write your message/) as HTMLTextAreaElement
+const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file')]
 const itemsOf = (server: FakeServer, subject: string) =>
   server.mail.filter((m) => m.folder === 'INBOX' && m.subject.endsWith(subject)).map(({ accountId, folder, uid, messageId }) => ({ accountId, folder, uid, messageId }))
@@ -2191,7 +2192,7 @@ describe('sending', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await toasted('“Re: Quarterly numbers” was not sent (Mailbox full), and goes to Drafts.')
     expect(field('Subject')).toHaveValue('Something else')
-    expect((body() as HTMLTextAreaElement).value).toContain('Half a thought')
+    expect((body() as RichText).value).toContain('Half a thought')
     expect([...server.kept.values()]).toContainEqual({ draft: expect.objectContaining({ subject: 'Re: Quarterly numbers' }), open: false })
   })
 

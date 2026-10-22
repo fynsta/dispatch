@@ -10,11 +10,12 @@ import { Dictated, DictationStrip, useDictation } from './Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
 import { firstName, isAddress, recipients, aboveSignature, signatureBlock, signatureOf, swapSignature } from './drafts'
-import { matchesIn, nearest, replaceAll, replaceOne } from './find'
+import { Editor, type RichText } from './Editor'
+import { matchesIn, nearest, replaceOne } from './find'
 import { mentionsAttachment } from './forgotten'
 import { locale, t, tn, tx } from './i18n'
-import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame } from './Reader'
+import { textOf, type Edit } from './rich'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
 import { shown } from './keys'
@@ -120,7 +121,7 @@ export function Composer(props: Props) {
   // What was asked about and sent anyway is not asked again.
   const waived = useRef(new Set<Asking['about']>())
   const subject = useRef<HTMLInputElement>(null)
-  const body = useRef<HTMLTextAreaElement>(null)
+  const body = useRef<RichText | null>(null)
   const files = useRef<HTMLInputElement>(null)
   const caret = useRef<[number, number] | null>(null)
   const [showQuote, setShowQuote] = useState(false)
@@ -556,7 +557,7 @@ export function Composer(props: Props) {
     ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
     : []
 
-  function notice(area: HTMLTextAreaElement) {
+  function notice(area: RichText) {
     const at = area.selectionStart
     const typed = at === area.selectionEnd && (snippets.length || templates.length) ? area.value.slice(0, at).match(/(?:^|\s);([\p{L}\p{N}_-]*)$/u) : null
     setTyping(typed ? { start: at - typed[1].length - 1, end: at, name: typed[1] } : null)
@@ -613,14 +614,12 @@ export function Composer(props: Props) {
     }
   }
 
-  /** Makes an edit as typing would, so ⌘Z takes it back; where the browser cannot, it changes the text itself. */
-  function apply({ from, to, insert, select }: Edit) {
+  /** Makes an edit as typing would, so ⌘Z takes it back. */
+  function apply(edit: Edit) {
     const area = body.current
     if (!area) return
-    caret.current = select
     area.focus()
-    area.setSelectionRange(from, to)
-    if (!document.execCommand?.('insertText', false, insert)) setDraft((d) => ({ ...d, text: d.text.slice(0, from) + insert + d.text.slice(to) }))
+    area.apply(edit)
   }
 
   // Find and replace in the text: ⌘F finds, ⌘⌥F replaces too. What was looked for stays for the next time it opens.
@@ -630,23 +629,26 @@ export function Composer(props: Props) {
   const [replaced, setReplaced] = useState<number | null>(null)
   const findField = useRef<HTMLInputElement>(null)
   const replaceField = useRef<HTMLInputElement>(null)
-  const marks = useRef<HTMLDivElement>(null)
   // Where the caret was as the bar opened: what is typed finds from there.
   const findFrom = useRef(0)
   const focusing = useRef<'find' | 'replace' | null>(null)
-  const matches = useMemo(() => (findBar ? matchesIn(draft.text, finding.query, finding.matchCase) : []), [findBar, draft.text, finding.query, finding.matchCase])
+  // Find looks in the text as it shows, not in the Markdown it is kept as.
+  const shownText = useMemo(() => (findBar ? textOf(draft.text) : ''), [findBar, draft.text])
+  const matches = useMemo(() => (findBar ? matchesIn(shownText, finding.query, finding.matchCase) : []), [findBar, shownText, finding.query, finding.matchCase])
   const match = matches.length ? Math.min(current, matches.length - 1) : -1
+  const found = useMemo(() => (findBar ? { ranges: matches, current: match } : null), [findBar, matches, match])
 
   /** Opens the bar, or goes to it, with what is selected in the text, if on one line, to look for. */
   function openFind(bar: 'find' | 'replace') {
     const area = body.current
-    const { selectionStart = 0, selectionEnd = 0 } = area ?? {}
-    const selected = draft.text.slice(selectionStart, selectionEnd)
+    const text = area?.text ?? ''
+    const [selectionStart, selectionEnd] = area?.textSelection ?? [0, 0]
+    const selected = text.slice(selectionStart, selectionEnd)
     const query = selected && !selected.includes('\n') && document.activeElement === area ? selected : finding.query
     if (!findBar) findFrom.current = selectionStart
     setFinding((f) => ({ ...f, query }))
     // Open already, it stays on the match it shows.
-    if (!findBar || query !== finding.query) setCurrent(nearest(matchesIn(draft.text, query, finding.matchCase), findFrom.current))
+    if (!findBar || query !== finding.query) setCurrent(nearest(matchesIn(text, query, finding.matchCase), findFrom.current))
     setReplaced(null)
     setFindBar((open) => (open === 'replace' ? open : bar))
     focusing.current = bar
@@ -664,7 +666,7 @@ export function Composer(props: Props) {
     const next = { ...finding, ...change }
     setFinding(next)
     setReplaced(null)
-    if ('query' in change || 'matchCase' in change) setCurrent(nearest(matchesIn(draft.text, next.query, next.matchCase), findFrom.current))
+    if ('query' in change || 'matchCase' in change) setCurrent(nearest(matchesIn(shownText, next.query, next.matchCase), findFrom.current))
   }
 
   /** ⌘G and ↵ go to the next match, ⌘⇧G and ⇧↵ to the one before, round again at the ends. */
@@ -673,32 +675,27 @@ export function Composer(props: Props) {
     setCurrent((match + step + matches.length) % matches.length)
   }
 
-  // The match gone to is selected in the text and scrolled to, while the bar has the keys.
+  // The match gone to is selected in the text, while the bar has the keys; the editor scrolls to it.
   useEffect(() => {
     const area = body.current
     if (!area || match < 0 || document.activeElement === area) return
-    area.setSelectionRange(...matches[match])
-    const mark = marks.current?.querySelector<HTMLElement>('mark[data-current]')
-    if (mark && (mark.offsetTop < area.scrollTop || mark.offsetTop + mark.offsetHeight > area.scrollTop + area.clientHeight))
-      area.scrollTop = mark.offsetTop - area.clientHeight / 3
-    if (marks.current) marks.current.scrollTop = area.scrollTop
+    area.selectText(...matches[match])
   }, [matches, match])
 
   /** Puts the replacement in place of the match shown, as typing would, and goes on to the next. */
   function replace() {
     if (match < 0 || running) return
     const edit = replaceOne(matches, match, finding.replacement)
-    const text = draft.text.slice(0, edit.from) + edit.insert + draft.text.slice(edit.to)
-    apply(edit)
+    const text = shownText.slice(0, edit.from) + edit.insert + shownText.slice(edit.to)
+    body.current?.replaceText([edit])
     setCurrent(nearest(matchesIn(text, finding.query, finding.matchCase), edit.select[0]))
     replaceField.current?.focus()
   }
 
-  /** ⌥↵: every match at once, which one ⌘Z takes back. */
+  /** ⌥↵: every match at once, each keeping how it is formatted, which one ⌘Z takes back. */
   function replaceEvery() {
-    const edit = !running && replaceAll(draft.text, matches, finding.replacement)
-    if (!edit) return
-    apply(edit)
+    if (running || !matches.length) return
+    body.current?.replaceText(matches.map(([from, to]) => ({ from, to, insert: finding.replacement })))
     setReplaced(matches.length)
     replaceField.current?.focus()
   }
@@ -709,7 +706,7 @@ export function Composer(props: Props) {
     setFindBar(null)
     setReplaced(null)
     body.current?.focus()
-    if (at) body.current?.setSelectionRange(...at)
+    if (at) body.current?.selectText(...at)
   }
 
   function onFindKey(e: KeyboardEvent<HTMLInputElement>) {
@@ -723,21 +720,8 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  /** The formatting shortcuts, which write Markdown: ⌘B, ⌘I, ⌘K, and ⌘⇧7, 8 and 9 for lists and quotes, as in Gmail. */
-  function format(e: KeyboardEvent<HTMLTextAreaElement>) {
-    const { value, selectionStart: start, selectionEnd: end } = e.currentTarget
-    const command = e.metaKey || e.ctrlKey
-    const key = e.key.toLowerCase()
-    if (command && !e.shiftKey && !e.altKey && key === 'b') return wrap(value, start, end, '**')
-    if (command && !e.shiftKey && !e.altKey && key === 'i') return wrap(value, start, end, '*')
-    if (command && !e.shiftKey && !e.altKey && key === 'k') return link(value, start, end)
-    if (command && e.shiftKey && e.code === 'Digit7') return toggleLines(value, start, end, 'numbers')
-    if (command && e.shiftKey && e.code === 'Digit8') return toggleLines(value, start, end, 'bullets')
-    if (command && e.shiftKey && e.code === 'Digit9') return toggleLines(value, start, end, 'quote')
-    if (e.key === 'Enter' && !command && !e.shiftKey && !e.altKey && start === end) return continueList(value, start)
-  }
-
-  function onBodyKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+  /** Keys in the text, before the editor's own (which format it: Editor.tsx). */
+  function onBodyKey(e: globalThis.KeyboardEvent) {
     // ⌘Z once dictation has stopped takes back all it wrote, while the text is still as it left it.
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && d.phase === 'idle' && undictate.current?.after === draft.text) {
       e.preventDefault()
@@ -755,13 +739,7 @@ export function Composer(props: Props) {
       unwrite.current = null
       return setDraft((d) => ({ ...d, text: before }))
     }
-    if (!offered.length || e.metaKey || e.ctrlKey) {
-      const edit = format(e)
-      if (!edit) return
-      e.preventDefault()
-      e.stopPropagation()
-      return apply(edit)
-    }
+    if (!offered.length || e.metaKey || e.ctrlKey) return
     if (e.key === 'ArrowDown') setChoice((i) => (i + 1) % offered.length)
     else if (e.key === 'ArrowUp') setChoice((i) => (i - 1 + offered.length) % offered.length)
     else if (e.key === 'Enter' || e.key === 'Tab') insert(offered[choice] ?? offered[0])
@@ -818,8 +796,22 @@ export function Composer(props: Props) {
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
   }
 
-  /** Images pasted or dropped into the text go where the caret is, as Markdown that shows them; other files are attached. */
-  async function putIn(list: FileList, area: HTMLTextAreaElement) {
+  /** A shared document's name, for its address pasted alone, as the account it is from may see it; null for any other. */
+  const documentName = (url: string) =>
+    api<{ name: string | null }>(`links/name?account=${encodeURIComponent(draft.accountId)}&url=${encodeURIComponent(url)}`)
+      .then(({ name }) => name)
+      .catch(() => null)
+
+  // Images put in the text, which show before the draft has them.
+  const pictures = useRef(new Map<string, string>())
+  const imageSrc = (src: string) => {
+    if (pictures.current.has(src)) return pictures.current.get(src)
+    const file = latest.current.attachments.find((a) => a.cid && `cid:${a.cid}` === src)
+    return file?.content ? `data:${file.contentType};base64,${file.content}` : undefined
+  }
+
+  /** Images pasted or dropped into the text go where the caret is, where they show; other files are attached. */
+  async function putIn(list: FileList | File[], area: RichText) {
     const all = [...list]
     const images = all.filter((f) => f.type.startsWith('image/'))
     if (all.length > images.length) attach(all.filter((f) => !images.includes(f)))
@@ -827,6 +819,7 @@ export function Composer(props: Props) {
     const { selectionStart: from, selectionEnd: to } = area
     const added = await Promise.all(images.map(async (f) => ({ ...(await read(f)), cid: `${crypto.randomUUID()}@dispatch` })))
     setDraft((d) => ({ ...d, attachments: [...d.attachments, ...added] }))
+    for (const a of added) pictures.current.set(`cid:${a.cid}`, `data:${a.contentType};base64,${a.content}`)
     const insert = added.map((a) => `![${a.filename.replace(/[[\]]/g, '')}](cid:${a.cid})`).join('\n')
     apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
   }
@@ -979,51 +972,30 @@ export function Composer(props: Props) {
           </div>
         )}
         <div className="composer-text">
-          {findBar && matches.length > 0 && (
-            // The matches, marked behind the text where they are in it.
-            <div ref={marks} className="find-marks" aria-hidden>
-              {matches.map(([start, end], i) => (
-                <span key={start}>
-                  {draft.text.slice(i ? matches[i - 1][1] : 0, start)}
-                  <mark data-current={i === match || undefined}>{draft.text.slice(start, end)}</mark>
-                </span>
-              ))}
-              {draft.text.slice(matches[matches.length - 1][1])}
-              {'\u200b'}
-            </div>
-          )}
-          <textarea
-            ref={body}
+          <Editor
+            areaRef={(area) => (body.current = area)}
             value={draft.text}
+            onChange={(text) => setDraft((d) => ({ ...d, text }))}
+            onSelect={notice}
+            onKeyDown={onBodyKey}
+            label={t('Message')}
             spellCheck={spellcheck}
             readOnly={running}
-            onChange={(e) => (set('text')(e), notice(e.target))}
-            onSelect={(e) => notice(e.currentTarget)}
-            onKeyDown={onBodyKey}
-            onScroll={(e) => marks.current && (marks.current.scrollTop = e.currentTarget.scrollTop)}
-            onPaste={(e) => {
-              if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return
-              e.preventDefault()
-              putIn(e.clipboardData.files, e.currentTarget)
-            }}
-            onDrop={(e) => {
-              if (!e.dataTransfer.files.length) return
-              e.preventDefault()
-              e.stopPropagation()
-              setFilesOver(false)
-              putIn(e.dataTransfer.files, e.currentTarget)
-            }}
+            found={found}
+            imageSrc={imageSrc}
+            nameOf={documentName}
+            onFiles={(files, area) => (setFilesOver(false), putIn(files, area))}
             onBlur={() => setTyping(null)}
-            onMouseDown={(e) => {
+            onMouseDown={(e, area) => {
               if (placed.current) return
               // The first click lands above the signature too, wherever in the body it was.
               e.preventDefault()
-              e.currentTarget.focus()
+              area.focus()
             }}
-            onFocus={(e) => {
+            onFocus={(area) => {
               if (placed.current) return
               placed.current = true
-              e.currentTarget.setSelectionRange(0, 0)
+              area.setSelectionRange(0, 0)
             }}
             placeholder={[
               t('Write your message…'),
