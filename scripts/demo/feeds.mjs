@@ -1,0 +1,61 @@
+// The feeds of a demo, for scripts/demo/run.sh: the seed's `feeds` served as RSS on the port given, each with a page per
+// item that its link goes to, so that opening an item finds the whole article there, as on a real site.
+//
+//   node scripts/demo/feeds.mjs <port> <seed.json>
+//
+// A feed is at /<n>/feed.xml (n from 0, in the seed's order), its site at /<n>/ and its items' pages at /<n>/<i>.
+// Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+
+const [port, seedFile] = process.argv.slice(2)
+const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
+const started = Date.now()
+const base = `http://127.0.0.1:${port}`
+
+const escape = (text = '') => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const paragraphs = (text = '') => text.split(/\n{2,}/).map((p) => `<p>${escape(p)}</p>`).join('\n')
+const articleOf = (item) => item.html ?? paragraphs(item.text)
+const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)
+
+function rss(feed, n) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>${escape(feed.title)}</title>
+  <link>${base}/${n}/</link>
+  <description>${escape(feed.description ?? feed.title)}</description>
+${feed.items
+  .map(
+    (item) => `  <item>
+    <title>${escape(item.title)}</title>
+    <link>${base}/${n}/${feed.items.indexOf(item)}</link>
+    <guid>${base}/${n}/${feed.items.indexOf(item)}</guid>
+    <pubDate>${dateOf(item).toUTCString()}</pubDate>
+    ${item.author ? `<author>${escape(item.author)}</author>` : ''}
+    <description>${escape(item.summary ?? articleOf(item))}</description>
+  </item>`,
+  )
+  .join('\n')}
+</channel></rss>
+`
+}
+
+const page = (title, body, n) => `<!doctype html>
+<html><head><meta charset="utf-8"><title>${escape(title)}</title>
+<link rel="alternate" type="application/rss+xml" href="${base}/${n}/feed.xml"></head>
+<body><header><nav><a href="${base}/${n}/">Home</a></nav></header>
+${body}
+<footer>© ${escape(feeds[n].title)}</footer></body></html>
+`
+
+createServer((req, res) => {
+  const [, n, rest] = req.url.split('?')[0].match(/^\/(\d+)\/(.*)$/) ?? []
+  const feed = feeds[Number(n)]
+  const send = (type, body) => (res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }), res.end(body))
+  if (!feed) return res.writeHead(404).end()
+  if (rest === 'feed.xml') return send('application/rss+xml', rss(feed, n))
+  if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
+  const item = feed.items[Number(rest)]
+  if (!item) return res.writeHead(404).end()
+  send('text/html', page(item.title, `<main><article><h1>${escape(item.title)}</h1>\n${articleOf(item)}</article></main>`, n))
+}).listen(Number(port), '127.0.0.1', () => console.log(`Feeds on ${port}: ${feeds.length}`))

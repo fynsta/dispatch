@@ -4,7 +4,7 @@ import { ImapFlow } from 'imapflow'
 import { Client } from 'ldapts'
 import { readFileSync } from 'node:fs'
 
-const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_LDAP, DEMO_AI, DEMO_SEED } = process.env
+const { DEMO_PORT, DEMO_TOKEN, DEMO_IMAP, DEMO_SMTP, DEMO_CALDAV, DEMO_LDAP, DEMO_AI, DEMO_FEEDS, DEMO_SEED } = process.env
 
 const seed = DEMO_SEED
   ? JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
@@ -47,6 +47,22 @@ for (const other of seed.others ?? []) await api('accounts', { ...other, usernam
 
 // `ai`: Settings → AI on, with Anthropic as the provider, which ai-stub.mjs stands in for, a made-up key and `style`.
 if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
+
+// `feeds`: feeds on, and each of these followed, as feeds.mjs serves them: { title, folder, items: [{ title, text or html,
+// author, minutesAgo, seen, starred }] }; `feedFolders`, folders of feeds with nothing in them yet.
+if (seed.feeds?.length || seed.feedFolders?.length) {
+  await api('settings', { feeds: true })
+  for (const name of seed.feedFolders ?? []) await api('feeds/folders', { name })
+  for (const [n, feed] of (seed.feeds ?? []).entries()) {
+    const { id } = await api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` })
+    if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
+    const { messages } = await api(`messages?account=feeds&folder=${id}`, undefined, 'GET')
+    for (const flag of ['seen', 'starred']) {
+      const items = messages.filter((m) => feed.items.find((i) => i.title === m.subject)?.[flag]).map((m) => ({ accountId: 'feeds', folder: id, uid: m.uid }))
+      if (items.length) await api('flag', { items, flag, value: true })
+    }
+  }
+}
 
 // Times in the seed are as the video is made: `day` days from today, at `at` (HH:MM) here, for `minutes`; or all day.
 const pad = (n) => String(n).padStart(2, '0')
@@ -211,4 +227,4 @@ for (const client of Object.values(clients)) await client.logout()
 // `welcome`: the mail stays on the servers, but Dispatch forgets the account, so the video starts as a first run does and
 // the driver adds it again, with the servers' ports from `demo.servers`.
 if (seed.welcome) await api(`accounts/${account.id}`, undefined, 'DELETE')
-console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s) and ${seed.calendars?.length ?? 0} calendar(s)${seed.welcome ? ', then took the account out of Dispatch' : ''}.`)
+console.log(`Seeded ${email} with ${seed.messages?.length ?? 0} message(s), ${seed.calendars?.length ?? 0} calendar(s) and ${seed.feeds?.length ?? 0} feed(s)${seed.welcome ? ', then took the account out of Dispatch' : ''}.`)

@@ -19,6 +19,7 @@
 # from the driver's .seed.json; nothing is sent. consent() in a driver allows what Dispatch asks them for, and the
 # contacts saved there are printed at the end.
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
+# A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -30,15 +31,16 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free)
 [[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
 fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
-backend= stub=
+backend= stub= feedsite=
 
 cleanup() {
   [[ -n $backend ]] && kill $backend 2>/dev/null || true
   [[ -n $stub ]] && kill $stub 2>/dev/null || true
+  [[ -n $feedsite ]] && kill $feedsite 2>/dev/null || true
   docker rm -f $name-dovecot $name-mailpit $name-radicale $name-ldap >/dev/null 2>&1 || true
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
 }
@@ -77,10 +79,14 @@ for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sl
 node scripts/demo/ai-stub.mjs $aiport "$seed" >"$work/ai-stub.log" 2>&1 &
 stub=$!
 
-[[ $fake == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_AI=http://127.0.0.1:$aiport DEMO_SEED=$seed node scripts/demo/seed.mjs
+# The seed's `feeds`, served as sites with RSS would be (feeds.mjs), for the backend to follow and fetch.
+node scripts/demo/feeds.mjs $feedport "$seed" >"$work/feeds.log" 2>&1 &
+feedsite=$!
+
+[[ $fake == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_AI=http://127.0.0.1:$aiport DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
