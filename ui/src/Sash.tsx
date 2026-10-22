@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 
 type Props = {
   /** What it sizes, for its label: "sidebar", "list"… */
@@ -15,9 +15,13 @@ type Props = {
   onDone: (size: number | null) => void
 }
 
-/** The edge between two panels, which drags the size of one of them; a double-click gives it its standard size again. */
+/**
+ * The edge between two panels, which drags the size of one of them; a double-click gives it its standard size again. It
+ * shows in the accent color under the pointer and all the while it is dragged, wherever the pointer goes.
+ */
 export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
   const drag = useRef<{ from: number; size: number; now: number } | null>(null)
+  const [state, setState] = useState<'hovered' | 'dragged' | null>(null)
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
 
   function start(e: PointerEvent<HTMLDivElement>) {
@@ -28,6 +32,7 @@ export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
     e.currentTarget.setPointerCapture?.(e.pointerId)
     const size = down ? panel.offsetHeight : panel.offsetWidth
     drag.current = { from: at(e), size, now: size }
+    setState('dragged')
     document.documentElement.dataset.dragging = down ? 'down' : 'across'
   }
 
@@ -43,17 +48,20 @@ export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
     const d = drag.current
     if (!d) return
     drag.current = null
+    setState(null)
     delete document.documentElement.dataset.dragging
     if (d.now !== d.size) onDone(d.now)
   }
 
   return (
     <div
-      className={down ? 'sash down' : 'sash'}
+      className={['sash', down && 'down', state].filter(Boolean).join(' ')}
       role="separator"
       aria-orientation={down ? 'horizontal' : 'vertical'}
       aria-label={`Resize the ${label}`}
       title="Drag to resize, double-click for the standard size"
+      onPointerEnter={() => !drag.current && setState('hovered')}
+      onPointerLeave={() => !drag.current && setState(null)}
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={end}

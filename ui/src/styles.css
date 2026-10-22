@@ -1513,13 +1513,14 @@ a.file:hover {
   height: 2px;
 }
 
-.sash:hover::after {
+.sash.hovered::after {
   opacity: 1;
-  transition-delay: 150ms;
+  transition-delay: 100ms;
 }
 
-:root[data-dragging] .sash:active::after {
+.sash.dragged::after {
   opacity: 1;
+  transition: none;
 }
 
 /* While a sash is dragged, the pointer keeps its shape, and mail in its frame doesn't take it. */
