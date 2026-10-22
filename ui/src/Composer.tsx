@@ -9,7 +9,7 @@ import { api, apiStream, type Account, type Attachment, type Draft, type Identit
 import { Dictated, DictationStrip, useDictation } from './Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
-import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { firstName, isAddress, recipients, aboveSignature, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { matchesIn, nearest, replaceAll, replaceOne } from './find'
 import { mentionsAttachment } from './forgotten'
 import { locale, t, tn, tx } from './i18n'
@@ -357,9 +357,12 @@ export function Composer(props: Props) {
     if (listen) d.start()
   }, [])
 
-  /** Nothing written yet: no recipients, subject or files, and no text but the signature. */
+  /**
+   * Nothing written yet: no recipients, subject or files, and no text but a signature, whichever account or address it
+   * goes from (picking another changes only that).
+   */
   const isEmpty = (d: Draft) =>
-    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim()
+    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && (d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim() || !aboveSignature(d.text).trim())
 
   // A change to the message answers what was asked about it.
   useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])

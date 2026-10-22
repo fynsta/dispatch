@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, Refusal } from '../../test/fake-backend'
 import type { Attachment, Draft } from './api'
 import { Composer } from './Composer'
+import { signatureBlock } from './drafts'
 import { parse } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -413,6 +414,20 @@ describe('closing', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
     await waitFor(() => expect(onClose).toHaveBeenCalledWith())
     expect(server.requests('POST drafts/discard')[0].body).toEqual(saved)
+  })
+
+  it.each([
+    ['from an account without a signature to one with', { a2: 'Work' }],
+    ['from an account with a signature to one without', { a1: 'Me' }],
+    ['between two signatures', { a1: 'Me', a2: 'Work' }],
+  ])('keeps no draft of a message with only another From picked, %s', async (_, signatures) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onClose } = open({ text: signatureBlock(signatures.a1) }, { accounts: [me, work], signatures })
+    fireEvent.change(field('From')!, { target: { value: 'a2' } })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
   it('discards an empty message without asking', async () => {

@@ -153,8 +153,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
                 <Star size={15} className={thread.starred ? 'star' : undefined} />
               </button>
-              {/* Feed items are never done, only read. */}
-              {thread.accountId !== FEEDS ? (
+              {/* Feed items are never done, only read; drafts are sent or deleted. */}
+              {thread.messages.every((m) => m.draft) ? null : thread.accountId !== FEEDS ? (
                 <button title={titled(t('Done'), key('done'))} onClick={() => onDone(thread)}>
                   <Check size={15} />
                 </button>

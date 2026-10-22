@@ -6,9 +6,14 @@ export type ReplyKind = 'reply' | 'all' | 'forward'
 /** A signature below what is written, after the line that marks it as one. */
 export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n-- \n${signature.trim()}` : '')
 
+/** What is written above the signature, if there is one: the text before its `-- ` line. */
+export const aboveSignature = (text: string) => text.split(/(?:^|\n)-- \n/)[0]
+
 /** Puts the signature of the account a draft is now from in place of the one before, if the draft still has it. */
 export function swapSignature(text: string, before?: string, after?: string) {
   const old = signatureBlock(before)
+  // Nothing written yet takes the new one, though the one before had none.
+  if (!text.trim()) return signatureBlock(after)
   if (!old) return text
   return text.includes(old) ? text.replace(old, signatureBlock(after)) : text
 }

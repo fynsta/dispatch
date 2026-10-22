@@ -26,6 +26,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click, button, row }) => {
 
   await go('d', 'D')
   seen.push(`Drafts: ${subjects()}`)
+  seen.push(`Done in the toolbar: ${$('header button[aria-label="Done"]')?.disabled ? 'greyed out' : 'enabled'}`)
   await say('# in Drafts deletes the draft for good, not to Trash', 2200)
   await press('#', () => keydown(document.body, '#'))
   await sleep(1500)
@@ -48,7 +49,8 @@ async ({ sleep, $, say, press, keydown, keyHere, click, button, row }) => {
   seen.push(`marked again: ${marked()}`)
   await click(row(/Lunch on Thursday/))
   await sleep(1500)
-  await say('In the conversation, Delete draft does the same', 2000)
+  await say('In the conversation, Delete draft does the same, apart from Send', 2000)
+  seen.push(`Delete draft from Send: ${Math.round(button(/Delete draft/).getBoundingClientRect().left - button(/^\s*Send/).getBoundingClientRect().right)}px`)
   await click(button(/Delete draft/))
   await sleep(1500)
   await press('U', () => keydown(document.body, 'u'))

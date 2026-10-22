@@ -1245,6 +1245,16 @@ main {
   gap: var(--s2);
 }
 
+/* Deleting stands apart at the far end, away from Send. */
+.draft-actions .draft-delete {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.draft-actions .draft-delete:hover {
+  color: var(--danger);
+}
+
 .who .draft-tag {
   margin-left: var(--s2);
 }

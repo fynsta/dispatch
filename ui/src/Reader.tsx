@@ -247,7 +247,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                       <Send size={14} /> {t('Send')}
                     </button>
                     {onDiscard && (
-                      <button onClick={() => onDiscard(m)}>
+                      <button className="draft-delete" onClick={() => onDiscard(m)}>
                         <Trash2 size={14} /> {t('Delete draft')}
                       </button>
                     )}

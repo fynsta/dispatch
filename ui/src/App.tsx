@@ -1188,7 +1188,7 @@ export function App() {
   /** E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed. */
   function markDone(list: Thread[]) {
     // A draft is sent or deleted; out of Drafts it would be lost from sight.
-    if (list.length && list.every(isDrafts)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
+    if (list.length && list.every(isDraft)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'))
     setChecked(new Set())
     flag(
@@ -1201,6 +1201,8 @@ export function App() {
 
   /** A conversation in Drafts, whose messages are drafts. */
   const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'
+  /** A draft, in Drafts or wherever it is found: sent or deleted, never marked done. */
+  const isDraft = (t: Thread) => isDrafts(t) || t.messages.every((m) => m.draft)
 
   /** Whether one of the account's drafts answers the conversation, which the list shows beside who is in it. */
   const hasDraft = (t: Thread) =>
@@ -2318,7 +2320,7 @@ export function App() {
       ...(one ? [{ id: 'row-open', label: t('Open'), ...group('open'), keys: k('open'), run: () => open(i) }] : []),
       { id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) },
       { id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) },
-      { id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) },
+      ...(list.every(isDraft) ? [] : [{ id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) }]),
       ...(mail
         ? [
             { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
@@ -4084,7 +4086,7 @@ export function App() {
                 </>
               )}
               {/* What's done most comes first; after the divider, what's done now and then. */}
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} onClick={() => move([openThread], 'archive', t('Marked done'))} />}
+              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={isDraft(openThread)} onClick={() => markDone([openThread])} />}
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
@@ -4130,7 +4132,8 @@ export function App() {
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
               {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', tn(listed.length, 'Marked done', '{n} marked done'))} />}
+              {/* In Drafts, or with only drafts picked, there is nothing to mark done. */}
+              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current || viewRole === 'drafts' || listed.every(isDraft)} onClick={() => markDone(listed)} />}
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
               <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current} onClick={() => star(listed)} />

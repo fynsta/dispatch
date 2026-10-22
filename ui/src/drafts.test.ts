@@ -38,6 +38,11 @@ describe('signatures', () => {
     expect(swapSignature(text, 'Old', '')).toBe('Hello')
   })
 
+  it('gives a message with nothing written the new signature, though the old account had none', () => {
+    expect(swapSignature('', undefined, 'Work')).toBe(signatureBlock('Work'))
+    expect(swapSignature('\n', '', '')).toBe('')
+  })
+
   it('leaves the text alone when the old signature is gone or there was none', () => {
     expect(swapSignature('Hello\n\n-- \nEdited', 'Old', 'New')).toBe('Hello\n\n-- \nEdited')
     expect(swapSignature('Hello', undefined, 'New')).toBe('Hello')
