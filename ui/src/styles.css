@@ -3010,6 +3010,7 @@ a.file:hover {
   display: flex;
   flex-direction: column;
   overflow: auto;
+  scrollbar-width: none;
   gap: 2px;
   padding: var(--s6) var(--s3);
   background: var(--sidebar);
