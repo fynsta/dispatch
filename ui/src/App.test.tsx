@@ -574,6 +574,27 @@ describe('moving around', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: false }, sizes: {} })
   })
 
+  it('hides the sidebar when dragged past its icons to the window’s edge, unless dragged back before letting go', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(232)
+    const server = await start()
+    const edge = screen.getByRole('separator', { name: 'Resize the sidebar' })
+    const hiding = () => document.querySelector('.app')!.classList.contains('sidebar-hiding')
+    fireEvent.pointerDown(edge, { button: 0, clientX: 232 })
+    fireEvent.pointerMove(edge, { clientX: 100 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge, { clientX: 10 })
+    expect(hiding()).toBe(true)
+    fireEvent.pointerMove(edge, { clientX: 200 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge, { clientX: 10 })
+    fireEvent.pointerUp(edge)
+    expect(screen.queryByRole('navigation', { name: 'Accounts' })).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { hidden: true } })
+    // Shown again, it has the size it had.
+    fireEvent.click(screen.getByRole('button', { name: /Show sidebar/ }))
+    expect(document.querySelector<HTMLElement>('.app')!.style.getPropertyValue('--sidebar-width')).toBe('232px')
+  })
+
   it('reads only the next conversation after J, not again the one it left', async () => {
     const server = await start()
     press('j')

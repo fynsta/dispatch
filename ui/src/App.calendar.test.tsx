@@ -202,6 +202,24 @@ describe('the day beside the mail', () => {
     press('d')
     await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull())
   })
+
+  it('closes when its edge is dragged hard to the right, unless dragged back before letting go', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(288)
+    await start()
+    press('d')
+    await screen.findByRole('complementary', { name: 'Day' })
+    const edge = screen.getByRole('separator', { name: 'Resize the day' })
+    const hiding = () => document.querySelector('.beside')!.classList.contains('day-hiding')
+    fireEvent.pointerDown(edge, { button: 0, clientX: 900 })
+    fireEvent.pointerMove(edge, { clientX: 1100 })
+    expect(hiding()).toBe(true)
+    fireEvent.pointerMove(edge, { clientX: 940 })
+    expect(hiding()).toBe(false)
+    fireEvent.pointerMove(edge, { clientX: 1100 })
+    fireEvent.pointerUp(edge)
+    expect(screen.queryByRole('complementary', { name: 'Day' })).toBeNull()
+    expect(hiding()).toBe(false)
+  })
 })
 
 describe('invitations', () => {

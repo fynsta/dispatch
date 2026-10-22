@@ -9,8 +9,9 @@ type Props = {
   sizes: 'before' | 'after'
   min: number
   max: number
-  /** Dragged smaller than `below`, the panel snaps to `to` instead, as the sidebar does to its icons. */
-  snap?: { below: number; to: number }
+  /** Dragged smaller than `below`, the panel snaps to `to` instead, as the sidebar does to its icons; the first that
+   * applies, narrowest first. A `to` of 0 hides it, until it is dragged back out or let go there. */
+  snap?: { below: number; to: number }[]
   /** The size as it is dragged, and null to go back to the standard one, on a double-click. */
   onSize: (size: number | null) => void
   /** The drag let go, with the size it ended at, to keep. */
@@ -57,7 +58,7 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
     if (!d) return
     const moved = (at(e) - d.from) * (sizes === 'before' ? 1 : -1)
     const size = d.size + moved
-    d.now = snap && size < snap.below ? snap.to : Math.round(Math.min(max, Math.max(min, size)))
+    d.now = snap?.find((s) => size < s.below)?.to ?? Math.round(Math.min(max, Math.max(min, size)))
     onSize(d.now)
   }
 

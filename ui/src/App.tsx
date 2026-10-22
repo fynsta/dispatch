@@ -191,6 +191,9 @@ const SIDEBAR_RAIL = 60
 const SIDEBAR_SNAP = 130
 // The person panel dragged this much narrower than it goes hides, as with I; dragged back before letting go, it stays.
 const PERSON_HIDE = 160
+// The sidebar dragged this close to the window's edge hides, past its icons; the day this narrow closes.
+const SIDEBAR_HIDE = 40
+const DAY_HIDE = 160
 /** At least `min`, at most `max`. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
@@ -2452,7 +2455,7 @@ export function App() {
   return (
     <Keys.Provider value={keymap}>
     <div
-      className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}
+      className={['app', navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
       style={
         {
           '--sidebar-width': `${sizeOf('sidebar')}px`,
@@ -2495,7 +2498,16 @@ export function App() {
           onHide={toggleSidebar}
           rail={rail}
         />
-        <Sash label="sidebar" sizes="before" snap={{ below: SIDEBAR_SNAP, to: SIDEBAR_RAIL }} {...sash('sidebar')} />
+        <Sash
+          label="sidebar"
+          sizes="before"
+          {...sash('sidebar')}
+          snap={[
+            { below: SIDEBAR_HIDE, to: 0 },
+            { below: SIDEBAR_SNAP, to: SIDEBAR_RAIL },
+          ]}
+          onDone={(size) => (size === 0 ? (setDragged({}), saveSidebar({ hidden: true })) : sash('sidebar').onDone(size))}
+        />
         </>
       )}
       <div className="content">
@@ -2619,7 +2631,7 @@ export function App() {
           </button>
         </header>
 
-        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding'].filter(Boolean).join(' ')}>
+        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed', sizeOf('person') === 0 && 'person-hiding', sizeOf('day') === 0 && 'day-hiding'].filter(Boolean).join(' ')}>
         <div className="panes">
         {besideList && <main className="listed">{messageList}</main>}
         {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
@@ -2686,7 +2698,7 @@ export function App() {
             label="person panel"
             sizes="after"
             {...sash('person', panelMax)}
-            snap={inContacts ? undefined : { below: PERSON_HIDE, to: 0 }}
+            snap={inContacts ? undefined : [{ below: PERSON_HIDE, to: 0 }]}
             onDone={(size) => (size === 0 ? (setDragged({}), setPersonOver(false), savePerson({ hidden: true })) : sash('person').onDone(size))}
           />
         )}
@@ -2710,7 +2722,15 @@ export function App() {
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
           />
         )}
-        {dayShown && !calendarOpen && (!cramped || !measured) && <Sash label="day" sizes="after" {...sash('day', panelMax)} />}
+        {dayShown && !calendarOpen && (!cramped || !measured) && (
+          <Sash
+            label="day"
+            sizes="after"
+            {...sash('day', panelMax)}
+            snap={[{ below: DAY_HIDE, to: 0 }]}
+            onDone={(size) => (size === 0 ? (setDragged({}), setDayShown(null)) : sash('day').onDone(size))}
+          />
+        )}
         {dayShown && !calendarOpen && (
           <DayPanel
             day={dayShown}
