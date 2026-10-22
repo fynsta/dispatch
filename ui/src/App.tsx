@@ -78,7 +78,6 @@ import {
 import { Composer, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
-import { FirstSteps } from './FirstSteps'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
@@ -104,6 +103,7 @@ import { hideSplash } from './splash'
 import { senderOf, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
 import { Tooltip } from './Tooltip'
+import { Tour, type TourStep } from './Tour'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
@@ -261,8 +261,8 @@ export function App() {
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
-  // The keys to get around with, over the inbox the first account brings, until put away.
-  const [firstSteps, setFirstSteps] = useState(false)
+  // The tour of the window, which the first account's inbox starts with, and ⌘K → Take the tour.
+  const [touring, setTouring] = useState(false)
   const [composing, setComposing] = useState<{ draft: Draft; error?: string; attaching?: Attaching } | null>(null)
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const cursor = useRef<Cursor | null>(null)
@@ -2174,7 +2174,7 @@ export function App() {
       <div className="app">
         <div className="scrim welcome">
           <div className="sheet">
-            <Accounts accounts={[]} onChanged={() => (setFirstSteps(true), refreshAccounts())} />
+            <Accounts accounts={[]} onChanged={() => (setTouring(true), refreshAccounts())} />
           </div>
         </div>
       </div>
@@ -2338,6 +2338,7 @@ export function App() {
     { id: 'move-folder', label: 'Move folder', group: 'Folders', run: () => moveFolder() },
     { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run: () => deleteFolder() },
     { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
+    { id: 'tour', label: 'Take the tour', group: 'Help', run: () => setTouring(true) },
     ...waitingCommands,
     ...scheduled.sends
       .filter((s) => !s.soon)
@@ -2397,15 +2398,54 @@ export function App() {
       onDelete={(t) => move([t], 'trash', 'Deleted')}
     />
   )
-  const listShown =
-    firstSteps && !search && !inFeeds ? (
-      <div className="with-first-steps">
-        <FirstSteps keyOf={k} otherMailApp={desktop.mailApp === 'other'} onMakeDefault={makeDefaultMailApp} onClose={() => setFirstSteps(false)} />
-        {messageList}
-      </div>
-    ) : (
-      messageList
-    )
+  // The tour's steps: the list, a conversation, the toolbar and the hints, with the keys as they are set.
+  const kb = (id: string) => k(id) && <kbd>{k(id)}</kbd>
+  // Which row is selected, by its place in the list; -1 before the list has loaded and picked one.
+  const selectedAt = () => [...document.querySelectorAll('.list .row')].findIndex((row) => row.hasAttribute('data-selected'))
+  const tourSteps: TourStep[] = [
+    {
+      target: '.list .row[data-selected]',
+      title: 'Your inbox',
+      text: <>Press {kb('next')} and {kb('previous')} to go down and up the list. Try it now.</>,
+      optional: true,
+      watch: () => {
+        let from = selectedAt()
+        return () => {
+          const now = selectedAt()
+          if (from < 0) from = now
+          return now !== from
+        }
+      },
+    },
+    {
+      target: '.list .row[data-selected]',
+      title: 'Open a conversation',
+      text: <>Press {kb('open')}, or click it, to read it.</>,
+      optional: true,
+      watch: () => () => Boolean(document.querySelector('.reader')),
+    },
+    {
+      target: '.reader',
+      title: 'Back to the list',
+      text: <>Press {kb('back')} to go back to the list.</>,
+      optional: true,
+      watch: () => () => !document.querySelector('.reader'),
+    },
+    {
+      target: 'header button[aria-label="Done"]',
+      title: 'Done with it',
+      text: <>{kb('done')} takes a conversation out of the inbox into Done. Nothing is deleted, and {kb('undo')} undoes it.</>,
+      optional: true,
+    },
+    { target: 'header button[aria-label="Compose"]', title: 'Write', text: <>{kb('compose')} starts a new message, from anywhere.</> },
+    { target: 'header button[aria-label="Commands"]', title: 'Everything else', text: <>{kb('palette')} finds any command or folder by its name.</>, optional: true },
+    {
+      target: '.hints',
+      title: 'Keys at hand',
+      text: <>The keys worth knowing stay down here, and {kb('shortcuts')} lists every one.</>,
+      ...(desktop.mailApp === 'other' && { action: { label: 'Open mail links in Dispatch', run: makeDefaultMailApp } }),
+    },
+  ]
 
   return (
     <Keys.Provider value={keymap}>
@@ -2580,7 +2620,7 @@ export function App() {
 
         <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed'].filter(Boolean).join(' ')}>
         <div className="panes">
-        {besideList && <main className="listed">{listShown}</main>}
+        {besideList && <main className="listed">{messageList}</main>}
         {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
         <main>
           {calendarOpen ? (
@@ -2636,7 +2676,7 @@ export function App() {
               <span>{k('open') && <kbd>{k('open')}</kbd>} Open the selected conversation here</span>
             </div>
           ) : (
-            listShown
+            messageList
           )}
         </main>
         </div>
@@ -2707,6 +2747,7 @@ export function App() {
         )}
       </div>
 
+      {touring && <Tour steps={tourSteps} onClose={() => setTouring(false)} />}
       {overlay?.name === 'palette' && (
         // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
         <Palette

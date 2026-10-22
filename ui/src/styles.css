@@ -1139,65 +1139,98 @@ main {
   min-height: 0;
 }
 
-/* Over the first inbox: the keys to get around with, until put away. An empty list takes the room left under it. */
-.with-first-steps {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
+/* The tour: the window dims around what a step is about, a pointer moves onto it, and a card says what it does. Under
+   the palette and other overlays, and never in the way of a click. */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
 }
 
-.with-first-steps > .empty {
-  flex: 1;
-  height: auto;
-}
-
-.first-steps {
-  position: relative;
-  margin: var(--s3) var(--s3) var(--s1);
-  padding: var(--s4) var(--s5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-}
-
-.first-steps h3 {
-  margin: 0 0 var(--s1);
-}
-
-.first-steps p {
-  margin: 0;
-}
-
-.first-steps .close {
+.tour-hole {
   position: absolute;
-  top: var(--s2);
-  right: var(--s2);
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 200vmax rgba(8, 12, 20, 0.5);
+  transition:
+    left 420ms var(--ease-out),
+    top 420ms var(--ease-out),
+    width 420ms var(--ease-out),
+    height 420ms var(--ease-out);
 }
 
-.first-steps ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--s2) var(--s4);
-  margin: var(--s3) 0 var(--s4);
-  padding: 0;
-  list-style: none;
+.tour-pointer {
+  position: absolute;
+  overflow: visible;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  transition:
+    left 700ms cubic-bezier(0.3, 0.8, 0.3, 1),
+    top 700ms cubic-bezier(0.3, 0.8, 0.3, 1);
 }
 
-.first-steps li {
+.tour-pointer path {
+  fill: #ffffff;
+  stroke: #111111;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* Where it lands it taps, and goes on tapping now and then, to say: here. */
+.tour-pointer .tap {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0;
+  transform-origin: 4px 2px;
+  animation: tour-tap 2200ms 700ms ease-out infinite;
+}
+
+@keyframes tour-tap {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  40%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.tour-card {
+  position: absolute;
+  width: min(320px, calc(100vw - 32px));
+  padding: var(--s4) var(--s5);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  transition:
+    left 420ms var(--ease-out),
+    top 420ms var(--ease-out);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.tour-card h3 {
+  margin: var(--s1) 0 var(--s2);
+  font: 800 var(--text-lg) / 1.3 var(--font-display);
+}
+
+.tour-card p {
+  margin: 0 0 var(--s4);
+  line-height: 1.55;
+}
+
+.tour-actions {
   display: flex;
   align-items: center;
   gap: var(--s2);
 }
 
-.first-steps .keys {
-  display: inline-flex;
-  gap: var(--s1);
-  min-width: 52px;
-}
-
-.first-steps .actions {
-  display: flex;
-  gap: var(--s2);
+.tour-actions .primary {
+  padding: 7px var(--s4);
 }
 
 /* What the host takes in place of its usual password, under the field. */
@@ -2157,6 +2190,213 @@ a.file:hover {
 .scrim.welcome {
   background: var(--bg);
   backdrop-filter: none;
+}
+
+/* The welcome's first step is the drawing and the address alone, on the page rather than on a sheet. */
+.scrim.welcome .sheet:has(.welcome-start) {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.welcome-start {
+  display: grid;
+  justify-items: center;
+  gap: var(--s8);
+  /* A little above the middle, where the splash's mark was. */
+  margin-bottom: 6vh;
+}
+
+.welcome-art {
+  position: relative;
+  width: 300px;
+  height: 230px;
+}
+
+.welcome-letter {
+  position: absolute;
+  inset: 0 0 40px;
+  width: 100%;
+  fill: var(--raised);
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 10px 24px rgba(11, 31, 77, 0.12));
+  animation: welcome-letter 520ms var(--ease-out) backwards;
+}
+
+.welcome-letter .flap {
+  fill: none;
+}
+
+.welcome-letter .lines {
+  fill: none;
+  stroke-width: 6;
+  opacity: 0.8;
+}
+
+@keyframes welcome-letter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* As in the splash: the stamp falls onto the corner of the letter and gives as it lands, then is postmarked. */
+.welcome-stamp {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 64px;
+  height: 64px;
+  transform: rotate(-7deg);
+  filter: drop-shadow(0 6px 10px rgba(11, 31, 77, 0.28));
+  animation: welcome-land 560ms 260ms both;
+}
+
+@keyframes welcome-land {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.45) rotate(-17deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(0.95) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+
+.welcome-postmark {
+  position: absolute;
+  top: 30px;
+  right: 6px;
+  width: 150px;
+  height: 54px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.welcome-postmark circle,
+.welcome-postmark path {
+  stroke-dasharray: 1 2;
+  animation: welcome-strike 440ms calc(620ms + var(--i) * 50ms) cubic-bezier(0.65, 0, 0.35, 1) backwards;
+}
+
+@keyframes welcome-strike {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+}
+
+.sheet .welcome-name,
+.welcome-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  text-align: center;
+  font: 800 26px/1 var(--font-display);
+  letter-spacing: -0.035em;
+  animation: welcome-letter 520ms 420ms var(--ease-out) backwards;
+}
+
+/* The address, and an arrow to go on with it, in one field. */
+.welcome-field {
+  display: flex;
+  align-items: center;
+  width: min(380px, 84vw);
+  padding: 5px 5px 5px var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: 0 6px 20px rgba(11, 31, 77, 0.08);
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+  animation: welcome-letter 520ms 560ms var(--ease-out) backwards;
+}
+
+.welcome-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.welcome-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-lg);
+}
+
+.welcome-field .go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  transition: opacity var(--fast) ease;
+}
+
+.welcome-field .go:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* After the address: whose it is, by the service's mark and name. */
+.service-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--s1);
+  margin: var(--s2) 0 var(--s5);
+  text-align: center;
+}
+
+.service-head .service-icon {
+  margin-bottom: var(--s2);
+}
+
+.sheet .service-head h2 {
+  margin: 0;
+}
+
+.service-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--accent);
+  overflow: hidden;
+  animation: rise var(--slow) var(--ease-out);
+}
+
+.service-icon.other {
+  background: color-mix(in srgb, var(--accent) 12%, var(--raised));
+  border-color: transparent;
+}
+
+.service-icon .tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 /* Not `.top`: that is the header, and its height and drag region would cut the scrim short. */

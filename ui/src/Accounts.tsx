@@ -1,12 +1,17 @@
-import { ArrowLeft, ChevronRight, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
 import { accountName, api, type Account } from './api'
+import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from './Sidebar'
+import { WelcomeArt } from './Welcome'
 
 type Server = { host: string; port: number }
-/** `note`: what the host takes in place of its usual password, such as an app password, and where to make it. */
-type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean; note?: { note: string; url?: string } }
+/**
+ * `note`: what the host takes in place of its usual password, such as an app password, and where to make it. `service`: who
+ * the host is, if Dispatch knows it.
+ */
+type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean; note?: { note: string; url?: string }; service?: { id: Service; name: string } }
 type Step =
   | { name: 'list' }
   | { name: 'email' }
@@ -119,7 +124,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       {step.name === 'oauth' && (
         <>
           <Back onClick={() => setStep({ name: 'email' })} />
-          <h2>{step.email}</h2>
+          <ServiceHead service={step.provider} email={step.email} />
           {step.state ? (
             <p className="muted">
               <span className="spinner inline" /> Finish signing in with {PROVIDER[step.provider]} in your browser, then come back here.
@@ -179,18 +184,24 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
 function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy: boolean; onBack?: () => void; onSubmit: (email: string) => void }) {
   const [email, setEmail] = useState('')
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit(email.trim()))
+  // The first time, the drawing and the address alone: everything else is said once Dispatch knows the host.
+  if (welcome)
+    return (
+      <form className="welcome-start" onSubmit={submit}>
+        <WelcomeArt />
+        <div className="welcome-field">
+          <input type="email" autoFocus aria-label="Your email address" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="go" aria-label={busy ? 'Looking it up…' : 'Continue'} title="Continue  ↵" disabled={busy || !email.includes('@')}>
+            {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
+          </button>
+        </div>
+      </form>
+    )
   return (
     <form onSubmit={submit}>
       {onBack && <Back onClick={onBack} />}
-      <h2>{welcome ? 'Welcome to Dispatch' : 'Add an account'}</h2>
-      {welcome ? (
-        <p className="muted">
-          Start with your email address: Gmail or Google Workspace, Outlook or Microsoft 365, iCloud, or any host with IMAP. Dispatch finds out how to sign
-          in. Your mail stays on its servers, with a copy on this Mac so it opens at once.
-        </p>
-      ) : (
-        <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
-      )}
+      <h2>Add an account</h2>
+      <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
       <input className="big" type="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="primary wide" disabled={busy || !email.includes('@')}>
         {busy ? 'Looking it up…' : 'Continue'}
@@ -228,7 +239,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   return (
     <form onSubmit={submit}>
       <Back onClick={onBack} />
-      <h2>{step.email}</h2>
+      <ServiceHead service={step.discovery.service?.id ?? 'other'} email={step.email} />
       <label className="stacked">
         <span>Your name, as recipients see it</span>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
@@ -265,6 +276,15 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
     </form>
   )
 }
+
+/** The service the address belongs to, by its mark and name, over the address. */
+const ServiceHead = ({ service, email }: { service: Service; email: string }) => (
+  <div className="service-head">
+    <ServiceIcon service={service} />
+    <h2>{email}</h2>
+    <span className="muted small">{service === 'other' ? 'Mail over IMAP' : SERVICE_NAMES[service]}</span>
+  </div>
+)
 
 const Back = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className="back" onClick={onClick}>

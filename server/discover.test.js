@@ -137,8 +137,9 @@ describe('passwordNote', () => {
 
   it('comes with what discovery finds', async () => {
     providers['icloud.com'] = config(server('incomingServer', 'imap', 'imap.mail.me.com', 993), server('outgoingServer', 'smtp', 'smtp.mail.me.com', 587, 'STARTTLS'))
-    expect((await discover('me@icloud.com')).note?.note).toContain('iCloud')
+    expect(await discover('me@icloud.com')).toMatchObject({ note: { note: expect.stringContaining('iCloud') }, service: { id: 'icloud', name: 'iCloud' } })
     expect(await discover('me@example.com')).not.toHaveProperty('note')
+    expect(await discover('me@example.com')).not.toHaveProperty('service')
   })
 })
 

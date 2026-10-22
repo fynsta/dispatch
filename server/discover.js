@@ -23,13 +23,16 @@ export async function discover(email) {
   // Thunderbird's provider database knows the servers of most hosts, by the address's domain or its mail server's.
   const mxDomain = mx[0]?.split('.').slice(-2).join('.')
   const known = (await providerServers(domain)) ?? (mxDomain && (await providerServers(mxDomain)))
-  const note = passwordNote(known?.imap.host ?? `imap.${domain}`)
+  const imap = known?.imap ?? { host: `imap.${domain}`, port: 993 }
+  const note = passwordNote(imap.host)
+  const service = serviceOf(imap.host)
   return {
     kind: 'password',
-    imap: known?.imap ?? { host: `imap.${domain}`, port: 993 },
+    imap,
     smtp: known?.smtp ?? { host: `smtp.${domain}`, port: 465 },
     found: Boolean(known),
     ...(note && { note }),
+    ...(service && { service }),
   }
 }
 
@@ -46,19 +49,25 @@ async function providerServers(domain) {
   return imap && smtp ? { imap, smtp } : null
 }
 
-// Hosts whose mail apps sign in with something other than the password their website takes, by their IMAP server.
-const PASSWORD_NOTES = [
-  { hosts: ['imap.mail.me.com'], note: 'iCloud takes an app-specific password here, not your Apple Account’s: make one in your Apple Account, under Sign-In and Security.', url: 'https://account.apple.com/' },
-  { hosts: ['imap.mail.yahoo.com'], note: 'Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.', url: 'https://login.yahoo.com/account/security' },
-  { hosts: ['imap.aol.com'], note: 'AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.', url: 'https://login.aol.com/account/security' },
-  { hosts: ['imap.fastmail.com'], note: 'Fastmail takes an app password here, not your usual one: make one in Fastmail’s settings, under Privacy & Security.' },
-  { hosts: ['imap.gmx.net', 'imap.gmx.com'], note: 'GMX lets mail apps in once IMAP is turned on: in GMX’s mail settings, under POP3 & IMAP.' },
-  { hosts: ['imap.web.de'], note: 'WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.' },
+// Hosts known by their IMAP server: who they are, for the icon that shows, and what their mail apps sign in with when it
+// isn't the password their website takes.
+const KNOWN_HOSTS = [
+  { hosts: ['imap.mail.me.com'], service: { id: 'icloud', name: 'iCloud' }, note: 'iCloud takes an app-specific password here, not your Apple Account’s: make one in your Apple Account, under Sign-In and Security.', url: 'https://account.apple.com/' },
+  { hosts: ['imap.mail.yahoo.com'], service: { id: 'yahoo', name: 'Yahoo' }, note: 'Yahoo takes an app password here, not your usual one: make one in your Yahoo account’s security settings.', url: 'https://login.yahoo.com/account/security' },
+  { hosts: ['imap.aol.com'], service: { id: 'aol', name: 'AOL' }, note: 'AOL takes an app password here, not your usual one: make one in your AOL account’s security settings.', url: 'https://login.aol.com/account/security' },
+  { hosts: ['imap.fastmail.com'], service: { id: 'fastmail', name: 'Fastmail' }, note: 'Fastmail takes an app password here, not your usual one: make one in Fastmail’s settings, under Privacy & Security.' },
+  { hosts: ['imap.gmx.net', 'imap.gmx.com'], service: { id: 'gmx', name: 'GMX' }, note: 'GMX lets mail apps in once IMAP is turned on: in GMX’s mail settings, under POP3 & IMAP.' },
+  { hosts: ['imap.web.de'], service: { id: 'webde', name: 'WEB.DE' }, note: 'WEB.DE lets mail apps in once IMAP is turned on: in WEB.DE’s mail settings, under POP3/IMAP.' },
 ]
+
+const hostOf = (host) => KNOWN_HOSTS.find((n) => n.hosts.includes(host?.trim().toLowerCase()))
+
+/** Who keeps the IMAP server `host`, as { id, name }, if it is a host Dispatch knows. */
+export const serviceOf = (host) => hostOf(host)?.service ?? null
 
 /** What to know about the password before signing in to the IMAP server `host`, as { note, url? }, or null. */
 export function passwordNote(host) {
-  const found = PASSWORD_NOTES.find((n) => n.hosts.includes(host?.trim().toLowerCase()))
+  const found = hostOf(host)
   return found ? { note: found.note, ...(found.url && { url: found.url }) } : null
 }
 

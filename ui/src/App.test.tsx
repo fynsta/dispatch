@@ -50,7 +50,7 @@ async function start(server = inbox()) {
   // Loaded once the first page has been answered and shown, or with no accounts the welcome shows. A request only sent
   // is not enough: keys pressed before its answer is in would act on an empty list.
   await waitFor(() => {
-    if (screen.queryByText('Welcome to Dispatch')) return
+    if (document.querySelector('.welcome-start')) return
     const [first] = server.requests('GET messages')
     expect(first?.result).toBeDefined()
     expect(document.querySelector('.spinner')).toBeNull()
@@ -120,37 +120,46 @@ afterEach(() => {
 describe('starting', () => {
   it('welcomes a first run without accounts', async () => {
     await start(new FakeServer({ accounts: [] }))
-    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
   })
 
-  it('shows the keys to get around with over the inbox the first account brings, until put away', async () => {
-    const server = new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna })] })
+  it('tours the window once the first account is added, each step going on once done', async () => {
+    const server = new FakeServer({ accounts: [], mail: [mail({ subject: 'Hello there', from: anna }), mail({ subject: 'Second one', from: anna, date: day(1) })] })
     server.desktop.mailApp = 'other'
     await start(server)
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'me@example.com' } })
     fireEvent.submit(screen.getByPlaceholderText('you@example.com'))
     fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'secret' } })
     fireEvent.submit(screen.getByLabelText('Password'))
-    const steps = await screen.findByRole('region', { name: 'Getting around' })
-    expect([...steps.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'JKDown and up the list',
-      'OOpen a conversation, and U back',
-      'EDone: out of the inbox, kept in Done',
-      'CWrite a message',
-      '⌘KAnything else, by its name',
-      '?Every shortcut',
-    ])
-    expect(await screen.findByText('Hello there')).toBeInTheDocument()
-    fireEvent.click(within(steps).getByRole('button', { name: 'Open mail links in Dispatch' }))
-    await waitFor(() => expect(within(steps).queryByRole('button', { name: 'Open mail links in Dispatch' })).toBeNull())
-    expect(server.requests('POST desktop/mail-app')).toHaveLength(1)
-    fireEvent.click(within(steps).getByRole('button', { name: 'Got it' }))
-    expect(screen.queryByRole('region', { name: 'Getting around' })).toBeNull()
+    const card = () => screen.getByRole('dialog')
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toHaveTextContent('1 of 7')
+    expect(card()).toHaveTextContent('Press J and K to go down and up the list.')
+    await screen.findByText('Hello there')
+    press('j')
+    expect(await screen.findByRole('dialog', { name: 'Open a conversation' })).toBeInTheDocument()
+    press('o')
+    expect(await screen.findByRole('dialog', { name: 'Back to the list' })).toBeInTheDocument()
+    press('u')
+    expect(await screen.findByRole('dialog', { name: 'Done with it' })).toHaveTextContent('Nothing is deleted')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('dialog', { name: 'Write' })).toHaveTextContent('C starts a new message')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Next' }))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('dialog', { name: 'Keys at hand' })).toHaveTextContent('7 of 7')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Open mail links in Dispatch' }))
+    await waitFor(() => expect(server.requests('POST desktop/mail-app')).toHaveLength(1))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('shows no keys to get around with to someone who has an account already', async () => {
+  it('tours nobody who has an account already, until asked in the palette, and Skip tour ends it', async () => {
     await start()
-    expect(screen.queryByRole('region', { name: 'Getting around' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    press('k', { metaKey: true })
+    fireEvent.click(screen.getByText('Take the tour'))
+    expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip tour' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('loads the inbox, its messages grouped into conversations, newest first', async () => {

@@ -47,11 +47,39 @@ afterEach(() => {
 const settle = () => act(async () => {})
 
 describe('adding the first account', () => {
-  it('welcomes you, with nowhere to go back to', () => {
-    render(<Accounts accounts={[]} onChanged={() => {}} />)
-    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
-    expect(screen.getByText(/Gmail or Google Workspace, Outlook or Microsoft 365, iCloud, or any host with IMAP/)).toBeInTheDocument()
+  it('welcomes you with the drawing and the address alone, with nowhere to go back to', () => {
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    expect(container.querySelector('.welcome-art')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Your email address' })).toHaveFocus()
+    expect(container.querySelector('.welcome-start p:not(.welcome-name)')).toBeNull()
+    expect(screen.queryByRole('heading')).toBeNull()
     expect(screen.queryByRole('button', { name: /Back/ })).toBeNull()
+  })
+
+  it('shows whose the address is, by the service’s mark, once it is looked up', async () => {
+    serve({ 'POST /api/discover': () => ({ body: { ...found, service: { id: 'icloud', name: 'iCloud' } } }) })
+    const user = userEvent.setup()
+    const { container } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@icloud.com{Enter}')
+    await screen.findByRole('heading', { name: 'me@icloud.com' })
+    expect(container.querySelector('.service-head .service-icon')).toHaveClass('icloud')
+    expect(container.querySelector('.service-head')).toHaveTextContent('iCloud')
+  })
+
+  it('shows Google’s mark for an address that signs in with Google, and IMAP’s for a host it doesn’t know', async () => {
+    serve({ 'POST /api/discover': () => ({ body: { kind: 'google', imap: found.imap, smtp: found.smtp } }) })
+    const user = userEvent.setup()
+    const { container, unmount } = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@gmail.com{Enter}')
+    await screen.findByRole('button', { name: 'Continue with Google' })
+    expect(container.querySelector('.service-icon')).toHaveClass('google')
+    unmount()
+    serve({ 'POST /api/discover': () => ({ body: found }) })
+    const other = render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
+    await screen.findByLabelText('Password')
+    expect(other.container.querySelector('.service-icon')).toHaveClass('other')
+    expect(other.container.querySelector('.service-head')).toHaveTextContent('Mail over IMAP')
   })
 
   it('continues only with an address', async () => {
@@ -174,7 +202,7 @@ describe('adding the first account', () => {
     render(<Accounts accounts={[]} onChanged={() => {}} />)
     await user.type(screen.getByPlaceholderText('you@example.com'), 'me@example.com{Enter}')
     expect(await screen.findByText('getaddrinfo ENOTFOUND autoconfig.thunderbird.net')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Welcome to Dispatch' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Your email address' })).toBeInTheDocument()
   })
 
   it('goes back from the password to the address', async () => {
