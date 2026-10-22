@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
-import { accountName, CONTACTS, FEEDS, hueOf, type Account, type Folder } from './api'
+import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
 import { folderName, moved, sidebarFolders } from './folders'
 import type { Command } from './Palette'
@@ -283,7 +283,7 @@ export function Sidebar({
                   const dragged = { account: a.id, folder: f.path, parent }
                   return f.role === 'inbox'
                     ? item({ account: a.id }, 'Inbox', Inbox, unread[a.id], 0, undefined, dragged)
-                    : item({ account: a.id, folder: f.path }, folderName(f), (f.role && ICONS[f.role]) || FolderIcon, 0, depth, f.role ? undefined : f.path, dragged, false, f.color)
+                    : item({ account: a.id, folder: f.path }, folderName(f), (f.role && ICONS[f.role]) || FolderIcon, 0, depth, f.role ? undefined : f.path, dragged, false, shownColor(f.color))
                 })}
             </section>
           )

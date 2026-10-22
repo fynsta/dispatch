@@ -43,6 +43,7 @@ import {
   events,
   FEEDS,
   FOLDER_COLORS,
+  shownColor,
   formatPerson,
   hueOf,
   itemOf,
@@ -85,6 +86,7 @@ import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { MessageList } from './MessageList'
+import { Confirm } from './Confirm'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, imagesAllowed, type ReaderControl } from './Reader'
@@ -975,8 +977,8 @@ export function App() {
     setOverlay({
       name: 'palette',
       commands: [
-        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: c.name, group: where, run: () => set(c.color) })),
-        { id: 'color:none', label: 'No color', group: where, run: () => set(null) },
+        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: c.name, group: where, swatch: c.shown, run: () => set(c.color) })),
+        { id: 'color:none', label: 'No color', group: where, swatch: null, run: () => set(null) },
       ],
       placeholder: `Color for ${folder.name}…`,
     })
@@ -1188,7 +1190,7 @@ export function App() {
   const labelFolders = (accountId: string, known = folders) => (known[accountId] ?? []).filter((f) => !f.role && !GMAIL_OWN.test(f.path))
   /** Labels as the list and the reader show them: by path, as Gmail names a label in another, in their colors. */
   const shownLabels = (accountId: string, paths: string[]) =>
-    paths.map((path) => ({ name: path, color: folders[accountId]?.find((f) => f.path === path)?.color }))
+    paths.map((path) => ({ name: path, color: shownColor(folders[accountId]?.find((f) => f.path === path)?.color) }))
 
   /**
    * L: the palette, listing the account's labels with a check by those the conversations have; picking one puts it on them,
@@ -2877,19 +2879,13 @@ export function App() {
       {overlay?.name === 'source' && <Source summary={overlay.summary} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && (
-        // Asked here rather than in a dialog: Keep it comes first, so ↵ on its own deletes nothing.
-        <Palette
-          key={`delete:${overlay.folder.path}`}
-          commands={[
-            { id: 'delete:keep', label: `Keep ${overlay.folder.name}`, group: '', run: () => {} },
-            {
-              id: 'delete:go',
-              label: `Delete ${overlay.folder.name}${overlay.size && overlay.size.folders > 1 ? ` and the ${counting(overlay.size.folders - 1, 'folder')} in it` : ''}`,
-              group: overlay.size ? whatGoes(overlay.account, overlay.size) : 'Counting…',
-              run: () => confirmDeleteFolder(overlay.account, overlay.folder),
-            },
-          ]}
-          placeholder={`Delete ${overlay.folder.name}?`}
+        <Confirm
+          title={`Delete ${overlay.folder.name}?`}
+          detail={`${overlay.size && overlay.size.folders > 1 ? `The ${counting(overlay.size.folders - 1, 'folder')} in it go too. ` : ''}${overlay.size ? whatGoes(overlay.account, overlay.size) : 'Counting…'}.`}
+          confirm={`Delete ${overlay.folder.name}`}
+          cancel="Keep"
+          danger
+          onConfirm={() => confirmDeleteFolder(overlay.account, overlay.folder)}
           onClose={() => setOverlay(null)}
         />
       )}

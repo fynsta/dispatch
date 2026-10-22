@@ -1,8 +1,8 @@
 import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
-/** `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
-export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; run: () => void }
+/** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
+export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; run: () => void }
 
 /**
  * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.
@@ -75,6 +75,7 @@ export function Palette({
                   {c.checked === true ? <Check size={13} strokeWidth={3} /> : c.checked === 'some' ? <Minus size={13} strokeWidth={3} /> : null}
                 </span>
               )}
+              {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
               <span>{c.label}</span>
               <span className="muted small">{c.group}</span>
               {c.keys && <kbd>{c.keys}</kbd>}

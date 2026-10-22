@@ -4567,3 +4567,30 @@ button.tag.label:hover {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* A color before a palette item's name; None is a ring. */
+.palette-item > span.dot:first-child {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.palette-item > .dot[data-none] {
+  border: 1.5px solid var(--muted);
+}
+
+.palette-item > .dot + span {
+  flex: 1;
+}
+
+/* Confirm: a short question over its two answers. */
+.sheet.confirm {
+  width: min(420px, 92vw);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s3);
+}

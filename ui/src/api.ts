@@ -349,18 +349,21 @@ export type Filter = { id: string; when: FilterWhen; then: FilterThen }
 /** The account's filters, what its host lets them do, and those made elsewhere that only show as words. */
 export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof FilterThen)[]; rules: Filter[]; foreign: { id: string; description: string }[] }
 
-/** The colors a folder can have, as Gmail has them for labels. */
+/** The colors a folder can have, as Gmail has them for labels: `color` is Gmail's, `shown` what Dispatch draws, stronger so it reads on white. */
 export const FOLDER_COLORS = [
-  { color: '#fb4c2f', name: 'Red' },
-  { color: '#ffad47', name: 'Orange' },
-  { color: '#fad165', name: 'Yellow' },
-  { color: '#16a766', name: 'Green' },
-  { color: '#2da2bb', name: 'Teal' },
-  { color: '#4a86e8', name: 'Blue' },
-  { color: '#a479e2', name: 'Purple' },
-  { color: '#f691b3', name: 'Pink' },
-  { color: '#999999', name: 'Gray' },
+  { color: '#fb4c2f', shown: '#e03a22', name: 'Red' },
+  { color: '#ffad47', shown: '#f08a00', name: 'Orange' },
+  { color: '#fad165', shown: '#e5a800', name: 'Yellow' },
+  { color: '#16a766', shown: '#0f9d58', name: 'Green' },
+  { color: '#2da2bb', shown: '#1a8fa6', name: 'Teal' },
+  { color: '#4a86e8', shown: '#2f6fe0', name: 'Blue' },
+  { color: '#a479e2', shown: '#8a4fd6', name: 'Purple' },
+  { color: '#f691b3', shown: '#e8548a', name: 'Pink' },
+  { color: '#999999', shown: '#7a7a7a', name: 'Gray' },
 ]
+
+/** A folder's color as drawn: the stronger one for a color it can have, else the color itself. */
+export const shownColor = (color?: string) => (color ? (FOLDER_COLORS.find((c) => c.color === color)?.shown ?? color) : undefined)
 
 export const query = (params: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)])).toString()
