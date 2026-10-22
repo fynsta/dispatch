@@ -51,9 +51,11 @@ type Props = {
   onPerson?: (person: Person) => void
   /** Someone's picture or name right-clicked: what can be done with them, at the pointer. */
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
+  /** Unsubscribe clicked beside a sender whose message came through a list. */
+  onUnsubscribe?: () => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -70,6 +72,12 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const [imagesShown, setImagesShown] = useState(new Set<string>())
   // ⌘J: what AI says about the conversation, at its top.
   const [asking, setAsking] = useState(false)
+  // Messages that came through a list, which offer to unsubscribe beside their sender once loaded, as Gmail does.
+  const [listed, setListed] = useState(new Set<string>())
+  const loaded: Props['onLoaded'] = (summary, message) => {
+    if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
+    onLoaded(summary, message)
+  }
   const toggle = (m: Summary) => (setToggled((t) => new Map(t).set(m.id, !isOpen(m))), setFocusId(m.id))
 
   function go(delta: number) {
@@ -158,6 +166,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                     <div>
                       <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>{' '}
                       <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                      {onUnsubscribe && listed.has(m.id) && (
+                        <button className="link unsubscribe" title={titled('Unsubscribe', key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
+                          Unsubscribe
+                        </button>
+                      )}
                       {m.draft && <span className="draft-tag">Draft</span>}
                     </div>
                     {m.accountId !== FEEDS && <div className="muted small">to {m.to.map(displayName).join(', ') || 'undisclosed recipients'}</div>}
@@ -170,7 +183,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  isOwn={own} onLoaded={onLoaded} onTrust={onTrust} onQuickLook={onQuickLook} />
+                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>

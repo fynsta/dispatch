@@ -14,7 +14,6 @@ import {
   Mail,
   Mails,
   MailOpen,
-  MailX,
   PanelLeftOpen,
   PanelRight,
   Reply,
@@ -279,8 +278,6 @@ export function App() {
   const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null } | null>(null)
   const reader = useRef<ReaderControl | null>(null)
   const commandsRef = useRef<Command[]>([])
-  // Messages that came through a list, which the toolbar offers to unsubscribe from as the conversation is read.
-  const [listMail, setListMail] = useState<Set<string>>(new Set())
   // The person panel: the message N and P are on, whose people it shows; someone picked with [ ], ] or a click instead;
   // what is known of people by address; whether it shows over the conversation; and the row the keys are on in it.
   const [focusedMessage, setFocusedMessage] = useState<Summary | null>(null)
@@ -2189,7 +2186,6 @@ export function App() {
   // What the toolbar's actions apply to, in the list.
   const listed = openThread ? [] : targets()
   const marksRead = listed.some((t) => !t.seen)
-  const fromList = Boolean(openThread && (openConversation ?? openThread.messages).some((m) => listMail.has(m.id)))
   const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
   // What only mail can do leaves the toolbar and the palette among feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
@@ -2522,7 +2518,6 @@ export function App() {
                   />
                 </>
               )}
-              {fromList && <Action icon={<MailX size={16} />} label="Unsubscribe" keys={k('unsubscribe')} onClick={() => unsubscribe([openThread])} />}
               {mailOnly && <Action icon={<ShieldAlert size={16} />} label={spamLabel} keys={k('spam')} onClick={() => spam([openThread])} />}
               <Action icon={<Trash2 size={16} />} label="Delete" keys={k('delete')} onClick={() => move([openThread], 'trash', 'Deleted')} />
               {/* A narrow window keeps R, A and F, and the reply below the conversation. */}
@@ -2641,7 +2636,6 @@ export function App() {
               // Fetched without being marked read, a message is marked read as it shows, later or not at all as Settings → General say.
               onLoaded={(summary, message) => {
                 if (message.cc.length) setCopiedTo((known) => ({ ...known, [summary.id]: message.cc }))
-                if (message.unsubscribe) setListMail((ids) => new Set(ids).add(summary.id))
                 const invite = message.invite
                 if (invite && !invite.allDay && invite.end && !invite.cancelled) {
                   setInvited({ threadId: openThread.id, start: invite.start, end: invite.end, summary: invite.summary })
@@ -2658,6 +2652,7 @@ export function App() {
                 if (!personVisible) setPersonOver(true)
               }}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
+              onUnsubscribe={() => unsubscribe([openThread])}
             />
           ) : inContacts ? (
             <Contacts

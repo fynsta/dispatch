@@ -744,14 +744,17 @@ describe('the toolbar', () => {
     expect(header().getByRole('button', { name: 'Not spam' })).toBeInTheDocument()
   })
 
-  it('reading, offers to unsubscribe once a message that came through a list has loaded', async () => {
+  it('reading, offers to unsubscribe beside the sender once a message that came through a list has loaded', async () => {
     const server = inbox()
     server.bodies.set('<sale@test>', { unsubscribe: true })
     await start(server)
     await readLunch()
-    expect(header().queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
+    const reader = () => within(document.querySelector('.reader') as HTMLElement)
+    await waitFor(() => expect(document.querySelector('.reader')).toBeInTheDocument())
+    expect(reader().queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
     press('j')
-    fireEvent.click(await header().findByRole('button', { name: 'Unsubscribe' }))
+    fireEvent.click(await reader().findByRole('button', { name: 'Unsubscribe' }))
+    expect(header().queryByRole('button', { name: 'Unsubscribe' })).toBeNull()
     await waitFor(() => expect(server.requests('POST unsubscribe')).toHaveLength(1))
   })
 })

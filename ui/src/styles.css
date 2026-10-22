@@ -1322,6 +1322,12 @@ main {
   text-overflow: ellipsis;
 }
 
+.who .unsubscribe {
+  margin-left: var(--s2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .meta time {
   font-variant-numeric: tabular-nums;
 }

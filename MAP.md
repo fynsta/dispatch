@@ -40,7 +40,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `App.tsx` (`snooze`) |
 | Mute | `mute.js` | `App.tsx` (`toggleMute`) |
 | Block a sender | `block.js` | `App.tsx` (`personCommands`) |
-| Unsubscribe from lists (⌘U) | `unsubscribe.js` | `App.tsx` (`unsubscribe`) |
+| Unsubscribe from lists (⌘U) | `unsubscribe.js` | `App.tsx` (`unsubscribe`), `Reader.tsx` (the link beside the sender) |
 | Filters and auto-reply (Gmail, Microsoft, Sieve, own) | `mailbox.js`, `sieve.js`, `rules.js` (Dispatch's own) | `Mailbox.tsx` |
 | Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `App.tsx` (`callOff`, `tryAgain`) |
 | Unread counts, Dock badge | `/api/unread` | `App.tsx` (`refreshUnread`), `main.js` |

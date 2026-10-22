@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Shop News <news@shop.test>",
+      "subject": "Autumn sale: 30% off everything",
+      "text": "Our autumn sale starts today. Everything is 30% off until Sunday.\n\nShop News",
+      "headers": ["List-Unsubscribe: <mailto:leave@shop.test?subject=unsubscribe>", "List-Id: Shop News <news.shop.test>"],
+      "minutesAgo": 30
+    }
+  ]
+}
