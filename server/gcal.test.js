@@ -208,6 +208,23 @@ describe('writing to Google calendars', () => {
     await expect(gcal.respond(account, calendar, { href: 'lunch' }, 'accepted')).rejects.toThrow('not invited')
   })
 
+  it('takes the guests whose invitation came back off an event without a word before deleting it, telling only the others', async () => {
+    const booked = (...emails) => ({ ...lunch, id: 'booked', organizer: { email: 'me@gmail.com', self: true }, attendees: [{ email: 'me@gmail.com', organizer: true, self: true }, ...emails.map((email) => ({ email }))] })
+    events['me@gmail.com'] = [booked('Typo@test.com')]
+    await gcal.remove(account, calendar, { href: 'booked', repeats: false }, { untold: ['typo@test.com'] })
+    expect(written).toMatchObject([
+      { method: 'PATCH', path: '/calendars/me@gmail.com/events/booked', params: { sendUpdates: 'none' }, body: { attendees: [{ email: 'me@gmail.com', organizer: true, self: true }] } },
+      { method: 'DELETE', path: '/calendars/me@gmail.com/events/booked', params: { sendUpdates: 'none' } },
+    ])
+    written = []
+    events['me@gmail.com'] = [booked('typo@test.com', 'bo@example.com')]
+    await gcal.remove(account, calendar, { href: 'booked', repeats: false }, { untold: ['typo@test.com'] })
+    expect(written.map((w) => [w.method, w.params.sendUpdates, w.body?.attendees?.map((a) => a.email)])).toEqual([
+      ['PATCH', 'none', ['me@gmail.com', 'bo@example.com']],
+      ['DELETE', 'all', undefined],
+    ])
+  })
+
   it('keeps the reminders an event sets itself, and none when it sets none', async () => {
     events['me@gmail.com'] = [{ ...lunch, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }, { method: 'email', minutes: 60 }] } }, { ...trip, reminders: { useDefault: false } }]
     await calendars.refreshNow()

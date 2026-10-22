@@ -54,7 +54,7 @@ describe('mail that came back', () => {
     expect(screen.queryByText('What their server said')).toBeNull()
   })
 
-  it('says a booking through the link sent it, not the user, and cancels it after asking', async () => {
+  it('says a booking through the link sent it, not the user, and cancels it at a click', async () => {
     const server = new FakeServer({ accounts: [account('a1', 'me@example.com', 'Me')] }).install()
     server.on('POST booking/cancel', () => ({}))
     server.on('POST bounce/invitation', () => ({ ...EVENT, booking: 'abcdefghjk' }))
@@ -69,10 +69,6 @@ describe('mail that came back', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))
     expect(onShowEvent).toHaveBeenCalledWith(EVENT.start, EVENT.id)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
-    expect(server.requests('POST booking/cancel')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel it' }))
     await waitFor(() => expect(card).toHaveTextContent('The booking is cancelled, and the meeting gone from your calendar.'))
     expect(server.requests('POST booking/cancel')[0].body).toEqual({ token: 'abcdefghjk', untold: ['test@test.com'] })
     expect(screen.queryByRole('button', { name: 'Show in calendar' })).toBeNull()

@@ -321,9 +321,9 @@ export function cancelling(token, now = Date.now()) {
 /**
  * Cancels the booking `token` names: deletes its event, which tells the guests, gives a link for one message its time back
  * while it runs, and tells the Mac. Returns what `cancelling` does; a booking already gone is only forgotten. Guests
- * `untold`, whose invitation came back, aren't told.
+ * `untold`, whose invitation came back, aren't told; cancelled by the `owner` from the Mac, the owner isn't either.
  */
-export async function cancel(token, now = Date.now(), { untold = [] } = {}) {
+export async function cancel(token, now = Date.now(), { untold = [], owner = false } = {}) {
   const was = cancelling(token, now)
   if (!was) throw refused('closed')
   const data = load(now)
@@ -333,7 +333,7 @@ export async function cancel(token, now = Date.now(), { untold = [] } = {}) {
   after.bookings = after.bookings.filter((x) => x.token !== token)
   after.links = after.links.map((l) => (l.id === b.link && l.booked ? { ...l, booked: null } : l))
   save(after)
-  if (!was.gone) {
+  if (!was.gone && !owner) {
     deps.notice(`${b.name} cancelled ${whenText(b.start, was.zone)}.`)
     await deps.mailOwner(b.calendar, {
       subject: `Cancelled: ${was.title}, ${whenText(b.start, was.zone)}`,

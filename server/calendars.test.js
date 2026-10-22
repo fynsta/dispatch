@@ -223,7 +223,7 @@ describe('accounts’ calendars', () => {
     })
   })
 
-  it('deletes an event without telling the guests whose invitation came back, and nobody when only they are invited', async () => {
+  it('deletes an event without telling the guests whose invitation came back', async () => {
     const removed = []
     calendars.addSource('test', (a) => a?.id === 'acc', {
       calendars: async () => listed,
@@ -241,8 +241,8 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     await calendars.remove(calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id, { untold: ['test@test.com'] })
     expect(removed).toEqual([
-      { which: 'all', untold: ['test@test.com'], tell: false },
-      { which: 'all', untold: ['test@test.com'], tell: true },
+      { which: 'all', untold: ['test@test.com'] },
+      { which: 'all', untold: ['test@test.com'] },
     ])
   })
 

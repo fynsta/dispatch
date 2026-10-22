@@ -58,10 +58,9 @@ type Props = {
 /**
  * Mail that came back, above the report that says so: to whom it couldn't go and why, in words; what their server said;
  * and what it was. A message of the user's own, Find message looks for in the mail; a calendar's invitation names its
- * event, to show, and one a booking through their link sent, which they never wrote, says so and offers to cancel it.
+ * event, to show, and one a booking through their link sent, which they never wrote, says so and cancels it at a click.
  */
 export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
-  const [asking, setAsking] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [cancelled, setCancelled] = useState(false)
   const [error, setError] = useState('')
@@ -90,7 +89,6 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
       setError((e as Error).message)
     } finally {
       setCancelling(false)
-      setAsking(false)
     }
   }
 
@@ -132,21 +130,11 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
         {error && <div className="error">{error}</div>}
       </div>
       <div className="bounce-actions">
-        {invitation && booked && !cancelled &&
-          (asking ? (
-            <>
-              <button className="ghost danger" disabled={cancelling} onClick={cancel}>
-                {cancelling ? <span className="spinner" /> : t('Cancel it')}
-              </button>
-              <button className="ghost" disabled={cancelling} onClick={() => setAsking(false)}>
-                {t('Keep it')}
-              </button>
-            </>
-          ) : (
-            <button className="ghost" onClick={() => setAsking(true)}>
-              {t('Cancel booking')}
-            </button>
-          ))}
+        {invitation && booked && !cancelled && (
+          <button className="ghost danger" disabled={cancelling} onClick={cancel}>
+            {cancelling ? <span className="spinner" /> : t('Cancel booking')}
+          </button>
+        )}
         {invitation && !cancelled && onShowEvent && (
           <button className="ghost" onClick={() => onShowEvent(invitation.start, invitation.id)}>
             {t('Show in calendar')}

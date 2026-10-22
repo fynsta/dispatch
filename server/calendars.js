@@ -749,9 +749,8 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
   if (!read.mine && !read.cancelled) throw new Error('Only its organizer can delete this event. Answer No to decline it.')
   const { calendar, account, writer } = writerFor(resource.calendar)
   // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
-  const tell = !untold.length || !guestsOf(resource.ics, resource.uid, account.email).every((g) => untold.includes(g.address))
-  const result = await writer.remove(account, calendar, resource, { which, untold, tell })
-  log.info('calendars: event deleted', { calendar: calendar.id, which, tell })
+  const result = await writer.remove(account, calendar, resource, { which, untold })
+  log.info('calendars: event deleted', { calendar: calendar.id, which, untold: untold.length })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
 }

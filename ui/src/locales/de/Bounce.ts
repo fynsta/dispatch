@@ -29,7 +29,5 @@ export default {
   'The booking is cancelled, and the meeting gone from your calendar.': 'Die Buchung ist abgesagt und der Termin aus deinem Kalender entfernt.',
   'The invitation to “{summary}”, {when}': 'Die Einladung zu „{summary}“, {when}',
   'Cancel booking': 'Buchung absagen',
-  'Cancel it': 'Absagen',
-  'Keep it': 'Behalten',
   'Show in calendar': 'Im Kalender zeigen',
 }

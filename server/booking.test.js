@@ -272,6 +272,16 @@ describe('cancelling', () => {
     expect(deps.remove).toHaveBeenCalledWith('cal-work', 'uid-0', { untold: ['anna@example.com'] })
   })
 
+  it('neither mails nor tells the owner who cancelled it from the Mac', async () => {
+    await booking.book('fynn-abc234', form(), NOW)
+    deps.notice.mockClear()
+    deps.mailOwner.mockClear()
+    await booking.cancel(tokenOf(), NOW, { untold: ['anna@example.com'], owner: true })
+    expect(deps.remove).toHaveBeenCalled()
+    expect(deps.notice).not.toHaveBeenCalled()
+    expect(deps.mailOwner).not.toHaveBeenCalled()
+  })
+
   it('says which meeting, deletes it on asking, and tells the Mac', async () => {
     await booking.book('fynn-abc234', form(), NOW)
     const token = tokenOf()

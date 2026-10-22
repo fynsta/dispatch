@@ -227,10 +227,21 @@ export async function update(account, calendar, { href, key, was, repeats }, dra
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
 }
 
-/** Deletes the occurrence `key` of the event `href`, or the event, telling its guests. */
-export async function remove(account, calendar, { href, key, repeats }, { which = 'all', tell = true } = {}) {
+/**
+ * Deletes the occurrence `key` of the event `href`, or the event, telling its guests but those `untold`. Google mails every
+ * guest an event has, so they are taken off it first without a word, and nobody is told when no one else is left.
+ */
+export async function remove(account, calendar, { href, key, repeats }, { which = 'all', untold = [] } = {}) {
   const id = repeats && which === 'one' ? instanceId(href, key) : href
-  await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, { sendUpdates: tell ? 'all' : 'none' }, { method: 'DELETE' })
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(id)}`
+  let tell = true
+  if (untold.length) {
+    const attendees = (await google(account, path)).attendees ?? []
+    const bounced = (a) => untold.includes(a.email?.toLowerCase())
+    if (attendees.some(bounced)) await google(account, path, { sendUpdates: 'none' }, { method: 'PATCH', body: { attendees: attendees.filter((a) => !bounced(a)) } })
+    tell = attendees.some((a) => !bounced(a) && !a.self && !a.organizer && !a.resource)
+  }
+  await google(account, path, { sendUpdates: tell ? 'all' : 'none' }, { method: 'DELETE' })
 }
 
 /** Answers an invitation in the calendar as the account: accepted, tentative or declined; Google tells the organizer. */

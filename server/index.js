@@ -1202,8 +1202,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // of the calendar having the event, as when a booking's invitation bounces at once.
   app.post('/api/bounce/invitation', (req, res) => res.json(invitationOf(req.body, req.body.at)))
   // A booking cancelled from here, as its cancel link does, by the token in its event's notes: one whose invitation came
-  // back, so the guests it couldn't reach (`untold`) aren't mailed again.
-  app.post('/api/booking/cancel', async (req, res) => res.json(await link.booking('POST', `/cancel/${encodeURIComponent(String(req.body.token ?? ''))}`, { untold: req.body.untold ?? [] })))
+  // back, so the guests it couldn't reach (`untold`) aren't mailed again. The server says nothing of a cancelling the user
+  // made, so the calendar is read again here.
+  app.post('/api/booking/cancel', async (req, res) => {
+    res.json(await link.booking('POST', `/cancel/${encodeURIComponent(String(req.body.token ?? ''))}`, { untold: req.body.untold ?? [] }))
+    if (calendarOn()) calendars.refreshNow().then((changed) => changed && broadcast({ type: 'calendar' })).catch(() => {})
+  })
   app.get('/api/booking/free', async (req, res) => {
     const calendar = req.query.calendar ? `&calendar=${encodeURIComponent(String(req.query.calendar))}` : ''
     res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}${calendar}`))
@@ -1270,7 +1274,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/link/booking/cancel/:token', async (req, res) => {
     try {
       const untold = [].concat(req.body.untold ?? []).map((a) => String(a).toLowerCase())
-      res.json({ gone: (await booking.cancel(req.params.token, Date.now(), { untold })).gone })
+      res.json({ gone: (await booking.cancel(req.params.token, Date.now(), { untold, owner: true })).gone })
     } catch (error) {
       if (!error.refused) throw error
       res.status(404).json({ error: 'This booking has been cancelled already, or is over.' })

@@ -229,8 +229,10 @@ palette list), `site/privacy.html` and [MAP.md](MAP.md).
   UID of the invitation the report carries, else by the address it invites. Its cancel link on the user's own server
   marks it as booked through their link, and the reader says so, with Cancel booking: `/api/booking/cancel`, then the
   server's `/api/link/booking/cancel/:token`, which cancels as the link does but tells none of the addresses that
-  bounced (`untold`); with only those invited, the event is deleted telling nobody (Google's `sendUpdates: 'none'`).
-  Microsoft tells the attendees of a deleted meeting whatever it is asked.
+  bounced (`untold`), and neither mails nor tells the owner, who cancelled it themselves. Google mails every guest an
+  event has when it is deleted, so `remove` in `gcal.js` first takes those addresses off it with `sendUpdates: 'none'`,
+  and deletes it telling nobody when no one else is left. Microsoft tells the attendees of a deleted meeting whatever it
+  is asked.
 - **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
 - **A link for one message books into any calendar** that can be written to, picked in Share availability: the main
   one of the account the message goes from to begin with (`mainCalendar` in `link.js`: the one named as its address, as
