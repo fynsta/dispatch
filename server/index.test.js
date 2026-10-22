@@ -3,7 +3,7 @@ import { createServer, request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { simpleParser } from 'mailparser'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startAiStub } from '../test/ai-stub.js'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
@@ -1229,8 +1229,10 @@ describe('feeds', () => {
     feedUrl = `http://127.0.0.1:${site.address().port}/feed.xml`
   })
   afterAll(() => site.close())
-  // The app data folder is emptied before each test; the feeds' database opens again in it.
-  beforeEach(() => feeds.close())
+  // The app data folder is emptied before each test, and the feeds' database opens again in it. It is closed before
+  // that, as Windows won't delete it open.
+  beforeAll(() => feeds.close())
+  afterEach(() => feeds.close())
 
   it('follows a feed, which then has folders of its own beside the accounts', async () => {
     const one = account('one@example.com')
