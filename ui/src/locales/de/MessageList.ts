@@ -9,6 +9,7 @@ export default {
   Delete: 'Löschen',
   Draft: 'Entwurf',
   Answered: 'Beantwortet',
+  Forwarded: 'Weitergeleitet',
   me: 'ich',
   'Show {name}': '{name} einblenden',
 } satisfies Record<string, string>

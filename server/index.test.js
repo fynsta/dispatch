@@ -516,6 +516,12 @@ describe('folders and messages', () => {
     expect(body.error).toBe('That account no longer exists.')
   })
 
+  it('says no conversation’s size without the copy on this Mac, rather than ask the server for each', async () => {
+    const one = account('one@example.com')
+    expect((await api('sizes', { conversations: [{ key: 'k', accountId: one.id, folder: 'INBOX', ids: ['<1@x>'] }] })).body).toEqual({ sizes: {} })
+    expect(mail.conversation).not.toHaveBeenCalled()
+  })
+
   it('looks up a conversation by its IDs or thread', async () => {
     const one = account('one@example.com')
     mail.conversation.mockResolvedValue([summary(one.id, 1, '2026-10-01T00:00:00.000Z')])

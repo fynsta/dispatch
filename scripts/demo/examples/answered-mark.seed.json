@@ -1,5 +1,8 @@
 {
-  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
   "signature": "Mila Krause",
   "messages": [
     {
@@ -10,6 +13,15 @@
       "minutesAgo": 300,
       "seen": true,
       "answered": true
+    },
+    {
+      "replyTo": "lunch",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Lena Vogel <lena@test.local>",
+      "folder": "Sent",
+      "subject": "Re: Lunch on Thursday?",
+      "text": "Thursday works!",
+      "minutesAgo": 200
     },
     {
       "from": "Jonas Weber <jonas@test.local>",

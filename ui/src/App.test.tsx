@@ -167,6 +167,9 @@ describe('starting', () => {
     expect(title()).toBe('Inbox')
     expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale'])
     expect(rows()[1].querySelector('.number')).toHaveTextContent('2')
+    // Then with the answer from Sent, which the inbox doesn't list.
+    await waitFor(() => expect(rows()[1].querySelector('.number')).toHaveTextContent('3'))
+    expect(server.requests('POST sizes')[0].body.conversations[1]).toMatchObject({ accountId: 'a1', folder: 'INBOX', ids: expect.arrayContaining(['<lunch-1@test>', '<lunch-3@test>']) })
     expect(rows()[0]).toHaveClass('unread')
     expect(rows()[2]).not.toHaveClass('unread')
     expect(selected()).toBe('Quarterly numbers')
@@ -2228,8 +2231,14 @@ describe('sending', () => {
     expect(server.requests('POST send')[0].body).toMatchObject({
       to: 'carla@example.com',
       subject: 'Fwd: Quarterly numbers',
+      forwarding: '<numbers@test>',
       attachments: [{ filename: 'q3.pdf', contentType: 'application/pdf', size: 12, content: btoa('Content of q3.pdf') }],
     })
+    // And the conversation is marked forwarded, not answered.
+    await toasted('Sent')
+    const numbers = rows().find((r) => r.textContent?.includes('Quarterly numbers'))!
+    expect(numbers.querySelector('.sender .answered')).toHaveAccessibleName('Forwarded')
+    expect(numbers.querySelectorAll('.answered')).toHaveLength(1)
   })
 
   it('opens a forward before its attachments are in, and sends it once they are', async () => {

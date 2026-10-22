@@ -107,6 +107,7 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
       ...draft,
       subject: prefixed('Fwd:', message.subject),
       ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...header], message, false),
+      ...(message.messageId && { forwarding: message.messageId }),
     }
   }
   const own = (p: Person) => [account.email.toLowerCase(), from].includes(p.address?.toLowerCase())

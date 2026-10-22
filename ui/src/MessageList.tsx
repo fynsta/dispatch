@@ -1,4 +1,4 @@
-import { AlarmClock, ArrowUpRight, Check, CircleCheck, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, Check, CircleCheck, Forward, MailOpen, Reply, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import { locale, t } from './i18n'
@@ -30,6 +30,10 @@ type Props = {
   drafted?: (thread: Thread) => boolean
   /** A conversation the user has answered the newest message of, marked with an arrow before who is in it, as Apple Mail does. */
   answered?: (thread: Thread) => boolean
+  /** One whose newest message from someone else the user has forwarded, marked with an arrow the other way. */
+  forwarded?: (thread: Thread) => boolean
+  /** How many messages a conversation has, its answers in Sent and the like too, where that is known; else those listed. */
+  size?: (thread: Thread) => number | undefined
   /** A conversation with an open task made from it: what the task is, for its mark. */
   task?: (thread: Thread) => string | undefined
   loading: boolean
@@ -59,7 +63,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, answered, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -115,7 +119,12 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   <title>{t('Answered')}</title>
                 </Reply>
               )}
-              <People thread={thread} isOwn={isOwn} />
+              {forwarded?.(thread) && (
+                <Forward className="answered" size={12} aria-label={t('Forwarded')}>
+                  <title>{t('Forwarded')}</title>
+                </Forward>
+              )}
+              <People thread={thread} isOwn={isOwn} size={size?.(thread)} />
               {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
             </span>
             <span className="line">
@@ -191,7 +200,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
 }
 
 /** Who is in a conversation: one name, two, or the first and the last with how many messages; a draft shows whom it is to. */
-function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => boolean }) {
+function People({ thread, isOwn, size }: { thread: Thread; isOwn: (person: Person) => boolean; size?: number }) {
   if (thread.latest.draft) {
     return (
       <>
@@ -204,11 +213,12 @@ function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => 
     const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
     if (!names.includes(name)) names.push(name)
   }
+  const count = Math.max(size ?? 0, thread.messages.length)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
   return (
     <>
       {shown}
-      {thread.messages.length > 1 && <span className="number">{thread.messages.length}</span>}
+      {count > 1 && <span className="number">{count}</span>}
     </>
   )
 }

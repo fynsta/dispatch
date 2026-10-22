@@ -290,6 +290,8 @@ const LIST_HEIGHT_HIDE = 70
 /** At least `min`, at most `max`. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
+/** What a conversation's size is asked and kept by: it, and how many of its messages the list has. */
+const sizeKey = (t: Thread) => `${t.id}\n${t.messages.length}`
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** The labels of the user's own a conversation's messages have, by their folders' paths. */
 const labelsOn = (messages: Summary[]) => [...new Set(messages.flatMap((m) => m.labels ?? []))].sort()
@@ -431,6 +433,26 @@ export function App() {
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person } | null>(null)
 
   const threads = useMemo(() => threadsOf(messages), [messages])
+
+  // How many messages each conversation listed has, its answers in Sent and the like too (see /api/sizes), by sizeKey;
+  // asked again as the list changes, or once a reply has gone.
+  const [sizes, setSizes] = useState<Record<string, number>>({})
+  const [sizesAsked, askSizes] = useState(0)
+  useEffect(() => {
+    const wanted = threads.slice(0, 200).filter((t) => t.accountId !== FEEDS)
+    if (!wanted.length) return
+    let current = true
+    const timer = setTimeout(() => {
+      const conversations = wanted.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) }))
+      api<{ sizes: Record<string, number> }>('sizes', { conversations })
+        .then((r) => current && setSizes(r.sizes))
+        .catch(() => {})
+    }, 200)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [threads, sizesAsked])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
   // The selection stays on its conversation as mail comes and goes; one that has left the list leaves it where it was.
@@ -1261,8 +1283,10 @@ export function App() {
         (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
       ))
 
-  /** Whether the user has answered the newest message someone else sent in the conversation, which the list marks with an arrow. */
-  const hasAnswer = (t: Thread) => Boolean(t.messages.findLast((m) => !m.draft && !isOwn(m.from))?.answered)
+  /** Whether the user has answered, or forwarded, the newest message someone else sent in the conversation, which the list marks with an arrow. */
+  const newestFromOthers = (t: Thread) => t.messages.findLast((m) => !m.draft && !isOwn(m.from))
+  const hasAnswer = (t: Thread) => Boolean(newestFromOthers(t)?.answered)
+  const hasForward = (t: Thread) => Boolean(newestFromOthers(t)?.forwarded)
 
   const isMuted = (t: Thread) =>
     muted.some(
@@ -2214,8 +2238,12 @@ export function App() {
         else if (warning) notify(warning, false, 6000)
         else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
-        // The message it answers is marked answered on the server, as the list shows at once.
-        if (draft.inReplyTo && !queued) setMessages((ms) => ms.map((m) => (m.accountId === draft.accountId && m.messageId === draft.inReplyTo ? { ...m, answered: true } : m)))
+        // The message it answers, or passes on, is marked so on the server, as the list shows at once; and the conversation has one more.
+        const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
+        if (marks.length && !queued) {
+          setMessages((ms) => ms.map((m) => marks.reduce((m, [id, mark]) => (m.accountId === draft.accountId && m.messageId === id ? { ...m, [mark]: true } : m), m)))
+          if (draft.inReplyTo) askSizes((n) => n + 1)
+        }
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
         // Its draft has gone, and with it the conversation's mark.
         if (draft.saved) refreshUnread()
@@ -3980,6 +4008,8 @@ export function App() {
       drafted={hasDraft}
       doneless={isDoneless}
       answered={hasAnswer}
+      forwarded={hasForward}
+      size={(t) => sizes[sizeKey(t)]}
       task={(t) => {
         const task = taskOf(t)
         return task && taskMark(task)

@@ -706,6 +706,16 @@ export class FakeServer {
         .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))
         .sort(oldestFirst)
     },
+    // How many messages each conversation has, as the conversation above finds them, drafts aside.
+    'POST sizes': ({ body }) => {
+      const sizes: Record<string, number> = {}
+      for (const { key, accountId, folder, threadId, ids } of body.conversations as { key: string; accountId: string; folder: string; threadId: string | null; ids: string[] }[]) {
+        sizes[key] = this.mail
+          .filter((m) => m.accountId === accountId && !m.draft && [folder, 'Sent', 'Archive'].includes(m.folder))
+          .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p)))).length
+      }
+      return { sizes }
+    },
     'GET draft': ({ params }) => {
       const m = this.find(params)
       if (!m) throw new Refusal('This message is gone; it may have been moved.')

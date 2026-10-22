@@ -1273,7 +1273,7 @@ main {
   margin-left: 6px;
 }
 
-/* Before who is in a conversation the user has answered, as Apple Mail shows it. */
+/* Before who is in a conversation the user has answered or forwarded, as Apple Mail shows it. */
 .sender > .answered {
   flex: none;
   margin-right: 4px;

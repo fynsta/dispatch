@@ -241,6 +241,11 @@ describe('compose', () => {
     expect(parsed.references).toEqual(['<1@x>', '<2@x>'])
   })
 
+  it('says which message a forward passes on, as Apple Mail does, and nothing of the kind otherwise', async () => {
+    expect((await simpleParser(await compose(account(), draft({ forwarding: '<2@x>' })))).headers.get('x-forwarded-message-id')).toBe('<2@x>')
+    expect((await simpleParser(await compose(account(), draft()))).headers.has('x-forwarded-message-id')).toBe(false)
+  })
+
   it('sends plain text alone when nothing is formatted', async () => {
     const raw = (await compose(account(), draft({ text: 'Hi Anna,\nsee https://example.com\n\n> quoted' }))).toString()
     expect(raw).toMatch(/^Content-Type: text\/plain/m)

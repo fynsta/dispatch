@@ -81,6 +81,17 @@ describe('MessageList', () => {
     expect(rows()[0].querySelector('.number')?.textContent).toBe('3')
   })
 
+  it('counts the messages a conversation has elsewhere too, where that is known', () => {
+    const threads = threadsOf([...conversation(anna, anna), message({ from: ben })])
+    const { rows } = setup(threads, { size: (thread) => (thread.messages.length === 2 ? 4 : undefined) })
+    expect(rows().map((r) => r.querySelector('.number')?.textContent ?? null).sort()).toEqual(['4', null])
+  })
+
+  it('marks a conversation the user has forwarded with an arrow the other way', () => {
+    const { rows } = setup(threadsOf([message()]), { forwarded: () => true })
+    expect(rows()[0].querySelector('.sender > .answered')).toHaveAccessibleName('Forwarded')
+  })
+
   it('shows the first and the last of more than two people', () => {
     const { rows } = setup(threadsOf(conversation(anna, ben, carla)))
     expect(rows()[0].querySelector('.sender')?.textContent).toBe('Anna … carla3')

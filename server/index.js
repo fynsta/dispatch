@@ -779,6 +779,23 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(unsaved ? { answer, warning: `Answered, but the answer could not be saved to Sent (${unsaved.message}).` } : { answer })
   })
 
+  // How many messages each of the list's conversations has, its answers in Sent or All Mail and the like too, drafts aside,
+  // by the key each was asked with; where the copy on this Mac doesn't have all of where they are, it isn't said.
+  app.post('/api/sizes', async (req, res) => {
+    const sizes = {}
+    const where = new Map()
+    for (const { key, accountId, folder, threadId, ids } of req.body.conversations ?? []) {
+      if (accountId === FEEDS || !cache.isOpen() || !listAccounts().some((a) => a.id === accountId)) continue
+      const account = getAccount(accountId)
+      const at = `${accountId}\n${folder}`
+      if (!where.has(at)) where.set(at, await mail.conversationFolders(account, folder).catch(() => []))
+      const folders = where.get(at)
+      if (!folders.length || !folders.every((p) => cache.folder(accountId, p)?.complete)) continue
+      sizes[key] = cache.conversation(accountId, folders, { threadId, ids: ids ?? [] }).filter((m) => !m.draft).length
+    }
+    res.json({ sizes })
+  })
+
   // A conversation, from the Message-IDs its loaded messages have and refer to, or its thread ID.
   app.post('/api/conversation', async (req, res) => {
     const { accountId, folder, threadId, ids } = req.body
@@ -804,6 +821,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       text: (parsed.text ?? '').replace(/\n$/, ''),
       inReplyTo: parsed.inReplyTo,
       references: [parsed.references].flat().filter(Boolean),
+      // A forward says which message it passes on, as Apple Mail's do.
+      ...(parsed.headers?.get('x-forwarded-message-id') && { forwarding: String(parsed.headers.get('x-forwarded-message-id')) }),
       // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
       attachments: parsed.attachments
         .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))
@@ -1119,7 +1138,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       throw error
     }
     if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
-    if (draft.inReplyTo) await outbox.markAnswered(account, draft.inReplyTo)
+    if (draft.inReplyTo) {
+      await outbox.markOriginal(account, draft.inReplyTo)
+      // Its copy in Sent, or Gmail's All Mail, comes into the copy on this Mac before the answer, so the conversation counts it.
+      await mail
+        .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
+        .then((path) => path && sync.soon(account, path))
+        .catch(() => {})
+    }
+    if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
     await discard()
     // The copy takes its copy in Sent, All Mail on Gmail, soon, for the conversation open in the app to show it.
     mail

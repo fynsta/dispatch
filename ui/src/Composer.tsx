@@ -604,7 +604,7 @@ export function Composer(props: Props) {
     if (!onSaveTemplate || !name.trim()) return
     setNaming(null)
     body.current?.focus()
-    const { quote, inReplyTo, references, saved, remind, ...rest } = draft
+    const { quote, inReplyTo, references, forwarding, saved, remind, ...rest } = draft
     try {
       await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
       setStatus(t('Saved as the template ;{name}', { name: name.trim().replace(/^;+/, '').replace(/\s+/g, '-') }))

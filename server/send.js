@@ -112,7 +112,11 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
         ],
     // The answer to an invitation goes as a calendar part beside the text, which calendars read.
     icalEvent: draft.icalEvent,
-    ...(autocrypt && { headers: { Autocrypt: { prepared: true, value: autocrypt } } }),
+    headers: {
+      ...(autocrypt && { Autocrypt: { prepared: true, value: autocrypt } }),
+      // Which message a forward passes on, as Apple Mail writes it, by which it is marked forwarded, also from Drafts.
+      ...(draft.forwarding && { 'X-Forwarded-Message-Id': draft.forwarding }),
+    },
     // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
     ...((signer || lock) && { textEncoding: 'quoted-printable' }),
   }).compile()

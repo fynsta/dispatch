@@ -151,6 +151,8 @@ export type Summary = {
   draft: boolean
   /** Whether the user has answered it, as its \\Answered flag says, which Dispatch and other mail apps set on replying. */
   answered?: boolean
+  /** Whether the user has forwarded it, as its $Forwarded says. */
+  forwarded?: boolean
   /** Whether it came through a list or a machine sent it. */
   bulk?: boolean
   /** On Gmail, the labels of the user's own it has, by their folders' paths. */
@@ -247,6 +249,8 @@ export type Draft = {
   quote?: string
   inReplyTo?: string
   references?: string[]
+  /** The Message-ID of the message a forward passes on, which is marked forwarded once it has gone. */
+  forwarding?: string
   attachments: Attachment[]
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved?: Saved

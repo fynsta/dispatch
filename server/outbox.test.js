@@ -95,13 +95,15 @@ describe('while the server answers', () => {
   it('marks a message answered in every folder the copy has it in, and is not stopped by one the server refuses', async () => {
     cache.put(account.id, 'Archive', [record(7, 'Lunch on Friday', { messageId: '<m1@example.com>' })])
     mail.setFlag.mockRejectedValueOnce(new Error('NO [READ-ONLY]'))
-    await outbox.markAnswered(account, '<m1@example.com>')
+    await outbox.markOriginal(account, '<m1@example.com>')
     expect(mail.setFlag.mock.calls.map((c) => c.slice(1)).sort()).toEqual([
       ['Archive', [7], '\\Answered', true],
       ['INBOX', [1], '\\Answered', true],
     ])
-    await outbox.markAnswered(account, '<nowhere@example.com>')
+    await outbox.markOriginal(account, '<nowhere@example.com>')
     expect(mail.setFlag).toHaveBeenCalledTimes(2)
+    await outbox.markOriginal(account, '<m2@example.com>', '$Forwarded')
+    expect(mail.setFlag).toHaveBeenLastCalledWith(account, 'INBOX', [2], '$Forwarded', true)
   })
 
   it('passes on what the server refuses, and keeps nothing', async () => {

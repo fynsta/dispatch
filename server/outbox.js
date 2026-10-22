@@ -7,7 +7,7 @@ import * as reach from './reach.js'
 
 /*
  * What the user does to mail while its server cannot be reached, kept in outbox.json and done in order once it can:
- *   { id, at, kind: 'flag', accountId, folder, uids, flag: '\\Seen' | '\\Flagged' | '\\Answered', value, subjects }
+ *   { id, at, kind: 'flag', accountId, folder, uids, flag: '\\Seen' | '\\Flagged' | '\\Answered' | '$Forwarded', value, subjects }
  *   { id, at, kind: 'move', accountId, folder, to, destination, messages: [{ was, uid, messageId, kept }], subjects }
  *     messages leaving `folder` for `destination`, `to` as mail.move takes it. In the copy each waits in `destination`
  *     under `uid`: a stand-in, a negative UID of its own until the server gives it one, or, where the copy has it there
@@ -36,6 +36,7 @@ const FLAG_NAMES = {
   '\\Seen': [(which) => `Mark ${which} read`, (which) => `Mark ${which} unread`],
   '\\Flagged': [(which) => `Star ${which}`, (which) => `Unstar ${which}`],
   '\\Answered': [(which) => `Mark ${which} answered`, (which) => `Mark ${which} not answered`],
+  $Forwarded: [(which) => `Mark ${which} forwarded`, (which) => `Mark ${which} not forwarded`],
 }
 const ROLE_NAMES = { archive: 'Archive', trash: 'Delete', spam: 'Mark as spam', inbox: 'Move to Inbox' }
 
@@ -97,13 +98,14 @@ export async function flag(account, path, uids, flag, value) {
 }
 
 /**
- * Marks the message with `messageId` answered, as other mail apps do once the user replies to it, in every folder the copy
- * has it in, now or once the server answers. Being sent, the reply is not undone by a failure here.
+ * Marks the message with `messageId` answered, or with `mark` $Forwarded forwarded, as other mail apps do once the user replies
+ * to it or forwards it, in every folder the copy has it in, now or once the server answers. Being sent, the reply is not
+ * undone by a failure here.
  */
-export async function markAnswered(account, messageId) {
+export async function markOriginal(account, messageId, mark = '\\Answered') {
   const byFolder = Map.groupBy(cache.copiesOf(account.id, messageId), (c) => c.folder)
   for (const [path, copies] of byFolder) {
-    await flag(account, path, copies.map((c) => c.uid), '\\Answered', true).catch((error) => log.warn('outbox: not marked answered', { account: account.id, error }))
+    await flag(account, path, copies.map((c) => c.uid), mark, true).catch((error) => log.warn('outbox: not marked', { account: account.id, mark, error }))
   }
 }
 

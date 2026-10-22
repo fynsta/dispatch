@@ -545,9 +545,16 @@ describe('summaries', () => {
       starred: true,
       draft: false,
       answered: false,
+      forwarded: false,
       bulk: false,
       snippet: 'See you there.',
     })
+  })
+
+  it('says whether the user has answered or forwarded a message', async () => {
+    host.add('INBOX', { flags: ['\\Answered', '$Forwarded'] })
+    const [summary] = (await mail.page(imapAccount(), 'INBOX')).messages
+    expect(summary).toMatchObject({ answered: true, forwarded: true })
   })
 
   it('takes the thread ID the host gives and marks drafts', async () => {
