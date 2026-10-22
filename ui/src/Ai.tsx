@@ -1,6 +1,7 @@
 import { CalendarDays, Check, CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { api, apiStream, type Account, type AiProvider, type AiState, type Summary } from './api'
+import { api, apiStream, type Account, type AiProvider, type AiState, type Summary, type VoiceState } from './api'
+import { DictationStrip, useSpokenLine } from './Dictation'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
@@ -256,16 +257,20 @@ export const QUICK = [phrase('Shorter'), phrase('Longer'), phrase('Friendlier'),
  * The line above the composer's text that takes what Write with AI should do: ↵ asks, ⌘1–⌘4 ask one of the quick
  * instructions for a rewrite, and Esc stops it while it writes, keeping what came, or else closes the line.
  */
-export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: WriteMode; running: boolean; error: string | null; onAsk: (instruction: string) => void; onClose: () => void }) {
+export function WriteBar({ mode, running, error, onAsk, onClose, voice, tidying = false }: { mode: WriteMode; running: boolean; error: string | null; onAsk: (instruction: string) => void; onClose: () => void; voice?: VoiceState; tidying?: boolean }) {
   const [instruction, setInstruction] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const rewriting = mode === 'rewrite' || mode === 'selection'
+  // ⌘D says the instruction; held, letting go asks.
+  const d = useSpokenLine({ voice, value: instruction, setValue: setInstruction, onAsk: (said) => !running && onAsk(said) })
 
   useEffect(() => field.current?.focus(), [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     const quick = rewriting && (e.metaKey || e.ctrlKey) ? QUICK[Number(e.key) - 1] : undefined
-    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)
+    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !running) onAsk(instruction)
     else if (quick && !running) onAsk(quick)
     else if (e.key === 'Escape') onClose()
     // ⌘↵ and the composer's other keys still work from here.
@@ -277,7 +282,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
   return (
     <div className="write-bar" role="group" aria-label={t('Write with AI')} aria-busy={running || undefined}>
       <Sparkles size={15} />
-      <input ref={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={onKeyDown} placeholder={t(PROMPTS[mode])} aria-label={t(PROMPTS[mode])} readOnly={running} />
+      <input ref={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={onKeyDown} placeholder={tidying ? t('Tidying up what you dictated') : t(PROMPTS[mode])} aria-label={t(PROMPTS[mode])} readOnly={running} />
       {running ? (
         <span className="muted small">
           {tx('Writing… {key} stops', { key: <kbd key="key">Esc</kbd> })}
@@ -295,6 +300,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
         )
       )}
       {error && <span className="error small">{error}</span>}
+      <DictationStrip d={d} voice={voice} onVoice={() => {}} />
     </div>
   )
 }
@@ -323,12 +329,13 @@ type Exchange = { question: string; answer: string; running: boolean; error: str
  * ⌘J while reading: at the top of the conversation, what it is about, where it stands and what is asked of the user, then a
  * line for questions about it, each answer kept above the next. Esc in the line, or ⌘J, closes it.
  */
-export function ConversationAsk({ items, subject, onTasks, onClose }: { items: Summary[]; subject: string; onTasks?: () => void; onClose: () => void }) {
+export function ConversationAsk({ items, subject, onTasks, onClose, voice }: { items: Summary[]; subject: string; onTasks?: () => void; onClose: () => void; voice?: VoiceState }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [question, setQuestion] = useState('')
   const stopper = useRef<AbortController | null>(null)
   const field = useRef<HTMLInputElement>(null)
   const running = exchanges.some((e) => e.running)
+  const d = useSpokenLine({ voice, value: question, setValue: setQuestion, onAsk: (said) => !running && (ask(said.trim()), setQuestion('')) })
 
   async function ask(asked: string) {
     // What was said already goes with a question, the summary as the answer to asking for one.
@@ -355,7 +362,9 @@ export function ConversationAsk({ items, subject, onTasks, onClose }: { items: S
   }, [])
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
+    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    else if (e.key === 'Enter' && question.trim() && !running) (ask(question.trim()), setQuestion(''))
     else if (e.key === 'Escape') running ? (stopper.current?.abort(), setExchanges((l) => l.map((x) => ({ ...x, running: false })))) : onClose()
     else return
     e.preventDefault()
@@ -385,6 +394,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose }: { items: S
         <span className="muted small">
           {running ? tx('{key} stops', { key: <kbd key="key">Esc</kbd> }) : tx('{key} closes', { key: <kbd key="key">Esc</kbd> })}
         </span>
+        <DictationStrip d={d} voice={voice} onVoice={() => {}} />
       </div>
     </section>
   )
@@ -478,7 +488,7 @@ export type Found = { summary: Summary; query: string }
  * ⌘J from the list: a question to all the mail, answered from what its searches find, with the messages it read below,
  * numbered as the answer names them. ↑ and ↓ go through them and ↵ opens one, or a click on it or on its number.
  */
-export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; onClose: () => void }) {
+export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => void; onClose: () => void; voice?: VoiceState }) {
   const [question, setQuestion] = useState('')
   const [asked, setAsked] = useState('')
   const [answer, setAnswer] = useState('')
@@ -490,11 +500,12 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
   const stopper = useRef<AbortController | null>(null)
 
   useEffect(() => () => stopper.current?.abort(), [])
+  const d = useSpokenLine({ voice, value: question, setValue: (said) => (setQuestion(said), setPicked(-1)), onAsk: (said) => ask(said) })
 
-  async function ask() {
+  async function ask(said = question) {
     stopper.current?.abort()
     const stop = (stopper.current = new AbortController())
-    setAsked(question.trim())
+    setAsked(said.trim())
     setAnswer('')
     setQueries(null)
     setSources([])
@@ -502,7 +513,7 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
     setError(null)
     setRunning(true)
     try {
-      await apiStream('ai/ask', { question: question.trim() }, stop.signal, (text, part) => {
+      await apiStream('ai/ask', { question: said.trim() }, stop.signal, (text, part) => {
         if (part.sources) (setSources(part.sources), setQueries(part.queries ?? []))
         if (text) setAnswer((a) => a + text)
       })
@@ -514,7 +525,9 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
 
   function onKeyDown(e: KeyboardEvent) {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (step && sources.length) setPicked((p) => Math.max(-1, Math.min(sources.length - 1, p + step)))
+    if (d.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (d.phase !== 'idle' && e.key === 'Escape') d.stop()
+    else if (step && sources.length) setPicked((p) => Math.max(-1, Math.min(sources.length - 1, p + step)))
     else if (e.key === 'Enter' && picked >= 0) onOpen(sources[picked])
     else if (e.key === 'Enter' && question.trim() && (question.trim() !== asked || !running)) ask()
     else if (e.key === 'Escape') onClose()
@@ -530,6 +543,7 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
           <Sparkles size={16} />
           <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
         </label>
+        <DictationStrip d={d} voice={voice} onVoice={() => {}} />
         <div className="palette-list">
           {!asked && <div className="palette-item muted">{computer(t('The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.'))}</div>}
           {asked && queries === null && !error && (

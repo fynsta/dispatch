@@ -158,6 +158,14 @@ describe('what Write with AI asks', () => {
     expect(writing({ text: 'teh draft' }, me).prompt).toContain('fixing its spelling and grammar')
   })
 
+  it('tidies up what was dictated, keeping what it means and the language it was said in', () => {
+    const { prompt } = writing({ tidy: true, text: 'Hallo Anna, ähm Donnerstag passt passt.', selected: 'ähm Donnerstag passt passt.' }, me, 'Kurz.')
+    expect(prompt).toContain('was dictated')
+    expect(prompt).toContain('take out fillers such as “äh”, “ähm”')
+    expect(prompt).toContain('<selection>\nähm Donnerstag passt passt.\n</selection>')
+    expect(writing({ tidy: true, text: 'x', selected: '' }, me).prompt).not.toContain('was dictated')
+  })
+
   it('writes as the user says they write', () => {
     expect(writing({ instruction: 'hi' }, me, 'Short. No greetings.').system).toContain('<style>\nShort. No greetings.\n</style>')
     expect(writing({ instruction: 'hi' }, me, '  ').system).not.toContain('<style>')

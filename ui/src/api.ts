@@ -311,6 +311,8 @@ export type Settings = {
   keys?: Record<string, string[]>
   /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
   ai?: AiState
+  /** Settings → Writing → Dictation, as the server shows it; it changes through PUT /api/voice, not with the rest. */
+  voice?: VoiceState
   /** The searches kept by a name, in the sidebar under Searches and in ⌘K, in the order they were saved. */
   searches?: SavedSearch[]
   /** The searches typed lately, newest first, suggested below the search field. */
@@ -348,6 +350,37 @@ export type AiState = {
   key: string | null
   ready: boolean
   usage: { input: number; output: number }
+}
+export type VoiceEngine = 'apple' | 'whisper' | 'provider'
+export type SpeechProvider = 'groq' | 'mistral' | 'openai' | 'other'
+export type VoiceLanguage = 'en' | 'de'
+/** What a language's model is on this Mac, for Apple's recognition. */
+export type ModelStatus = 'installed' | 'downloadable' | 'downloading' | 'unsupported' | 'settings'
+/**
+ * Settings → Writing → Dictation, as server/voice.js says: on, the two languages, the engine used and those there are,
+ * Apple's recognition as it stands, Whisper's model and which are downloaded, the speech provider with the end of its key
+ * (or Settings → AI's, `borrowed`), whether the conversation's names go with it, Tidy up, spoken commands, the seconds sent
+ * to a provider this month, and what stands between the user and dictating, `needs`, with `why` in words.
+ */
+export type VoiceState = {
+  on: boolean
+  languages: VoiceLanguage[]
+  engine: VoiceEngine | null
+  engines: { apple: boolean; whisper: boolean }
+  apple: { authorized: string; locales: Record<string, ModelStatus>; recognizer: 'analyzer' | 'recognizer' } | null
+  model: 'turbo' | 'small'
+  models: Record<'turbo' | 'small', { size: number; here: boolean }>
+  provider: SpeechProvider | null
+  providerModel: string | null
+  url: string | null
+  key: string | null
+  borrowed: boolean
+  names: boolean
+  tidy: 'ask' | 'always'
+  commands: boolean
+  usage: number
+  needs: null | 'choice' | 'download' | 'provider' | 'helper'
+  why: string | null
 }
 /** A file someone and you sent each other, with the message it came with. */
 export type PersonFile = { name: string; size: number; type: string; date: string; fromYou: boolean; message: Summary }
@@ -486,6 +519,36 @@ export async function apiStream(path: string, body: unknown, signal: AbortSignal
     }
     if (done) return
   }
+}
+
+/**
+ * Each line of JSON the server writes as it comes, as dictation's routes answer, to `onLine`, errors among them: a session
+ * goes on after a phrase that wasn't heard. A refusal throws, with what must happen first as `needs`.
+ */
+export async function apiLines<T>(path: string, body: unknown, signal: AbortSignal, onLine: (line: T) => void): Promise<void> {
+  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+  if (!response.ok) {
+    const refused = await response.json().catch(() => ({}))
+    throw Object.assign(new Error(refused.error ?? `${response.status} ${response.statusText}`), { needs: refused.needs })
+  }
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (signal.aborted) return
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = done ? '' : lines.pop()!
+    for (const line of lines.filter((l) => l.trim())) onLine(JSON.parse(line) as T)
+    if (done) return
+  }
+}
+
+/** Posts bytes as they are, such as a piece of dictation's audio. */
+export async function apiBytes(path: string, bytes: ArrayBuffer): Promise<void> {
+  const response = await fetch(`/api/${path}`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: bytes })
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? `${response.status} ${response.statusText}`)
 }
 
 /** A file the server makes, such as a PDF, from what is posted. */

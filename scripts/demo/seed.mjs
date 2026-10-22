@@ -50,6 +50,9 @@ for (const other of seed.others ?? []) await api('accounts', { ...other, usernam
 // `ai`: Settings → AI on, with Anthropic as the provider, which ai-stub.mjs stands in for, a made-up key and `style`.
 if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
 
+// `voice`: dictation through Whisper, which ai-stub.mjs stands in for, saying the seed's `phrases` in turn, in `languages`.
+if (seed.voice) await api('voice', { on: true, engine: 'whisper', languages: seed.voice.languages ?? ['en', 'de'] }, 'PUT')
+
 // `feeds`: feeds on, and each of these followed, as feeds.mjs serves them: { title, folder, items: [{ title, text or html,
 // author, minutesAgo, seen, starred }] }; `feedFolders`, folders of feeds with nothing in them yet.
 if (seed.feeds?.length || seed.feedFolders?.length) {

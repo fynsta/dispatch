@@ -6,5 +6,9 @@
 	<string>Dispatch shows your Reminders beside your tasks, and adds the ones you make from mail.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>Dispatch shows your Reminders beside your tasks, and adds the ones you make from mail.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
 </dict>
 </plist>

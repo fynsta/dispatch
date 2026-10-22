@@ -99,6 +99,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('forward', phrase('Forward'), 'F'),
   shortcut(phrase('Act'), ['reading'])('print', phrase('Print'), '⌘P'),
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
+  shortcut(phrase('Act'), ['reading'])('dictate-reply', phrase('Reply by voice'), '⌘D'),
 
   goTo('calendar', phrase('Calendar'), 'G C'),
   goTo('tasks', phrase('Tasks'), 'G K'),

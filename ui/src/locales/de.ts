@@ -11,6 +11,7 @@ import Certificate from './de/Certificate'
 import ComposeWindow from './de/ComposeWindow'
 import Composer from './de/Composer'
 import Contacts from './de/Contacts'
+import Dictation from './de/Dictation'
 import DayPanel from './de/DayPanel'
 import Events from './de/Events'
 import Feeds from './de/Feeds'
@@ -49,6 +50,7 @@ import Print from './de/print'
 import Tasks from './de/tasks'
 import Times from './de/times'
 import Searches from './de/searches'
+import Voice from './de/voice'
 
 /** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
 export const TABLES: Record<string, Record<string, string>> = {
@@ -64,6 +66,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   ComposeWindow: ComposeWindow,
   Composer: Composer,
   Contacts: Contacts,
+  Dictation: Dictation,
   DayPanel: DayPanel,
   Events: Events,
   Feeds: Feeds,
@@ -102,6 +105,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   tasks: Tasks,
   searches: Searches,
   times: Times,
+  voice: Voice,
 }
 
 export const GERMAN: Record<string, string> = Object.assign({}, ...Object.values(TABLES))

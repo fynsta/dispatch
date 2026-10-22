@@ -49,6 +49,19 @@ jobs:
         if: matrix.system == 'linux'
         run: npm run test:servers
 
+      # Whisper, which dictation hears with on Windows and Linux: whisper.cpp's server, for the CPU and for any x64 machine,
+      # put where package.json's extraResources takes it from. Its models are downloaded by Dispatch when first wanted.
+      - name: Build whisper.cpp's server
+        shell: bash
+        run: |
+          git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp "$RUNNER_TEMP/whisper.cpp"
+          cmake -S "$RUNNER_TEMP/whisper.cpp" -B "$RUNNER_TEMP/whisper.cpp/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF -DWHISPER_CURL=OFF
+          cmake --build "$RUNNER_TEMP/whisper.cpp/build" --config Release --target whisper-server -j 4
+          mkdir -p vendor/whisper
+          find "$RUNNER_TEMP/whisper.cpp/build" -type f \( -name whisper-server -o -name whisper-server.exe \) -exec cp {} vendor/whisper/ \;
+          ls -la vendor/whisper
+
       - run: npm run package:${{ matrix.system }}
 
       - uses: actions/upload-artifact@v7

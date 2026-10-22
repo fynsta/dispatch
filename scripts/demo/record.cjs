@@ -11,6 +11,7 @@
 // as it is there, with Ctrl for ⌘, by the system the page is told it runs on.
 // A video fills the main display's work area, as Dispatch would when used full screen; shots stay 1280×800, the
 // website's size. DEMO_WIDTH and DEMO_HEIGHT set another.
+// Dictation hears a tone made in the page, never a microphone; speak(seconds) in a driver sounds it.
 // Downloads, such as Save as PDF, go to DEMO_SAVES without a save dialog, and so do the PDFs the backend writes there in
 // place of printing (DISPATCH_PRINT_TO); each PDF that lands there is handed to the page, its first page as an image.
 const { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen } = require('electron')
@@ -53,6 +54,30 @@ function fastClock(speed) {
   window.requestAnimationFrame = (fn) => frame((t) => fn(origin + (t - origin) * speed))
 }
 
+/**
+ * Put in the page before its scripts, as a string: the audio dictation hears in place of the microphone's (voice.ts),
+ * a tone that sounds while `window.dispatchSpeaking(true)` says, as a voice would, and is silent otherwise.
+ */
+function fakeVoice() {
+  let gain = null
+  window.dispatchDemoAudio = (context) => {
+    const tone = context.createOscillator()
+    tone.frequency.value = 180
+    const wobble = context.createOscillator()
+    wobble.frequency.value = 5
+    const depth = context.createGain()
+    depth.gain.value = 30
+    wobble.connect(depth).connect(tone.frequency)
+    gain = context.createGain()
+    gain.gain.value = 0
+    tone.connect(gain)
+    tone.start()
+    wobble.start()
+    return gain
+  }
+  window.dispatchSpeaking = (on) => gain && gain.gain.setTargetAtTime(on ? 0.4 : 0, gain.context.currentTime, 0.02)
+}
+
 /** A hidden window that makes the JPEG of each frame it is sent, and says when it has. */
 async function encoder() {
   const win = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false } })
@@ -89,6 +114,9 @@ app.whenReady().then(async () => {
     await debug.sendCommand('Page.enable')
     await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fastClock})(${speed})` })
   }
+  // Dictation hears a voice made in the page, never the microphone: a tone, silent until the driver speak()s.
+  await debug.sendCommand('Page.enable')
+  await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `(${fakeVoice})()` })
   const platform = { windows: 'Win32', linux: 'Linux x86_64' }[DEMO_SYSTEM]
   if (platform) {
     await debug.sendCommand('Page.enable')

@@ -431,11 +431,22 @@ window.demo = (() => {
     page.remove()
     return { provider: signIn.provider, email: signIn.email, scopes: signIn.scopes }
   }
+  /**
+   * Speaks for `seconds`, then pauses `after` seconds, as dictation hears it: the tone record.cjs puts in the page, in place
+   * of a microphone. The seed's `voice.phrases` say what each phrase is heard as, in turn.
+   */
+  async function speak(seconds, after = 1.2) {
+    window.dispatchSpeaking(true)
+    await sleep(seconds * 1000)
+    window.dispatchSpeaking(false)
+    await sleep(after * 1000)
+  }
+
   /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
   const savedContacts = () => provider('/created')
 
   return {
     ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

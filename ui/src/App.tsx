@@ -179,7 +179,7 @@ type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | {
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
 /** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
-type Composing = { draft: Draft; error?: string; attaching?: Attaching }
+type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean }
 type ServerEvent =
   | { type: 'mail'; accountId: string }
   | { type: 'open'; id: string }
@@ -482,6 +482,8 @@ export function App() {
   // Calendar and People are on unless turned off in Settings → Views.
   const calendarOn = settings.calendar !== false
   const tasksOn = settings.tasks !== false
+  // Dictation, ⌘D, where this copy of Dispatch can hear at all.
+  const dictating = Boolean(settings.voice?.on && settings.voice.needs !== 'helper')
   const peopleOn = settings.people !== false
   // All accounts, their inboxes and other folders together: with more than one, unless turned off in Settings → Appearance.
   const together = (accounts?.length ?? 0) > 1 && settings.appearance?.allAccounts !== false
@@ -1624,7 +1626,8 @@ export function App() {
     return list.map((t) => ({ ...t, messages: t.messages.map(after) }))
   }
 
-  async function reply(kind: ReplyKind) {
+  /** A reply, a reply to all or a forward of the conversation read; with `listen`, dictation starts as it opens. */
+  async function reply(kind: ReplyKind, listen = false) {
     const thread = current
     if (thread && feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))) return
     const account = accounts?.find((a) => a.id === thread?.accountId)
@@ -1637,7 +1640,7 @@ export function App() {
       // From the address it was sent to, with that address's signature.
       const from = identityFor(message, account, identities[account.id] ?? [])
       const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
-      if (kind !== 'forward' || !message.attachments.length) return showDraft({ draft })
+      if (kind !== 'forward' || !message.attachments.length) return showDraft({ draft, listen })
       // A forward opens at once, and its message's files follow.
       const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
       const files = api<Attachment[]>(`attachments?${where}`).catch((e: Error) => e)
@@ -1647,9 +1650,9 @@ export function App() {
     }
   }
 
-  function compose() {
+  function compose(listen = false) {
     const id = writingAccount()
-    if (id) showDraft({ draft: blankDraft(id, settings.signatures?.[id]) })
+    if (id) showDraft({ draft: blankDraft(id, settings.signatures?.[id]), listen })
   }
 
   /** Files dropped on the window, with no message being written: a new one with them attached. */
@@ -3128,6 +3131,11 @@ export function App() {
       case 'compose':
         compose()
         return true
+      // ⌘D, reading: a reply, already listening.
+      case 'dictate-reply':
+        if (!openThread || !dictating || isFeed(openThread)) return false
+        reply('reply', true)
+        return true
       case 'new-event':
         if (calendarOn) eventDialogs.actions.create()
         return calendarOn
@@ -3393,7 +3401,14 @@ export function App() {
   ]
 
   const commands: Command[] = [
-    { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: compose },
+    { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
+    ...(dictating
+      ? [
+          { id: 'dictate', label: t('Dictate a message'), group: t('Actions'), run: () => compose(true) },
+          ...(openThread && !isFeed(openThread) ? [{ id: 'dictate-reply', label: t('Dictate a reply'), group: t('Actions'), keys: k('dictate-reply'), run: () => reply('reply', true) }] : []),
+        ]
+      : []),
+    { id: 'voice-settings', label: t('Dictation settings'), group: t('Settings'), run: () => openSettings('writing') },
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
     ...(desktop.windows ? windowCommands() : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
@@ -3919,7 +3934,7 @@ export function App() {
             <Action icon={<AppWindow size={18} />} label={t('Open in a new window')} keys={k('window-open')} className="dispensable" onClick={openHereInWindow} />
           )}
           <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
-          <button className="compose" title={titled(t('Compose'), k('compose'))} aria-label={t('Compose')} onClick={compose}>
+          <button className="compose" title={titled(t('Compose'), k('compose'))} aria-label={t('Compose')} onClick={() => compose()}>
             <SquarePen size={17} />
             <span className="dispensable">{t('Compose')}</span>
           </button>
@@ -3964,6 +3979,7 @@ export function App() {
               labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
               onLabel={(path) => showLabel(openThread.accountId, path)}
               ai={settings.ai?.ready === true && !isFeed(openThread)}
+              voice={settings.voice}
               control={reader}
               // Fetched without being marked read, a message is marked read as it shows, later or not at all as Settings → General say.
               onLoaded={(summary, message) => {
@@ -4249,7 +4265,7 @@ export function App() {
           onClose={() => setOverlay(null)}
         />
       )}
-      {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
           {overlay.section === 'general' && (
@@ -4271,7 +4287,15 @@ export function App() {
             />
           )}
           {overlay.section === 'writing' && (
-            <WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={saveWriting} onSpellcheck={(spellcheck) => saveSettings({ spellcheck })} onTemplates={setTemplates} />
+            <WritingSettings
+              accounts={accounts}
+              settings={settings}
+              templates={templates}
+              onSave={saveWriting}
+              onSpellcheck={(spellcheck) => saveSettings({ spellcheck })}
+              onTemplates={setTemplates}
+              onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
+            />
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
@@ -4335,6 +4359,10 @@ export function App() {
           signatures={settings.signatures ?? {}}
           snippets={settings.snippets ?? []}
           ai={settings.ai?.ready === true}
+          voice={settings.voice}
+          listen={composing.listen}
+          onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
+          onVoiceSettings={() => openSettings('writing')}
           spellcheck={settings.spellcheck !== false}
           templates={templates}
           onSaveTemplate={saveTemplate}

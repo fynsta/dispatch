@@ -18,7 +18,8 @@
     "package:linux": "vite build && electron-builder --linux --publish never",
     "test": "vitest run --project server --project ui",
     "test:watch": "vitest --project server --project ui",
-    "test:servers": "test/servers.sh"
+    "test:servers": "test/servers.sh",
+    "speech": "scripts/build-speech.sh"
   },
   "repository": {
     "type": "git",
@@ -141,6 +142,15 @@
       },
       "syncDesktopName": true
     },
-    "publish": null
+    "publish": null,
+    "extraResources": [
+      {
+        "from": "vendor/whisper",
+        "to": "whisper",
+        "filter": [
+          "whisper-server*"
+        ]
+      }
+    ]
   }
 }

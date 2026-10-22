@@ -49,7 +49,7 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would). Return what you
+   `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would, `speak(seconds)` for dictation to hear, a tone in place of a microphone). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail;
@@ -58,6 +58,8 @@ To show your change:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).
    `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
    every demo answers Reminders from a stand-in (`test/fake-reminders.js`), never the user's own (`reminders.js`).
+   `voice` dictates through a stand-in for Whisper that hears each `speak()` as the next of its `phrases`
+   (`dictation.seed.json`); film it with `SPEED=1`, as the audio keeps real time.
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
@@ -87,6 +89,8 @@ Things that trip drivers up:
 - Sending waits five seconds for Undo: wait about 6.5 s at the end, or the last message never goes.
 - The driver's waits pass at the page's speed, but the mail servers and the backend keep real time: wait for what the
   backend does by its result (`nextPdf`, a row that shows) rather than for a fixed time, or try `SPEED=1` if it misses.
+- `top()` puts the caret at the top of the message. Read what dictation wrote from the textarea's value, not through
+  `top()`, or the next phrase goes in at the top.
 - Pick an address suggestion (↵ in the field) rather than leaving the list open over the next field.
 - `KEEP=1` keeps the work folder with the frames and `backend.log`; `scripts/demo/encode.sh <frames> <out.mp4>`
   re-encodes. Without ffmpeg installed, encoding runs ffmpeg in Docker.

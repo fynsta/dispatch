@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, systemPreferences, Tray } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -651,11 +651,17 @@ app.whenReady().then(async () => {
           // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
           open: (url, { behind }) => shell.openExternal(url, { activate: !behind }),
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
+          microphone,
+          microphoneSettings: (what) => {
+            const url = what === 'recognition' && mac ? RECOGNITION_SETTINGS : MICROPHONE_SETTINGS[process.platform]
+            if (url) shell.openExternal(url)
+          },
         },
     keepLog: true,
     keepCache: true,
   })
   origin = server.url
+  hearOnlyHere()
   if (headless) {
     console.log(`Dispatch backend ready: ${server.url}`)
     return
@@ -666,6 +672,32 @@ app.whenReady().then(async () => {
   launchedBy = null
   app.on('activate', () => mainWindows().length || openWindow())
 })
+
+// Dictation's microphone, the first time ⌘D is pressed: macOS asks once, with the Info.plist's words, and then says what
+// the user answered; Windows lets desktop apps have it or not, all of them, in its Privacy settings; Linux doesn't ask.
+// 'granted', 'denied', 'restricted' or 'not-determined'.
+async function microphone() {
+  if (process.platform === 'linux') return 'granted'
+  const status = systemPreferences.getMediaAccessStatus('microphone')
+  if (mac && status === 'not-determined') return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied'
+  return status === 'unknown' ? 'granted' : status
+}
+const MICROPHONE_SETTINGS = {
+  darwin: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+  win32: 'ms-settings:privacy-microphone',
+}
+const RECOGNITION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition'
+
+// The window's page may have the microphone, for dictation, and nothing else of the kind: no camera, no screen, and only
+// Dispatch's own page; what else pages ask for is answered as before.
+function hearOnlyHere() {
+  const ours = (url) => Boolean(url) && new URL(url).origin === new URL(origin).origin
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (permission !== 'media') return callback(true)
+    callback(ours(details.requestingUrl) && (details.mediaTypes ?? []).every((type) => type === 'audio'))
+  })
+  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => permission !== 'media' || ours(requestingOrigin))
+}
 
 // Opening at login, as Settings → General asks; macOS and Windows keep it, and list it in their Login Items and Startup
 // apps too. On Linux it is a file in the desktop's autostart folder, which runs the AppImage where it is one.

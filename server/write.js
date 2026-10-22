@@ -2,18 +2,19 @@ import { htmlToText } from './format.js'
 
 /*
  * Write with AI, ⌘J in the composer: a new message or a reply from a line of instruction, or the draft, or the part of it
- * selected, rewritten as the instruction says. What goes to the model: the instruction, the draft's recipients and subject,
- * what is written (without the signature, which the UI leaves out) and, for a reply or forward, the quoted original as text.
+ * selected, rewritten as the instruction says; or, with `tidy`, what was just dictated (the selection), tidied up. What goes
+ * to the model: the instruction, the draft's recipients and subject, what is written (without the signature, which the UI
+ * leaves out) and, for a reply or forward, the quoted original as text.
  */
 
 // A long conversation's quote is cut here, keeping its top, where the newest messages are.
 const QUOTE_LIMIT = 60_000
 
 /**
- * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject } from `me`:
+ * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject, tidy } from `me`:
  * `quote` is the HTML of what a reply or, without `replying`, a forward quotes.
  */
-export function writing({ instruction = '', text = '', selected = '', quote = '', replying = false, to = '', cc = '', subject = '' }, me, style = '') {
+export function writing({ instruction = '', text = '', selected = '', quote = '', replying = false, to = '', cc = '', subject = '', tidy = false }, me, style = '') {
   const said = instruction.trim()
   const mail = quote ? htmlToText(quote).trim() : ''
   const original = mail && `<mail>\n${mail.length > QUOTE_LIMIT ? `${mail.slice(0, QUOTE_LIMIT)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
@@ -21,7 +22,14 @@ export function writing({ instruction = '', text = '', selected = '', quote = ''
   const ask = said ? `<instruction>\n${said}\n</instruction>` : ''
 
   let task
-  if (selected.trim())
+  if (tidy && selected.trim())
+    task = [
+      'The part of the draft in <selection> was dictated, and comes as it was heard. Tidy it up: take out fillers such as “äh”, “ähm”, “um” and “uh”, words said twice and sentences started again; mend the punctuation, the capitals and the paragraphs; keep every word that means something, and the language it was said in. Write it as they write, where <style> says how.',
+      'Answer with its replacement alone, so that it fits into the draft where it stands.',
+      `<draft>\n${text}\n</draft>`,
+      `<selection>\n${selected}\n</selection>`,
+    ]
+  else if (selected.trim())
     task = [
       `Rewrite only the part of the draft in <selection>, ${said ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}.`,
       'Answer with its replacement alone, so that it fits into the draft where it stands.',

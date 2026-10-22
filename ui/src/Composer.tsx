@@ -1,9 +1,11 @@
-import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
-import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
+import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo, type VoiceState } from './api'
+import { Dictated, DictationStrip, useDictation } from './Dictation'
+import { commandEdit, fitted, languageOf, namesIn, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
 import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { matchesIn, nearest, replaceAll, replaceOne } from './find'
@@ -31,6 +33,14 @@ type Props = {
   ai?: boolean
   /** Whether misspelled words in the subject and the body are underlined: Settings → Writing. */
   spellcheck?: boolean
+  /** Dictation, ⌘D, as Settings → Writing has it; without it, there is none. */
+  voice?: VoiceState
+  /** Starts listening as it opens, as a reply by voice does. */
+  listen?: boolean
+  /** Dictation's settings as the server has them after a change made from the strip, such as a model downloaded. */
+  onVoice?: (voice: VoiceState) => void
+  /** Opens Settings → Writing, where dictation is set up. */
+  onVoiceSettings?: () => void
   /** Offered with the snippets for `;`; Save as template adds to them, with `onSaveTemplate`. */
   templates?: TemplateInfo[]
   onSaveTemplate?: (name: string, draft: Draft) => Promise<void>
@@ -59,7 +69,7 @@ type Queued = { then: 'send' | 'close' | 'window' } | { then: 'later'; at: Date 
 type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
-type Writing = { mode: WriteMode; start: number; end: number }
+type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
 
 /** A `;` and the start of a snippet's or template's name, typed in the body from `start` to the caret at `end`. */
 type Typing = { start: number; end: number; name: string }
@@ -70,7 +80,7 @@ const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
 export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
-  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0 } = props
+  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings } = props
   const [draft, setDraft] = useState(initial)
   // The right-click menu of an attached file, by its place in the draft's files.
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
@@ -186,10 +196,10 @@ export function Composer(props: Props) {
     setWriting({ mode: draft.text.slice(0, end).trim() ? 'rewrite' : draft.inReplyTo ? 'reply' : 'new', start: 0, end })
   }
 
-  /** Asks AI to write as `instruction` says, showing its text in the draft as it comes. */
-  async function write(instruction: string) {
-    if (!writing) return
-    const { mode, start, end } = writing
+  /** Asks AI to write as `instruction` says, showing its text in the draft as it comes; with `tidy`, tidying what was dictated. */
+  async function write(instruction: string, given: Writing | null = writing, tidy = false) {
+    if (!given) return
+    const { mode, start, end } = given
     const before = draft.text
     const own = before.slice(0, ownEnd(before)).trimEnd()
     const stop = (stopper.current = new AbortController())
@@ -200,7 +210,7 @@ export function Composer(props: Props) {
     setWriteError(null)
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
-      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, tidy, text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
         if (!text) return
         written += text
@@ -228,6 +238,96 @@ export function Composer(props: Props) {
     setWriteError(null)
     body.current?.focus()
   }
+
+  // Dictation, ⌘D: what is heard goes in where the caret is, in the message or the subject, a phrase at a time, so ⌘Z
+  // takes back a phrase while it listens; once stopped, ⌘Z takes back all of it, as it does what AI wrote.
+  const into = useRef<'body' | 'subject'>('body')
+  // What each phrase put in, and where, which "delete that" takes back while it is still there.
+  const said = useRef<{ from: number; text: string }[]>([])
+  const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
+  const undictate = useRef<{ before: string; after: string } | null>(null)
+  const [afterword, setAfterword] = useState<{ words: number; start: number; end: number } | null>(null)
+  const quoteText = (draft.quote ?? '').replace(/<[^>]+>/g, ' ').slice(0, 4000)
+  const d = useDictation({
+    voice,
+    hint: languageOf(quoteText) ?? languageOf(draft.text),
+    person: addressIn(draft.to.split(',')[0] ?? '') || undefined,
+    names: () => namesIn(latest.current.to, latest.current.cc ?? ''),
+    onWords: hear,
+    onCommand: obey,
+    onStart() {
+      setAfterword(null)
+      undictate.current = null
+      said.current = []
+      into.current = document.activeElement === subject.current ? 'subject' : 'body'
+      const area = body.current
+      if (into.current === 'body' && area && document.activeElement !== area) {
+        area.focus()
+        if (!placed.current) ((placed.current = true), area.setSelectionRange(0, 0))
+      }
+      const at = area?.selectionEnd ?? 0
+      dictated.current = { before: latest.current.text, start: at, end: at, words: 0 }
+    },
+    onEnd() {
+      const done = dictated.current
+      dictated.current = null
+      if (!done?.words) return
+      undictate.current = { before: done.before, after: latest.current.text }
+      setAfterword({ words: done.words, start: done.start, end: done.end })
+      if (voice?.tidy === 'always' && ai) tidy(done)
+    },
+  })
+
+  // What dictation says once stopped stays a while, then goes.
+  useEffect(() => {
+    if (!afterword) return
+    const timer = setTimeout(() => setAfterword(null), 12_000)
+    return () => clearTimeout(timer)
+  }, [afterword])
+
+  function hear(text: string) {
+    const words = text.trim().split(/\s+/).length
+    if (dictated.current) dictated.current.words += words
+    if (into.current === 'subject') return setDraft((d) => ({ ...d, subject: (d.subject + fitted(d.subject, text)).replace(/[.]$/, '') }))
+    const area = body.current
+    if (!area) return
+    const at = area.selectionEnd
+    const insert = fitted(area.value.slice(0, at), text)
+    said.current.push({ from: at, text: insert })
+    apply({ from: at, to: at, insert, select: [at + insert.length, at + insert.length] })
+    if (dictated.current) dictated.current.end = at + insert.length
+  }
+
+  function obey(command: Exclude<Command, 'stop'>) {
+    const area = body.current
+    if (into.current !== 'body' || !area) return
+    if (command === 'delete') {
+      const last = said.current.pop()
+      if (!last || area.value.slice(last.from, last.from + last.text.length) !== last.text) return
+      if (dictated.current) dictated.current.words = Math.max(0, dictated.current.words - last.text.trim().split(/\s+/).length)
+      return apply({ from: last.from, to: last.from + last.text.length, insert: '', select: [last.from, last.from] })
+    }
+    const at = area.selectionEnd
+    const { remove, insert } = commandEdit(area.value.slice(0, at), command)
+    said.current.push({ from: at - remove, text: insert })
+    apply({ from: at - remove, to: at, insert, select: [at - remove + insert.length, at - remove + insert.length] })
+    if (dictated.current) dictated.current.end = at - remove + insert.length
+  }
+
+  /** ⌘J right after dictating: what was just said goes to Write with AI, to come back without its ähms, in the user's way. */
+  function tidy(done: { start: number; end: number } | null = undictate.current?.after === latest.current.text ? afterword : null) {
+    if (!ai || !done || done.end <= done.start) return
+    setAfterword(null)
+    const given: Writing = { mode: 'selection', start: done.start, end: done.end, tidy: true }
+    setWriteError(null)
+    setWriting(given)
+    write('', given, true)
+  }
+
+  // A reply by voice starts listening as it opens, once the caret is in it.
+  useEffect(() => {
+    if (listen) d.start()
+  }, [])
 
   /** Nothing written yet: no recipients, subject or files, and no text but the signature. */
   const isEmpty = (d: Draft) =>
@@ -596,6 +696,15 @@ export function Composer(props: Props) {
   }
 
   function onBodyKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+    // ⌘Z once dictation has stopped takes back all it wrote, while the text is still as it left it.
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && d.phase === 'idle' && undictate.current?.after === draft.text) {
+      e.preventDefault()
+      e.stopPropagation()
+      const { before } = undictate.current
+      undictate.current = null
+      setAfterword(null)
+      return setDraft((d) => ({ ...d, text: before }))
+    }
     // ⌘Z right after AI wrote puts back what was there.
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && unwrite.current?.after === draft.text) {
       e.preventDefault()
@@ -664,6 +773,11 @@ export function Composer(props: Props) {
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    // ⌘D dictates, and while it listens, Esc stops it rather than closing the message.
+    if (!writing && d.key(e)) return e.preventDefault(), e.stopPropagation()
+    if (d.phase !== 'idle' && e.key === 'Escape') return e.preventDefault(), e.stopPropagation(), d.stop()
+    // ⌘J just after dictating tidies up what was said.
+    if (ai && afterword && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) return e.preventDefault(), e.stopPropagation(), tidy()
     // While asking, ↵ presses the button it is on, ⌘↵ sends anyway, as it would have sent, and Esc goes back to writing.
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
@@ -763,7 +877,7 @@ export function Composer(props: Props) {
           <span>{t('Subject')}</span>
           <input ref={subject} value={draft.subject} onChange={set('subject')} spellCheck={spellcheck} />
         </label>
-        {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={write} onClose={closeWriting} />}
+        {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={(instruction) => write(instruction)} onClose={closeWriting} voice={voice} tidying={writing.tidy} />}
         {findBar && (
           <div className="find-bar" role="search" aria-label={findBar === 'replace' ? t('Find and replace') : t('Find')}>
             <TextSearch size={15} />
@@ -856,6 +970,7 @@ export function Composer(props: Props) {
               t('Write your message…'),
               (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
               ai && shown(t('⌘J writes it with AI.')),
+              d.usable && shown(t('⌘D dictates.')),
             ]
               .filter(Boolean)
               .join(' ')}
@@ -1004,6 +1119,7 @@ export function Composer(props: Props) {
             </span>
           </div>
         )}
+        <DictationStrip d={d} voice={voice} after={afterword && <Dictated words={afterword.words} onTidy={ai ? () => tidy() : undefined} />} onVoice={onVoice} onSetup={onVoiceSettings} />
         <div className="composer-foot">
           <button className="primary" onClick={send}>
             {t('Send')} <kbd>{shown('⌘↵')}</kbd>
@@ -1025,6 +1141,16 @@ export function Composer(props: Props) {
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           {onSaveTemplate && (
             <Action icon={<LayoutTemplate size={15} />} label={t('Template')} tip={t('Save as template, to start other messages from with ;')} onClick={() => (setAsking(null), setNaming(''))} />
+          )}
+          {d.usable && (
+            <Action
+              icon={<Mic size={15} />}
+              label={d.phase === 'idle' ? t('Dictate') : t('Stop dictating')}
+              keys="⌘D"
+              aria-pressed={d.phase !== 'idle'}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={d.toggle}
+            />
           )}
           {ai && <Action icon={<Sparkles size={15} />} label={t('Write with AI')} keys="⌘J" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} />}
           {canSign && (

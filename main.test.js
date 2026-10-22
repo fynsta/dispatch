@@ -27,7 +27,11 @@ const fake = vi.hoisted(() => {
   fake.session = {
     fromPartition: vi.fn(() => fake.printing),
     printing: null,
+    // The window's own session, whose page may have the microphone for dictation.
+    defaultSession: { setPermissionRequestHandler: vi.fn((handler) => (fake.session.asked = handler)), setPermissionCheckHandler: vi.fn((handler) => (fake.session.checked = handler)) },
   }
+  // What the system says of the microphone, and answers when asked for it.
+  fake.systemPreferences = { getMediaAccessStatus: vi.fn(() => 'not-determined'), askForMediaAccess: vi.fn(async () => true) }
   fake.newPrinting = () =>
     (fake.printing = {
       protocol: { handle: vi.fn((scheme, handler) => (fake.printing.serve = handler)) },
@@ -120,7 +124,7 @@ vi.mock('electron', () => {
   const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
   // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
   const safeStorage = { getSelectedStorageBackend: () => fake.keyring }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, safeStorage, session: fake.session, shell: fake.shell, Tray }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
 
@@ -844,6 +848,46 @@ describe('alerts', () => {
     fake.supported = false
     fake.options.onAlert('news')
     expect(fake.notifications).toEqual([])
+  })
+})
+
+describe('dictation’s microphone', () => {
+  it('asks macOS once, the first time, and then says what it was told', async () => {
+    await launch()
+    expect(await fake.options.desktop.microphone()).toBe('granted')
+    expect(fake.systemPreferences.askForMediaAccess).toHaveBeenCalledWith('microphone')
+    fake.systemPreferences.askForMediaAccess.mockClear()
+    fake.systemPreferences.getMediaAccessStatus.mockReturnValueOnce('denied')
+    expect(await fake.options.desktop.microphone()).toBe('denied')
+    expect(fake.systemPreferences.askForMediaAccess).not.toHaveBeenCalled()
+  })
+
+  it('reads Windows’ setting without asking, and doesn’t ask on Linux', async () => {
+    await launch({ system: 'win32' })
+    fake.systemPreferences.getMediaAccessStatus.mockReturnValueOnce('denied')
+    expect(await fake.options.desktop.microphone()).toBe('denied')
+    await launch({ system: 'linux' })
+    expect(await fake.options.desktop.microphone()).toBe('granted')
+    expect(fake.systemPreferences.askForMediaAccess).not.toHaveBeenCalled()
+  })
+
+  it('opens the system’s settings for the microphone, or on a Mac for speech recognition', async () => {
+    await launch()
+    fake.options.desktop.microphoneSettings('recognition')
+    expect(fake.shell.openExternal).toHaveBeenLastCalledWith(expect.stringContaining('Privacy_SpeechRecognition'))
+    await launch({ system: 'win32' })
+    fake.options.desktop.microphoneSettings('microphone')
+    expect(fake.shell.openExternal).toHaveBeenLastCalledWith('ms-settings:privacy-microphone')
+  })
+
+  it('lets only Dispatch’s own page have the microphone, and nothing else of the kind', async () => {
+    await launch()
+    const ask = (url, mediaTypes) => new Promise((resolve) => fake.session.asked(null, 'media', resolve, { requestingUrl: url, mediaTypes }))
+    expect(await ask('http://127.0.0.1:5555/?token=t', ['audio'])).toBe(true)
+    expect(await ask('http://127.0.0.1:5555/', ['audio', 'video'])).toBe(false)
+    expect(await ask('https://evil.example/', ['audio'])).toBe(false)
+    expect(await new Promise((resolve) => fake.session.asked(null, 'notifications', resolve, {}))).toBe(true)
+    expect(fake.session.checked(null, 'media', 'https://evil.example')).toBe(false)
   })
 })
 

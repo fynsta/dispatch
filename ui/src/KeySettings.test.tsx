@@ -97,7 +97,7 @@ describe('Settings → Shortcuts', () => {
   it('finds a shortcut by what it does or by its key', () => {
     setup()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: 'reply' } })
-    expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Reply', 'Reply all', 'Auto-reply'])
+    expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Reply', 'Reply all', 'Reply by voice', 'Auto-reply'])
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a shortcut' }), { target: { value: '⌘u' } })
     expect([...document.querySelectorAll('.key-row > span')].map((s) => s.textContent)).toEqual(['Unsubscribe'])
   })

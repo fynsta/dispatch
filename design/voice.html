@@ -95,8 +95,8 @@
         accent-color: var(--accent);
       }
 
-      /* The microphone in the composer's foot, lit while it listens. */
-      .composer-foot .ghost[aria-pressed='true'] {
+      /* The microphone in the composer's head, lit while it listens. */
+      .mic[aria-pressed='true'] {
         color: var(--danger);
       }
 
@@ -255,7 +255,7 @@
           <div class="composer sheet">
             <div class="composer-head">
               <span>Re: Workshop next week</span>
-              <span class="composer-head-actions"><button class="icon" title="Close and keep the draft  Esc" data-icon="x"></button></span>
+              <span class="composer-head-actions"><button class="icon mic" data-mic aria-pressed="true" aria-label="Dictate" title="Dictate  ⌘D" data-icon="mic"></button><button class="icon" title="Close and keep the draft  Esc" data-icon="x"></button></span>
             </div>
             <label class="field"><span>To</span><input value="Anna Weber <anna@example.org>" readonly /></label>
             <label class="field"><span>Subject</span><input value="Re: Workshop next week" readonly /></label>
@@ -340,7 +340,6 @@ Fynn</span></div>
               <button class="primary">Send <kbd>⌘↵</kbd></button>
               <button class="ghost" title="Send later  ⌘⇧↵"><span data-icon="clock" data-size="15"></span> Later</button>
               <button class="ghost"><span data-icon="paperclip" data-size="15"></span> Attach</button>
-              <button class="ghost" data-mic aria-pressed="true" title="Dictate  ⌘D"><span data-icon="mic" data-size="15"></span> Dictate</button>
               <button class="ghost" title="Write with AI  ⌘J"><span data-icon="sparkles" data-size="15"></span> Write with AI</button>
               <span class="spacer"></span>
               <button class="ghost">Discard</button>

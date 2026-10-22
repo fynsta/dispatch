@@ -1,0 +1,32 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "from": "Anna Weber <anna@test.local>",
+      "subject": "Workshop nächste Woche",
+      "text": "Hallo Mila,\n\npasst dir Donnerstag für den Workshop? Und bringst du die Folien vom letzten Mal mit?\n\nViele Grüße\nAnna",
+      "minutesAgo": 35
+    }
+  ],
+  "ai": {
+    "style": "Kurz und freundlich. Vornamen. Deutsch an Deutsche.",
+    "replies": [
+      {
+        "when": "was dictated",
+        "text": "Hallo Anna,\n\nDonnerstag passt mir, aber erst ab vier, weil ich bis halb vier unterrichte. Die Folien vom letzten Mal bringe ich mit."
+      }
+    ]
+  },
+  "voice": {
+    "languages": ["de", "en"],
+    "phrases": [
+      { "text": "Hallo Anna,", "seconds": 1.4 },
+      { "text": "Neuer Absatz.", "seconds": 1.2 },
+      { "text": "Donnerstag passt mir, aber erst ab vier, ähm weil ich bis halb vier unterrichte.", "seconds": 4.2 },
+      { "text": "Ich bringe die Folien mit.", "seconds": 1.8 },
+      { "text": "Lösch das.", "seconds": 1 },
+      { "text": "Die Folien vom letzten Mal bringe ich mit.", "seconds": 2.6 }
+    ]
+  }
+}

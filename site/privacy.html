@@ -93,6 +93,13 @@
                 the question, then the messages that Dispatch's search of the copy on your Mac found for it; to search, only the words you typed. It goes straight from your Mac under your own agreement with that provider (Anthropic, OpenAI, Google, or a server you name, which may be
                 on your Mac), never through Dispatch. Nothing is sent in the background, and accounts you leave out in Settings → AI are never sent.
               </li>
+              <li>
+                Dictation (<kbd>⌘D</kbd>) uses the microphone only while you dictate. What you say is recognised on your computer, by macOS or by Whisper, and never
+                kept. Whisper's speech model is downloaded once from Hugging Face, which learns nothing of yours but that the file was fetched. Only if you pick a
+                speech provider in Settings → Writing, with a key of your own, does your voice go to it while you dictate, phrase by phrase, with the names of the
+                people you write to so they come out right, straight from your computer under your own agreement with that provider (Groq, Mistral, OpenAI, or a
+                server you name), never through Dispatch. Nothing of your mail goes with it.
+              </li>
               <li>Images in a message you open load from wherever the sender put them, as in any mail client, so the sender can see that the message was opened.</li>
               <li>
                 When you add an address that is not with Google or Microsoft, Dispatch looks up the domain of the address (not the address itself) in DNS and in
@@ -151,7 +158,7 @@
         </section>
       </main>
       <footer>
-        <p>Last updated 21 October 2026</p>
+        <p>Last updated 22 October 2026</p>
         <div class="footer-links">
           <a href="./">Dispatch</a>
           <a href="terms.html">Terms of service</a>

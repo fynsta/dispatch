@@ -22,6 +22,8 @@
 # contacts saved there are printed at the end.
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
 # A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
+# A seed with `voice` dictates through Whisper, which the same stand-in is, saying its `phrases`; speak() in a driver
+# sounds a tone made in the page, which dictation hears in place of a microphone (record.cjs). Film it with SPEED=1.
 set -euo pipefail
 cd "${0:A:h}/../.."
 driver=${1:?Usage: scripts/demo/run.sh <driver.js> [out.mp4]}
@@ -76,7 +78,9 @@ if [[ $fake == 1 ]]; then
   TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_PROVIDERS=$providers DEMO_SEED=${seed:?PROVIDERS=1 needs the driver’s .seed.json} \
     node --import ./scripts/demo/providers/hooks.mjs scripts/demo/providers/backend.mjs >"$work/backend.log" 2>&1 &
 else
-DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
+whisper=none
+[[ -n $seed ]] && grep -q '"voice"' "$seed" && whisper=http://127.0.0.1:$aiport
+DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page DISPATCH_WHISPER=$whisper DISPATCH_SPEECH_HELPER=none npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
 fi
 backend=$!
 for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sleep 0.5; done

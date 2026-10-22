@@ -1,6 +1,6 @@
 import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
+import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
@@ -43,6 +43,8 @@ type Props = {
   onLabel?: (path: string) => void
   /** Whether ⌘J asks AI about the conversation: Settings → AI has it on and ready. */
   ai?: boolean
+  /** Dictation, for ⌘D in the line that asks about the conversation. */
+  voice?: VoiceState
   control?: RefObject<ReaderControl | null>
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
@@ -67,7 +69,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -170,6 +172,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             subject={thread.subject}
             onTasks={onSuggested && (() => (setAsking(false), setSuggesting(true)))}
             onClose={() => setAsking(false)}
+            voice={voice}
           />
         )}
         {suggesting && onSuggested && (

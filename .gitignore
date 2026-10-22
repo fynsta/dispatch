@@ -4,3 +4,6 @@ dist/
 demos/
 # What Finder leaves in folders it has shown.
 .DS_Store
+# Built helpers for dictation: Apple’s recognition (scripts/build-speech.sh) and whisper.cpp’s server.
+native/speech/build/
+vendor/

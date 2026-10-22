@@ -96,4 +96,5 @@ export default {
   'Attach files': 'Dateien anhängen',
   'Discard the draft': 'Entwurf verwerfen',
   'Remove attachment': 'Anhang entfernen',
+  '⌘D dictates.': '⌘D diktiert.',
 } satisfies Record<string, string>

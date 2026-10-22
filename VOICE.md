@@ -1,8 +1,8 @@
 # Voice
 
 A design for dictating mail in Dispatch: saying a message, a reply or an instruction to Write with AI instead of typing
-it, in German or English, with the keyboard still in charge, on the Mac, Windows and Linux. Nothing is built yet. It
-builds on what is here: the composer's Markdown body and its one-step undo of what AI wrote
+it, in German or English, with the keyboard still in charge, on the Mac, Windows and Linux. Phases 1 to 3 are built (see *Phases* at the end); live providers, recipients and
+search by voice are not. It builds on what is here: the composer's Markdown body and its one-step undo of what AI wrote
 ([Composer.tsx](ui/src/Composer.tsx)), the ⌘J line ([Ai.tsx](ui/src/Ai.tsx), `WriteBar`) and the prompts in
 [write.js](server/write.js), the lines of JSON that AI streams to the page, `shown` and `computer` in
 [keys.ts](ui/src/keys.ts) and [platform.ts](ui/src/platform.ts) for keys and words off the Mac, and permissions asked for
@@ -120,21 +120,22 @@ languages. The fallbacks:
 1. **macOS 12 to 15:** the helper with `SFSpeechRecognizer` and `requiresOnDeviceRecognition`, starting a new task at
    each pause. Where the language's on-device model is missing, it says so and offers to open System Settings →
    Keyboard → Dictation, where macOS downloads it, or Whisper instead; it never quietly falls back to Apple's servers.
-2. **A slow PC:** Whisper's `small` model in place of `turbo`, which Dispatch picks when a test phrase heard on first
-   use takes longer than it lasted, and Settings can change.
+2. **A slow PC:** Whisper's `small` model in place of `turbo`. Where an answer takes over twice as long as what was
+   said, the strip says so once and offers Settings → Writing, where the smaller model is picked.
 3. **A speech provider, by choice,** on any system: Settings → Writing → Dictation → *Recognise speech with* →
    *A speech provider*, with the provider, its key and a line saying the voice then goes there.
 
 ### One path for the audio
 
 The page takes the microphone with `getUserMedia({ audio: true })` on every system, makes it 16 kHz mono PCM in an
-`AudioWorklet` (which also gives the loudness the strip shows), and sends it to the local server over a WebSocket on
-the same port, with the token the page was opened with, which `connect-src 'self'` already allows. The server hands it
+`AudioWorklet` (which also gives the loudness the strip shows), and posts it to the local server a quarter second at a
+time, one post after another, with the token the page was opened with, which `connect-src 'self'` already allows; a
+WebSocket would have needed a dependency for no gain on a connection to the same computer. The server hands it
 to the engine: the Swift helper on its stdin, Whisper in a process of its own, or a provider, phrase by phrase or live.
 Neither helper touches the microphone itself, so on the Mac only Dispatch is ever asked for it, and an engine can be
 swapped without the page knowing.
 
-Each engine gives the same lines back, which `/api/voice` streams to the page: `volatile` (the phrase so far, which may
+Each engine gives the same lines back, which `/api/voice/listen` streams to the page: `volatile` (the phrase so far, which may
 change), `final` (a phrase that won't), `error` and `stopped`. Whisper makes `volatile` lines by hearing the phrase so far
 again about every second, and a `final` one when its voice-activity detection hears a pause.
 
@@ -156,8 +157,7 @@ again about every second, and a `final` one when its voice-activity detection he
   shows in. `⌘⇧D` switches between the two set in Settings, and the switch is kept for that recipient. With Whisper,
   which hears either, the language is only a hint, and mixed sentences come out right. (`⌘⇧D` rather than `⌥⌘D`, which
   is `Ctrl+Alt+D` off the Mac: on a German Windows keyboard, Ctrl+Alt is AltGr.)
-- **Punctuation** comes from the engine, which adds full stops, commas, question marks and capitals. Said punctuation
-  ("comma", "Fragezeichen") is written out as the sign.
+- **Punctuation** comes from the engine, which adds full stops, commas, question marks and capitals.
 - **Commands.** A pause, then one of these said alone, then a pause, does it instead of writing it; the same words in a
   sentence are written:
 
@@ -182,9 +182,9 @@ again about every second, and a `final` one when its voice-activity detection he
   letting go asks at once, as it is the instruction, not the message, and the message is still read before it is sent.
 - **The first time, off the Mac,** `⌘D` asks how before it starts, with two ways side by side:
   - *Download Whisper*: "A speech model, 574 MB, downloaded once. Works offline, and nothing you say leaves this
-    computer." It shows how far it has come, then hears a test phrase to pick `turbo` or `small`, and starts listening.
+    computer." It shows how far it has come, and starts listening once the model is in.
   - *Use a speech provider*: "Your voice goes to the provider you pick, with your key, and only while you dictate."
-    It opens Settings → Writing → Dictation on the provider and its key, and listens once *Check* has passed.
+    It opens Settings → Writing → Dictation, where the provider and its key are set.
 
   *Not now* closes it, and the next `⌘D` asks again. On the Mac, Apple's recognition needs no such question.
 - **Errors**, said where it was asked, in the strip:
@@ -200,7 +200,8 @@ again about every second, and a `final` one when its voice-activity detection he
   - *The provider*, where the voice goes to one: a wrong key, no credit, a limit reached or no connection, in words,
     as AI's are; offline, it says that dictation needs the connection with this provider and offers the engine on the
     computer for now. What was final is kept.
-- **The microphone in the composer's foot**, beside Write with AI, with `⌘D` in its tooltip, so the feature can be found
+- **The microphone at the composer's top**, beside its pop-out and close buttons (in a draft's own window, in its
+  foot, as it has no head), where the foot had no room left, with `⌘D` in its tooltip, so the feature can be found
   by pointer too. While listening it is lit.
 
 ## Permissions
@@ -253,9 +254,9 @@ A part of its own in **Settings → Writing**, under Spelling, as dictation belo
    languages; on the Mac, each with whether its model is there and *Download* if not.
 3. **Recognise speech with:** on the Mac *This Mac* (Apple's, the default) or *Whisper, also for mixed languages*;
    elsewhere *Whisper on this computer*; on all, *A speech provider*, with the line that says the voice goes there.
-4. **The speech provider**, where it is picked: Groq, Mistral, OpenAI, ElevenLabs, or *Other (OpenAI-compatible)* with
-   its address; the model, with *Check* listing them; the key, or *Use the key from Settings → AI* where that is OpenAI or
-   Gemini; *Give it the names in the conversation*, on to begin with; and this month's minutes.
+4. **The speech provider**, where it is picked: Groq, Mistral, OpenAI, or *Other (OpenAI-compatible)* with its
+   address; the model, with *Check* listing them; the key, or for OpenAI the one Settings → AI keeps, unless it has one
+   of its own; *Give it the names in the conversation*, on to begin with; and this month's minutes.
 5. **Whisper's model**, where Whisper is picked: *Accurate* (`turbo`, 574 MB) or *Fast* (`small`, 190 MB), with the size
    on disk and *Remove*.
 6. **Tidy up what I dictate with AI:** *When I press ⌘J* (the default) or *Every time I stop*. Shown only with AI on.
@@ -267,40 +268,46 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 
 | Part | Native and main | Server | UI |
 |---|---|---|---|
-| Taking the audio | `main.js`: the permission handler, `askForMediaAccess` on the Mac, given to the server as `onMicrophone` | the WebSocket on the server's port, checked by token | `voice.ts` (`getUserMedia`, the worklet's 16 kHz PCM and loudness, the socket) |
-| Engines | `native/speech/` (Swift: PCM on stdin into `SpeechAnalyzer`, or `SFSpeechRecognizer` before macOS 26); whisper.cpp's binary per system | `voice.js` (the engine interface, starting and stopping, commands into edits), `whisper.js` (the process, the phrase heard again, VAD, picking the model), `models.js` (downloads and checksums) | |
-| Speech providers | | `speech.js`: the providers, their keys and minutes, as `ai.js` has AI's; `transcribe(wav, { prompt, language })` over OpenAI's API, phrase by phrase; one realtime adapter per provider, later | |
-| Routes | | `POST /api/voice` streams lines of JSON, as `/api/ai/write` does, and stops the engine when the page drops it; `GET /api/voice` says what is set up and downloaded; `POST /api/voice/models` downloads one | `api.ts` |
-| Composer | | | `Dictation.tsx` (the strip, `useDictation`), `Composer.tsx` (`⌘D`, the microphone button, inserting at the caret, the one-step undo) |
-| Commands and language | | | `dictation.ts` (the commands in both languages, `languageOf`), beside `forgotten.ts` |
-| The ⌘J line | | | `Ai.tsx` (`WriteBar`, `ConversationAsk`, `AskMail` take `useDictation`) |
-| Tidy up | | `write.js`: a `tidy` mode with its own system line | `Composer.tsx` |
+| Taking the audio | `main.js`: `hearOnlyHere` (the page's permission handler), `microphone` (`askForMediaAccess` on the Mac, Windows' setting) and `microphoneSettings`, given to the server in `desktop` | `/api/voice/:id/audio` takes it, a quarter second a post | `voice.ts` (`getUserMedia`, the session), `pcm-worklet.js` (16 kHz PCM and loudness, a file of its own: the page's `script-src 'self'` refuses it inlined) |
+| Engines | `native/speech/main.swift` (PCM on stdin into `SpeechAnalyzer`, or `SFSpeechRecognizer` before macOS 26), built by `scripts/build-speech.sh`; whisper.cpp's `whisper-server`, built in CI | `voice.js` (settings, the engine interface, sessions), `phrases.js` (cutting at pauses, WAV in memory), `whisper.js` (the server, its models, downloads and checksums) | |
+| Speech providers | | `speech.js`: the providers and their keys, as `ai.js` has AI's; `transcribe(wav, { prompt, language })` over OpenAI's API, phrase by phrase | |
+| Routes | | `GET`/`PUT /api/voice`, `/api/voice/check`, `/microphone`, `/system-settings`, `/download` (lines of progress), `DELETE /api/voice/models/:model`, `/api/voice/listen` (lines of JSON, as `/api/ai/write` streams), `/:id/audio`, `/:id/stop` | `api.ts` (`apiLines`, `apiBytes`) |
+| Composer | | | `Dictation.tsx` (`useDictation`, `DictationStrip`, `MicButton`, `Dictated`), `Composer.tsx` (`hear`, `obey`, `tidy`, ⌘D and ⌘Z) |
+| Commands and language | | | `spoken.ts` (the commands in both languages, `languageOf`, `fitted`, `commandEdit`, `namesIn`); not `dictation.ts`, which a Mac's disk can't tell from `Dictation.tsx` |
+| The ⌘J lines | | | `Ai.tsx` (`WriteBar`, `ConversationAsk`, `AskMail`, with `useSpokenLine`) |
+| Tidy up | | `write.js`: `tidy` | `Composer.tsx` (`tidy`) |
 | Reply by voice | | | `keys.ts` (`dictate-reply`, `⌘D`, in `reading`), `App.tsx` (`runShortcut`, the palette's commands) |
-| Settings | | `accounts.js` (`settings.voice`) | `Writing.tsx`, with words per system as `SPELLING` has them |
-| Packaging | `scripts/package.sh` (the helper, the strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
-| Words | `server/words.js` for the permission strings' German | | `locales/de/Dictation.ts`, and the other files' tables |
+| Settings | | `accounts.js` (`settings.voice`) | `DictationSettings` in `Dictation.tsx`, in `Writing.tsx` |
+| Packaging | `scripts/package.sh` (the helper, `assets/Info.plist` with the two strings); `build.extraResources` in `package.json` and `ci.yml` (whisper.cpp) | | |
+| Words | | | `locales/de/Dictation.ts`, `locales/de/voice.ts`, and the other files' tables. macOS's two questions are in English only: electron-packager writes no `InfoPlist.strings` |
 
 ## Testing
 
-- Unit tests for `dictation.ts`: each command in both languages said alone and inside a sentence, "delete that"
-  after a pause and without one, and `languageOf` on German, English and mixed mail.
-- `voice.test.js` with a stand-in engine, `test/speech-stub.js`, which plays a script of `volatile` and `final` lines
-  with pauses between, as `test/ai-stub.js` plays AI's answers. `DISPATCH_SPEECH=<stub>` points the server at it. These
-  run on all three systems in CI, as the other unit tests do.
-- `whisper.test.js` runs the real binary with `ggml-tiny` (75 MB, cached in CI) on a short WAV of German and one of
-  English kept in `test/`, on Windows and Linux in CI and on the Mac by hand: words come out, `final` follows a pause,
-  and stopping ends the process.
-- `speech.test.js` against `test/ai-stub.js`, which also answers `/v1/audio/transcriptions` as OpenAI and Groq do,
-  with the seed's text for each phrase: phrases cut at pauses, the prompt with the names, a wrong key's words, and
-  dictation going on after a phrase that failed. The demos use the same stub, so videos need no real key.
-- `Composer.test.tsx`: what is final goes in at the caret, what is volatile doesn't, typing while listening, `⌘Z`
-  taking back the whole of it, the keys as `Ctrl+D` off the Mac, and each error's line.
-- The Swift helper is tried by hand on this Mac with a sound file piped in. No test asks for or takes the microphone.
-- A demo driver, `dictation.js`, whose seed gives `voice.phrases` for the stub to "hear": a reply by voice from the
-  conversation, "new paragraph", "delete that", stopping, and `⌘J` tidying it up, against the AI stub. `SYSTEM=windows`
-  films it as it is on Windows. The video shows the strip and its grey words; no sound is needed.
+- `spoken.test.ts`: each command in both languages said alone and inside a sentence, where a command puts its line
+  break, spacing and capitals around a phrase, and `languageOf` on German and English.
+- `voice.test.js`: cutting at pauses (a cough dropped, a breath not cut, 25 seconds at most, the room's hum not taken
+  for speech, partials), the WAV, the providers against `test/ai-stub.js`, which speaks OpenAI's transcription API and
+  whisper.cpp's server (`/inference`), with the model, language, names and key sent and refusals in words; sessions with
+  phrases answered out of order coming out in order, an error that doesn't end them, the seconds counted; Whisper's
+  partials; models downloaded, checked and refused when changed; and a stand-in for the Swift helper (a script that
+  answers its commands), for Apple's engine. These run on all three systems in CI.
+- `index.test.js`: a whole session over HTTP, and what is refused before one starts. `main.test.js`: the microphone
+  asked for on a Mac and read on Windows, and the page alone allowed audio.
+- `Dictation.test.tsx` and `App.dictation.test.tsx`, with the audio layer standing in for itself: what is final goes in
+  at the caret and what is volatile doesn't, the commands, `⌘Z`, `Esc`, a held `⌘D`, the language and `⌘⇧D`, reply by
+  voice, the first-run choice, refusals, Tidy up, and `⌘D` in the ⌘J line.
+- The Swift helper is built and its `status` tried by hand on this Mac; it never opens the microphone. Hearing speech
+  through it needs macOS's permission and a language's model, so it hasn't been run against real audio yet.
+- `scripts/demo/examples/dictation.js`: a German reply by voice, "Neuer Absatz", "Lösch das", stopping, and `⌘J`
+  tidying it up, sent to Mailpit. The page hears a tone `speak()` sounds in place of a microphone, and the AI stub,
+  standing in for Whisper, hears each phrase as the seed's next.
 
 ## Phases
+
+Phases 1 to 3 are built, with these differences from the plan: the audio goes by post rather than a WebSocket; a slow PC
+is told so rather than tested on a phrase; said punctuation ("comma") is left to the engine; speech providers are Groq,
+Mistral, OpenAI and any OpenAI-compatible server, without ElevenLabs or Gemini, which speak other APIs; and the subject
+takes dictation where the caret is in it, as the message does.
 
 1. **Dictating into the message, on the Mac.** The audio path, the engine interface, the Swift helper on macOS 26 and
    `SFSpeechRecognizer` before it, the permissions, the strip, `⌘D` tapped and held, a reply by voice, the commands,
@@ -316,36 +323,24 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 
 Each phase adds what it brings to the README, `site/reference.html` and [MAP.md](MAP.md).
 
-## What else changes
+## What else changed
 
-- **README,** a bullet after Write with AI:
-
-  > - **Dictation.** `⌘D` in a message listens and writes what you say where the caret is, in German or English, the
-  >   conversation's language to begin with, and `⌘⇧D` switches; held, it listens until you let go. Reading, `⌘D`
-  >   starts a reply that way. Words show grey at the foot until they're sure, and only then go in; "new paragraph",
-  >   "bullet" and "delete that" (or "neuer Absatz", "Aufzählung", "lösch das") do what they say, and `⌘Z` takes back
-  >   all of it. Speech is recognised on this Mac, also offline, and nothing you say leaves it: by macOS, or by Whisper,
-  >   which hears German and English in one sentence. On Windows and Linux, Whisper does it, after a download of its
-  >   model the first time. Or a speech provider does, such as Groq or Mistral, with your own key, as AI uses
-  >   yours: picked in Settings → Writing, it gets your voice while you dictate, and nothing else. With AI on, `⌘J` after
-  >   dictating tidies it up in your own tone, and `⌘D` in the ⌘J line says what Write with AI should write. Dispatch
-  >   asks for the microphone the first time you press `⌘D`.
-
-  The Windows and Linux bullet adds that `Ctrl+D` dictates there, and that the model is downloaded once.
-- **`site/reference.html`:** a Dictation section in the same voice, after Write with AI; `⌘D` and `⌘⇧D` in the
-  composer's shortcut table, `⌘D` in Reading's (*Reply by voice*), each with its `Ctrl` form where the page gives them;
-  Dictate a message and Dictate a reply in the palette list; and a still of the strip, taken by `site-screens.js`.
-- **`site/privacy.html`:** the voice, when sent to a speech provider by choice, joins what may go to providers the
-  user picks; the model's download from Hugging Face is named. AI.md gets a line pointing here. `PLANS.md`'s scope justification for Google needs no change: nothing of
-  Gmail's goes anywhere new.
-- **Security in the README:** a line that the microphone is used only while dictating, and what is said stays on the
-  computer.
+- **README:** a Dictation bullet after Ask AI about mail, `Ctrl+D` in Windows and Linux, a line in Security, and the
+  helper and whisper.cpp under Build.
+- **`site/reference.html`:** Dictation under Writing, `⌘D` and `⌘⇧D` in the composer's table, `⌘D` in Acting's
+  (*Reply by voice*), Dictate a message and a reply and Dictation settings in the palette list, and Your data. The
+  composer's screenshots there predate the microphone in its foot; `site-screens.js` takes them again.
+- **`site/privacy.html`:** the microphone, Whisper's download from Hugging Face, and a speech provider, which gets
+  the voice and the recipients' names only when the user picks one.
 
 ## Open questions
 
 - **Is Whisper fast enough on the PCs people have?** `turbo` on a laptop's CPU alone may not keep up with speech, and
-  Vulkan builds vary by driver. The test phrase on first use picks the model, but the line between them needs measuring
-  on a few real machines, which CI's runners are not.
+  CI builds whisper.cpp for the CPU only. Which model should be the first one, and is a Vulkan build worth it? Needs
+  measuring on a few real machines, which CI's runners are not.
+- **Apple's recognition, heard for real.** The helper is built and answers `status`; whether `SpeechTranscriber` needs
+  the speech-recognition permission, and how it does with real speech, needs a run with macOS's question answered and a
+  language's model downloaded.
 - **Mixed German and English on the Mac.** Apple's transcriber takes one language at a time. Is the conversation's
   language with `⌘⇧D` enough, or should Whisper be the Mac's default too, at the cost of its download?
 - **Does `SpeechTranscriber` need the speech-recognition permission,** or only the microphone's? Apple's pages don't
@@ -355,10 +350,8 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
 - **`⌘D` or another key.** `⌘D` reads as *dictate* and is free in the composer and reading on all three systems, but
   the calendar uses it to duplicate an event. The other way is to leave the message to the systems' own dictation
   (`Fn Fn`, `Win+H`) and add keys only for replies and AI, which would leave Linux with nothing.
-- **Should a held `⌘D` in the ⌘J line ask at once,** or should every instruction wait for `↵`, as typed ones do?
-- **Custom words.** Names of people and places come out wrong most. Apple's recognisers take words to expect
-  (`contextualStrings`), and Whisper a prompt; giving them the recipients' and the conversation's names would help,
-  without sending anything anywhere. Worth it in phase 1?
+- **Should a held `⌘D` in the ⌘J line ask at once,** or should every instruction wait for `↵`, as typed ones do? It
+  asks at once now.
 - **Which providers, live.** Voxtral Realtime and ElevenLabs are the plan; Deepgram and AssemblyAI are as good, and
   each costs an adapter and a stand-in for the tests. Are two enough, with the rest phrase by phrase?
 - **Phrase by phrase, or a fall-back to grey words?** Over OpenAI's file API nothing shows until a pause. Whisper on the

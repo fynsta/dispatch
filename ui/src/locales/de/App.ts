@@ -439,4 +439,7 @@ export default {
   'Done with all of {name}': 'Alles in {name} erledigt',
   'Show splits above the list': 'Bereiche über der Liste zeigen',
   'Show splits in the sidebar': 'Bereiche in der Seitenleiste zeigen',
+  'Dictate a message': 'Nachricht diktieren',
+  'Dictate a reply': 'Antwort diktieren',
+  'Dictation settings': 'Einstellungen fürs Diktieren',
 } satisfies Record<string, string>

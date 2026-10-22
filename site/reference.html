@@ -683,6 +683,26 @@ npm run package</code></pre>
               Misspelled words in the subject and the message are underlined as you type, in the languages macOS checks. Right-click one for macOS's suggestions,
               to put one in its place, or <strong>Learn Spelling</strong>, so it is never underlined again. Settings → Writing turns it off and on.
             </p>
+
+            <h3>Dictation</h3>
+            <p>
+              <kbd>⌘D</kbd> in a message listens, and writes what you say where the caret is, in German or English. Tapped, it listens until you press it again
+              or <kbd>Esc</kbd>; held, until you let go. Reading a conversation, <kbd>⌘D</kbd> opens a reply that is already listening. The microphone at the top
+              of the message, beside its other buttons, does the same by pointer, and Dispatch asks for the microphone the first time you use it.
+            </p>
+            <ul>
+              <li>Words show grey in a strip at the foot until they're sure, and only then go into the message, so your draft never holds words that may still change.</li>
+              <li>It listens in the conversation's language, then in the one you last used with that person; <kbd>⌘⇧D</kbd> switches between the two set in Settings → Writing.</li>
+              <li>Said alone, between pauses, "new line", "new paragraph", "bullet", "quote", "delete that" and "stop listening" do what they say, and so do "neue Zeile", "neuer Absatz", "Aufzählung", "Zitat", "lösch das" and "Diktat beenden".</li>
+              <li>Once it stops, <kbd>⌘Z</kbd> takes back all it wrote. With AI on, <kbd>⌘J</kbd> right after tidies it up: the "ähm"s and words said twice go, and it reads as you write. Settings can make that happen every time.</li>
+              <li>In the <kbd>⌘J</kbd> lines, <kbd>⌘D</kbd> says what Write with AI should write, or what to ask; held, letting go asks at once.</li>
+              <li>
+                On a Mac, macOS recognises the speech, on this Mac, also offline; a language's model is downloaded once. On Windows and Linux, and on a Mac for German
+                and English in one sentence, Whisper does it on your computer, after its model is downloaded once (574 MB, or 190 MB for slower machines). Or a speech
+                provider does, with your own key: Groq, Mistral, OpenAI, or any server that speaks OpenAI's transcription API. Then your voice goes there while you
+                dictate, with the names in the conversation so they come out right, and nothing else.
+              </li>
+            </ul>
           </div>
           <figure>
             <img src="images/attachment-check.webp" alt="Above the Send button: The message mentions an attachment, but nothing is attached. With Add attachment and Send anyway." width="2000" height="1250" loading="lazy" />
@@ -1011,6 +1031,7 @@ npm run package</code></pre>
                 <ul class="plain">
                   <li>Compose <kbd>C</kbd></li>
                   <li>Compose in its own window <kbd>⇧C</kbd></li>
+                  <li>Dictate a message; reading, Dictate a reply <kbd>⌘D</kbd></li>
                   <li>New message from ;<em>template</em></li>
                   <li>Search <kbd>/</kbd></li>
                   <li>Save this search <kbd>⌘S</kbd>, while searching</li>
@@ -1109,6 +1130,7 @@ npm run package</code></pre>
                   <li>Add account</li>
                   <li>Account settings</li>
                   <li>Signatures, snippets and templates</li>
+                  <li>Dictation settings</li>
                   <li>Send-as addresses</li>
                   <li>Auto-reply</li>
                   <li>Filters</li>
@@ -1213,6 +1235,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
                     <tr><td><kbd>⇧⌘S</kbd></td><td>Save all attachments, reading, on a Mac</td></tr>
                     <tr><td><kbd>⌘J</kbd></td><td>Summarize, reading, or ask your mail, once AI is on</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Reply by voice, reading</td></tr>
                     <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
                     <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
                     <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
@@ -1277,7 +1300,9 @@ npm run package</code></pre>
                     <tr><td><kbd>;</kbd></td><td>Snippet or template</td></tr>
                     <tr><td><kbd>⌘F</kbd> <kbd>⌘⌥F</kbd></td><td>Find / find and replace</td></tr>
                     <tr><td><kbd>⌘G</kbd> <kbd>⌘⇧G</kbd></td><td>Next / previous match</td></tr>
-                    <tr><td><kbd>⌘J</kbd></td><td>Write with AI, once on</td></tr>
+                    <tr><td><kbd>⌘J</kbd></td><td>Write with AI, once on; just after dictating, tidy up</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Dictate: tap to start and stop, or hold</td></tr>
+                    <tr><td><kbd>⌘⇧D</kbd></td><td>Dictate in the other language</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1380,7 +1405,8 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, or one Windows or your Linux keyring keeps, and mail loads nothing from the web until you show its images, so senders
+              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked, and dictation your voice
+              to a speech provider, only if you pick one. The microphone is used only while you dictate. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, or one Windows or your Linux keyring keeps, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>
           </div>

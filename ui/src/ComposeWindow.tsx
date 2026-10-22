@@ -68,6 +68,8 @@ export function ComposeWindow({ id }: { id: string }) {
         signatures={settings.signatures ?? {}}
         snippets={settings.snippets ?? []}
         ai={settings.ai?.ready === true}
+        voice={settings.voice}
+        onVoice={(voice) => setSettings((s) => ({ ...s, voice }))}
         spellcheck={settings.spellcheck !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}

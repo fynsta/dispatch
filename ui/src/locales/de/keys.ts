@@ -106,4 +106,5 @@ export default {
   'Seventh tab': 'Siebter Tab',
   'Eighth tab': 'Achter Tab',
   'Ninth tab': 'Neunter Tab',
+  'Reply by voice': 'Per Stimme antworten',
 } satisfies Record<string, string>

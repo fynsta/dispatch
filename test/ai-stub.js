@@ -4,17 +4,30 @@ import { createServer } from 'node:http'
  * A stand-in for the AI providers, on a free port of 127.0.0.1, so tests and demos never need a real key: it speaks
  * Anthropic's Messages API (/v1/messages), OpenAI's Chat Completions (/chat/completions, as Ollama does too) and Gemini's
  * streamGenerateContent, streaming `reply(request)` a few words at a time, `pause` milliseconds apart, and lists `models`.
+ * For dictation it speaks OpenAI's transcription API (/audio/transcriptions), as Groq and Mistral do, and whisper.cpp's
+ * server (/inference), answering `transcribe(request)`, where the request's body has the form's fields and `seconds`, how
+ * long the WAV it was sent is; and GET / answers, as whisper.cpp's server does once it is ready.
  * `port` is free unless given. `fail` = { status, message } answers every request with that error instead. `requests` has what came, with headers.
  */
-export async function startAiStub({ reply = () => 'Hello from the stub.', models = ['stub-small', 'stub-large'], pause = 0, port = 0 } = {}) {
-  const stub = { requests: [], reply, fail: null, models, pause, url: '' }
+export async function startAiStub({ reply = () => 'Hello from the stub.', transcribe = () => 'Hello from the stub.', models = ['stub-small', 'stub-large'], pause = 0, port = 0 } = {}) {
+  const stub = { requests: [], reply, transcribe, fail: null, models, pause, url: '' }
   const server = createServer(async (req, res) => {
-    let raw = ''
-    for await (const chunk of req) raw += chunk
-    const body = raw ? JSON.parse(raw) : null
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const raw = Buffer.concat(chunks)
     const path = new URL(req.url, 'http://stub').pathname
+    const form = /multipart\/form-data/.test(req.headers['content-type'] ?? '')
+    const body = form ? await fields(raw, req.headers['content-type']) : raw.length ? JSON.parse(raw.toString()) : null
     stub.requests.push({ method: req.method, path, headers: req.headers, body })
     if (stub.fail) return res.writeHead(stub.fail.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { type: 'error', message: stub.fail.message } }))
+    if (req.method === 'GET' && path === '/') return res.writeHead(200, { 'content-type': 'text/html' }).end('whisper.cpp')
+    if (form) {
+      if (stub.pause) await new Promise((resolve) => setTimeout(resolve, stub.pause))
+      // `transcribe` may answer { status, message } to refuse this request alone.
+      const text = await stub.transcribe(body)
+      if (text && typeof text === 'object') return res.writeHead(text.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: text.message } }))
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ text: String(text) }))
+    }
 
     if (req.method === 'GET' && /models$/.test(path)) {
       const listed = path.startsWith('/v1')
@@ -50,4 +63,20 @@ export async function startAiStub({ reply = () => 'Hello from the stub.', models
   stub.url = `http://127.0.0.1:${server.address().port}`
   stub.close = () => new Promise((resolve) => (server.closeAllConnections(), server.close(resolve)))
   return stub
+}
+
+/** A form's fields, with its file as `seconds`, how long the WAV in it lasts, and `samples`, its PCM. */
+async function fields(raw, type) {
+  const form = await new Response(raw, { headers: { 'content-type': type } }).formData()
+  const body = {}
+  for (const [name, value] of form) {
+    if (typeof value === 'string') body[name] = value
+    else {
+      const wav = Buffer.from(await value.arrayBuffer())
+      const rate = wav.readUInt32LE(24)
+      body.samples = new Int16Array(wav.buffer.slice(wav.byteOffset + 44, wav.byteOffset + wav.length))
+      body.seconds = (wav.length - 44) / 2 / rate
+    }
+  }
+  return body
 }

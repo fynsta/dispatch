@@ -1,9 +1,10 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, type Account, type Settings, type Snippet, type TemplateInfo } from './api'
+import { api, type Account, type Settings, type Snippet, type TemplateInfo, type VoiceState } from './api'
 import { phrase, t, tx } from './i18n'
 import { shown } from './keys'
 import { system } from './platform'
+import { DictationSettings } from './Dictation'
 import { Hint, Switch } from './Settings'
 
 /** Whose languages spelling is checked in. */
@@ -32,13 +33,15 @@ type Props = {
   onSpellcheck: (on: boolean) => void
   /** The templates as they are after one is renamed or removed, which happens at once. */
   onTemplates: (templates: TemplateInfo[]) => void
+  /** Dictation's settings as the server has them after a change, which is saved at once. */
+  onVoice?: (voice: VoiceState) => void
 }
 
 /**
- * Whether the composer checks spelling, saved at once. Each account's signature and the snippets to type with `;`, in
+ * Whether the composer checks spelling, and dictation's settings, saved at once. Each account's signature and the snippets to type with `;`, in
  * Settings; saved as the section closes, however it closes. And the templates saved from the composer, to rename or remove.
  */
-export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onTemplates }: Props) {
+export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onTemplates, onVoice }: Props) {
   const [signatures, setSignatures] = useState(settings.signatures ?? {})
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
   const latest = useRef<Writing>({ signatures, snippets })
@@ -60,6 +63,8 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
 
       <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
       <Hint>{t(SPELLING[system])}</Hint>
+
+      {settings.voice && onVoice && <DictationSettings state={settings.voice} ai={settings.ai} onChange={onVoice} />}
 
       <h3>{t('Signatures')}</h3>
       <p className="muted small">{t('Added below new messages, replies and forwards from the account.')}</p>

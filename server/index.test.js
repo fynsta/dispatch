@@ -1128,8 +1128,8 @@ describe('counts, people and settings', () => {
   })
 
   it('reads and merges settings', async () => {
-    // The calendar, Tasks and People are on until turned off; AI is off until turned on.
-    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } } }
+    // The calendar, Tasks and People are on until turned off; AI is off until turned on; dictation is on, and needs an engine picked.
+    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -1809,5 +1809,63 @@ describe('AI', () => {
     stub.fail = { status: 500, message: 'overloaded' }
     expect((await write({ accountId: me.id, instruction: 'hi' })).lines).toEqual([{ error: 'The server answered 500: overloaded' }])
     stub.fail = null
+  })
+})
+
+describe('dictation', () => {
+  let stub
+  beforeAll(async () => (stub = await startAiStub({ transcribe: (body) => `Heard ${body.seconds.toFixed(0)} seconds in ${body.language}.` })))
+  afterAll(() => stub.close())
+
+  /** Speech as tests make it: a tone `seconds` long, loud as a voice; then a pause. */
+  const speech = (seconds) => {
+    const samples = Int16Array.from({ length: Math.round((seconds + 1) * 16000) }, (_, i) => (i < seconds * 16000 ? Math.round(8000 * Math.sin((2 * Math.PI * 220 * i) / 16000)) : 0))
+    return Buffer.from(samples.buffer)
+  }
+
+  it('says what must happen first, before it listens', async () => {
+    expect(await api('voice/listen', { language: 'en' })).toEqual({ status: 409, body: { error: 'Pick how Dispatch hears you first.', needs: 'choice' } })
+    await api('voice', { engine: 'provider', provider: 'groq' }, 'PUT')
+    expect((await api('voice/listen', { language: 'en' })).body).toEqual({ error: 'Settings → Writing needs your Groq key.', needs: 'provider' })
+  })
+
+  it('hears the audio the page posts, and streams back what was said, then that it stopped', async () => {
+    const changed = await api('voice', { engine: 'provider', provider: 'other', url: stub.url, key: 'secret-key-5x5x' }, 'PUT')
+    expect(changed.body).toMatchObject({ engine: 'provider', key: '5x5x', needs: null })
+    expect(JSON.stringify((await api('settings')).body)).not.toContain('secret-key')
+
+    const response = await fetch(`${base}/api/voice/listen`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/json' }, body: JSON.stringify({ language: 'de', names: ['Anna'] }) })
+    expect(response.headers.get('content-type')).toMatch(/ndjson/)
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let text = ''
+    const next = async () => {
+      while (!text.includes('\n')) {
+        const { value, done } = await reader.read()
+        if (done) return null
+        text += decoder.decode(value)
+      }
+      const [line, ...rest] = text.split('\n')
+      text = rest.join('\n')
+      return JSON.parse(line)
+    }
+    const { id, engine, language } = await next()
+    expect({ engine, language }).toEqual({ engine: 'provider', language: 'de' })
+    const audio = speech(2)
+    for (let at = 0; at < audio.length; at += 8000) {
+      const posted = await fetch(`${base}/api/voice/${id}/audio`, { method: 'POST', headers: { 'x-dispatch-token': token, 'content-type': 'application/octet-stream' }, body: audio.subarray(at, at + 8000) })
+      expect(posted.status).toBe(200)
+    }
+    expect((await api(`voice/${id}/stop`, {})).status).toBe(200)
+    expect(await next()).toEqual({ final: 'Heard 2 seconds in de.' })
+    expect(await next()).toEqual({ stopped: 'stopped' })
+    expect(stub.requests.at(-1).headers.authorization).toBe('Bearer secret-key-5x5x')
+    expect(stub.requests.at(-1).body.prompt).toBe('Anna')
+    // A session that has ended takes no more.
+    expect((await fetch(`${base}/api/voice/${id}/audio`, { method: 'POST', headers: { 'x-dispatch-token': token }, body: audio })).status).toBe(404)
+  })
+
+  it('asks for the microphone where the app can, and is allowed it in a browser, which asks itself', async () => {
+    expect((await api('voice/microphone', {})).body).toEqual({ microphone: 'granted', recognition: null })
   })
 })

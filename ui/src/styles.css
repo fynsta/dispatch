@@ -5451,6 +5451,125 @@ button.tag.label:hover {
   margin: 0;
 }
 
+/* Dictation, ⌘D: the strip at the foot of what is written while it listens: the dot, the language, the words not yet sure,
+   the keys; or why it can't listen yet, and what to do about it. See Dictation.tsx. */
+.dictation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 var(--s6) var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-size: var(--text-sm);
+  animation: rise var(--slow) var(--ease-out);
+}
+
+/* Inside a ⌘J line, it takes the line's whole width below what is typed. */
+.write-bar .dictation,
+.ask-mail .dictation {
+  flex-basis: 100%;
+  margin: 0;
+  background: none;
+  padding: 2px 0 0;
+}
+
+.ask-mail .dictation {
+  padding: var(--s2) var(--s4);
+}
+
+/* The dot follows the voice's loudness: --level, 0 to 1, set ten times a second by Dictation.tsx. */
+.dictation .listening {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 6px) color-mix(in srgb, var(--danger) 22%, transparent);
+  transition: box-shadow 80ms linear;
+}
+
+.dictation[data-held] .listening {
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 6px) var(--accent-ring);
+}
+
+.dictation .language {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* What is heard but not yet sure: grey, and never in the message itself. */
+.dictation .heard {
+  flex: 1;
+  min-width: 10em;
+  color: var(--faint);
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dictation .heard.waiting {
+  font-style: normal;
+}
+
+/* What the strip says, rather than hears: it wraps rather than being cut off. */
+.dictation .said,
+.dictation .error {
+  flex: 1;
+  min-width: 14em;
+  margin: 0;
+}
+
+.dictation .said {
+  color: var(--muted);
+}
+
+.dictation .keys {
+  flex: none;
+  color: var(--muted);
+}
+
+.dictation progress {
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.dictation > svg {
+  flex: none;
+  color: var(--muted);
+}
+
+
+/* Settings → Writing → Dictation. */
+.dictation-settings .check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.dictation-settings label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 12em;
+}
+
+.dictation-settings label.check input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 .composer textarea[readonly] {
   color: var(--muted);
 }
