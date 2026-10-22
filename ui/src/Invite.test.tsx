@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../test/fake-backend'
 import type { Invite, Person } from './api'
 import { InviteCard, when } from './Invite'
+import { clock } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
 const isOwn = (p: Person) => p.address === me.email
@@ -90,7 +91,7 @@ describe('when', () => {
   it('puts the times of one day after the day', () => {
     const text = when({ start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', allDay: false })
     expect(text.split(' · ')).toHaveLength(2)
-    expect(text).toContain(new Date('2026-10-22T08:00:00.000Z').toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))
+    expect(text).toContain(clock(new Date('2026-10-22T08:00:00.000Z')))
   })
 
   it('counts an all-day event to the day before its end', () => {

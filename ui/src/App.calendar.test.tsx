@@ -62,6 +62,15 @@ describe('the calendar', () => {
     expect(document.querySelector('.row')).toBeTruthy()
   })
 
+  it('goes back to the inbox under it with G then I', async () => {
+    await start()
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    go('i')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeNull())
+    expect(document.querySelector('.row')).toBeTruthy()
+  })
+
   it('lists the agenda with ⌘3, goes through events with J and K, and opens one with ↵', async () => {
     await start()
     go('c')

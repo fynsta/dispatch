@@ -26,6 +26,24 @@ export function identityFor(message: Message, account: Account, identities: Iden
   return found && found.email !== account.email.toLowerCase() ? found.email : undefined
 }
 
+/**
+ * The recipients in a To, Cc or Bcc line, as typed: split at commas, but not those in quotes, nor one in a name before its
+ * <address>, as in Weber, Jonas <jonas@example.com>.
+ */
+export function recipients(line: string) {
+  const parts = line.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
+  const found: string[] = []
+  for (const part of parts) {
+    const last = found.at(-1)
+    if (last && !/[@<]/.test(last) && part.includes('<')) found[found.length - 1] = `${last}, ${part}`
+    else found.push(part)
+  }
+  return found
+}
+
+/** An address alone, or a name and its <address>. */
+export const isAddress = (entry: string) => /^[^\s@<>",]+@[^\s@<>",]+$/.test(entry.match(/<([^>]*)>\s*$/)?.[1].trim() ?? entry)
+
 /** The first recipient's first name, from their name or else their address, for a snippet's {first_name}. */
 export function firstName(to: string) {
   const first = to.split(',')[0].trim()

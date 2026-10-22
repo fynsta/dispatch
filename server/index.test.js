@@ -678,7 +678,7 @@ describe('drafts', () => {
   it('opens a saved draft to write on', async () => {
     const raw = [
       'From: one@example.com',
-      'To: Carla <carla@example.com>, david@example.com',
+      'To: Carla <carla@example.com>, "Weber, Jonas" <jonas@example.com>, david@example.com',
       'Cc: Ben <ben@example.com>',
       'Bcc: boss@example.com',
       'Subject: Re: Plans',
@@ -704,8 +704,8 @@ describe('drafts', () => {
     const { body } = await api(`draft?account=${one.id}&folder=Drafts&uid=12`)
     expect(body).toEqual({
       accountId: one.id,
-      to: '"Carla" <carla@example.com>, david@example.com',
-      cc: '"Ben" <ben@example.com>',
+      to: 'Carla <carla@example.com>, "Weber, Jonas" <jonas@example.com>, david@example.com',
+      cc: 'Ben <ben@example.com>',
       bcc: 'boss@example.com',
       subject: 'Re: Plans',
       text: 'Draft text',

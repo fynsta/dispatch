@@ -101,6 +101,7 @@ const GROUPS: [string, Line[]][] = [
       ['older_than:2w', 'Also newer_than: 3d 6m 1y'],
       ['in:sent', 'Only there; in:anywhere for all'],
       ['-from:anna', 'Leaves those out'],
+      ['anna OR ben', 'Either'],
     ],
   ],
 ]

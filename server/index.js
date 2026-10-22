@@ -403,7 +403,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/draft', async (req, res) => {
     const { account, folder, uid } = req.query
     const parsed = await mail.message(getAccount(account), folder, uid)
-    const list = (field) => [field].flat().filter(Boolean).map((a) => a.text).join(', ')
+    // As people type them: Carla <carla@example.com>, with the name in quotes only where it needs them, as "Weber, Jonas".
+    const person = ({ name, address }) => (!name ? address : `${/[,;:<>@"()[\]\\]/.test(name) ? `"${name.replace(/(["\\])/g, '\\$1')}"` : name} <${address}>`)
+    const list = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value).flatMap((v) => v.group ?? [v]).filter((v) => v.address).map(person).join(', ')
     const from = parsed.from?.value[0]?.address?.toLowerCase()
     res.json({
       accountId: account,

@@ -317,6 +317,8 @@ describe('feed items as messages', () => {
     expect(subjects(feeds.search('INBOX', 'from:example -subject:"post 1"', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(feeds.search('INBOX', 'newer_than:2d', now))).toEqual(['Post 3', 'Post 2'])
     expect(subjects(feeds.search('INBOX', 'from:nobody', now))).toEqual([])
+    expect(subjects(feeds.search('INBOX', '"words of post 2" OR -is:unread', now))).toEqual(['Post 3', 'Post 2'])
+    expect(subjects(feeds.search('INBOX', 'from:nobody OR label:x', now))).toEqual(['Post 3', 'Post 2', 'Post 1'])
   })
 
   it('lets read items go after a month, unless starred, but never brings them again', async () => {

@@ -4,7 +4,7 @@ import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
 import { useDarkScheme } from './appearance'
-import { firstName, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { mentionsAttachment } from './forgotten'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame } from './Reader'
@@ -66,6 +66,8 @@ export function Composer(props: Props) {
   const [queued, setQueued] = useState<Queued | null>(null)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
+  // What is wrong with the recipients, as sending found; gone as they change.
+  const [addressError, setAddressError] = useState('')
   const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
   // Which time is being picked: when to send, or when the message comes back if nobody answers.
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
@@ -243,7 +245,7 @@ export function Composer(props: Props) {
 
   const set = (field: keyof Draft) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setDraft((d) => ({ ...d, [field]: e.target.value }))
-  const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => setDraft((d) => ({ ...d, [field]: value }))
+  const setAddress = (field: 'to' | 'cc' | 'bcc') => (value: string) => (setDraft((d) => ({ ...d, [field]: value })), setAddressError(''))
   // The From line lists every account's identities; picking one sets the account and the address it goes from.
   const senders = accounts.flatMap((a) => (identities[a.id]?.length ? identities[a.id] : [{ name: a.name, email: a.email }]).map((i) => ({ account: a, ...i })))
   const senderKey = (accountId: string, email?: string) => (email && email !== accounts.find((a) => a.id === accountId)?.email ? `${accountId} ${email}` : accountId)
@@ -266,8 +268,11 @@ export function Composer(props: Props) {
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
 
   function addressed() {
-    if ([draft.to, draft.cc, draft.bcc].some((field) => field.includes('@'))) return true
-    setError('Add at least one recipient.')
+    const entries = [draft.to, draft.cc, draft.bcc].flatMap(recipients)
+    const wrong = entries.filter((e) => !isAddress(e))
+    if (!entries.length) setAddressError('Add at least one recipient.')
+    else if (wrong.length) setAddressError(`${wrong.map((w) => `“${w}”`).join(' and ')} ${wrong.length > 1 ? 'aren’t email addresses' : 'isn’t an email address'}.`)
+    else return true
     return false
   }
 
@@ -650,7 +655,7 @@ export function Composer(props: Props) {
             ))}
           </div>
         )}
-        {error && <div className="error">{error}</div>}
+        {(addressError || error) && <div className="error">{addressError || error}</div>}
         {naming !== null && (
           <form className="ask" aria-label="Save as template" onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
             <LayoutTemplate size={15} />

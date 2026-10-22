@@ -1,6 +1,7 @@
 import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, FEEDS, type Person } from './api'
+import { clock } from './times'
 import type { Thread } from './threads'
 import { titled, useKey } from './keys'
 
@@ -155,7 +156,7 @@ function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => 
 export function shortDate(iso: string) {
   const date = new Date(iso)
   const now = new Date()
-  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  if (date.toDateString() === now.toDateString()) return clock(date)
   if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' })
 }

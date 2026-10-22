@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Identity, Message } from './api'
-import { blankDraft, identityFor, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { blankDraft, identityFor, isAddress, recipients, replyDraft, signatureBlock, signatureOf, swapSignature } from './drafts'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'Me@Example.com' }
 const me = { name: 'Me', address: 'me@example.com' }
@@ -170,5 +170,19 @@ describe('identities', () => {
     expect(signatureOf(signatures, 'me', 'sales@example.com')).toBe('Sales team')
     expect(signatureOf(signatures, 'me', 'me@alias.com')).toBe('Me')
     expect(signatureOf(signatures, 'me')).toBe('Me')
+  })
+})
+
+describe('recipients', () => {
+  it('splits a line at its commas, but not in quotes or in a name before its address', () => {
+    expect(recipients('anna@example.com, Ben <ben@example.com>,  ')).toEqual(['anna@example.com', 'Ben <ben@example.com>'])
+    expect(recipients('"Weber, Jonas" <jonas@example.com>, Weber, Jonas <jonas@example.com>')).toEqual(['"Weber, Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
+    expect(recipients('Anna, ben@example.com')).toEqual(['Anna', 'ben@example.com'])
+    expect(recipients('')).toEqual([])
+  })
+
+  it('takes an address alone or after a name, and nothing else', () => {
+    expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isAddress)).toBe(true)
+    expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isAddress)).toBe(false)
   })
 })

@@ -1832,13 +1832,13 @@ export function App() {
     notify(`Images from ${address.replace(/^@/, '')} will show`)
   }
 
-  /** With several accounts a folder has to be picked per account, so the palette opens filtered to it. */
+  /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return openCalendar()
-    if (role === 'inbox') return setView(view.account && !inContacts ? { account: view.account } : {})
+    if (role === 'inbox') return show(view.account && !inContacts ? { account: view.account } : {})
     const candidates = inFeeds ? [FEEDS] : (accounts ?? []).filter((a) => !view.account || inContacts || a.id === view.account).map((a) => a.id)
     const found = candidates.flatMap((id) => (folders[id] ?? []).filter((f) => f.role === role).map((f) => ({ account: id, folder: f.path })))
-    if (found.length === 1) setView(found[0])
+    if (found.length === 1) show(found[0])
     else if (found.length > 1) setOverlay({ name: 'palette', text: ROLE_NAMES[role] })
     else notify(`There is no ${ROLE_NAMES[role]} folder.`)
   }

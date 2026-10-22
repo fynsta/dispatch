@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Person, Summary } from './api'
 import { MessageList, shortDate } from './MessageList'
+import { clock } from './times'
 import { threadsOf, type Thread } from './threads'
 
 const me = { name: 'Me', address: 'me@example.com' }
@@ -233,7 +234,7 @@ describe('shortDate', () => {
   it('gives the time for today, the day and month for this year, and the full date before', () => {
     vi.useFakeTimers({ now: new Date(2026, 9, 21, 15), toFake: ['Date'] })
     const today = new Date(2026, 9, 21, 9, 30)
-    expect(shortDate(today.toISOString())).toBe(today.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))
+    expect(shortDate(today.toISOString())).toBe(clock(today))
     const march = new Date(2026, 2, 5, 9)
     expect(shortDate(march.toISOString())).toBe(march.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
     const old = new Date(2025, 11, 31, 9)

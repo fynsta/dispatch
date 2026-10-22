@@ -50,6 +50,7 @@ describe('IdentitySettings', () => {
     await user.click(screen.getAllByRole('button', { name: 'Add address' })[0])
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'not an address' } })
     expect(screen.getByLabelText('Address')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText(/^Not an address yet/)).toBeInTheDocument()
     close()
     expect(onSave).toHaveBeenCalledWith({ identities: { g: [] }, signatures: {} })
   })

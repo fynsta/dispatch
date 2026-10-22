@@ -79,7 +79,7 @@ export function parse(input: string, now = new Date()): Date | null {
     return Number.isInteger(days) ? on(now, days, now.getHours(), now.getMinutes()) : new Date(now.getTime() + count * unit)
   }
 
-  const got: { day: Date | null; hour: number | null; minute: number } = { day: null, hour: null, minute: 0 }
+  const got: { day: Date | null; hour: number | null; minute: number; wrong?: boolean } = { day: null, hour: null, minute: 0 }
   const take = (pattern: RegExp, use: (match: RegExpMatchArray) => void) => {
     const match = text.match(pattern)
     if (!match) return
@@ -87,8 +87,9 @@ export function parse(input: string, now = new Date()): Date | null {
     text = text.replace(match[0], ' ')
   }
   const date = (year: number, month: number, day: number, yearGiven: boolean) => {
-    if (month < 0 || month > 11 || day < 1 || day > 31) return
     const found = new Date(year, month, day, MORNING)
+    // A day the month doesn't have, such as 31.2., would roll over into the next.
+    if (found.getMonth() !== month || found.getDate() !== day) return void (got.wrong = true)
     // A date without a year that has passed this year means next year's.
     if (!yearGiven && on(found, 1, 0) <= now) found.setFullYear(year + 1)
     got.day = found
@@ -124,9 +125,9 @@ export function parse(input: string, now = new Date()): Date | null {
     if (m[1] === 'tonight') got.day ??= on(now, 0, MORNING)
   })
 
-  const { day, hour, minute } = got
+  const { day, hour, minute, wrong } = got
   // Anything left unread means the text was not a time.
-  if (text.replace(/\b(at|on|in)\b/g, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
+  if (wrong || text.replace(/\b(at|on|in)\b/g, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
   if (!day) {
     // A time alone is the next time it comes round.
     const today = on(now, 0, hour!, minute)
@@ -137,9 +138,14 @@ export function parse(input: string, now = new Date()): Date | null {
   return result > now ? result : null
 }
 
+// A 12-hour clock says 2:05 PM, a 24-hour one 02:05, as the Mac does.
+const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
+/** The time of day as the clock here says it. */
+export const clock = (date: Date) => date.toLocaleTimeString(undefined, { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
+
 /** "Today, 15:00", "Tomorrow, 08:00", "Fri, 08:00" within the week, else with the date. */
 export function describe(date: Date, now = new Date()) {
-  const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const time = clock(date)
   const days = Math.round((on(date, 0, 0).getTime() - on(now, 0, 0).getTime()) / DAY)
   if (days === 0) return `Today, ${time}`
   if (days === 1) return `Tomorrow, ${time}`

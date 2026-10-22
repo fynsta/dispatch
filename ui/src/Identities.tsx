@@ -72,7 +72,7 @@ export function IdentitySettings({
         const found = (identities[a.id] ?? []).filter((i) => i.source === 'google' && i.email !== a.email)
         return (
           <section key={a.id}>
-            <h3>{accountName(a)}</h3>
+            <h3 className="account">{accountName(a)}</h3>
             <p className="muted small">{HINT[a.kind]}</p>
             {found.map((i) => (
               <div key={i.email} className="identity-edit">
@@ -101,7 +101,9 @@ export function IdentitySettings({
                 >
                   <Trash2 size={15} />
                 </button>
-                {isAddress(t.email.trim()) && signature(a, t.email.trim().toLowerCase())}
+                {isAddress(t.email.trim())
+                  ? signature(a, t.email.trim().toLowerCase())
+                  : t.email.trim() && <p className="identity-note small">Not an address yet, such as name@example.com, so it isn’t kept.</p>}
               </div>
             ))}
             <button className="ghost" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>

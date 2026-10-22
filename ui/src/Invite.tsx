@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, displayName, itemOf, query, type Invite, type Occurrence, type Person, type Summary } from './api'
+import { clock } from './times'
 
 const ANSWERS = [
   ['accepted', 'Yes'],
@@ -98,7 +99,6 @@ export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary
 }
 
 const day = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
-const clock = (date: Date) => date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 /** A YYYY-MM-DD as that day here. */
 const local = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
 

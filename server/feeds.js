@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
-import { ago, day, tokens } from './query.js'
+import { ago, clauses, day } from './query.js'
 import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
 
 /*
@@ -514,9 +514,13 @@ export function page(path, at) {
  */
 export function search(path, text, now = new Date()) {
   const where = [ALL.includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
-  for (const token of tokens(text).filter((t) => t.key !== 'in')) {
-    const condition = term(token, now)
-    if (condition) where.push(token.negated ? { sql: `NOT (${condition.sql})`, params: condition.params } : condition)
+  for (const group of clauses(text)) {
+    const conditions = group
+      .map((token) => [token, term(token, now)])
+      .filter(([, c]) => c)
+      .map(([token, c]) => (token.negated ? { sql: `NOT (${c.sql})`, params: c.params } : c))
+    // A term items don't have is left out, and so is an OR with one in it: either would let anything through.
+    if (conditions.length === group.length) where.push({ sql: conditions.map((c) => `(${c.sql})`).join(' OR '), params: conditions.flatMap((c) => c.params) })
   }
   const rows = data()
     .prepare(`${SELECT} WHERE ${where.map((w) => `(${w.sql})`).join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`)

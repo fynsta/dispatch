@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { woken } from './accounts.js'
-import { ago, day, tokens } from './query.js'
+import { ago, clauses, day } from './query.js'
 
 /*
  * The copy of mail kept on this Mac, in cache/mail.db in the app data folder (see CACHE.md): per account, folder and UID,
@@ -564,7 +564,7 @@ function once(messages, folders) {
  * Searches the folders `places` ({ path, outOf }, as mail.searchFolders names them) for a query in Gmail's words, as query.js reads them, without its `in:` terms: words and
  * "phrases" in the subject, the people and the plain text, a bare word also as the start of a longer one; from:, to:, cc:,
  * bcc: and with: (from, to or cc) in a name or address, subject: in the subject, has:attachment, is:, before:, after:, older_than:, newer_than:,
- * each turned around by a leading -. Newest first, a message in two of the folders once, from the first.
+ * each turned around by a leading -, and either of those OR joins. Newest first, a message in two of the folders once, from the first.
  */
 export function search(accountId, places, text, now = new Date()) {
   if (!db || !places.length) return []
@@ -573,10 +573,13 @@ export function search(accountId, places, text, now = new Date()) {
   const inPlace = places.map((p) => (p.outOf ? "(folder = ? AND coalesce(message_id, '') NOT IN (SELECT message_id FROM messages WHERE account = ? AND folder = ? AND message_id IS NOT NULL))" : 'folder = ?'))
   const where = ['account = ?', `(${inPlace.join(' OR ')})`]
   const params = [accountId, ...places.flatMap((p) => (p.outOf ? [p.path, accountId, p.outOf] : [p.path]))]
-  for (const token of tokens(text).filter((t) => t.key !== 'in')) {
-    const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
-    where.push(token.negated ? `NOT (${condition.sql})` : condition.sql)
-    params.push(...condition.params)
+  for (const group of clauses(text)) {
+    const conditions = group.map((token) => {
+      const condition = term(token, now) ?? words(token.raw.replace(/^-/, ''), !token.raw.startsWith('"') && !token.raw.startsWith('-"'))
+      return token.negated ? { ...condition, sql: `NOT (${condition.sql})` } : condition
+    })
+    where.push(`(${conditions.map((c) => c.sql).join(' OR ')})`)
+    params.push(...conditions.flatMap((c) => c.params))
   }
   const rows = db.prepare(`SELECT * FROM messages WHERE ${where.join(' AND ')} ORDER BY date DESC, uid DESC LIMIT ?`).all(...params, FOUND * folders.length)
   return withWoke(accountId, once(rows.map(summary), folders))

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { describe as describeTime, parse, sendChoices, snoozeChoices } from './times'
+import { clock, describe as describeTime, parse, sendChoices, snoozeChoices } from './times'
 
 // Wednesday 21 October 2026, 10:15 in Berlin; summer time ends on Sunday the 25th.
 const now = new Date(2026, 9, 21, 10, 15)
@@ -123,10 +123,18 @@ describe('parse', () => {
     expect(read('32.10.')).toBeNull()
     expect(read('3.13.')).toBeNull()
   })
+
+  it('gives nothing for days the month doesn’t have, rather than rolling over into the next', () => {
+    expect(read('31.2.')).toBeNull()
+    expect(read('31.4. 3pm')).toBeNull()
+    expect(read('feb 30')).toBeNull()
+    expect(read('2027-02-29')).toBeNull()
+    expect(read('29.2.2028')).toBe(at(2, 29, 8, 0, 2028).getTime())
+  })
 })
 
 describe('describe', () => {
-  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const time = clock
 
   it('says today and tomorrow by name', () => {
     expect(describeTime(at(10, 21, 15), now)).toBe(`Today, ${time(at(10, 21, 15))}`)

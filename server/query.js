@@ -2,7 +2,7 @@
  * Search as people type it, Gmail's way: words and "phrases" anywhere in a message, and
  *   from:  to:  cc:  bcc:  with:  subject:  has:attachment  is:unread  is:read  is:starred
  *   before:2026-10-01  after:1.10.2026  older_than:2w  newer_than:3d  in:sent
- * each of them turned around by a leading -. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
+ * each of them turned around by a leading -, and OR, in capitals, between two to find either. Gmail reads all of it itself, but for with:, which is Dispatch's own: mail from,
  * to or copied to someone. Other hosts get it as IMAP SEARCH.
  * `in:` says which folders to look in, for every host.
  */
@@ -38,6 +38,21 @@ export function tokens(text) {
     found.push({ negated: Boolean(minus), key: key?.toLowerCase() ?? null, value, raw })
   }
   return found
+}
+
+/**
+ * The query's terms but `in:`, in the groups that must all match: each group one term, or the terms that OR joins, of
+ * which one will do. `a b OR c` is a, and b or c, as in Gmail.
+ */
+export function clauses(text) {
+  const groups = []
+  let joining = false
+  for (const token of tokens(text).filter((t) => t.key !== 'in')) {
+    if (token.raw === 'OR' && groups.length) joining = true
+    else if (joining) (groups.at(-1).push(token), (joining = false))
+    else groups.push([token])
+  }
+  return groups
 }
 
 /**
@@ -124,14 +139,16 @@ function all(list) {
 
 /** The query, without its `in:` terms, as an ImapFlow search query. */
 export function criteria(text, now = new Date()) {
-  const terms = tokens(text).filter((token) => token.key !== 'in')
-  const list = terms.map((token) => {
+  const one = (token) => {
     const c = criterion(token, now) ?? { text: token.raw.replace(/^-/, '') }
     return token.negated ? { not: c } : c
-  })
+  }
+  const groups = clauses(text)
+  const list = groups.map((group) => (group.length > 1 ? { or: group.map(one) } : one(group[0])))
   // Hosts with a full-text index, Dovecot's among them, leave out words such as "with" and "this", so that each word
   // alone finds nothing; the words as they were typed together still find what has them.
-  const words = list.filter((c, i) => !terms[i].key && !terms[i].negated && !terms[i].raw.startsWith('"'))
+  const plain = ([token, other]) => !other && !token.key && !token.negated && !token.raw.startsWith('"')
+  const words = list.filter((c, i) => plain(groups[i]))
   if (words.length > 1) list.splice(0, list.length, { or: [all(words), { text: words.map((w) => w.text).join(' ') }] }, ...list.filter((c) => !words.includes(c)))
   return list.length ? all(list) : { all: true }
 }

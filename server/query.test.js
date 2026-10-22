@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criteria, day, forGmail, scope, tokens } from './query.js'
+import { clauses, criteria, day, forGmail, scope, tokens } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -16,6 +16,14 @@ describe('tokens', () => {
 
   it('reads a phrase left open to the end', () => {
     expect(tokens('"left open')).toEqual([{ negated: false, key: null, value: 'left open', raw: '"left open' }])
+  })
+})
+
+describe('clauses', () => {
+  it('groups the terms OR joins, beside the others, without in:', () => {
+    const raw = (text) => clauses(text).map((group) => group.map((t) => t.raw))
+    expect(raw('a b OR c OR -d in:sent e')).toEqual([['a'], ['b', 'c', '-d'], ['e']])
+    expect(raw('OR a OR')).toEqual([['OR'], ['a']])
   })
 })
 
@@ -93,6 +101,15 @@ describe('criteria', () => {
 
   it('turns a term round with a leading minus', () => {
     expect(criteria('-from:noreply -is:unread')).toEqual({ not: { from: 'noreply' }, or: [{ not: { seen: false } }] })
+  })
+
+  it('finds either of the terms OR joins, as Gmail does', () => {
+    expect(criteria('from:lena OR from:jonas')).toEqual({ or: [{ from: 'lena' }, { from: 'jonas' }] })
+    expect(criteria('budget from:lena OR -is:read OR q3')).toEqual({ text: 'budget', or: [{ or: [{ from: 'lena' }, { not: { seen: true } }, { text: 'q3' }] }] })
+    // Joined by OR, words are not also looked for as typed together; or in small letters, and an OR with nothing on a side, is a word.
+    expect(criteria('budget OR plan')).toEqual({ or: [{ text: 'budget' }, { text: 'plan' }] })
+    expect(criteria('budget or plan')).toEqual({ or: [{ text: 'budget', or: [{ text: 'or', or: [{ text: 'plan' }] }] }, { text: 'budget or plan' }] })
+    expect(criteria('OR budget OR')).toEqual({ or: [{ text: 'OR', or: [{ text: 'budget' }] }, { text: 'OR budget' }] })
   })
 
   it('searches for what is not a term as text', () => {

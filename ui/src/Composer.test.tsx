@@ -107,11 +107,20 @@ describe('sending', () => {
   })
 
   it('needs a recipient', async () => {
-    const { onSend } = open({ to: 'Anna' })
+    const { onSend } = open()
     fireEvent.click(screen.getByRole('button', { name: /Send/ }))
     expect(screen.getByText('Add at least one recipient.')).toBeInTheDocument()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('says which recipient isn’t an address, until the recipients change', async () => {
+    const { onSend } = open({ to: 'Anna, ben@example.com', cc: 'carla@', subject: 'Hi' })
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }))
+    expect(screen.getByText('“Anna” and “carla@” aren’t email addresses.')).toBeInTheDocument()
+    expect(onSend).not.toHaveBeenCalled()
+    type(field('To')!, 'anna@example.com, ben@example.com')
+    expect(screen.queryByText(/email address/)).toBeNull()
   })
 
   it('takes a recipient in Bcc alone', async () => {

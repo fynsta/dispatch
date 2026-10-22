@@ -289,6 +289,11 @@ describe('search in the copy', () => {
     expect(search('newer_than:10d -subject:budget')).toEqual(['Lunch?'])
   })
 
+  it('finds either of the terms OR joins', () => {
+    expect(search('from:okafor OR to:dana')).toEqual(['Lunch?', 'The contract'])
+    expect(search('budget q2 OR -is:read')).toEqual(['Budget for Q2', 'Budget for Q3'])
+  })
+
   it('turns terms and words around with -', () => {
     expect(search('budget -from:anna')).toEqual(['Re: Budget for Q3'])
     expect(search('budget -q2')).toEqual(['Budget for Q3', 'Re: Budget for Q3'])
@@ -296,9 +301,9 @@ describe('search in the copy', () => {
   })
 
   it('searches for an unknown term as words, and takes FTS syntax as words', () => {
-    cache.put('a', 'INBOX', [record({ subject: 'Ticket label:urgent NEAR OR the end' })])
-    expect(search('label:urgent')).toEqual(['Ticket label:urgent NEAR OR the end'])
-    expect(search('NEAR OR "the')).toEqual(['Ticket label:urgent NEAR OR the end'])
+    cache.put('a', 'INBOX', [record({ subject: 'Ticket label:urgent NEAR AND OR the end' })])
+    expect(search('label:urgent')).toEqual(['Ticket label:urgent NEAR AND OR the end'])
+    expect(search('NEAR AND "the')).toEqual(['Ticket label:urgent NEAR AND OR the end'])
     expect(search('100%_')).toEqual([])
   })
 
