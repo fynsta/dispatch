@@ -217,6 +217,10 @@ palette list), `site/privacy.html` and [MAP.md](MAP.md).
 - **The invitation** goes as the event editor's do (`mailGuests` in `index.js`), straight from the account rather than
   through the outbox; one that can't be sent leaves the booking made, and the Mac is told.
 - **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
+- **A link for one message books into any calendar** that can be written to, picked in Share availability: the main
+  one of the account the message goes from to begin with (`mainCalendar` in `link.js`: the one named as its address, as
+  Google's own is, else one called Calendar, Kalender or Home, else its first), else *Booked in*. What is busy in it
+  counts too, besides *Busy in*. Settings → Booking's *Booked in* starts as the first account's main calendar.
 - **Bookings count as busy** themselves, besides the calendars, so a time just booked isn't offered again before the
   calendar shows it.
 - **The page** has one script of the server's own, `/book/zone.js`, which puts the browser's time zone into the address

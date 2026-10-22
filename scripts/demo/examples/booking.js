@@ -97,6 +97,14 @@ async ({
         0,
     );
     await click($('.availability .choice [role="radio"]:nth-child(2)'));
+    // The calendar it books into: the account's main one to begin with, any other picked.
+    const into = $(".availability-calendar select");
+    seen.push(`booked in to begin with: ${into.selectedOptions[0].textContent}`);
+    await click(into);
+    const work = [...into.options].find((o) => o.textContent === "Work");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(into, work.value);
+    into.dispatchEvent(new Event("change", { bubbles: true }));
+    await say("…into any calendar of yours", 1800);
     await sleep(1200);
     const offeredDays = () =>
       [...document.querySelectorAll(".availability-day:not(:disabled)")].map(

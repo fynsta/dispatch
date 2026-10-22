@@ -133,7 +133,11 @@ export function ServerSettings() {
             )}
           </Hint>
           <h3>{t('Public address')}</h3>
-          <Hint>{t('The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.')}</Hint>
+          <Hint>
+            {computer(
+              t('The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.'),
+            )}
+          </Hint>
           <div className="server-public">
             <input
               aria-label={t('Public address')}
