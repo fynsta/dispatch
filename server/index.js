@@ -722,7 +722,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/calendars/refresh', async (req, res) => {
-    const changed = req.body.id ? await calendars.refresh(req.body.id) : await calendars.refreshNow()
+    const changed = req.body.id ? await calendars.fetchNow(req.body.id) : await calendars.refreshNow()
     if (changed) broadcast({ type: 'calendar' })
     res.json({ changed })
   })

@@ -215,6 +215,39 @@ describe('accounts’ calendars', () => {
     expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
+  it('drops a calendar deleted at the account’s host when it is fetched, by itself or with the rest', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work' }, { remote: '/cal/trip/', name: 'Trip' }]
+    changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([lunch], []) }] })
+    await calendars.refreshNow()
+    const trip = () => calendars.list().find((c) => c.name === 'Trip')
+    const id = trip().id
+
+    // Gone from the account's list, though its events can still be read.
+    listed = [{ remote: '/cal/work/', name: 'Work' }]
+    expect(await calendars.fetchNow(id)).toBe(true)
+    expect(trip()).toBeUndefined()
+
+    // Not found any more, when fetched as they come due.
+    listed = [{ remote: '/cal/work/', name: 'Work' }, { remote: '/cal/trip/', name: 'Trip' }]
+    await calendars.refreshNow()
+    listed = [{ remote: '/cal/work/', name: 'Work' }]
+    changes = (calendar) => {
+      if (calendar.remote === '/cal/trip/') throw Object.assign(new Error('Not Found'), { status: 404 })
+      return { cursor: '2' }
+    }
+    expect(await calendars.refresh(trip().id)).toBe(true)
+    expect(trip()).toBeUndefined()
+    expect(calendars.list().map((c) => [c.name, c.error])).toEqual([['Work', null]])
+
+    // With the rest, removing one is a change, though no event changed.
+    listed = [{ remote: '/cal/work/', name: 'Work' }, { remote: '/cal/trip/', name: 'Trip' }]
+    changes = () => ({ cursor: '3' })
+    await calendars.refreshNow()
+    listed = [{ remote: '/cal/work/', name: 'Work' }]
+    expect(await calendars.refreshNow()).toBe(true)
+  })
+
   it('takes in changes and removals since its cursor, and drops calendars the account no longer has', async () => {
     saveAccount(account)
     listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]

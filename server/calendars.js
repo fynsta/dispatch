@@ -203,9 +203,11 @@ const calendarRow = (id) => data().prepare('SELECT * FROM calendars WHERE id = ?
 const idFor = (source, remote) => `${source}:${createHash('sha1').update(remote).digest('hex').slice(0, 12)}`
 
 /** Keeps a row for each calendar a source has; with `prune`, drops those it no longer has. */
+/** Keeps the calendars a source has, and with `prune` drops those it no longer has; returns whether any came or went. */
 function ensureRows(source, found, { id = (c) => idFor(source, c.remote), prune = false } = {}) {
-  inTransaction(() => {
+  return inTransaction(() => {
     const ids = new Set()
+    const before = new Set(db.prepare('SELECT id FROM calendars WHERE source = ?').all(source).map((c) => c.id))
     for (const calendar of found) {
       const calendarId = id(calendar)
       ids.add(calendarId)
@@ -214,10 +216,9 @@ function ensureRows(source, found, { id = (c) => idFor(source, c.remote), prune 
          ON CONFLICT (id) DO UPDATE SET remote = excluded.remote, name = excluded.name, color = coalesce(excluded.color, color), writable = excluded.writable`,
       ).run(calendarId, source, calendar.remote, calendar.name, calendar.color ?? null, calendar.writable ? 1 : 0)
     }
-    if (!prune) return
-    for (const { id: old } of db.prepare('SELECT id FROM calendars WHERE source = ?').all(source)) {
-      if (!ids.has(old)) for (const table of ['occurrences', 'resources', 'calendars']) db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
-    }
+    const gone = prune ? [...before].filter((old) => !ids.has(old)) : []
+    for (const old of gone) for (const table of ['occurrences', 'resources', 'calendars']) db.prepare(`DELETE FROM ${table} WHERE ${table === 'calendars' ? 'id' : 'calendar'} = ?`).run(old)
+    return gone.length > 0 || [...ids].some((i) => !before.has(i))
   })
 }
 
@@ -451,25 +452,38 @@ export async function refresh(id) {
     if (log.recovered(key)) log.info('calendars: working again', { calendar: id })
     return changed
   } catch (error) {
+    // A calendar deleted at the account's host is not found there any more: ask the account which ones it still has.
+    if ([404, 410].includes(error.status) && calendar.source !== SUBSCRIPTION && (await discover(calendar.source)) && !calendarRow(id)) return true
     data().prepare('UPDATE calendars SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), error.message, id)
     log.failing(key, 'calendars: could not fetch', { calendar: id, error })
     return false
   }
 }
 
-/** Asks each account that has calendars, or the one `source` names, which ones, so that new ones show and removed ones go. */
+/** Fetches one calendar now, as the user asks; an account's asks the account first whether it still has it. */
+export async function fetchNow(id) {
+  const source = calendarRow(id)?.source
+  const listed = source && source !== SUBSCRIPTION ? await discover(source) : false
+  return (await refresh(id)) || listed
+}
+
+/**
+ * Asks each account that has calendars, or the one `source` names, which ones, so that new ones show and removed ones go;
+ * returns whether any did.
+ */
 async function discover(source) {
   owners.clear()
-  if (!source) subscriptionRows(calendarChoices().subscriptions)
+  let changed = source ? false : subscriptionRows(calendarChoices().subscriptions)
   for (const account of listAccounts().filter((a) => !source || a.id === source)) {
     const kind = Object.keys(kinds).find((k) => k !== SUBSCRIPTION && kinds[k].of(account))
     if (!kind) continue
     try {
-      ensureRows(account.id, await kinds[kind].calendars(account), { prune: true })
+      changed = ensureRows(account.id, await kinds[kind].calendars(account), { prune: true }) || changed
     } catch (error) {
       log.failing(`calendars ${account.id}`, 'calendars: could not list an account’s calendars', { account: account.id, error })
     }
   }
+  return changed
 }
 
 let timer = null
@@ -483,8 +497,8 @@ export function start(onChange) {
     if (busy) return
     busy = true
     try {
-      if (Date.now() - listed > LONGEST / 4) (await discover(), (listed = Date.now()))
       let changed = false
+      if (Date.now() - listed > LONGEST / 4) (changed = await discover()), (listed = Date.now())
       for (const calendar of data().prepare('SELECT id, source, checked, failures FROM calendars').all()) {
         const every = EVERY[calendar.source === SUBSCRIPTION ? SUBSCRIPTION : 'account']
         const wait = Math.min(every * 2 ** calendar.failures, LONGEST)
@@ -507,8 +521,7 @@ export function start(onChange) {
  * With `list`, or for all of them, asks first which calendars there are.
  */
 export async function refreshNow(source, { list = !source } = {}) {
-  if (list) await discover(source)
-  let changed = false
+  let changed = list ? await discover(source) : false
   for (const { id } of data().prepare(`SELECT id FROM calendars${source ? ' WHERE source = ?' : ''}`).all(...(source ? [source] : []))) changed = (await refresh(id)) || changed
   return changed
 }
