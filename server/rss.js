@@ -145,22 +145,33 @@ export function readOpml(text) {
   }
   if (!doc.opml?.body) throw new Error('That is not an OPML file.')
   const found = new Map()
-  const walk = (outlines = []) => {
+  // Titles here are plain text, not HTML as in some feeds.
+  const titleOf = (o) => String(o['@title'] ?? o['@text'] ?? '').replace(/\s+/g, ' ').trim()
+  // An outline without a feed is a folder; one in another is in the outermost, as feed readers keep one level of them.
+  const walk = (outlines = [], folder = null) => {
     for (const o of outlines) {
       const url = absolute(o['@xmlUrl'] ?? o['@xmlurl'], undefined)
-      // Titles here are plain text, not HTML as in some feeds.
-      if (url && !found.has(url)) found.set(url, { url, title: String(o['@title'] ?? o['@text'] ?? '').replace(/\s+/g, ' ').trim() })
-      walk(o.outline)
+      if (url && !found.has(url)) found.set(url, { url, title: titleOf(o), folder })
+      walk(o.outline, folder ?? (url ? null : titleOf(o) || null))
     }
   }
   walk(doc.opml.body.outline)
   return [...found.values()]
 }
 
-/** OPML of `feeds`, [{ url, title, siteUrl }], as other feed readers import it. */
+/** OPML of `feeds`, [{ url, title, siteUrl, folder }], as other feed readers import it: each folder an outline around its feeds. */
 export function toOpml(feeds, now = new Date()) {
   const attr = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const outlines = feeds.map((f) => `    <outline type="rss" text="${attr(f.title)}" title="${attr(f.title)}" xmlUrl="${attr(f.url)}"${f.siteUrl ? ` htmlUrl="${attr(f.siteUrl)}"` : ''}/>`)
+  const outline = (f, indent) => `${indent}<outline type="rss" text="${attr(f.title)}" title="${attr(f.title)}" xmlUrl="${attr(f.url)}"${f.siteUrl ? ` htmlUrl="${attr(f.siteUrl)}"` : ''}/>`
+  const folders = [...new Set(feeds.map((f) => f.folder).filter(Boolean))]
+  const outlines = [
+    ...folders.flatMap((folder) => [
+      `    <outline text="${attr(folder)}" title="${attr(folder)}">`,
+      ...feeds.filter((f) => f.folder === folder).map((f) => outline(f, '      ')),
+      '    </outline>',
+    ]),
+    ...feeds.filter((f) => !f.folder).map((f) => outline(f, '    ')),
+  ]
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<opml version="2.0">',

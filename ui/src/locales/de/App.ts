@@ -362,4 +362,12 @@ export default {
   'They are in Trash already, so they go for good. This can’t be undone.': 'Sie sind schon im Papierkorb und werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
   'Deleted {n} message for good': '{n} E-Mail endgültig gelöscht',
   'Deleted {n} messages for good': '{n} E-Mails endgültig gelöscht',
+  'Open in the browser': 'Im Browser öffnen',
+  'This item links to no page.': 'Dieser Beitrag verlinkt keine Seite.',
+  'Only feed items open in the browser.': 'Nur Feed-Beiträge öffnen sich im Browser.',
+  'Opened {n} pages behind Dispatch': '{n} Seiten hinter Dispatch geöffnet',
+  'Opened {site} behind Dispatch': '{site} hinter Dispatch geöffnet',
+  'Moved {feed} to {folder}': '{feed} nach {folder} verschoben',
+  'Took {feed} out of {folder}': '{feed} aus {folder} genommen',
+  'its folder': 'seinem Ordner',
 } satisfies Record<string, string>

@@ -515,6 +515,56 @@ kbd {
   margin-top: var(--s4);
 }
 
+/* A folder of feeds, with the chevron that folds it in the space before its icon. */
+.feed-folder {
+  position: relative;
+}
+
+.feed-folder > .fold {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.feed-folder > .fold:hover {
+  color: var(--fg);
+}
+
+.feed-folder > .fold .chevron {
+  transition: transform var(--fast);
+}
+
+.feed-folder > .fold[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.sidebar.rail .feed-folder > .fold {
+  display: none;
+}
+
+/* A feed dragged: onto a folder, which lights up, or out of its folder, below the line, which does. */
+.feed-folder.drop-into > .item {
+  background: var(--accent-ring);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.feed-tree {
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+}
+
+.feed-tree.drop-into {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+
 .sidebar-account + .sidebar-account {
   padding-top: var(--s3);
   border-top: 1px solid var(--line);
@@ -813,6 +863,16 @@ kbd {
 .feed-about input:focus {
   border-color: var(--line);
   background: var(--bg);
+}
+
+.feed-about input.feed-folder {
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.feed-about input.feed-folder:focus {
+  color: var(--fg);
 }
 
 .feed-url {
@@ -3544,6 +3604,17 @@ summary {
   font-size: var(--text-sm);
   text-decoration: none;
   transition: background var(--fast), color var(--fast);
+}
+
+.title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.title-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .item-link .host {

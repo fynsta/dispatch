@@ -168,32 +168,41 @@ describe('icons', () => {
 })
 
 describe('OPML', () => {
-  it('lists the feeds of an OPML file, from inside its folders too, each once', () => {
+  it('lists the feeds of an OPML file, each once, in the folders it puts them in', () => {
     const opml = `<?xml version="1.0"?>
       <opml version="1.0"><head><title>Subscriptions</title></head><body>
         <outline text="Tech" title="Tech">
           <outline type="rss" text="Ars &amp; more" xmlUrl="https://ars.example/feed" htmlUrl="https://ars.example/"/>
           <outline type="rss" title="Only a title" xmlUrl="https://two.example/rss"/>
+          <outline text="Deeper">
+            <outline type="rss" text="Three" xmlUrl="https://three.example/rss"/>
+          </outline>
         </outline>
         <outline type="rss" text="Again" xmlUrl="https://ars.example/feed"/>
         <outline type="rss" text="Not on the web" xmlUrl="file:///etc/feed"/>
       </body></opml>`
     expect(readOpml(opml)).toEqual([
-      { url: 'https://ars.example/feed', title: 'Ars & more' },
-      { url: 'https://two.example/rss', title: 'Only a title' },
+      { url: 'https://ars.example/feed', title: 'Ars & more', folder: 'Tech' },
+      { url: 'https://two.example/rss', title: 'Only a title', folder: 'Tech' },
+      // A folder in a folder is the outer one's: Dispatch keeps one level of them.
+      { url: 'https://three.example/rss', title: 'Three', folder: 'Tech' },
+    ])
+    expect(readOpml('<opml><body><outline type="rss" text="Loose" xmlUrl="https://loose.example/rss"/></body></opml>')).toEqual([
+      { url: 'https://loose.example/rss', title: 'Loose', folder: null },
     ])
     expect(() => readOpml('<rss></rss>')).toThrow('That is not an OPML file.')
   })
 
   it('writes OPML that reads back as it was', () => {
     const feeds = [
-      { url: 'https://a.example/feed?x=1&y=2', title: 'A "quoted" <feed>', siteUrl: 'https://a.example/' },
-      { url: 'https://b.example/rss', title: 'B', siteUrl: null },
+      { url: 'https://a.example/feed?x=1&y=2', title: 'A "quoted" <feed>', siteUrl: 'https://a.example/', folder: 'News & such' },
+      { url: 'https://b.example/rss', title: 'B', siteUrl: null, folder: null },
     ]
     const opml = toOpml(feeds, new Date('2026-10-21T12:00:00Z'))
     expect(opml).toContain('<dateCreated>Wed, 21 Oct 2026 12:00:00 GMT</dateCreated>')
     expect(opml).toContain('xmlUrl="https://a.example/feed?x=1&amp;y=2" htmlUrl="https://a.example/"')
-    expect(readOpml(opml)).toEqual(feeds.map(({ url, title }) => ({ url, title })))
+    expect(opml).toContain('<outline text="News &amp; such" title="News &amp; such">')
+    expect(readOpml(opml)).toEqual(feeds.map(({ url, title, folder }) => ({ url, title, folder })))
   })
 })
 

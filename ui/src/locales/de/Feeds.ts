@@ -21,4 +21,8 @@ export default {
   'OPML file': 'OPML-Datei',
   'Dispatch feeds.opml': 'Dispatch-Feeds.opml',
   'Export OPML': 'OPML exportieren',
+  'Open pages behind Dispatch': 'Seiten hinter Dispatch öffnen',
+  'An item’s page, opened with ⇧O or its link, waits in the browser while you go on through the list.': 'Die Seite eines Beitrags, geöffnet mit ⇧O oder ihrem Link, wartet im Browser, während du die Liste weiter durchgehst.',
+  'In no folder': 'In keinem Ordner',
+  'Folder of {feed}': 'Ordner von {feed}',
 } satisfies Record<string, string>

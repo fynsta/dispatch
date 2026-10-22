@@ -45,7 +45,8 @@ export type Folder = { path: string; name: string; role: string | null; builtIn?
 export const FEEDS = 'feeds'
 /** Contacts, which the sidebar shows as a view of its own, beside the accounts and feeds. */
 export const CONTACTS = 'contacts'
-export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null }
+/** A feed followed; `folder` is the name of the folder of feeds it is in, or null. */
+export type Feed = { id: string; url: string; title: string; siteUrl: string | null; checked: string | null; error: string | null; icon: string | null; folder?: string | null }
 /**
  * A calendar shown: an account's (its `source` is the account's ID) or a subscription, whose `url` is its address. `color` is
  * a CSS color, set in Dispatch or by the server; `hidden` calendars are left out of the views.
@@ -110,8 +111,9 @@ export type Summary = {
   /** On Gmail, the labels of the user's own it has, by their folders' paths. */
   labels?: string[]
   snippet: string
-  /** For a feed's item, the ID of its feed. */
+  /** For a feed's item, the ID of its feed, and the page it is about. */
   feed?: string
+  link?: string | null
 }
 export type Message = {
   subject: string
@@ -249,6 +251,8 @@ export type Settings = {
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */
   feeds?: boolean
+  /** Whether a feed's item's page opens in the browser behind Dispatch, without bringing the browser forward. */
+  feedsBehind?: boolean
   /** Whether Calendar and People show, in the sidebar and the palette: Settings → Views. On unless turned off. */
   calendar?: boolean
   people?: boolean

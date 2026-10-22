@@ -56,6 +56,8 @@ describe('following feeds', () => {
     const { messages, next } = feeds.page('INBOX')
     expect(subjects(messages)).toEqual(['Post 15', 'Post 14', 'Post 13', 'Post 12', 'Post 11', 'Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6'])
     expect(next).toBeNull()
+    // Each row has the page it is about, for ⇧O to open without reading it.
+    expect(messages[0].link).toMatch(/\/posts\/15$/)
     expect(feeds.unread()).toEqual({ INBOX: 10, [feed.id]: 10 })
     expect(statSync(join(dir, 'feeds.db')).mode & 0o777).toBe(0o600)
   })
@@ -176,6 +178,44 @@ describe('following feeds', () => {
     expect(feeds.list().map((f) => f.id)).toEqual([b.id])
     expect(feeds.page('INBOX').messages.every((m) => m.feed === b.id)).toBe(true)
   })
+
+  it('puts feeds in folders, which show, count and fetch the feeds in them, and end with the last feed taken out', async () => {
+    pages['/a.xml'] = { body: rss(2, 1, 'A') }
+    pages['/b.xml'] = { body: rss(3, 1, 'B') }
+    pages['/c.xml'] = { body: rss(1, 1, 'C') }
+    const a = await feeds.subscribe(`${base}/a.xml`, { folder: ' Tech ' })
+    const b = await feeds.subscribe(`${base}/b.xml`)
+    const c = await feeds.subscribe(`${base}/c.xml`)
+    feeds.moveToFolder(b.id, 'Tech')
+    feeds.moveToFolder(c.id, 'Art')
+    expect(feeds.list().map((f) => [f.title, f.folder])).toEqual([
+      ['A', 'Tech'],
+      ['B', 'Tech'],
+      ['C', 'Art'],
+    ])
+    expect(feeds.folders().slice(3)).toEqual([
+      { path: 'folder:Art', name: 'Art', role: 'folder' },
+      { path: 'folder:Tech', name: 'Tech', role: 'folder' },
+      expect.objectContaining({ path: a.id, parent: 'folder:Tech' }),
+      expect.objectContaining({ path: b.id, parent: 'folder:Tech' }),
+      expect.objectContaining({ path: c.id, parent: 'folder:Art' }),
+    ])
+    expect(subjects(feeds.page('folder:Tech').messages).sort()).toEqual(['Post 1', 'Post 1', 'Post 2', 'Post 2', 'Post 3'])
+    expect(feeds.search('folder:Art', 'post')).toHaveLength(1)
+    expect(feeds.unread()).toEqual({ INBOX: 6, [a.id]: 2, [b.id]: 3, [c.id]: 1, 'folder:Tech': 5, 'folder:Art': 1 })
+
+    // Opening a folder fetches its feeds, and only those.
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    db.prepare('UPDATE feeds SET checked = ?').run(new Date(Date.now() - 3 * 60_000).toISOString())
+    db.close()
+    asked = []
+    await feeds.soon('folder:Tech')
+    expect(asked.map((x) => x.path).sort()).toEqual(['/a.xml', '/b.xml'])
+
+    feeds.moveToFolder(c.id, '')
+    expect(feeds.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Tech'])
+    expect(feeds.list().find((f) => f.id === c.id)?.folder).toBeNull()
+  })
 })
 
 describe('feed items as messages', () => {
@@ -206,6 +246,7 @@ describe('feed items as messages', () => {
       bulk: true,
       snippet: 'Words of post 3',
       feed: feed.id,
+      link: `${base}/posts/3`,
     })
   })
 
@@ -385,12 +426,17 @@ describe('OPML', () => {
     expect(a?.title).toBe('My A')
     expect(subjects(feeds.page(a.id).messages)).toEqual(['Post 8', 'Post 7', 'Post 6'])
     expect(feeds.list().find((f) => f.id === known.id)?.title).toBe('B')
+    // The folder the file puts a feed in comes with it; one followed already stays where it was.
+    expect(a.folder).toBe('News')
+    expect(feeds.list().find((f) => f.id === known.id)?.folder).toBeNull()
   })
 
   it('gives the feeds followed as OPML', async () => {
     pages['/feed.xml'] = { body: rss(1) }
     await feeds.subscribe(`${base}/feed.xml`)
     expect(feeds.exportOpml()).toContain(`<outline type="rss" text="Example" title="Example" xmlUrl="${base}/feed.xml" htmlUrl="${base}/"/>`)
+    feeds.moveToFolder(feeds.list()[0].id, 'Mine')
+    expect(feeds.exportOpml()).toContain(`<outline text="Mine" title="Mine">\n      <outline type="rss" text="Example"`)
   })
 })
 
@@ -412,7 +458,7 @@ describe('the database', () => {
       PRAGMA user_version = 1;`)
     old.close()
     feeds.open(join(file, '..'))
-    expect(feeds.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null }])
+    expect(feeds.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null, folder: null }])
     expect(feeds.icon('f1')).toBeNull()
     // There is no Done any more: what was done is read, and in its feed.
     expect(feeds.page('f1').messages.map((m) => [m.subject, m.seen])).toEqual([

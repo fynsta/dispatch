@@ -26,4 +26,5 @@ export default {
   'Quick Look': 'Übersicht',
   'Quick Look {file}': 'Übersicht: {file}',
   Message: 'Nachricht',
+  'Open in the browser': 'Im Browser öffnen',
 } satisfies Record<string, string>

@@ -13,18 +13,21 @@ import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFro
  * database is kept in backups, and a new version of it changes the tables it has rather than starting again.
  *
  * To the rest of Dispatch the feeds are one more source of messages (see sources.js), with folders of their own:
- * all feeds (INBOX), Unread, Starred, and each feed (by its ID). An item stays in its feed and in INBOX, read or not, until
+ * all feeds (INBOX), Unread, Starred, each folder of feeds (`folder:` and its name), and each feed (by its ID). A folder is
+ * only a name the feeds in it share: it is there while a feed is in it. An item stays in its feed and in INBOX, read or not, until
  * it is deleted or forgotten.
  */
 
 export const ID = 'feeds'
-const VERSION = 4
+const VERSION = 5
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
     etag TEXT, last_modified TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT, added TEXT NOT NULL,
     -- The site's icon, as an image of a type that only shows (never SVG), and when it was last looked for.
-    icon BLOB, icon_type TEXT, icon_checked TEXT
+    icon BLOB, icon_type TEXT, icon_checked TEXT,
+    -- The name of the folder it is in, as feed readers group feeds, or null.
+    folder TEXT
   );
   CREATE TABLE items (
     -- Unique across the feeds, so that every view finds an item by it.
@@ -75,6 +78,8 @@ const MIGRATIONS = [
       if (!isAbout({ title: row.title, text: textFromHtml(row.article) }, { title: row.title, text })) forget.run(text, row.uid)
     }
   },
+  // 5: folders of feeds.
+  'ALTER TABLE feeds ADD COLUMN folder TEXT;',
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
@@ -148,12 +153,14 @@ function inTransaction(work) {
 // --- The feeds followed
 
 /**
- * The feeds followed, by title: { id, url, title, siteUrl, checked, error, icon }; `icon` is when the site's icon was saved,
- * which names that version of it, or null without one.
+ * The feeds followed, by title: { id, url, title, siteUrl, checked, error, icon, folder }; `icon` is when the site's icon was
+ * saved, which names that version of it, or null without one; `folder` the name of the folder it is in, or null.
  */
 export const list = () =>
   data()
-    .prepare('SELECT id, url, title, site_url AS siteUrl, checked, error, CASE WHEN icon IS NULL THEN NULL ELSE icon_checked END AS icon FROM feeds ORDER BY title COLLATE NOCASE, added')
+    .prepare(
+      'SELECT id, url, title, site_url AS siteUrl, checked, error, CASE WHEN icon IS NULL THEN NULL ELSE icon_checked END AS icon, folder FROM feeds ORDER BY title COLLATE NOCASE, added',
+    )
     .all()
     .map((f) => ({ ...f }))
 
@@ -164,7 +171,7 @@ const feedOf = (id) => data().prepare('SELECT * FROM feeds WHERE id = ?').get(id
  * Its newest items show at once, `first` of them; the ones before are remembered, so they never come. `title` names it in
  * place of the name it gives itself. Returns the feed as `list` shows it.
  */
-export async function subscribe(address, { title, first = FIRST } = {}) {
+export async function subscribe(address, { title, first = FIRST, folder } = {}) {
   const urls = addressesOf(address)
   // Of the addresses tried, the first one's failure says what went wrong.
   let found
@@ -179,7 +186,7 @@ export async function subscribe(address, { title, first = FIRST } = {}) {
   if (known) throw new Error(`You already follow ${known.title}.`)
   const id = randomUUID()
   inTransaction(() => {
-    db.prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added, folder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       id,
       fetched.url,
       title || feed.title,
@@ -188,6 +195,7 @@ export async function subscribe(address, { title, first = FIRST } = {}) {
       fetched.lastModified,
       new Date().toISOString(),
       new Date().toISOString(),
+      folderName(folder),
     )
     const newest = new Set(byDate(feed.items).slice(0, first))
     save(id, feed.items, (item) => !newest.has(item))
@@ -197,11 +205,12 @@ export async function subscribe(address, { title, first = FIRST } = {}) {
   return list().find((f) => f.id === id)
 }
 
-/** The feeds followed, as OPML, which other feed readers import. */
+/** The feeds followed, as OPML, which other feed readers import, each folder an outline around its feeds. */
 export const exportOpml = () => toOpml(list())
 
 /**
- * Follows the feeds an OPML file lists, a few at a time, by the names it gives them; those followed already stay as they are.
+ * Follows the feeds an OPML file lists, a few at a time, by the names it gives them and in the folders it puts them in;
+ * those followed already stay as they are.
  * Returns { added, known, failed: [{ url, title, error }] }.
  */
 export async function importOpml(text) {
@@ -212,7 +221,7 @@ export async function importOpml(text) {
   const work = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
       try {
-        await subscribe(next.url, { title: next.title, first: FIRST_IMPORTED })
+        await subscribe(next.url, { title: next.title, first: FIRST_IMPORTED, folder: next.folder })
         result.added++
       } catch (error) {
         // A feed that moved may turn out to be one followed under its new address.
@@ -269,6 +278,13 @@ export function rename(id, title) {
   if (!name) throw new Error('A feed needs a name.')
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
+
+/** Puts a feed in the folder named `folder`, or in none when it is empty. */
+export function moveToFolder(id, folder) {
+  data().prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(folderName(folder), id)
+}
+
+const folderName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
 
 /** A web page, or a feed: what was typed; where it says no scheme, with https:// and then http://, which some sites still are. */
 function addressesOf(address) {
@@ -456,9 +472,9 @@ export function stop() {
  */
 export async function soon(path, now = Date.now()) {
   const due = data()
-    .prepare('SELECT id, checked FROM feeds')
+    .prepare('SELECT id, checked, folder FROM feeds')
     .all()
-    .filter((f) => (ALL.includes(path) || f.id === path) && !(f.checked && Date.parse(f.checked) + RECENT > now))
+    .filter((f) => (ALL.includes(path) || f.id === path || (f.folder && FOLDER + f.folder === path)) && !(f.checked && Date.parse(f.checked) + RECENT > now))
   let shown = 0
   const work = async () => {
     for (let next = due.shift(); next; next = due.shift()) shown += await refresh(next.id)
@@ -477,25 +493,38 @@ export function forgetOld(now = Date.now()) {
 
 // --- The feeds as a source of messages (see sources.js)
 
-/** The folders: all feeds as the inbox, what is unread and what is starred in them, then each feed. */
+/**
+ * The folders: all feeds as the inbox, what is unread and what is starred in them, then the folders of feeds by name, and
+ * each feed, with the folder it is in as its `parent`.
+ */
 export function folders() {
+  const feeds = list()
+  const named = [...new Set(feeds.map((f) => f.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return [
     { path: 'INBOX', name: 'All feeds', role: 'inbox' },
     { path: 'unread', name: 'Unread', role: 'unread' },
     { path: 'starred', name: 'Starred', role: 'starred' },
-    ...list().map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error, icon: f.icon })),
+    ...named.map((name) => ({ path: FOLDER + name, name, role: 'folder' })),
+    ...feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? FOLDER + f.folder : null, url: f.url, error: f.error, icon: f.icon })),
   ]
 }
 
-// The folders that show every feed.
+// The folders that show every feed, and how a folder of feeds' path begins.
 const ALL = ['INBOX', 'unread', 'starred']
+const FOLDER = 'folder:'
+
+/** The feeds a folder shows, as SQL over `items`: all, those in a folder of feeds, or one. */
+function ofFeeds(path) {
+  if (ALL.includes(path)) return { sql: 'gone = 0', params: [] }
+  if (path.startsWith(FOLDER)) return { sql: 'gone = 0 AND feed IN (SELECT id FROM feeds WHERE folder = ?)', params: [path.slice(FOLDER.length)] }
+  return { sql: 'gone = 0 AND feed = ?', params: [path] }
+}
 
 /** What a folder shows, as SQL over `items`. */
 function inFolder(path) {
   if (path === 'starred') return { sql: 'gone = 0 AND starred = 1', params: [] }
   if (path === 'unread') return { sql: 'gone = 0 AND seen = 0', params: [] }
-  if (path === 'INBOX') return { sql: 'gone = 0', params: [] }
-  return { sql: 'gone = 0 AND feed = ?', params: [path] }
+  return ofFeeds(path)
 }
 
 const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url FROM items JOIN feeds ON feeds.id = items.feed'
@@ -513,7 +542,7 @@ export function page(path, at) {
  * from: (the feed or the author), subject:, is:unread, is:read, is:starred, before:, after:, older_than: and newer_than:.
  */
 export function search(path, text, now = new Date()) {
-  const where = [ALL.includes(path) ? { sql: 'gone = 0', params: [] } : { sql: 'gone = 0 AND feed = ?', params: [path] }]
+  const where = [ofFeeds(path)]
   for (const group of clauses(text)) {
     const conditions = group
       .map((token) => [token, term(token, now)])
@@ -584,6 +613,7 @@ function summary(row, path) {
     bulk: true,
     snippet: row.text.replace(/\s+/g, ' ').slice(0, 240),
     feed: row.feed,
+    link: row.link,
   }
 }
 
@@ -673,10 +703,16 @@ export function restore({ messages }) {
   return messages.map((m) => ({ was: m.was, uid: m.was }))
 }
 
-/** How many items are unread, in all feeds (INBOX) and in each, by its ID. */
+/** How many items are unread, in all feeds (INBOX), in each folder of feeds by its path, and in each feed by its ID. */
 export function unread() {
-  const rows = data().prepare('SELECT feed, count(*) AS n FROM items WHERE gone = 0 AND seen = 0 GROUP BY feed').all()
-  return { INBOX: rows.reduce((sum, r) => sum + r.n, 0), ...Object.fromEntries(rows.map((r) => [r.feed, r.n])) }
+  const rows = data().prepare('SELECT feed, folder, count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE gone = 0 AND seen = 0 GROUP BY feed').all()
+  const counts = { INBOX: 0 }
+  for (const r of rows) {
+    counts.INBOX += r.n
+    counts[r.feed] = r.n
+    if (r.folder) counts[FOLDER + r.folder] = (counts[FOLDER + r.folder] ?? 0) + r.n
+  }
+  return counts
 }
 
 function hostOf(url) {

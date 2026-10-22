@@ -805,8 +805,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(feed)
   })
 
+  // A new name, `title`, or another folder, `folder`: a name, or '' for none.
   app.patch('/api/feeds/:id', (req, res) => {
-    feeds.rename(req.params.id, req.body.title)
+    if ('title' in req.body) feeds.rename(req.params.id, req.body.title)
+    if ('folder' in req.body) feeds.moveToFolder(req.params.id, req.body.folder)
     res.json(feeds.list().find((f) => f.id === req.params.id) ?? {})
   })
 
@@ -1056,8 +1058,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
-  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own;
-  // and the key mail dragged out to the Finder is fetched with.
+  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
+  // opening pages in the browser behind it, and the key mail dragged out to the Finder is fetched with.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
     res.json({
@@ -1067,6 +1069,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       print: Boolean(desktop?.print),
       pdf: Boolean(desktop?.pdf),
       windows: Boolean(desktop?.windows),
+      open: Boolean(desktop?.open),
       filesKey,
     }),
   )
@@ -1081,6 +1084,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (!desktop?.login) return res.status(404).json({ error: 'Only the Mac app can open at login.' })
     desktop.login.set(req.body.on === true)
     res.json({ login: desktop.login.on() })
+  })
+
+  // A web page opened in the browser, `behind` Dispatch, without bringing the browser forward, as a feed's item's page can.
+  app.post('/api/open', (req, res) => {
+    if (!desktop?.open) return res.status(404).json({ error: 'Only the Mac app opens pages behind it.' })
+    const url = String(req.body.url ?? '')
+    if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'Only web pages open in the browser.' })
+    desktop.open(url, { behind: req.body.behind === true })
+    res.json({})
   })
 
   app.post('/api/quicklook', async (req, res) => {

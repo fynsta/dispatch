@@ -54,9 +54,11 @@ type Props = {
   onPersonMenu?: (person: Person, at: { x: number; y: number }) => void
   /** Unsubscribe clicked beside a sender whose message came through a list. */
   onUnsubscribe?: () => void
+  /** A feed's item's page to open, as ⇧O does; without it, the link opens as any other. */
+  onOpenLink?: (url: string) => void
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -130,7 +132,21 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     <div className="reader" ref={root}>
       <article className="page">
         <h1>
-          {thread.subject || t('(no subject)')}
+          {/* A feed's item's title links to its page, as in a feed reader. */}
+          {thread.latest.link ? (
+            <a
+              className="title-link"
+              href={thread.latest.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={titled(t('Open in the browser'), key('browser'))}
+              onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(thread.latest.link!))}
+            >
+              {thread.subject || t('(no subject)')}
+            </a>
+          ) : (
+            thread.subject || t('(no subject)')
+          )}
           {muted && <span className="tag">{t('Muted')}</span>}
           {labels.map((l) => (
             <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
@@ -184,7 +200,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} />
+                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onOpenLink={onOpenLink} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -258,6 +274,7 @@ function MessageBody({
   onLoaded,
   onTrust,
   onQuickLook,
+  onOpenLink,
 }: {
   summary: Summary
   bodies: Bodies
@@ -268,7 +285,9 @@ function MessageBody({
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
   onQuickLook: Props['onQuickLook']
+  onOpenLink: Props['onOpenLink']
 }) {
+  const key = useKey()
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
   const [error, setError] = useState<string | null>(null)
   const dark = useDarkScheme()
@@ -299,7 +318,14 @@ function MessageBody({
   return (
     <>
       {message.link && (
-        <a className="item-link" href={message.link} target="_blank" rel="noopener noreferrer">
+        <a
+          className="item-link"
+          href={message.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={titled(t('Open in the browser'), key('browser'))}
+          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.link!))}
+        >
           {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(message.link)}</span> })}
           <ArrowUpRight size={14} />
         </a>
@@ -500,7 +526,7 @@ export function linkify(text: string) {
 }
 
 /** A web address's site, without www. */
-function hostOf(url: string) {
+export function hostOf(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {

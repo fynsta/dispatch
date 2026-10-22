@@ -85,6 +85,8 @@ type Props = {
   onAdd: () => void
   onSubscribe: () => void
   onManageFeeds: () => void
+  /** A feed dragged onto a folder of feeds, by the folder's name, or out of its folder, with ''. */
+  onMoveFeed: (feedId: string, folder: string) => void
   /** Whether the calendar shows, in place of mail; it is opened, and its calendars managed, from its row. */
   /** Whether Calendar and People are on, in Settings → Views; off, they are not in the sidebar. */
   calendar: boolean
@@ -129,6 +131,7 @@ export function Sidebar({
   onAdd,
   onSubscribe,
   onManageFeeds,
+  onMoveFeed,
   calendar,
   people,
   calendarOpen,
@@ -343,11 +346,13 @@ export function Sidebar({
             folders={feedFolders}
             unread={feedUnread}
             open={!collapsed.includes(FEEDS)}
+            collapsed={collapsed}
             item={item}
             rail={rail}
-            onCollapse={() => onCollapse(FEEDS)}
+            onCollapse={onCollapse}
             onSubscribe={onSubscribe}
             onManage={onManageFeeds}
+            onMoveFeed={onMoveFeed}
           />
         )}
       </div>
@@ -450,29 +455,79 @@ const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.r
  * subscribes to another and manages them, where an account's opens its settings. A feed whose last fetch failed says so,
  * and why on hover. How many are unread shows by Unread, which is what the number counts, and by each feed.
  */
+/**
+ * The feeds: All feeds, Unread and Starred, then below a line the folders of feeds, each folding away the feeds in it, and
+ * the feeds in none. Folded, a folder is in `collapsed` as `feeds:` and its path, as the feeds themselves are as `feeds`.
+ * A feed dragged onto a folder, or onto one of the feeds in it, goes into it; dropped anywhere else below the line, it
+ * leaves its folder.
+ */
 function FeedsSection({
   folders,
   unread,
   open,
+  collapsed,
   item,
   rail,
   onCollapse,
   onSubscribe,
   onManage,
+  onMoveFeed,
 }: {
   folders?: Folder[]
   unread: Record<string, number>
   open: boolean
+  collapsed: string[]
   rail: boolean
   item: (to: View, label: string, Icon: LucideIcon | ReactElement, count?: number, depth?: number, title?: string, dragged?: Drag, alert?: boolean) => ReactElement
-  onCollapse: () => void
+  onCollapse: (id: string) => void
   onSubscribe: () => void
   onManage: () => void
+  onMoveFeed: (feedId: string, folder: string) => void
 }) {
+  const all = folders ?? []
+  // The feed being dragged, read from the ref as the sidebar's own drags are; and the folder it is over, '' for none.
+  const moving = useRef<Folder | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const feed = (f: Folder, depth: number) => (
+    <div
+      key={f.path}
+      className="feed-drag"
+      draggable={!rail}
+      onDragStart={(e) => {
+        e.stopPropagation()
+        e.dataTransfer?.setData('text/plain', f.name)
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+        moving.current = f
+      }}
+      onDragEnd={() => ((moving.current = null), setOver(null))}
+    >
+      {item({ account: FEEDS, folder: f.path }, f.name, <FeedIcon id={f.path} icon={f.icon} />, unread[f.path], depth, f.error ? `${f.url}\n${f.error}` : f.url, undefined, Boolean(f.error))}
+    </div>
+  )
+  /** Where a feed dragged goes: into the folder at `path`, or with '' out of any. Where it already is takes nothing. */
+  const into = (path: string) => ({
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!moving.current) return
+      e.stopPropagation()
+      if ((moving.current.parent ?? '') === path) return setOver(null)
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+      if (over !== path) setOver(path)
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      const f = moving.current
+      if (!f) return
+      e.preventDefault()
+      e.stopPropagation()
+      moving.current = null
+      setOver(null)
+      if ((f.parent ?? '') !== path) onMoveFeed(f.path, path && all.find((g) => g.path === path)!.name)
+    },
+  })
   return (
     <section className="sidebar-account sidebar-feeds">
       <div className="account-head">
-        <button className="toggle" aria-expanded={open} title={rail ? t('Feeds') : undefined} onClick={onCollapse}>
+        <button className="toggle" aria-expanded={open} title={rail ? t('Feeds') : undefined} onClick={() => onCollapse(FEEDS)}>
           <ChevronRight size={13} className="chevron" />
           <span className="badge feeds" aria-hidden>
             <Rss size={11} strokeWidth={2.75} />
@@ -489,28 +544,31 @@ function FeedsSection({
       </div>
       {open && (
         <>
-          {(folders ?? [])
-            .filter((f) => f.role)
+          {all
+            .filter((f) => f.role && f.role !== 'folder')
             .map((f) =>
               f.role === 'inbox'
                 ? item({ account: FEEDS }, feedName(f), Rss)
                 : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
             )}
           <hr className="feeds-divider" />
-          {(folders ?? [])
-            .filter((f) => !f.role)
-            .map((f) =>
-              item(
-                { account: FEEDS, folder: f.path },
-                f.name,
-                <FeedIcon id={f.path} icon={f.icon} />,
-                unread[f.path],
-                0,
-                f.error ? `${f.url}\n${f.error}` : f.url,
-                undefined,
-                Boolean(f.error),
-              ),
-            )}
+          <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')}>
+            {all
+              .filter((f) => f.role === 'folder')
+              .map((g) => {
+                const shut = collapsed.includes(`${FEEDS}:${g.path}`)
+                return (
+                  <div key={g.path} className={over === g.path ? 'feed-folder drop-into' : 'feed-folder'} {...into(g.path)}>
+                    <button className="fold" aria-expanded={!shut} aria-label={shut ? t('Unfold {folder}', { folder: g.name }) : t('Fold {folder}', { folder: g.name })} onClick={() => onCollapse(`${FEEDS}:${g.path}`)}>
+                      <ChevronRight size={12} className="chevron" />
+                    </button>
+                    {item({ account: FEEDS, folder: g.path }, g.name, FolderIcon, unread[g.path])}
+                    {!shut && all.filter((f) => !f.role && f.parent === g.path).map((f) => feed(f, 1))}
+                  </div>
+                )
+              })}
+            {all.filter((f) => !f.role && !f.parent).map((f) => feed(f, 0))}
+          </div>
         </>
       )}
     </section>

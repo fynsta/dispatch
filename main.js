@@ -431,6 +431,8 @@ app.whenReady().then(async () => {
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), setMenu()),
           print,
           pdf,
+          // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
+          open: (url, { behind }) => shell.openExternal(url, { activate: !behind }),
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow() },
         },
     keepLog: true,

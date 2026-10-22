@@ -19,4 +19,6 @@ export default {
   Feeds: 'Feeds',
   'Subscribe to a feed': 'Feed abonnieren',
   'Manage feeds': 'Feeds verwalten',
+  'Fold {folder}': '{folder} zuklappen',
+  'Unfold {folder}': '{folder} aufklappen',
 } satisfies Record<string, string>

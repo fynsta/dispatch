@@ -117,7 +117,7 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string } = {
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean } = {
     quickLook: false,
     mailApp: null,
     login: null,
@@ -138,7 +138,7 @@ export class FakeServer {
   /** How unsubscribing from the list a message came through goes. */
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
   /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
-  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null }[] = []
+  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null }[] = []
   /** The calendars shown, and their occurrences, which GET occurrences lists in the span asked for. */
   calendars: CalendarInfo[] = []
   occurrences: Occurrence[] = []
@@ -200,7 +200,8 @@ export class FakeServer {
         { path: 'INBOX', name: 'All feeds', role: 'inbox' },
         { path: 'unread', name: 'Unread', role: 'unread' },
         { path: 'starred', name: 'Starred', role: 'starred' },
-        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
+        ...[...new Set(this.feeds.map((f) => f.folder).filter(Boolean))].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
+        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? `folder:${f.folder}` : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
       ]
     return this.folders[accountId] ?? FOLDERS
   }
@@ -325,6 +326,7 @@ export class FakeServer {
     'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
+    'POST open': () => ({}),
     'POST desktop/login': ({ body }) => ({ login: (this.desktop.login = body.on === true) }),
     'POST quicklook': () => ({}),
     'POST print': () => ({}),
@@ -358,7 +360,8 @@ export class FakeServer {
     'GET unread': () => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
       const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)
-      const feeds = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
+      const feeds: Record<string, number> = { INBOX: items.length, ...Object.fromEntries(this.feeds.map((f) => [f.id, items.filter((m) => m.folder === f.id).length])) }
+      for (const f of this.feeds) if (f.folder) feeds[`folder:${f.folder}`] = (feeds[`folder:${f.folder}`] ?? 0) + feeds[f.id]
       return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, feeds }
     },
     'POST feeds': ({ body }) => {
@@ -370,7 +373,7 @@ export class FakeServer {
     'GET feeds': () => this.feeds.map((f) => ({ siteUrl: null, checked: null, error: null, icon: null, ...f })),
     'PATCH feeds/:id': ({ path, body }) => {
       const id = path.split('/')[1]
-      this.feeds = this.feeds.map((f) => (f.id === id ? { ...f, title: body.title } : f))
+      this.feeds = this.feeds.map((f) => (f.id === id ? { ...f, ...body, folder: 'folder' in body ? body.folder || null : f.folder } : f))
       return this.feeds.find((f) => f.id === id)
     },
     'POST feeds/opml': ({ body }) => {
@@ -498,7 +501,9 @@ export class FakeServer {
           ? this.foldersOf(m.accountId).some((f) => f.role === role && f.path === m.folder)
           : account === FEEDS && feedView[folder]
             ? feedView[folder](m)
-            : m.folder === folder
+            : account === FEEDS && folder.startsWith('folder:')
+              ? this.feeds.some((f) => f.id === m.folder && `folder:${f.folder}` === folder)
+              : m.folder === folder
       const messages = this.mail
         .filter((m) => (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)))
         .sort(newestFirst)

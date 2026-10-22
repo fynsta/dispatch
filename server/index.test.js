@@ -1225,7 +1225,7 @@ describe('feeds', () => {
           { path: 'INBOX', name: 'All feeds', role: 'inbox' },
           { path: 'unread', name: 'Unread', role: 'unread' },
           { path: 'starred', name: 'Starred', role: 'starred' },
-          { path: feed.id, name: 'Site', role: null, url: feedUrl, error: null, icon: null },
+          { path: feed.id, name: 'Site', role: null, parent: null, url: feedUrl, error: null, icon: null },
         ],
       },
     ])
@@ -1357,7 +1357,8 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, filesKey: expect.any(String) })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, filesKey: expect.any(String) })
+    expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the Mac app opens pages behind it.' } })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
@@ -1383,6 +1384,7 @@ describe('the Mac app', () => {
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn() },
+      open: vi.fn(),
     }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
@@ -1412,7 +1414,7 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, filesKey: expect.any(String) })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, filesKey: expect.any(String) })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
@@ -1469,6 +1471,16 @@ describe('the Mac app', () => {
       expect(desktop.windows.main).not.toHaveBeenCalled()
       main.close()
       own.close()
+    })
+
+    it('opens web pages in the browser, behind the app when asked, and nothing else', async () => {
+      expect((await call('open', { url: 'https://blog.example/post', behind: true })).body).toEqual({})
+      expect(desktop.open).toHaveBeenCalledWith('https://blog.example/post', { behind: true })
+      await call('open', { url: 'https://blog.example/other' })
+      expect(desktop.open).toHaveBeenLastCalledWith('https://blog.example/other', { behind: false })
+      desktop.open.mockClear()
+      for (const url of ['file:///etc/passwd', 'javascript:alert(1)', '']) expect((await call('open', { url })).status).toBe(400)
+      expect(desktop.open).not.toHaveBeenCalled()
     })
 
     it('prints a page, and makes a PDF of one, loading only what is allowed', async () => {

@@ -76,4 +76,5 @@ export default {
   '{key} always does what it does': '{key} hat immer seine feste Funktion',
   '{key} is the Mac’s': '{key} ist für macOS reserviert',
   'Duplicate an event': 'Ereignis duplizieren',
+  'Open a feed item’s page in the browser': 'Seite eines Feed-Beitrags im Browser öffnen',
 } satisfies Record<string, string>

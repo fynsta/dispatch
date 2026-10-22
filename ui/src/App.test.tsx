@@ -2081,8 +2081,8 @@ describe('feeds', () => {
     const server = inbox()
     server.feeds = [{ id: 'f1', url: blog.address, title: 'A Blog' }]
     server.mail.push(
-      mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', date: day(15) }),
-      mail({ accountId: 'feeds', folder: 'f1', subject: 'Old post', from: blog, to: [], feed: 'f1', seen: true, date: day(9) }),
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'New post', from: blog, to: [], feed: 'f1', link: 'https://blog.example/new', date: day(15) }),
+      mail({ accountId: 'feeds', folder: 'f1', subject: 'Old post', from: blog, to: [], feed: 'f1', link: 'https://blog.example/old', seen: true, date: day(9) }),
     )
     server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The post</p>', link: 'https://blog.example/new' })
     return server
@@ -2190,6 +2190,50 @@ describe('feeds', () => {
     await toasted('Feed items can’t be snoozed.')
   })
 
+  it('opens an item’s page with ⇧O, from the list or reading it, and behind Dispatch once Settings says so', async () => {
+    const server = withFeed()
+    server.desktop.open = true
+    await start(server)
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('O', { shiftKey: true })
+    await waitFor(() => expect(server.requests('POST open').map((r) => r.body)).toEqual([{ url: 'https://blog.example/new', behind: false }]))
+    expect(screen.queryByText(/behind Dispatch/)).toBeNull()
+
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Open pages behind Dispatch' }))
+    expect(server.requests('POST settings').at(-1)?.body).toEqual({ feedsBehind: true })
+    press('Escape')
+
+    press('j')
+    press('O', { shiftKey: true })
+    await toasted('Opened blog.example behind Dispatch')
+    expect(server.requests('POST open').at(-1)?.body).toEqual({ url: 'https://blog.example/old', behind: true })
+    press('k')
+    press('Enter')
+    fireEvent.click(await screen.findByRole('link', { name: /Read on blog\.example/ }))
+    await waitFor(() => expect(server.requests('POST open')).toHaveLength(3))
+    expect(server.requests('POST open').at(-1)?.body).toEqual({ url: 'https://blog.example/new', behind: true })
+    // Its title links to the page too, as in a feed reader.
+    fireEvent.click(document.querySelector('.reader h1 .title-link')!)
+    await waitFor(() => expect(server.requests('POST open')).toHaveLength(4))
+  })
+
+  it('opens an item’s page in a new tab outside the Mac app, and says mail has none', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const server = withFeed()
+    server.settings.feedsBehind = true
+    await start(server)
+    press('O', { shiftKey: true })
+    await toasted('Only feed items open in the browser.')
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('O', { shiftKey: true })
+    expect(opened).toHaveBeenCalledWith('https://blog.example/new', '_blank', 'noopener,noreferrer')
+    expect(server.requests('POST open')).toEqual([])
+    opened.mockRestore()
+  })
+
   it('never marks an item done: E marks it read, and it stays in its feed', async () => {
     const server = await start(withFeed())
     openFolder('Feeds', 'A Blog')
@@ -2239,6 +2283,55 @@ describe('feeds', () => {
     const [, , , blogRow, plainRow] = folderItems('Feeds')
     expect(blogRow.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
     expect(plainRow.querySelector('img')).toBeNull()
+  })
+
+  it('puts feeds in folders from Settings, each with its unread items, folding away its feeds and showing all their items', async () => {
+    const server = withFeed()
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
+    const folder = await sheet().findByRole('combobox', { name: 'Folder of A Blog' })
+    expect(sheet().getByRole('combobox', { name: 'Folder of Plain' })).toHaveValue('Reading')
+    await userEvent.type(folder, 'Reading{Enter}')
+    await waitFor(() => expect(server.requests('PATCH feeds/f1')[0]?.body).toEqual({ folder: 'Reading' }))
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain']))
+    press('Escape')
+
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Fold Reading' }))
+    expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1'])
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['feeds:folder:Reading'] } })
+    openFolder('Feeds', 'Reading')
+    await waitFor(() => expect(title()).toBe('Reading'))
+    expect(subjects()).toEqual(['New post', 'Old post'])
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Unfold Reading' }))
+    expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain'])
+  })
+
+  it('moves a feed into a folder dragged onto it, and out of one dragged below the folders', async () => {
+    const server = withFeed()
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent === name)!
+    const folder = row('Reading').closest('.feed-folder')!
+
+    fireEvent.dragStart(row('A Blog').parentElement!)
+    fireEvent.dragOver(row('Plain'))
+    expect(folder).toHaveClass('drop-into')
+    fireEvent.drop(row('Plain'))
+    await waitFor(() => expect(server.requests('PATCH feeds/f1')[0]?.body).toEqual({ folder: 'Reading' }))
+    await toasted('Moved A Blog to Reading')
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain']))
+
+    // Onto its own folder it goes nowhere; below the line, out of it.
+    fireEvent.dragStart(row('A Blog').parentElement!)
+    fireEvent.dragOver(row('Reading'))
+    expect(row('Reading').closest('.feed-folder')).not.toHaveClass('drop-into')
+    fireEvent.drop(document.querySelector('.feed-tree')!)
+    await waitFor(() => expect(server.requests('PATCH feeds/f1')[1]?.body).toEqual({ folder: '' }))
+    await toasted('Took A Blog out of Reading')
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
   })
 
   it('manages the feeds: renames one, and unsubscribes after asking again', async () => {

@@ -701,16 +701,24 @@ npm run package</code></pre>
               Feeds in the sidebar, or <kbd>⌘K</kbd> → <strong>Subscribe to a feed</strong>, follows one by its address or its site's.
             </p>
             <ul>
-              <li>Feeds are listed below the accounts: All feeds, Unread and Starred, then, below a line, each feed with its site's icon.</li>
+              <li>Feeds are listed below the accounts: All feeds, Unread and Starred, then, below a line, the folders of feeds and the feeds in none, each feed with its site's icon.</li>
+              <li>
+                A folder shows its unread count and, opened, the items of all its feeds; its chevron folds its feeds away, and the sidebar remembers that. A feed goes into a folder by dragging it onto the folder
+                in the sidebar, and out of it by dragging it below the folders; a new folder is made by typing its name beside a feed in Settings → Views, and taking the last feed out ends it.
+              </li>
               <li>
                 Items are never done, only read or unread, and stay in their feed either way: <kbd>E</kbd> marks them read. They star, delete and undo as mail does, with the same keys, but
                 without notifications and out of All accounts.
               </li>
               <li>Opening an item fetches the whole article from the page it links to, without the site's menus and footer, when the feed sent only part of it. A page that is about something else, as the pages of a news gatherer such as Techmeme are, leaves the item as the feed sent it. Its images show without asking.</li>
+              <li>
+                <kbd>⇧O</kbd>, a click on its title or the <strong>Read on</strong> link above it opens an item's page in the browser, from the list too, without reading it. With <strong>Open pages behind Dispatch</strong> on in Settings → Views,
+                the page opens behind Dispatch, which keeps the keyboard: go on through the list and open only what is worth reading, to read in the browser later.
+              </li>
               <li>They are fetched every five minutes while Dispatch runs, and as you open one, or All feeds, as a mail folder syncs as it opens. They are kept on this Mac, the only copy there is; read items go after a month, unless starred.</li>
               <li>
-                Settings → Views, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
-                OPML to move feeds from or to another reader.
+                Settings → Views, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, puts them in folders, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
+                OPML to move feeds from or to another reader, with their folders.
               </li>
               <li><kbd>⌘U</kbd>, or <kbd>⌘K</kbd> on a feed, unsubscribes from it.</li>
               <li>Turned off in Settings, feeds leave the sidebar and the palette and are not fetched; what they brought is kept for when they are on again.</li>
@@ -796,6 +804,7 @@ npm run package</code></pre>
                   <li>Snooze, or Snooze until another time <kbd>H</kbd></li>
                   <li>Unsnooze, in Snoozed</li>
                   <li>Unsubscribe <kbd>⌘U</kbd></li>
+                  <li>Open in the browser <kbd>⇧O</kbd>, on a feed item</li>
                   <li>Mute / Unmute <kbd>⇧M</kbd></li>
                   <li>Show original <kbd>⌥⌘U</kbd></li>
                   <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
@@ -950,6 +959,7 @@ npm run package</code></pre>
                     <tr><td><kbd>!</kbd></td><td>Spam / not spam</td></tr>
                     <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
                     <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
+                    <tr><td><kbd>⇧O</kbd></td><td>Open a feed item's page in the browser</td></tr>
                     <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
                     <tr><td><kbd>⌘J</kbd></td><td>Summarize, reading, or ask your mail, once AI is on</td></tr>
                     <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>

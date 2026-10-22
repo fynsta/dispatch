@@ -100,7 +100,7 @@ import { MessageList } from './MessageList'
 import { Confirm } from './Confirm'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
-import { Reader, imagesAllowed, type ReaderControl } from './Reader'
+import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
@@ -184,7 +184,7 @@ type ServerEvent =
 type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 type Trash = { account: Account; folder: Folder; size?: FolderSize }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -295,7 +295,7 @@ export function App() {
   // The sidebar dragged down to its icons.
   const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false })
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
@@ -1023,6 +1023,20 @@ export function App() {
   function showOriginal() {
     const m = (openThread && reader.current?.focused()) || current?.latest
     if (m) setOverlay({ name: 'source', summary: m })
+  }
+
+  /** A web page in the browser: in the Mac app behind Dispatch, where Settings → Views has feeds' pages open so. */
+  function openPage(url: string) {
+    if (!desktop.open) return void window.open(url, '_blank', 'noopener,noreferrer')
+    api('open', { url, behind: settings.feedsBehind === true }).catch((e) => notify(e.message))
+  }
+
+  /** ⇧O: the pages feed items are about, in the browser; mail has none. Behind Dispatch, it says what opened. */
+  function openInBrowser(list: Thread[]) {
+    const links = list.map((t) => t.latest.link).filter((link): link is string => Boolean(link))
+    if (!links.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('Only feed items open in the browser.'))
+    links.forEach(openPage)
+    if (desktop.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: hostOf(links[0]) }))
   }
 
   function spam(list: Thread[]) {
@@ -1958,6 +1972,21 @@ export function App() {
     }
   }
 
+  /** A feed dragged in the sidebar into the folder of feeds named `folder`, or with '' out of its folder. */
+  async function moveFeed(id: string, folder: string) {
+    const feed = folders[FEEDS]?.find((f) => f.path === id)
+    const from = folders[FEEDS]?.find((f) => f.path === feed?.parent)?.name
+    try {
+      await api(`feeds/${id}`, { folder }, 'PATCH')
+      await refreshFolders()
+      refreshUnread()
+      const name = feed?.name ?? t('the feed')
+      notify(folder ? t('Moved {feed} to {folder}', { feed: name, folder }) : t('Took {feed} out of {folder}', { feed: name, folder: from ?? t('its folder') }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** A feed just followed: its folder is listed, and shown. */
   async function followed(feed: Feed) {
     await refreshFolders().catch(() => {})
@@ -2489,6 +2518,9 @@ export function App() {
       case 'unsubscribe':
         unsubscribe(targets())
         return true
+      case 'browser':
+        openInBrowser(targets())
+        return true
       case 'undo':
         undoLast()
         return true
@@ -2769,6 +2801,7 @@ export function App() {
           },
         ]
       : []),
+    ...(targets().some((thread) => thread.latest.link) ? [{ id: 'browser', label: t('Open in the browser'), group: t('Actions'), keys: k('browser'), run: () => openInBrowser(targets()) }] : []),
     { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds
@@ -3028,6 +3061,7 @@ export function App() {
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
           onManageFeeds={() => openSettings('views')}
+          onMoveFeed={moveFeed}
           calendar={calendarOn}
           people={peopleOn}
           calendarOpen={calendarOpen}
@@ -3230,6 +3264,7 @@ export function App() {
               }}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
               onUnsubscribe={() => unsubscribe([openThread])}
+              onOpenLink={openPage}
             />
           ) : inContacts ? (
             <Contacts
@@ -3485,6 +3520,8 @@ export function App() {
                 <FeedSettings
                   on={settings.feeds === true}
                   onTurn={turnFeeds}
+                  behind={settings.feedsBehind === true}
+                  onBehind={desktop.open ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
                   onSubscribe={() => setOverlay({ name: 'subscribe' })}
                   onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
                 />
