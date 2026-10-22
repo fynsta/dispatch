@@ -1,4 +1,4 @@
-import { Clock, Copy, Ellipsis, Eye, Mails, Paperclip, SquarePen } from 'lucide-react'
+import { AtSign, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from './api'
 import { shortDate } from './MessageList'
@@ -76,84 +76,102 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
 
   return (
     <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
-      {people.length > 1 && (
-        <div className="people" aria-label={t('People in this conversation')}>
-          {shown.map((p) => (
-            <button
-              key={p.address}
-              className={p.address?.toLowerCase() === address ? 'on' : undefined}
-              title={titled(displayName(p), [key('person-previous'), key('person-next')].filter(Boolean).join(' ') || undefined)}
-              aria-label={displayName(p)}
-              aria-pressed={p.address?.toLowerCase() === address}
-              onClick={() => onPerson(p)}
-            >
-              <Avatar person={p} small />
-            </button>
-          ))}
-          {people.length > PEOPLE && <span className="more">+{people.length - PEOPLE}</span>}
-        </div>
-      )}
-
-      {onMenu ? (
-        <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
-          <Avatar person={{ name, address }} large />
-          <h2>{name}</h2>
-        </button>
-      ) : (
-        <>
-          <Avatar person={{ name, address }} large />
-          <h2>{name}</h2>
-        </>
-      )}
-      <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
-        <span>{address}</span>
-        <Copy size={13} />
-      </button>
-      {info && info.addresses.length > 0 && <div className="also">{t('also {addresses}', { addresses: info.addresses.slice(0, 2).join(', ') })}</div>}
-      {place && (
-        <div className="org">
-          <span className="badge" style={{ '--hue': hueFor(info?.domain ?? place) } as CSSProperties} aria-hidden>
-            {(info?.organization || info?.domain || place)[0].toUpperCase()}
-          </span>
-          <span>{place}</span>
-        </div>
-      )}
-      {info?.zone && !info.bulk && <TheirTime zone={info.zone} />}
-      <div className="person-actions">
-        {!info?.bulk && (
-          <button title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
-            <SquarePen size={14} /> {t('Write')}
+      <div className="person-tools">
+        {people.length > 1 && (
+          <div className="people" aria-label={t('People in this conversation')}>
+            {shown.map((p) => (
+              <button
+                key={p.address}
+                className={p.address?.toLowerCase() === address ? 'on' : undefined}
+                title={titled(displayName(p), [key('person-previous'), key('person-next')].filter(Boolean).join(' ') || undefined)}
+                aria-label={displayName(p)}
+                aria-pressed={p.address?.toLowerCase() === address}
+                onClick={() => onPerson(p)}
+              >
+                <Avatar person={p} small />
+              </button>
+            ))}
+            {people.length > PEOPLE && <span className="more">+{people.length - PEOPLE}</span>}
+          </div>
+        )}
+        {onMenu && (
+          <button className="icon" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
+            <Ellipsis size={16} />
           </button>
         )}
-        {/* Kept together on a row of their own where the words don't all fit on one. */}
-        <div className="last">
-          <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
-            <Mails size={14} /> {t('All mail')}
-          </button>
-          {onMenu && (
-            <button className="more" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
-              <Ellipsis size={14} />
-            </button>
-          )}
-        </div>
       </div>
 
-      {info && info.count > 0 && (
-        <section className="numbers">
-          <div>
-            {counted(info.count, since(info.since!), info.syncing)}
-          </div>
-          {!info.bulk && (
-            <div className="muted small">
-              {[
-                info.fromThem.last && t('Last from them {when}', { when: shortDate(info.fromThem.last) }),
-                info.fromYou.last ? t('from you {when}', { when: shortDate(info.fromYou.last) }) : t('You haven’t written to them'),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+      <header className="person-head">
+        {onMenu ? (
+          <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
+            <Avatar person={{ name, address }} large />
+            <h2>{name}</h2>
+          </button>
+        ) : (
+          <>
+            <Avatar person={{ name, address }} large />
+            <h2>{name}</h2>
+          </>
+        )}
+        <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
+          <span>{address}</span>
+          <Copy size={13} />
+        </button>
+      </header>
+
+      <div className="person-actions">
+        {!info?.bulk && (
+          <button className="write" title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
+            <SquarePen size={15} /> {t('Write')}
+          </button>
+        )}
+        <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
+          <Mails size={15} /> {t('All mail')}
+        </button>
+      </div>
+
+      {(place || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0))) && (
+        <dl className="person-facts">
+          {place && (
+            <div>
+              <dt aria-label={t('Works at')}>
+                <span className="badge" style={{ '--hue': hueFor(info?.domain ?? place) } as CSSProperties} aria-hidden>
+                  {(info?.organization || info?.domain || place)[0].toUpperCase()}
+                </span>
+              </dt>
+              <dd className="org">{place}</dd>
             </div>
           )}
-        </section>
+          {info?.zone && !info.bulk && <TheirTime zone={info.zone} />}
+          {info && info.addresses.length > 0 && (
+            <div>
+              <dt aria-label={t('Other addresses')}>
+                <AtSign size={15} />
+              </dt>
+              <dd className="also">{t('also {addresses}', { addresses: info.addresses.slice(0, 2).join(', ') })}</dd>
+            </div>
+          )}
+          {info && info.count > 0 && (
+            <div>
+              <dt aria-label={t('Mail')}>
+                <MessagesSquare size={15} />
+              </dt>
+              <dd>
+                <div className="numbers">{counted(info.count, since(info.since!), info.syncing)}</div>
+                {!info.bulk && (
+                  <div className="muted small">
+                    {[
+                      info.fromThem.last && t('Last from them {when}', { when: together(shortDate(info.fromThem.last)) }),
+                      info.fromYou.last ? t('from you {when}', { when: together(shortDate(info.fromYou.last)) }) : t('You haven’t written to them'),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
 
       {conversations.length > 0 && (
@@ -231,9 +249,11 @@ function TheirTime({ zone }: { zone: string }) {
   const time = theirTime(zone, now)
   if (!time) return null
   return (
-    <div className="their-time" title={t('By the time zone of their last message, UTC{offset}', { offset: `${zone.slice(0, 3)}:${zone.slice(3)}` })}>
-      <Clock size={13} aria-hidden />
-      <span>{t('{time} for them', { time })}</span>
+    <div title={t('By the time zone of their last message, UTC{offset}', { offset: `${zone.slice(0, 3)}:${zone.slice(3)}` })}>
+      <dt aria-label={t('Their time')}>
+        <Clock size={15} />
+      </dt>
+      <dd className="their-time">{t('{time} for them', { time })}</dd>
     </div>
   )
 }
@@ -258,6 +278,9 @@ function counted(count: number, from: string, syncing: boolean) {
   if (syncing) return count === 1 ? tx('{n} message since {since} so far', parts) : tx('{n} messages since {since} so far', parts)
   return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
 }
+
+/** A date kept on one line: "Oct 19" never split after "Oct". */
+const together = (date: string) => date.replace(/ /g, '\u00a0')
 
 /** When mail with someone started: the month, and the year where it isn't this one. */
 function since(iso: string) {

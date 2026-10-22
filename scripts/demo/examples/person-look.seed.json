@@ -1,0 +1,13 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Kenji Sato <kenji@tokyo-works.test>", "folder": "Archive", "subject": "Booth layout for the fair", "text": "Hi Mila,\n\nhere is the floor plan we talked about.\n\nKenji", "minutesAgo": 60000, "zone": "+0900", "attachments": [{ "filename": "Floor plan.pdf", "text": "Plan" }] },
+    { "from": "Mila Krause <mila@test.local>", "to": "Kenji Sato <kenji@tokyo-works.test>", "folder": "Archive", "subject": "Re: Booth layout for the fair", "text": "Thanks, the corner spot looks great.", "minutesAgo": 59000 },
+    { "from": "Kenji Sato <kenji@tokyo-works.test>", "folder": "Archive", "subject": "Quarterly numbers", "text": "Hi Mila,\n\nthe sheet with this quarter's numbers.\n\nKenji", "minutesAgo": 20000, "zone": "+0900", "attachments": [{ "filename": "Q3 numbers.xlsx", "text": "Numbers" }] },
+    { "from": "Mila Krause <mila@test.local>", "to": "Kenji Sato <kenji@tokyo-works.test>", "folder": "Sent", "subject": "Dinner in Osaka?", "text": "Are you free on the Thursday we're there?", "minutesAgo": 5000 },
+    { "id": "launch", "from": "Kenji Sato <kenji@tokyo-works.test>", "cc": "Lena Vogel <lena@northwind.test>, Maya Collins <maya@harbor.test>", "subject": "Launch checklist", "text": "Hi Mila,\n\nthe checklist for the launch is attached. Can you look at it before our call?\n\nKenji", "minutesAgo": 900, "zone": "+0900", "attachments": [{ "filename": "Launch checklist.pdf", "text": "Checklist" }] },
+    { "id": "offsite", "from": "Lena Vogel <lena@northwind.test>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "from": "Maya Collins <maya@harbor.test>", "subject": "Coffee next week", "text": "Hi Mila,\n\nfancy a coffee next week?\n\nMaya", "minutesAgo": 100, "zone": "-0400" }
+  ]
+}
