@@ -2,7 +2,7 @@
 
 A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
 on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
-they came from. Phases 1 to 3 are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do, tasks on their days in the calendar, reminders and links. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
+they came from. All four phases are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do, tasks on their days in the calendar, reminders, links, repeating tasks and tasks the AI suggests from a conversation. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
 provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
 and permissions asked for when they are first wanted, as Save to contacts asks.
 
@@ -154,8 +154,13 @@ fetched again, so the copy is always what the source made of it. Offline, change
 3. **Calendar and reminders.** Built: tasks in the all-day strip, the day panel and the agenda; reminders and the
    morning notification; `dispatch:` links. Demo driver `tasks-calendar.js`; notifications don't show headless, so
    main.test.js and the server's tests prove them.
-4. **Later, if wanted.** Repeating tasks (the next one made when one is ticked off, for CalDAV and this Mac), and
-   ⌘J → *Tasks in this conversation*, where the AI suggests lines to make into tasks, one `↵` each.
+4. **Repeats and suggestions.** Built: repeating tasks, an RRULE of FREQ and INTERVAL (every day, week, month or year,
+   or every n of them), read from the line ("every week", "daily", "every monday") or set on a task's page. Ticked off,
+   the next one is made, due as far on as the rule says but not before today, its reminder moved as far and its steps
+   undone, and the one done repeats no more; Z takes both back. CalDAV keeps it as an RRULE with a DTSTART of the day it
+   is due; To Do as its recurrence pattern, and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
+   the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing
+   it first. Demo driver `tasks-more.js`.
 
 Each phase adds what it brings to the README, `site/reference.html` (a Tasks section, the shortcut tables, the
 palette list) and [MAP.md](MAP.md).

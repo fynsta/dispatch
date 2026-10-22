@@ -172,8 +172,22 @@ export function fakeTasks({ now = () => new Date() } = {}) {
     }
     if (method === 'PATCH') {
       const body = read(init)
+      const finished = body.status === 'completed' && task.status !== 'completed'
       Object.assign(task, body)
       if (body.status === 'completed') task.completedDateTime = { dateTime: now().toISOString().replace('Z', '0000'), timeZone: 'UTC' }
+      // To Do makes the next of a repeating task itself, due as far on as the pattern says, and the one done repeats no more.
+      if (finished && task.recurrence?.pattern) {
+        const { type, interval = 1 } = task.recurrence.pattern
+        const due = new Date(`${(task.dueDateTime?.dateTime ?? now().toISOString()).slice(0, 10)}T00:00:00Z`)
+        if (type === 'daily') due.setUTCDate(due.getUTCDate() + interval)
+        else if (type === 'weekly') due.setUTCDate(due.getUTCDate() + 7 * interval)
+        else due.setUTCMonth(due.getUTCMonth() + (type.endsWith('Yearly') ? 12 : 1) * interval)
+        const next = { ...structuredClone(task), id: id('mt'), status: 'notStarted', dueDateTime: { dateTime: `${due.toISOString().slice(0, 10)}T00:00:00.0000000`, timeZone: 'UTC' }, createdDateTime: now().toISOString() }
+        delete next.completedDateTime
+        delete task.recurrence
+        list.push(next)
+        changed(next.id)
+      }
       if (body.status === 'notStarted') delete task.completedDateTime
       changed(task.id)
       return json(task)

@@ -2601,17 +2601,20 @@ export function App() {
     setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur())
   }
 
+  /** What a task made from a conversation links to: its newest message with a Message-ID; none without one. */
+  function mailOf(thread: Thread): TaskMail | undefined {
+    const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
+    if (!message.messageId) return undefined
+    return { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, date: message.date }
+  }
+
   /** T: a task from a conversation, linked to its newest message, which ⌘↵ makes and marks the conversation Done. */
   function taskFrom(thread: Thread | undefined) {
     if (!tasksOn || !thread || isFeed(thread)) return false
-    const message = thread.messages.findLast((m) => !m.draft && m.messageId) ?? thread.latest
-    if (!message.messageId) return notify('That message has no Message-ID to link a task to.'), true
+    const mail = mailOf(thread)
+    if (!mail) return notify('That message has no Message-ID to link a task to.'), true
     const subject = (thread.subject || '').replace(/^((re|fwd?|aw|wg|sv|vs)\s*:\s*)+/i, '').trim()
-    taskActions.create({
-      text: subject,
-      mail: { messageId: message.messageId, accountId: thread.accountId, subject: thread.subject || null, from: message.from ? displayName(message.from) : null, date: message.date },
-      andDone: { label: 'and mark the conversation Done', run: () => markDone([thread]) },
-    })
+    taskActions.create({ text: subject, mail, andDone: { label: 'and mark the conversation Done', run: () => markDone([thread]) } })
     return true
   }
 
@@ -3094,6 +3097,7 @@ export function App() {
     { id: 'tasks', label: 'Tasks', group: 'Tasks', keys: k('tasks'), run: openTasks },
     { id: 'new-task', label: 'New task', group: 'Tasks', keys: k('new-task'), run: () => taskActions.create() },
     ...(!elsewhere && mailOnly && current ? [{ id: 'task', label: 'Task from this conversation', group: 'Tasks', keys: k('task'), run: () => void taskFrom(targets()[0]) }] : []),
+    ...(openThread && mailOnly && settings.ai?.ready ? [{ id: 'ai-tasks', label: 'Suggest tasks from this conversation', group: 'Tasks', run: () => void reader.current?.act('ai-tasks') }] : []),
     ...(tasksOpen
       ? (['today', 'upcoming', 'anytime', 'lists'] as const).map((mode) => ({
           id: `tasks-${mode}`,
@@ -3643,6 +3647,14 @@ export function App() {
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
+              onSuggested={
+                tasksOn && settings.ai?.ready && !isFeed(openThread)
+                  ? {
+                      make: async (s) => void (await taskActions.make({ title: s.title, due: s.due }, mailOf(openThread))),
+                      edit: (s) => taskActions.create({ text: s.title, due: s.due, mail: mailOf(openThread) }),
+                    }
+                  : undefined
+              }
               strip={(() => {
                 const task = taskOf(openThread)
                 return task && <TaskStrip task={task} onToggle={() => taskActions.toggleDone(task)} onOpen={() => (openTasks(), setTimeout(() => tasksView.current?.show(task.id)))} />

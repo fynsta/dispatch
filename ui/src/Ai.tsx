@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { CalendarDays, Check, CircleCheck, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary } from './api'
 import { locale, phrase, t, tn, tx } from './i18n'
@@ -323,7 +323,7 @@ type Exchange = { question: string; answer: string; running: boolean; error: str
  * ⌘J while reading: at the top of the conversation, what it is about, where it stands and what is asked of the user, then a
  * line for questions about it, each answer kept above the next. Esc in the line, or ⌘J, closes it.
  */
-export function ConversationAsk({ items, subject, onClose }: { items: Summary[]; subject: string; onClose: () => void }) {
+export function ConversationAsk({ items, subject, onTasks, onClose }: { items: Summary[]; subject: string; onTasks?: () => void; onClose: () => void }) {
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [question, setQuestion] = useState('')
   const stopper = useRef<AbortController | null>(null)
@@ -377,8 +377,95 @@ export function ConversationAsk({ items, subject, onClose }: { items: Summary[];
       <div className="write-bar">
         <Sparkles size={15} />
         <input ref={field} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onKeyDown} placeholder={t('Ask about this conversation…')} aria-label={t('Ask about this conversation')} />
+        {onTasks && (
+          <button type="button" className="ghost small" onClick={onTasks}>
+            <CircleCheck size={14} /> Suggest tasks
+          </button>
+        )}
         <span className="muted small">
           {running ? tx('{key} stops', { key: <kbd key="key">Esc</kbd> }) : tx('{key} closes', { key: <kbd key="key">Esc</kbd> })}
+        </span>
+      </div>
+    </section>
+  )
+}
+
+/** A task the AI suggests from a conversation: what to do, and when it is due, a day or an instant, or null. */
+export type Suggestion = { title: string; due: string | null }
+
+/**
+ * ⌘J → Suggest tasks: what the conversation asks of the user, as the AI lists it, each a line to make into a task linked
+ * to the conversation. ↑ and ↓ go through them, ↵ makes the one picked, Tab opens it in the line that makes a task first,
+ * to change it; Esc closes.
+ */
+export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { items: Summary[]; subject: string; onMake: (s: Suggestion) => Promise<void>; onEdit: (s: Suggestion) => void; onClose: () => void }) {
+  const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [picked, setPicked] = useState(0)
+  const [made, setMade] = useState<Set<number>>(new Set())
+  const panel = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    let current = true
+    api<{ suggestions: Suggestion[] }>('ai/tasks', { items, subject })
+      .then(({ suggestions }) => current && setSuggestions(suggestions))
+      .catch((e) => current && setError(e.message))
+    panel.current?.focus()
+    return () => {
+      current = false
+    }
+  }, [])
+
+  async function make(i: number) {
+    const s = suggestions?.[i]
+    if (!s || made.has(i)) return
+    try {
+      await onMake(s)
+      setMade((m) => new Set([...m, i]))
+      setPicked((p) => Math.min(p + 1, (suggestions?.length ?? 1) - 1))
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    const count = suggestions?.length ?? 0
+    if (e.key === 'ArrowDown' || e.key === 'j') setPicked((p) => Math.min(p + 1, Math.max(count - 1, 0)))
+    else if (e.key === 'ArrowUp' || e.key === 'k') setPicked((p) => Math.max(p - 1, 0))
+    else if (e.key === 'Enter') make(picked)
+    else if (e.key === 'Tab' && suggestions?.[picked]) onEdit(suggestions[picked])
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  const when = (due: string) =>
+    new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(due.length > 10 && { hour: 'numeric', minute: '2-digit' }) }).format(new Date(due.length > 10 ? due : `${due}T00:00:00`))
+  return (
+    <section className="ai-panel ai-tasks" aria-label="Suggested tasks" tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
+      <p className="ai-answer">
+        <Sparkles size={14} />
+        {error ? <span className="error">{error}</span> : !suggestions ? <span className="muted">Looking for what this asks of you…</span> : suggestions.length ? 'What this conversation asks of you:' : 'Nothing here asks anything of you.'}
+      </p>
+      {suggestions && suggestions.length > 0 && (
+        <div className="suggested" role="listbox" aria-label="Tasks to make">
+          {suggestions.map((s, i) => (
+            <div key={i} role="option" aria-selected={i === picked} className="suggested-task" data-selected={i === picked || undefined} data-made={made.has(i) || undefined} onMouseEnter={() => setPicked(i)} onClick={() => make(i)}>
+              {made.has(i) ? <Check size={14} className="made" aria-label="Made" /> : <CircleCheck size={14} />}
+              <span className="suggested-title">{s.title}</span>
+              {s.due && (
+                <span className="muted small">
+                  <CalendarDays size={12} /> {when(s.due)}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="write-bar">
+        <span className="muted small">
+          <kbd>↵</kbd> makes it, linked to this conversation · <kbd>Tab</kbd> changes it first · <kbd>Esc</kbd> closes
         </span>
       </div>
     </section>

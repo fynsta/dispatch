@@ -1,7 +1,7 @@
 import { ArrowUpRight, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
-import { ConversationAsk } from './Ai'
+import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { darken } from './dark'
@@ -59,9 +59,11 @@ type Props = {
   onOpenLink?: (url: string) => void
   /** What shows under the subject, such as the task made from the conversation. */
   strip?: ReactNode
+  /** Making a task the AI suggested from the conversation, at once or in the line that makes one first; ⌘J offers it. */
+  onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -78,6 +80,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const [imagesShown, setImagesShown] = useState(new Set<string>())
   // ⌘J: what AI says about the conversation, at its top.
   const [asking, setAsking] = useState(false)
+  const [suggesting, setSuggesting] = useState(false)
   // Messages that came through a list, which offer to unsubscribe beside their sender once loaded, as Gmail does.
   const [listed, setListed] = useState(new Set<string>())
   const loaded: Props['onLoaded'] = (summary, message) => {
@@ -104,6 +107,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
       if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
       else if (id === 'open-all') openAll()
       else if (id === 'ai' && ai) setAsking((open) => !open)
+      else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       // Space pages through the conversation, ⇧Space back.
       else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
       else return false
@@ -156,7 +160,17 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
           ))}
         </h1>
         {strip}
-        {asking && <ConversationAsk items={list.filter((m) => !m.draft)} subject={thread.subject} onClose={() => setAsking(false)} />}
+        {asking && (
+          <ConversationAsk
+            items={list.filter((m) => !m.draft)}
+            subject={thread.subject}
+            onTasks={onSuggested && (() => (setAsking(false), setSuggesting(true)))}
+            onClose={() => setAsking(false)}
+          />
+        )}
+        {suggesting && onSuggested && (
+          <SuggestedTasks items={list.filter((m) => !m.draft)} subject={thread.subject} onMake={onSuggested.make} onEdit={onSuggested.edit} onClose={() => setSuggesting(false)} />
+        )}
         <div className="conversation">
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.

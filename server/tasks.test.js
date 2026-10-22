@@ -17,7 +17,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true }, error: null }])
+    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }])
     expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -143,6 +143,7 @@ describe('tasks as iCalendar', () => {
       parent: 'slides@x',
       created: '2026-10-22T09:00:00.000Z',
       remind: null,
+      repeat: null,
       messageId: '<renewal/1@acme.de>',
     })
   })
@@ -230,5 +231,40 @@ describe('reminders', () => {
     const relative = calendarOf(['BEGIN:VCALENDAR', 'BEGIN:VTODO', 'UID:a', 'DUE:20261023T100000Z', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'))
     expect(readTodo(relative.todos[0]).remind).toBe('2026-10-23T09:45:00.000Z')
     expect(changeTodo(ics, readTodo(calendarOf(ics).todos[0]).uid, { remind: null })).not.toContain('VALARM')
+  })
+})
+
+describe('repeating tasks', () => {
+  const today = new Date().toLocaleDateString('sv')
+  const inDays = (n) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv')
+
+  it('makes the next one when one is ticked off, with its steps undone, and the one done repeats no more', async () => {
+    const plants = await tasks.create('local', { title: 'Water the plants', due: today, repeat: 'FREQ=WEEKLY' })
+    await tasks.create('local', { title: 'Fill the can', parent: plants.id, done: true })
+    const done = await tasks.change(plants.id, { done: true })
+    expect(done).toMatchObject({ repeat: null, done: expect.any(String), next: expect.any(String) })
+    expect(tasks.task(done.next)).toMatchObject({ title: 'Water the plants', due: inDays(7), repeat: 'FREQ=WEEKLY', done: null })
+    expect(tasks.all().filter((t) => t.parent === done.next).map((t) => [t.title, t.done])).toEqual([['Fill the can', null]])
+  })
+
+  it('makes the next one today or later for one done late, and moves its reminder as far', async () => {
+    const late = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString('sv')
+    const remind = new Date(`${late}T08:00:00`).toISOString()
+    const pills = await tasks.create('local', { title: 'Vitamins', due: late, repeat: 'FREQ=DAILY', remind })
+    const { next } = await tasks.change(pills.id, { done: true })
+    expect(tasks.task(next)).toMatchObject({ due: today, remind: new Date(`${today}T08:00:00`).toISOString() })
+  })
+
+  it('keeps a month’s day where it can, and refuses what is not a way to repeat', async () => {
+    expect(tasks.nextDue('2027-01-31', 'FREQ=MONTHLY', new Date(2027, 0, 1))).toBe('2027-02-28')
+    expect(tasks.nextDue('2027-01-15', 'FREQ=YEARLY;INTERVAL=2', new Date(2027, 0, 1))).toBe('2029-01-15')
+    await expect(tasks.create('local', { title: 'Odd', repeat: 'FREQ=SECONDLY' })).rejects.toThrow('That is not a way to repeat.')
+  })
+
+  it('writes a repeat as an RRULE from the day it is due, and reads one back', () => {
+    const { ics } = newTodo({ title: 'Plants', due: '2026-10-23', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
+    expect(ics).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2\r\n')
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261023\r\n')
+    expect(readTodo(calendarOf(ics).todos[0]).repeat).toBe('FREQ=WEEKLY;INTERVAL=2')
   })
 })

@@ -1,9 +1,9 @@
-import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Search, Settings2, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Repeat, Search, Settings2, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { titled, useKey } from './keys'
-import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
 /*
@@ -46,8 +46,12 @@ export type TaskActions = {
   pickDue: (task: Task) => void
   /** Opens the picker for when to remind of a task. */
   pickRemind: (task: Task) => void
+  /** Opens the picker for how a task repeats. */
+  pickRepeat: (task: Task) => void
   /** Makes a step of a task at once, from its page. */
   addStep: (task: Task, title: string) => Promise<void>
+  /** Makes a task at once, in the list of the account `mail` came from or the one last used, as a suggestion is made. */
+  make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
 }
 
 const listStyle = (color: string) => ({ '--list': color }) as CSSProperties
@@ -76,6 +80,7 @@ export function useTaskActions({
   const [making, setMaking] = useState<NewTask | null>(null)
   const [dating, setDating] = useState<Task | null>(null)
   const [reminding, setReminding] = useState<Task | null>(null)
+  const [repeating, setRepeating] = useState<Task | null>(null)
   const lists = data?.lists ?? []
 
   const put = (task: Task) => setData((d) => ({ ...d, tasks: d.tasks.some((t) => t.id === task.id) ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task] }))
@@ -109,8 +114,15 @@ export function useTaskActions({
     const done = !task.done
     change(task, { done }).then((changed) => {
       if (!changed) return
-      remember(() => void change(changed, { done: !done }))
-      notify(done ? `Done: ${task.title}` : `Not done: ${task.title}`, true)
+      // A repeating task done makes its next, which Z takes back with it, and the repeat goes back on this one.
+      const next = (changed as Task & { next?: string }).next
+      remember(async () => {
+        if (next) await api(`tasks/${encodeURIComponent(next)}`, undefined, 'DELETE')
+        await change(changed, { done: !done, ...(next && { repeat: task.repeat }) })
+        if (next) reload()
+      })
+      if (next) reload()
+      notify(done ? `Done: ${task.title}${next ? ', the next one is made' : ''}` : `Not done: ${task.title}`, true)
     })
   }
 
@@ -133,7 +145,17 @@ export function useTaskActions({
     }
   }
 
-  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, addStep }
+  /** A task made at once: in the account's own list for mail, else the last used; a time on its day where the list keeps one. */
+  async function makeNow(fields: TaskFields, mail?: TaskMail) {
+    const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
+    if (!list) throw new Error('There is no list to make it in.')
+    const due = fields.due && fields.due.length > 10 && !list.keeps.time ? dayKey(new Date(fields.due)) : fields.due
+    const made = await make(list.id, { ...fields, due }, mail)
+    notify(`Made ${made.title} in ${listName(list, accounts)}`, true)
+    return made
+  }
+
+  const actions: TaskActions = { create: (from = {}) => setMaking(from), change, toggleDone, remove, pickDue: setDating, pickRemind: setReminding, pickRepeat: setRepeating, addStep, make: makeNow }
 
   const element = (
     <>
@@ -171,9 +193,19 @@ export function useTaskActions({
           onClose={() => setReminding(null)}
         />
       )}
+      {repeating && (
+        <RepeatPicker
+          task={repeating}
+          onPick={(repeat) => {
+            change(repeating, { repeat, ...(repeat && !repeating.due && { due: dayKey(new Date()) }) }).then((changed) => changed && remember(() => void change(changed, { repeat: repeating.repeat })))
+            notify(repeat ? `Repeats ${repeatText(repeat).toLowerCase()}` : 'Repeats no more', true)
+          }}
+          onClose={() => setRepeating(null)}
+        />
+      )}
     </>
   )
-  return { actions, element, open: Boolean(making || dating || reminding) }
+  return { actions, element, open: Boolean(making || dating || reminding || repeating) }
 }
 
 /**
@@ -208,7 +240,7 @@ export function QuickTask({
     setBusy(true)
     setError(null)
     try {
-      await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }) }, then)
+      await onMake(list.id, { title: line.title, due, important: line.important, ...(from.notes && { notes: from.notes }), ...(line.repeat && list.keeps.repeat && { repeat: line.repeat }) }, then)
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -251,6 +283,11 @@ export function QuickTask({
               {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : 'No day'}
               {line.timed && !keepsTime && ` · ${listName(list ?? undefined, accounts)} keeps the day alone`}
             </span>
+            {line.repeat && (
+              <span className="muted">
+                <Repeat size={12} /> {list?.keeps.repeat === false ? `${listName(list, accounts)} keeps no repeats` : repeatText(line.repeat)}
+              </span>
+            )}
           </div>
           {from.notes && <div className="palette-item muted small quick-task-notes">{from.notes}</div>}
           {from.mail && (
@@ -403,6 +440,60 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
   )
 }
 
+/** How a task repeats: never, every day, week, two weeks, month or year, or as typed, as "every 3 days". */
+function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [index, setIndex] = useState(0)
+  const typed = text.trim() ? parseTask(/^every\b|^(daily|weekly|monthly|yearly)$/i.test(text.trim()) ? text.trim() : `every ${text.trim()}`).repeat : null
+  const choices: { label: string; repeat: string | null; typed?: boolean }[] = [
+    ...(typed ? [{ label: repeatText(typed), repeat: typed, typed: true }] : []),
+    ...[
+      { label: 'Every day', repeat: 'FREQ=DAILY' },
+      { label: 'Every week', repeat: 'FREQ=WEEKLY' },
+      { label: 'Every 2 weeks', repeat: 'FREQ=WEEKLY;INTERVAL=2' },
+      { label: 'Every month', repeat: 'FREQ=MONTHLY' },
+      { label: 'Every year', repeat: 'FREQ=YEARLY' },
+      { label: 'Doesn’t repeat', repeat: null },
+    ].filter((c) => !text.trim() || (c.label.toLowerCase().includes(text.trim().toLowerCase()) && c.repeat !== typed)),
+  ]
+  useEffect(() => setIndex(0), [text])
+
+  function pick(choice = choices[index]) {
+    if (!choice) return
+    onClose()
+    onPick(choice.repeat)
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'ArrowDown') setIndex((i) => Math.min(i + 1, choices.length - 1))
+    else if (e.key === 'ArrowUp') setIndex((i) => Math.max(i - 1, 0))
+    else if (e.key === 'Enter') pick()
+    else if (e.key === 'Escape') onClose()
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <label className="palette-input">
+          <Repeat size={16} />
+          <input autoFocus aria-label="How it repeats" value={text} onChange={(e) => setText(e.target.value)} placeholder={`How does “${task.title}” repeat? Or type “every 3 days”`} />
+        </label>
+        <div className="palette-list">
+          {choices.map((c, i) => (
+            <div key={c.typed ? 'typed' : c.label} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => pick(c)}>
+              <span>{c.label}</span>
+            </div>
+          ))}
+          {!choices.length && <div className="palette-item muted">That is not a way to repeat: try “every 3 days” or “every month”.</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** The ring a task is ticked in, filled once done. */
 function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'title'>; onToggle: () => void; size?: 'row' | 'page' | 'step' }) {
   const key = useKey()
@@ -451,6 +542,11 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
         {showList && (
           <span className="list-tag" style={listStyle(listColor(list, accounts))}>
             {listName(list, accounts)}
+          </span>
+        )}
+        {task.repeat && !task.done && (
+          <span title={repeatText(task.repeat)}>
+            <Repeat size={12} />
           </span>
         )}
         {steps.length > 0 && (
@@ -533,6 +629,12 @@ function TaskPage({
           </span>
           {key('task-list') && <kbd>{key('task-list')}</kbd>}
         </button>
+        {list?.keeps.repeat !== false && !task.parent && (
+          <button className="task-field" title="How it repeats" onClick={() => actions.pickRepeat(task)}>
+            <Repeat size={13} />
+            {task.repeat ? repeatText(task.repeat) : <span className="muted">Doesn’t repeat</span>}
+          </button>
+        )}
         {list?.keeps.reminder !== false && !task.parent && (
           <button className="task-field" title="When to remind" onClick={() => actions.pickRemind(task)}>
             <Bell size={13} />

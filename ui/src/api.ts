@@ -72,19 +72,19 @@ export type TaskList = {
   writable: boolean
   /** Left out of the views, in Dispatch alone. */
   hidden: boolean
-  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, and a reminder. */
-  keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean }
+  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, steps, a reminder, and repeats. */
+  keeps: { time: boolean; important: boolean; steps: boolean; reminder: boolean; repeat: boolean }
   error: string | null
 }
 /** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
 export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
 /**
- * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the
- * task it is a step of.
+ * A task: `due` a day (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `remind` an instant;
+ * `repeat` an RRULE of FREQ and INTERVAL, whose next is made once it is done; `parent` the ID of the task it is a step of.
  */
-export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; important: boolean; done: string | null; parent: string | null; created: string; mail: TaskMail | null }
+export type Task = { id: string; list: string; title: string; notes: string; due: string | null; remind: string | null; repeat: string | null; important: boolean; done: string | null; parent: string | null; created: string; mail: TaskMail | null }
 /** What a task can be given: its fields, and for a change `list`, to move it there. */
-export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'important' | 'parent'>> & { done?: boolean; list?: string }
+export type TaskFields = Partial<Pick<Task, 'title' | 'notes' | 'due' | 'remind' | 'repeat' | 'important' | 'parent'>> & { done?: boolean; list?: string }
 /** An occurrence of an event, read in full: who organizes it and comes, and the link to join it online. */
 export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   id: string

@@ -20,7 +20,7 @@ const NO_ACCESS = 'Dispatch may not see this account’s tasks yet. Sign in agai
 const OVERLAP = 2 * 60_000
 
 /** What a Google list keeps of a task beside its title, notes and whether it is done. */
-export const KEEPS = { time: false, important: false, steps: true, reminder: false }
+export const KEEPS = { time: false, important: false, steps: true, reminder: false, repeat: false }
 
 /** Whether an account's tasks come from here: a Google account whose tasks are shown. */
 export const of = (account) => account?.kind === 'google' && account.tasks === true

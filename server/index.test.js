@@ -1665,6 +1665,24 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('<question>\nwhat time?\n</question>')
   })
 
+  it('suggests the tasks a conversation gives the user, as the model lists them, leaving out what it gives wrongly', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url }, 'PUT')
+    stub.requests = []
+    stub.reply = () => 'Here: [{"title": "Send Anna the signed contract", "due": "2026-10-23"}, {"title": "Book the room", "due": "2026-10-23T14:00"}, {"title": "", "due": null}, {"title": "Call", "due": "soon"}]'
+    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Could you send the signed contract by Friday?'))
+    const items = [{ accountId: me.id, folder: 'INBOX', uid: 7, messageId: '<m1@example.com>', from: { name: 'Anna', address: 'anna@example.com' }, to: [], date: '2026-10-20T10:00:00Z' }]
+    const { body } = await api('ai/tasks', { items, subject: 'Contract' })
+    expect(body.suggestions).toEqual([
+      { title: 'Send Anna the signed contract', due: '2026-10-23' },
+      { title: 'Book the room', due: new Date('2026-10-23T14:00').toISOString() },
+      { title: 'Call', due: null },
+    ])
+    expect(stub.requests[0].body.model).toBe('small')
+    expect(stub.requests[0].body.messages[1].content).toContain('Could you send the signed contract by Friday?')
+    expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
+  })
+
   it('answers a question from the mail its searches find, naming each message it read', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')

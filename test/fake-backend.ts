@@ -153,7 +153,7 @@ export class FakeServer {
   /** What was asked of events: made, changed, deleted or answered. */
   changed: Record<string, unknown>[] = []
   /** The task lists, the one on this Mac first unless set, and the tasks, which the task routes change as the server would. */
-  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true }, error: null }]
+  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null }]
   tasks: Task[] = []
   /** The accounts Google or Microsoft allow their tasks. */
   taskAccess: string[] = []
@@ -495,7 +495,7 @@ export class FakeServer {
     'POST tasks': ({ body }) => {
       const { list, mail: from, ...fields } = body
       const parent = this.tasks.find((t) => t.id === fields.parent)
-      const made: Task = { id: `t${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), mail: from ?? null }
+      const made: Task = { id: `made${this.nextTask++}`, list: parent?.list ?? list ?? 'local', title: fields.title, notes: fields.notes ?? '', due: fields.due ?? null, remind: fields.remind ?? null, repeat: fields.repeat ?? null, important: Boolean(fields.important), done: fields.done ? new Date().toISOString() : null, parent: fields.parent ?? null, created: new Date(Date.now() + this.nextTask).toISOString(), mail: from ?? null }
       this.tasks.push(made)
       return made
     },
@@ -504,8 +504,15 @@ export class FakeServer {
       const before = this.tasks.find((t) => t.id === id)
       if (!before) throw new Refusal('That task is no longer there.', 500)
       const { done, list, ...fields } = body
-      const after: Task = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `t${this.nextTask++}`, list }) }
+      const after: Task = { ...before, ...fields, ...(done !== undefined && { done: done ? (before.done ?? new Date().toISOString()) : null }), ...(list && { id: `made${this.nextTask++}`, list }) }
       this.tasks = this.tasks.map((t) => (t.id === id ? after : t.parent === id ? { ...t, parent: after.id, list: after.list } : t))
+      // A repeating task done makes its next, as the server does, and repeats no more.
+      if (done && !before.done && before.repeat) {
+        const next: Task = { ...before, id: `made${this.nextTask++}`, done: null, created: new Date().toISOString() }
+        after.repeat = null
+        this.tasks.push(next)
+        return { ...after, next: next.id }
+      }
       return after
     },
     'DELETE tasks/:id': ({ path }) => {
@@ -530,7 +537,7 @@ export class FakeServer {
       const account = this.accounts.find((a) => a.id === id)!
       if (!this.taskAccess.includes(id)) throw Object.assign(new Refusal('Dispatch may not see this account’s tasks yet. Sign in again to allow it.', 403), { access: account.kind, permission: 'tasks' })
       account.tasks = true
-      this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true, reminder: false }, error: null })
+      this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true, reminder: false, repeat: false }, error: null })
       return account
     },
     'DELETE accounts/:id/tasks': ({ path }) => {

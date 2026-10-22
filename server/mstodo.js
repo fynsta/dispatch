@@ -8,7 +8,7 @@ import { accessToken } from './oauth.js'
  * organisation's admin may have to first. Its lists, but Flagged email, which is the account's flagged mail; their tasks,
  * fetched whole the first time and then by the list's delta link, which says what changed; and each task's checklist,
  * whose items are its steps, with a title and a tick and nothing more. To Do keeps a day without a time, whether a
- * task is important, and a time to remind of it.
+ * task is important, a time to remind of it, and how it repeats, whose next it makes itself once one is done.
  *
  * A task made from mail keeps the mail as a linked resource of Dispatch's, its Message-ID the resource's external ID, so
  * another Mac finds it too.
@@ -24,7 +24,7 @@ const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 
 /** What a To Do list keeps of a task beside its title, notes and whether it is done. */
-export const KEEPS = { time: false, important: true, steps: true, reminder: true }
+export const KEEPS = { time: false, important: true, steps: true, reminder: true, repeat: true }
 
 /** Whether an account's tasks come from here: a Microsoft account whose tasks are shown. */
 export const of = (account) => account?.kind === 'microsoft' && account.tasks === true
@@ -101,6 +101,7 @@ function taskOf(t) {
     done: t.status === 'completed' ? (instant(t.completedDateTime) ?? t.lastModifiedDateTime ?? new Date().toISOString()) : null,
     created: t.createdDateTime ?? new Date().toISOString(),
     remind: t.isReminderOn ? instant(t.reminderDateTime) : null,
+    repeat: ruleOf(t.recurrence?.pattern),
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
     steps: (t.checklistItems ?? []).map((item) => ({
@@ -143,6 +144,27 @@ export async function changes(account, list) {
   return { cursor: delta, all: items.map(taskOf) }
 }
 
+const PATTERNS = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'absoluteMonthly', YEARLY: 'absoluteYearly' }
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+
+/** To Do's recurrence pattern as an RRULE of FREQ and INTERVAL; null for none. A relative month or year is its kind. */
+function ruleOf(pattern) {
+  const freq = { daily: 'DAILY', weekly: 'WEEKLY', absoluteMonthly: 'MONTHLY', relativeMonthly: 'MONTHLY', absoluteYearly: 'YEARLY', relativeYearly: 'YEARLY' }[pattern?.type]
+  if (!freq) return null
+  return `FREQ=${freq}${pattern.interval > 1 ? `;INTERVAL=${pattern.interval}` : ''}`
+}
+
+/** A rule as To Do's recurrence, from the day the task is due, or today: the weekday, the month's day and the month it falls on. */
+function recurrenceOf(rule, due) {
+  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/)
+  const day = due ? (due.length === 10 ? new Date(`${due}T00:00:00`) : new Date(due)) : new Date()
+  const pattern = { type: PATTERNS[freq], interval: Number(interval) }
+  if (freq === 'WEEKLY') pattern.daysOfWeek = [DAYS[day.getDay()]]
+  if (freq === 'MONTHLY' || freq === 'YEARLY') pattern.dayOfMonth = day.getDate()
+  if (freq === 'YEARLY') pattern.month = day.getMonth() + 1
+  return { pattern, range: { type: 'noEnd', startDate: day.toLocaleDateString('sv') } }
+}
+
 /** Graph's fields for what a task is given. */
 function bodyOf(fields) {
   const body = {}
@@ -151,6 +173,7 @@ function bodyOf(fields) {
   if ('due' in fields) body.dueDateTime = fields.due ? { dateTime: `${fields.due.length === 10 ? fields.due : new Date(fields.due).toLocaleDateString('sv')}T00:00:00.0000000`, timeZone: 'UTC' } : null
   if (typeof fields.important === 'boolean') body.importance = fields.important ? 'high' : 'normal'
   if (typeof fields.done === 'boolean') body.status = fields.done ? 'completed' : 'notStarted'
+  if ('repeat' in fields) body.recurrence = fields.repeat ? recurrenceOf(fields.repeat, fields.due) : null
   if ('remind' in fields) Object.assign(body, fields.remind ? { isReminderOn: true, reminderDateTime: { dateTime: new Date(fields.remind).toISOString().replace('Z', ''), timeZone: 'UTC' } } : { isReminderOn: false })
   return body
 }

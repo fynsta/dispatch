@@ -13,7 +13,7 @@ const dayOf = (days: number) => {
   const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, mail: null, ...fields })
+const task = (id: string, title: string, fields: Partial<Task> = {}): Task => ({ id, list: 'local', title, notes: '', due: null, remind: null, repeat: null, important: false, done: null, parent: null, created: `2026-10-0${id.length}T09:00:00.000Z`, mail: null, ...fields })
 
 function withTasks() {
   const roadmap = mail({ subject: 'Re: Q4 roadmap review', from: anna })
@@ -135,7 +135,7 @@ describe('the Tasks view', () => {
 
   it('moves a task to another list with V', async () => {
     const server = withTasks()
-    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true }, error: null })
+    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true, reminder: true, repeat: true }, error: null })
     await openTasks(server)
     press('v')
     fireEvent.click(await screen.findByText('example.com · Reminders'))
@@ -309,5 +309,61 @@ describe('dispatch: links', () => {
     expect(server.requests('POST tasks')).toHaveLength(0)
     fireEvent.keyDown(line, { key: 'Enter' })
     await waitFor(() => expect(server.requests('POST tasks')[0]?.body).toEqual({ list: 'local', title: 'Send the receipts', due: dayOf(1), important: false, notes: 'Both of them' }))
+  })
+})
+
+describe('repeating tasks', () => {
+  it('makes one that repeats from a line, and sets how one repeats from its page', async () => {
+    const server = await openTasks()
+    press('T', { shiftKey: true })
+    const line = await screen.findByRole('textbox', { name: 'New task' })
+    fireEvent.change(line, { target: { value: 'Water the plants every week' } })
+    expect(document.querySelector('.quick-task-read')?.textContent).toContain('Every week')
+    fireEvent.keyDown(line, { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST tasks')[0]?.body).toMatchObject({ title: 'Water the plants', due: dayOf(0), repeat: 'FREQ=WEEKLY' }))
+    fireEvent.click(screen.getByRole('button', { name: /Doesn’t repeat/ }))
+    const field = await screen.findByRole('textbox', { name: 'How it repeats' })
+    fireEvent.change(field, { target: { value: '3 days' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(patches('t1')[0]?.body).toEqual({ repeat: 'FREQ=DAILY;INTERVAL=3' }))
+  })
+
+  it('says the next one is made when one is done, and Z takes both back', async () => {
+    const server = withTasks()
+    server.tasks[0].repeat = 'FREQ=WEEKLY'
+    await openTasks(server)
+    press('e')
+    await waitFor(() => expect(toast()).toHaveTextContent('Done: Check the cost estimate, the next one is made'))
+    const next = server.tasks.find((t) => t.id !== 't1' && t.title === 'Check the cost estimate')!
+    press('z')
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === `tasks/${next.id}`)).toBe(true))
+    await waitFor(() => expect(patches('t1').at(-1)?.body).toEqual({ done: false, repeat: 'FREQ=WEEKLY' }))
+  })
+})
+
+describe('⌘J suggesting tasks', () => {
+  function withAi() {
+    const server = withTasks()
+    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, usage: { input: 0, output: 0 } }
+    server.on('POST ai/tasks', () => ({ suggestions: [{ title: 'Send Anna the numbers', due: dayOf(2) }, { title: 'Book the room', due: null }] }))
+    server.on('POST ai/summary', () => new Response(JSON.stringify({ text: 'Anna asks for the numbers.' }) + '\n', { headers: { 'content-type': 'application/x-ndjson' } }))
+    return server
+  }
+
+  it('lists what a conversation asks of you, and ↵ makes the one picked, linked to it', async () => {
+    const server = await start(withAi())
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
+    press('j', { metaKey: true })
+    fireEvent.click(await screen.findByRole('button', { name: /Suggest tasks/ }))
+    const list = await screen.findByRole('listbox', { name: 'Tasks to make' })
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([expect.stringContaining('Send Anna the numbers'), 'Book the room'])
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Suggested tasks' }), { key: 'Enter' })
+    await waitFor(() => expect(server.requests('POST tasks')[0]?.body).toMatchObject({ list: 'local', title: 'Send Anna the numbers', due: dayOf(2), mail: { messageId: server.mail[0].messageId, accountId: 'a1' } }))
+    expect(server.requests('POST ai/tasks')[0].body.items[0].messageId).toBe(server.mail[0].messageId)
+    await waitFor(() => expect(within(list).getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true'))
+    fireEvent.keyDown(screen.getByRole('region', { name: 'Suggested tasks' }), { key: 'Tab' })
+    expect(await screen.findByRole('textbox', { name: 'New task from this conversation' })).toHaveValue('Book the room')
   })
 })

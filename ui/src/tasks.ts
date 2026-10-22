@@ -151,6 +151,15 @@ export function tasksByMail(tasks: Task[]) {
   return found
 }
 
+const EVERY: Record<string, [string, string]> = { DAILY: ['day', 'days'], WEEKLY: ['week', 'weeks'], MONTHLY: ['month', 'months'], YEARLY: ['year', 'years'] }
+
+/** How a task repeats, as people say it: "Every week", "Every 2 days". */
+export function repeatText(rule: string) {
+  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/) ?? []
+  const [one, many] = EVERY[freq] ?? ['time', 'times']
+  return Number(interval) > 1 ? `Every ${interval} ${many}` : `Every ${one}`
+}
+
 /** What a conversation's task is, for its mark in the list. */
 export const taskMark = (task: Task) => `Task: ${task.title}${task.due ? `, due ${dueText(task.due, new Date(), { full: true }).toLowerCase()}` : ''}`
 

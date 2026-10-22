@@ -67,9 +67,17 @@ export function calendarOf(ics) {
   }
 }
 
+/** A rule as Dispatch repeats tasks by: its FREQ and INTERVAL, of one of four; null for none, or one it can't follow. */
+export function repeatOf(rule) {
+  const parts = Object.fromEntries(rule.split(';').filter(Boolean).map((p) => p.toUpperCase().split('=')))
+  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null
+  const interval = Number(parts.INTERVAL ?? 1)
+  return `FREQ=${parts.FREQ}${interval > 1 ? `;INTERVAL=${interval}` : ''}`
+}
+
 /**
  * A VTODO as Dispatch reads it: its title and notes; when it is due, a day (YYYY-MM-DD) or an instant; when it was done,
- * or null; when to remind of it, an instant, or null; whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
+ * or null; when to remind of it, an instant, or null; how it repeats (see repeatOf); whether it is important (a PRIORITY of 1 to 4, as Apple's and Thunderbird's high and medium are); the UID of
  * the task it is a step of; and the Message-ID its RFC 2392 `mid:` URL names, the mail it came from.
  */
 export function readTodo(todo, zones = []) {
@@ -110,6 +118,7 @@ export function readTodo(todo, zones = []) {
     parent: parent ? unescape(parent.value).trim() : null,
     created: time(first(todo, 'CREATED'), zones)?.at ?? null,
     remind,
+    repeat: repeatOf(text(todo, 'RRULE')),
     messageId,
   }
 }

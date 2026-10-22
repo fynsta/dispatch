@@ -47,7 +47,9 @@ const SCHEMA = `
     parent TEXT, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', due TEXT, important INTEGER NOT NULL DEFAULT 0,
     done TEXT, created TEXT NOT NULL,
     -- When to remind of it, an instant; a task due at a time without one reminds then.
-    remind TEXT
+    remind TEXT,
+    -- How it repeats, as an iCalendar RRULE of FREQ and INTERVAL alone; ticked off, the next one is made.
+    repeat TEXT
   );
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE INDEX tasks_by_list ON tasks (list, href);
@@ -105,7 +107,7 @@ const listIdFor = (source, remote) => `${source}:${hash(remote)}`
 // Google's and Microsoft's sources, by the kind of account.
 const SOURCES = { google: gtasks, microsoft: mstodo }
 // What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, steps, and a reminder.
-const ALL = { time: true, important: true, steps: true, reminder: true }
+const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true }
 /** A CalDAV task's ID: the same for as long as it is in its list. */
 const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
@@ -160,6 +162,7 @@ const shape = (row) => ({
   important: Boolean(row.important),
   done: row.done ?? null,
   remind: row.remind ?? null,
+  repeat: row.repeat ?? null,
   parent: row.parent ?? null,
   created: row.created,
   mail: row.message_id ? { messageId: row.message_id, accountId: row.account ?? null, subject: row.subject ?? null, from: row.sender ?? null, date: row.date ?? null } : null,
@@ -268,7 +271,7 @@ function store(list, { href, etag, ics }) {
   db.prepare('DELETE FROM tasks WHERE list = ? AND href = ?').run(list.id, href)
   for (const todo of todos) {
     const id = taskIdFor(list.id, todo.uid)
-    db.prepare('INSERT OR REPLACE INTO tasks (id, list, href, uid, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT OR REPLACE INTO tasks (id, list, href, uid, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
       id,
       list.id,
       href,
@@ -281,6 +284,7 @@ function store(list, { href, etag, ics }) {
       todo.done,
       todo.created ?? new Date().toISOString(),
       todo.remind,
+      todo.repeat,
     )
     // The mail a task came from, as the server keeps it, where this Mac knows no more of it.
     if (todo.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id) VALUES (?, ?)').run(id, todo.messageId)
@@ -307,7 +311,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
     for (const remote of removed) drop(idOf(remote))
     const put = (t) => {
       const id = idOf(t.remote)
-      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id,
         list.id,
         t.remote,
@@ -319,6 +323,7 @@ function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
         t.done ?? null,
         t.created ?? new Date().toISOString(),
         t.remind ?? null,
+        t.repeat ?? null,
       )
       if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
       if (!t.steps) return
@@ -431,6 +436,13 @@ function instantOf(at) {
   throw new Error('That is not a time to remind at.')
 }
 
+/** A repeat as Dispatch keeps it, FREQ and INTERVAL of an RRULE, or a refusal for what is not one. */
+function ruleOf(rule) {
+  const match = String(rule).toUpperCase().match(/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(?:;INTERVAL=(\d{1,3}))?$/)
+  if (!match || match[2] === '0') throw new Error('That is not a way to repeat.')
+  return `FREQ=${match[1]}${match[2] && match[2] !== '1' ? `;INTERVAL=${match[2]}` : ''}`
+}
+
 /** What a request may give a task, read and checked: only the fields it gives. */
 function fieldsOf(given) {
   const fields = {}
@@ -438,6 +450,7 @@ function fieldsOf(given) {
   if (typeof given.notes === 'string') fields.notes = given.notes.trim()
   if ('due' in given) fields.due = dueOf(given.due)
   if ('remind' in given) fields.remind = given.remind == null || given.remind === '' ? null : instantOf(given.remind)
+  if ('repeat' in given) fields.repeat = given.repeat == null || given.repeat === '' ? null : ruleOf(given.repeat)
   if (typeof given.important === 'boolean') fields.important = given.important
   if (typeof given.done === 'boolean') fields.done = given.done
   if ('parent' in given) fields.parent = given.parent ? String(given.parent) : null
@@ -452,7 +465,7 @@ const conflict = (error) => (error.status === 412 ? Object.assign(new Error('Tha
  * goes in the list of the task it is a step of.
  */
 export async function create(listId, given, { mail } = {}) {
-  const fields = { done: false, important: false, notes: '', due: null, remind: null, parent: null, ...fieldsOf(given) }
+  const fields = { done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) }
   if (!fields.title) throw new Error('Give the task a name.')
   const parent = fields.parent && row(fields.parent)
   if (parent && parent.parent) throw new Error('A step can’t have steps of its own.')
@@ -466,8 +479,8 @@ export async function create(listId, given, { mail } = {}) {
   } else if (!account) {
     id = randomUUID()
     data()
-      .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, list.id, parent?.id ?? null, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind)
+      .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created, remind, repeat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, list.id, parent?.id ?? null, fields.title, fields.notes, fields.due, fields.important ? 1 : 0, fields.done ? now : null, now, fields.remind, fields.repeat)
   } else {
     const { uid, ics } = newTodo({ ...fields, parent: parent?.uid ?? null, messageId: mail?.messageId ?? null })
     await caldav.put(account, caldav.hrefFor(list.remote, uid), ics)
@@ -494,6 +507,18 @@ export async function change(id, given) {
   const before = row(id)
   if (given.list && given.list !== before.list) return move(before, String(given.list))
   const fields = fieldsOf(given)
+  // A repeating task ticked off makes the next one, but in To Do, which makes it itself; the one done repeats no more.
+  const repeats = fields.done === true && !before.done && before.repeat && !before.parent && kindOf(listRow(before.list)) !== 'microsoft'
+  if (repeats) fields.repeat = null
+  const changed = await changeFields(id, before, fields)
+  if (!repeats) return changed
+  const next = await create(before.list, nextOf(task(id), before.repeat), { mail: task(id)?.mail ?? undefined })
+  for (const step of data().prepare('SELECT title FROM tasks WHERE parent = ? ORDER BY created').all(id)) await create(before.list, { title: step.title, parent: next.id })
+  log.info('tasks: next made', { list: before.list })
+  return { ...task(id), next: next.id }
+}
+
+async function changeFields(id, before, fields) {
   if (fields.parent !== undefined && fields.parent !== null) {
     const parent = row(fields.parent)
     if (parent.list !== before.list || parent.parent || parent.id === id) throw new Error('A task can only be a step of a task in its own list.')
@@ -506,6 +531,8 @@ export async function change(id, given) {
     const patch = { ...fields }
     if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).remote : null
     if (fields.done && before.done) delete patch.done
+    // To Do repeats from the day a task is due, which goes with the rule.
+    if (patch.repeat && !('due' in patch)) patch.due = before.due
     await source.update(account, list, { remote: before.remote, parent: before.parent ? row(before.parent).remote : null }, patch)
     await refresh(list.id)
     return task(id)
@@ -518,6 +545,7 @@ export async function change(id, given) {
       ['notes', 'notes'],
       ['due', 'due'],
       ['remind', 'remind'],
+      ['repeat', 'repeat'],
       ['parent', 'parent'],
     ]) {
       if (field in fields) (set.push(`${column} = ?`), values.push(fields[field]))
@@ -650,4 +678,43 @@ export function morningDue(at, now = new Date()) {
   if (now < time || data().prepare("SELECT value FROM meta WHERE key = 'morning'").get()?.value === today) return false
   data().prepare("INSERT INTO meta (key, value) VALUES ('morning', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(today)
   return true
+}
+
+// --- Repeating
+
+const UNITS = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }
+
+/** A day or an instant moved on by `count` of `unit`s, here on this Mac: the same time of day, a month's day kept where it can be. */
+function later(due, unit, count) {
+  const timed = due.length > 10
+  const at = timed ? new Date(due) : new Date(`${due}T00:00:00`)
+  const day = at.getDate()
+  if (unit === 'day') at.setDate(day + count)
+  else if (unit === 'week') at.setDate(day + 7 * count)
+  else {
+    at.setDate(1)
+    at.setMonth(at.getMonth() + (unit === 'year' ? 12 * count : count))
+    at.setDate(Math.min(day, new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate()))
+  }
+  return timed ? at.toISOString() : at.toLocaleDateString('sv')
+}
+
+/**
+ * The day a repeating task is due next: its due day moved on by the rule, again until it is today or later, so one done
+ * late doesn't come back overdue. Without a due day, from today.
+ */
+export function nextDue(due, rule, now = new Date()) {
+  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/) ?? []
+  const unit = UNITS[freq] ?? 'day'
+  const today = now.toLocaleDateString('sv')
+  let next = later(due ?? today, unit, Number(interval))
+  for (let i = 0; (next.length > 10 ? new Date(next).toLocaleDateString('sv') : next) < today && i < 1000; i++) next = later(next, unit, Number(interval))
+  return next
+}
+
+/** The next of a repeating task: what it says, due next, its reminder moved on as far. */
+function nextOf(done, rule) {
+  const due = nextDue(done.due, rule)
+  const moved = done.due && done.remind ? Date.parse(due.length > 10 ? due : `${due}T00:00:00`) - Date.parse(done.due.length > 10 ? done.due : `${done.due}T00:00:00`) : 0
+  return { title: done.title, notes: done.notes, important: done.important, due, repeat: rule, remind: done.remind ? new Date(Date.parse(done.remind) + moved).toISOString() : null }
 }

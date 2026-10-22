@@ -279,16 +279,48 @@ function timeIn(words: string[], now: Date): { at: Date; timed: boolean; rest: s
   return { at: best.at, timed: best.timed, rest: [...words.slice(0, best.from - joined), ...words.slice(best.to)] }
 }
 
-/** A new task as a line types it: what, when it is due (a day, or with `timed` a time on it), and whether it is important. */
-export type TaskLine = { title: string; due: Date | null; timed: boolean; important: boolean }
+/**
+ * A new task as a line types it: what, when it is due (a day, or with `timed` a time on it), whether it is important, and
+ * how it repeats, as an RRULE of FREQ and INTERVAL, or null.
+ */
+export type TaskLine = { title: string; due: Date | null; timed: boolean; important: boolean; repeat: string | null }
+
+const FREQS: [RegExp, string][] = [
+  [/^(d|days?|daily)$/, 'DAILY'],
+  [/^(w|wks?|weeks?|weekly)$/, 'WEEKLY'],
+  [/^(months?|monthly)$/, 'MONTHLY'],
+  [/^(y|yrs?|years?|yearly|annually)$/, 'YEARLY'],
+]
+
+/**
+ * How a line says a task repeats, and the words left without it: "daily", "weekly", "every day", "every 2 weeks", or
+ * "every monday", which is weekly and leaves "monday" for the day it is first due.
+ */
+function repeatIn(words: string[]): { repeat: string | null; rest: string[] } {
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i].toLowerCase()
+    const alone = /^(daily|weekly|monthly|yearly|annually)$/.test(word) && FREQS.find(([p]) => p.test(word))
+    if (alone) return { repeat: `FREQ=${alone[1]}`, rest: words.filter((_, j) => j !== i) }
+    if (word !== 'every' || i + 1 >= words.length) continue
+    const count = /^\d+$/.test(words[i + 1]) ? Number(words[i + 1]) : /^other$/i.test(words[i + 1]) ? 2 : 1
+    const at = count > 1 || /^other$/i.test(words[i + 1]) ? i + 2 : i + 1
+    const unit = words[at]?.toLowerCase() ?? ''
+    const freq = FREQS.find(([p]) => p.test(unit))?.[1]
+    const rule = (f: string) => `FREQ=${f}${count > 1 ? `;INTERVAL=${count}` : ''}`
+    if (freq) return { repeat: rule(freq), rest: [...words.slice(0, i), ...words.slice(at + 1)] }
+    if (DAYS.some((d) => unit.startsWith(d))) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
+  }
+  return { repeat: null, rest: words }
+}
 
 /**
  * A new task in a line, as "Send Anna the contract friday 10:00 !": the longest run of words that is a time is when it
- * is due, a day alone or a time on it; a "!" of its own, or before the first word, makes it important.
+ * is due, a day alone or a time on it; a "!" of its own, or before the first word, makes it important; "every week",
+ * "daily" or "every monday" makes it repeat (see repeatIn).
  */
 export function parseTask(input: string, now = new Date()): TaskLine {
   let important = false
-  const words = input
+  const typed = input
     .replace(/\s+/g, ' ')
     .trim()
     .split(' ')
@@ -298,8 +330,10 @@ export function parseTask(input: string, now = new Date()): TaskLine {
       if (i === 0 && w.startsWith('!')) return (important = true), [w.replace(/^!+/, '')]
       return [w]
     })
+  const { repeat, rest: words } = repeatIn(typed)
   const found = timeIn(words, now)
-  if (!found) return { title: words.join(' '), due: null, timed: false, important }
+  // A task that repeats without a day starts today.
+  if (!found) return { title: words.join(' '), due: repeat ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : null, timed: false, important, repeat }
   const due = found.timed ? found.at : new Date(found.at.getFullYear(), found.at.getMonth(), found.at.getDate())
-  return { title: found.rest.join(' '), due, timed: found.timed, important }
+  return { title: found.rest.join(' '), due, timed: found.timed, important, repeat }
 }

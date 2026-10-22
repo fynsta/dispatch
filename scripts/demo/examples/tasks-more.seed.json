@@ -1,0 +1,26 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "replies": [
+      {
+        "when": "Summarize the conversation in at most",
+        "text": "Anna is renewing the contract; legal agreed clause 4.\nShe waits for the signed copies.\nShe asks you to send both signed copies by Friday and to book a room for the kick-off."
+      },
+      {
+        "when": "List what Mila has to do",
+        "text": "[{\"title\": \"Send Anna both signed copies\", \"due\": null}, {\"title\": \"Book a room for the kick-off\", \"due\": null}, {\"title\": \"Ask legal for the final clause 4\", \"due\": null}]"
+      }
+    ]
+  },
+  "tasks": [{ "title": "Read Lea’s notes on the budget" }],
+  "messages": [
+    { "from": "Jonas Keller <jonas@test.local>", "subject": "Demo for the offsite", "text": "Hi Mila,\n\nI can show the export on the 5th.\n\nJonas", "minutesAgo": 120 },
+    {
+      "from": "Anna Weber <anna@test.local>",
+      "subject": "Contract renewal",
+      "text": "Hi Mila,\n\nlegal is happy with clause 4 now. Could you send me both signed copies by Friday? And could you book a room for the kick-off?\n\nThanks,\nAnna",
+      "minutesAgo": 30
+    }
+  ]
+}

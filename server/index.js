@@ -45,7 +45,7 @@ import * as sync from './sync.js'
 import * as tasks from './tasks.js'
 import * as templates from './templates.js'
 import { unsubscribe } from './unsubscribe.js'
-import { keyOf, summarizing, textOf } from './summary.js'
+import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from './summary.js'
 import { writing } from './write.js'
 
 /**
@@ -1367,6 +1367,21 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       }
       if (!question.trim() && text.trim() && !signal.aborted) cache.saveSummary(owner.id, key, text.trim())
     })
+  })
+
+  // The tasks a conversation gives the user, ⌘J → Suggest tasks: [{ title, due }], for them to make or not; see summary.js.
+  app.post('/api/ai/tasks', async (req, res) => {
+    const { items = [], subject = '' } = req.body ?? {}
+    if (!items.length) return res.status(400).json({ error: 'There is no conversation to find tasks in.' })
+    try {
+      for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
+    } catch (error) {
+      return refuse(res, error)
+    }
+    const owner = listAccounts().find((a) => a.id === items[0].accountId) ?? listAccounts()[0] ?? { email: '' }
+    const messages = await Promise.all(items.map(async (m) => ({ ...m, text: await textOf(sourceOf(m.accountId), m).catch(() => m.snippet ?? '') })))
+    const text = await ai.answer({ ...suggestingTasks({ subject, messages }, owner), feature: 'suggest tasks', quick: true, maxTokens: 1000 })
+    res.json({ suggestions: tasksIn(text) })
   })
 
   // Ask your mail, ⌘J from the list: the searches the question became, the messages found ({ sources }), then the answer,

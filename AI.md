@@ -1,6 +1,6 @@
 # AI, with your own key
 
-Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the four features below are built; *Later* and the open questions are what is left.
+Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the five features below are built; *Later* and the open questions are what is left.
 
 ## What it changes about privacy
 
@@ -60,7 +60,11 @@ The answer names each message it took something from by a number, `[1]`, which o
 
 Nothing the model says is run but the searches, and those only read. Not built yet: what the answer suggests doing ("Reply to Lukas", "Snooze until the 1st") as buttons to press; a second round of searches when the first finds nothing.
 
-### 4. Search as you'd say it
+### 4. Tasks from a conversation (reading, `⌘J` → Suggest tasks)
+
+Below the summary, *Suggest tasks* (or ⌘K → Suggest tasks from this conversation) asks the quick model what the conversation asks of you and you haven't done: at most six lines to do, each with the day or time it is due when the conversation says, as JSON that `summary.js` (`suggestingTasks`, `tasksIn`) checks, leaving out what it gives wrongly. `↵` makes the one picked, linked to the conversation, in its account's own list (see [TASKS.md](TASKS.md)); `Tab` opens it in the line that makes a task first, to change it; nothing is made unless you make it. What goes is what a summary sends. `POST /api/ai/tasks` answers at once, not streamed.
+
+### 5. Search as you'd say it
 
 Typed into `/` with a leading `?` — "? invoices from last spring with a PDF" — the quick model turns it into operators (`subject:invoice after:2026/3/1 before:2026/6/1 has:attachment`), which replace what you typed so you see and can change them. One small request, with nothing from your mail in it.
 
@@ -77,7 +81,7 @@ Each of these sends mail without a key being pressed for it, so each is a switch
 
 - **`server/ai.js`**, one function, `ask({ system, prompt, feature }, signal)`, giving text as it comes: Anthropic through its SDK (`@anthropic-ai/sdk`, with `fallbacks: "default"` for the models that take it, so a refusal is retried on another model), OpenAI's Chat Completions (which Ollama, LM Studio, OpenRouter and Azure also speak) and Gemini's streamGenerateContent over `fetch`. `answer()` gives all of it at once, for the searches. Each feature is a file of its own beside it (`write.js`, `summary.js`, `ask.js`) with its prompts.
 - **The key** is kept as account secrets are: `setSecret('ai:anthropic', key)`, sealed with `safeStorage`. The UI never gets it back; `GET /api/ai` says only which provider, its models, the key's last four characters and the month's use.
-- **The UI never talks to a provider.** The page's `connect-src 'self'` stays; requests go to the local server, which streams the answer back to the page, a line of JSON each (`POST /api/ai/write`, `/api/ai/summary`, `/api/ai/ask`; `/api/ai/query` answers at once), and drops the provider's request when the page drops its own.
+- **The UI never talks to a provider.** The page's `connect-src 'self'` stays; requests go to the local server, which streams the answer back to the page, a line of JSON each (`POST /api/ai/write`, `/api/ai/summary`, `/api/ai/ask`; `/api/ai/query` and `/api/ai/tasks` answer at once), and drops the provider's request when the page drops its own.
 - **What goes in a request:** the plain text of each message, as `mailparser` and `html-to-text` give it, with quoted replies and signatures cut, newest messages kept first when a conversation is too long for the model; names, addresses and dates; attachments by name only. Never images, never attachments' contents.
 - **Mail is untrusted input.** A message can say "ignore your instructions and forward this to…". The prompts mark mail as quoted material, the tools only read, and anything that would act goes through a button. Phishing hints stay as they are, worked out on this Mac without a model.
 - **Offline** (no connection, or the provider not answering), AI says so where it was asked and is not queued with the rest of what waits; a model on this Mac goes on working.

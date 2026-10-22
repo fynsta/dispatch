@@ -6269,3 +6269,50 @@ button.tag.label:hover {
   min-height: 30px;
   font-size: var(--text);
 }
+
+/* ⌘J → Suggest tasks: the tasks a conversation asks of you, each to make with ↵. */
+.ai-tasks:focus {
+  outline: none;
+}
+
+.suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--s2) 0;
+}
+
+.suggested-task {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.suggested-task > svg {
+  flex: none;
+  color: var(--faint);
+}
+
+.suggested-task[data-selected] {
+  background: var(--selected);
+}
+
+.suggested-task .suggested-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggested-task[data-made] .suggested-title {
+  color: var(--faint);
+}
+
+.suggested-task .made {
+  color: var(--accent);
+}
+
+.suggested-task .muted svg {
+  vertical-align: -2px;
+}

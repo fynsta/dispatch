@@ -309,19 +309,41 @@ describe('parseTask', () => {
   }
 
   it('reads what, when it is due and whether it is important from one line', () => {
-    expect(task('Send Anna the signed contract friday 10:00 !')).toEqual({ title: 'Send Anna the signed contract', due: at(10, 23, 10).getTime(), timed: true, important: true })
+    expect(task('Send Anna the signed contract friday 10:00 !')).toEqual({ title: 'Send Anna the signed contract', due: at(10, 23, 10).getTime(), timed: true, important: true, repeat: null })
   })
 
   it('takes a day alone as the day, and a ! before the first word as important', () => {
-    expect(task('!Book the table tomorrow')).toEqual({ title: 'Book the table', due: at(10, 22, 0).getTime(), timed: false, important: true })
+    expect(task('!Book the table tomorrow')).toEqual({ title: 'Book the table', due: at(10, 22, 0).getTime(), timed: false, important: true, repeat: null })
   })
 
   it('has no day until the line gives one, and keeps a ! inside a word', () => {
-    expect(task('Read Lea’s notes, finally!')).toEqual({ title: 'Read Lea’s notes, finally!', due: null, timed: false, important: false })
+    expect(task('Read Lea’s notes, finally!')).toEqual({ title: 'Read Lea’s notes, finally!', due: null, timed: false, important: false, repeat: null })
   })
 
   it('reads a day already gone, for a task overdue', () => {
     expect(task('Check the estimate yesterday').due).toBeNull()
     expect(task('Check the estimate 19.10.')).toMatchObject({ title: 'Check the estimate', due: at(10, 19, 0).getTime() })
+  })
+})
+
+describe('parseTask, repeating', () => {
+  const task = (text: string) => {
+    const t = parseTask(text, now)
+    return { title: t.title, due: t.due?.getTime() ?? null, repeat: t.repeat }
+  }
+
+  it('reads how a task repeats, starting today without a day', () => {
+    expect(task('Water the plants every week')).toEqual({ title: 'Water the plants', due: at(10, 21, 0).getTime(), repeat: 'FREQ=WEEKLY' })
+    expect(task('Pay rent monthly 1.11.')).toEqual({ title: 'Pay rent', due: at(11, 1, 0).getTime(), repeat: 'FREQ=MONTHLY' })
+    expect(task('Backups every 2 days')).toMatchObject({ title: 'Backups', repeat: 'FREQ=DAILY;INTERVAL=2' })
+    expect(task('Review every other week')).toMatchObject({ title: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
+  })
+
+  it('reads “every monday” as weekly, first due on Monday', () => {
+    expect(task('Team notes every monday')).toEqual({ title: 'Team notes', due: at(10, 26, 0).getTime(), repeat: 'FREQ=WEEKLY' })
+  })
+
+  it('leaves “every” that says no repeat in the title', () => {
+    expect(task('Read every page')).toEqual({ title: 'Read every page', due: null, repeat: null })
   })
 })

@@ -7,7 +7,7 @@ import { block, calendarOf, components, contentLine, escapeText, first, fold, st
  *
  * What the user gives a task, its fields: { title, notes, due, remind, important, done, parent, messageId }. `due` is a
  * day (YYYY-MM-DD), an ISO instant, or null for none; `remind` an instant to remind of it at, as an alarm at that time,
- * or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
+ * or null; `repeat` an RRULE of FREQ and INTERVAL, or null; `done` whether it is done; `parent` the UID of the task it is a step of, or null; `messageId` the Message-ID
  * of the mail it came from, written as an RFC 2392 `mid:` URL.
  */
 
@@ -53,6 +53,12 @@ function apply(todo, patch, now = new Date()) {
     if (patch.parent) todo.lines.push(line(`RELATED-TO;RELTYPE=PARENT:${escapeText(patch.parent)}`))
   }
   if ('messageId' in patch) set('URL', patch.messageId ? `URL:${midOf(patch.messageId)}` : null)
+  if ('repeat' in patch) {
+    set('RRULE', patch.repeat ? `RRULE:${patch.repeat}` : null)
+    // A rule repeats from a start, which Apple's Reminders and others give as the day it is due.
+    const due = first(todo, 'DUE')
+    set('DTSTART', patch.repeat && due ? due.raw.replace(/^DUE/, 'DTSTART') : null)
+  }
   if ('remind' in patch) {
     todo.children = todo.children.filter((c) => c.name !== 'VALARM')
     if (patch.remind) todo.children.push({ name: 'VALARM', lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER;VALUE=DATE-TIME:${stamp(new Date(patch.remind))}`].map(line), children: [] })
