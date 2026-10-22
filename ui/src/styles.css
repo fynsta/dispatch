@@ -1413,8 +1413,18 @@ main {
   display: flex;
 }
 
-.row:hover .date {
-  visibility: hidden;
+/* Hovered, a conversation's buttons take the place of everything at its end: its labels, account, task, star and date.
+   On a row of one line they would cover the end of it, so the line, and the page it points to, stops short of them. */
+.row:not(.contact):hover > :is(.tags, .has-task, .star, .date) {
+  display: none;
+}
+
+.list:not(.roomy) .row:not(.contact):hover {
+  padding-right: calc(10px + 3 * 28px + 2 * 2px + var(--s2));
+}
+
+.split.right .listed .list .row:not(.contact):hover {
+  padding-right: var(--s3);
 }
 
 .empty {
@@ -2760,11 +2770,6 @@ a.file:hover {
   .row.contact .who span {
     display: none;
   }
-}
-
-/* A contact's numbers stay on hover: it has no quick actions to make room for. */
-.row.contact:hover .date {
-  visibility: visible;
 }
 
 .row.contact .more {
