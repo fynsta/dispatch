@@ -11,9 +11,9 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
   { id: 'accounts', label: 'Accounts', icon: AtSign },
-  { id: 'writing', label: 'Signatures, snippets and templates', icon: PenLine },
+  { id: 'writing', label: 'Writing', icon: PenLine },
   { id: 'identities', label: 'Send-as addresses', icon: Send },
-  { id: 'views', label: 'Calendar, People and Feeds', icon: LayoutGrid },
+  { id: 'views', label: 'Views', icon: LayoutGrid },
   { id: 'ai', label: 'AI', icon: Sparkles },
 ]
 
@@ -323,7 +323,7 @@ export function ViewSettings({
   const blocked = Object.keys(settings.blocked ?? {}).sort()
   return (
     <div className="views">
-      <h2>Calendar, People and Feeds</h2>
+      <h2>Views</h2>
       <Switch label="Calendar" checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
       <Hint>
         Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.{' '}

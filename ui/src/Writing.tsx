@@ -43,7 +43,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onTempl
 
   return (
     <div className="writing">
-      <h2>Signatures, snippets and templates</h2>
+      <h2>Writing</h2>
 
       <h3>Signatures</h3>
       <p className="muted small">Added below new messages, replies and forwards from the account.</p>

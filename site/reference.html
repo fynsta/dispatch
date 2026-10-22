@@ -235,7 +235,7 @@ npm run package</code></pre>
             <p>
               <strong>Block</strong> puts a filter in each account that sends their mail to Trash, where the account keeps its filters (Gmail, Outlook or
               Sieve, else Dispatch's own), so it works with Dispatch closed; what is in the inbox from them goes to Trash at once, and <kbd>Z</kbd> takes both
-              back. The menu then offers <strong>Unblock</strong>, and Settings → Calendar, People and Feeds lists everyone blocked. The filters show in Filters too.
+              back. The menu then offers <strong>Unblock</strong>, and Settings → Views lists everyone blocked. The filters show in Filters too.
             </p>
             <p>
               People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
@@ -254,7 +254,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Signatures, snippets and templates, Send-as addresses, Calendar, People and Feeds, and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -264,8 +264,8 @@ npm run package</code></pre>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
-              <li><strong>Calendar, People and Feeds</strong> turns each of them on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
-              <li><strong>Signatures, snippets and templates</strong>, <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
+              <li><strong>Views</strong> turns Calendar, People and Feeds each on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
+              <li><strong>Writing</strong> (signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
         </section>
@@ -462,7 +462,7 @@ npm run package</code></pre>
             <h3>Signatures and snippets</h3>
             <p>
               Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type <kbd>;</kbd> and
-              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Signatures, snippets and templates (<kbd>⌘K</kbd> →
+              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Writing (<kbd>⌘K</kbd> →
               <strong>Signatures, snippets and templates</strong>); a signature also in its account's settings.
             </p>
             <p>
@@ -479,7 +479,7 @@ npm run package</code></pre>
               recipient as soon as there is one.
             </p>
             <p>
-              Saving one under a name a template has replaces it. Settings → Signatures, snippets and templates lists them, to rename or remove.
+              Saving one under a name a template has replaces it. Settings → Writing lists them, to rename or remove.
             </p>
 
             <h3>Send-as addresses</h3>
@@ -622,7 +622,7 @@ npm run package</code></pre>
           <div class="section-heading"><h2>Feeds</h2></div>
           <div class="prose">
             <p>
-              Dispatch also follows RSS, Atom and JSON feeds, once Settings → Calendar, People and Feeds, or <kbd>⌘K</kbd> → <strong>Turn on feeds</strong>, turns them on. Then the <strong>+</strong> beside
+              Dispatch also follows RSS, Atom and JSON feeds, once Settings → Views, or <kbd>⌘K</kbd> → <strong>Turn on feeds</strong>, turns them on. Then the <strong>+</strong> beside
               Feeds in the sidebar, or <kbd>⌘K</kbd> → <strong>Subscribe to a feed</strong>, follows one by its address or its site's.
             </p>
             <ul>
@@ -634,7 +634,7 @@ npm run package</code></pre>
               <li>Opening an item fetches the whole article from the page it links to, without the site's menus and footer, when the feed sent only part of it. A page that is about something else, as the pages of a news gatherer such as Techmeme are, leaves the item as the feed sent it. Its images show without asking.</li>
               <li>They are fetched every five minutes while Dispatch runs, and as you open one, or All feeds, as a mail folder syncs as it opens. They are kept on this Mac, the only copy there is; read items go after a month, unless starred.</li>
               <li>
-                Settings → Calendar, People and Feeds, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
+                Settings → Views, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
                 OPML to move feeds from or to another reader.
               </li>
               <li><kbd>⌘U</kbd>, or <kbd>⌘K</kbd> on a feed, unsubscribes from it.</li>

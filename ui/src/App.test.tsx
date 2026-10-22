@@ -1471,7 +1471,7 @@ describe('search and the palette', () => {
   it.each([
     ['compose', () => screen.getByText('New message')],
     ['accounts', () => screen.getByRole('heading', { name: 'Accounts' })],
-    ['signatures', () => screen.getByRole('heading', { name: 'Signatures, snippets and templates' })],
+    ['signatures', () => screen.getByRole('heading', { name: 'Writing' })],
     ['send-as', () => screen.getByRole('heading', { name: 'Send-as addresses' })],
     ['keyboard', () => screen.getByRole('heading', { name: 'Keyboard shortcuts' })],
   ])('runs %s from the palette', async (text, shown) => {
@@ -1687,7 +1687,7 @@ describe('settings', () => {
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
     expect(screen.getByRole('heading', { name: 'AI' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Signatures, snippets and templates' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Writing' }))
     fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })
     expect(server.requests('POST settings')).toHaveLength(0)
     fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }))
@@ -1722,7 +1722,7 @@ describe('settings', () => {
     server.settings.feeds = true
     await start(server)
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
-    expect(screen.getByRole('tab', { name: 'Calendar, People and Feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Views' })).toHaveAttribute('aria-selected', 'true')
     press('Escape')
     emit({ type: 'command', id: 'appearance' })
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument())
@@ -2012,7 +2012,7 @@ describe('feeds', () => {
     await userEvent.type(palette, 'feed')
     expect(screen.queryByText('Subscribe to a feed')).toBeNull()
     await userEvent.type(palette, '{Enter}')
-    expect(screen.getByRole('tab', { name: 'Calendar, People and Feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Views' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
@@ -2031,7 +2031,7 @@ describe('feeds', () => {
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Calendar, People and Feeds' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Views' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(title()).toBe('Inbox'))
     expect(accountHeads()).toEqual(['me@example.com'])

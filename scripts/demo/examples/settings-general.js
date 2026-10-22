@@ -32,7 +32,7 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   seen.push(`notifications: ${picked()}, sound ${toggle('Play a sound').checked ? 'on' : 'off'}`)
   await sleep(1600)
 
-  await say('Calendar, People and Feeds, together')
+  await say('Views: Calendar, People and Feeds, together')
   await click(tab('views'))
   seen.push(`then: ${section()}, heading “${$('.settings-body h2')?.textContent}”`)
   await sleep(1000)
