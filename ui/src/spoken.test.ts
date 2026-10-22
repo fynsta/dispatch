@@ -71,6 +71,14 @@ describe('names', () => {
     expect(withNames('That is Finn’s idea.', names)).toBe('That is Fynn’s idea.')
   })
 
+  it('get their capital back as a lowercase word beside another part of the name or after a title', () => {
+    expect(withNames('Ich bin Fynn starke. Viele Grüße.', names)).toBe('Ich bin Fynn Starke. Viele Grüße.')
+    expect(withNames('Ich bin Finn starke.', names)).toBe('Ich bin Fynn Starke.')
+    expect(withNames('Grüße an Herrn weber und Prof. starke, danke Dr meier.', names)).toBe('Grüße an Herrn Weber und Prof. Starke, danke Dr Meier.')
+    expect(withNames('anna weber kommt.', names)).toBe('Anna Weber kommt.')
+    expect(withNames('Eine starke Leistung, Fynn, starke Arbeit. Wir weber nichts.', names)).toBe('Eine starke Leistung, Fynn, starke Arbeit. Wir weber nichts.')
+  })
+
   it('leave everything else alone: the commonest words, nouns, and a sound two names share', () => {
     expect(withNames('Thursday works. Will you bring the Folien? Need is fine.', names)).toBe('Thursday works. Will you bring the Folien? Need is fine.')
     expect(withNames('Hi Finn.', ['Fynn', 'Finn'])).toBe('Hi Finn.')

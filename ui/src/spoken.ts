@@ -173,7 +173,8 @@ function distance(a: string, b: string): number {
 /**
  * `text` as heard, with the words that sound like one of `names` (or a part of one, a first or last name) spelled as that
  * name: "Hi Finn" to Fynn, "ask Grazeggers" or "Greg Eggers" to Grzegorz. Only words with a capital are looked at, as
- * recognisers give names one, and never the commonest words; a sound two names share is left alone.
+ * recognisers give names one, and never the commonest words; a sound two names share is left alone. A name that is also
+ * a lowercase word, as Starke or Weber, gets its capital back beside another part of it or after a title (`capitalised`).
  */
 export function withNames(text: string, names: string[]): string {
   const known = new Map<string, string | null>()
@@ -201,10 +202,44 @@ export function withNames(text: string, names: string[]): string {
     const name = match(a + b.toLowerCase())
     return name ?? both
   })
-  return paired.replace(/\p{Lu}[\p{L}’']*/gu, (word) => {
+  const spoken = paired.replace(/\p{Lu}[\p{L}’']*/gu, (word) => {
     const possessive = /(['’]s)$/.exec(word)?.[1] ?? ''
     const bare = possessive ? word.slice(0, -possessive.length) : word
     const name = match(bare)
     return name ? name + possessive : word
   })
+  return capitalised(spoken, names)
+}
+
+/** Words that come before a name: "Herr starke", "Prof. weber", "Mrs bell". */
+const TITLES = new Set('herr herrn frau prof professor professorin dr doktor mr mrs ms miss mister sir'.split(' '))
+
+/**
+ * `text` with a name heard as a lowercase word, "Fynn starke", "Frau weber", spelled with its capital: only beside
+ * another part of the same name or after a title, as on its own it is as likely the word, "eine starke Leistung".
+ */
+function capitalised(text: string, names: string[]): string {
+  const owners = new Map<string, { part: string; name: number }[]>()
+  names.forEach((name, i) => {
+    for (const part of name.split(/[\s-]+/))
+      if (/^\p{Lu}/u.test(part) && part.length >= 3) owners.set(part.toLowerCase(), [...(owners.get(part.toLowerCase()) ?? []), { part, name: i }])
+  })
+  const words = text.split(/(\s+)/)
+  const bare = (word = '') => word.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').toLowerCase()
+  const together = (a: string, b: string) => {
+    const of = owners.get(a)
+    return of && owners.get(b)?.some((o) => of.some((p) => p.name === o.name && p.part.toLowerCase() !== b))
+  }
+  for (let i = 0; i < words.length; i += 2) {
+    const word = /^(\p{Ll}[\p{L}]*)(.*)$/su.exec(words[i])
+    const own = word && owners.get(word[1])?.[0]
+    if (!word || !own) continue
+    const before = words[i - 2]
+    const after = words[i + 2]
+    const titled = before !== undefined && /^[\p{L}]+\.?$/u.test(before) && TITLES.has(bare(before))
+    const besideBefore = before !== undefined && /^\p{L}+$/u.test(before) && together(bare(before), word[1])
+    const besideAfter = after !== undefined && !word[2] && /^\p{L}/u.test(after) && together(bare(after), word[1])
+    if (titled || besideBefore || besideAfter) words[i] = own.part + word[2]
+  }
+  return words.join('')
 }
