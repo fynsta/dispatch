@@ -3844,6 +3844,18 @@ summary {
   color: var(--danger);
 }
 
+/* An item's key, at its end, as a Mac's menus show them. */
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.context-menu button kbd {
+  margin-left: auto;
+  color: var(--faint);
+}
+
 /* Command palette. */
 .palette {
   width: min(620px, 92vw);
@@ -6269,6 +6281,19 @@ button.tag.label:hover {
 .task-mail .muted {
   grid-column: 2 / -1;
   font-size: var(--text-sm);
+}
+
+/* Where a task is kept, and deleting it, at the foot of its page. */
+.task-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-left: 34px;
+}
+
+.task-foot .task-source {
+  flex: 1;
+  margin: 0;
 }
 
 .task-source {

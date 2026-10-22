@@ -63,4 +63,9 @@ export default {
   'No task has those words.': 'Keine Aufgabe enthält diese Wörter.',
   'Pick a task to see it here': 'Wähle eine Aufgabe, um sie hier zu sehen',
   'Open in Tasks': 'In Aufgaben öffnen',
+  'Another day…': 'Anderer Tag…',
+  'Remind…': 'Erinnern…',
+  'Repeat…': 'Wiederholen…',
+  'Move to another list…': 'In eine andere Liste verschieben…',
+  'Delete the task': 'Die Aufgabe löschen',
 } satisfies Record<string, string>

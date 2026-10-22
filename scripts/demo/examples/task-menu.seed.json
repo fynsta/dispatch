@@ -1,0 +1,19 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [{ "name": "Work", "color": "#1BADF8", "events": [{ "summary": "Q4 planning", "day": 0, "at": "15:00", "minutes": 60 }] }],
+  "tasks": [
+    { "title": "Send the receipts to accounting", "day": -1 },
+    { "title": "Make the passport appointment", "day": 0, "important": true },
+    { "title": "Call the landlord about the heating", "day": 0 },
+    { "title": "Pay the hosting invoice", "day": 3 }
+  ],
+  "messages": [
+    {
+      "from": "Anna Weber <anna@test.local>",
+      "subject": "Contract renewal",
+      "text": "Hi Mila,\n\nlegal is happy with clause 4 now. Could you send me both signed copies by Friday?\n\nThanks,\nAnna",
+      "minutesAgo": 30
+    }
+  ]
+}

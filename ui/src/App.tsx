@@ -803,7 +803,8 @@ export function App() {
     remember: (run) => remember({ run }),
     onShow: (id) => (openTasks(), setTimeout(() => tasksView.current?.show(id))),
   })
-  const taskActions = taskDialogs.actions
+  // Moving a task and opening its conversation are the app's, which a task's menu offers wherever it shows.
+  const taskActions: typeof taskDialogs.actions = { ...taskDialogs.actions, pickList: (task) => chooseTaskList(task), openMail: (mail) => openTaskMail(mail) }
   // Tasks on their days in the calendar and the day beside the mail, unless Settings → Views leaves them out.
   const calendarTasks =
     tasksOn && settings.calendarTasks !== false ? { data: taskData, actions: taskActions, onOpen: (task: Task) => (openTasks(), setTimeout(() => tasksView.current?.show(task.id))) } : undefined
@@ -3827,7 +3828,7 @@ export function App() {
               }
               strip={(() => {
                 const task = taskOf(openThread)
-                return task && <TaskStrip task={task} onToggle={() => taskActions.toggleDone(task)} onOpen={() => (openTasks(), setTimeout(() => tasksView.current?.show(task.id)))} />
+                return task && <TaskStrip task={task} lists={taskData?.lists ?? []} actions={taskActions} onOpen={() => (openTasks(), setTimeout(() => tasksView.current?.show(task.id)))} />
               })()}
             />
           ) : inContacts ? (
@@ -3923,6 +3924,8 @@ export function App() {
             {hint(t('Done'), 'task-done')}
             {hint(t('Another day'), 'task-due')}
             {hint(t('Another list'), 'task-list')}
+            {hint(t('Delete'), 'task-delete')}
+            {hint(t('Actions'), 'task-menu')}
             <span>
               <kbd>↵</kbd> {t('Edit')}
             </span>

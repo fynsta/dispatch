@@ -158,6 +158,51 @@ describe('the Tasks view', () => {
   })
 })
 
+describe('a task’s menu', () => {
+  const items = () => [...document.querySelectorAll('.context-menu button')].map((b) => b.textContent)
+
+  it('opens on a right-click, with each action’s key, and deletes from it', async () => {
+    const server = await openTasks()
+    const row = [...document.querySelectorAll('.tasks-list .task')].find((n) => n.textContent?.includes('passport'))!
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 80 })
+    expect(picked()).toBe('!Make the passport appointment')
+    expect(items()).toEqual(['DoneE', 'Another day…H', 'Remind…', 'Repeat…', 'Not important!', 'Move to another list…V', 'Delete#'])
+    fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ }))
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === 'tasks/t22')).toBe(true))
+    expect(document.querySelector('.context-menu')).toBeNull()
+    expect(toast()).toHaveTextContent('Deleted Make the passport appointment')
+  })
+
+  it('opens with . for the task picked, with its conversation and another list where there is one', async () => {
+    const server = withTasks()
+    server.taskLists.push({ ...server.taskLists[0], id: 'work', source: 'local', name: 'Work' })
+    await openTasks(server)
+    press('.')
+    await waitFor(() => expect(items()).toContain('Open the conversation⇧O'))
+    expect(items()).toContain('Move to another list…V')
+    fireEvent.keyDown(document.querySelector('.context-menu')!, { key: 'Escape' })
+    await waitFor(() => expect(document.querySelector('.context-menu')).toBeNull())
+  })
+
+  it('has Delete on the task’s page too', async () => {
+    const server = await openTasks()
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }))
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'DELETE' && c.path === 'tasks/t1')).toBe(true))
+  })
+
+  it('opens on a task in the calendar, which shows it in Tasks', async () => {
+    const server = withTasks()
+    server.calendars = [{ id: 'c1', source: 'subscription', name: 'Team', color: '#1badf8', writable: false, hidden: false, error: null, checked: null, url: 'https://team.example/cal.ics' }]
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.week-day.today .day-task')).toBeTruthy())
+    fireEvent.contextMenu(document.querySelector('.week-day.today .day-task')!, { clientX: 300, clientY: 120 })
+    expect(items()[0]).toBe('Open in Tasks')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Tasks' }))
+    await waitFor(() => expect(picked()).toBe('Check the cost estimate'))
+  })
+})
+
 describe('making tasks', () => {
   it('makes one from a line anywhere with ⇧T, read as it is typed', async () => {
     const server = await start()

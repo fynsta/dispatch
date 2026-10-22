@@ -1,6 +1,8 @@
-import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Repeat, Search, Settings2, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Repeat, Search, Settings2, Trash2, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
+import type { Command } from './Palette'
+import { ContextMenu } from './Sidebar'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown, titled, useKey } from './keys'
@@ -53,6 +55,33 @@ export type TaskActions = {
   addStep: (task: Task, title: string) => Promise<void>
   /** Makes a task at once, in the list of the account `mail` came from or the one last used, as a suggestion is made. */
   make: (fields: TaskFields, mail?: TaskMail) => Promise<Task>
+  /** Picks another list for a task, where the app offers it. */
+  pickList?: (task: Task) => void
+  /** Opens the conversation a task came from, where the app offers it. */
+  openMail?: (mail: TaskMail) => void
+}
+
+/**
+ * What can be done with a task, as a right-click on it, or `.`, shows it: wherever it shows, in Tasks, the calendar, the
+ * day beside the mail and the strip above its conversation, each with its key. `onOpen` shows it in Tasks, from elsewhere.
+ */
+export function TaskMenu({ task, lists, actions, x, y, onOpen, onClose }: { task: Task; lists: TaskList[]; actions: TaskActions; x: number; y: number; onOpen?: () => void; onClose: () => void }) {
+  const key = useKey()
+  const list = lists.find((l) => l.id === task.list)
+  const own = !task.parent
+  const item = (id: string, label: string, run: () => void, keyOf?: string): Command => ({ id, label, group: 'Task', keys: keyOf && key(keyOf), run })
+  const items: Command[] = [
+    ...(onOpen ? [item('task-show', t('Open in Tasks'), onOpen)] : []),
+    item('task-done', task.done ? t('Not done') : t('Done'), () => actions.toggleDone(task), 'task-done'),
+    item('task-due', t('Another day…'), () => actions.pickDue(task), 'task-due'),
+    ...(own && list?.keeps.reminder !== false ? [item('task-remind', t('Remind…'), () => actions.pickRemind(task))] : []),
+    ...(own && list?.keeps.repeat !== false ? [item('task-repeat', t('Repeat…'), () => actions.pickRepeat(task))] : []),
+    ...(own && list?.keeps.important !== false ? [item('task-important', task.important ? t('Not important') : t('Important'), () => void actions.change(task, { important: !task.important }), 'task-important')] : []),
+    ...(own && actions.pickList ? [item('task-list', t('Move to another list…'), () => actions.pickList!(task), 'task-list')] : []),
+    ...(task.mail && actions.openMail ? [item('task-mail', t('Open the conversation'), () => actions.openMail!(task.mail!), 'task-mail')] : []),
+    item('task-delete', t('Delete'), () => actions.remove(task), 'task-delete'),
+  ]
+  return <ContextMenu x={x} y={y} items={items} withKeys onClose={onClose} />
 }
 
 const listStyle = (color: string) => ({ '--list': color }) as CSSProperties
@@ -510,13 +539,13 @@ function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'tit
 }
 
 /** A task as a row: its ring, its title, and under it when it is due, its list, its steps and the mail it came from. */
-function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, onOpen, onToggle }: { task: Task; steps: Task[]; lists: TaskList[]; accounts: Account[]; showList: boolean; selected: boolean; onSelect: () => void; onOpen: () => void; onToggle: () => void }) {
+function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, onOpen, onToggle, onMenu }: { task: Task; steps: Task[]; lists: TaskList[]; accounts: Account[]; showList: boolean; selected: boolean; onSelect: () => void; onOpen: () => void; onToggle: () => void; onMenu: (x: number, y: number) => void }) {
   const list = lists.find((l) => l.id === task.list)
   const now = new Date()
   const today = dueDay(task)?.getTime() === startOfDay(now).getTime()
   const doneSteps = steps.filter((s) => s.done).length
   return (
-    <div className="task" role="option" aria-selected={selected} data-selected={selected || undefined} data-done={task.done ? '' : undefined} data-id={task.id} onClick={onSelect} onDoubleClick={onOpen}>
+    <div className="task" role="option" aria-selected={selected} data-selected={selected || undefined} data-done={task.done ? '' : undefined} data-id={task.id} onClick={onSelect} onDoubleClick={onOpen} onContextMenu={(e) => (e.preventDefault(), onSelect(), onMenu(e.clientX, e.clientY))}>
       <Tick task={task} onToggle={onToggle} />
       <span className="task-title">
         {task.important && (
@@ -695,10 +724,15 @@ function TaskPage({
         </section>
       )}
 
-      <p className="task-source">
-        {whereKept(list, accounts)}
-        {list?.error && <span className="danger"> {list.error}</span>}
-      </p>
+      <footer className="task-foot">
+        <p className="task-source">
+          {whereKept(list, accounts)}
+          {list?.error && <span className="danger"> {list.error}</span>}
+        </p>
+        <button className="ghost small danger" title={titled(t('Delete the task'), key('task-delete'))} onClick={() => actions.remove(task)}>
+          <Trash2 size={13} /> {t('Delete')} {key('task-delete') && <kbd>{key('task-delete')}</kbd>}
+        </button>
+      </footer>
     </article>
   )
 }
@@ -733,6 +767,7 @@ export const TasksView = forwardRef<
   const [selected, setSelected] = useState<string | null>(null)
   const [finding, setFinding] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set())
+  const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
   const titleField = useRef<HTMLInputElement | null>(null)
   const findField = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLDivElement | null>(null)
@@ -800,6 +835,12 @@ export const TasksView = forwardRef<
         case 'task-mail':
           if (task?.mail) onOpenMail(task.mail)
           return Boolean(task?.mail)
+        case 'task-menu': {
+          // At the task picked, below its title, as a right-click on it would be.
+          const at = list.current?.querySelector('[data-selected] .task-title')?.getBoundingClientRect()
+          if (task) setMenu({ task, x: at ? at.left : 0, y: at ? at.bottom : 0 })
+          return Boolean(task)
+        }
         case 'task-step':
           if (task) makeStep(task)
           return Boolean(task)
@@ -903,7 +944,7 @@ export const TasksView = forwardRef<
                   </div>
                 )}
                 {g.tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} />
+                  <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />
                 ))}
                 {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
@@ -913,7 +954,7 @@ export const TasksView = forwardRef<
                   </button>
                 )}
                 {(unfolded.has(g.key) || finding?.trim()) &&
-                  g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} />)}
+                  g.done?.map((t) => <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists'} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => setSelected(t.id)} onToggle={() => actions.toggleDone(t)} onMenu={(x, y) => setMenu({ task: t, x, y })} />)}
               </div>
             ))}
             {!shownCount && !rows.length && (
@@ -927,6 +968,7 @@ export const TasksView = forwardRef<
               </div>
             )}
           </div>
+          {menu && <TaskMenu {...menu} lists={lists} actions={{ ...actions, pickList: onPickList, openMail: onOpenMail }} onClose={() => setMenu(null)} />}
           <div className="tasks-detail">
             {picked ? (
               <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
@@ -943,12 +985,14 @@ export const TasksView = forwardRef<
 })
 
 /** Above a conversation with a task: a ring to tick it off, the task and when it is due, and the way to it in Tasks. */
-export function TaskStrip({ task, onToggle, onOpen }: { task: Task; onToggle: () => void; onOpen: () => void }) {
+export function TaskStrip({ task, lists, actions, onOpen }: { task: Task; lists: TaskList[]; actions: TaskActions; onOpen: () => void }) {
   const key = useKey()
   const now = new Date()
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   return (
-    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })}>
-      <Tick task={task} onToggle={onToggle} />
+    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })} onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY }))}>
+      {menu && <TaskMenu task={task} lists={lists} actions={actions} {...menu} onOpen={onOpen} onClose={() => setMenu(null)} />}
+      <Tick task={task} onToggle={() => actions.toggleDone(task)} />
       <span className="what">
         <strong>{task.title}</strong>
         {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { full: true, inSentence: true }) })}</span>}
@@ -967,12 +1011,20 @@ export function TaskStrip({ task, onToggle, onOpen }: { task: Task; onToggle: ()
  */
 export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; data: TaskData | null; accounts: Account[]; actions: TaskActions; onOpen: (task: Task) => void }) {
   const now = new Date()
+  const [menu, setMenu] = useState<{ task: Task; x: number; y: number } | null>(null)
   const shown = tasksOnDay(data?.tasks ?? [], day, now)
   if (!shown.length) return null
   return (
     <>
+      {menu && <TaskMenu {...menu} lists={data?.lists ?? []} actions={actions} onOpen={() => onOpen(menu.task)} onClose={() => setMenu(null)} />}
       {shown.map((task) => (
-        <div key={task.id} className="day-task" data-done={task.done ? '' : undefined} style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}>
+        <div
+          key={task.id}
+          className="day-task"
+          data-done={task.done ? '' : undefined}
+          style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}
+          onContextMenu={(e) => (e.preventDefault(), e.stopPropagation(), setMenu({ task, x: e.clientX, y: e.clientY }))}
+        >
           <Tick task={task} onToggle={() => actions.toggleDone(task)} size="step" />
           <button className={late(task, now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now, { full: true })}` : task.title} onClick={() => onOpen(task)}>
             {task.due && task.due.length > 10 && !late(task, now) && <span className="muted">{dueText(task.due, now)} </span>}

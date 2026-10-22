@@ -128,6 +128,7 @@ export const SHORTCUTS: Shortcut[] = [
   tasks('task-important', phrase('Important'), '!'),
   tasks('task-delete', phrase('Delete a task'), '#', '⌘⌫'),
   tasks('task-mail', phrase('Open its conversation'), '⇧O'),
+  tasks('task-menu', phrase('What to do with a task'), '.'),
   tasks('task-new', phrase('New task here'), 'C'),
   tasks('task-find', phrase('Find tasks'), '/'),
   tasks('tasks-today', phrase('Today'), '⌘1'),

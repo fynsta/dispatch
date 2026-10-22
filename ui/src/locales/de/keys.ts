@@ -96,4 +96,5 @@ export default {
   // Windows, in the app.
   'New window': 'Neues Fenster',
   'Open in a new window': 'In neuem Fenster öffnen',
+  'What to do with a task': 'Aktionen für eine Aufgabe',
 } satisfies Record<string, string>

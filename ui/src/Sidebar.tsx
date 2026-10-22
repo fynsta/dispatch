@@ -436,8 +436,12 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
   )
 }
 
-/** A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. */
-export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: Command[]; onClose: () => void }) {
+/**
+ * A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. With
+ * `withKeys`, an item's key, where it has one, shows at its end, as a Mac's menus show them; else `keys` may be what the
+ * palette shows beside it, such as a search.
+ */
+export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: number; y: number; items: Command[]; withKeys?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     ref.current?.querySelector('button')?.focus()
@@ -478,6 +482,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
           onClick={() => (onClose(), item.run())}
         >
           {item.label}
+          {withKeys && item.keys && <kbd>{item.keys}</kbd>}
         </button>
       ))}
     </div>
