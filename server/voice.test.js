@@ -302,8 +302,10 @@ describe.skipIf(process.platform === 'win32')('Apple’s recognition, through th
       `#!/usr/bin/env node
 const [command, , locale, , words] = process.argv.slice(2)
 const say = (line) => process.stdout.write(JSON.stringify(line) + '\\n')
-if (command === 'status') say({ authorized: 'authorized', engine: 'analyzer', locales: { 'en-US': 'installed', 'de-DE': 'downloadable' } })
+const missing = process.env.FAKE_MISSING ?? ''
+if (command === 'status') say({ authorized: 'authorized', engine: 'analyzer', locales: { 'en-US': missing === 'en-US' ? 'downloadable' : 'installed', 'de-DE': missing === 'de-DE' ? 'downloadable' : 'installed' } })
 if (command === 'install') { say({ progress: 0.5 }); say({ progress: 1 }); say({ done: true }) }
+if (command === 'listen' && process.env.FAKE_FAIL) { say({ error: 'The language’s model isn’t on this Mac yet.', code: 'download' }); process.exit(0) }
 if (command === 'listen') {
   let heard = 0
   process.stdin.on('data', (chunk) => { heard += chunk.length; say({ volatile: 'Hallo' }) })
@@ -313,11 +315,33 @@ if (command === 'listen') {
     )
     chmodSync(fake, 0o755)
   })
-  beforeEach(() => (process.env.DISPATCH_SPEECH_HELPER = fake))
+  beforeEach(async () => {
+    process.env.DISPATCH_SPEECH_HELPER = fake
+    delete process.env.FAKE_MISSING
+    delete process.env.FAKE_FAIL
+    await voice.appleStatus()
+  })
 
   it('says how it stands, and which languages’ models are on this Mac', async () => {
+    process.env.FAKE_MISSING = 'de-DE'
     await voice.appleStatus()
     expect(voice.state()).toMatchObject({ engine: 'apple', apple: { authorized: 'authorized', locales: { 'en-US': 'installed', 'de-DE': 'downloadable' } } })
+  })
+
+  it('says a language must be downloaded before it listens in it, rather than listening to nothing', async () => {
+    process.env.FAKE_MISSING = 'de-DE'
+    await voice.appleStatus()
+    expect(() => voice.listen({ language: 'de' }, () => {})).toThrow(expect.objectContaining({ message: 'German needs a download, once, before this Mac can hear it.', needs: 'language', status: 409 }))
+    const { session } = voice.listen({ language: 'en' }, () => {})
+    session.abort()
+  })
+
+  it('ends the session when the helper stops by itself, having said why', async () => {
+    process.env.FAKE_FAIL = '1'
+    const lines = []
+    const { session } = voice.listen({ language: 'en' }, (line) => lines.push(line))
+    expect(await session.ended).toBe('engine')
+    expect(lines).toEqual([{ error: 'The language’s model isn’t on this Mac yet.', code: 'download' }])
   })
 
   it('streams the audio to it, and passes on what it hears as it hears it', async () => {

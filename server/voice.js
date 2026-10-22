@@ -173,7 +173,8 @@ export async function authorize() {
 }
 
 // The engines, each opened with { language, prompt, say } and giving { write(pcm), end(), abort() }; `say` takes the lines
-// the page is sent: { volatile }, { final }, { notice }, { error }.
+// the page is sent: { volatile }, { final }, { notice }, { error }. One that can stop by itself, as the helper does when it
+// can't go on, gives `closed`, which ends the session then.
 
 const ENGINES = {
   apple({ language, prompt, say }) {
@@ -186,6 +187,7 @@ const ENGINES = {
       write: (pcm) => child.stdin.writable && child.stdin.write(pcm),
       end: () => (child.stdin.end(), done),
       abort: () => stop.abort(),
+      closed: done.catch(() => {}),
     }
   },
 
@@ -280,6 +282,16 @@ export function listen({ language, names = [] }, say) {
   }
   const engine = engineOf(c)
   const spoken = LOCALES[language] ? language : languagesOf(c)[0]
+  // Apple's recognition hears a language only once its model is on this Mac for Dispatch: asked for as the microphone is.
+  const model = engine === 'apple' ? apple?.locales?.[LOCALES[spoken]] : undefined
+  if (model && model !== 'installed') {
+    const name = { en: 'English', de: 'German' }[spoken]
+    const why = {
+      unsupported: `macOS can’t hear ${name} on this Mac.`,
+      settings: `${name} needs a download in System Settings → Keyboard → Dictation.`,
+    }[model] ?? `${name} needs a download, once, before this Mac can hear it.`
+    throw Object.assign(new Error(why), { status: 409, needs: model === 'downloadable' || model === 'downloading' ? 'language' : model })
+  }
   const prompt = [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ')
   const id = randomUUID()
   let bytes = 0
@@ -317,6 +329,8 @@ export function listen({ language, names = [] }, say) {
     ended(reason)
   }
   sessions.set(id, session)
+  // An engine that stops by itself, having said why, ends the session, so the page doesn't go on listening to nothing.
+  opened.closed?.then(() => session.end('engine'))
   return { id, engine, language: spoken, session }
 }
 

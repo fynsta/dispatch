@@ -86,12 +86,18 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
 
   // The names of this session, asked as it starts.
   const known = useRef<string[]>([])
+  // The language ⌘⇧D picked here, which goes on being the one listened in.
+  const chosen = useRef<VoiceLanguage | null>(null)
+  // The end of the session listening, once everything after it is done too.
+  const ending = useRef<Promise<void>>(Promise.resolve())
 
   function onLine(line: Heard) {
     if (line.volatile !== undefined) setVolatile(withNames(line.volatile, known.current))
     if (line.final !== undefined) {
       lastSound.current = Date.now()
       setVolatile('')
+      // Words heard again answer what went wrong with the last phrase.
+      setProblem((p) => (p?.reason === 'engine' ? null : p))
       const command = latest.current.voice?.commands !== false ? commandOf(line.final) : undefined
       if (command === 'stop') stop()
       else if (command) latest.current.onCommand?.(command)
@@ -102,7 +108,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   }
 
   function pick(): VoiceLanguage {
-    const guess = remembered(person) ?? hint
+    const guess = chosen.current ?? remembered(person) ?? hint
     return guess && languages.includes(guess) ? guess : languages[0]
   }
 
@@ -129,7 +135,7 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
       lastSound.current = Date.now()
       enter('listening')
       latest.current.onStart?.()
-      listening.done
+      ending.current = listening.done
         .catch((e: Error) => setProblem({ text: e.message, reason: 'engine' }))
         .finally(() => {
           if (session.current !== listening) return
@@ -142,7 +148,9 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     } catch (e) {
       enter('idle')
       const error = e as Error
-      setProblem(error instanceof VoiceError ? { text: error.message, reason: error.reason, needs: error.needs } : { text: error.message, reason: 'engine' })
+      // A language whose model isn't on this Mac yet is offered for download, in the language asked for.
+      if (error instanceof VoiceError && error.needs === 'language') setProblem({ text: error.message, reason: 'apple-download' })
+      else setProblem(error instanceof VoiceError ? { text: error.message, reason: error.reason, needs: error.needs } : { text: error.message, reason: 'engine' })
     }
   }
 
@@ -159,11 +167,11 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     const next = languages.find((l) => l !== language) ?? language
     if (next === language) return
     remember(person, next)
+    chosen.current = next
     setLanguage(next)
-    const listening = session.current
-    if (!listening) return
+    if (!session.current) return
     stop()
-    await listening.done.catch(() => {})
+    await ending.current
     start(next)
   }
 
@@ -261,7 +269,12 @@ export function DictationStrip({ d, voice, after, onVoice, onSetup }: { d: Dicta
         <button className="language" onMouseDown={(e) => e.preventDefault()} onClick={d.switchLanguage} title={`${t('Switch the language')}  ${shown('⌘⇧D')}`} disabled={!other}>
           {SHORT[d.language]}
         </button>
-        <span className={d.volatile ? 'heard' : 'heard waiting'}>{d.volatile || (d.phase === 'starting' ? t('Starting…') : d.phase === 'stopping' ? t('Finishing…') : t('Listening…'))}</span>
+        {d.problem && d.phase === 'listening' ? (
+          // What went wrong while listening shows at once, not only once it has stopped.
+          <span className="error">{d.problem.text}</span>
+        ) : (
+          <span className={d.volatile ? 'heard' : 'heard waiting'}>{d.volatile || (d.phase === 'starting' ? t('Starting…') : d.phase === 'stopping' ? t('Finishing…') : t('Listening…'))}</span>
+        )}
         <span className="keys">
           {d.held
             ? tx('Let go of {key} to stop', { key: <kbd key="key">{mac ? '⌘' : 'Ctrl'}</kbd> })
@@ -312,7 +325,8 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       onVoice(await api<VoiceState>('voice'))
       setProgress(null)
       d.clear()
-      d.start()
+      // A language downloaded is the one listened in.
+      d.start('language' in what ? what.language : undefined)
     } catch (e) {
       if (stop.signal.aborted) return
       setProgress(null)

@@ -12,7 +12,7 @@ const ear = vi.hoisted(() => ({
   hear: (_line: Heard) => {},
   stopped: [] as string[],
   dropped: 0,
-  refuse: null as null | (() => never),
+  refuse: null as null | ((language: string) => void),
   finish: () => {},
 }))
 vi.mock('./voice', async (original) => {
@@ -20,7 +20,7 @@ vi.mock('./voice', async (original) => {
   return {
     ...real,
     listen: vi.fn(async ({ language, names, onLine }: { language: 'en' | 'de'; names: string[]; onLine: (line: Heard) => void }) => {
-      ear.refuse?.()
+      ear.refuse?.(language)
       ear.started.push({ language, names })
       ear.hear = onLine
       let done!: () => void
@@ -233,8 +233,37 @@ describe('when dictation can’t listen', () => {
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
     await hear({ error: 'Groq says to slow down.' })
+    expect(strip()).toHaveTextContent('Groq says to slow down.')
     await hear({ final: 'Still here.' })
     expect(body().value).toBe('Still here.')
+    expect(strip()).toHaveTextContent('Listening…')
+  })
+
+  it('offers a language’s download at once on ⌘⇧D, and listens in it once it is in', async () => {
+    const { VoiceError } = await import('./voice')
+    let german = false
+    ear.refuse = (language) => {
+      if (language === 'de' && !german) throw new VoiceError('German needs a download, once, before this Mac can hear it.', 'needs', 'language')
+    }
+    const { server } = open()
+    server.on('POST voice/download', () => ((german = true), new Response(`${JSON.stringify({ progress: 1 })}\n${JSON.stringify({ done: true })}\n`)))
+    server.on('GET voice', () => voice)
+    dictate()
+    await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
+    dictate({ shiftKey: true })
+    await waitFor(() => expect(strip()).toHaveTextContent('Deutsch needs a download, once, before this Mac can hear it.'))
+    fireEvent.click(screen.getByRole('button', { name: /Download/ }))
+    await waitFor(() => expect(ear.started.at(-1)?.language).toBe('de'))
+    expect(server.requests('POST voice/download')[0].body).toEqual({ language: 'de' })
+    await waitFor(() => expect(strip()).toHaveTextContent('DE'))
+  })
+
+  it('listens next in the language ⌘⇧D picked while it wasn’t listening', async () => {
+    open()
+    dictate({ shiftKey: true })
+    dictate()
+    await waitFor(() => expect(ear.started).toHaveLength(1))
+    expect(ear.started[0].language).toBe('de')
   })
 })
 
