@@ -1035,6 +1035,9 @@ describe('not losing mail by accident', () => {
   })
 
   it('lets a moment pass before a key acts on the conversation the selection moved to by itself', async () => {
+    // The page's clock held still, so that a busy machine can't let the moment pass by itself.
+    let now = Date.now()
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
     const server = await start()
     press('j')
     await waitFor(() => expect(selected()).toBe('Lunch on Friday?'))
@@ -1043,9 +1046,11 @@ describe('not losing mail by accident', () => {
     emit({ type: 'mail', accountId: 'a1' })
     await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Autumn sale']))
     expect(selected()).toBe('Autumn sale')
+    // The row shows selected a render before the effect that marks the moment has run, which a person's key never beats.
+    await act(async () => {})
     press('e')
     expect(server.requests('POST move')).toHaveLength(0)
-    await act(() => new Promise((resolve) => setTimeout(resolve, 700)))
+    now += 700
     press('e')
     await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
     expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<sale@test>'])
