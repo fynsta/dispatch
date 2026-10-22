@@ -4,7 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { settings } from './server/accounts.js'
 import { startServer } from './server/index.js'
+import { createUpdates } from './server/updates.js'
 import { language, setLanguage, t } from './server/words.js'
 
 // Without a window the backend serves the UI to a browser, for development.
@@ -437,7 +439,7 @@ function setMenu() {
           ? [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, ...newWindows.slice(1), separator, standard('front', 'Bring All to Front')]
           : [standard('minimize', 'Minimize'), separator, ...newWindows.slice(1)],
       },
-      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(mac ? [] : [separator, standard('about', 'About {name}')])] },
+      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(updates ? [{ label: t('Check for Updates…'), click: () => updates.check({ manual: true }) }] : []), ...(mac ? [] : [separator, standard('about', 'About {name}')])] },
     ]),
   )
   setTrayMenu()
@@ -606,11 +608,27 @@ const windowsInPage = {
   view: (id, link) => server.broadcast({ type: 'demo-window', id, open: true, main: true, link }),
 }
 
+// Dispatch updates itself on Windows and as an AppImage on Linux (server/updates.js); not yet on a Mac, which wants a
+// Developer ID signature, nor as a .deb, which the package manager owns. Its changes reach the windows as 'update' events.
+// electron-updater is loaded only where it is used: it reads the app's own files as it loads.
+let updates = null
+async function updating() {
+  if (!app.isPackaged || headless || !(windows || process.env.APPIMAGE)) return null
+  const { default: electronUpdater } = await import('electron-updater')
+  return createUpdates({
+    autoUpdater: electronUpdater.autoUpdater,
+    version: app.getVersion(),
+    automatic: () => settings().autoUpdate !== false,
+    onChange: (update) => server?.broadcast({ type: 'update', update }),
+  })
+}
+
 app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
 
 app.whenReady().then(async () => {
   if (second) return
   if (headless) app.dock?.hide()
+  updates = await updating()
   server = await startServer({
     // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
     port: headless ? Number(process.env.DISPATCH_PORT) || 4517 : 0,
@@ -642,6 +660,7 @@ app.whenReady().then(async () => {
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
+          updates,
           keys: (changed) => ((keys = changed ?? {}), setMenu()),
           // The language Settings → General picks, or the system's, which the menu and notifications speak.
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), setMenu()),
@@ -667,6 +686,7 @@ app.whenReady().then(async () => {
     return
   }
   setMenu()
+  updates?.start()
   if (!mac) keepInTray()
   show(launchedBy)
   launchedBy = null

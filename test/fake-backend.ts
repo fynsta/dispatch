@@ -119,7 +119,7 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean; saveAll?: boolean } = {
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; updates?: { status: string; version: string; next?: string; percent?: number; error?: string }; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean; saveAll?: boolean } = {
     quickLook: false,
     mailApp: null,
     login: null,
@@ -356,6 +356,7 @@ export class FakeServer {
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
     'POST open': () => ({}),
+    'POST desktop/updates': ({ body }) => ({ updates: (this.desktop.updates = body.action === 'check' ? { status: 'current', version: this.desktop.updates!.version } : this.desktop.updates!) }),
     'POST desktop/login': ({ body }) => ({ login: (this.desktop.login = body.on === true) }),
     'POST quicklook': () => ({}),
     'POST attachments/save': () => ({ files: [] }),

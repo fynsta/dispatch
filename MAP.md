@@ -116,6 +116,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   in `main.js`, links as arguments (`openLink`, `second-instance`), the tray (`keepInTray`), the taskbar's dot and the
   launcher's count (`badge`), the menu without the app menu (`setMenu`), autostart (`login`) and the keyring check
   (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).
+- Updating itself, on Windows and as an AppImage (not on a Mac yet, which wants a Developer ID): `server/updates.js` (electron-updater, set up in `main.js` `updating`, Help → Check for Updates…), `/api/desktop/updates`, 'update' events; `GeneralSettings` and `update-check` / `update-install` in `App.tsx`. Released by a `v*` tag in `.github/workflows/ci.yml`, to the GitHub release `build.publish` names.
 - Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
   lists).
 - Settings window: `Settings.tsx` (sections in `GROUPS`, under headings; General, Notifications, Appearance, Views, which holds

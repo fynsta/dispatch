@@ -1,6 +1,6 @@
 import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import type { Account, Notifications, Settings } from './api'
+import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
@@ -138,9 +138,11 @@ export function GeneralSettings({
   settings,
   mailApp,
   login,
+  updates,
   keyring = true,
   onMakeDefault,
   onLogin,
+  onUpdates,
   onSave,
 }: {
   settings: Settings
@@ -148,10 +150,13 @@ export function GeneralSettings({
   mailApp: 'default' | 'other' | null
   /** Whether Dispatch opens as you log in; null where it cannot, outside the app. */
   login: boolean | null
+  /** How Dispatch's updating of itself stands; null where it cannot, which is outside the app and on a Mac for now. */
+  updates: Updates | null
   /** Whether a keyring keeps the key passwords are encrypted with; on Linux there may be none. */
   keyring?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
+  onUpdates: (action: 'check' | 'install') => void
   onSave: (changes: Partial<Settings>) => void
 }) {
   return (
@@ -192,6 +197,26 @@ export function GeneralSettings({
         </>
       )}
 
+      {updates && (
+        <>
+          <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
+          <Hint>{t('Dispatch looks for a new version now and then, downloads it in the background and installs it when you quit. It never restarts by itself.')}</Hint>
+          <div className="stacked">
+            <span>{t('Version {version}', { version: updates.version })}</span>
+            <p className="setting-status">{updateStatus(updates)}</p>
+            {updates.status === 'ready' ? (
+              <button className="ghost" onClick={() => onUpdates('install')}>
+                {t('Restart to update')}
+              </button>
+            ) : (
+              <button className="ghost" disabled={updates.status === 'checking' || updates.status === 'downloading'} onClick={() => onUpdates('check')}>
+                {t('Check for updates')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
       <Choice
         label={t(BADGE_PLACE[system])}
         value={settings.badge ?? 'count'}
@@ -225,6 +250,16 @@ export function GeneralSettings({
       <Hint>{tx('How long {key} can take a message back after you send it, also a reply from a notification.', { key: <kbd key="z">Z</kbd> })}</Hint>
     </div>
   )
+}
+
+/** What to say of an update, as a line under the version. */
+export function updateStatus(updates: Updates): string {
+  if (updates.status === 'checking') return t('Looking for a new version…')
+  if (updates.status === 'downloading') return t('Downloading {version}… {percent}%', { version: updates.next ?? '', percent: updates.percent ?? 0 })
+  if (updates.status === 'ready') return t('{version} is downloaded and installs when you quit.', { version: updates.next ?? '' })
+  if (updates.status === 'current') return t('Dispatch is up to date.')
+  if (updates.status === 'error') return t('Could not look for a new version: {error}', { error: updates.error ?? '' })
+  return ''
 }
 
 /** Where Dispatch's icon shows unread mail. */

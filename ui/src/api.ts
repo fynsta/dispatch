@@ -1,6 +1,9 @@
 import type { Appearance } from './appearance'
 import { phrase } from './i18n'
 
+/** Dispatch updating itself, as server/updates.js tells it: `version` is the one running, `next` the one found. */
+export type Updates = { status: 'idle' | 'checking' | 'downloading' | 'ready' | 'current' | 'error'; version: string; next?: string; percent?: number; error?: string }
+
 export type Person = { name?: string; address?: string }
 /**
  * `label` and `color` are what the user set in Dispatch: what to call the account, and its hue; `calendar` the address of
@@ -285,6 +288,8 @@ export type Settings = {
   person?: { hidden?: boolean }
   /** When an opened message is marked read: as it opens, unless 'later', once it has been open three seconds, or 'never'. */
   markRead?: 'open' | 'later' | 'never'
+  /** Whether Dispatch looks for updates by itself, and downloads them; on unless false. Only where it updates itself. */
+  autoUpdate?: boolean
   /** What the Dock shows of unread mail in the inboxes: the count, unless 'dot' or 'none'. */
   badge?: 'count' | 'dot' | 'none'
   /** Settings → Notifications; see server/notifications.js. */

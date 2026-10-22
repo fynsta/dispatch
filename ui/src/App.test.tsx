@@ -2953,6 +2953,33 @@ describe('from the Mac app', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ badge: 'dot' })
   })
 
+  it('updates itself where the app can: a switch, a check, and the restart once it is downloaded', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, updates: { status: 'idle', version: '0.2.0' } }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.getByRole('switch', { name: 'Update Dispatch automatically' })).toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'Update Dispatch automatically' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ autoUpdate: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
+    await waitFor(() => expect(screen.getByText('Dispatch is up to date.', { selector: '.setting-status' })).toBeInTheDocument())
+    expect(server.requests('POST desktop/updates')[0].body).toEqual({ action: 'check' })
+    emit({ type: 'update', update: { status: 'ready', version: '0.2.0', next: '0.3.0' } })
+    expect(await screen.findByText('0.3.0 is downloaded and installs when you quit.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restart to update' }))
+    await waitFor(() => expect(server.requests('POST desktop/updates')[1].body).toEqual({ action: 'install' }))
+  })
+
+  it('has no updating where the app cannot', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.queryByRole('switch', { name: 'Update Dispatch automatically' })).toBeNull()
+  })
+
   it('offers to make Dispatch the default mail app where it is not', async () => {
     const server = inbox()
     server.desktop = { quickLook: true, mailApp: 'other' }

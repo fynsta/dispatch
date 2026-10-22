@@ -70,6 +70,7 @@ export const GERMAN = {
   'Mark as Spam': 'Als Spam markieren',
   'Show Original': 'Original anzeigen',
   'Keyboard Shortcuts': 'Tastaturkurzbefehle',
+  'Check for Updates…': 'Nach Updates suchen …',
   // main.js: the standard menus, whose labels Electron gives in English only.
   'About {name}': 'Über {name}',
   Services: 'Dienste',

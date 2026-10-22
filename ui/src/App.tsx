@@ -63,6 +63,7 @@ import {
   type Attachment,
   type CalendarInfo,
   type Task,
+  type Updates,
   type TaskList,
   type TaskMail,
   type Correspondent,
@@ -184,6 +185,7 @@ type ServerEvent =
   | { type: 'scheduled' }
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
+  | { type: 'update'; update: Updates }
   | { type: 'calendar' }
   | { type: 'tasks' }
   // A task's notification clicked: that task in Tasks, or without one, Today.
@@ -211,7 +213,7 @@ const NOT_YET = {
 type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 type Trash = { account: Account; folder: Folder; size?: FolderSize }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -755,6 +757,11 @@ export function App() {
       else send(event.draft, openWindow)
     } else if (event.type === 'drafts') {
       if (viewRole === 'drafts') load()
+    } else if (event.type === 'update') {
+      setDesktop((d) => ({ ...d, updates: event.update }))
+      if (event.update.status === 'ready') notify(t('Dispatch {version} is ready: ⌘K → Restart to update, or it installs when you quit.', { version: event.update.next ?? '' }), false, 8000)
+      else if (event.update.status === 'current') notify(t('Dispatch is up to date.'))
+      else if (event.update.status === 'error') notify(t('Could not look for a new version: {error}', { error: event.update.error ?? '' }), false, 6000)
     } else if (event.type === 'mail') {
       refreshUnread()
       if ((!reading || listKept) && !search) load('merge')
@@ -1839,6 +1846,17 @@ export function App() {
     try {
       const { login } = await api<{ login: boolean }>('desktop/login', { on })
       setDesktop((d) => ({ ...d, login }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** Settings → General and ⌘K: look for an update, or restart into the one downloaded. What comes of it arrives as an 'update' event. */
+  async function updateDispatch(action: 'check' | 'install') {
+    try {
+      const { updates } = await api<{ updates: Updates }>('desktop/updates', { action })
+      setDesktop((d) => ({ ...d, updates }))
+      if (updates.status === 'current') notify(t('Dispatch is up to date.'))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -3528,6 +3546,13 @@ export function App() {
         run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: where } }),
       })),
     { id: 'shortcut-settings', label: t('Change keyboard shortcuts'), group: t('Settings'), run: () => openSettings('shortcuts') },
+    ...(desktop.updates
+      ? [
+          desktop.updates.status === 'ready'
+            ? { id: 'update-install', label: t('Restart to update Dispatch'), group: t('Settings'), run: () => updateDispatch('install') }
+            : { id: 'update-check', label: t('Check for updates'), group: t('Settings'), run: () => updateDispatch('check') },
+        ]
+      : []),
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: t('Make Dispatch the default mail app'), group: t('Settings'), run: makeDefaultMailApp }] : []),
     {
       id: 'account-settings',
@@ -4256,7 +4281,7 @@ export function App() {
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} keyring={desktop.keyring} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}

@@ -20,6 +20,7 @@ const fake = vi.hoisted(() => {
     getLoginItemSettings: vi.fn(() => ({ openAtLogin: false })),
     setLoginItemSettings: vi.fn(),
     getLocaleCountryCode: () => 'DE',
+    getVersion: () => '0.2.0',
     getPreferredSystemLanguages: vi.fn(() => ['en-US']),
     name: 'Dispatch',
   }
@@ -127,6 +128,10 @@ vi.mock('electron', () => {
   return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, safeStorage, session: fake.session, shell: fake.shell, systemPreferences: fake.systemPreferences, Tray }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
+// electron-updater, which looks at the real app's files as it loads.
+vi.mock('electron-updater', () => ({
+  default: { autoUpdater: { on: vi.fn(), checkForUpdates: vi.fn(async () => {}), quitAndInstall: vi.fn() } },
+}))
 
 const account = { id: 'a', email: 'me@example.com' }
 const message = (fields = {}) => ({
@@ -982,7 +987,7 @@ describe('on Windows and Linux', () => {
     expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type).slice(-7)).toEqual([
       'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'close', 'quit',
     ])
-    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'separator', 'about'])
+    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'Check for Updates…', 'separator', 'about'])
     const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
     expect(registered).toEqual(['Refresh'])
     expect(items()['Show or Hide Sidebar'].accelerator).toBe('Ctrl+Shift+S')
@@ -1030,6 +1035,38 @@ describe('on Windows and Linux', () => {
       expect(fake.app.setLoginItemSettings).not.toHaveBeenCalled()
     } finally {
       delete process.env.APPIMAGE
+    }
+  })
+})
+
+describe('updating', () => {
+  it('updates itself on Windows, and as an AppImage on Linux, with the window told what it finds', async () => {
+    await launch({ system: 'win32' })
+    expect(fake.options.desktop.updates.state()).toEqual({ status: 'idle', version: '0.2.0' })
+    fake.options.desktop.updates.check({ manual: true })
+    const autoUpdater = (await import('electron-updater')).default.autoUpdater
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalled()
+
+    process.env.APPIMAGE = '/home/me/Dispatch.AppImage'
+    try {
+      await launch({ system: 'linux' })
+      expect(fake.options.desktop.updates).toBeDefined()
+    } finally {
+      delete process.env.APPIMAGE
+    }
+  })
+
+  it('does not on a Mac yet, nor as a .deb, nor from a build that is not packaged', async () => {
+    await launch({ system: 'darwin' })
+    expect(fake.options.desktop.updates).toBeNull()
+    await launch({ system: 'linux' })
+    expect(fake.options.desktop.updates).toBeNull()
+    fake.app.isPackaged = false
+    try {
+      await launch({ system: 'win32' })
+      expect(fake.options.desktop.updates).toBeNull()
+    } finally {
+      fake.app.isPackaged = true
     }
   })
 })

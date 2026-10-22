@@ -1540,6 +1540,17 @@ describe('the Mac app', () => {
       expect((await call('desktop/login', { on: false })).body).toEqual({ login: false })
     })
 
+    it('checks for an update and installs it as asked, where the app updates itself', async () => {
+      expect((await call('desktop/updates', { action: 'check' })).status).toBe(404)
+      const updates = { state: vi.fn(() => ({ status: 'ready', version: '0.2.0', next: '0.3.0' })), check: vi.fn(async () => ({ status: 'current', version: '0.2.0' })), install: vi.fn(() => true) }
+      desktop.updates = updates
+      expect((await call('desktop')).body.updates).toEqual({ status: 'ready', version: '0.2.0', next: '0.3.0' })
+      expect((await call('desktop/updates', { action: 'check' })).body).toEqual({ updates: { status: 'current', version: '0.2.0' } })
+      expect(updates.check).toHaveBeenCalledWith({ manual: true })
+      expect((await call('desktop/updates', { action: 'install' })).body.installing).toBe(true)
+      delete desktop.updates
+    })
+
     /** The app's event stream, of the main window or, with `window`, of a draft's own; with `main`, a main window's by its ID. */
     async function stream(window, main) {
       const response = await fetch(`${app.base}/api/events?token=${token}${window ? `&window=${window}` : ''}${main ? `&main=${main}` : ''}`)

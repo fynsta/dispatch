@@ -126,6 +126,11 @@ npm run package</code></pre>
               </li>
               <li>Settings → General opens Dispatch as you log in: through Startup apps on Windows, and your desktop's autostart on Linux.</li>
               <li>
+                Dispatch updates itself, on Windows and as an AppImage on Linux: it looks for a new version a little after it opens and every six hours, downloads it in the
+                background and installs it when you quit, never restarting by itself. Settings → General turns that off and has <em>Check for updates</em>, as do <kbd>⌘K</kbd> and
+                Help → <em>Check for Updates…</em>; once one is downloaded, <kbd>⌘K</kbd> → <em>Restart to update Dispatch</em> installs it now. A <code>.deb</code> is updated by downloading the new one.
+              </li>
+              <li>
                 Passwords are encrypted with a key Windows keeps for your account, or your Linux keyring. Without a keyring running, Settings → General says so, as the
                 key is then the same for everyone: install GNOME Keyring or KWallet.
               </li>
@@ -321,7 +326,7 @@ npm run package</code></pre>
           </figure>
           <div class="prose">
             <ul>
-              <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; picks what the Dock icon (the taskbar's or launcher's on Windows and Linux) shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
+              <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; on Windows and the Linux AppImage, updates Dispatch by itself or not, and checks for an update now; picks what the Dock icon (the taskbar's or launcher's on Windows and Linux) shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
               <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
@@ -1140,6 +1145,7 @@ npm run package</code></pre>
                   <li>New filter</li>
                   <li>Folder color</li>
                   <li>Make Dispatch the default mail app</li>
+                  <li>Check for updates, or once one is downloaded, Restart to update Dispatch (Windows and the Linux AppImage)</li>
                   <li>Turn on AI, while it is off; AI settings, once on</li>
                   <li>Ask your mail, or reading, Summarize this conversation <kbd>⌘J</kbd></li>
                 </ul>

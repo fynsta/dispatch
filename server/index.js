@@ -67,7 +67,7 @@ import { writing } from './write.js'
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
  * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, `login.on()` and
- * `login.set(on)` whether it opens as the user logs in, and `theme(theme)`
+ * `login.set(on)` whether it opens as the user logs in, `updates` (see updates.js) where it updates itself, and `theme(theme)`
  * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
  * bar the keys Settings → Shortcuts gave its commands, and `language(language)` its words in the language Settings →
  * General picks. `print(html, allowed, title)` shows
@@ -1327,6 +1327,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       quickLook: Boolean(desktop?.quickLook),
       mailApp: mailApp(),
       login: desktop?.login ? desktop.login.on() : null,
+      updates: desktop?.updates?.state(),
       print: Boolean(desktop?.print),
       pdf: Boolean(desktop?.pdf),
       windows: Boolean(desktop?.windows),
@@ -1347,6 +1348,13 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (!desktop?.login) return res.status(404).json({ error: 'Only the app can open at login.' })
     desktop.login.set(req.body.on === true)
     res.json({ login: desktop.login.on() })
+  })
+
+  // Settings → General and ⌘K: look for an update now ('check'), or restart into the one downloaded ('install').
+  app.post('/api/desktop/updates', async (req, res) => {
+    if (!desktop?.updates) return res.status(404).json({ error: 'Only the app updates itself.' })
+    if (req.body.action === 'install') return res.json({ installing: desktop.updates.install(), updates: desktop.updates.state() })
+    res.json({ updates: await desktop.updates.check({ manual: true }) })
   })
 
   // A web page opened in the browser, `behind` Dispatch, without bringing the browser forward, as a feed's item's page can.
