@@ -14,6 +14,7 @@ import * as reach from './reach.js'
 import * as sync from './sync.js'
 
 let account
+let own
 let client
 let proxy
 
@@ -40,6 +41,11 @@ function startProxy() {
 }
 
 const inbox = () => cache.page(account.id, 'INBOX', 0, 50)
+/** A new connection of the test's own: Dovecot closes one whose open folder another deleted. */
+const fresh = async () => {
+  client.close()
+  client = await seeder(own)
+}
 /** What a folder has on the server, as the test's own connection finds it. */
 const onServer = async (folder) => {
   const lock = await client.getMailboxLock(folder)
@@ -56,7 +62,7 @@ const onServer = async (folder) => {
 beforeAll(async () => {
   await serversReady()
   proxy = await startProxy()
-  const own = testAccount()
+  own = testAccount()
   // Dispatch reaches the server through the proxy; the test's own connection goes straight to it.
   account = saveAccount({ ...own, imap: { host: '127.0.0.1', port: proxy.port } })
   setSecret(account.id, PASSWORD)
@@ -73,7 +79,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await sync.stopAll()
   await mail.forget(account.id)
-  await client.logout()
+  if (client.usable) await client.logout()
   await proxy.close()
   cache.close()
 })
@@ -159,5 +165,47 @@ describe('the outbox against Dovecot', () => {
     proxy.mend()
     await outbox.flush(account.id)
     expect(await folders()).toEqual([])
+  })
+
+  it('refuses a flag waiting for a folder that was made anew on the server since, rather than flag another message', async () => {
+    await fresh()
+    await client.mailboxCreate('Batch')
+    await client.append('Batch', raw({ to: account.email, subject: 'First of the batch' }), [])
+    await sync.soon(account, 'Batch')
+    const [first] = cache.page(account.id, 'Batch', 0, 50)
+    proxy.cut()
+    await expect(mail.reconnect(account)).rejects.toThrow()
+    await outbox.flag(account, 'Batch', [first.uid], '\\Flagged', true)
+    // Meanwhile the folder goes and comes back elsewhere, its first message under the same UID.
+    await client.mailboxDelete('Batch')
+    await client.mailboxCreate('Batch')
+    await client.append('Batch', raw({ to: account.email, subject: 'Someone else' }), [])
+    expect((await onServer('Batch')).map((m) => m.uid)).toEqual([first.uid])
+    proxy.mend()
+    await expect(outbox.flush(account.id)).resolves.toBe(0)
+    expect(await onServer('Batch')).toEqual([{ uid: first.uid, subject: 'Someone else', starred: false }])
+    expect(outbox.list().waiting).toEqual([])
+    await client.mailboxOpen('INBOX')
+    await client.mailboxDelete('Batch')
+  })
+
+  it('refuses a move into a folder whose renaming the server refused, rather than into another of that name', async () => {
+    const newsletter = inbox().find((m) => m.subject === 'Newsletter')
+    await fresh()
+    await client.mailboxCreate('Old')
+    await mail.folders(account)
+    proxy.cut()
+    await expect(mail.reconnect(account)).rejects.toThrow()
+    await outbox.renameFolder(account, 'Old', { name: 'Taken' })
+    await outbox.move(account, 'INBOX', [{ uid: newsletter.uid, messageId: newsletter.messageId }], { path: 'Taken' })
+    // Made elsewhere meanwhile, so the rename is refused.
+    await client.mailboxCreate('Taken')
+    proxy.mend()
+    await expect(outbox.flush(account.id)).resolves.toBe(0)
+    expect(await onServer('Taken')).toEqual([])
+    expect((await onServer('INBOX')).map((m) => m.subject)).toContain('Newsletter')
+    expect(outbox.list().waiting).toEqual([])
+    await client.mailboxDelete('Old')
+    await client.mailboxDelete('Taken')
   })
 })

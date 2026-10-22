@@ -14,6 +14,7 @@ import { discover, loginError } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
 import * as identities from './identities.js'
+import * as kept from './kept.js'
 import { draftOf } from './events.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import * as log from './log.js'
@@ -163,6 +164,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
   watchAll()
+
+  // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
+  kept.start(saveToDrafts, (saved) => {
+    broadcast({ type: 'kept' })
+    const name = saved.draft.subject ? `“${saved.draft.subject}”` : 'A message without a subject'
+    // Left open as Dispatch quit, it may have been on its way out, in the seconds Undo has: it was not sent.
+    tell({ type: 'notice', text: saved.quit ? `${name}, still open when Dispatch quit, is in Drafts, not sent.` : `${name} is in Drafts now.` })
+  })
 
   schedule.start((event) => {
     broadcast(event)
@@ -360,6 +369,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const account = getAccount(req.body.accountId)
     const trash = await mail.folderFor(account, 'trash')
     if (!trash || trash !== req.body.path) throw Object.assign(new Error('Only Trash can be cleared.'), { status: 400 })
+    // What waits for the account goes first, as other actions wait behind it: a message on its way out of Trash, or
+    // brought back by undoing its delete, would otherwise be deleted for good with the rest. While anything still waits,
+    // as offline, Trash is not cleared.
+    await outbox.ready(account.id).catch(() => {})
+    if (outbox.waits(account.id)) return res.status(409).json({ error: `What you did offline in ${account.email} waits to be done first. Clear Trash once it is.` })
     res.json({ deleted: await mail.emptyFolder(account, trash) })
   })
 
@@ -495,15 +509,32 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now.
-  app.post('/api/drafts', async (req, res) => {
-    const { saved, ...draft } = req.body
-    const account = getAccount(draft.accountId)
-    const raw = await smtp.compose(account, draft, { forDrafts: true })
-    // A draft moved to another account by its From line leaves the old account's Drafts.
-    if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
-    const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
-    res.json({ accountId: account.id, ...location })
+  app.post('/api/drafts', async (req, res) => res.json(await saveToDrafts(req.body)))
+
+  // Drafts kept on this Mac while they are written, and until Drafts takes them; see kept.js.
+  app.get('/api/kept', (req, res) =>
+    res.json(
+      kept
+        .list()
+        .filter((k) => !k.open)
+        .map(({ id, draft, at, error }) => ({ id, accountId: draft.accountId, to: draft.to ?? '', subject: draft.subject ?? '', at, error: error ?? null })),
+    ),
+  )
+  app.post('/api/kept', (req, res) => {
+    const { id, draft, open } = req.body
+    kept.keep(id, { ...draft, kept: id }, { open: open !== false })
+    if (open === false) broadcast({ type: 'kept' })
+    res.json({})
   })
+  // Opened again in a composer, which saves it from then on.
+  app.post('/api/kept/:id/open', (req, res) => {
+    const found = kept.list().find((k) => k.id === req.params.id)
+    if (!found) return res.status(404).json({ error: 'That draft is in Drafts by now.' })
+    kept.keep(found.id, found.draft)
+    broadcast({ type: 'kept' })
+    res.json(found.draft)
+  })
+  app.delete('/api/kept/:id', (req, res) => (kept.forget(req.params.id), res.json({})))
 
   app.post('/api/drafts/discard', async (req, res) => {
     await outbox.discard(getAccount(req.body.accountId), req.body)
@@ -621,9 +652,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.post('/api/schedule', async (req, res) => {
     const { draft, at } = req.body
     if (!isTime(at)) return res.status(400).json({ error: 'That is not a time.' })
-    const { saved, ...message } = draft
+    const { saved, kept: keptAs, ...message } = draft
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
+    kept.forget(keptAs)
     if (saved) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
     res.json({ id })
   })
@@ -647,11 +679,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/send', async (req, res) => {
-    const { accountId, saved, remind, ...draft } = req.body
+    const { accountId, saved, remind, kept: keptAs, ...draft } = req.body
     if (remind && !isTime(remind)) return res.status(400).json({ error: 'That is not a time.' })
     const account = getAccount(accountId)
-    // Once sent, or kept to send, the draft it was saved as goes, even when its copy is missing from Sent.
-    const discard = () => saved && outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    // Once sent, or kept to send, the draft it was saved as goes, even when its copy is missing from Sent, and so does
+    // what this Mac kept of it.
+    const discard = async () => {
+      kept.forget(keptAs)
+      if (saved) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    }
     // Without its server, it waits with what is sent later, and goes as soon as the server answers.
     const later = async () => {
       schedule.sendLater({ accountId, ...draft, ...(remind && { remind }) }, new Date().toISOString(), { soon: true })
@@ -1112,7 +1148,9 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     log.warn(`${req.method} ${req.path} failed`, { error })
     // `access`: the provider has not allowed `permission` (see oauth.js), as for an account added before Dispatch asked for
     // it, or one whose owner or admin left it out; signing in again may allow it.
-    res.status(error.access ? 403 : 500).json({ error: error.message, ...(error.access && { access: error.access, permission: error.permission }) })
+    // A connection refused on every address a host has comes without a message of its own.
+    const message = error.message || (reach.unreachable(error) ? 'The server can’t be reached.' : 'Something went wrong.')
+    res.status(error.access ? 403 : 500).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
   })
 
   const listener = app.listen(port, '127.0.0.1')
@@ -1153,6 +1191,18 @@ function perAccount(what, accounts, work) {
       }
     }),
   )
+}
+
+/**
+ * Saves a draft in its account's Drafts folder, in place of the version saved before (`saved`), and says where it is now.
+ * A draft moved to another account by its From line leaves the old account's Drafts once it is safe in the new one's.
+ */
+async function saveToDrafts({ saved, kept: _, ...draft }) {
+  const account = getAccount(draft.accountId)
+  const raw = await smtp.compose(account, draft, { forDrafts: true })
+  const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
+  if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+  return { accountId: account.id, ...location }
 }
 
 /** Logs a saved draft that could not be deleted, which leaves a stale copy in Drafts. */

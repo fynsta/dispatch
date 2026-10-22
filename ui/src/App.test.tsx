@@ -996,6 +996,62 @@ describe('triage', () => {
   })
 })
 
+describe('not losing mail by accident', () => {
+  it('asks before # deletes for good what is in Trash already, and offers no Undo', async () => {
+    const server = inbox()
+    server.mail.push(mail({ folder: 'Trash', subject: 'Old offer', messageId: '<old@test>', from: shop, seen: true, date: day(3) }))
+    await start(server)
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'trash{Enter}')
+    await waitFor(() => expect(subjects()).toEqual(['Old offer']))
+    press('#')
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete 1 message for good?' })
+    expect(server.requests('POST move')).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: /Delete for good/ }))
+    await toasted('Deleted 1 message for good')
+    expect(within(toast()).queryByRole('button', { name: /Undo/ })).toBeNull()
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'trash', items: [{ folder: 'Trash' }] })
+  })
+
+  it('does an action once for a key held down', async () => {
+    const server = await start()
+    press('e')
+    press('e', { repeat: true })
+    press('e', { repeat: true })
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(subjects()).toEqual(['Lunch on Friday?', 'Autumn sale'])
+  })
+
+  it('keeps the selection on its conversation as new mail comes in above it', async () => {
+    const server = await start()
+    expect(selected()).toBe('Quarterly numbers')
+    server.mail.push(mail({ subject: 'Just in', messageId: '<new@test>', from: anna, date: day(15) }))
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(subjects()[0]).toBe('Just in'))
+    expect(selected()).toBe('Quarterly numbers')
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<numbers@test>'])
+  })
+
+  it('lets a moment pass before a key acts on the conversation the selection moved to by itself', async () => {
+    const server = await start()
+    press('j')
+    await waitFor(() => expect(selected()).toBe('Lunch on Friday?'))
+    // Moved away on another device.
+    server.mail = server.mail.filter((m) => !m.subject.includes('Lunch'))
+    emit({ type: 'mail', accountId: 'a1' })
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Autumn sale']))
+    expect(selected()).toBe('Autumn sale')
+    press('e')
+    expect(server.requests('POST move')).toHaveLength(0)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 700)))
+    press('e')
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(['<sale@test>'])
+  })
+})
+
 describe('picking several', () => {
   it('picks with X, extends with ⇧J and ⇧K, and clears with Escape', async () => {
     await start()
@@ -1847,6 +1903,42 @@ describe('sending', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000))
     await waitFor(() => expect(screen.getByText('Mailbox full')).toBeInTheDocument())
     expect(field('Subject')).toHaveValue('Re: Quarterly numbers')
+  })
+
+  it('keeps a message that failed while another is being written, rather than putting it in its place', async () => {
+    const server = await replyAndSend()
+    server.on('POST send', () => {
+      throw new Refusal('Mailbox full')
+    })
+    press('c')
+    await waitFor(() => expect(field('Subject')).toHaveValue(''))
+    fireEvent.change(field('Subject')!, { target: { value: 'Something else' } })
+    fireEvent.change(body(), { target: { value: 'Half a thought' } })
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await toasted('“Re: Quarterly numbers” was not sent (Mailbox full), and goes to Drafts.')
+    expect(field('Subject')).toHaveValue('Something else')
+    expect((body() as HTMLTextAreaElement).value).toContain('Half a thought')
+    expect([...server.kept.values()]).toContainEqual({ draft: expect.objectContaining({ subject: 'Re: Quarterly numbers' }), open: false })
+  })
+
+  it('opens a message that failed while another is being written in a window of its own, where there are some', async () => {
+    const server = inbox()
+    server.desktop.windows = true
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await start(server)
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await toasted('Sending…')
+    server.on('POST send', () => {
+      throw new Refusal('Mailbox full')
+    })
+    press('c')
+    await waitFor(() => expect(field('Subject')).toHaveValue(''))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await waitFor(() => expect(server.requests('POST windows')).toHaveLength(1))
+    expect(server.requests('POST windows')[0].body).toMatchObject({ draft: { subject: 'Re: Quarterly numbers' }, error: 'Mailbox full' })
+    expect(field('Subject')).toHaveValue('')
   })
 
   it('sends a forward with the attachments left on it', async () => {

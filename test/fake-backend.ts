@@ -107,6 +107,8 @@ export class FakeServer {
   /** What GET /api/draft answers, by Message-ID. */
   drafts = new Map<string, Draft>()
   scheduled: Scheduled = { snoozed: [], sends: [] }
+  /** Drafts kept on this Mac, by ID, as server/kept.js keeps them. */
+  kept = new Map<string, { draft: Draft; open: boolean; error?: string }>()
   scheduledDrafts = new Map<string, Draft>()
   /** Sent messages that come back if nobody answers them. */
   reminders: Reminder[] = []
@@ -539,6 +541,19 @@ export class FakeServer {
     },
     'POST drafts': ({ body }) => ({ accountId: body.accountId, folder: 'Drafts', uid: this.nextUid++ }),
     'POST drafts/discard': () => ({}),
+    'GET kept': () =>
+      [...this.kept]
+        .filter(([, k]) => !k.open)
+        .map(([id, k]) => ({ id, accountId: k.draft.accountId, to: k.draft.to, subject: k.draft.subject, at: '', error: k.error ?? null })),
+    'POST kept': ({ body }) => void this.kept.set(body.id, { draft: { ...body.draft, kept: body.id }, open: body.open !== false }),
+    'POST kept/:id/open': ({ path }) => {
+      const id = path.split('/')[1]
+      const found = this.kept.get(id)
+      if (!found) throw new Refusal('That draft is in Drafts by now.', 404)
+      this.kept.set(id, { ...found, open: true })
+      return found.draft
+    },
+    'DELETE kept/:id': ({ path }) => void this.kept.delete(path.split('/')[1]),
     'POST flag': ({ body }) => {
       const name = body.flag as 'seen' | 'starred'
       const flagged = (m: Summary) => body.items.some((i: Item) => i.accountId === m.accountId && i.folder === m.folder && i.uid === m.uid)

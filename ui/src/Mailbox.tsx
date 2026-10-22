@@ -212,6 +212,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
 export function describeFilter({ when, then }: Pick<Filter, 'when' | 'then'>, folders: Folder[] = []) {
   const which = [
     when.from && t('from {who}', { who: when.from }),
+    when.sender && t('from {who} only', { who: when.sender }),
     when.to && t('to {who}', { who: when.to }),
     when.subject && t('subject “{words}”', { words: when.subject }),
     when.words && t('with “{words}”', { words: when.words }),

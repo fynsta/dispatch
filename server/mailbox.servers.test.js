@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { saveAccount } from './accounts.js'
 import { deliver, eventually, raw, seeder, serversReady, SIEVE, testAccount } from '../test/mail-servers.js'
+import { block, unblock } from './block.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as rules from './rules.js'
@@ -69,6 +70,20 @@ describe('Sieve on Dovecot', () => {
     expect(script).toContain('include :personal "mine";')
     expect((await mailbox.setAutoReply(account, { ...reply, enabled: false })).value.enabled).toBe(false)
     expect(await sieve.script(account, 'dispatch')).not.toContain('vacation :days')
+  })
+
+  it('blocks one sender exactly, not others whose addresses have theirs in them, and unblocks them', async () => {
+    expect(await block('Anne@Company.com')).toEqual({ blocked: true, failed: [] })
+    expect((await mailbox.filters(account)).rules).toContainEqual({ id: expect.any(String), when: { sender: 'anne@company.com' }, then: { trash: true } })
+    await deliver(account, raw({ from: 'Anne <ANNE@company.com>', to: account.email, subject: 'From Anne' }))
+    await deliver(account, raw({ from: 'Marianne <marianne@company.com>', to: account.email, subject: 'From Marianne' }))
+    await deliver(account, raw({ from: 'Anne <anne@company.com.au>', to: account.email, subject: 'From Australia' }))
+    await eventually(async () => (await inFolder('Trash')).length === 1 && (await inFolder('INBOX')).length === 3)
+    expect((await inFolder('Trash')).map((m) => m.subject)).toEqual(['From Anne'])
+    expect((await inFolder('INBOX')).map((m) => m.subject)).toEqual(expect.arrayContaining(['From Marianne', 'From Australia']))
+
+    expect(await unblock('anne@company.com')).toEqual({ failed: [] })
+    expect((await mailbox.filters(account)).rules.filter((r) => r.then.trash)).toEqual([])
   })
 
   it('says why the server refuses a script', async () => {

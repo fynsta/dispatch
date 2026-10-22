@@ -108,6 +108,7 @@ describe('Microsoft calendars', () => {
     ])
     expect(oauth.accessToken).toHaveBeenCalledWith(account, CALENDAR_SCOPE)
     expect(asked[0]).toMatchObject({ auth: 'Bearer token', prefer: expect.stringContaining('outlook.timezone="UTC"') })
+    expect(asked[0].prefer).toContain('outlook.body-content-type="text"')
   })
 
   it('shows every page of occurrences over the span, with how the account answered and the link to join', async () => {
@@ -126,6 +127,18 @@ describe('Microsoft calendars', () => {
     expect(tripFound).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR), end: day(soon + 4 * 24 * HOUR) })
     expect(calendars.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
     expect(calendars.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
+  })
+
+  it('reads all of an event’s notes, not the preview of them, as text from HTML too', async () => {
+    const long = `${'Agenda. '.repeat(40)}\r\nJoin: https://teams.microsoft.com/l/meetup-join/1`
+    occurrences['AAMk-cal'] = [
+      { ...lunch, bodyPreview: long.slice(0, 255), body: { contentType: 'text', content: long } },
+      { ...trip, bodyPreview: 'Pack', body: { contentType: 'html', content: '<html><body><p>Pack <b>boots</b></p><p><a href="https://maps.example/hut">The hut</a></p></body></html>' } },
+    ]
+    await calendars.refreshNow()
+    const [lunchFound, tripFound] = found()
+    expect(calendars.event(lunchFound.id).description).toBe(long.replace('\r\n', '\n'))
+    expect(calendars.event(tripFound.id).description).toBe('Pack boots\n\nThe hut <https://maps.example/hut>')
   })
 
   it('takes in what the delta link says changed: a moved occurrence, and those removed or cancelled', async () => {
@@ -181,6 +194,15 @@ describe('writing to Microsoft calendars', () => {
         isOnlineMeeting: true,
       },
     })
+  })
+
+  it('sends the notes only when they changed, so Outlook keeps its own as they were', async () => {
+    const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:lunch@outlook\r\nDESCRIPTION:Bring the plans\\, please.\\nJoin: https://teams.example/1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    const resource = { href: 'lunch', repeats: false, ics }
+    await mscal.update(account, calendar, resource, { summary: 'Lunch', description: 'Bring the plans, please.\nJoin: https://teams.example/1' })
+    expect(written[0].body).toEqual({ subject: 'Lunch' })
+    await mscal.update(account, calendar, resource, { description: 'Bring the plans.' })
+    expect(written[1].body).toEqual({ body: { contentType: 'text', content: 'Bring the plans.' } })
   })
 
   it('changes an occurrence, or its series moved by as much, and deletes and answers the series', async () => {

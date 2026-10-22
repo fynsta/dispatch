@@ -16,9 +16,10 @@ import * as sieve from './sieve.js'
  * An auto-reply is { enabled, subject, text, start, end, audience }: `text` is Markdown, as the composer writes it;
  * `start` and `end` are days (YYYY-MM-DD) or null, the reply going from the start of the first to the end of the last;
  * `audience` is 'all', 'contacts' or 'organisation' (the account's own domain).
- * A filter is { id, when: { from, to, subject, words, attachment }, then: { folder, archive, read, star, trash } }:
+ * A filter is { id, when: { from, sender, to, subject, words, attachment }, then: { folder, archive, read, star, trash } }:
  * the mail it applies to has all of what `when` names (`to` also matches Cc, `words` the subject and text), and `folder`
- * is the path of the folder it moves to, out of the inbox.
+ * is the path of the folder it moves to, out of the inbox. `from` is part of the sender's name or address, as people type
+ * a domain or a name there; `sender` is one address exactly, which every host can match and blocking someone uses (block.js).
  */
 
 const WHEN = ['from', 'to', 'subject', 'words', 'attachment']
@@ -205,6 +206,13 @@ async function cleanRule(account, rule, can) {
   const when = Object.fromEntries(
     can.when.flatMap((k) => (k === 'attachment' ? (rule?.when?.attachment ? [[k, true]] : []) : text(rule?.when?.[k]) ? [[k, text(rule.when[k])]] : [])),
   )
+  const sender = text(rule?.when?.sender).toLowerCase()
+  if (sender) {
+    if (!/^[^\s@]+@[^\s@]+$/.test(sender)) throw new Error(`“${sender}” is no address.`)
+    // The address says more than part of one.
+    delete when.from
+    when.sender = sender
+  }
   const then = Object.fromEntries(can.then.flatMap((k) => (k === 'folder' ? (text(rule?.then?.folder) ? [[k, text(rule.then.folder)]] : []) : rule?.then?.[k] ? [[k, true]] : [])))
   if (!Object.keys(when).length) throw new Error('Say which mail the filter is for.')
   if (!Object.keys(then).length) throw new Error('Say what the filter does with that mail.')
@@ -253,6 +261,7 @@ async function gmailFilters(account) {
 
 /** A Gmail filter as Dispatch's, or null if it does what Dispatch's cannot. */
 function fromGmail({ id, criteria = {}, action = {} }, byId) {
+  // A whole address in `from` is matched as the sender's address, as `sender` is, and reads back as `from`.
   const KNOWN = ['from', 'to', 'subject', 'query', 'hasAttachment']
   if (Object.keys(criteria).some((k) => !KNOWN.includes(k)) || action.forward) return null
   const when = {
@@ -297,7 +306,7 @@ async function saveGmailFilter(account, { when, then }, id) {
   if (then.folder && !label) throw new Error(`Gmail has no label “${then.folder}”.`)
   const body = {
     criteria: {
-      ...(when.from && { from: when.from }),
+      ...((when.sender || when.from) && { from: when.sender ?? when.from }),
       ...(when.to && { to: when.to }),
       ...(when.subject && { subject: when.subject }),
       ...(when.words && { query: when.words }),
@@ -339,6 +348,7 @@ function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled },
   for (const [k, v] of Object.entries(conditions)) {
     if (v == null || (Array.isArray(v) && !v.length)) continue
     if (KNOWN[k] && one(v)) when[KNOWN[k]] = v[0]
+    else if (k === 'fromAddresses' && one(v) && v[0]?.emailAddress?.address) when.sender = v[0].emailAddress.address.toLowerCase()
     else if (k === 'hasAttachments' && v === true) when.attachment = true
     else return null
   }
@@ -367,6 +377,7 @@ async function saveGraphRule(account, { when, then }, id) {
     ...(existing && { sequence: Math.max(0, ...existing.map((r) => r.sequence ?? 0)) + 1 }),
     conditions: {
       ...(when.from && { senderContains: [when.from] }),
+      ...(when.sender && { fromAddresses: [{ emailAddress: { address: when.sender } }] }),
       ...(when.to && { recipientContains: [when.to] }),
       ...(when.subject && { subjectContains: [when.subject] }),
       ...(when.words && { bodyOrSubjectContains: [when.words] }),
@@ -388,6 +399,7 @@ const deleteGraphRule = (account, id) => graph(account, `me/mailFolders/inbox/me
 export function describe({ when, then }) {
   const which = [
     when.from && `from ${when.from}`,
+    when.sender && `from ${when.sender}`,
     when.to && `to ${when.to}`,
     when.subject && `subject “${when.subject}”`,
     when.words && `with “${when.words}”`,
@@ -470,6 +482,8 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
   for (const { when, then } of rules) {
     const tests = [
       when.from && `address :contains "from" ${str(when.from)}`,
+      // The whole address, without regard to case, as Sieve's default comparator has it.
+      when.sender && `address :all :is "from" ${str(when.sender)}`,
       when.to && `address :contains ["to", "cc"] ${str(when.to)}`,
       when.subject && `header :contains "subject" ${str(when.subject)}`,
       when.words && (needs.add('body'), `anyof (header :contains "subject" ${str(when.words)}, body :text :contains ${str(when.words)})`),

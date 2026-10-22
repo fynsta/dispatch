@@ -2,8 +2,13 @@ import { useEffect, useRef, type KeyboardEvent } from 'react'
 
 /**
  * A question with two answers, asked in a dialog of its own: ↵ answers yes, Esc no. `careful`, for what can't be taken
- * back across several accounts, is a warning in red under the detail, the title red too.
+ * back across several accounts, is a warning in red under the detail, the title red too. `waiting`, while what it is about
+ * is still being counted, holds yes back. Yes takes no ↵ held down or pressed in its first moment, which was meant for
+ * what opened it.
  */
+// How long after it opens yes takes no ↵.
+const ARMING = 400
+
 export function Confirm({
   title,
   detail,
@@ -11,6 +16,7 @@ export function Confirm({
   cancel,
   danger,
   careful,
+  waiting = false,
   onConfirm,
   onClose,
 }: {
@@ -20,13 +26,16 @@ export function Confirm({
   cancel: string
   danger?: boolean
   careful?: string
+  waiting?: boolean
   onConfirm: () => void
   onClose: () => void
 }) {
   const yes = useRef<HTMLButtonElement>(null)
-  useEffect(() => yes.current?.focus(), [])
+  const opened = useRef(Date.now())
+  useEffect(() => yes.current?.focus(), [waiting])
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter' && (e.repeat || Date.now() - opened.current < ARMING)) return e.preventDefault()
     if (e.key !== 'Escape') return
     e.preventDefault()
     e.stopPropagation()
@@ -46,6 +55,7 @@ export function Confirm({
           <button
             ref={yes}
             className={danger ? 'ghost danger' : 'primary'}
+            disabled={waiting}
             onClick={() => {
               onClose()
               onConfirm()

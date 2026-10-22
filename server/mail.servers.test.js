@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { ImapFlow } from 'imapflow'
 import { raw, seeder, serversReady, testAccount, eventually } from '../test/mail-servers.js'
 import * as mail from './mail.js'
 
@@ -296,5 +297,73 @@ describe('folders against Dovecot', () => {
     await expect(mail.deleteFolder(account, 'INBOX')).rejects.toThrow('one of the folders mail goes to by itself')
     await expect(mail.makeFolder(account, 'Old', 'Trash')).rejects.toThrow('Folders can’t go in Trash.')
     expect((await mail.folders(account)).map((f) => f.path)).toEqual(expect.arrayContaining(['INBOX', 'Sent', 'Trash']))
+  })
+})
+
+describe('a host without UIDPLUS or MOVE, against Dovecot', () => {
+  // Dovecot has both; Dispatch's connections for this account are made to think it has neither, the test's own keeps them.
+  const connect = ImapFlow.prototype.connect
+  let bare
+  let other
+
+  beforeAll(async () => {
+    bare = testAccount()
+    other = await seeder(bare)
+    // IMAP4rev2, which ImapFlow enables where it can, has both too.
+    ImapFlow.prototype.connect = async function () {
+      const without = this !== other && this.options.auth?.user === bare.email
+      if (without) this.skipRev2 = true
+      await connect.call(this)
+      if (without) ['UIDPLUS', 'MOVE', 'IMAP4rev2'].forEach((name) => this.capabilities.delete(name))
+    }
+  })
+
+  afterAll(async () => {
+    ImapFlow.prototype.connect = connect
+    await mail.forget(bare.id)
+    await other.logout()
+  })
+
+  // A message another app marked deleted, and has yet to expunge.
+  const markedElsewhere = async (folder) => (await other.append(folder, raw({ to: bare.email, subject: 'Marked elsewhere' }), ['\\Deleted'])).uid
+  const flagsThere = async (folder, uid) => {
+    const lock = await other.getMailboxLock(folder)
+    try {
+      await other.noop()
+      return (await other.fetchOne(String(uid), { flags: true }, { uid: true }))?.flags ?? null
+    } finally {
+      lock.release()
+    }
+  }
+
+  it('archives by copying and deleting only what it moves', async () => {
+    const marked = await markedElsewhere('INBOX')
+    const id = '<archived-bare@test.local>'
+    const uid = (await other.append('INBOX', raw({ to: bare.email, subject: 'Archive me', id }))).uid
+    await mail.page(bare, 'INBOX')
+    const undo = await mail.move(bare, 'INBOX', [{ uid, messageId: id }], { role: 'archive' })
+    expect(undo.from).toBe('Archive')
+    expect(await flagsThere('INBOX', uid)).toBeNull()
+    expect([...(await flagsThere('INBOX', marked))]).toEqual(['\\Deleted'])
+    expect((await mail.search(bare, 'Archive', 'Archive me')).map((m) => m.messageId)).toEqual([id])
+  })
+
+  it('deletes in Trash only what it is asked to', async () => {
+    const marked = await markedElsewhere('Trash')
+    const uid = (await other.append('Trash', raw({ to: bare.email, subject: 'Rubbish' }))).uid
+    await mail.page(bare, 'Trash')
+    await mail.move(bare, 'Trash', [{ uid, messageId: null }], { role: 'trash' })
+    expect(await flagsThere('Trash', uid)).toBeNull()
+    expect([...(await flagsThere('Trash', marked))]).toEqual(['\\Deleted'])
+  })
+
+  it('discards a draft, leaving another app’s marked one', async () => {
+    const marked = await markedElsewhere('Drafts')
+    const saved = await mail.saveDraft(bare, Buffer.from(raw({ to: 'carla@example.com', subject: 'Draft' })), null)
+    // Without UIDPLUS, Dispatch does not hear the draft's UID.
+    const uid = saved.uid ?? (await mail.uidFor(bare, 'Drafts', (await mail.search(bare, 'Drafts', 'Draft')).find((m) => m.subject === 'Draft').messageId))
+    await mail.discardDraft(bare, { folder: 'Drafts', uid })
+    expect(await flagsThere('Drafts', uid)).toBeNull()
+    expect([...(await flagsThere('Drafts', marked))]).toEqual(['\\Deleted'])
   })
 })

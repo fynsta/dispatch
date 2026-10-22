@@ -497,6 +497,21 @@ describe('folders of the user’s own', () => {
     expect(mail.emptyFolder).toHaveBeenCalledTimes(1)
   })
 
+  it('clears Trash only once what waits for the account is done, so that nothing on its way out goes with it', async () => {
+    const one = gmailOf('one@gmail.com')
+    const { saveOutbox } = await import('./accounts.js')
+    saveOutbox([{ id: 'w1', at: new Date().toISOString(), kind: 'flag', accountId: one.id, folder: 'Trash', uids: [5], flag: '\\Seen', value: true }])
+    mail.reconnect.mockRejectedValueOnce(Object.assign(new Error('getaddrinfo ENOTFOUND imap.gmail.com'), { code: 'ENOTFOUND' }))
+    mail.emptyFolder.mockResolvedValue(2)
+    const refused = await api('folders/empty', { accountId: one.id, path: 'Trash' })
+    expect(refused).toEqual({ status: 409, body: { error: 'What you did offline in one@gmail.com waits to be done first. Clear Trash once it is.' } })
+    expect(mail.emptyFolder).not.toHaveBeenCalled()
+    mail.setFlag.mockClear()
+    expect((await api('folders/empty', { accountId: one.id, path: 'Trash' })).body).toEqual({ deleted: 2 })
+    expect(mail.setFlag).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Trash', [5], '\\Seen', true)
+    expect(mail.setFlag.mock.invocationCallOrder[0]).toBeLessThan(mail.emptyFolder.mock.invocationCallOrder[0])
+  })
+
   it('says what deleting one takes, deletes it, and says why it would not', async () => {
     const one = gmailOf('one@gmail.com')
     mail.folderSize.mockResolvedValue({ folders: 2, messages: 12 })
@@ -777,6 +792,14 @@ describe('drafts', () => {
     expect(body).toEqual({ accountId: two.id, folder: 'Drafts', uid: 1 })
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
     expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: two.id }), expect.any(Buffer), null)
+  })
+
+  it('keeps the old account’s copy of a moved draft when the new account would not save it', async () => {
+    mail.saveDraft.mockRejectedValue(new Error('two@example.com has no Drafts folder.'))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    const { status } = await api('drafts', { accountId: two.id, text: 'Hello', attachments: [], saved })
+    expect(status).toBe(500)
+    expect(mail.discardDraft).not.toHaveBeenCalled()
   })
 
   it('discards a draft', async () => {

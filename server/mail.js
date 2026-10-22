@@ -791,12 +791,12 @@ export async function move(account, path, messages, to) {
   return inMailbox(account, path, async (client) => {
     if (destination === path) {
       if (to.role === 'trash') {
-        answered(client, await client.messageDelete(uids, { uid: true }))
+        await expunge(client, messages.map((m) => m.uid))
         cache.remove(account.id, path, messages.map((m) => m.uid))
       }
       return null
     }
-    const { uidMap } = moveResult(client, await client.messageMove(uids, destination, { uid: true }))
+    const { uidMap } = await moveOn(client, uids, destination)
     // Hosts without UIDPLUS do not say where the messages went; restore then finds them by Message-ID.
     const moved = messages.map((m) => ({ was: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
     cache.copy(account.id, path, destination, moved.map((m) => ({ from: m.was, to: m.uid })))
@@ -808,7 +808,7 @@ export async function move(account, path, messages, to) {
 export async function emptyFolder(account, path) {
   return inMailbox(account, path, async (client) => {
     const uids = (await client.search({ all: true }, { uid: true })) || []
-    if (uids.length) answered(client, await client.messageDelete(pack(uids), { uid: true }))
+    if (uids.length) await expunge(client, uids)
     cache.remove(account.id, path, uids)
     return uids.length
   })
@@ -851,7 +851,7 @@ export async function restore(account, { from, to, messages }) {
       answered(client, await client.messageFlagsAdd(uids, [label], { uid: true, useLabels: true }))
       return present.map((m) => ({ was: m.was, from: m.uid, messageId: m.messageId }))
     }
-    const { uidMap } = moveResult(client, await client.messageMove(uids, to, { uid: true }))
+    const { uidMap } = await moveOn(client, uids, to)
     return present.map((m) => ({ was: m.was, from: m.uid, uid: uidMap?.get(m.uid), messageId: m.messageId }))
   })
   if (restored.some((m) => !m.uid)) {
@@ -864,11 +864,55 @@ export async function restore(account, { from, to, messages }) {
   return restored.map(({ was, uid }) => ({ was, uid: uid ?? null }))
 }
 
-/** ImapFlow answers a refused move with false. */
-function moveResult(client, result) {
-  if (answered(client, result) === false) throw new Error('The server would not move the messages.')
-  return result ?? {}
+/**
+ * Moves messages, by their UIDs as an IMAP set, from the folder open on `client` to `destination`, and answers with ImapFlow's
+ * { uidMap } of their new UIDs, if the host says them. A host without MOVE has them copied and then deleted here, by `expunge`,
+ * rather than as ImapFlow would, whose EXPUNGE could take other messages with them.
+ */
+async function moveOn(client, uids, destination) {
+  if (has(client, 'MOVE')) {
+    const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
+    if (result === false) throw new Error('The server would not move the messages.')
+    return result ?? {}
+  }
+  const copied = answered(client, await client.messageCopy(uids, destination, { uid: true }))
+  if (!copied) throw new Error('The server would not move the messages.')
+  await expunge(client, uids)
+  return copied
 }
+
+/**
+ * Deletes messages for good, by their UIDs (a list, or an IMAP set), from the folder open on `client`; throws if the server
+ * refuses. With UIDPLUS, UID EXPUNGE takes only them. Without it, EXPUNGE takes every message marked \Deleted, also those
+ * another app marked and has yet to expunge itself: those lose the mark while it runs, and get it back after.
+ */
+async function expunge(client, uids) {
+  const refused = () => new Error('The server would not delete the messages.')
+  if (has(client, 'UIDPLUS')) {
+    if (answered(client, await client.messageDelete(typeof uids === 'string' ? uids : pack(uids), { uid: true })) === false) throw refused()
+    return
+  }
+  const ours = new Set(typeof uids === 'string' ? expand(uids) : uids.map(Number))
+  const others = ((await client.search({ deleted: true }, { uid: true })) || []).filter((uid) => !ours.has(uid))
+  if (others.length && answered(client, await client.messageFlagsRemove(pack(others), ['\\Deleted'], { uid: true })) === false) throw refused()
+  try {
+    if (answered(client, await client.messageDelete(pack([...ours]), { uid: true })) === false) throw refused()
+  } finally {
+    if (others.length && client.usable) await client.messageFlagsAdd(pack(others), ['\\Deleted'], { uid: true }).catch(() => {})
+  }
+}
+
+/** Whether the host has an extension, which IMAP4rev2, once enabled, has as its own: MOVE and UIDPLUS among them. */
+const has = (client, name) => client.capabilities.has(name) || Boolean(client.enabled?.has('IMAP4REV2'))
+
+/** An IMAP set of UIDs, such as 1:3,7, as a list. */
+const expand = (set) =>
+  String(set)
+    .split(',')
+    .flatMap((part) => {
+      const [start, end = start] = part.split(':').map(Number)
+      return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+    })
 
 /**
  * ImapFlow answers a command that failed with false, also one whose connection dropped: that one throws, as the server
@@ -949,12 +993,13 @@ export async function saveDraft(account, raw, previous) {
 export async function discardDraft(account, { folder, uid }) {
   if (!uid) return
   const trash = account.kind === 'google' ? await folderFor(account, 'trash') : null
-  const moved = await inMailbox(account, folder, async (client) =>
-    answered(client, await (trash ? client.messageMove(String(uid), trash, { uid: true }) : client.messageDelete(String(uid), { uid: true }))),
-  )
+  const moved = await inMailbox(account, folder, async (client) => (trash ? moveOn(client, String(uid), trash) : expunge(client, [Number(uid)])))
   cache.remove(account.id, folder, [Number(uid)])
-  const inTrash = trash && moved ? moved.uidMap?.get(uid) : undefined
-  if (inTrash) await inMailbox(account, trash, (client) => client.messageDelete(String(inTrash), { uid: true }))
+  // Out of Drafts it is discarded; one left in Gmail's Trash goes from there in 30 days.
+  const inTrash = trash ? moved.uidMap?.get(Number(uid)) : undefined
+  if (inTrash) {
+    await inMailbox(account, trash, (client) => expunge(client, [inTrash])).catch((error) => log.warn('drafts: could not delete a discarded draft from Trash', { ...about(account), error }))
+  }
 }
 
 const contactCache = new Map() // account id → { at, people }

@@ -109,6 +109,29 @@ describe('changing an event', () => {
     ])
   })
 
+  it('keeps the occurrences left out and changed apart when every occurrence goes from a time of day to all day, and back', () => {
+    const at = (start, end) => ({ uid: 'standup@example.com', key: start, was: { start, end } })
+    const without = withoutOccurrence(weekly, second)
+    const changed = changeEvent(without, at('2026-11-05T09:00:00.000Z', '2026-11-05T09:30:00.000Z'), { summary: 'Once' }, { which: 'one' }).ics
+    const allDay = changeEvent(changed, at('2026-11-12T09:00:00.000Z', '2026-11-12T09:30:00.000Z'), { start: '2026-11-12', end: '2026-11-13', allDay: true }, { which: 'all' }).ics
+    expect(allDay).toContain('DTSTART;VALUE=DATE:20261022')
+    expect(allDay).toContain('EXDATE;VALUE=DATE:20261029')
+    expect(allDay).toContain('RECURRENCE-ID;VALUE=DATE:20261105')
+    expect(occurrences(allDay).map((o) => [o.start, o.end, o.summary])).toEqual([
+      ['2026-10-22', '2026-10-23', 'Standup'],
+      ['2026-11-05', '2026-11-06', 'Once'],
+      ['2026-11-12', '2026-11-13', 'Standup'],
+    ])
+    // Back to 15:00 in Berlin, from the last one, a day later.
+    const timed = changeEvent(allDay, at('2026-11-12', '2026-11-13'), { start: '2026-11-13T14:00:00.000Z', end: '2026-11-13T15:00:00.000Z', allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' }).ics
+    expect(timed).toContain('EXDATE;TZID=Europe/Berlin:20261030T150000')
+    expect(occurrences(timed).map((o) => [o.start, o.end, o.summary])).toEqual([
+      ['2026-10-23T13:00:00.000Z', '2026-10-23T14:00:00.000Z', 'Standup'],
+      ['2026-11-06T14:00:00.000Z', '2026-11-06T15:00:00.000Z', 'Once'],
+      ['2026-11-13T14:00:00.000Z', '2026-11-13T15:00:00.000Z', 'Standup'],
+    ])
+  })
+
   it('says what every occurrence says, from one changed apart, when all of them change', () => {
     const changed = changeEvent(weekly, second, { start: '2026-10-29T13:00:00.000Z', end: '2026-10-29T13:30:00.000Z' }, { which: 'one' }).ics
     const { ics } = changeEvent(changed, second, { location: 'Room 4' }, { which: 'all' })

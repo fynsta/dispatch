@@ -1,9 +1,9 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetData } from '../test/electron.js'
-import { saveAccount } from './accounts.js'
+import { resetData, userData } from '../test/electron.js'
+import { removeAccount, saveAccount } from './accounts.js'
 import * as cache from './cache.js'
 
 const { mail } = vi.hoisted(() => ({
@@ -24,6 +24,7 @@ const { mail } = vi.hoisted(() => ({
     renameFolderOnServer: vi.fn(),
     folders: vi.fn(),
     deleteFoldersOnServer: vi.fn(),
+    connection: vi.fn(),
   },
 }))
 // What says where folders go, and keeps their list, is mail.js's own; what asks the server is not.
@@ -279,6 +280,45 @@ describe('once the server answers again', () => {
     expect(mail.setFlag).toHaveBeenCalledTimes(2)
   })
 
+  it('drops what waited for an account that is no longer among the accounts', async () => {
+    await goOffline()
+    removeAccount(account.id)
+    await expect(outbox.flush(account.id)).resolves.toBe(0)
+    expect(outbox.list().waiting).toEqual([])
+  })
+
+  it('keeps what waits while the accounts cannot be read', async () => {
+    await goOffline()
+    // A folder where the file should be: reading it fails, and not because there are no accounts.
+    rmSync(join(userData, 'accounts.json'))
+    mkdirSync(join(userData, 'accounts.json'))
+    await expect(outbox.flush(account.id)).rejects.toThrow()
+    rmSync(join(userData, 'accounts.json'), { recursive: true })
+    writeFileSync(join(userData, 'accounts.json'), JSON.stringify([account]))
+    expect(outbox.list().waiting).toHaveLength(1)
+  })
+
+  it('refuses what names messages by UID in a folder whose UIDVALIDITY changed since, and does the rest', async () => {
+    cache.saveFolder(account.id, 'INBOX', { uidvalidity: '100' })
+    cache.saveFolder(account.id, 'Archive', { uidvalidity: '7' })
+    cache.put(account.id, 'Archive', [record(30, 'Receipt')])
+    await goOffline()
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { role: 'trash' })
+    await outbox.flag(account, 'Archive', [30], '\\Flagged', true)
+    const status = vi.fn(async (path) => ({ uidValidity: path === 'INBOX' ? 200n : 7n }))
+    const logout = vi.fn(async () => {})
+    mail.connection.mockResolvedValue({ status, logout })
+    mail.reconnect.mockResolvedValue()
+    await expect(outbox.flush(account.id)).resolves.toBe(1)
+    expect(mail.setFlag).toHaveBeenCalledTimes(2)
+    expect(mail.setFlag).toHaveBeenLastCalledWith(account, 'Archive', [30], '\\Flagged', true)
+    expect(mail.move).not.toHaveBeenCalled()
+    expect(mail.connection).toHaveBeenCalledTimes(1)
+    expect(logout).toHaveBeenCalled()
+    expect(outbox.list().waiting).toEqual([])
+    expect(notices().at(-1)).toMatch(/would not do all you did offline: Mark “Lunch on Friday” read \(“INBOX” was made anew on the server since, .*\); Delete “Invoice” \(“INBOX” was made anew/)
+  })
+
   it('drops what waited for an account that was removed', async () => {
     await goOffline()
     outbox.forget(account.id)
@@ -331,6 +371,30 @@ describe('folders while it cannot be reached', () => {
     // What names folders by path follows, filters on the server too.
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Clients', to: 'Customers' }, { from: 'Clients/Acme', to: 'Customers/Acme' }] })
     expect(events).toContainEqual({ type: 'folders', accountId: account.id, moved: [{ from: 'Projects', to: null }] })
+  })
+
+  it('refuses what waits on a folder whose making or renaming the server refused, rather than act on another of that name', async () => {
+    await goOffline()
+    await outbox.renameFolder(account, 'Clients', { name: 'Customers' })
+    await outbox.move(account, 'INBOX', [{ uid: 2, messageId: '<m2@example.com>' }], { path: 'Customers' })
+    await outbox.flag(account, 'Customers/Acme', [3], '\\Flagged', true)
+    await outbox.makeFolder(account, 'Projects')
+    await outbox.makeFolder(account, 'Plans', 'Projects')
+    await outbox.move(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
+    await outbox.deleteFolder(account, 'Customers')
+    mail.reconnect.mockResolvedValue()
+    mail.renameFolderOnServer.mockRejectedValueOnce(new Error('Mailbox already exists'))
+    mail.makeFolderOnServer.mockRejectedValueOnce(new Error('Not allowed'))
+    mail.move.mockResolvedValue(moved(1, 60))
+    await expect(outbox.flush(account.id)).resolves.toBe(2)
+    expect(mail.move).toHaveBeenCalledTimes(1)
+    expect(mail.move).toHaveBeenCalledWith(account, 'INBOX', [{ uid: 1, messageId: '<m1@example.com>' }], { path: 'Archive' })
+    expect(mail.setFlag).toHaveBeenCalledTimes(2)
+    expect(mail.makeFolderOnServer).toHaveBeenCalledTimes(1)
+    expect(mail.deleteFoldersOnServer).not.toHaveBeenCalled()
+    expect(outbox.list().waiting).toEqual([])
+    expect(notices().at(-1)).toContain('Move “Invoice” to Customers (the server did not make the folder “Customers”)')
+    expect(notices().at(-1)).toContain('Make the folder “Plans” (the server did not make the folder “Projects”)')
   })
 
   it('calls off a folder made, renamed or deleted, and the list is as it was', async () => {

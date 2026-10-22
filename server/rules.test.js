@@ -29,6 +29,13 @@ describe('matches', () => {
     expect(matches({ when: { from: 'anna', subject: 'invoice' } }, m)).toBe(false)
     expect(matches({ when: { attachment: true } }, message(2))).toBe(false)
   })
+
+  it('matches a sender’s whole address only, in any case', () => {
+    const from = (address) => message(2, { from: { name: 'Anne', address } })
+    expect(matches({ when: { sender: 'anne@company.com' } }, from('Anne@Company.com'))).toBe(true)
+    expect(matches({ when: { sender: 'anne@company.com' } }, from('marianne@company.com'))).toBe(false)
+    expect(matches({ when: { sender: 'anne@company.com' } }, from('anne@company.com.au'))).toBe(false)
+  })
 })
 
 describe('apply', () => {

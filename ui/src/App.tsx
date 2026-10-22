@@ -70,6 +70,7 @@ import {
   type PersonFile,
   type PersonInfo,
   type Saved,
+  type KeptDraft,
   type Scheduled,
   type Settings,
   type Sizes,
@@ -117,6 +118,7 @@ type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
   | { name: 'delete-folder'; account: Account; folder: Folder; size?: FolderSize }
   | { name: 'clear-trash'; trashes: Trash[] }
+  | { name: 'delete-for-good'; threads: Thread[]; messages: number }
   | { name: 'when'; title: string; choices: Choice[]; onPick: (at: Date) => void }
   | { name: 'shortcuts' }
   | { name: 'settings'; section: Section; start?: { name: 'email' } | { name: 'settings'; id: string } }
@@ -135,6 +137,8 @@ const KIND_NAMES = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' 
 type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
+/** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
+type Composing = { draft: Draft; error?: string; attaching?: Attaching }
 type ServerEvent =
   | { type: 'mail'; accountId: string }
   | { type: 'open'; id: string }
@@ -146,6 +150,8 @@ type ServerEvent =
   // From a draft's window of its own: what it sends, now or at `at`, and that it closed with the draft in Drafts.
   | { type: 'send'; draft: Draft; at?: string }
   | { type: 'drafts' }
+  // Drafts kept on this Mac changed: one went to Drafts, or could not.
+  | { type: 'kept' }
   // From the Mac app: a mail link or dispatch: link opened, a reply typed into a notification, and a command picked in the menu bar.
   | { type: 'mailto'; url: string }
   | { type: 'link'; url: string }
@@ -175,6 +181,10 @@ const GO_TO: Record<string, string> = {
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
+/** What keys act on conversations with, which a held key doesn't repeat. */
+const ONCE = new Set(['done', 'delete', 'spam', 'mute', 'snooze', 'move', 'label', 'unsubscribe'])
+// How long after the selection moved by itself, as the conversation selected left the list, those keys do nothing.
+const SETTLING = 600
 /** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages
@@ -266,6 +276,7 @@ export function App() {
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
+  const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
   const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
   const [reminders, setReminders] = useState<Reminder[]>([])
   const [muted, setMuted] = useState<Muted[]>([])
@@ -286,7 +297,9 @@ export function App() {
   const [overlay, setOverlay] = useState<Overlay>(null)
   // The tour of the window, which the first account's inbox starts with, and ⌘K → Take the tour.
   const [touring, setTouring] = useState(false)
-  const [composing, setComposing] = useState<{ draft: Draft; error?: string; attaching?: Attaching } | null>(null)
+  const [composing, setComposing] = useState<Composing | null>(null)
+  const composingNow = useRef(composing)
+  composingNow.current = composing
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
   const cursor = useRef<Cursor | null>(null)
   const loadId = useRef(0)
@@ -330,11 +343,29 @@ export function App() {
   const threads = useMemo(() => threadsOf(messages), [messages])
   const isOwn = (p: Person) => Boolean(accounts?.some((a) => a.email === p.address?.toLowerCase()))
   const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
-  const index = Math.max(0, found)
+  // The selection stays on its conversation as mail comes and goes; one that has left the list leaves it where it was.
+  const lastIndex = useRef(0)
+  const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, threads.length - 1))
+  if (found >= 0) lastIndex.current = found
   const openThread = reading && found >= 0 ? threads[found] : null
   // Only once it has been looked up for the open thread: the one before would show, and load, in its place until then.
   const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
   const current = openThread ?? threads[index]
+  // Pinned to the conversation it shows, so that mail arriving above it doesn't move it. One that left the list, as
+  // another device moved it, hands the selection to the one now in its place, and for a moment keys don't act on that one,
+  // which the user may not have seen yet.
+  const movedUnder = useRef(0)
+  useEffect(() => {
+    if (found >= 0 || !threads.length) return
+    const gone = selectedId
+    const pinned = threads[index].latest.id
+    // Unless a key moved it meanwhile.
+    setSelectedId((id) => {
+      if (id !== gone) return id
+      if (gone !== null) movedUnder.current = Date.now()
+      return pinned
+    })
+  }, [found, threads])
   const viewKey = JSON.stringify([view, search])
   const latestView = useRef(viewKey)
   latestView.current = viewKey
@@ -437,6 +468,9 @@ export function App() {
   const refreshScheduled = useCallback(() => {
     api<Scheduled>('scheduled')
       .then(setScheduled)
+      .catch(() => {})
+    api<KeptDraft[]>('kept')
+      .then(setKeptDrafts)
       .catch(() => {})
     api<Reminder[]>('reminders')
       .then(setReminders)
@@ -544,6 +578,7 @@ export function App() {
       return
     }
     setSelectedId(null)
+    lastIndex.current = 0
     setReading(false)
     setChecked(new Set())
     // The last view's mail makes way for the spinner, rather than standing in for this one until it loads.
@@ -639,8 +674,9 @@ export function App() {
     } else if (event.type === 'event') {
       // A reminder was clicked: its event, in the calendar.
       showEvent(new Date(event.start), event.id)
-    } else if (event.type === 'scheduled') {
+    } else if (event.type === 'scheduled' || event.type === 'kept') {
       refreshScheduled()
+      if (event.type === 'kept' && viewRole === 'drafts') load()
     } else if (event.type === 'outbox') {
       refreshOutbox()
     } else if (event.type === 'notice') {
@@ -759,7 +795,7 @@ export function App() {
 
   async function editDraft(m: Summary) {
     try {
-      setComposing({ draft: await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`) })
+      showDraft({ draft: await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`) })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -806,6 +842,17 @@ export function App() {
     return leaving.has(threads[at]) ? (threads.slice(at + 1).find((t) => !leaving.has(t)) ?? threads.slice(0, at).findLast((t) => !leaving.has(t))) : threads[at]
   }
 
+  /**
+   * Deletes conversations: to Trash, from where Undo brings them back. What is in Trash already goes for good, which
+   * can't be undone, so that is asked first.
+   */
+  function remove(list: Thread[], done: string) {
+    if (!list.length) return
+    const inTrash = list.filter((t) => roleOf(t.accountId, t.folder) === 'trash')
+    if (!inTrash.length) return move(list, 'trash', done)
+    setOverlay({ name: 'delete-for-good', threads: list, messages: inTrash.reduce((n, t) => n + t.messages.length, 0) })
+  }
+
   async function move(list: Thread[], to: Destination, done: string) {
     if (!list.length) return
     const gone = list.flatMap((t) => t.messages)
@@ -822,7 +869,9 @@ export function App() {
       : muting
         ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })) }).finally(refreshMuted)
         : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
-    remember({
+    // What was in Trash and is deleted goes for good: there is nothing to undo.
+    const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
+    if (!final) remember({
       run: async () => {
         const { undo } = await request
         if (muting) await api('unmute', { threads: list.map(conversationOf) }).finally(refreshMuted)
@@ -842,7 +891,7 @@ export function App() {
         refreshUnread()
       },
     })
-    notify(done, true)
+    notify(done, !final)
     try {
       await request
       // The first snooze makes the account's Snoozed folder, which G H and the palette then go to.
@@ -1401,11 +1450,11 @@ export function App() {
       // From the address it was sent to, with that address's signature.
       const from = identityFor(message, account, identities[account.id] ?? [])
       const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
-      if (kind !== 'forward' || !message.attachments.length) return setComposing({ draft })
+      if (kind !== 'forward' || !message.attachments.length) return showDraft({ draft })
       // A forward opens at once, and its message's files follow.
       const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
       const files = api<Attachment[]>(`attachments?${where}`).catch((e: Error) => e)
-      setComposing({ draft, attaching: { names: message.attachments.map((a) => a.filename), files } })
+      showDraft({ draft, attaching: { names: message.attachments.map((a) => a.filename), files } })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1413,7 +1462,7 @@ export function App() {
 
   function compose() {
     const id = writingAccount()
-    if (id) setComposing({ draft: blankDraft(id, settings.signatures?.[id]) })
+    if (id) showDraft({ draft: blankDraft(id, settings.signatures?.[id]) })
   }
 
   /** Files dropped on the window, with no message being written: a new one with them attached. */
@@ -1422,7 +1471,7 @@ export function App() {
     if (!id) return
     try {
       const attachments = await Promise.all([...files].map(read))
-      setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
+      showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1453,9 +1502,29 @@ export function App() {
     else compose()
   }
 
+  /**
+   * A draft to write on, in the composer; while another is being written there, in a window of its own, or, where there
+   * are none, kept to go to Drafts, so that neither is lost. Every draft shown has an ID it is kept on this Mac by.
+   */
+  function showDraft({ draft, ...rest }: Composing) {
+    const shown = { ...rest, draft: { ...draft, kept: draft.kept ?? crypto.randomUUID() } }
+    if (!composingNow.current) return setComposing((composingNow.current = shown))
+    if (desktop.windows) return openWindow(shown.draft, shown.error)
+    keepAside(shown.draft, shown.error)
+  }
+
+  /** A draft there is nowhere to show: kept on this Mac, which saves it to Drafts, and ⌘K opens it until then. */
+  function keepAside(draft: Draft, error?: string) {
+    const id = draft.kept ?? crypto.randomUUID()
+    const subject = draft.subject || t('(no subject)')
+    api('kept', { id, draft: { ...draft, kept: id }, open: false })
+      .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8000))
+      .catch((e) => notify((e as Error).message))
+  }
+
   /** A draft in a window of its own, beside this one, with what went wrong sending it; here, if it cannot have one. */
   function openWindow(draft: Draft, error?: string) {
-    api('windows', { draft, ...(error && { error }) }).catch(() => setComposing({ draft, error }))
+    api('windows', { draft, ...(error && { error }) }).catch(() => keepAside(draft, error))
   }
 
   const refreshTemplates = useCallback(() => {
@@ -1480,7 +1549,7 @@ export function App() {
       const text = fields.to ? fields.text.replace(/\{first_name\}/g, firstName(fields.to)) : fields.text
       const started = { ...draft, ...fields, text: text + draft.text }
       if (composing) openWindow(started)
-      else setComposing({ draft: started })
+      else showDraft({ draft: started })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1498,7 +1567,7 @@ export function App() {
     const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
     if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
     setOverlay(null)
-    setComposing({ draft: { ...draft, ...fields, text: body + draft.text } })
+    showDraft({ draft: { ...draft, ...fields, text: body + draft.text } })
   }
 
   /** A dispatch: link, from Shortcuts or a script: the composer, a search or a folder, which leaves a message being written alone. */
@@ -1607,7 +1676,7 @@ export function App() {
    * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
    * `back`, as to the window of its own it was sent from; one that was not sent goes back there too.
    */
-  function send(draft: Draft, back = (draft: Draft, error?: string) => setComposing({ draft, error })) {
+  function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
     const delay = (settings.undoSend ?? 5) * 1000
     const undo: Undo = {
       run: () => {
@@ -1639,7 +1708,7 @@ export function App() {
   }
 
   /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
-  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => setComposing({ draft, error })) {
+  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
     try {
       const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
@@ -1650,10 +1719,19 @@ export function App() {
     }
   }
 
+  /** A draft kept on this Mac, back in the composer, which saves it to Drafts from then on as it does any. */
+  async function openKept(id: string) {
+    try {
+      showDraft({ draft: await api<Draft>(`kept/${id}/open`, {}) })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** Takes a message off the schedule and back to the composer, to send it, schedule it again or keep it as a draft. */
   async function editScheduled(id: string) {
     try {
-      setComposing({ draft: await api<Draft>('unschedule', { id }) })
+      showDraft({ draft: await api<Draft>('unschedule', { id }) })
       notify(t('No longer scheduled'))
     } catch (e) {
       notify((e as Error).message)
@@ -1723,9 +1801,10 @@ export function App() {
       .catch((e) => notify(e.message))
   }
 
-  function closeComposer(saved?: Saved) {
-    setComposing(null)
-    if (saved) notify(t('Saved to Drafts'))
+  function closeComposer(saved?: Saved, kept?: boolean) {
+    setComposing((composingNow.current = null))
+    if (kept) notify(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.'), false, 6000)
+    else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') load()
   }
 
@@ -1875,7 +1954,7 @@ export function App() {
     const id = personThread ? personThread.accountId : openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
     if (!person?.address || !id) return
     const address = person.address.toLowerCase()
-    setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
+    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
   }
 
   /** Searches all accounts for mail with someone, from wherever this is, the panel going with it. */
@@ -2229,7 +2308,7 @@ export function App() {
         markDone(targets())
         return true
       case 'delete':
-        move(targets(), 'trash', tn(targets().length, 'Deleted', '{n} deleted'))
+        remove(targets(), tn(targets().length, 'Deleted', '{n} deleted'))
         return true
       case 'spam':
         spam(targets())
@@ -2383,6 +2462,7 @@ export function App() {
         e.preventDefault()
         return
       }
+      if (found && ONCE.has(found) && (e.repeat || Date.now() - movedUnder.current < SETTLING)) return e.preventDefault()
       if (found && runShortcut(found)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
@@ -2583,6 +2663,12 @@ export function App() {
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
     { id: 'tour', label: t('Take the tour'), group: t('Help'), run: () => setTouring(true) },
     ...waitingCommands,
+    ...keptDrafts.map((d) => ({
+      id: `kept:${d.id}`,
+      label: d.to ? t('Open “{subject}” to {to}', { subject: d.subject || t('(no subject)'), to: d.to.replace(/[\s,]+$/, '') }) : t('Open “{subject}”', { subject: d.subject || t('(no subject)') }),
+      group: d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts'),
+      run: () => openKept(d.id),
+    })),
     ...scheduled.sends
       .filter((s) => !s.soon)
       .map((s) => ({
@@ -2660,7 +2746,7 @@ export function App() {
       onMore={loadMore}
       onDone={(t) => markDone([t])}
       onStar={(t) => star([t])}
-      onDelete={(thread) => move([thread], 'trash', t('Deleted'))}
+      onDelete={(thread) => remove([thread], t('Deleted'))}
     />
   )
   // The tour's steps: the list, a conversation, the toolbar and the hints, with the keys as they are set.
@@ -2793,7 +2879,7 @@ export function App() {
               <span className="divider" />
               {/* What's done most comes first; after the divider, what's done now and then. */}
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} onClick={() => move([openThread], 'archive', t('Marked done'))} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => move([openThread], 'trash', t('Deleted'))} />
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
               <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
@@ -2838,7 +2924,7 @@ export function App() {
               {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
               <span className="divider" />
               {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', tn(listed.length, 'Marked done', '{n} marked done'))} />}
-              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', tn(listed.length, 'Deleted', '{n} deleted'))} />
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => remove(listed, tn(listed.length, 'Deleted', '{n} deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
               <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current} onClick={() => star(listed)} />
               <Action
@@ -3093,7 +3179,19 @@ export function App() {
           confirm={t('Delete {folder}', { folder: overlay.folder.name })}
           cancel={t('Keep')}
           danger
+          waiting={!overlay.size}
           onConfirm={() => confirmDeleteFolder(overlay.account, overlay.folder)}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.name === 'delete-for-good' && (
+        <Confirm
+          title={tn(overlay.messages, 'Delete {n} message for good?', 'Delete {n} messages for good?')}
+          detail={tn(overlay.messages, 'It is in Trash already, so it goes for good. This can’t be undone.', 'They are in Trash already, so they go for good. This can’t be undone.')}
+          confirm={t('Delete for good')}
+          cancel={t('Keep')}
+          danger
+          onConfirm={() => move(overlay.threads, 'trash', tn(overlay.messages, 'Deleted {n} message for good', 'Deleted {n} messages for good'))}
           onClose={() => setOverlay(null)}
         />
       )}
@@ -3203,7 +3301,7 @@ export function App() {
       )}
       {composing && (
         <Composer
-          key={JSON.stringify(composing.draft.saved ?? null) + (composing.error ?? '')}
+          key={composing.draft.kept}
           draft={composing.draft}
           attaching={composing.attaching}
           error={composing.error}
@@ -3215,10 +3313,10 @@ export function App() {
           spellcheck={settings.spellcheck !== false}
           templates={templates}
           onSaveTemplate={saveTemplate}
-          onSend={(draft) => (setComposing(null), send(draft))}
-          onSendLater={(draft, at) => (setComposing(null), sendLater(draft, at))}
+          onSend={(draft) => (setComposing((composingNow.current = null)), send(draft))}
+          onSendLater={(draft, at) => (setComposing((composingNow.current = null)), sendLater(draft, at))}
           onClose={closeComposer}
-          onPopOut={desktop.windows ? (draft) => (setComposing(null), openWindow(draft)) : undefined}
+          onPopOut={desktop.windows ? (draft) => (setComposing((composingNow.current = null)), openWindow(draft)) : undefined}
         />
       )}
       {toast && (
@@ -3260,6 +3358,7 @@ function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfi
         confirm={t('Delete for good')}
         cancel={t('Keep')}
         danger
+        waiting={!size}
         onConfirm={onConfirm}
         onClose={onClose}
       />
@@ -3278,6 +3377,7 @@ function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfi
       confirm={counted ? tn(total, 'Delete {n} message for good', 'Delete {n} messages for good') : t('Delete all for good')}
       cancel={t('Keep')}
       danger
+      waiting={!counted}
       onConfirm={onConfirm}
       onClose={onClose}
     />

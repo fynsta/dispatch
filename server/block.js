@@ -1,12 +1,16 @@
 import { getAccount, listAccounts, settings, updateSettings } from './accounts.js'
 import * as log from './log.js'
-import { deleteFilter, saveFilter } from './mailbox.js'
+import { deleteFilter, filters, saveFilter } from './mailbox.js'
 
 // Blocking someone: a filter in every account that sends their mail to Trash, made where the account keeps its filters
 // (Gmail, Outlook, Sieve, or Dispatch for other hosts), so it works with Dispatch closed wherever the host runs it.
 // The filters made are kept by address in settings.blocked, { [address]: [{ accountId, id }] }, to take away on unblocking.
 
-const isBlock = (address) => (rule) => rule.when?.from?.toLowerCase() === address && rule.then?.trash && Object.keys(rule.when).length === 1
+// A block matches the sender's address exactly; one made before `sender` was, and Gmail's read back, have it in `from`.
+const isBlock = (address) => (rule) =>
+  Object.keys(rule.when ?? {}).length === 1 && [rule.when.sender, rule.when.from].some((a) => a?.toLowerCase() === address) && rule.then?.trash
+
+const ids = ({ rules = [], foreign = [] }) => [...rules, ...foreign].map((r) => r.id)
 
 /** Blocks `address` in every account; answers with the accounts it could not be blocked in, and why. */
 export async function block(address) {
@@ -16,9 +20,10 @@ export async function block(address) {
   const failed = []
   for (const account of listAccounts()) {
     try {
-      const { rules } = await saveFilter(account, { when: { from: address }, then: { trash: true } })
-      // The host answers with all its filters; the newest one that is this block is the one made.
-      const rule = rules.filter(isBlock(address)).at(-1)
+      const before = new Set(ids(await filters(account)))
+      const after = await saveFilter(account, { when: { sender: address }, then: { trash: true } })
+      // The host answers with all its filters; the one made is the block among those that are new, never one the user had.
+      const rule = after.rules.filter((r) => !before.has(r.id)).find(isBlock(address))
       if (rule) made.push({ accountId: account.id, id: rule.id })
     } catch (error) {
       failed.push({ email: account.email, error: error.message })

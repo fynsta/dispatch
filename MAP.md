@@ -42,6 +42,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `Confirm.tsx` (Delete asks here), `App.tsx` (`newFolder`…) |
 | Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |
 | Clear Trash | `/api/folders/empty`, `mail.js` (`emptyFolder`) | `App.tsx` (`clearTrash`, `trashOfView`), `MessageList.tsx` (`banner`), `Confirm.tsx` |
+| Deleting for good from Trash, held keys, the selection pinned | `mail.js` (`expunge`, safe without UIDPLUS) | `App.tsx` (`remove`, `ONCE`, `movedUnder`), `Confirm.tsx` (`waiting`, `ARMING`) |
 | Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `App.tsx` (`snooze`) |
 | Mute | `mute.js` | `App.tsx` (`toggleMute`) |
 | Block a sender | `block.js` | `App.tsx` (`personCommands`) |
@@ -57,6 +58,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | --- | --- | --- |
 | Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `Composer.tsx`, `forgotten.ts` |
 | Spelling: on or off, suggestions on a right-click | `main.js` (`offerSpelling`) | `Writing.tsx` (the switch), `Composer.tsx` (`spellcheck`) |
+| Drafts kept on this Mac while written, and until Drafts takes them | `kept.js`, `/api/kept`, `saveToDrafts` in `index.js` | `Composer.tsx` (`keep`, `close`), `App.tsx` (`showDraft`, `keepAside`, `openKept`) |
 | Markdown → HTML mail, quotes | `format.js` | `markdown.ts` (editing shortcuts) |
 | Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
 | Sending, Undo | `send.js`, `/api/send` | `App.tsx` (`send`) |

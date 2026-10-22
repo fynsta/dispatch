@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallTime, zoneBlock } from './ical.js'
+import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 
 /*
  * Events written as iCalendar, for the calendars kept that way (CalDAV's, see caldav.js): a new one, one changed, an
@@ -154,6 +154,36 @@ function shifted(l, zones, by) {
   return line(`${l.name}${params.map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${values.join(',')}`)
 }
 
+/** The day a time line's value falls on, as written (in its zone, in UTC, or a day alone), in ms. */
+const dayOf = (l, zones, value = l.value) => Math.floor(wallTime(l, zones, value).wall / DAY) * DAY
+
+/** An instant as a wall time, in ms, where a time line `l` gives times: in its zone, in UTC, or else on this Mac. */
+function wallOf(instant, l) {
+  const tzid = l.params.TZID?.replace(/^\//, '')
+  if (knownZone(tzid)) return wallMs(wallIn(instant, tzid))
+  if (l.value.endsWith('Z')) return instant
+  return wallMs(wallIn(instant, Intl.DateTimeFormat().resolvedOptions().timeZone))
+}
+
+const digits = (wall) => day(wall).replace(/-/g, '')
+
+/** A time line on days `by` ms later, at the same time of day. */
+function redated(l, zones, by) {
+  if (!by) return l
+  const values = l.value.split(',').map((value) => `${digits(dayOf(l, zones, value.trim()) + by)}${value.trim().slice(8)}`)
+  return line(`${l.name}${Object.entries(l.params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')}:${values.join(',')}`)
+}
+
+/**
+ * A RECURRENCE-ID or EXDATE written as `start`, a DTSTART, writes times: each of its days `by` ms later, as a day alone or at
+ * the start's time of day in its zone, as the occurrences of an event that has moved from all day to a time, or back, are.
+ */
+function retimed(l, start, zones, by) {
+  const values = l.value.split(',').map((value) => `${digits(dayOf(l, zones, value.trim()) + by)}${start.value.slice(8)}`)
+  const params = Object.entries(start.params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`)
+  return line(`${l.name}${params.join('')}:${values.join(',')}`)
+}
+
 /**
  * Changes an occurrence of the event `uid` in a resource: `which` 'one' changes that occurrence alone (`key`, as its
  * RECURRENCE-ID names it, `was` its { start, end }), 'all' the event and every occurrence, moved by as much as this one
@@ -191,10 +221,29 @@ export function changeEvent(ics, { uid, key, was }, patch, { which = 'all', orga
       }
       return { ics: write(calendar), moved }
     }
-    // From all day to a time of day, or back: the occurrences changed apart no longer fit the rule.
-    calendar.children = calendar.children.filter((c) => !changes.has(time(first(c, 'RECURRENCE-ID'), zones)?.at) || text(c, 'UID') !== uid)
-    master.lines = master.lines.filter((l) => l.name !== 'EXDATE')
+    // From all day to a time of day, or back: the event keeps its days, moved by as many as this occurrence is, and so do
+    // the occurrences it leaves out and those changed apart, named now as its new start names times.
+    const before = first(master, 'DTSTART')
+    const first0 = dayOf(before, zones)
+    const wasDay = was.start.length === 10 ? ms(was.start) : Math.floor(wallOf(ms(was.start), before) / DAY) * DAY
     const moved = apply(master, calendar, patch, { organizer })
+    const starts = first(master, 'DTSTART')
+    const days = dayOf(starts, zones) - wasDay
+    const like = (l) => retimed(l, starts, zones, days)
+    master.lines = master.lines.map((l) => (['DTSTART', 'DTEND'].includes(l.name) ? redated(l, zones, first0 - wasDay) : l.name === 'EXDATE' ? like(l) : l))
+    const { start: _s, end: _e, allDay: _a, timeZone: _t, ...said } = patch
+    for (const change of changes.values()) {
+      const key = first(change, 'RECURRENCE-ID')
+      // One that kept its occurrence's time takes the new one; one moved apart keeps where it was moved to.
+      const kept = first(change, 'DTSTART')?.value === key.value
+      const recurrence = like(key)
+      change.lines = change.lines.map((l) => (l.name === 'RECURRENCE-ID' ? recurrence : l))
+      if (kept) {
+        const to = dayOf(recurrence, zones) - dayOf(first(master, 'DTSTART'), zones)
+        change.lines = change.lines.map((l) => (['DTSTART', 'DTEND'].includes(l.name) ? redated(first(master, l.name) ?? l, zones, to) : l))
+      }
+      apply(change, calendar, said, { organizer })
+    }
     return { ics: write(calendar), moved }
   }
   const moved = apply(target, calendar, patch, { organizer })

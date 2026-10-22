@@ -23,7 +23,8 @@ export function ComposeWindow({ id }: { id: string }) {
       .then(([opened, accounts, settings]) => {
         setAccounts(accounts)
         setSettings(settings)
-        setOpened(opened)
+        // Kept on this Mac as it is written, by the ID it had, or else the window's.
+        setOpened({ ...opened, draft: { ...opened.draft, kept: opened.draft.kept ?? id } })
       })
       .catch((e) => setFailed((e as Error).message))
     api<Record<string, Identity[]>>('identities')

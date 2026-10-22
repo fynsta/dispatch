@@ -22,6 +22,9 @@ import * as reach from './reach.js'
  *     a folder made, renamed or moved with those in it (`moved` their paths before and after, as mail.renameFolder says),
  *     or deleted with those in it (`paths` the deepest first, `folders` as the folder list had them, to call it off).
  *     The folder list kept for the account changes with it, and the copy of their mail moves or goes.
+ * Actions that name messages by UID ('flag', 'move', 'restore', 'discard') keep `uidvalidity`, the UIDVALIDITY the copy had
+ * for the folder they name them in then; should the server's have changed by the time they are done, the UIDs name other
+ * messages, and the action is refused.
  * The copy (cache.js) changes at once, so lists, search and conversations show it done; sync.js does all that waits for
  * an account before it syncs it, or the server's state from before would come back. Once an account is offline, or has
  * something waiting, what the user does waits too, behind it; so things are done in the order they were done.
@@ -89,7 +92,7 @@ export async function flag(account, path, uids, flag, value) {
   if (await now(account, () => mail.setFlag(account, path, uids, flag, value))) return
   const subjects = subjectsOf(account, path, uids)
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
-  keep({ kind: 'flag', accountId: account.id, folder: path, uids: uids.map(Number), flag, value, subjects })
+  keep({ kind: 'flag', accountId: account.id, folder: path, uids: uids.map(Number), flag, value, subjects, uidvalidity: validity(account.id, path) })
 }
 
 /** Moves messages as mail.move does, now or once the server answers, and returns how to undo it, as mail.move does. */
@@ -101,11 +104,12 @@ export async function move(account, path, messages, to) {
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)
   const id = randomUUID()
+  const uidvalidity = validity(account.id, path)
   if (destination === path) {
     if (to.role !== 'trash') return null
     cache.remove(account.id, path, uids)
     const gone = messages.map((m) => ({ was: m.uid, uid: m.uid, messageId: m.messageId ?? null }))
-    keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects })
+    keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: gone, subjects, uidvalidity })
     return null
   }
   const moved = messages.map((m) => {
@@ -114,7 +118,7 @@ export async function move(account, path, messages, to) {
   })
   cache.copy(account.id, path, destination, moved.filter((m) => !m.kept).map((m) => ({ from: m.was, to: m.uid })))
   cache.remove(account.id, path, moved.filter((m) => m.kept).map((m) => m.was))
-  keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects })
+  keep({ id, kind: 'move', accountId: account.id, folder: path, to, destination, messages: moved, subjects, uidvalidity })
   return { accountId: account.id, from: destination, to: path, messages: moved.map(({ was, uid, messageId }) => ({ was, uid, messageId })), queued: id }
 }
 
@@ -136,7 +140,7 @@ export async function restore(account, move) {
   const back = resolved.messages.map((m) => ({ ...m, stand: standIn() }))
   const subjects = subjectsOf(account, resolved.from, back.map((m) => m.uid).filter(Boolean))
   cache.copy(account.id, resolved.from, resolved.to, back.filter((m) => m.uid).map((m) => ({ from: m.uid, to: m.stand })), { keep: keepThere })
-  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects })
+  keep({ kind: 'restore', accountId: account.id, move: { from: resolved.from, to: resolved.to, messages: back }, keep: keepThere, subjects, uidvalidity: validity(account.id, resolved.from) })
   return back.map((m) => ({ was: m.was, uid: m.uid ? m.stand : null }))
 }
 
@@ -153,7 +157,7 @@ export async function discard(account, saved) {
   if (!saved?.uid) return
   if (await now(account, () => mail.discardDraft(account, saved))) return
   cache.remove(account.id, saved.folder, [Number(saved.uid)])
-  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid) })
+  keep({ kind: 'discard', accountId: account.id, folder: saved.folder, uid: Number(saved.uid), uidvalidity: validity(account.id, saved.folder) })
 }
 
 /** The account's Snoozed folder, as mail.snoozeFolder finds or makes it; the first time offline, made once the server answers. */
@@ -274,7 +278,8 @@ export async function ready(accountId) {
 
 /**
  * Does what waits for an account, in order, once its server answers. What the server refuses is dropped and told of;
- * a connection that fails again stops it, to go on next time. Resolves to how many were done.
+ * a connection that fails again stops it, to go on next time. A folder made or renamed that the server refuses takes
+ * with it what waits on the folder at its new path, as that is not the folder it was done to. Resolves to how many were done.
  */
 export function flush(accountId) {
   const running = flushing.get(accountId)
@@ -284,28 +289,41 @@ export function flush(accountId) {
     let account
     try {
       account = getAccount(accountId)
-    } catch {
+    } catch (error) {
+      // Only an account that is not among those read is gone; what waits stays while the accounts cannot be read.
+      if (error.code !== 'NO_ACCOUNT') throw error
       return (forget(accountId), 0)
     }
     await mail.reconnect(account)
     reach.cameBack(accountId)
     let done = 0
     const refused = []
-    for (let action; (action = kept().find((a) => a.accountId === accountId)); ) {
-      run.current = action.id
-      try {
-        await replay(account, action)
-        done++
-      } catch (error) {
-        if (reach.unreachable(error)) {
-          reach.wentDown(accountId)
-          throw error
+    const missing = [] // the paths of folders that were to be made or renamed, and were not
+    const check = validities(account)
+    try {
+      for (let action; (action = kept().find((a) => a.accountId === accountId)); ) {
+        run.current = action.id
+        try {
+          const without = missing.find((path) => pathsOf(action).some((p) => within(accountId, p, path)))
+          if (without) throw new Error(`the server did not make the folder “${nameIn(without)}”`)
+          await unchanged(check, action)
+          await replay(account, action)
+          done++
+        } catch (error) {
+          if (reach.unreachable(error)) {
+            reach.wentDown(accountId)
+            throw error
+          }
+          log.warn('outbox: the server refused', { account: accountId, kind: action.kind, error })
+          refused.push(`${describe(action)} (${error.message})`)
+          if (action.kind === 'make') missing.push(action.path)
+          if (action.kind === 'rename') missing.push(action.to, ...action.moved.map((m) => m.to))
         }
-        log.warn('outbox: the server refused', { account: accountId, kind: action.kind, error })
-        refused.push(`${describe(action)} (${error.message})`)
+        update((list) => list.filter((a) => a.id !== action.id))
+        changed()
       }
-      update((list) => list.filter((a) => a.id !== action.id))
-      changed()
+    } finally {
+      await check.close()
     }
     if (done || refused.length) {
       log.info('outbox: done', { account: accountId, done, refused: refused.length })
@@ -392,6 +410,60 @@ async function replay(account, action) {
     await mail.deleteFoldersOnServer(account, action.paths)
     emit({ type: 'folders', accountId: account.id, moved: action.paths.map((from) => ({ from, to: null })) })
   }
+}
+
+/** The UIDVALIDITY the copy has for a folder, which UIDs taken from it now are good for; null for one never synced. */
+const validity = (accountId, path) => cache.folder(accountId, path)?.uidvalidity ?? null
+
+/** The folder an action names messages in by UID, which `uidvalidity` is of; none for other actions. */
+const uidFolder = (action) => ({ flag: action.folder, discard: action.folder, move: action.folder, restore: action.move?.from })[action.kind]
+
+/**
+ * Asks the server for its folders' UIDVALIDITY, over a connection of its own opened when first asked, as mail.js's opens
+ * the folder for the action just after; `close` logs it out. A folder the server cannot say it of answers null.
+ */
+function validities(account) {
+  let client = null
+  return {
+    async of(path) {
+      try {
+        client ??= mail.connection(account)
+        const status = await (await client).status(path, { uidValidity: true })
+        return status ? String(status.uidValidity) : null
+      } catch (error) {
+        if (reach.unreachable(error)) throw error
+        return null
+      }
+    },
+    async close() {
+      if (client) await (await client.catch(() => null))?.logout().catch(() => {})
+    },
+  }
+}
+
+/** Throws when the folder an action names messages in by UID has another UIDVALIDITY now, as its UIDs name other messages. */
+async function unchanged(check, action) {
+  const folder = uidFolder(action)
+  if (!folder || !action.uidvalidity) return
+  const now = await check.of(folder)
+  if (now && now !== String(action.uidvalidity)) throw new Error(`“${nameIn(folder)}” was made anew on the server since, so its messages are no longer the ones you chose`)
+}
+
+/** The folder paths an action acts on or in. */
+function pathsOf(action) {
+  if (action.kind === 'flag' || action.kind === 'discard') return [action.folder]
+  if (action.kind === 'move') return [action.folder, action.destination]
+  if (action.kind === 'restore') return [action.move.from, action.move.to]
+  if (action.kind === 'make') return [action.path]
+  if (action.kind === 'rename') return [action.from, action.to]
+  if (action.kind === 'delete') return action.paths
+  return []
+}
+
+/** Whether `path` is the folder `folder` or one in it. */
+function within(accountId, path, folder) {
+  const delimiter = cache.folderDelimiter(accountId) ?? '/'
+  return path === folder || path.startsWith(folder + delimiter)
 }
 
 /**

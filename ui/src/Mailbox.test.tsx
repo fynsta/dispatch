@@ -170,4 +170,8 @@ describe('describeFilter', () => {
   it('names the folder as the sidebar does', () => {
     expect(describeFilter({ when: { to: 'team', attachment: true }, then: { archive: true, star: true } })).toBe('Mail to team, with attachments → archive, star')
   })
+
+  it('says a block is for that address alone', () => {
+    expect(describeFilter({ when: { sender: 'anne@company.com' }, then: { trash: true } })).toBe('Mail from anne@company.com only → delete')
+  })
 })

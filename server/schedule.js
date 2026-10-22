@@ -12,9 +12,11 @@ import * as smtp from './send.js'
  *     a conversation waiting in the Snoozed folder `from`, which goes to the inbox `to` at `at`. It is like the record
  *     `mail.move` returns, so waking it is `mail.restore`; `ids` and `threadId` recognise replies to it. Snoozed or woken
  *     offline, the move waits in the outbox (outbox.js), and a message waiting in Snoozed has a stand-in UID until it is done.
- *   { id, kind: 'send', at, draft, soon }
+ *   { id, kind: 'send', at, draft, soon, sending }
  *     a message to send at `at`; with `draft.remind`, a reminder follows once it is sent. With `soon`, one sent while its
  *     server could not be reached, which goes as soon as it can, and waits for that rather than going back to Drafts.
+ *     `sending` says since when it is being sent: it leaves the schedule only once it went or is back in Drafts. One found
+ *     still so when Dispatch starts again may have gone or not, so it is not sent again but put in Drafts, and told of.
  *   { id, kind: 'remind', at, accountId, messageId, subject, to }
  *     a message sent with "remind me if no reply", which comes back to the inbox at `at` unless someone has answered it.
  * A job that fails is tried again a minute later.
@@ -162,10 +164,10 @@ export function sendLater(draft, at, { soon = false } = {}) {
   return id
 }
 
-/** Takes a message off the schedule and returns it, to be written on; null once it has gone. */
+/** Takes a message off the schedule and returns it, to be written on; null once it has gone, or while it is being sent. */
 export function unschedule(id) {
   const job = jobs().find((j) => j.id === id && j.kind === 'send')
-  if (!job) return null
+  if (!job || job.id === sendingNow) return null
   update((list) => list.filter((j) => j.id !== id))
   log.info('schedule: taken off to write on', { job: id })
   changed()
@@ -173,10 +175,11 @@ export function unschedule(id) {
 }
 
 let running = false
+let sendingNow = null // the ID of the message being sent now
 
-/** Sends at once what waited for an account that was offline and answers again. */
+/** Sends at once what waited for an account that was offline and answers again, and puts what may have gone in Drafts. */
 export function resume(accountId) {
-  const waiting = (j) => j.soon && j.draft.accountId === accountId
+  const waiting = (j) => (j.soon || j.sending) && j.draft.accountId === accountId
   if (!jobs().some(waiting)) return
   update((list) => list.map((j) => (waiting(j) ? { ...j, retry: undefined } : j)))
   run()
@@ -189,9 +192,9 @@ async function run() {
     for (;;) {
       const now = Date.now()
       // What waits for an offline account goes once it answers, which runs this again.
-      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !(j.soon && reach.isDown(j.draft.accountId)))
+      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)))
       if (!job) break
-      await { send, snooze: wake, remind: followUp }[job.kind](job)
+      await (job.sending ? unsure(job) : { send, snooze: wake, remind: followUp }[job.kind](job))
     }
   } catch (error) {
     // Nothing is left to hear of it otherwise; the next run, 20 seconds on, tries again.
@@ -252,42 +255,104 @@ async function followUp(job) {
 }
 
 /**
- * Sends a scheduled message. It leaves the schedule first, so that nothing can send it twice; if sending fails it goes
- * back to Drafts, and only if that fails too does it stay scheduled, to be tried again. A message that went out but could
- * not be saved to Sent was sent, and is told as such.
+ * Whether a message whose sending failed may have reached the server all the same: the connection broke, or timed out, once
+ * it was up, perhaps after the server had the whole message but before it said so. Nodemailer calls such a break 'CONN'
+ * whatever was being said; what never connected, or what the server answered, is told apart from it.
+ */
+export function mayHaveGone(error) {
+  if (!error || error.responseCode) return false
+  if (error.errors?.length) return error.errors.some(mayHaveGone)
+  const code = error.originalCode ?? error.code
+  if (['ECONNRESET', 'EPIPE', 'ECONNABORTED'].includes(code)) return true
+  if (code === 'ETIMEDOUT' || error.code === 'ETIMEDOUT') return error.timeoutType === 'SOCKET_TIMEOUT'
+  return error.code === 'ECONNECTION' && !/^Cannot connect/.test(error.message ?? '')
+}
+
+/**
+ * Sends a scheduled message. It is marked as being sent first, so that nothing sends it twice, and leaves the schedule once
+ * it went; if sending fails it goes back to Drafts, and only if that fails too does it stay scheduled, to be tried again. A
+ * message that went out but could not be saved to Sent was sent, and is told as such. One that may have gone, as when
+ * the connection broke while it was being sent, is not sent again but put in Drafts, as one found being sent at start is.
  */
 async function send(job) {
-  update((list) => list.filter((j) => j.id !== job.id))
-  changed()
   const { draft } = job
   const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
-  if (!listAccounts().some((a) => a.id === draft.accountId)) {
-    log.warn('schedule: not sent, its account was removed', { job: job.id, account: draft.accountId })
-    return emit({ type: 'notice', text: `${name} was not sent: its account was removed from Dispatch.`, alert: true })
-  }
+  // Without its account it can be neither sent nor put in Drafts; it stays, to be taken off and sent from another.
+  if (!listAccounts().some((a) => a.id === draft.accountId)) return orphaned(job, name)
   const account = getAccount(draft.accountId)
+  const sending = new Date().toISOString()
+  const setAside = (fields) => update((list) => list.map((j) => (j.id === job.id ? { ...j, ...fields } : j)))
+  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
+  setAside({ sending })
+  sendingNow = job.id
+  changed()
   try {
     const messageId = draft.remind ? messageIdFor(account) : undefined
-    const unsaved = await smtp.send(account, { ...draft, messageId })
+    let unsaved
+    try {
+      unsaved = await smtp.send(account, { ...draft, messageId })
+    } catch (e) {
+      const gone = mayHaveGone(e)
+      // Sent offline, it waits for the server rather than going back to Drafts, which are on the server too.
+      if (job.soon && reach.unreachable(e) && !gone) {
+        setAside({ sending: undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) })
+        log.warn('schedule: not sent yet, the server cannot be reached', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+        return changed()
+      }
+      try {
+        await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+        remove()
+        log.warn(gone ? 'schedule: may have been sent, put back in Drafts' : 'schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
+        const text = gone
+          ? `${name} may or may not have been sent: the connection broke while it was (${reason(e)}). It is in Drafts; look in Sent before sending it again.`
+          : `${name} was not sent (${reason(e)}). It is in Drafts.`
+        emit({ type: 'notice', text, alert: true })
+      } catch (drafts) {
+        // One that may have gone stays marked, so that the next try puts it in Drafts rather than send it again.
+        setAside({ sending: gone ? sending : undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) })
+        log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e, drafts })
+      }
+      return changed()
+    }
+    remove()
     log.info('schedule: sent', { job: job.id, account: account.id })
     if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
     if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
     else emit({ type: 'notice', text: `Sent ${name}` })
-  } catch (e) {
-    // Sent offline, it waits for the server rather than going back to Drafts, which are on the server too.
-    if (job.soon && reach.unreachable(e)) {
-      update((list) => [...list, { ...job, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) }])
-      log.warn('schedule: not sent yet, the server cannot be reached', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
-      return changed()
-    }
-    try {
-      await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
-      log.warn('schedule: not sent, put back in Drafts', { job: job.id, account: account.id, error: e })
-      emit({ type: 'notice', text: `${name} was not sent (${reason(e)}). It is in Drafts.`, alert: true })
-    } catch (drafts) {
-      update((list) => [...list, { ...job, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) }])
-      log.error('schedule: not sent, nor put back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e, drafts })
-      changed()
-    }
+    changed()
+  } finally {
+    sendingNow = null
   }
+}
+
+/**
+ * A message found being sent, as when Dispatch quit or crashed while it was: it may have gone or not, so rather than send
+ * it again it goes back to Drafts, and the user is told to look in Sent; until it can, it stays as it is.
+ */
+async function unsure(job) {
+  const { draft } = job
+  const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
+  if (!listAccounts().some((a) => a.id === draft.accountId)) return orphaned(job, name)
+  const account = getAccount(draft.accountId)
+  try {
+    await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+    update((list) => list.filter((j) => j.id !== job.id))
+    log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
+    emit({ type: 'notice', text: `${name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.`, alert: true })
+  } catch (e) {
+    update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+    log.warn('schedule: could not put a message that was being sent back in Drafts', { job: job.id, account: account.id, retry: `${RETRY / 1000}s`, error: e })
+  }
+  changed()
+}
+
+/** A message whose account was removed stays on the schedule, told of once, for the user to take off and send from another. */
+function orphaned(job, name) {
+  const error = 'its account was removed from Dispatch'
+  update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error } : j)))
+  if (job.error !== error) {
+    log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
+    emit({ type: 'notice', text: `${name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.`, alert: true })
+  }
+  changed()
 }

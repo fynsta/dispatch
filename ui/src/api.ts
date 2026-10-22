@@ -175,6 +175,8 @@ export type Draft = {
   attachments: Attachment[]
   /** Where the draft is saved in its account's Drafts folder, once it is. */
   saved?: Saved
+  /** The ID it is kept by on this Mac while it is written, and until it is sent or in Drafts (see server/kept.js). */
+  kept?: string
   /** When the message comes back to the inbox if nobody has answered it by then. */
   remind?: string
   /** Whether it goes signed with the account's certificate, where not as the account's settings say. */
@@ -303,6 +305,8 @@ export type Correspondent = {
   last: string | null
 }
 /** What waits: snoozed conversations, by the messages in their Snoozed folder, and mail to send later. */
+/** A draft kept on this Mac that Drafts has not taken yet, and why not, if it refused; see server/kept.js. */
+export type KeptDraft = { id: string; accountId: string; to: string; subject: string; at: string; error: string | null }
 export type Scheduled = {
   snoozed: { id: string; at: string; accountId: string; folder: string; messages: { uid?: number; messageId: string | null }[] }[]
   /**
@@ -389,7 +393,8 @@ export type Audience = 'all' | 'contacts' | 'organisation'
 export type AutoReply = { enabled: boolean; subject: string; text: string; start: string | null; end: string | null; audience: Audience }
 /** What the account's host can do with an auto-reply, and the one it has; null where it takes none. */
 export type AutoReplyState = { where: Keeper; audiences: Audience[]; schedule: boolean; value: AutoReply } | null
-export type FilterWhen = { from?: string; to?: string; subject?: string; words?: string; attachment?: boolean }
+/** `from` is a sender's address or name containing the words; `sender`, as a block saves, that address and no other. */
+export type FilterWhen = { from?: string; sender?: string; to?: string; subject?: string; words?: string; attachment?: boolean }
 export type FilterThen = { folder?: string; archive?: boolean; read?: boolean; star?: boolean; trash?: boolean }
 export type Filter = { id: string; when: FilterWhen; then: FilterThen }
 /** The account's filters, what its host lets them do, and those made elsewhere that only show as words. */

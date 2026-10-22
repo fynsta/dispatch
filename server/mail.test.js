@@ -819,6 +819,57 @@ describe('move', () => {
     const undo = await mail.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
     expect(undo.messages).toEqual([{ was: 1, uid: undefined, messageId: '<1@x>' }])
   })
+
+  it('deletes in Trash only what it was asked to where the host has no UID EXPUNGE, leaving what another app marked deleted', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false })
+    const [marked, doomed] = host.add('Trash', [{ flags: ['\\Deleted'] }, {}])
+    await mail.move(imapAccount(), 'Trash', items([doomed]), { role: 'trash' })
+    expect(host.messages('Trash')).toEqual([marked])
+    expect([...marked.flags]).toEqual(['\\Deleted'])
+  })
+
+  it('moves by copying and deleting where the host has no MOVE, leaving what another app marked deleted', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false, move: false })
+    const [marked, archived] = host.add('INBOX', [{ flags: ['\\Deleted'] }, { messageId: '<2@x>' }])
+    const undo = await mail.move(imapAccount(), 'INBOX', items([archived]), { role: 'archive' })
+    expect(undo.messages).toEqual([{ was: 2, uid: undefined, messageId: '<2@x>' }])
+    expect(host.messages('INBOX')).toEqual([marked])
+    expect([...marked.flags]).toEqual(['\\Deleted'])
+    expect(host.messages('Archive').map((m) => m.envelope.messageId)).toEqual(['<2@x>'])
+    expect(host.called('messageMove')).toHaveLength(0)
+  })
+
+  it('gives the new UIDs of a move without MOVE where the host says them', async () => {
+    host = new FakeHost('imap.example.com', { move: false })
+    host.add('Archive', {})
+    const messages = host.add('INBOX', [{ messageId: '<1@x>' }])
+    const undo = await mail.move(imapAccount(), 'INBOX', items(messages), { role: 'archive' })
+    expect(undo.messages).toEqual([{ was: 1, uid: 2, messageId: '<1@x>' }])
+    expect(host.messages('INBOX')).toHaveLength(0)
+  })
+
+  it('says when the host refuses to delete in Trash, and the copy keeps the messages', async () => {
+    host.refuseExpunge = true
+    const messages = host.add('Trash', [{}])
+    await expect(mail.move(imapAccount(), 'Trash', items(messages), { role: 'trash' })).rejects.toThrow('The server would not delete the messages.')
+    expect(host.messages('Trash')).toHaveLength(1)
+  })
+})
+
+describe('emptyFolder', () => {
+  it('deletes everything in the folder for good and says how much', async () => {
+    host.add('Trash', [{}, {}])
+    host.add('INBOX', [{}])
+    expect(await mail.emptyFolder(imapAccount(), 'Trash')).toBe(2)
+    expect(host.messages('Trash')).toHaveLength(0)
+    expect(host.messages('INBOX')).toHaveLength(1)
+  })
+
+  it('says when the host refuses', async () => {
+    host.refuseExpunge = true
+    host.add('Trash', [{}])
+    await expect(mail.emptyFolder(imapAccount(), 'Trash')).rejects.toThrow('The server would not delete the messages.')
+  })
 })
 
 describe('restore', () => {
@@ -1000,6 +1051,19 @@ describe('sent mail and drafts', () => {
     expect(gmail.messages('[Gmail]/Drafts')).toHaveLength(0)
     expect(gmail.messages('[Gmail]/Trash')).toHaveLength(0)
     expect(gmail.called('messageDelete')[0].path).toBe('[Gmail]/Trash')
+  })
+
+  it('says when the host refuses to delete a discarded draft', async () => {
+    host.refuseExpunge = true
+    host.add('Drafts', [{}])
+    await expect(mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: 1 })).rejects.toThrow('The server would not delete the messages.')
+  })
+
+  it('discards a draft where the host has no UID EXPUNGE, leaving what another app marked deleted', async () => {
+    host = new FakeHost('imap.example.com', { uidplus: false })
+    const [marked] = host.add('Drafts', [{ flags: ['\\Deleted'] }, {}])
+    await mail.discardDraft(imapAccount(), { folder: 'Drafts', uid: 2 })
+    expect(host.messages('Drafts')).toEqual([marked])
   })
 
   it('discards nothing that was never saved', async () => {

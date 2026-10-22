@@ -197,6 +197,11 @@ describe('sieveScript', () => {
     expect(text).toContain('if allof (address :contains "from" "spam") {\n  fileinto "Trash";\n}')
   })
 
+  it('matches a sender’s whole address, in any case, not addresses that have it in them', () => {
+    const text = mailbox.sieveScript({ rules: [{ id: 'r1', when: { sender: 'anne@company.com' }, then: { trash: true } }] }, options)
+    expect(text).toContain('if allof (address :all :is "from" "anne@company.com") {\n  fileinto "Trash";\n}')
+  })
+
   it('needs the extensions it uses', () => {
     expect(() => mailbox.sieveScript({ rules: [{ when: { words: 'x' }, then: { read: true } }] }, { extensions: ['imap4flags'] })).toThrow('lacks body')
   })
@@ -284,6 +289,29 @@ describe('filters', () => {
   it('asks for access when Microsoft has none for the mailbox’s settings', async () => {
     mocks.oauth.accessToken.mockRejectedValueOnce(new Error('AADSTS65001: The user or administrator has not consented.'))
     await expect(mailbox.filters(account('microsoft', 'me@company.com'))).rejects.toMatchObject({ access: 'microsoft' })
+  })
+
+  it('blocks one sender exactly: in Gmail by the address, in Outlook by fromAddresses, which it reads back', async () => {
+    routes['GET labels'] = labels
+    routes['POST settings/filters'] = { id: 'f9' }
+    routes['GET settings/filters'] = { filter: [] }
+    await mailbox.saveFilter(account('google', 'me@gmail.com'), { when: { sender: ' Anne@Company.com ' }, then: { trash: true } })
+    expect(calls.find((c) => c.key === 'POST settings/filters').body.criteria).toEqual({ from: 'anne@company.com' })
+
+    const sent = []
+    routes['GET me/mailFolders/inbox'] = { id: 'in' }
+    routes['GET me/mailFolders/archive'] = { id: 'ar' }
+    routes['GET me/mailFolders'] = { value: [] }
+    routes['GET me/mailFolders/inbox/messageRules'] = () => ({ value: sent })
+    routes['POST me/mailFolders/inbox/messageRules'] = (body) => (sent.push({ ...body, id: 'r1' }), {})
+    const { rules } = await mailbox.saveFilter(account('microsoft', 'me@company.com'), { when: { sender: 'anne@company.com' }, then: { trash: true } })
+    expect(sent[0].conditions).toEqual({ fromAddresses: [{ emailAddress: { address: 'anne@company.com' } }] })
+    expect(sent[0].displayName).toBe('Mail from anne@company.com: delete')
+    expect(rules).toEqual([{ id: 'r1', when: { sender: 'anne@company.com' }, then: { trash: true } }])
+  })
+
+  it('refuses a sender that is no address', async () => {
+    await expect(mailbox.saveFilter(account('password', 'me@example.com'), { when: { sender: 'company.com' }, then: { trash: true } })).rejects.toThrow('“company.com” is no address.')
   })
 
   it('keeps filters in Dispatch for hosts without Sieve', async () => {

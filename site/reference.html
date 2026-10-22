@@ -163,7 +163,9 @@ npm run package</code></pre>
             <p>
               Over an account's Trash, <strong>Clear Trash</strong> deletes everything in it for good. It asks first, with how many messages go:
               <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them. Over the Trash of All accounts, <strong>Clear Trash of all accounts</strong> empties
-              every account's at once. It asks first in red, with how many messages go from each: <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them.
+              every account's at once. It asks first in red, with how many messages go from each: <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them. <kbd>↵</kbd> waits
+              until they are counted. While something you did offline still waits for an account, such as a message moved out of Trash, its Trash is cleared only
+              once that is done.
             </p>
 
             <h3>Gmail labels</h3>
@@ -233,7 +235,7 @@ npm run package</code></pre>
               contacts, which signing in leaves out. Nothing else is changed: Dispatch never edits or deletes a contact.
             </p>
             <p>
-              <strong>Block</strong> puts a filter in each account that sends their mail to Trash, where the account keeps its filters (Gmail, Outlook or
+              <strong>Block</strong> puts a filter in each account that sends mail from their address to Trash (that address only, not others with it in them), where the account keeps its filters (Gmail, Outlook or
               Sieve, else Dispatch's own), so it works with Dispatch closed; what is in the inbox from them goes to Trash at once, and <kbd>Z</kbd> takes both
               back. The menu then offers <strong>Unblock</strong>, and Settings → Views lists everyone blocked. The filters show in Filters too.
             </p>
@@ -377,7 +379,7 @@ npm run package</code></pre>
               <tbody>
                 <tr><td><kbd>E</kbd></td><td><strong>Done.</strong> Archives it: out of the inbox, into Done (Archive, or Gmail's All Mail).</td></tr>
                 <tr><td><kbd>H</kbd></td><td><strong>Snooze</strong> until later. See below.</td></tr>
-                <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td><strong>Delete</strong>, to Trash.</td></tr>
+                <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td><strong>Delete</strong>, to Trash. What is in Trash already goes for good, so there it asks first, and can't be undone.</td></tr>
                 <tr><td><kbd>S</kbd></td><td><strong>Star</strong> or unstar.</td></tr>
                 <tr><td><kbd>⇧U</kbd></td><td><strong>Mark read or unread.</strong></td></tr>
                 <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name; a name no folder has makes that folder.</td></tr>
@@ -388,6 +390,11 @@ npm run package</code></pre>
                 <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, label, star or read change, and a send for five seconds after it, or as long as Settings → General says. <kbd>⌘Z</kbd> does the same.</td></tr>
               </tbody>
             </table>
+            <p>
+              Held down, these keys act once, not on one conversation after another. The selection stays on its conversation as new mail comes in above it; if the
+              conversation leaves the list, as when another device moves it, the selection goes to the one in its place, and for a moment the keys do nothing, so
+              they don't act on mail you haven't seen.
+            </p>
 
             <h3>Many at once</h3>
             <p>
@@ -448,6 +455,12 @@ npm run package</code></pre>
               To, Cc and Bcc suggest the people you write to and hear from, from all your mail on this Mac, and your saved contacts; those you write to most come
               first, and <kbd>↵</kbd> takes the suggestion. What you write is saved to the account's Drafts folder
               as you go, and opening a draft carries on with it.
+            </p>
+            <p>
+              It is kept on this Mac too, a moment after each change, so nothing typed is lost to a quit, a crash or a server out of reach. A draft closed while
+              Drafts can't take it, as offline, stays on this Mac and goes to Drafts once its account answers; until then <kbd>⌘K</kbd> lists it, to open. One still
+              open as Dispatch quit goes to Drafts when it next starts, and Dispatch says so. A message whose send fails while you are writing another opens in a
+              window of its own, or goes to Drafts, rather than taking that one's place.
             </p>
 
             <h3>Drafts in windows of their own</h3>
@@ -753,6 +766,7 @@ npm run package</code></pre>
                   <li>Show / Hide person panel <kbd>I</kbd></li>
                   <li>Show / Hide the day <kbd>D</kbd></li>
                   <li>Edit a message waiting to be sent later, or for a connection</li>
+                  <li>Open a draft kept on this Mac that Drafts hasn't taken yet</li>
                   <li>Call off a change waiting for a connection</li>
                   <li>Try again now, offline</li>
                   <li>Stop waiting for a reply to a message</li>

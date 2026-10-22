@@ -79,4 +79,5 @@ export default {
   'Each account’s mail server keeps it where it can, else Dispatch runs it.': 'Der Mailserver jedes Kontos bewahrt ihn auf, wo er kann, sonst wendet Dispatch ihn an.',
   'It offers what every one of these accounts can do.': 'Angeboten wird, was jedes dieser Konten kann.',
   'Add to {n} accounts': 'Zu {n} Konten hinzufügen',
+  'from {who} only': 'nur von {who}',
 } satisfies Record<string, string>

@@ -1,7 +1,8 @@
 import { needsAccess } from './apis.js'
 import { CALENDAR_SCOPE } from './graph.js'
 import { NO_ALARM } from './events.js'
-import { fold, stamp, wallIn } from './ical.js'
+import { htmlToText } from './format.js'
+import { calendarOf, fold, stamp, text, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
 
 /*
@@ -44,13 +45,13 @@ export async function checkAccess(account) {
   return GRAPH
 }
 
-/** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants. */
+/** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants, and with events' notes as plain text. */
 async function graph(account, url, { method = 'GET', body } = {}) {
   const response = await fetch(url.startsWith('http') ? url : `${GRAPH}/${url}`, {
     method,
     headers: {
       authorization: `Bearer ${await token(account)}`,
-      prefer: 'outlook.timezone="UTC", odata.maxpagesize=200',
+      prefer: 'outlook.timezone="UTC", outlook.body-content-type="text", odata.maxpagesize=200',
       ...(body && { 'content-type': 'application/json' }),
     },
     body: body && JSON.stringify(body),
@@ -146,7 +147,8 @@ function icsOf(account, event) {
   if (event.subject) lines.push(`SUMMARY:${escape(event.subject)}`)
   const where = event.location?.displayName || (event.locations ?? []).map((l) => l.displayName).filter(Boolean).join('; ')
   if (where) lines.push(`LOCATION:${escape(where)}`)
-  if (event.bodyPreview) lines.push(`DESCRIPTION:${escape(event.bodyPreview)}`)
+  const notes = notesOf(event)
+  if (notes) lines.push(`DESCRIPTION:${escape(notes)}`)
   if (event.showAs === 'free') lines.push('TRANSP:TRANSPARENT')
   if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${name(event.organizer.emailAddress)}:mailto:${event.organizer.emailAddress.address}`)
   const me = account.email.toLowerCase()
@@ -167,6 +169,16 @@ function icsOf(account, event) {
   else if (Number.isFinite(event.reminderMinutesBeforeStart)) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${event.reminderMinutesBeforeStart}M`, 'END:VALARM')
   lines.push('END:VEVENT', 'END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+/**
+ * An event's notes, all of them, as text: its body, which Graph gives as text when asked to, or else as HTML. Its
+ * bodyPreview has only the first 255 characters, which sent back as the notes would lose the rest, and a meeting's join link.
+ */
+function notesOf(event) {
+  const { content, contentType } = event.body ?? {}
+  if (!content) return event.bodyPreview ?? ''
+  return (contentType?.toLowerCase() === 'html' ? htmlToText(content) : content).replace(/\r\n?/g, '\n').trim()
 }
 
 // --- Writing
@@ -219,6 +231,9 @@ export async function create(account, calendar, draft) {
 export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
   const { href, was, repeats } = resource
   const body = bodyOf(draft, account)
+  // Notes as they were stay as Outlook has them, in HTML with a meeting's join block, rather than as their text.
+  const event = resource.ics && calendarOf(resource.ics)?.events[0]
+  if (body.body && event && body.body.content === text(event, 'DESCRIPTION')) delete body.body
   if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
   const series = seriesOf(resource)
   if (draft.start && was) {

@@ -1,7 +1,8 @@
 import { app, safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
+import * as log from './log.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } },
 // and once its calendars show, calendar: { url } where they come from (see caldav.js and gcal.js),
@@ -9,24 +10,62 @@ import { join } from 'node:path'
 // Its password or OAuth refresh token is stored apart, encrypted with a key macOS keeps in the Keychain.
 const file = (name) => join(app.getPath('userData'), name)
 
+/**
+ * A file of the app data, parsed; `fallback` when there is none yet. One that does not parse is moved aside, to
+ * `<name>.broken-<time>`, so that the next write, starting from the fallback, does not take the only copy of what was in
+ * it; any other failure to read it throws, rather than passing for an empty store that a write would then make so.
+ */
 function read(name, fallback) {
+  let text
   try {
-    return JSON.parse(readFileSync(file(name), 'utf8'))
+    text = readFileSync(file(name), 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback
+    throw error
+  }
+  try {
+    return JSON.parse(text)
   } catch {
+    const kept = `${name}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    try {
+      renameSync(file(name), file(kept))
+      log.warn('accounts: a file did not read, and is kept aside', { file: name, kept })
+    } catch (error) {
+      // Not kept aside, writing over it would lose it: better to fail than to start empty.
+      log.error('accounts: a file did not read, nor could it be kept aside', { file: name, error })
+      throw error
+    }
     return fallback
   }
 }
 
+/** Writes a file of the app data whole or not at all: to another file beside it, the user's alone, then renamed over it. */
 function write(name, value) {
   mkdirSync(app.getPath('userData'), { recursive: true })
-  writeFileSync(file(name), JSON.stringify(value, null, 2), { mode: 0o600 })
+  const temporary = file(`.${name}.${process.pid}.${randomUUID()}.tmp`)
+  const fd = openSync(temporary, 'w', 0o600)
+  try {
+    writeSync(fd, JSON.stringify(value, null, 2))
+    fsyncSync(fd)
+  } catch (error) {
+    closeSync(fd)
+    unlinkSync(temporary)
+    throw error
+  }
+  closeSync(fd)
+  try {
+    renameSync(temporary, file(name))
+  } catch (error) {
+    unlinkSync(temporary)
+    throw error
+  }
 }
 
 export const listAccounts = () => read('accounts.json', [])
 
 export function getAccount(id) {
   const account = listAccounts().find((a) => a.id === id)
-  if (!account) throw new Error('That account no longer exists.')
+  if (!account) throw Object.assign(new Error('That account no longer exists.'), { code: 'NO_ACCOUNT' })
   return account
 }
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
-import { FakeHost } from '../test/fake-imap.js'
+import { FakeHost, ImapFlow } from '../test/fake-imap.js'
 import { saveAccount, setSecret } from './accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
@@ -112,5 +112,22 @@ describe('unread counts', () => {
     const asked = host.called('status').length
     expect(await mail.unread(account)).toBe(2)
     expect(host.called('status')).toHaveLength(asked)
+  })
+})
+
+describe('a search that fails', () => {
+  it('stops the folder’s sync without taking anything out of the copy', async () => {
+    host.add('INBOX', [{ subject: 'One' }, { subject: 'Two' }])
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(2)
+    // Something came, so the next sync compares the UIDs; ImapFlow answers a SEARCH that failed with false.
+    host.add('INBOX', { subject: 'Three' })
+    const search = vi.spyOn(ImapFlow.prototype, 'search').mockResolvedValue(false)
+    await sync.soon(account, 'INBOX')
+    expect(search).toHaveBeenCalled()
+    expect(cache.count(account.id, 'INBOX')).toBe(2)
+    search.mockRestore()
+    await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(3)
   })
 })

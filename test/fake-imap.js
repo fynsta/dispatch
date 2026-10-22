@@ -103,13 +103,14 @@ function bodyOf(source) {
 
 export class FakeHost {
   /**
-   * `uidplus: false` answers moves and appends without the new UIDs; `headersEnd` is what follows fetched header fields,
-   * which some hosts leave out.
+   * `uidplus: false` answers moves and appends without the new UIDs, and has no UID EXPUNGE; `move: false` has no MOVE;
+   * `headersEnd` is what follows fetched header fields, which some hosts leave out.
    */
-  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.' } = {}) {
+  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, move = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.' } = {}) {
     this.name = name
     this.greeting = greeting
     this.uidplus = uidplus
+    this.move = move
     this.headersEnd = headersEnd
     this.mailboxes = new Map()
     this.clients = new Set()
@@ -119,6 +120,8 @@ export class FakeHost {
     // What the host answers every DELETE with, refusing it, if set.
     this.refuseDelete = null
     this.refuseMove = false
+    // Whether the host refuses to delete messages for good, answering EXPUNGE with NO.
+    this.refuseExpunge = false
     this.failConnect = 0
     this.down = false
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
@@ -209,6 +212,7 @@ export class FakeImapFlow extends EventEmitter {
     }
     this.usable = true
     this.greeting = this.host.greeting
+    this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : [])])
     this.host.clients.add(this)
   }
 
@@ -314,6 +318,7 @@ export class FakeImapFlow extends EventEmitter {
 
   matches(m, query) {
     if (query.all) return true
+    if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
@@ -383,10 +388,24 @@ export class FakeImapFlow extends EventEmitter {
     return this.host.uidplus ? { path: this.mailbox.path, destination, uidMap } : { path: this.mailbox.path, destination }
   }
 
+  async messageCopy(range, destination, options = {}) {
+    this.record('messageCopy', range, destination, options)
+    if (this.host.refuseMove) return false
+    this.host.box(destination)
+    const uidMap = new Map()
+    for (const { m } of this.resolve(range, options.uid)) uidMap.set(m.uid, this.host.put(destination, m).uid)
+    return this.host.uidplus ? { path: this.mailbox.path, destination, uidMap } : { path: this.mailbox.path, destination }
+  }
+
+  /** Marks the messages \Deleted and expunges: by UID with UIDPLUS, else every message marked \Deleted, as ImapFlow does. */
   async messageDelete(range, options = {}) {
     this.record('messageDelete', range, options)
     const messages = this.host.messages(this.mailbox.path)
-    for (const { m } of this.resolve(range, options.uid)) messages.splice(messages.indexOf(m), 1)
+    const doomed = this.resolve(range, options.uid).map(({ m }) => m)
+    doomed.forEach((m) => m.flags.add('\\Deleted'))
+    if (this.host.refuseExpunge) return false
+    const gone = this.host.uidplus && options.uid ? doomed : messages.filter((m) => m.flags.has('\\Deleted'))
+    for (const m of gone) messages.splice(messages.indexOf(m), 1)
     return true
   }
 

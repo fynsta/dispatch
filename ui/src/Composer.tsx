@@ -35,8 +35,11 @@ type Props = {
   onSend: (draft: Draft) => void
   /** Sending later is the app's too. */
   onSendLater: (draft: Draft, at: Date) => void
-  /** Closed with the draft saved where `saved` says, or discarded with nothing saved. */
-  onClose: (saved?: Saved) => void
+  /**
+   * Closed with the draft saved where `saved` says, or discarded with nothing saved; `kept` when Drafts could not take it
+   * as it was last written, and it is kept on this Mac until it can.
+   */
+  onClose: (saved?: Saved, kept?: boolean) => void
   /** Where drafts can have windows of their own: closed here, saved, to go on in one. */
   onPopOut?: (draft: Draft) => void
   /** In a window of its own, it is all the window shows, and the window's title is its subject. */
@@ -102,6 +105,8 @@ export function Composer(props: Props) {
   const done = useRef(false)
   const latest = useRef(draft)
   latest.current = draft
+  // And on this Mac, a moment after each change, so that what is typed outlives a quit and a Drafts folder out of reach.
+  const kept = initial.kept ?? ''
 
   // A reply starts at the top of the body, above the quote.
   useEffect(() => {
@@ -230,6 +235,15 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
+  useEffect(() => {
+    if (!kept || (isEmpty(draft) && !saved.current)) return
+    const timer = setTimeout(() => done.current || keep(draft), 400)
+    return () => clearTimeout(timer)
+  }, [draft])
+
+  const keep = (d: Draft, open = true) => api('kept', { id: kept, draft: { ...d, saved: saved.current }, open }).catch(() => {})
+  const unkeep = () => kept && api(`kept/${kept}`, undefined, 'DELETE').catch(() => {})
+
   function save(d: Draft) {
     saving.current = saving.current.then(async () => {
       const content = contentOf(d)
@@ -240,7 +254,8 @@ export function Composer(props: Props) {
         lastSaved.current = content
         setStatus(t('Saved'))
       } catch (e) {
-        setStatus(t('Not saved: {error}', { error: (e as Error).message }))
+        const error = (e as Error).message
+        setStatus(kept ? t('Kept on this Mac, not in Drafts: {error}', { error }) : t('Not saved: {error}', { error }))
       }
     })
     return saving.current
@@ -322,6 +337,7 @@ export function Composer(props: Props) {
     if (arriving.length) return setQueued({ then: 'send' })
     await save(draft)
     done.current = true
+    if (kept) await keep(draft)
     onSend(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }))
   }
 
@@ -329,6 +345,7 @@ export function Composer(props: Props) {
     if (arriving.length) return setQueued({ then: 'later', at })
     await save(draft)
     done.current = true
+    if (kept) await keep(draft)
     onSendLater(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }), at)
   }
 
@@ -338,6 +355,7 @@ export function Composer(props: Props) {
     if (arriving.length) return setQueued({ then: 'window' })
     await save(draft)
     done.current = true
+    if (kept) await keep(draft)
     onPopOut({ ...draft, saved: saved.current })
   }
 
@@ -453,12 +471,20 @@ export function Composer(props: Props) {
     e.stopPropagation()
   }
 
-  /** Closing keeps the draft in Drafts. */
+  /**
+   * Closing keeps the draft in Drafts. One Drafts cannot take now, as offline, is kept on this Mac, and goes to Drafts
+   * once it can.
+   */
   async function close() {
     if (arriving.length) return setQueued({ then: 'close' })
-    await save(draft)
+    const d = latest.current
+    await save(d)
     done.current = true
-    onClose(saved.current)
+    const inDrafts = contentOf(d) === lastSaved.current || (isEmpty(d) && !saved.current)
+    if (inDrafts) unkeep()
+    else if (kept) await keep(d, false)
+    if (inDrafts || !kept) onClose(saved.current)
+    else onClose(saved.current, true)
   }
 
   async function discard() {
@@ -466,6 +492,7 @@ export function Composer(props: Props) {
     done.current = true
     await saving.current
     if (saved.current) api('drafts/discard', saved.current).catch(() => {})
+    unkeep()
     onClose()
   }
 

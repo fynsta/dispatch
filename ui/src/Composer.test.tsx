@@ -207,6 +207,47 @@ describe('sending later', () => {
   })
 })
 
+describe('kept on this Mac', () => {
+  it('keeps what is written a moment after each change, before Drafts has it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ kept: 'k1' })
+    type(body(), 'First thoughts')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+    expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'First thoughts', kept: 'k1' }), open: true })
+  })
+
+  it('closes a draft Drafts can’t take, keeping it on this Mac to go there later', async () => {
+    const { server, onClose } = open({ kept: 'k1' })
+    server.on('POST drafts', () => {
+      throw new Refusal('imap.example.com can’t be reached.')
+    })
+    type(body(), 'Written offline')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined, true))
+    expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'Written offline' }), open: false })
+  })
+
+  it('lets the copy go once Drafts has the draft as it was last written', async () => {
+    const { server, onClose } = open({ kept: 'k1' })
+    type(body(), 'Some thoughts')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result))
+    expect(server.requests('DELETE kept/k1')).toHaveLength(1)
+  })
+
+  it('says a draft Drafts refused is kept here', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ kept: 'k1' })
+    server.on('POST drafts', () => {
+      throw new Refusal('me@example.com has no Drafts folder.')
+    })
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    await waitFor(() => expect(status()).toBe('Kept on this Mac, not in Drafts: me@example.com has no Drafts folder.'))
+  })
+})
+
 describe('closing', () => {
   it('keeps the draft when Escape closes', async () => {
     const { server, onClose } = open()

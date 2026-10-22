@@ -294,14 +294,14 @@ describe('sending later', () => {
 })
 
 describe('sending what is due', () => {
-  it('sends the message, after taking it off the schedule', async () => {
+  it('sends the message, marked as being sent meanwhile, and takes it off the schedule once it went', async () => {
     let scheduledWhileSending
     smtp.send.mockImplementation(async () => {
       scheduledWhileSending = jobs()
     })
     await begin([sendJob()])
     expect(smtp.send).toHaveBeenCalledWith(account, sendJob().draft)
-    expect(scheduledWhileSending).toEqual([])
+    expect(scheduledWhileSending).toEqual([{ ...sendJob(), sending: NOW.toISOString() }])
     expect(jobs()).toEqual([])
     expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
   })
@@ -375,11 +375,94 @@ describe('sending what is due', () => {
     expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (unknown error). It is in Drafts.', alert: true })
   })
 
-  it('says a message was not sent when its account was removed', async () => {
+  it('keeps a message whose account was removed, and says so once', async () => {
     await begin([sendJob({}, { accountId: 'removed' })])
     expect(smtp.send).not.toHaveBeenCalled()
-    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent: its account was removed from Dispatch.', alert: true })
+    const told = { type: 'notice', text: '“Hi” was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', alert: true }
+    expect(events).toContainEqual(told)
+    expect(jobs()).toEqual([{ ...sendJob({}, { accountId: 'removed' }), retry: iso(MINUTE), error: 'its account was removed from Dispatch' }])
+    await vi.advanceTimersByTimeAsync(80_000)
+    expect(events.filter((e) => e.type === 'notice')).toEqual([told])
+    expect(schedule.unschedule('send-1')).toMatchObject({ accountId: 'removed', subject: 'Hi' })
+  })
+
+  it('does not send again a message found being sent when Dispatch starts, but puts it in Drafts and says it may have gone', async () => {
+    await begin([sendJob({ sending: iso(-30_000) })])
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect(mail.saveDraft).toHaveBeenCalledWith(account, Buffer.from('raw'))
     expect(jobs()).toEqual([])
+    expect(events).toContainEqual({
+      type: 'notice',
+      text: '“Hi” may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.',
+      alert: true,
+    })
+  })
+
+  it('keeps a message found being sent until it can be put in Drafts, and never sends it', async () => {
+    mail.saveDraft.mockRejectedValueOnce(new Error('Offline'))
+    await begin([sendJob({ sending: iso(-30_000) })])
+    expect(jobs()).toEqual([{ ...sendJob({ sending: iso(-30_000) }), retry: iso(MINUTE), error: 'Offline' }])
+    await vi.advanceTimersByTimeAsync(60_000)
+    await settle()
+    expect(mail.saveDraft).toHaveBeenCalledTimes(2)
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect(jobs()).toEqual([])
+  })
+
+  it('keeps a message found being sent whose account was removed', async () => {
+    await begin([sendJob({ sending: iso(-30_000) }, { accountId: 'removed' })])
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect(jobs()).toHaveLength(1)
+    expect(events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('its account was removed from Dispatch. It is kept') }))
+  })
+
+  it('puts a message sent offline in Drafts, rather than send it again, when the connection broke while it went', async () => {
+    const broke = Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION', command: 'CONN' })
+    smtp.send.mockRejectedValueOnce(broke)
+    await begin([sendJob({ soon: true })])
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(mail.saveDraft).toHaveBeenCalled()
+    expect(jobs()).toEqual([])
+    expect(events).toContainEqual({
+      type: 'notice',
+      text: '“Hi” may or may not have been sent: the connection broke while it was (Connection closed unexpectedly). It is in Drafts; look in Sent before sending it again.',
+      alert: true,
+    })
+  })
+
+  it('keeps one that may have gone marked, when Drafts cannot be reached either, so that it is never sent again', async () => {
+    const timedOut = Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT', command: 'CONN' })
+    smtp.send.mockRejectedValueOnce(timedOut)
+    mail.saveDraft.mockRejectedValueOnce(new Error('Offline'))
+    await begin([sendJob({ soon: true })])
+    expect(jobs()).toEqual([{ ...sendJob({ soon: true }), sending: NOW.toISOString(), retry: iso(MINUTE), error: 'Timeout' }])
+    schedule.resume(account.id)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(mail.saveDraft).toHaveBeenCalledTimes(2)
+    expect(jobs()).toEqual([])
+  })
+
+  it('cannot be taken off while it is being sent', async () => {
+    let takenOff = 'not asked'
+    smtp.send.mockImplementation(async () => {
+      takenOff = schedule.unschedule('send-1')
+    })
+    await begin([sendJob()])
+    expect(takenOff).toBeNull()
+    expect(jobs()).toEqual([])
+  })
+
+  it('tells a connection that broke once up from one that never came', () => {
+    expect(schedule.mayHaveGone(Object.assign(new Error('Connection closed unexpectedly'), { code: 'ECONNECTION' }))).toBe(true)
+    expect(schedule.mayHaveGone(Object.assign(new Error('read ECONNRESET'), { code: 'ESOCKET', originalCode: 'ECONNRESET' }))).toBe(true)
+    expect(schedule.mayHaveGone(Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' }))).toBe(true)
+    expect(schedule.mayHaveGone(Object.assign(new Error('Timeout'), { code: 'ETIMEDOUT', timeoutType: 'CONNECTION_TIMEOUT' }))).toBe(false)
+    expect(schedule.mayHaveGone(Object.assign(new Error('Greeting never received'), { code: 'ETIMEDOUT', timeoutType: 'GREETING_TIMEOUT' }))).toBe(false)
+    expect(schedule.mayHaveGone(Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ESOCKET', originalCode: 'ENOTFOUND' }))).toBe(false)
+    expect(schedule.mayHaveGone(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ESOCKET', originalCode: 'ECONNREFUSED' }))).toBe(false)
+    expect(schedule.mayHaveGone(Object.assign(new Error('Message failed: 554 rejected'), { code: 'EMESSAGE', responseCode: 554, command: 'DATA' }))).toBe(false)
+    expect(schedule.mayHaveGone(new Error('Connection refused'))).toBe(false)
   })
 
   it('does everything that is due in one go', async () => {

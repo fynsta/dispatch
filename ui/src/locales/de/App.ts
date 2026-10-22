@@ -333,4 +333,18 @@ export default {
   'Filter added to {n} accounts': 'Filter zu {n} Konten hinzugefügt',
   'Filter added': 'Filter hinzugefügt',
   'Drop to write a message with them': 'Loslassen, um eine E-Mail damit zu schreiben',
+  // Drafts kept on this Mac, and deleting for good from Trash.
+  '“{subject}” was not sent ({error}), and goes to Drafts.': '„{subject}“ wurde nicht gesendet ({error}) und kommt in „Entwürfe“.',
+  '“{subject}” goes to Drafts.': '„{subject}“ kommt in „Entwürfe“.',
+  'Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.': '„Entwürfe“ ist gerade nicht erreichbar: Der Entwurf bleibt auf diesem Mac und kommt in „Entwürfe“, sobald es geht.',
+  'Open “{subject}” to {to}': '„{subject}“ an {to} öffnen',
+  'Open “{subject}”': '„{subject}“ öffnen',
+  'Kept on this Mac, not in Drafts yet: {error}': 'Auf diesem Mac, noch nicht in „Entwürfe“: {error}',
+  'Kept on this Mac, on its way to Drafts': 'Auf diesem Mac, auf dem Weg in „Entwürfe“',
+  'Delete {n} message for good?': '{n} E-Mail endgültig löschen?',
+  'Delete {n} messages for good?': '{n} E-Mails endgültig löschen?',
+  'It is in Trash already, so it goes for good. This can’t be undone.': 'Sie ist schon im Papierkorb und wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+  'They are in Trash already, so they go for good. This can’t be undone.': 'Sie sind schon im Papierkorb und werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+  'Deleted {n} message for good': '{n} E-Mail endgültig gelöscht',
+  'Deleted {n} messages for good': '{n} E-Mails endgültig gelöscht',
 } satisfies Record<string, string>

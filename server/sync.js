@@ -215,7 +215,7 @@ async function resynced(account, client, path, state, box, vanished, flagged) {
   const known = new Set(cache.uids(account.id, path))
   const gone = vanished.filter((uid) => known.has(uid))
   // `n:*` always names the newest message, even one below n.
-  const newer = Number(box.uidNext) > state.uidnext ? ((await client.search({ uid: `${state.uidnext}:*` }, { uid: true })) || []) : []
+  const newer = Number(box.uidNext) > state.uidnext ? await searched(client, { uid: `${state.uidnext}:*` }) : []
   const missing = newer.filter((uid) => uid >= state.uidnext && !known.has(uid)).sort((a, b) => b - a)
   if (known.size - gone.length + missing.length !== box.exists) return null
   cache.remove(account.id, path, gone)
@@ -225,7 +225,7 @@ async function resynced(account, client, path, state, box, vanished, flagged) {
 
 /** What changed in a folder, found by comparing its UIDs with those kept, and its flags as changedFlags brings them. */
 async function compared(account, client, path, state, box, modseq) {
-  const there = box.exists ? ((await client.search({ all: true }, { uid: true })) || []) : []
+  const there = box.exists ? await searched(client, { all: true }) : []
   const kept = cache.uids(account.id, path)
   const has = new Set(there)
   const gone = kept.filter((uid) => !has.has(uid))
@@ -234,6 +234,16 @@ async function compared(account, client, path, state, box, modseq) {
   const known = new Set(kept)
   const missing = there.filter((uid) => !known.has(uid)).sort((a, b) => b - a)
   return { gone, missing, flags, allFlags: all, state }
+}
+
+/**
+ * The UIDs UID SEARCH finds. ImapFlow answers one that failed with false: that stops the folder's sync, rather than reading
+ * as a folder without those messages, which would take them out of the copy.
+ */
+async function searched(client, query) {
+  const uids = await client.search(query, { uid: true })
+  if (!Array.isArray(uids)) throw new Error('The server would not search the folder.')
+  return uids
 }
 
 /** Whether a folder on a host without CONDSTORE is due to have the flags of all its messages fetched. */

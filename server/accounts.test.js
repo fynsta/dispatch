@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dataFile, resetData, userData } from '../test/electron.js'
@@ -89,10 +89,32 @@ describe('accounts', () => {
     expect(statSync(join(userData, 'accounts.json')).mode & 0o777).toBe(0o600)
   })
 
-  it('reads a damaged file as empty', async () => {
-    const { writeFileSync } = await import('node:fs')
+  it('reads a damaged file as empty, keeping it aside so a write does not take the only copy', () => {
     writeFileSync(join(userData, 'accounts.json'), '{not json')
     expect(accounts.listAccounts()).toEqual([])
+    const kept = readdirSync(userData).filter((n) => n.startsWith('accounts.json.broken-'))
+    expect(kept).toHaveLength(1)
+    expect(readFileSync(join(userData, kept[0]), 'utf8')).toBe('{not json')
+    accounts.saveAccount(account())
+    expect(readFileSync(join(userData, kept[0]), 'utf8')).toBe('{not json')
+    expect(accounts.listAccounts()).toHaveLength(1)
+  })
+
+  it('throws when a file is there but cannot be read, rather than reading it as empty', () => {
+    mkdirSync(join(userData, 'accounts.json'))
+    expect(() => accounts.listAccounts()).toThrow()
+    expect(() => accounts.saveAccount(account())).toThrow()
+  })
+
+  it('writes whole files, leaving nothing beside them', () => {
+    accounts.saveAccount(account())
+    accounts.saveAccount(account({ email: 'two@example.com' }))
+    expect(readdirSync(userData)).toEqual(['accounts.json'])
+    expect(JSON.parse(readFileSync(join(userData, 'accounts.json'), 'utf8'))).toHaveLength(2)
+  })
+
+  it('says with a code when an account is gone', () => {
+    expect(() => accounts.getAccount('missing')).toThrow(expect.objectContaining({ code: 'NO_ACCOUNT' }))
   })
 })
 

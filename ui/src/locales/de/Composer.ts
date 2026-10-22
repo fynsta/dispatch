@@ -61,4 +61,5 @@ export default {
   'Waiting for the attachments…': 'Warte auf die Anhänge …',
   Discard: 'Verwerfen',
   'Remind me if nobody answers by': 'Erinnern, wenn niemand antwortet bis',
+  'Kept on this Mac, not in Drafts: {error}': 'Auf diesem Mac, nicht in „Entwürfe“: {error}',
 } satisfies Record<string, string>
