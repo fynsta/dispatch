@@ -57,3 +57,26 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 **Before starting:** the Google scope justification above says Dispatch never changes the contacts; it would say Dispatch adds a contact when the user asks, and the demo video would show it. Adding `contacts` to *Data access* is a sensitive scope, so it goes through verification with the rest.
 
 **Not planned:** editing or deleting contacts, merging duplicates, or syncing both ways. Those would make Dispatch a contacts app, which it isn't meant to be.
+
+## Signed and encrypted mail (S/MIME and PGP)
+
+**When:** not started. S/MIME first, as universities and companies hand out its certificates and Outlook and Apple Mail use it; PGP after, if it is wanted.
+
+**Why:** Dispatch can neither read nor write either. A signed message shows its signature (`smime.p7s`, `signature.asc`) as an attachment, with nothing checked. An encrypted one shows no text at all, only `smime.p7m` or `encrypted.asc`, or the armoured PGP block as its body. Someone who gets encrypted mail has to open another app to read it.
+
+**What it would be:**
+
+- *Reading.* Dispatch decrypts a message when it is opened and checks its signature, and the reader says so beside the sender: *Signed by …*, *Encrypted*, or plainly what is wrong (signed by someone else than the sender, a certificate expired or untrusted, a key it doesn't have). Phishing hints can count a valid signature as the sender's own.
+- *Writing.* *Sign* and *Encrypt* in the composer and the palette, with signing on by default for an account that has a certificate. *Encrypt* is possible only when every recipient has a certificate or key, and the composer names those who don't. The copy in Sent is encrypted to yourself as well, so you can read it later; so are drafts, which otherwise sit readable on the server.
+- *Sending* stays as it is: `send.js` builds the whole message with `MailComposer`, which would then be signed and wrapped before it goes over SMTP or Graph's `sendMail`, which takes MIME.
+- *S/MIME keys* stay in the macOS Keychain, where Apple Mail already finds them, if Dispatch can sign and decrypt through it (`security cms`, or the Security framework) without holding the private key itself; otherwise imported from a `.p12` and kept like the passwords. Recipients' certificates come from the signed mail they've sent, and from the Keychain.
+- *PGP* with OpenPGP.js: your key generated or imported, kept encrypted like the passwords; recipients' keys from the Autocrypt headers of mail they've sent, their domain's Web Key Directory, and keys.openpgp.org when you ask. PGP/MIME to send; inline PGP read, never written.
+
+**Before starting:**
+
+- Check that `security cms` (or the framework) signs and decrypts with a Keychain identity without a prompt every time, and what Graph's `sendMail` does with an S/MIME body.
+- Decide what the cache keeps. It holds a year's text so search finds it; keeping decrypted text there would leave encrypted mail readable on disk (FileVault aside), not keeping it leaves it unsearchable by its words. Not keeping it, and saying so, is the safer start.
+- Tests need certificates and keys made for them, with mail sent between test accounts in Dovecot and Mailpit.
+- Google's verification draft and the README's *Security* section would say where keys are kept and that nothing leaves the Mac; `site/reference.html` gets a section.
+
+**Not planned:** being a key manager (signing others' keys, the web of trust, uploading to key servers), Gmail's hosted S/MIME, or encrypting the subject line.
