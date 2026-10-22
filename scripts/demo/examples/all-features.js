@@ -2,7 +2,7 @@
 // (google-walkthrough.js): every permission is given already, so the account's mail, contacts, calendars and tasks are
 // there from the start. The window dims around what each stop is about, as the app's own tour does, and a card says what
 // it is. Run with PROVIDERS=1, against the stand-ins in scripts/demo/providers/.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValue, row, field, top, act, button, consent }) => {
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const texts = (selector) => [...document.querySelectorAll(selector)].map((n) => n.textContent.trim())
@@ -61,9 +61,10 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     try {
       await run()
     } catch (e) {
-      seen.push(`CHAPTER ${name} FAILED: ${e.message}`)
+      seen.push(`CHAPTER ${name} FAILED: ${e.message}; sheet: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 300) ?? 'none'}; rows: ${texts('.row .subject').length}; screen: ${document.body.innerText.replace(/\s+/g, ' ').slice(0, 300)}; html: ${document.body.innerHTML.replace(/\s+/g, ' ').slice(0, 500)}`)
     }
     await unspot()
+    seen.push(`after ${name}: ${document.body.innerText.length} characters on screen, ${document.querySelectorAll('.row').length} rows, ${location.pathname}${location.search ? "?" : ""}${location.hash}, loaded ${Math.round(performance.now() / 1000)} s ago`)
     for (let i = 0; i < 3 && ($('.sheet') || $('.palette-input') || $('.composer')); i++) (await press('Esc', () => keyHere('Escape')), await sleep(400))
   }
   const palette = async (command) => {
@@ -77,6 +78,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
   const goInbox = async () => {
     await press('G I', () => (key('g'), key('i')))
     await sleep(900)
+    if (!row(/Northwind kickoff/)) (await click(sideItem('Inbox')), await sleep(900))
   }
   const open = async (re) => {
     if (!row(re)) (await press('Esc', () => key('Escape')), await until('the list', () => row(re)))
@@ -85,14 +87,72 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
   }
   const sideItem = (name) => [...document.querySelectorAll('.sidebar .item')].find((b) => b.querySelector('.name')?.textContent === name)
 
-  await say('Dispatch: a keyboard-first mail client for Mac. A tour of everything it does', 3800)
+  // Signing in, as a person does: the page's lookup of the address is answered here (the test addresses are no real
+  // Gmail or Outlook), and the rest is the app's, up to the provider's consent screen, which the stand-ins show.
+  const real = window.fetch.bind(window)
+  window.fetch = async (url, init = {}) => {
+    const path = String(url).replace(/^\/api\//, '').split('?')[0]
+    if ((init.method ?? 'GET') === 'POST' && path === 'discover') {
+      const email = JSON.parse(init.body).email
+      if (email.endsWith('@gmail.test')) return new Response(JSON.stringify({ kind: 'google' }), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (email.endsWith('@fieldwork.test')) return new Response(JSON.stringify({ kind: 'microsoft' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    return real(url, init)
+  }
+  const typeAddress = async (input, address) => {
+    for (let i = 1; i <= address.length; i++) (setValue(input, address.slice(0, i)), await sleep(55))
+  }
+
+  window.addEventListener('error', (e) => seen.push(`PAGE ERROR: ${e.message} at ${e.error?.stack?.split("\n").slice(1, 4).join(" | ")}`))
+  window.addEventListener('unhandledrejection', (e) => seen.push(`PAGE REJECTION: ${e.reason?.message ?? e.reason}`))
+  const logged = console.error
+  console.error = (...args) => (seen.push(`console.error: ${args.map((x) => x?.message ?? String(x)).join(' ').slice(0, 300)}`), logged(...args))
+  await say('Dispatch: a keyboard-first mail client for Mac. A tour of everything it does', 3400)
 
   await chapter('Welcome', async () => {
-    await until('the inbox', () => row(/Northwind kickoff/))
+    await until('the welcome', () => $('.welcome-field input'))
+    await say('The first run asks for an address, and nothing else', 1400)
+    await typeAddress($('.welcome-field input'), 'mila@gmail.test')
+    await click($('.welcome-field .go'))
+    await until('Google', () => button(/Continue with Google/))
+    await sleep(900)
+    await say('Google signs the person in, in their browser: Dispatch never sees the password', 2600)
+    await click(button(/Continue with Google/))
+    const asked = await consent()
+    seen.push(`first sign-in asked for: ${asked.scopes.map((x) => x.replace('https://www.googleapis.com/auth/', '')).join(', ')}`)
+    await say('Everything Dispatch can do with the account is asked for once, on one page, and each can be unticked', 2600)
+    await until('the inbox', () => row(/Northwind kickoff/), 40000)
+    await sleep(1200)
+    // The app's own tour starts with the first inbox; this one takes its place.
+    await until('the first tour', () => $('.tour-card'), 8000).catch(() => {})
+    if (button(/^Skip tour$/)) (await click(button(/^Skip tour$/)), await sleep(600))
+    await say('')
     seen.push(`inbox: ${texts('.row .subject').join('; ')}`)
     await spot($('.sidebar'), 'Everything on one side', 'Your accounts, their folders and labels, then the calendar, Tasks, People and your feeds. All of it stays on this Mac.', 4200)
     await spot($('.list'), 'One list for your mail', 'Conversations, newest first. Unread ones are bold; the sender’s picture comes from their contacts.', 4000)
     await spot($('.hints'), 'Keys at hand', 'Almost everything has a key, and these stay down here. ? lists every one, and Settings → Shortcuts changes them.', 4200)
+  })
+
+  await chapter('Welcome', async () => {
+    await say('More accounts are added the same way, here a Microsoft one and a second Google one', 2600)
+    for (const address of ['mila@fieldwork.test', 'mila.work@gmail.test']) {
+      await press('⌘,', () => key(',', { metaKey: true }))
+      await sleep(700)
+      await click(inSheet(/^\s*Accounts$/))
+      await click(inSheet(/Add account/))
+      await sleep(400)
+      await typeAddress($('input[type=email]'), address)
+      await click(inSheet(/^Continue$/))
+      await until('the provider', () => inSheet(/Continue with (Microsoft|Google)/))
+      await click(inSheet(/Continue with (Microsoft|Google)/))
+      const asked = await consent()
+      seen.push(`${address} asked for ${asked.scopes.length} scope(s)`)
+      await until('the account', () => $('.sheet')?.textContent.includes(address))
+      await sleep(900)
+      await press('Esc', () => key('Escape'))
+      await sleep(600)
+    }
+    window.fetch = real
   })
 
   await chapter('Reading', async () => {
@@ -125,15 +185,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     if (together) {
       await unspot()
       await click(together)
-      await spot($('.list'), 'All accounts', 'Every account’s inbox, Drafts, Sent and Trash in one list, with the account marked on each row.', 4200)
+      await until('the list', () => row(/Northwind kickoff/))
+      await sleep(600)
+      await spot($('.list') ?? row(/Northwind kickoff/).parentElement, 'All accounts', 'Every account’s inbox, Drafts, Sent and Trash in one list, with the account marked on each row.', 4200)
       await unspot()
     }
     const accounts = [...document.querySelectorAll('.sidebar-account:not(.sidebar-together):not(.sidebar-feeds) .item')]
-    seen.push(`sidebar accounts: ${texts('.sidebar-account .head, .sidebar-account h2, .sidebar-account .account-name').join(' | ')}`)
-    await palette('Accounts')
-    await until('the sheet', () => $('.sheet'))
-    await spot($('.sheet'), 'Sign-in without passwords', 'Google and Microsoft accounts sign in in the browser, so Dispatch never sees the password. Other accounts keep theirs in the Mac’s keychain.', 5200)
-    seen.push(`accounts sheet: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 220)}`)
+    seen.push(`sidebar accounts: ${texts('.sidebar .account-head').join(' | ')}`)
     void accounts
   })
 
@@ -164,10 +222,11 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await goInbox()
     await press('/', () => key('/'))
     await sleep(500)
-    await typeIn($('form.search input'), 'from:tom has:attachment OR contract', 60)
+    await typeIn($('form.search input'), 'contract', 60)
     await press('↵', () => $('form.search input').form.requestSubmit())
-    await sleep(1500)
-    seen.push(`search found: ${texts('.row .subject').join('; ')}`)
+    await until('a result', () => document.querySelector('.row'), 8000).catch(() => {})
+    await sleep(800)
+    seen.push(`search found: ${texts('.row .subject').join('; ')}; list: ${$('.list')?.textContent.replace(/\s+/g, ' ').slice(0, 200)}`)
     await spot($('form.search') ?? $('.list'), 'Search that understands you', 'from:, to:, is:unread, has:attachment, before: and more, over a local index, so it is instant and works offline.', 5000)
     await unspot()
     await press('Esc', () => keyHere('Escape'))
@@ -190,6 +249,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await press('Esc', () => keyHere('Escape'))
     await sleep(500)
     await say('Mute a thread with ⇧M, block a sender, and filters sort the rest', 3000)
+    await say('')
     await palette('Filters')
     await until('the filters', () => document.querySelector('.filters, .sheet'))
     await spot($('.sheet'), 'Filters and auto-reply', 'Made here, kept in the account itself: Gmail’s filters, Microsoft’s rules or Sieve, running also while Dispatch is closed.', 4600)
@@ -199,11 +259,22 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
     await goInbox()
     await press('G P', () => (key('g'), key('p')))
     await sleep(1500)
-    seen.push(`people: ${texts('.contacts .name, .contacts li').slice(0, 6).join(' | ')}`)
-    await spot($('.contacts') ?? $('.list'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts, with what you have in common.', 4600)
+    await until('the people', () => document.querySelector('.contact'))
+    seen.push(`people: ${texts('.contact .who').slice(0, 6).join(' | ')}`)
+    await spot($('.contacts'), 'Everyone you write to', 'People gathered from your mail and your Google, Microsoft and CardDAV contacts, with what you have in common.', 4600)
   })
 
   await chapter('Calendar', async () => {
+    await palette('Manage calendars')
+    await until('the calendars sheet', () => $('.sheet'))
+    seen.push(`calendars after sign-in: ${$('.sheet')?.textContent.replace(/\s+/g, ' ').slice(0, 200)}`)
+    if (inSheet(/Show its calendars/)) {
+      await click(inSheet(/Show its calendars/))
+      await until('the calendars', () => document.querySelectorAll('.sheet .calendar-row, .sheet li').length > 0)
+      await sleep(1200)
+    }
+    await press('Esc', () => key('Escape'))
+    await sleep(500)
     await press('G C', () => (key('g'), key('c')))
     await until('the week', () => document.querySelector('.week .event'))
     await sleep(800)
@@ -221,7 +292,18 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
   await chapter('Tasks', async () => {
     await press('G K', () => (key('g'), key('k')))
     await until('the tasks', () => document.querySelector('.tasks-view'))
-    await sleep(900)
+    await sleep(800)
+    await until('the tasks listed', () => document.querySelectorAll('.tasks-list .task .task-title').length >= 1, 8000).catch(async () => {
+      // Not shown yet: the account offers them in Manage task lists.
+      await click(named(/^Manage task lists$/))
+      await until('the offer', () => named(/Show its tasks from Google Tasks/))
+      await click(named(/Show its tasks from Google Tasks/))
+      await until('the lists', () => $('input[aria-label="Show My Tasks"]'))
+      await sleep(900)
+      await click($('.calendars .close'))
+      await until('the tasks listed', () => document.querySelectorAll('.tasks-list .task .task-title').length >= 1)
+    })
+    seen.push(`tasks: ${texts('.tasks-list .task .task-title').join(' | ')}`)
     await spot($('.tasks-view'), 'Tasks that stay with the mail', 'Google Tasks, To Do, CalDAV and Apple’s Reminders in one list, with steps, repeats and files. T makes one from the message you are reading.', 5200)
     await unspot()
     await goInbox()
@@ -247,6 +329,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, pointAt, setValu
   })
 
   await chapter('AI', async () => {
+    seen.push()
     await goInbox()
     await open(/Kitchen renovation/)
     await press('⌘J', () => key('j', { metaKey: true }))

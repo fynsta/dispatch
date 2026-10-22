@@ -17,7 +17,7 @@ type Props = {
   selecting: boolean
   isOwn: (person: Person) => boolean
   /** In All accounts, the account each conversation is in, by the name and color it has in Dispatch. */
-  accountTag?: (accountId: string) => { label: string; hue: number }
+  accountTag?: (accountId: string) => { label: string; hue: number } | undefined
   /** In search results, which folder a conversation was found in, where that is not the one being looked at. */
   folderLabel?: (thread: Thread) => string | undefined
   /** On Gmail, the labels a conversation has but the one being looked at, by name, each with its color if it has one. */

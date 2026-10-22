@@ -19,12 +19,6 @@
       "color": "#f691b3"
     }
   ],
-  "allowed": {
-    "mila@gmail.test": [
-      "save-contacts",
-      "tasks"
-    ]
-  },
   "contacts": {
     "mila@gmail.test": {
       "saved": [
@@ -293,5 +287,6 @@
       "name": "Mila Krause",
       "email": "mila.work@gmail.test"
     }
-  ]
+  ],
+  "welcome": true
 }

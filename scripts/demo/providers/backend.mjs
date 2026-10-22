@@ -44,7 +44,7 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, realFetch: globalThis.fetch })
+const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, welcome: seed.welcome === true, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
@@ -71,12 +71,13 @@ const { googleServers, microsoftServers } = await import('../../../server/discov
 // Client registrations, which signing in needs; the tokens are the demo's whatever they say.
 const { userData } = await import('../../../test/electron.js')
 writeFileSync(join(userData, 'oauth.json'), JSON.stringify({ google: { clientId: 'demo', clientSecret: 'demo' }, microsoft: { clientId: 'demo' } }))
-const saved = accounts.map((a) => {
+// With `welcome`, Dispatch has no account yet: the driver signs in, and the consent screen allows what it asks for.
+const saved = (seed.welcome ? [] : accounts).map((a) => {
   const account = saveAccount({ ...(a.kind === 'google' ? googleServers() : microsoftServers(a.email)), kind: a.kind, name: a.name, email: a.email, username: a.email })
   setSecret(account.id, `demo:${a.email}`)
   return account
 })
-if (seed.signature) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
+if (seed.signature && saved.length) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
 
 const { startServer } = await import('../../../server/index.js')
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal })

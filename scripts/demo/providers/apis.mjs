@@ -28,12 +28,13 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, welcome = false, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
-      const ids = new Set([...PERMISSIONS[a.kind].filter((p) => p.atSignIn).map((p) => p.id), ...(allowed[a.email] ?? [])])
-      return [a.email, new Set([...(a.kind === 'google' ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
+      // With `welcome`, nothing is granted until the consent screen allows it, mail too.
+      const ids = new Set(welcome ? [] : [...PERMISSIONS[a.kind].filter((p) => p.atSignIn).map((p) => p.id), ...(allowed[a.email] ?? [])])
+      return [a.email, new Set([...(a.kind === 'google' && !welcome ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
     }),
   )
   const book = new Map(accounts.map((a) => [a.email, { saved: [...(contacts[a.email]?.saved ?? [])], other: [...(contacts[a.email]?.other ?? [])] }]))
@@ -174,8 +175,10 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
   function openExternal(link) {
     const url = new URL(link)
     const provider = url.host === 'accounts.google.com' ? 'google' : 'microsoft'
-    const scopes = (url.searchParams.get('scope') ?? '').split(' ').filter((s) => s && !BASIC.has(s) && s !== GMAIL_SCOPE)
-    pending.push({ id: ++signIns, provider, email: url.searchParams.get('login_hint') ?? '', scopes, state: url.searchParams.get('state'), redirect: url.searchParams.get('redirect_uri') })
+    const email = url.searchParams.get('login_hint') ?? ''
+    // What the consent screen lists: all asked, mail included, but what the account has already allowed.
+    const scopes = (url.searchParams.get('scope') ?? '').split(' ').filter((s) => s && !['openid', 'email', 'profile', 'offline_access'].includes(s) && !granted.get(email)?.has(s))
+    pending.push({ id: ++signIns, provider, email, scopes, state: url.searchParams.get('state'), redirect: url.searchParams.get('redirect_uri') })
   }
 
   /**

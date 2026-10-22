@@ -378,6 +378,8 @@ window.demo = (() => {
   // Google's or Microsoft's consent page, which signing in again opens in the browser: with PROVIDERS=1 the stand-ins in
   // providers/ keep it, and this draws it over the app, as the browser would show it, for the driver to allow.
   const WORDS = {
+    'https://mail.google.com/': 'Read, compose, send, and permanently delete all your email from Gmail',
+    'https://outlook.office.com/IMAP.AccessAsUser.All': 'Read and write access to your mail using IMAP',
     'https://www.googleapis.com/auth/contacts': 'See, edit, download, and permanently delete your contacts',
     'https://www.googleapis.com/auth/contacts.readonly': 'See and download your contacts',
     'https://www.googleapis.com/auth/contacts.other.readonly': 'See and download contact info automatically saved in your "Other contacts"',

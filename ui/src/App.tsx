@@ -3768,7 +3768,11 @@ export function App() {
       checked={(t) => checked.has(t.id)}
       selecting={picked > 0}
       isOwn={isOwn}
-      accountTag={accounts.length > 1 && !view.account ? (id) => tagOf(accounts.find((a) => a.id === id)!) : undefined}
+      accountTag={accounts.length > 1 && !view.account ? (id) => {
+            // A row of the feeds, still shown as the view changes, belongs to no account.
+            const account = accounts.find((a) => a.id === id)
+            return account ? tagOf(account) : undefined
+          } : undefined}
       folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
       labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
       onLabel={(t, path) => showLabel(t.accountId, path)}
