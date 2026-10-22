@@ -126,6 +126,8 @@ window.demo = (() => {
     pointer.style.transform = 'scale(.85)'
     await sleep(120)
     pointer.style.transform = ''
+    // A real click moves focus to what it clicks, so a focus ring follows it.
+    el.focus?.()
     el.click()
     await sleep(500)
     pointer.style.opacity = 0

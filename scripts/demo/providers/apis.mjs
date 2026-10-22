@@ -28,7 +28,7 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -69,8 +69,45 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     resourceName: `people/${c.email}`,
     names: c.name ? [{ displayName: c.name }] : [],
     emailAddresses: [{ value: c.email }],
-    ...(c.organization && { organizations: [{ name: c.organization }] }),
+    ...(c.photo && { photos: [{ url: c.photo }] }),
+    ...(c.organization && { organizations: [{ name: c.organization, ...(c.title && { title: c.title }), metadata: { primary: true } }] }),
   })
+
+  // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
+  const settings = new Map(accounts.map((a) => [a.email, { vacation: { enableAutoReply: false, ...vacation[a.email] }, filters: [], sendAs: [{ sendAsEmail: a.email, displayName: a.name, isPrimary: true, verificationStatus: 'accepted', signature: signatures[a.email] ? `<div>${signatures[a.email]}</div>` : '' }] }]))
+  const at = (day, time, minutes = 0) => {
+    const d = new Date()
+    d.setDate(d.getDate() + day)
+    d.setHours(...time.split(':').map(Number), 0, 0)
+    return new Date(d.getTime() + minutes * 60_000).toISOString()
+  }
+  const calendarsOf = (email) => (calendars[email] ?? []).map((c, i) => ({ ...c, id: `cal${i}@group.calendar.google.com` }))
+
+  function gmailApi(url, init, email) {
+    const path = url.pathname.replace('/gmail/v1/users/me/', '')
+    const own = settings.get(email)
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : {}
+    if (path === 'settings/sendAs') return answer({ sendAs: own.sendAs })
+    if (path.startsWith('settings/sendAs/') && method === 'PATCH') return answer(Object.assign(own.sendAs[0], body))
+    if (path === 'settings/vacation') return answer(method === 'PUT' ? Object.assign(own.vacation, body) : own.vacation)
+    if (path === 'settings/filters' && method === 'GET') return answer({ filter: own.filters })
+    if (path === 'settings/filters' && method === 'POST') return answer((own.filters.push({ id: `filter${own.filters.length + 1}`, ...body }), own.filters.at(-1)))
+    if (path.startsWith('settings/filters/') && method === 'DELETE') {
+      own.filters = own.filters.filter((f) => f.id !== decodeURIComponent(path.split('/').pop()))
+      return new Response(null, { status: 204 })
+    }
+  }
+
+  function calendarApi(url, email) {
+    const path = url.pathname.replace('/calendar/v3/', '')
+    if (path === 'users/me/calendarList') return answer({ items: calendarsOf(email).map((c) => ({ id: c.id, summary: c.name, backgroundColor: c.color, accessRole: 'owner' })), nextSyncToken: 'list' })
+    const found = path.match(/^calendars\/([^/]+)\/events$/)
+    if (!found) return
+    const calendar = calendarsOf(email).find((c) => c.id === decodeURIComponent(found[1]))
+    const items = (calendar?.events ?? []).map((e, i) => ({ id: `${calendar.id.split('@')[0]}-e${i}`, status: 'confirmed', summary: e.summary, location: e.location, start: { dateTime: at(e.day, e.at) }, end: { dateTime: at(e.day, e.at, e.minutes) }, updated: new Date().toISOString(), organizer: { email } }))
+    return answer({ items: url.searchParams.get('syncToken') ? [] : items, nextSyncToken: 'events' })
+  }
 
   async function people(url, init, email) {
     const path = url.pathname.replace('/v1/', '')
@@ -115,6 +152,14 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     if (url.host === 'gmail.googleapis.com' && url.pathname.endsWith('/labels'))
       return answer({ labels: labels.map((l, i) => ({ id: `Label_${i}`, name: l.name, type: 'user', ...(l.color && { color: { backgroundColor: l.color, textColor: '#ffffff' } }) })) })
     if (url.host === 'people.googleapis.com') return people(url, init, whose(init))
+    if (url.host === 'gmail.googleapis.com') {
+      const fromGmail = gmailApi(url, init, whose(init))
+      if (fromGmail) return fromGmail
+    }
+    if (url.host === 'www.googleapis.com' && url.pathname.startsWith('/calendar/v3/')) {
+      const fromCalendar = calendarApi(url, whose(init))
+      if (fromCalendar) return fromCalendar
+    }
     // Tasks, once the account allowed them: Google says its scope is short, Microsoft that access is denied.
     const email = whose(init)
     const forTasks = url.host === 'tasks.googleapis.com' || (url.host === 'graph.microsoft.com' && url.pathname.startsWith('/v1.0/me/todo/'))

@@ -1,0 +1,60 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila Krause",
+  "labels": [
+    { "name": "Clients", "color": "#16a766" },
+    { "name": "Receipts", "color": "#a479e2" },
+    { "name": "Travel", "color": "#f691b3" }
+  ],
+  "allowed": { "mila@gmail.test": ["save-contacts", "tasks"] },
+  "contacts": {
+    "mila@gmail.test": {
+      "saved": [
+        { "name": "Anna Schmidt", "email": "anna@northwind.test", "photo": true, "organization": "Northwind", "title": "Head of Product" },
+        { "name": "Tom Becker", "email": "tom@becker-legal.test", "photo": true, "organization": "Becker Legal", "title": "Partner" }
+      ],
+      "other": [{ "name": "Lena Vogel", "email": "lena@test.local", "photo": true }]
+    }
+  },
+  "calendars": {
+    "mila@gmail.test": [
+      {
+        "name": "Mila Krause",
+        "color": "#4285f4",
+        "events": [
+          { "summary": "Northwind kickoff", "day": 0, "at": "14:00", "minutes": 60, "location": "Room 4.12" },
+          { "summary": "1:1 with Lena", "day": 1, "at": "10:00", "minutes": 30 },
+          { "summary": "Contract review with Tom", "day": 2, "at": "11:00", "minutes": 45, "location": "Becker Legal" },
+          { "summary": "Team offsite planning", "day": 3, "at": "15:30", "minutes": 60 }
+        ]
+      },
+      {
+        "name": "Product team",
+        "color": "#0b8043",
+        "events": [
+          { "summary": "Sprint planning", "day": 1, "at": "09:30", "minutes": 60 },
+          { "summary": "Demo Friday", "day": 4, "at": "16:00", "minutes": 45 }
+        ]
+      }
+    ]
+  },
+  "taskLists": {
+    "mila@gmail.test": [
+      {
+        "title": "My Tasks",
+        "tasks": [
+          { "title": "Send Tom the signed contract", "day": 0, "thread": "2002", "subject": "Contract draft" },
+          { "title": "Prepare the Northwind brief", "day": 1, "steps": [{ "title": "Collect the mockups", "done": true }, { "title": "Write the summary" }] },
+          { "title": "Book the flight to Lisbon", "day": 6 }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Anna Schmidt <anna@northwind.test>", "subject": "Northwind kickoff", "text": "Hi Mila,\n\nlooking forward to our kickoff this afternoon. I'll bring the brief and the first mockups.\n\nAnna", "minutesAgo": 35, "thread": "2001", "messageId": "<kickoff@northwind.test>" },
+    { "from": "Tom Becker <tom@becker-legal.test>", "subject": "Contract draft", "text": "Hi Mila,\n\nthe draft is attached below. Please tell me if anything needs to change before we sign.\n\nBest,\nTom", "minutesAgo": 150, "thread": "2002", "messageId": "<contract@becker-legal.test>", "labels": ["Clients"] },
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 260, "thread": "2003" },
+    { "from": "Mia Fischer <mia@studio-mf.test>", "subject": "Invoice for October", "text": "Hi Mila,\n\nattached is the invoice for October. Payment is due in 14 days.\n\nMia", "minutesAgo": 600, "thread": "2005" },
+    { "from": "Lufthansa <booking@lufthansa.test>", "subject": "Your flight to Lisbon", "text": "Booking LH1166, Frankfurt to Lisbon, 14 November, 09:40. Total paid: 312.40 EUR.", "minutesAgo": 900, "seen": true, "thread": "2004", "labels": ["Travel"] }
+  ]
+}

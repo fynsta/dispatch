@@ -3,8 +3,9 @@
 // sign-in and APIs answered here (apis.mjs), so nothing leaves this Mac. The seed is the usual one, with `kind` ('google',
 // the default, or 'microsoft') on the account and each of `others`, `labels` ({ name, color }) and, per message, its
 // `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
-// apis.mjs takes them. The driver reaches the consent screen on DEMO_PROVIDERS.
-import { readFileSync, writeFileSync } from 'node:fs'
+// apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
+// and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../../../test/fake-imap.js'
@@ -20,7 +21,29 @@ const dayOf = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateStr
 const dated = (t) => ({ ...t, ...(t.day !== undefined && { due: dayOf(t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
 const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
 const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
-const fake = providers({ accounts, contacts: seed.contacts, allowed: seed.allowed, labels, taskLists, threads, realFetch: globalThis.fetch })
+const staticDir = fileURLToPath(new URL('../../../dist/ui', import.meta.url))
+// A head and shoulders on a colour for a contact with `photo`, served by the backend with the UI.
+const LOOKS = [
+  { bg: ['#fde68a', '#f59e0b'], skin: '#f1c9a5', hair: '#3b2a20', shirt: '#2563eb', long: true },
+  { bg: ['#bfdbfe', '#3b82f6'], skin: '#c68b62', hair: '#1f1a17', shirt: '#0f766e', long: false },
+  { bg: ['#fbcfe8', '#ec4899'], skin: '#e8b996', hair: '#8a4b2a', shirt: '#7c3aed', long: true },
+  { bg: ['#bbf7d0', '#22c55e'], skin: '#8d5a3b', hair: '#111827', shirt: '#b45309', long: false },
+]
+const portrait = ({ bg, skin, hair, shirt, long }, i) => `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96"><defs><linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs><rect width="96" height="96" fill="url(#g${i})"/><ellipse cx="48" cy="100" rx="34" ry="28" fill="${shirt}"/><rect x="42" y="56" width="12" height="14" rx="5" fill="${skin}"/>${long ? `<path d="M26 52c-4-26 8-36 22-36s26 10 22 36c-2 10-4 14-4 14H30s-2-4-4-14z" fill="${hair}"/>` : ''}<ellipse cx="48" cy="46" rx="15" ry="17" fill="${skin}"/><path d="${long ? 'M32 44c0-14 8-20 17-20s15 6 15 18c-6-2-14-8-18-12-3 6-8 11-14 14z' : 'M32 42c-1-14 8-22 17-22s17 7 15 22c-3-7-8-10-16-10s-13 3-16 10z'}" fill="${hair}"/></svg>`
+mkdirSync(join(staticDir, 'demo-avatars'), { recursive: true })
+let drawn = 0
+const photographed = Object.fromEntries(
+  Object.entries(seed.contacts ?? {}).map(([email, book]) => [
+    email,
+    Object.fromEntries(Object.entries(book).map(([kind, list]) => [kind, list.map((c) => {
+      if (!c.photo) return c
+      const n = drawn++
+      writeFileSync(join(staticDir, 'demo-avatars', `${n}.svg`), portrait(LOOKS[n % LOOKS.length], n))
+      return { ...c, photo: `http://127.0.0.1:${DEMO_PORT}/demo-avatars/${n}.svg` }
+    })])),
+  ]),
+)
+const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
@@ -55,5 +78,5 @@ const saved = accounts.map((a) => {
 if (seed.signature) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
 
 const { startServer } = await import('../../../server/index.js')
-const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir: fileURLToPath(new URL('../../../dist/ui', import.meta.url)), openExternal: fake.openExternal })
+const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal })
 console.log(`Dispatch backend ready: ${server.url}`)
