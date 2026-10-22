@@ -1729,8 +1729,11 @@ export function App() {
   const personSettings = settings.person ?? {}
   const ownAddresses = new Set([...(accounts ?? []).map((a) => a.email), ...Object.values(identities).flat().map((i) => i.email)])
   const isMe = (p: Person) => ownAddresses.has(p.address?.toLowerCase() ?? '')
+  // In a list of mail, the panel shows the people of the selected conversation, where the list keeps its room beside it.
   // A feed's item has nobody to show.
-  const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : []
+  const listThread = !openThread && !calendarOpen && !inContacts && !besideList && threads[index] && !isFeed(threads[index]) ? threads[index] : null
+  const personThread = openThread ?? listThread
+  const readList = openThread && !isFeed(openThread) ? (openConversation ?? openThread.messages) : (listThread?.messages ?? [])
   /** Whose a message is: its sender, or for one of yours, the first person it went to. */
   const personOfMessage = (m?: Summary | null) => (m ? (isMe(m.from) ? m.to.find((p) => p.address && !isMe(p)) : m.from) : undefined)
   const peopleHere = [
@@ -1754,19 +1757,22 @@ export function App() {
   const shownAddress = shownPerson?.address?.toLowerCase() ?? null
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
   // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always.
-  const personVisible = Boolean(pickedContact && !dayShown) || Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver))
+  const personVisible =
+    Boolean(pickedContact && !dayShown) ||
+    Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver)) ||
+    Boolean(listThread && shownPerson && !dayShown && ((!personSettings.hidden && roomForPerson()) || personOver))
   // Where the conversation would get too narrow beside the person panel or the day, they show over it instead; in People,
   // the panel gives way where the list would have less than 312 px left.
   const cramped = !panelFits(dayShown ? sizeOf('day') : sizeOf('person'))
   const squeezed = room.width - sizeOf('person') < 312
-  const personRows = rowsOf(personInfo, { threadId: openThread?.latest.threadId ?? null, ids: idsOf(readList) })
+  const personRows = rowsOf(personInfo, { threadId: personThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
-  // Each conversation starts with the person it names, and the keys in it.
+  // Each conversation starts with the person it names, and the keys in it; in the list, as each is selected.
   useEffect(() => {
     setPersonPicked(null)
     setPersonRow(null)
-    if (!openThread) setPersonOver(false)
-  }, [openThread?.id])
+    if (!personThread) setPersonOver(false)
+  }, [personThread?.id])
 
   // What is known shows at once, and is asked again each time someone is shown, as mail with them may have come since.
   useEffect(() => {
@@ -1801,9 +1807,9 @@ export function App() {
     setPersonRow(null)
   }
 
-  /** A new message to someone, from the account the open conversation is in, else the one a new message would be from. */
+  /** A new message to someone, from the account the conversation shown is in, else the one a new message would be from. */
   function writeToPerson(person = shownPerson) {
-    const id = openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
+    const id = personThread ? personThread.accountId : openThread && !isFeed(openThread) ? openThread.accountId : writingAccount()
     if (!person?.address || !id) return
     const address = person.address.toLowerCase()
     setComposing({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
@@ -2208,20 +2214,20 @@ export function App() {
         toggleDay()
         return true
       case 'person-panel':
-        if (openThread) togglePerson()
-        return Boolean(openThread)
+        if (personThread) togglePerson()
+        return Boolean(personThread)
       case 'person-into':
-        if (!openThread || !shownPerson) return false
+        if (!personThread || !shownPerson) return false
         if (!personVisible || !roomForPerson()) setPersonOver(true)
         setPersonRow(0)
         return true
       case 'person-previous':
       case 'person-next':
         stepPerson(id === 'person-next' ? 1 : -1)
-        return Boolean(openThread)
+        return Boolean(personThread)
       case 'person-menu':
-        if (openThread && !isFeed(openThread)) openPersonMenu(shownPerson)
-        return Boolean(openThread)
+        if (personThread) openPersonMenu(shownPerson)
+        return Boolean(personThread)
       case 'print':
         if (openThread && desktop.print) print('print')
         return Boolean(openThread && desktop.print)
@@ -2289,11 +2295,11 @@ export function App() {
       }
       // In the person panel, after ⇧I, its keys come first.
       const typed = e.shiftKey && /^[a-z]$/.test(e.key) ? e.key.toUpperCase() : e.key
-      if (openThread && personRow !== null && onPersonKey(typed)) {
+      if (personThread && personRow !== null && onPersonKey(typed)) {
         e.preventDefault()
         return
       }
-      if (openThread && personOver && key === 'Esc') {
+      if (personThread && personOver && key === 'Esc') {
         e.preventDefault()
         setPersonOver(false)
         return
@@ -2456,7 +2462,7 @@ export function App() {
       group: 'Actions',
       run: () => saveSettings({ sidebar: { ...sidebar, hidden: false }, sizes: { ...settings.sizes, sidebar: rail ? undefined : SIDEBAR_RAIL } }),
     },
-    ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
+    ...(personThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
     ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },

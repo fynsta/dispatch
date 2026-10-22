@@ -1,0 +1,14 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    { "from": "Priya Raman <priya@lumen-labs.test>", "folder": "Archive", "subject": "Workshop notes", "text": "Hi Mila,\n\nthe notes from last spring's workshop.\n\nPriya", "minutesAgo": 200000, "zone": "+0530" },
+    { "from": "Mila Krause <mila@test.local>", "to": "Priya Raman <priya@lumen-labs.test>", "folder": "Archive", "subject": "Re: Workshop notes", "text": "Thanks, Priya!", "minutesAgo": 199000 },
+    { "id": "launch", "from": "Kenji Sato <kenji@tokyo-works.test>", "subject": "Launch checklist", "text": "Hi Mila,\n\nthe checklist for the launch is attached. Can you look at it before our call?\n\nKenji", "minutesAgo": 900, "zone": "+0900", "seen": true, "attachments": [{ "filename": "Launch checklist.pdf", "text": "Checklist" }] },
+    { "id": "launch-reply", "replyTo": "launch", "from": "Mila Krause <mila@test.local>", "to": "Kenji Sato <kenji@tokyo-works.test>", "folder": "Sent", "subject": "Re: Launch checklist", "text": "Looks good, Kenji.", "minutesAgo": 850 },
+    { "id": "offsite", "from": "Lena Vogel <lena@northwind.test>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "from": "Mila Krause <mila@test.local>", "to": "Lena Vogel <lena@northwind.test>", "folder": "Sent", "subject": "Re: Team offsite in May", "text": "The 12th works best for me.", "minutesAgo": 380 },
+    { "from": "Maya Collins <maya@harbor-design.test>", "subject": "Homepage mockups", "text": "Hi Mila,\n\nthe homepage mockups are ready for a first look.\n\nMaya", "minutesAgo": 60, "zone": "-0400", "attachments": [{ "filename": "Homepage mockups.pdf", "text": "Mockups" }] },
+    { "from": "Mila Krause <mila@test.local>", "to": "Maya Collins <maya@harbor-design.test>", "folder": "Sent", "subject": "Kick-off next week", "text": "Hi Maya, does Tuesday work?", "minutesAgo": 3000 }
+  ]
+}

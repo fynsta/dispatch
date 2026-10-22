@@ -18,7 +18,7 @@ Everything in it comes from the copy of mail on this Mac ([CACHE.md](CACHE.md)),
 └──────────┴─────────────────────────────────────────────────────────────────┘
 ```
 
-- **Beside the reader only.** The list has no one person to show, so it keeps its whole width. The panel sits under the toolbar, which keeps search and Compose at the window's right edge where they are now, and above the hints.
+- **Beside the reader, and beside the list.** In a list of mail, with the reading pane off, the panel shows the people of the selected conversation, as Superhuman's does, and follows `J` and `K`; it leaves out that conversation from its own, as it does the open one. It shows there only while the list keeps 640 px beside it, as the conversation does, since the list's columns need the width; narrower, `I` shows it over the list. Where mail opens beside the list, the panel waits for a conversation to open, which has the room. A feed's items show none. The panel sits under the toolbar, which keeps search and Compose at the window's right edge where they are now, and above the hints.
 - **Shown when there's room for it.** It shows by itself while the window, beside the sidebar, leaves the conversation at least 640 px; the page narrows to make room. With the sidebar at 232 px that is a window of 1,160 px or more, about a 14-inch MacBook's full screen. Narrower, it stays hidden and `I` shows it over the conversation's right edge, as a sheet with the app's shadow, until `I` or `Esc`.
 - **`I` hides it** where it would show, and that's kept in settings (`settings.person.hidden`), as `⌃⌘S` keeps the sidebar hidden. The toolbar's panel button beside "2 of 30", ⌘K and the View menu do the same.
 - **Light, like the sidebar's side.** `var(--sidebar)` behind it and a line on its left, so the conversation keeps the white page in the middle and the window reads sidebar · mail · panel.
@@ -50,18 +50,18 @@ Sections without anything in them are left out. While the copy of an account is 
 
 | Key | Where | Does |
 | --- | --- | --- |
-| `I` | Reading | Hides or shows the panel; in a narrow window, shows it over the conversation |
-| `[` `]` | Reading | The previous or next person in the conversation |
-| `⇧I` | Reading | Goes into the panel |
+| `I` | Reading, or in the list | Hides or shows the panel; in a narrow window, shows it over the conversation or the list |
+| `[` `]` | Reading, or in the list | The previous or next person in the conversation |
+| `⇧I` | Reading, or in the list | Goes into the panel |
 | `J` `K` | In the panel | Down and up its conversations and files |
 | `Enter` | In the panel | Opens the conversation, or the one the file came with, among all mail with them |
 | `Space` | On a file | Quick Look, as in the reader |
 | `C` | In the panel | Writes to them |
 | `/` | In the panel | Searches all mail with them |
-| `.` | Reading, or in the panel | What can be done with them |
+| `.` | Reading, in the list, or in the panel | What can be done with them |
 | `Esc` or `⇧I` | In the panel | Back to the conversation |
 
-None of `I`, `⇧I`, `[` and `]` does anything today. In the panel the row the keys are on is marked as the list's is, with the accent bar. A conversation opened from the panel opens as one found by searching `with:` them, so `U` goes back to all mail with them. ⌘K also has *Write to Anna Weber* and *All mail with Anna Weber* while a conversation is open, panel or not.
+In the panel the row the keys are on is marked as the list's is, with the accent bar. A conversation opened from the panel opens as one found by searching `with:` them, so `U` goes back to all mail with them. ⌘K also has *Write to Anna Weber* and *All mail with Anna Weber* while a conversation is open, panel or not.
 
 ## What can be done with someone
 
@@ -116,6 +116,3 @@ One route, `GET /api/person?address=`, answers with all of it, kept in the UI by
 
 No Gravatar, Clearbit, LinkedIn or company logos, and no web search for a name: each would tell a third party who you get mail from, and the README promises pictures and who people are come "from Google and Microsoft, through your accounts, and nowhere else".
 
-## Later
-
-- **In the list.** The panel for the selected row, in a window wide enough for list and panel; Superhuman does this. Not first, since the list's own columns need the width.

@@ -117,7 +117,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           <span>{place}</span>
         </div>
       )}
-      {info?.zone && <TheirTime zone={info.zone} />}
+      {info?.zone && !info.bulk && <TheirTime zone={info.zone} />}
       <div className="person-actions">
         {!info?.bulk && (
           <button title={`Write to ${firstName}  C`} onClick={onWrite}>

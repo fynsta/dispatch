@@ -256,3 +256,50 @@ describe('the person panel', () => {
     expect(panel()).toBeNull()
   })
 })
+
+describe('the person panel beside the list', () => {
+  it('shows the people of the selected conversation where the list keeps its room, and goes with what is selected', async () => {
+    const server = await start()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    expect(document.querySelector('.reader')).toBeNull()
+    expect(server.requests('GET person').at(-1)!.params.get('address')).toBe('ben@example.com')
+    press(']')
+    await waitFor(() => expect(within(panel()!).getByText('Product Lead · Acme GmbH')).toBeTruthy())
+    // The selected conversation is left out of its conversations, as the open one is beside the reader.
+    expect([...panel()!.querySelectorAll('.entry .title')].map((t) => t.textContent)).toEqual(['Re: Offsite', 'plan.pdf'])
+    // Opened, the panel goes on beside it, with whoever the message read is from.
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
+    expect(shown()).toBe('Ben Okafor')
+  })
+
+  it('hides and shows with I, as beside a conversation, and writes to them from the account of the conversation', async () => {
+    const server = await start()
+    await waitFor(() => expect(panel()).toBeTruthy())
+    press('i')
+    expect(panel()).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ person: { hidden: true } })
+    press('i')
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    press('I', { shiftKey: true })
+    press('c')
+    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@example.com>'))
+  })
+
+  it('stays out of a narrow window’s list until I shows it over the list, which Esc takes away', async () => {
+    await start({ room: false })
+    expect(panel()).toBeNull()
+    press('i')
+    await waitFor(() => expect(panel()).toHaveClass('over'))
+    expect(shown()).toBe('Ben Okafor')
+    press('Escape')
+    expect(panel()).toBeNull()
+    expect(document.querySelector('.row')).toBeTruthy()
+  })
+
+  it('stays out of the list while mail opens beside it, where the conversation has the room', async () => {
+    await start({ settings: { appearance: { readingPane: 'right' } } })
+    expect(document.querySelector('.beside.split')).toBeTruthy()
+    expect(panel()).toBeNull()
+  })
+})

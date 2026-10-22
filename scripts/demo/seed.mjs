@@ -102,15 +102,24 @@ async function clientOf(address) {
   }
   return clients[address]
 }
-// A message may also give `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
+// A message may also give `zone`, the sender's offset from UTC its Date header says ("-0400"; else this Mac's), `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
 // (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
+/** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
+function dateHeader(date, zone) {
+  const minutes = zone ? (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3))) : -date.getTimezoneOffset()
+  const there = new Date(+date + minutes * 60_000).toUTCString().replace(' GMT', '')
+  const sign = minutes < 0 ? '-' : '+'
+  return `${there} ${sign}${pad(Math.floor(Math.abs(minutes) / 60))}${pad(Math.abs(minutes) % 60)}`
+}
+
 const ids = {}
 const made = new Set()
 for (const m of seed.messages ?? []) {
-  const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
+  const sent = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
+  const date = dateHeader(sent, m.zone)
   const id = `<${crypto.randomUUID()}@test.local>`
   const thread = m.replyTo ? ids[m.replyTo] : []
   if (m.id) ids[m.id] = [...thread, id]
@@ -142,7 +151,7 @@ for (const m of seed.messages ?? []) {
   const client = await clientOf(m.account ?? email)
   const place = `${m.account ?? email} ${m.folder}`
   if (m.folder && !made.has(place)) (made.add(place), await client.mailboxCreate(m.folder).catch(() => {}))
-  await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
+  await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, sent)
 }
 for (const client of Object.values(clients)) await client.logout()
 // `welcome`: the mail stays on the servers, but Dispatch forgets the account, so the video starts as a first run does and
