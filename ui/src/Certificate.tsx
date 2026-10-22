@@ -1,8 +1,11 @@
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type Account, type Certificate } from './api'
+import { language, locale, t } from './i18n'
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+// In English as the British write it, 3 November 2026; otherwise as the language shown does.
+const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
+const either = (addresses: string[]) => new Intl.ListFormat(locale(), { type: 'disjunction' }).format(addresses)
 
 /**
  * The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: what it is and whether new mail
@@ -66,45 +69,54 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
               {certificate.name ?? certificate.addresses[0]} · {certificate.addresses.join(', ')}
               <span className="muted small">
                 {' '}
-                {certificate.issuer && `from ${certificate.issuer}, `}
-                {new Date(certificate.expires) < new Date() ? 'expired' : 'until'} {day(certificate.expires)}
+                {new Date(certificate.expires) < new Date()
+                  ? certificate.issuer
+                    ? t('from {issuer}, expired {date}', { issuer: certificate.issuer, date: day(certificate.expires) })
+                    : t('expired {date}', { date: day(certificate.expires) })
+                  : certificate.issuer
+                    ? t('from {issuer}, until {date}', { issuer: certificate.issuer, date: day(certificate.expires) })
+                    : t('until {date}', { date: day(certificate.expires) })}
               </span>
             </span>
           </p>
           {!certificate.addresses.includes(account.email) && (
-            <p className="muted small hint">It isn’t for {account.email}, so only mail from {certificate.addresses.join(' or ')} can be signed with it.</p>
+            <p className="muted small hint">
+              {t('It isn’t for {email}, so only mail from {addresses} can be signed with it.', { email: account.email, addresses: either(certificate.addresses) })}
+            </p>
           )}
           <label className="check">
             <input type="checkbox" checked={certificate.sign} disabled={busy} onChange={(e) => setSigning(e.target.checked)} />
-            <span>Sign new mail with it</span>
+            <span>{t('Sign new mail with it')}</span>
           </label>
-          <p className="muted small hint">The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.</p>
+          <p className="muted small hint">{t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.')}</p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
-            Remove certificate
+            {t('Remove certificate')}
           </button>
         </>
       ) : chosen ? (
         <form onSubmit={add}>
           <label className="stacked">
-            <span>Password for {chosen.name}</span>
+            <span>{t('Password for {file}', { file: chosen.name })}</span>
             <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           <div className="mailbox-buttons">
             <button type="submit" className="primary" disabled={busy}>
-              Add certificate
+              {t('Add certificate')}
             </button>
             <button type="button" className="ghost" onClick={() => (setChosen(null), setPassword(''), setError(''))}>
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </form>
       ) : (
         <>
           <p className="muted small hint">
-            A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.
+            {t(
+              'A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.',
+            )}
           </p>
           <button type="button" className="ghost" onClick={() => file.current?.click()}>
-            Add certificate…
+            {t('Add certificate…')}
           </button>
         </>
       )}
@@ -113,7 +125,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
         type="file"
         accept=".p12,.pfx,application/x-pkcs12"
         hidden
-        aria-label="Certificate file"
+        aria-label={t('Certificate file')}
         onChange={(e) => {
           const picked = e.target.files?.[0]
           e.target.value = ''

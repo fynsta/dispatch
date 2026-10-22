@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Folder } from './api'
 import { folderName, inOrder, moved, sidebarFolders } from './folders'
+import { setLanguage } from './i18n'
 
 const folder = (path: string, role: string | null = null, parent: string | null = null): Folder => ({ path, name: path.split(/[/.]/).at(-1)!, role, parent })
 const listed = (list: Folder[], order?: string[]) => sidebarFolders(list, order).map(({ folder, depth }) => `${'  '.repeat(depth)}${folderName(folder)}`)
@@ -69,5 +70,19 @@ describe('moved', () => {
     expect(moved(['a', 'b', 'c', 'd'], 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
     expect(moved(['a', 'b', 'c', 'd'], 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
     expect(moved(['a', 'b'], 'a', 'z', true)).toEqual(['a', 'b'])
+  })
+})
+
+describe('folderName', () => {
+  afterEach(() => setLanguage('en'))
+
+  it('names a folder with a role, and Exchange’s own, in the language shown, whatever the mailbox calls them', () => {
+    const sent = { path: 'Gesendete Elemente', name: 'Gesendete Elemente', role: 'sent', builtIn: 'sentitems' }
+    const history = { path: 'Conversation History', name: 'Conversation History', role: 'history', builtIn: 'conversationhistory' }
+    const syncIssues = { path: 'Sync Issues', name: 'Sync Issues', role: null, builtIn: 'syncissues' }
+    const own = { path: 'Projekte', name: 'Projekte', role: null }
+    expect([sent, history, syncIssues, own].map(folderName)).toEqual(['Sent', 'Conversation History', 'Sync Issues', 'Projekte'])
+    setLanguage('de')
+    expect([sent, history, syncIssues, own].map(folderName)).toEqual(['Gesendet', 'Unterhaltungsverlauf', 'Synchronisierungsprobleme', 'Projekte'])
   })
 })

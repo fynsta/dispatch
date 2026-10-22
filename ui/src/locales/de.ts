@@ -1,0 +1,85 @@
+// German, one table per file it translates (de/App.ts for App.tsx and so on), keyed by the English shown.
+import Access from './de/Access'
+import AccountSettings from './de/AccountSettings'
+import Accounts from './de/Accounts'
+import Ai from './de/Ai'
+import App from './de/App'
+import CalendarView from './de/CalendarView'
+import Calendars from './de/Calendars'
+import Certificate from './de/Certificate'
+import ComposeWindow from './de/ComposeWindow'
+import Composer from './de/Composer'
+import Contacts from './de/Contacts'
+import DayPanel from './de/DayPanel'
+import Feeds from './de/Feeds'
+import Identities from './de/Identities'
+import Invite from './de/Invite'
+import KeySettings from './de/KeySettings'
+import Mailbox from './de/Mailbox'
+import MessageList from './de/MessageList'
+import Palette from './de/Palette'
+import PersonPanel from './de/PersonPanel'
+import Reader from './de/Reader'
+import Sash from './de/Sash'
+import Settings from './de/Settings'
+import Shortcuts from './de/Shortcuts'
+import Sidebar from './de/Sidebar'
+import Source from './de/Source'
+import Subscribe from './de/Subscribe'
+import Toolbar from './de/Toolbar'
+import Tour from './de/Tour'
+import When from './de/When'
+import Writing from './de/Writing'
+import Api from './de/api'
+import Calendar from './de/calendar'
+import Drafts from './de/drafts'
+import Folders from './de/folders'
+import Keys from './de/keys'
+import Links from './de/links'
+import Print from './de/print'
+import Times from './de/times'
+
+/** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
+export const TABLES: Record<string, Record<string, string>> = {
+  Access: Access,
+  AccountSettings: AccountSettings,
+  Accounts: Accounts,
+  Ai: Ai,
+  App: App,
+  CalendarView: CalendarView,
+  Calendars: Calendars,
+  Certificate: Certificate,
+  ComposeWindow: ComposeWindow,
+  Composer: Composer,
+  Contacts: Contacts,
+  DayPanel: DayPanel,
+  Feeds: Feeds,
+  Identities: Identities,
+  Invite: Invite,
+  KeySettings: KeySettings,
+  Mailbox: Mailbox,
+  MessageList: MessageList,
+  Palette: Palette,
+  PersonPanel: PersonPanel,
+  Reader: Reader,
+  Sash: Sash,
+  Settings: Settings,
+  Shortcuts: Shortcuts,
+  Sidebar: Sidebar,
+  Source: Source,
+  Subscribe: Subscribe,
+  Toolbar: Toolbar,
+  Tour: Tour,
+  When: When,
+  Writing: Writing,
+  api: Api,
+  calendar: Calendar,
+  drafts: Drafts,
+  folders: Folders,
+  keys: Keys,
+  links: Links,
+  print: Print,
+  times: Times,
+}
+
+export const GERMAN: Record<string, string> = Object.assign({}, ...Object.values(TABLES))

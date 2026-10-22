@@ -1,6 +1,7 @@
 import { Check, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, type Account, type Permission } from './api'
+import { t } from './i18n'
 
 /*
  * What Google or Microsoft allows an account besides its mail (see server/oauth.js), and signing in again for what it
@@ -22,7 +23,7 @@ function useSignInAgain(account: Account, onDone: () => void) {
       if (status === 'waiting') return
       clearInterval(timer)
       if (status === 'done') onDone()
-      setState(status === 'done' ? {} : { error: error ?? 'The sign-in did not finish.' })
+      setState(status === 'done' ? {} : { error: error ?? t('The sign-in did not finish.') })
     }, 1200)
     return () => clearInterval(timer)
   }, [state.waiting])
@@ -46,11 +47,12 @@ export function AllowAccess({ account, permission = 'settings', onAllowed }: { a
   return (
     <div className="allow-access">
       <p className="muted small">
-        Signing in to {provider} again asks for it.
-        {account.kind === 'microsoft' && ' At work or school, your organisation’s admin may have to approve it first.'}
+        {account.kind === 'microsoft'
+          ? t('Signing in to {provider} again asks for it. At work or school, your organisation’s admin may have to approve it first.', { provider })
+          : t('Signing in to {provider} again asks for it.', { provider })}
       </p>
       <button type="button" className="primary" onClick={() => ask([permission])} disabled={Boolean(waiting)}>
-        {waiting ? `Waiting for ${provider}…` : `Sign in to ${provider} again`}
+        {waiting ? t('Waiting for {provider}…', { provider }) : t('Sign in to {provider} again', { provider })}
       </button>
       {error && <p className="error small">{error}</p>}
     </div>
@@ -71,7 +73,7 @@ export function Permissions({ account }: { account: Account }) {
   /** A button that asks for `ids`, which says so while that sign-in waits. */
   const askButton = (ids: string[], label: string, className: string, tip?: string) => (
     <button type="button" className={className} onClick={() => ask(ids)} disabled={Boolean(waiting)} title={tip}>
-      {waiting && asking?.join() === ids.join() ? `Waiting for ${provider}…` : label}
+      {waiting && asking?.join() === ids.join() ? t('Waiting for {provider}…', { provider }) : label}
     </button>
   )
 
@@ -83,13 +85,13 @@ export function Permissions({ account }: { account: Account }) {
       <ul>
         {permissions.map((p) => (
           <li key={p.id} className={p.granted ? 'granted' : 'missing'}>
-            {p.granted ? <Check size={14} aria-label="Allowed" /> : <X size={14} aria-label="Not allowed" />}
+            {p.granted ? <Check size={14} aria-label={t('Allowed')} /> : <X size={14} aria-label={t('Not allowed')} />}
             {/* Hovering names the scopes, as the provider's consent page and an admin's approval do. */}
             <span title={p.scopes.join(', ')}>
               {p.what}
-              {!p.granted && p.admin && <span className="muted small"> · only your organisation’s admin can allow it</span>}
+              {!p.granted && p.admin && <span className="muted small"> · {t('only your organisation’s admin can allow it')}</span>}
             </span>
-            {!p.granted && askButton([p.id], 'Ask', 'ghost small', `Ask ${provider} for this`)}
+            {!p.granted && askButton([p.id], t('Ask'), 'ghost small', t('Ask {provider} for this', { provider }))}
           </li>
         ))}
       </ul>
@@ -98,10 +100,10 @@ export function Permissions({ account }: { account: Account }) {
           {missing.length > 1 &&
             askButton(
               missing.map((p) => p.id),
-              `Ask ${provider} for all of them`,
+              t('Ask {provider} for all of them', { provider }),
               'ghost',
             )}
-          {account.kind === 'microsoft' && <p className="muted small hint">At work or school, your organisation’s admin decides; Microsoft offers to ask them.</p>}
+          {account.kind === 'microsoft' && <p className="muted small hint">{t('At work or school, your organisation’s admin decides; Microsoft offers to ask them.')}</p>}
         </>
       )}
       {error && <p className="error small">{error}</p>}

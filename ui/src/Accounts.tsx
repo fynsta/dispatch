@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
+import { t } from './i18n'
 import { accountName, api, type Account } from './api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from './Sidebar'
@@ -68,7 +69,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       if (status === 'waiting') return
       clearInterval(timer)
       if (status === 'done') finish(accountId)
-      else setStep({ ...step, state: undefined, error: error ?? 'The sign-in did not finish.' })
+      else setStep({ ...step, state: undefined, error: error ?? t('The sign-in did not finish.') })
     }, 1200)
     return () => clearInterval(timer)
   }, [step])
@@ -86,7 +87,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
     <div className="accounts">
       {step.name === 'list' && (
         <>
-          <h2>Accounts</h2>
+          <h2>{t('Accounts')}</h2>
           {accounts.map((a) => (
             <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
               <AccountBadge account={a} />
@@ -102,7 +103,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
             </button>
           ))}
           <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
-            <Plus size={15} /> Add account
+            <Plus size={15} /> {t('Add account')}
           </button>
         </>
       )}
@@ -127,11 +128,13 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           <ServiceHead service={step.provider} email={step.email} />
           {step.state ? (
             <p className="muted">
-              <span className="spinner inline" /> Finish signing in with {PROVIDER[step.provider]} in your browser, then come back here.
+              <span className="spinner inline" /> {t('Finish signing in with {provider} in your browser, then come back here.', { provider: PROVIDER[step.provider] })}
             </p>
           ) : (
             <>
-              <p className="muted">This address signs in with {PROVIDER[step.provider]}. Your browser opens their sign-in page; Dispatch never sees your password.</p>
+              <p className="muted">
+                {t('This address signs in with {provider}. Your browser opens their sign-in page; Dispatch never sees your password.', { provider: PROVIDER[step.provider] })}
+              </p>
               {step.error && <div className="error">{step.error}</div>}
               <button
                 className="primary wide"
@@ -143,7 +146,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                   })
                 }
               >
-                Continue with {PROVIDER[step.provider]}
+                {t('Continue with {provider}', { provider: PROVIDER[step.provider] })}
               </button>
             </>
           )}
@@ -190,8 +193,8 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
       <form className="welcome-start" onSubmit={submit}>
         <WelcomeArt />
         <div className="welcome-field">
-          <input type="email" autoFocus aria-label="Your email address" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="go" aria-label={busy ? 'Looking it up…' : 'Continue'} title="Continue  ↵" disabled={busy || !email.includes('@')}>
+          <input type="email" autoFocus aria-label={t('Your email address')} placeholder={t('you@example.com')} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="go" aria-label={busy ? t('Looking it up…') : t('Continue')} title={t('Continue  ↵')} disabled={busy || !email.includes('@')}>
             {busy ? <span className="spinner inline" /> : <ArrowRight size={17} />}
           </button>
         </div>
@@ -200,11 +203,11 @@ function EmailStep({ welcome, busy, onBack, onSubmit }: { welcome: boolean; busy
   return (
     <form onSubmit={submit}>
       {onBack && <Back onClick={onBack} />}
-      <h2>Add an account</h2>
-      <p className="muted">Enter your email address. Dispatch finds out how to sign in.</p>
-      <input className="big" type="email" autoFocus placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <h2>{t('Add an account')}</h2>
+      <p className="muted">{t('Enter your email address. Dispatch finds out how to sign in.')}</p>
+      <input className="big" type="email" autoFocus placeholder={t('you@example.com')} value={email} onChange={(e) => setEmail(e.target.value)} />
       <button className="primary wide" disabled={busy || !email.includes('@')}>
-        {busy ? 'Looking it up…' : 'Continue'}
+        {busy ? t('Looking it up…') : t('Continue')}
       </button>
     </form>
   )
@@ -227,11 +230,11 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   const server = (value: Server, update: (s: Server) => void, label: string) => (
     <div className="server">
       <label>
-        <span>{label} server</span>
+        <span>{t('{protocol} server', { protocol: label })}</span>
         <input value={value.host} onChange={(e) => update({ ...value, host: e.target.value })} />
       </label>
       <label className="port">
-        <span>Port</span>
+        <span>{t('Port')}</span>
         <input value={value.port} inputMode="numeric" onChange={(e) => update({ ...value, port: Number(e.target.value) || 0 })} />
       </label>
     </div>
@@ -241,11 +244,11 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
       <Back onClick={onBack} />
       <ServiceHead service={step.discovery.service?.id ?? 'other'} email={step.email} />
       <label className="stacked">
-        <span>Your name, as recipients see it</span>
+        <span>{t('Your name, as recipients see it')}</span>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="stacked">
-        <span>Password</span>
+        <span>{t('Password')}</span>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       {note && (
@@ -255,23 +258,23 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
             <>
               {' '}
               <a href={note.url} target="_blank" rel="noreferrer">
-                Open {new URL(note.url).hostname}
+                {t('Open {site}', { site: new URL(note.url).hostname })}
               </a>
             </>
           )}
         </p>
       )}
       <details open={serversShown} onToggle={(e) => setServersShown(e.currentTarget.open)}>
-        <summary>{step.discovery.found ? 'Server settings (found automatically)' : 'Server settings — check them against your provider’s help page'}</summary>
+        <summary>{step.discovery.found ? t('Server settings (found automatically)') : t('Server settings — check them against your provider’s help page')}</summary>
         {server(imap, setImap, 'IMAP')}
         {server(smtp, setSmtp, 'SMTP')}
         <label className="stacked">
-          <span>Username, if not the address</span>
+          <span>{t('Username, if not the address')}</span>
           <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={step.email} />
         </label>
       </details>
       <button className="primary wide" disabled={busy || !password}>
-        {busy ? 'Checking…' : 'Add account'}
+        {busy ? t('Checking…') : t('Add account')}
       </button>
     </form>
   )
@@ -282,12 +285,12 @@ const ServiceHead = ({ service, email }: { service: Service; email: string }) =>
   <div className="service-head">
     <ServiceIcon service={service} />
     <h2>{email}</h2>
-    <span className="muted small">{service === 'other' ? 'Mail over IMAP' : SERVICE_NAMES[service]}</span>
+    <span className="muted small">{service === 'other' ? t('Mail over IMAP') : SERVICE_NAMES[service]}</span>
   </div>
 )
 
 const Back = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className="back" onClick={onClick}>
-    <ArrowLeft size={16} /> Back
+    <ArrowLeft size={16} /> {t('Back')}
   </button>
 )

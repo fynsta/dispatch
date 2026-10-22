@@ -1,0 +1,95 @@
+/*
+ * The words the app shows outside its window, in the menu bar, notifications and the windows' titles, in the language
+ * Settings → General picks, or the system's. As in the UI (ui/src/i18n.ts), text is written in English where it is used,
+ * `t('Reply')`, and that English is the key the German table looks it up by; text left out of it shows in English.
+ */
+
+/** German, by the English. */
+export const GERMAN = {
+  // main.js: notifications, alerts and windows.
+  'New message': 'Neue E-Mail',
+  '{n} new messages': '{n} neue E-Mails',
+  '(no subject)': '(Kein Betreff)',
+  Done: 'Erledigt',
+  Reply: 'Antworten',
+  '“{subject}” could not be marked done: {error}': '„{subject}“ konnte nicht als erledigt markiert werden: {error}',
+  // main.js: the menu bar, its own commands.
+  'Settings…': 'Einstellungen…',
+  'Appearance…': 'Erscheinungsbild…',
+  'Signatures, Snippets and Templates…': 'Signaturen, Textbausteine und Vorlagen…',
+  'Send-as Addresses…': 'Absenderadressen…',
+  File: 'Ablage',
+  Compose: 'Neue E-Mail',
+  Search: 'Suchen',
+  'Save as PDF…': 'Als PDF sichern…',
+  'Print…': 'Drucken…',
+  'Add Account…': 'Konto hinzufügen…',
+  View: 'Darstellung',
+  'Command Palette': 'Befehlspalette',
+  'Show or Hide Sidebar': 'Seitenleiste ein-/ausblenden',
+  'Show or Hide Person Panel': 'Personenbereich ein-/ausblenden',
+  Refresh: 'Aktualisieren',
+  Message: 'E-Mail',
+  'Move to Folder…': 'In Ordner bewegen…',
+  'Snooze…': 'Zurückstellen…',
+  'Mute or Unmute': 'Stummschalten ein/aus',
+  Unsubscribe: 'Abbestellen',
+  'Mark as Spam': 'Als Spam markieren',
+  'Show Original': 'Original anzeigen',
+  'Keyboard Shortcuts': 'Tastaturkurzbefehle',
+  // main.js: the standard menus, whose labels Electron gives in English only.
+  'About {name}': 'Über {name}',
+  Services: 'Dienste',
+  'Hide {name}': '{name} ausblenden',
+  'Hide Others': 'Andere ausblenden',
+  'Show All': 'Alle einblenden',
+  'Quit {name}': '{name} beenden',
+  'Close Window': 'Fenster schließen',
+  Edit: 'Bearbeiten',
+  Undo: 'Widerrufen',
+  Redo: 'Wiederholen',
+  Cut: 'Ausschneiden',
+  Copy: 'Kopieren',
+  Paste: 'Einsetzen',
+  'Paste and Match Style': 'Einsetzen und Stil anpassen',
+  Delete: 'Löschen',
+  'Select All': 'Alles auswählen',
+  Speech: 'Sprachausgabe',
+  'Start Speaking': 'Sprechen starten',
+  'Stop Speaking': 'Sprechen stoppen',
+  'Toggle Full Screen': 'Vollbildmodus ein/aus',
+  Window: 'Fenster',
+  Minimize: 'Im Dock ablegen',
+  Zoom: 'Zoomen',
+  'Bring All to Front': 'Alle nach vorne bringen',
+  Help: 'Hilfe',
+}
+
+const TABLES = { en: {}, de: GERMAN }
+let current = 'en'
+
+/** The language of the first of `preferred` (BCP 47 tags, the system's first) that Dispatch has; English otherwise. */
+export function systemLanguage(preferred = []) {
+  for (const tag of preferred) {
+    const base = tag?.toLowerCase().split('-')[0]
+    if (base === 'en' || base === 'de') return base
+  }
+  return 'en'
+}
+
+/** Speaks `language`, 'en' or 'de', or the system's, by `preferred`, for 'system' or nothing; returns the one it speaks. */
+export function setLanguage(language, preferred = []) {
+  current = language === 'en' || language === 'de' ? language : systemLanguage(preferred)
+  return current
+}
+
+export const language = () => current
+
+/** `text` in the language spoken, with `{name}` filled from `vars`. */
+export function t(text, vars) {
+  const said = TABLES[current][text] ?? text
+  return vars ? said.replace(/\{(\w+)\}/g, (whole, name) => (name in vars ? String(vars[name]) : whole)) : said
+}
+
+/** `one` or `other` as `n` asks, in the language spoken, with `{n}` filled in. */
+export const tn = (n, one, other, vars) => t(n === 1 ? one : other, { n, ...vars })

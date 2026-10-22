@@ -1,4 +1,5 @@
 import type { Appearance } from './appearance'
+import { phrase } from './i18n'
 
 export type Person = { name?: string; address?: string }
 /**
@@ -38,7 +39,8 @@ export type Identity = { name: string; email: string; source: 'account' | 'googl
  * A feed, as a folder of the feeds, has its `url`, the `error` its last fetch ended in, and `icon`, the version of its
  * site's icon, when it has one.
  */
-export type Folder = { path: string; name: string; role: string | null; parent?: string | null; color?: string; url?: string; error?: string | null; icon?: string | null }
+/** `builtIn`: for one of the folders Exchange makes in every mailbox, Graph's name for it, such as sentitems. */
+export type Folder = { path: string; name: string; role: string | null; builtIn?: string; parent?: string | null; color?: string; url?: string; error?: string | null; icon?: string | null }
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
 /** Contacts, which the sidebar shows as a view of its own, beside the accounts and feeds. */
@@ -196,6 +198,8 @@ export type Settings = {
   /** Addresses typed in to send from, by account ID. */
   identities?: Record<string, { name: string; email: string }[]>
   snippets?: Snippet[]
+  /** The language Dispatch shows in, Settings → General; the system's unless set. */
+  language?: 'system' | 'en' | 'de'
   /**
    * Whether the sidebar is hidden, which accounts' folders it folds away, the order accounts and folders were dragged into,
    * and whether its Add account line, there without All accounts, was dismissed.
@@ -391,15 +395,15 @@ export type Filters = { where: Keeper; when: (keyof FilterWhen)[]; then: (keyof 
 
 /** The colors a folder can have, as Gmail has them for labels: `color` is Gmail's, `shown` what Dispatch draws, stronger so it reads on white. */
 export const FOLDER_COLORS = [
-  { color: '#fb4c2f', shown: '#e03a22', name: 'Red' },
-  { color: '#ffad47', shown: '#f08a00', name: 'Orange' },
-  { color: '#fad165', shown: '#e5a800', name: 'Yellow' },
-  { color: '#16a766', shown: '#0f9d58', name: 'Green' },
-  { color: '#2da2bb', shown: '#1a8fa6', name: 'Teal' },
-  { color: '#4a86e8', shown: '#2f6fe0', name: 'Blue' },
-  { color: '#a479e2', shown: '#8a4fd6', name: 'Purple' },
-  { color: '#f691b3', shown: '#e8548a', name: 'Pink' },
-  { color: '#999999', shown: '#7a7a7a', name: 'Gray' },
+  { color: '#fb4c2f', shown: '#e03a22', name: phrase('Red') },
+  { color: '#ffad47', shown: '#f08a00', name: phrase('Orange') },
+  { color: '#fad165', shown: '#e5a800', name: phrase('Yellow') },
+  { color: '#16a766', shown: '#0f9d58', name: phrase('Green') },
+  { color: '#2da2bb', shown: '#1a8fa6', name: phrase('Teal') },
+  { color: '#4a86e8', shown: '#2f6fe0', name: phrase('Blue') },
+  { color: '#a479e2', shown: '#8a4fd6', name: phrase('Purple') },
+  { color: '#f691b3', shown: '#e8548a', name: phrase('Pink') },
+  { color: '#999999', shown: '#7a7a7a', name: phrase('Gray') },
 ]
 
 /** A folder's color as drawn: the stronger one for a color it can have, else the color itself. */
@@ -425,14 +429,14 @@ export const itemOf = (m: Summary) => ({ accountId: m.accountId, folder: m.folde
 
 /** The colors an account can have, as hues, which the avatars' saturation and lightness make fit either scheme. */
 export const COLORS = [
-  { hue: 215, name: 'Blue' },
-  { hue: 185, name: 'Teal' },
-  { hue: 145, name: 'Green' },
-  { hue: 45, name: 'Yellow' },
-  { hue: 25, name: 'Orange' },
-  { hue: 355, name: 'Red' },
-  { hue: 320, name: 'Pink' },
-  { hue: 265, name: 'Purple' },
+  { hue: 215, name: phrase('Blue') },
+  { hue: 185, name: phrase('Teal') },
+  { hue: 145, name: phrase('Green') },
+  { hue: 45, name: phrase('Yellow') },
+  { hue: 25, name: phrase('Orange') },
+  { hue: 355, name: phrase('Red') },
+  { hue: 320, name: phrase('Pink') },
+  { hue: 265, name: phrase('Purple') },
 ]
 
 /** An account's hue: the one picked for it, else one of the colors chosen by its ID, so it stays the same. */

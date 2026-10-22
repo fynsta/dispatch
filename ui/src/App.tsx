@@ -31,6 +31,7 @@ import type { AccountChanges } from './AccountSettings'
 import { SaveContactAccess } from './SaveContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
+import { setLanguage, t, tn, tx, useLanguage } from './i18n'
 import { bodyStore } from './bodies'
 import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
@@ -84,7 +85,7 @@ import { emptyKindOf } from './EmptyArt'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
-import { folderName, GMAIL_OWN, inOrder, ROLE_NAMES } from './folders'
+import { folderName, GMAIL_OWN, inOrder, roleName } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
@@ -174,15 +175,19 @@ const GO_TO: Record<string, string> = {
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
-/** "Marked done", or "3 marked done" for several. */
-const counted = (n: number, text: string) => (n > 1 ? `${n} ${text}` : text[0].toUpperCase() + text.slice(1))
-/** "1 message", "3 messages". */
-const counting = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 /** What happens to the messages of a folder deleted: on Gmail, where it is a label, they stay in All Mail. */
 const whatGoes = (account: Account, { messages }: FolderSize) =>
-  !messages ? 'It holds no messages' : account.kind === 'google' ? `Its ${counting(messages, 'message')} stay in All mail` : `${counting(messages, 'message')} will be deleted`
-/** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
-const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
+  !messages
+    ? t('It holds no messages.')
+    : account.kind === 'google'
+      ? tn(messages, 'Its {n} message stays in All mail.', 'Its {n} messages stay in All mail.')
+      : tn(messages, '{n} message will be deleted.', '{n} messages will be deleted.')
+/** A time as it reads in a sentence: "snoozed until tomorrow, 08:00", today and tomorrow in small letters in any language. */
+const timeOf = (at: Date) => {
+  const said = describe(at)
+  const days = Math.round((startOfDay(at).getTime() - startOfDay(new Date()).getTime()) / 86_400_000)
+  return days === 0 || days === 1 ? said.charAt(0).toLowerCase() + said.slice(1) : said
+}
 /** Each panel's standard size, and the least and most it can be dragged to, in pixels. */
 const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> = {
   sidebar: [232, 180, 400],
@@ -235,6 +240,9 @@ export function App() {
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
   const accountOrder = settings.sidebar?.accounts
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
+  // Every component below renders again in the language set.
+  useLanguage()
+  useEffect(() => setLanguage(settings.language), [settings.language])
   // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
   const pane = settings.appearance?.readingPane ?? 'off'
   const listKept = pane !== 'off'
@@ -732,7 +740,7 @@ export function App() {
 
   async function undoLast() {
     const undo = undos.current.pop()
-    if (!undo) return notify('Nothing to undo')
+    if (!undo) return notify(t('Nothing to undo'))
     try {
       await undo.run()
     } catch (e) {
@@ -818,7 +826,7 @@ export function App() {
       run: async () => {
         const { undo } = await request
         if (muting) await api('unmute', { threads: list.map(conversationOf) }).finally(refreshMuted)
-        if (!undo.length) return notify('That can’t be undone.')
+        if (!undo.length) return notify(t('That can’t be undone.'))
         const { restored } = await api<{ restored: { accountId: string; folder: string; was: number; uid: number | null }[] }>('restore', { moves: undo })
         const back = restored.flatMap((r) => {
           const m = gone.find((g) => g.accountId === r.accountId && g.folder === r.folder && g.uid === r.was)
@@ -830,7 +838,7 @@ export function App() {
           if (back[0]) setSelectedId(back[0].id)
           if (back.length < restored.length) latestLoad.current('merge')
         }
-        notify(counted(list.length, 'moved back'))
+        notify(tn(list.length, 'Moved back', '{n} moved back'))
         refreshUnread()
       },
     })
@@ -861,7 +869,7 @@ export function App() {
       if (name === 'seen') refreshUnread()
     }
     if (done) {
-      remember({ run: () => (apply(before, !value), notify('Undone')) })
+      remember({ run: () => (apply(before, !value), notify(t('Undone'))) })
       notify(done, true)
     }
     await apply(list, value)
@@ -872,7 +880,7 @@ export function App() {
     // Starring stars each conversation's newest message; unstarring clears every star in them.
     const on = list.some((t) => !t.starred)
     const affected = on ? list.filter((t) => !t.starred).map((t) => t.latest) : list.flatMap((t) => t.messages.filter((m) => m.starred))
-    flag(affected, 'starred', on, counted(list.length, on ? 'starred' : 'unstarred'))
+    flag(affected, 'starred', on, on ? tn(list.length, 'Starred', '{n} starred') : tn(list.length, 'Unstarred', '{n} unstarred'))
   }
 
   function toggleRead(list: Thread[]) {
@@ -882,18 +890,18 @@ export function App() {
     const affected = on ? list.flatMap((t) => t.messages.filter((m) => !m.seen)) : list.map((t) => t.latest)
     if (!on) setReading(false)
     setChecked(new Set())
-    flag(affected, 'seen', on, counted(list.length, on ? 'marked read' : 'marked unread'))
+    flag(affected, 'seen', on, on ? tn(list.length, 'Marked read', '{n} marked read') : tn(list.length, 'Marked unread', '{n} marked unread'))
   }
 
   /** E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed. */
   function markDone(list: Thread[]) {
-    if (!list.some(isFeed)) return move(list, 'archive', counted(list.length, 'marked done'))
+    if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'))
     setChecked(new Set())
     flag(
       list.flatMap((t) => t.messages.filter((m) => !m.seen)),
       'seen',
       true,
-      counted(list.length, 'marked read'),
+      tn(list.length, 'Marked read', '{n} marked read'),
     )
   }
 
@@ -906,11 +914,11 @@ export function App() {
 
   /** ⇧M: mutes conversations, which marks them done and sends what comes in for them later to Done; unmutes muted ones. */
   function toggleMute(list: Thread[]) {
-    if (!list.length || feedsCannot(list, 'muted')) return
-    if (!list.every(isMuted)) return move(list, { mute: true }, counted(list.length, 'muted and marked done'))
+    if (!list.length || feedsCannot(list, t('Feed items can’t be muted.'))) return
+    if (!list.every(isMuted)) return move(list, { mute: true }, tn(list.length, 'Muted and marked done', '{n} muted and marked done'))
     setChecked(new Set())
     api('unmute', { threads: list.map(conversationOf) })
-      .then(() => notify(counted(list.length, 'unmuted')))
+      .then(() => notify(tn(list.length, 'Unmuted', '{n} unmuted')))
       .catch((e) => notify(e.message))
       .finally(refreshMuted)
   }
@@ -921,29 +929,30 @@ export function App() {
   }
 
   function spam(list: Thread[]) {
-    if (feedsCannot(list, 'marked spam')) return
-    if (viewRole === 'spam') move(list, 'inbox', counted(list.length, 'moved to Inbox'))
-    else move(list, 'spam', counted(list.length, 'marked spam'))
+    if (feedsCannot(list, t('Feed items can’t be marked spam.'))) return
+    if (viewRole === 'spam') move(list, 'inbox', tn(list.length, 'Moved to Inbox', '{n} moved to Inbox'))
+    else move(list, 'spam', tn(list.length, 'Marked spam', '{n} marked spam'))
   }
 
-  /** Whether `list` has feed items, which cannot `what`; it says so. */
-  function feedsCannot(list: Thread[], what: string) {
+  /** Whether `list` has feed items, which cannot be done what `saying` says; it says so. */
+  function feedsCannot(list: Thread[], saying: string) {
     if (!list.some(isFeed)) return false
-    notify(`Feed items can’t be ${what}.`)
+    notify(saying)
     return true
   }
 
   /** H: snoozes conversations until a time picked or typed. In Snoozed it changes when they wake. */
   function snooze(list: Thread[]) {
-    if (!list.length || feedsCannot(list, 'snoozed')) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be snoozed.'))) return
     const pick = (at: Date) => {
-      if (viewRole !== 'snoozed') return move(list, { until: at }, counted(list.length, `snoozed until ${timeOf(at)}`))
+      const done = tn(list.length, 'Snoozed until {time}', '{n} snoozed until {time}', { time: timeOf(at) })
+      if (viewRole !== 'snoozed') return move(list, { until: at }, done)
       setChecked(new Set())
       api('snooze', { threads: list.map(conversationOf), at: at.toISOString() })
-        .then(() => notify(counted(list.length, `snoozed until ${timeOf(at)}`)))
+        .then(() => notify(done))
         .catch((e) => notify(e.message))
     }
-    setOverlay({ name: 'when', title: 'Snooze until', choices: snoozeChoices(), onPick: pick })
+    setOverlay({ name: 'when', title: t('Snooze until'), choices: snoozeChoices(), onPick: pick })
   }
 
   /** When a conversation in Snoozed comes back. */
@@ -958,7 +967,7 @@ export function App() {
     if (!list.length) return
     // A feed's items unsubscribe from the feed.
     if (list.some(isFeed)) return unfollow([...new Set(list.filter(isFeed).map((t) => t.latest.feed).filter((id): id is string => Boolean(id)))])
-    notify('Unsubscribing…', false, 15_000)
+    notify(t('Unsubscribing…'), false, 15_000)
     const results = await Promise.all(
       list.map(async (thread): Promise<Unsubscribed> => {
         const m = thread.messages.findLast((m) => !m.draft && !isOwn(m.from)) ?? thread.latest
@@ -976,17 +985,27 @@ export function App() {
     const left = results.length - done.length
     const [one] = results
     if (results.length > 1) {
-      if (!done.length) return notify(`None of the ${left} could be unsubscribed from`, false, 6000)
+      if (!done.length) return notify(t('None of the {n} could be unsubscribed from', { n: left }), false, 6000)
       return move(
         done.map((r) => r.thread),
         'archive',
-        `Unsubscribed from ${done.length} and marked ${done.length > 1 ? 'them' : 'it'} done${left ? `; ${left} could not be unsubscribed from` : ''}`,
+        left
+          ? tn(done.length, 'Unsubscribed from {n} and marked it done; {left} could not be unsubscribed from', 'Unsubscribed from {n} and marked them done; {left} could not be unsubscribed from', { left })
+          : tn(done.length, 'Unsubscribed from {n} and marked it done', 'Unsubscribed from {n} and marked them done'),
       )
     }
-    if (one.how === 'failed') return notify(`Could not unsubscribe: ${one.error}`, false, 6000)
-    if (one.how === 'none') return notify(`${one.sender} offers no way to unsubscribe`, false, 6000)
-    const how = one.how === 'page' ? `Opened ${one.sender}’s unsubscribe page` : `Unsubscribed from ${one.sender}${one.how === 'mail' ? ' by mail' : ''}`
-    move([one.thread], 'archive', `${how}, marked done`)
+    if (one.how === 'failed') return notify(t('Could not unsubscribe: {error}', { error: one.error ?? '' }), false, 6000)
+    if (one.how === 'none') return notify(t('{sender} offers no way to unsubscribe', { sender: one.sender }), false, 6000)
+    const vars = { sender: one.sender }
+    move(
+      [one.thread],
+      'archive',
+      one.how === 'page'
+        ? t('Opened {sender}’s unsubscribe page, marked done', vars)
+        : one.how === 'mail'
+          ? t('Unsubscribed from {sender} by mail, marked done', vars)
+          : t('Unsubscribed from {sender}, marked done', vars),
+    )
   }
 
   /** ⌘K → Folder color: the palette, listing the folders of every account, then the colors one can have. */
@@ -996,7 +1015,7 @@ export function App() {
         .filter((f) => !f.role)
         .map((f) => ({ id: `color:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => chooseColorOf(a, f) })),
     )
-    setOverlay({ name: 'palette', commands, placeholder: 'Color for folder…' })
+    setOverlay({ name: 'palette', commands, placeholder: t('Color for folder…') })
   }
 
   function chooseColorOf(account: Account, folder: Folder) {
@@ -1004,14 +1023,14 @@ export function App() {
       api('folders/color', { accountId: account.id, path: folder.path, color })
         .then(refreshFolders)
         .catch((e) => notify(e.message))
-    const where = account.kind === 'google' ? 'In Gmail too' : 'In Dispatch'
+    const where = account.kind === 'google' ? t('In Gmail too') : t('In Dispatch')
     setOverlay({
       name: 'palette',
       commands: [
-        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: c.name, group: where, swatch: c.shown, run: () => set(c.color) })),
-        { id: 'color:none', label: 'No color', group: where, swatch: null, run: () => set(null) },
+        ...FOLDER_COLORS.map((c) => ({ id: `color:${c.color}`, label: t(c.name), group: where, swatch: c.shown, run: () => set(c.color) })),
+        { id: 'color:none', label: t('No color'), group: where, swatch: null, run: () => set(null) },
       ],
-      placeholder: `Color for ${folder.name}…`,
+      placeholder: t('Color for {folder}…', { folder: folder.name }),
     })
   }
 
@@ -1022,13 +1041,13 @@ export function App() {
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? []).filter((f) => !f.role).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
-    if (!commands.length) return notify('There are no folders of your own yet; ⌘K → New folder makes one.')
+    if (!commands.length) return notify(t('There are no folders of your own yet; ⌘K → New folder makes one.'))
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
   /** Asks for a folder's name in the palette: what is typed is the name, ↵ takes it. */
   function askFolderName(placeholder: string, initial: string, label: (name: string) => string, onName: (name: string) => void) {
-    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', label: label(name), group: 'Folder', run: () => onName(name) }) })
+    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', label: label(name), group: t('Folder'), run: () => onName(name) }) })
   }
 
   /**
@@ -1036,13 +1055,13 @@ export function App() {
    * is known, and the folder it goes in.
    */
   function newFolder(account?: Account, parent: Folder | null = null) {
-    if (!account) return chooseAccounts('New folder in…', ([a]) => newFolder(a))
-    const where = parent ? `in ${folderName(parent)}` : `in ${accountName(account)}`
-    askFolderName(`Name of the new folder ${where}…`, '', (name) => `New folder “${name}” ${where}`, async (name) => {
+    if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
+    const place = parent ? folderName(parent) : accountName(account)
+    askFolderName(t('Name of the new folder in {place}…', { place }), '', (name) => t('New folder “{name}” in {place}', { name, place }), async (name) => {
       try {
         const { path } = await api<{ path: string }>('folders', { accountId: account.id, name, parent: parent?.path ?? null })
         await refreshFolders()
-        notify(`Made the folder ${name}`)
+        notify(t('Made the folder {name}', { name }))
         show({ account: account.id, folder: path })
       } catch (e) {
         notify((e as Error).message)
@@ -1065,9 +1084,9 @@ export function App() {
 
   /** ⌘K → Rename folder. */
   function renameFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder('Rename folder…', (a, f) => renameFolder(a, f))
-    askFolderName(`New name for ${folder.name}…`, folder.name, (name) => `Rename ${folder.name} to “${name}”`, (name) =>
-      changeFolder(account, folder, { name }, `Renamed ${folder.name} to ${name}`),
+    if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
+    askFolderName(t('New name for {folder}…', { folder: folder.name }), folder.name, (name) => t('Rename {folder} to “{name}”', { folder: folder.name, name }), (name) =>
+      changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
     )
   }
 
@@ -1076,27 +1095,33 @@ export function App() {
    * out of the one it is in. Not into itself, nor into a folder in it.
    */
   function moveFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder('Move folder…', (a, f) => moveFolder(a, f))
+    if (!account || !folder) return chooseOwnFolder(t('Move folder…'), (a, f) => moveFolder(a, f))
     const list = folders[account.id] ?? []
     // A folder's path goes on from its parent's with the server's delimiter.
     const inIt = (f: Folder) => f.path === folder.path || (f.parent && f.path.startsWith(folder.path + f.path.charAt(f.parent.length)))
     const places = list.filter((f) => (!f.role || (f.role === 'inbox' && account.kind !== 'google')) && !inIt(f) && f.path !== folder.parent)
     const parent = list.find((f) => f.path === folder.parent)
+    const from = parent ? folderName(parent) : (folder.parent ?? '')
     const move = (to: Folder | null) =>
-      changeFolder(account, folder, { parent: to?.path ?? null }, to ? `Moved ${folder.name} into ${folderName(to)}` : `Moved ${folder.name} out of ${parent ? folderName(parent) : folder.parent}`)
+      changeFolder(
+        account,
+        folder,
+        { parent: to?.path ?? null },
+        to ? t('Moved {folder} into {to}', { folder: folder.name, to: folderName(to) }) : t('Moved {folder} out of {from}', { folder: folder.name, from }),
+      )
     setOverlay({
       name: 'palette',
       commands: [
-        ...(folder.parent ? [{ id: 'parent:none', label: `Out of ${parent ? folderName(parent) : folder.parent}`, group: accountName(account), run: () => move(null) }] : []),
+        ...(folder.parent ? [{ id: 'parent:none', label: t('Out of {from}', { from }), group: accountName(account), run: () => move(null) }] : []),
         ...places.map((f) => ({ id: `parent:${f.path}`, label: f.role ? folderName(f) : f.path, group: accountName(account), run: () => move(f) })),
       ],
-      placeholder: `Move ${folder.name} into…`,
+      placeholder: t('Move {folder} into…', { folder: folder.name }),
     })
   }
 
   /** ⌘K → Delete folder: asks first, in the palette, saying how many folders and messages go with it. */
   function deleteFolder(account?: Account, folder?: Folder) {
-    if (!account || !folder) return chooseOwnFolder('Delete folder…', (a, f) => deleteFolder(a, f))
+    if (!account || !folder) return chooseOwnFolder(t('Delete folder…'), (a, f) => deleteFolder(a, f))
     setOverlay({ name: 'delete-folder', account, folder })
     api<FolderSize>(`folders/size?${query({ account: account.id, path: folder.path })}`)
       .then((size) => setOverlay((o) => (o?.name === 'delete-folder' && o.folder === folder ? { ...o, size } : o)))
@@ -1108,7 +1133,7 @@ export function App() {
       const { deleted } = await api<{ deleted: string[] }>('folders/delete', { accountId: account.id, path: folder.path })
       if (view.account === account.id && view.folder && deleted.includes(view.folder)) setView({ account: account.id })
       await Promise.all([refreshFolders(), api<Settings>('settings').then((s) => setSettings((before) => ({ ...before, sidebar: s.sidebar })))])
-      notify(`Deleted ${folder.name}`)
+      notify(t('Deleted {folder}', { folder: folder.name }))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1130,7 +1155,7 @@ export function App() {
   }
 
   async function confirmClearTrash(trashes: Trash[]) {
-    notify('Clearing Trash…', false, 15_000)
+    notify(t('Clearing Trash…'), false, 15_000)
     let deleted = 0
     const failed: string[] = []
     // One account at a time, so one that fails leaves the others' done.
@@ -1143,7 +1168,7 @@ export function App() {
     }
     if (view.role === 'trash' || trashes.some(({ account, folder }) => view.account === account.id && view.folder === folder.path)) load()
     if (failed.length) notify(failed.join(' · '))
-    else notify(deleted ? `Deleted ${counting(deleted, 'message')} in Trash for good` : 'Trash was already empty')
+    else notify(deleted ? tn(deleted, 'Deleted {n} message in Trash for good', 'Deleted {n} messages in Trash for good') : t('Trash was already empty'))
   }
 
   /** A folder's right-click menu in the sidebar, or the account's: what can be done with it there. */
@@ -1153,13 +1178,13 @@ export function App() {
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
     const canHold = !folder || !folder.role || (folder.role === 'inbox' && account.kind !== 'google')
     return [
-      ...(canHold ? [{ id: 'menu:new', label: folder ? 'New folder inside…' : 'New folder…', group: '', run: () => newFolder(account, folder ?? null) }] : []),
+      ...(canHold ? [{ id: 'menu:new', label: folder ? t('New folder inside…') : t('New folder…'), group: '', run: () => newFolder(account, folder ?? null) }] : []),
       ...(folder && !folder.role
         ? [
-            { id: 'menu:rename', label: 'Rename…', group: '', run: () => renameFolder(account, folder) },
-            { id: 'menu:move', label: 'Move to…', group: '', run: () => moveFolder(account, folder) },
-            { id: 'menu:color', label: 'Color…', group: '', run: () => chooseColorOf(account, folder) },
-            { id: 'menu:delete', label: 'Delete…', group: '', run: () => deleteFolder(account, folder) },
+            { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFolder(account, folder) },
+            { id: 'menu:move', label: t('Move to…'), group: '', run: () => moveFolder(account, folder) },
+            { id: 'menu:color', label: t('Color…'), group: '', run: () => chooseColorOf(account, folder) },
+            { id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteFolder(account, folder) },
           ]
         : []),
     ]
@@ -1174,7 +1199,7 @@ export function App() {
     setOverlay({
       name: 'palette',
       commands: [
-        ...(all ? [{ id: 'accounts:all', label: 'All accounts', group: `${among.length} accounts`, run: () => onPick(among) }] : []),
+        ...(all ? [{ id: 'accounts:all', label: t('All accounts'), group: tn(among.length, '{n} account', '{n} accounts'), run: () => onPick(among) }] : []),
         ...among.map((a) => ({ id: `accounts:${a.id}`, label: accountName(a), group: a.label ? a.email : KIND_NAMES[a.kind], run: () => onPick([a]) })),
       ],
       placeholder,
@@ -1195,7 +1220,7 @@ export function App() {
     e.dataTransfer.effectAllowed = 'move'
     if (list.length < 2) return
     // More than one shows as how many, rather than as the row the pointer took.
-    const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: `${list.length} conversations` })
+    const badge = Object.assign(document.createElement('div'), { className: 'drag-count', textContent: tn(list.length, '{n} conversation', '{n} conversations') })
     document.body.append(badge)
     e.dataTransfer.setDragImage(badge, 12, 12)
     setTimeout(() => badge.remove())
@@ -1214,38 +1239,38 @@ export function App() {
     const list = draggedThreads.current
     const folder = folderAt(to)
     draggedThreads.current = null
-    if (list && folder) move(list, { path: folder.path }, counted(list.length, `moved to ${folderName(folder)}`))
+    if (list && folder) move(list, { path: folder.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(folder) }))
   }
 
   function chooseFolder(list: Thread[]) {
-    if (!list.length || feedsCannot(list, 'moved to a folder')) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be moved to a folder.'))) return
     const accountIds = new Set(list.map((t) => t.accountId))
-    if (accountIds.size > 1) return notify('Pick conversations from one account to move them to a folder.')
+    if (accountIds.size > 1) return notify(t('Pick conversations from one account to move them to a folder.'))
     const [accountId] = accountIds
     const here = new Set(list.map((t) => t.folder))
     // Snoozed is H's: a conversation put there by hand would have no time to come back at.
     const commands = (folders[accountId] ?? [])
       .filter((f) => !here.has(f.path) && f.role !== 'drafts' && f.role !== 'starred' && f.role !== 'snoozed')
-      .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, counted(list.length, `moved to ${folderName(f)}`)) }))
+      .map((f) => ({ id: f.path, label: folderName(f), group: nameOf(accountId), run: () => move(list, { path: f.path }, tn(list.length, 'Moved to {folder}', '{n} moved to {folder}', { folder: folderName(f) })) }))
     // A name no folder has yet makes that folder, among the account's own, and moves them there.
     const typed = (name: string) =>
       (folders[accountId] ?? []).some((f) => [f.name, f.path, folderName(f)].some((n) => n.toLowerCase() === name.toLowerCase()))
         ? null
         : {
             id: 'new-folder',
-            label: `New folder “${name}”`,
+            label: t('New folder “{name}”', { name }),
             group: nameOf(accountId),
             run: async () => {
               try {
                 const { path } = await api<{ path: string }>('folders', { accountId, name, parent: null })
                 await refreshFolders()
-                move(list, { path }, counted(list.length, `moved to the new folder ${name}`))
+                move(list, { path }, tn(list.length, 'Moved to the new folder {name}', '{n} moved to the new folder {name}', { name }))
               } catch (e) {
                 notify((e as Error).message)
               }
             },
           }
-    setOverlay({ name: 'palette', commands, placeholder: 'Move to folder…', typed })
+    setOverlay({ name: 'palette', commands, placeholder: t('Move to folder…'), typed })
   }
 
   const isGmail = (accountId?: string) => accounts?.find((a) => a.id === accountId)?.kind === 'google'
@@ -1261,11 +1286,11 @@ export function App() {
    * `known` is the folders as just listed, before they show.
    */
   function chooseLabels(list: Thread[], known = folders) {
-    if (!list.length || feedsCannot(list, 'labelled')) return
+    if (!list.length || feedsCannot(list, t('Feed items can’t be labelled.'))) return
     const accountIds = new Set(list.map((t) => t.accountId))
-    if (accountIds.size > 1) return notify('Pick conversations from one account to label them.')
+    if (accountIds.size > 1) return notify(t('Pick conversations from one account to label them.'))
     const [accountId] = accountIds
-    if (!isGmail(accountId)) return notify('Only Gmail has labels. V moves conversations to a folder.')
+    if (!isGmail(accountId)) return notify(t('Only Gmail has labels. V moves conversations to a folder.'))
     const labelled = (t: Thread) => labelsOn(t === openThread ? (openConversation ?? t.messages) : t.messages)
     const commands = labelFolders(accountId, known).map((f) => {
       const on = list.filter((t) => labelled(t).includes(f.path)).length
@@ -1284,7 +1309,7 @@ export function App() {
         ? null
         : {
             id: 'new-label',
-            label: `New label “${name}”`,
+            label: t('New label “{name}”', { name }),
             group: nameOf(accountId),
             run: async () => {
               try {
@@ -1296,7 +1321,7 @@ export function App() {
               }
             },
           }
-    setOverlay({ name: 'palette', commands, placeholder: 'Label as…', typed })
+    setOverlay({ name: 'palette', commands, placeholder: t('Label as…'), typed })
   }
 
   /**
@@ -1326,10 +1351,15 @@ export function App() {
     const send = (threads: Thread[], { add, remove }: typeof change) =>
       api('labels', { accountId, conversations: threads.map((t) => ({ threadId: t.latest.threadId, ids: idsOf(t.messages), subject: t.subject })), add, remove })
     const request = send(list, change)
-    const which = list.length > 1 ? `${list.length} conversations` : null
+    const several = list.length > 1
+    const vars = { n: list.length, labels: (change.add.length ? change.add : change.remove).join(', ') }
     const done = change.add.length
-      ? `Labelled ${which ? `${which} ` : ''}${change.add.join(', ')}`
-      : `Took ${change.remove.join(', ')} off${which ? ` ${which}` : ''}`
+      ? several
+        ? t('Labelled {n} conversations {labels}', vars)
+        : t('Labelled {labels}', vars)
+      : several
+        ? t('Took {labels} off {n} conversations', vars)
+        : t('Took {labels} off', vars)
     if (undoable) {
       remember({
         run: async () => {
@@ -1344,7 +1374,7 @@ export function App() {
             if (back.add.length || back.remove.length) await relabel(threads, back, { undoable: false })
           }
           if (leaving && latestView.current === labelledIn) latestLoad.current('merge')
-          notify(which ? `${which} labelled as before` : 'Labelled as before')
+          notify(several ? t('{n} conversations labelled as before', vars) : t('Labelled as before'))
         },
       })
       notify(done, true)
@@ -1360,7 +1390,7 @@ export function App() {
 
   async function reply(kind: ReplyKind) {
     const thread = current
-    if (thread && feedsCannot([thread], kind === 'forward' ? 'forwarded' : 'answered')) return
+    if (thread && feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))) return
     const account = accounts?.find((a) => a.id === thread?.accountId)
     if (!thread || !account) return
     // The newest message answers for the conversation, as in Gmail.
@@ -1464,7 +1494,7 @@ export function App() {
 
   /** Written in a window of its own while a message is being written here, where the Mac app has them. */
   function writeLink(accountId: string, from: string | undefined, { body, ...fields }: MailLink) {
-    if (composing && !desktop.windows) return notify(`Send or close this message to write to ${fields.to || 'that link'}.`, false, 6000)
+    if (composing && !desktop.windows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6000)
     const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
     if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
     setOverlay(null)
@@ -1474,7 +1504,7 @@ export function App() {
   /** A dispatch: link, from Shortcuts or a script: the composer, a search or a folder, which leaves a message being written alone. */
   function openLink(url: string) {
     const link = parseLink(url)
-    if (!link) return notify(`Dispatch does not know the link ${url}.`, false, 6000)
+    if (!link) return notify(t('Dispatch does not know the link {url}.', { url }), false, 6000)
     const target = resolveLink(link, { accounts: accounts ?? [], folders, identities, current: inFeeds ? undefined : view.account })
     if ('error' in target) return notify(target.error, false, 6000)
     if ('calendar' in target) {
@@ -1485,7 +1515,7 @@ export function App() {
       return showEvent(asked.date ?? new Date(), undefined, asked.view ?? undefined)
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
-    if (composing) return notify('Send or close this message first.', false, 6000)
+    if (composing) return notify(t('Send or close this message first.'), false, 6000)
     setReading(false)
     if ('pick' in target) return setOverlay({ name: 'palette', text: target.pick })
     setOverlay(null)
@@ -1503,7 +1533,7 @@ export function App() {
       const draft = replyDraft('reply', message, account, settings.signatures?.[account.id])
       send({ ...draft, text: text.trim() + draft.text })
     } catch (e) {
-      notify(`The reply was not sent: ${(e as Error).message}`, false, 6000)
+      notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)
     }
   }
 
@@ -1534,7 +1564,7 @@ export function App() {
     try {
       const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
       setDesktop((d) => ({ ...d, mailApp }))
-      notify(mailApp === 'default' ? 'Mail links open in Dispatch now' : 'macOS asks whether mail links should open in Dispatch')
+      notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t('macOS asks whether mail links should open in Dispatch'))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1556,8 +1586,8 @@ export function App() {
   async function print(as: 'print' | 'pdf', one = false) {
     const printable = openThread && reader.current?.printable(one)
     if (!openThread || !printable?.messages.length) return
-    const subject = openThread.subject || '(no subject)'
-    if (as === 'pdf') notify('Making the PDF…')
+    const subject = openThread.subject || t('(no subject)')
+    if (as === 'pdf') notify(t('Making the PDF…'))
     try {
       const messages = await Promise.all(printable.messages.map((m) => bodies.get(m)))
       const page = printDocument(subject, printable.messages.map((summary, i) => ({ summary, message: messages[i], images: printable.images(summary, messages[i]) })))
@@ -1583,7 +1613,7 @@ export function App() {
       run: () => {
         clearTimeout(timer)
         back(draft)
-        notify('Sending undone')
+        notify(t('Sending undone'))
       },
     }
     const timer = setTimeout(async () => {
@@ -1592,9 +1622,12 @@ export function App() {
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
         const { warning, queued } = await api<{ warning?: string; queued?: boolean }>('send', draft)
         // Without its server, it waits with what is sent later, and goes once the server answers.
-        if (queued) notify(`Not sent yet: ${accounts?.find((a) => a.id === draft.accountId)?.email ?? 'its account'} can’t be reached. It goes once it can.`, false, 6000)
+        if (queued) {
+          const email = accounts?.find((a) => a.id === draft.accountId)?.email
+          notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
+        }
         else if (warning) notify(warning, false, 6000)
-        else notify(draft.remind ? `Sent. It comes back ${timeOf(new Date(draft.remind))} if nobody answers.` : 'Sent')
+        else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
       } catch (e) {
@@ -1602,7 +1635,7 @@ export function App() {
       }
     }, delay)
     remember(undo)
-    notify('Sending…', true, delay)
+    notify(t('Sending…'), true, delay)
   }
 
   /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
@@ -1610,7 +1643,7 @@ export function App() {
     try {
       const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
-      notify(`Scheduled for ${timeOf(at)}`, true)
+      notify(t('Scheduled for {time}', { time: timeOf(at) }), true)
       if (draft.saved && viewRole === 'drafts') latestLoad.current()
     } catch (e) {
       back(draft, (e as Error).message)
@@ -1621,7 +1654,7 @@ export function App() {
   async function editScheduled(id: string) {
     try {
       setComposing({ draft: await api<Draft>('unschedule', { id }) })
-      notify('No longer scheduled')
+      notify(t('No longer scheduled'))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1630,18 +1663,18 @@ export function App() {
   /** Calls off something done offline that waits for its server; the list shows it as it was before. */
   function callOff(id: string) {
     api('outbox/cancel', { id })
-      .then(() => (notify('Called off'), load('merge')))
+      .then(() => (notify(t('Called off')), load('merge')))
       .catch((e) => notify(e.message))
       .finally(refreshOutbox)
   }
 
   /** Tries the accounts that can't be reached again now, rather than within half a minute. */
   function tryAgain() {
-    notify('Trying again…', false)
+    notify(t('Trying again…'), false)
     // What waited, once done, the server tells of itself.
     const waited = outbox.waiting.length > 0
     api<{ offline: string[] }>('outbox/retry', {})
-      .then(({ offline }) => (offline.length ? notify(`${offline.map(emailOf).join(', ')} still can’t be reached.`) : !waited && notify('Back online')))
+      .then(({ offline }) => (offline.length ? notify(t('{accounts} still can’t be reached.', { accounts: offline.map(emailOf).join(', ') })) : !waited && notify(t('Back online'))))
       .catch((e) => notify(e.message))
       .finally(() => (refreshOutbox(), refreshScheduled()))
   }
@@ -1649,12 +1682,12 @@ export function App() {
   /** What waits for an offline account's server, in the palette, each to call off; and trying again. */
   function showWaiting(accountId?: string) {
     const commands = waitingCommands.filter((c) => !accountId || !c.accountId || c.accountId === accountId)
-    setOverlay({ name: 'palette', commands, placeholder: 'Waiting for a connection…' })
+    setOverlay({ name: 'palette', commands, placeholder: t('Waiting for a connection…') })
   }
 
   function cancelReminder(id: string) {
     api('unremind', { id })
-      .then(() => notify('No longer waiting for a reply'))
+      .then(() => notify(t('No longer waiting for a reply')))
       .catch((e) => notify(e.message))
       .finally(refreshScheduled)
   }
@@ -1692,7 +1725,7 @@ export function App() {
 
   function closeComposer(saved?: Saved) {
     setComposing(null)
-    if (saved) notify('Saved to Drafts')
+    if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') load()
   }
 
@@ -1716,13 +1749,13 @@ export function App() {
     await refreshFolders().catch(() => {})
     refreshUnread()
     show({ account: FEEDS, folder: feed.id })
-    notify(`Subscribed to ${feed.title}`)
+    notify(t('Subscribed to {feed}', { feed: feed.title }))
   }
 
   /** Stops following feeds, which forgets what they brought; the view of one goes back to all feeds, or to the inbox after the last. */
   async function unfollow(ids: string[]) {
     if (!ids.length) return
-    const names = ids.map((id) => folders[FEEDS]?.find((f) => f.path === id)?.name ?? 'the feed')
+    const names = ids.map((id) => folders[FEEDS]?.find((f) => f.path === id)?.name ?? t('the feed'))
     try {
       for (const id of ids) await api(`feeds/${id}`, undefined, 'DELETE')
     } catch (e) {
@@ -1732,7 +1765,7 @@ export function App() {
     if (!inFeeds) load()
     await refreshFolders().catch(() => {})
     refreshUnread()
-    notify(ids.length > 1 ? `Unsubscribed from ${ids.length} feeds` : `Unsubscribed from ${names[0]}`)
+    notify(ids.length > 1 ? t('Unsubscribed from {n} feeds', { n: ids.length }) : t('Unsubscribed from {feed}', { feed: names[0] }))
   }
 
   /** Refresh: the feeds are fetched again first, which the server otherwise does every half hour. */
@@ -1859,18 +1892,19 @@ export function App() {
     if (!address) return []
     const name = people[address]?.name || displayName(person)
     const first = name.split(/\s+/)[0]
+    const group = t('People')
     return [
-      { id: 'person-write', label: `Write to ${name}`, group: 'People', keys: 'C', run: () => writeToPerson(person) },
-      { id: 'person-mail', label: `All mail with ${name}`, group: 'People', keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
-      { id: 'person-files', label: `Files with ${name}`, group: 'People', run: () => searchWith(`with:${address} has:attachment`) },
-      { id: 'person-copy', label: `Copy ${address}`, group: 'People', run: () => copyAddress(address) },
+      { id: 'person-write', label: t('Write to {name}', { name }), group, keys: 'C', run: () => writeToPerson(person) },
+      { id: 'person-mail', label: t('All mail with {name}', { name }), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
+      { id: 'person-files', label: t('Files with {name}', { name }), group, run: () => searchWith(`with:${address} has:attachment`) },
+      { id: 'person-copy', label: t('Copy {address}', { address }), group, run: () => copyAddress(address) },
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
-        ? [{ id: 'person-images', label: `Always show images from ${first}`, group: 'People', run: () => trust(address) }]
+        ? [{ id: 'person-images', label: t('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
         : []),
       ...(savable(address).length ? [{ id: 'person-save', label: `Save ${name} to contacts`, group: 'People', run: () => chooseAccounts('Save to the contacts of…', ([a]) => saveToContacts(person, a), { among: savable(address) }) }] : []),
       settings.blocked?.[address]
-        ? { id: 'person-unblock', label: `Unblock ${name}`, group: 'People', run: () => unblockPerson(address) }
-        : { id: 'person-block', label: `Block ${name}`, group: 'People', run: () => blockPerson(address, name) },
+        ? { id: 'person-unblock', label: t('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
+        : { id: 'person-block', label: t('Block {name}', { name }), group, run: () => blockPerson(address, name) },
     ]
   }
 
@@ -1930,11 +1964,11 @@ export function App() {
           const { undo } = await moved
           if (undo.length) await api('restore', { moves: undo })
           latestLoad.current('merge')
-          notify(`${name} is no longer blocked`)
+          notify(t('{name} is no longer blocked', { name }))
         },
       })
       await moved
-      notify(`Blocked ${name}${gone.length ? `; ${counting(gone.length, 'message')} moved to Trash` : ''}`, true)
+      notify(gone.length ? tn(gone.length, 'Blocked {name}; {n} message moved to Trash', 'Blocked {name}; {n} messages moved to Trash', { name }) : t('Blocked {name}', { name }), true)
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1945,7 +1979,7 @@ export function App() {
       const { failed } = await api<{ failed: { accountId: string; error: string }[] }>('unblock', { address })
       await refreshBlocked()
       failed.forEach((f) => notify(`${nameOf(f.accountId)}: ${f.error}`, false, 6000))
-      if (tell) notify(`${address} is no longer blocked`)
+      if (tell) notify(t('{name} is no longer blocked', { name: address }))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -2006,7 +2040,7 @@ export function App() {
       const message = await bodies.get(file.message)
       const attachment = message.attachments.find((a) => a.filename === file.name)
       if (attachment) quickLook(file.message, attachment.index)
-      else notify(`${file.name} is no longer in that message.`)
+      else notify(t('{file} is no longer in that message.', { file: file.name }))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -2015,7 +2049,7 @@ export function App() {
   function copyAddress(address: string) {
     navigator.clipboard
       ?.writeText(address)
-      .then(() => notify(`Copied ${address}`))
+      .then(() => notify(t('Copied {address}', { address })))
       .catch(() => {})
   }
 
@@ -2090,7 +2124,7 @@ export function App() {
     const imagesFrom = [...new Set([...(settings.imagesFrom ?? []), address])]
     setSettings((s) => ({ ...s, imagesFrom }))
     api('settings', { imagesFrom }).catch((e) => notify(e.message))
-    notify(`Images from ${address.replace(/^@/, '')} will show`)
+    notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
   /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
@@ -2102,8 +2136,9 @@ export function App() {
     if (found.length === 1) show(found[0])
     // From All accounts, theirs together, where it has it.
     else if (found.length > 1 && together && !inFeeds && (!view.account || inContacts) && TOGETHER.includes(role)) show({ role })
-    else if (found.length > 1) setOverlay({ name: 'palette', text: ROLE_NAMES[role] })
-    else notify(`There is no ${ROLE_NAMES[role]} folder.`)
+    // The palette finds folders by the names it shows them by.
+    else if (found.length > 1) setOverlay({ name: 'palette', text: roleName(role) })
+    else notify(t('There is no {folder} folder.', { folder: roleName(role) }))
   }
 
   function openSearch() {
@@ -2194,7 +2229,7 @@ export function App() {
         markDone(targets())
         return true
       case 'delete':
-        move(targets(), 'trash', counted(targets().length, 'deleted'))
+        move(targets(), 'trash', tn(targets().length, 'Deleted', '{n} deleted'))
         return true
       case 'spam':
         spam(targets())
@@ -2377,26 +2412,26 @@ export function App() {
         ? [{ account: accountOfView, folder: folderOfView }]
         : []
   const title = search
-    ? `Search`
+    ? t('Search')
     : inContacts
-      ? 'People'
+      ? t('People')
       : folderOfView
         ? inFeeds
           ? folderOfView.name
           : folderName(folderOfView)
         : inFeeds
-          ? 'All feeds'
+          ? t('All feeds')
           : view.role
-            ? ROLE_NAMES[view.role]
-            : 'Inbox'
-  const subtitle = search ? `“${search}”` : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? 'All accounts' : ''
+            ? roleName(view.role)
+            : t('Inbox')
+  const subtitle = search ? t('“{search}”', { search }) : accounts.length > 1 && view.account ? nameOf(view.account) : view.role ? t('All accounts') : ''
   const tagOf = (a: Account) => ({ label: short(a), hue: hueOf(a) })
   const sender = current ? senderOf(current, isOwn) : undefined
   const picked = openThread ? 0 : threads.filter((t) => checked.has(t.id)).length
   // What the toolbar's actions apply to, in the list.
   const listed = openThread ? [] : targets()
   const marksRead = listed.some((t) => !t.seen)
-  const spamLabel = viewRole === 'spam' ? 'Not spam' : 'Spam'
+  const spamLabel = viewRole === 'spam' ? t('Not spam') : t('Spam')
   // What only mail can do leaves the toolbar and the palette among feed items.
   const mailOnly = openThread ? !isFeed(openThread) : !inFeeds && !inContacts
   // L labels conversations of Gmail accounts: the one open, or else the one shown or, in All accounts, any.
@@ -2407,171 +2442,171 @@ export function App() {
   // What waits for servers that can't be reached: what was done offline, to call off, and mail sent offline, to edit.
   const emailOf = (id: string) => accounts?.find((a) => a.id === id)?.email ?? id
   const waitingCommands: (Command & { accountId?: string })[] = [
-    ...outbox.waiting.map((w) => ({ id: `outbox:${w.id}`, label: `Call off: ${w.what}`, group: `Waiting for ${emailOf(w.accountId)}`, accountId: w.accountId, run: () => callOff(w.id) })),
+    ...outbox.waiting.map((w) => ({ id: `outbox:${w.id}`, label: t('Call off: {what}', { what: w.what }), group: t('Waiting for {account}', { account: emailOf(w.accountId) }), accountId: w.accountId, run: () => callOff(w.id) })),
     ...scheduled.sends
       .filter((s) => s.soon)
       .map((s) => ({
         id: `send:${s.id}`,
-        label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
-        group: `Waiting for ${emailOf(s.accountId)} to send`,
+        label: t('Edit “{subject}” to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
+        group: t('Waiting for {account} to send', { account: emailOf(s.accountId) }),
         accountId: s.accountId,
         run: () => editScheduled(s.id),
       })),
-    ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: 'Try again now', group: 'Offline', run: tryAgain }] : []),
+    ...(outbox.offline.length || outbox.waiting.length ? [{ id: 'outbox-retry', label: t('Try again now'), group: t('Offline'), run: tryAgain }] : []),
   ]
 
   /** The calendar's commands, while it is on: what moves about it while it shows, and the day beside the mail otherwise. */
   const calendarCommands = (): Command[] => [
-    { id: 'calendar', label: 'Calendar', group: 'Calendar', keys: k('calendar'), run: openCalendar },
+    { id: 'calendar', label: t('Calendar'), group: t('Calendar'), keys: k('calendar'), run: openCalendar },
     ...(calendarOpen
       ? [
-          { id: 'calendar-today', label: 'Today', group: 'Calendar', keys: k('calendar-today'), run: () => calendarView.current?.today() },
-          { id: 'calendar-day', label: 'Day', group: 'Calendar', keys: k('calendar-day'), run: () => calendarView.current?.setMode('day') },
-          { id: 'calendar-week', label: 'Week', group: 'Calendar', keys: k('calendar-week'), run: () => calendarView.current?.setMode('week') },
-          { id: 'calendar-agenda', label: 'Agenda', group: 'Calendar', keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
+          { id: 'calendar-today', label: t('Today'), group: t('Calendar'), keys: k('calendar-today'), run: () => calendarView.current?.today() },
+          { id: 'calendar-day', label: t('Day'), group: t('Calendar'), keys: k('calendar-day'), run: () => calendarView.current?.setMode('day') },
+          { id: 'calendar-week', label: t('Week'), group: t('Calendar'), keys: k('calendar-week'), run: () => calendarView.current?.setMode('week') },
+          { id: 'calendar-agenda', label: t('Agenda'), group: t('Calendar'), keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
         ]
-      : [{ id: 'day-panel', label: dayShown ? 'Hide the day' : 'Show the day', group: 'Calendar', keys: k('day-panel'), run: toggleDay }]),
-    { id: 'new-event', label: 'New event', group: 'Calendar', keys: k('new-event'), run: () => eventDialogs.actions.create() },
-    { id: 'new-event-editor', label: 'New event in the editor', group: 'Calendar', run: () => eventDialogs.actions.create(undefined, true) },
-    { id: 'subscribe-calendar', label: 'Subscribe to a calendar', group: 'Calendar', run: () => setOverlay({ name: 'subscribe-calendar' }) },
-    { id: 'manage-calendars', label: 'Manage calendars', group: 'Calendar', run: () => setOverlay({ name: 'calendars' }) },
+      : [{ id: 'day-panel', label: dayShown ? t('Hide the day') : t('Show the day'), group: t('Calendar'), keys: k('day-panel'), run: toggleDay }]),
+    { id: 'new-event', label: t('New event'), group: t('Calendar'), keys: k('new-event'), run: () => eventDialogs.actions.create() },
+    { id: 'new-event-editor', label: t('New event in the editor'), group: t('Calendar'), run: () => eventDialogs.actions.create(undefined, true) },
+    { id: 'subscribe-calendar', label: t('Subscribe to a calendar'), group: t('Calendar'), run: () => setOverlay({ name: 'subscribe-calendar' }) },
+    { id: 'manage-calendars', label: t('Manage calendars'), group: t('Calendar'), run: () => setOverlay({ name: 'calendars' }) },
   ]
 
   const commands: Command[] = [
-    { id: 'compose', label: 'Compose', group: 'Actions', keys: k('compose'), run: compose },
-    ...(desktop.windows ? [{ id: 'compose-window', label: 'Compose in its own window', group: 'Actions', keys: k('compose-window'), run: composeInWindow }] : []),
-    ...templates.map((t) => ({ id: `template ${t.id}`, label: `New message from ;${t.name}`, group: 'Templates', run: () => startFrom(t) })),
-    ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: 'Turn on the calendar', group: 'Calendar', run: () => openSettings('views') }]),
-    ...(peopleOn ? [] : [{ id: 'people-on', label: 'Turn on People', group: 'People', run: () => openSettings('views') }]),
-    { id: 'search', label: 'Search', group: 'Actions', keys: k('search'), run: openSearch },
-    { id: 'undo', label: 'Undo', group: 'Actions', keys: k('undo'), run: undoLast },
-    { id: 'select-all', label: 'Select all', group: 'Actions', keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
+    { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: compose },
+    ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
+    ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
+    ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
+    ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
+    { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
+    { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
+    { id: 'select-all', label: t('Select all'), group: t('Actions'), keys: k('select-all'), run: () => setChecked(new Set(threads.map((t) => t.id))) },
     ...(mailOnly
       ? [
-          { id: 'move', label: 'Move to folder', group: 'Actions', keys: k('move'), run: () => chooseFolder(targets()) },
-          ...(labelling ? [{ id: 'label', label: 'Label', group: 'Actions', keys: k('label'), run: () => chooseLabels(targets()) }] : []),
-          { id: 'snooze', label: viewRole === 'snoozed' ? 'Snooze until another time' : 'Snooze', group: 'Actions', keys: k('snooze'), run: () => snooze(targets()) },
+          { id: 'move', label: t('Move to folder'), group: t('Actions'), keys: k('move'), run: () => chooseFolder(targets()) },
+          ...(labelling ? [{ id: 'label', label: t('Label'), group: t('Actions'), keys: k('label'), run: () => chooseLabels(targets()) }] : []),
+          { id: 'snooze', label: viewRole === 'snoozed' ? t('Snooze until another time') : t('Snooze'), group: t('Actions'), keys: k('snooze'), run: () => snooze(targets()) },
           ...(viewRole === 'snoozed'
-            ? [{ id: 'unsnooze', label: 'Unsnooze', group: 'Actions', run: () => move(targets(), 'inbox', counted(targets().length, 'moved to Inbox')) }]
+            ? [{ id: 'unsnooze', label: t('Unsnooze'), group: t('Actions'), run: () => move(targets(), 'inbox', tn(targets().length, 'Moved to Inbox', '{n} moved to Inbox')) }]
             : []),
-          { id: 'unsubscribe', label: 'Unsubscribe', group: 'Actions', keys: k('unsubscribe'), run: () => unsubscribe(targets()) },
-          { id: 'mute', label: current && targets().every(isMuted) ? 'Unmute' : 'Mute', group: 'Actions', keys: k('mute'), run: () => toggleMute(targets()) },
-          ...(current ? [{ id: 'source', label: 'Show original', group: 'Actions', run: showOriginal }] : []),
-          { id: 'spam', label: viewRole === 'spam' ? 'Not spam' : 'Mark as spam', group: 'Actions', keys: k('spam'), run: () => spam(targets()) },
+          { id: 'unsubscribe', label: t('Unsubscribe'), group: t('Actions'), keys: k('unsubscribe'), run: () => unsubscribe(targets()) },
+          { id: 'mute', label: current && targets().every(isMuted) ? t('Unmute') : t('Mute'), group: t('Actions'), keys: k('mute'), run: () => toggleMute(targets()) },
+          ...(current ? [{ id: 'source', label: t('Show original'), group: t('Actions'), run: showOriginal }] : []),
+          { id: 'spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), group: t('Actions'), keys: k('spam'), run: () => spam(targets()) },
         ]
       : []),
     ...(openThread && desktop.print
       ? [
-          { id: 'print', label: 'Print', group: 'Actions', keys: k('print'), run: () => print('print') },
-          ...(openConversationLength > 1 ? [{ id: 'print-message', label: 'Print this message', group: 'Actions', run: () => print('print', true) }] : []),
+          { id: 'print', label: t('Print'), group: t('Actions'), keys: k('print'), run: () => print('print') },
+          ...(openConversationLength > 1 ? [{ id: 'print-message', label: t('Print this message'), group: t('Actions'), run: () => print('print', true) }] : []),
         ]
       : []),
     ...(openThread && desktop.pdf
       ? [
-          { id: 'save-pdf', label: 'Save as PDF', group: 'Actions', run: () => print('pdf') },
-          ...(openConversationLength > 1 ? [{ id: 'save-pdf-message', label: 'Save this message as PDF', group: 'Actions', run: () => print('pdf', true) }] : []),
+          { id: 'save-pdf', label: t('Save as PDF'), group: t('Actions'), run: () => print('pdf') },
+          ...(openConversationLength > 1 ? [{ id: 'save-pdf-message', label: t('Save this message as PDF'), group: t('Actions'), run: () => print('pdf', true) }] : []),
         ]
       : []),
-    { id: 'refresh', label: 'Refresh', group: 'Actions', run: refresh },
+    { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds
       ? [
-          { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
-          { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('views') },
+          { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
+          { id: 'manage-feeds', label: t('Manage feeds'), group: t('Feeds'), run: () => openSettings('views') },
         ]
-      : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('views') }]),
+      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),
     // Off, AI's commands give way to the one that turns it on.
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
-        ? [{ id: 'ai', label: 'Summarize this conversation', group: 'Actions', keys: k('ai'), run: () => reader.current?.act('ai') }]
-        : [{ id: 'ai', label: 'Ask your mail', group: 'Actions', keys: k('ai'), run: () => setOverlay({ name: 'ask' }) }]
+        ? [{ id: 'ai', label: t('Summarize this conversation'), group: t('Actions'), keys: k('ai'), run: () => reader.current?.act('ai') }]
+        : [{ id: 'ai', label: t('Ask your mail'), group: t('Actions'), keys: k('ai'), run: () => setOverlay({ name: 'ask' }) }]
       : []),
     settings.ai?.on
-      ? { id: 'ai-settings', label: 'AI settings', group: 'Settings', run: () => openSettings('ai') }
-      : { id: 'ai-on', label: 'Turn on AI', group: 'Settings', run: () => openSettings('ai') },
-    ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
-    { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: k('sidebar'), run: toggleSidebar },
+      ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
+      : { id: 'ai-on', label: t('Turn on AI'), group: t('Settings'), run: () => openSettings('ai') },
+    ...(feedOfView ? [{ id: 'unfollow', label: t('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => unfollow([feedOfView.path]) }] : []),
+    { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
     {
       id: 'sidebar-rail',
-      label: rail ? 'Show the sidebar in full' : 'Show the sidebar as icons',
-      group: 'Actions',
+      label: rail ? t('Show the sidebar in full') : t('Show the sidebar as icons'),
+      group: t('Actions'),
       run: () => saveSettings({ sidebar: { ...sidebar, hidden: false }, sizes: { ...settings.sizes, sidebar: rail ? undefined : SIDEBAR_RAIL } }),
     },
-    ...(personThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
+    ...(personThread ? [{ id: 'person-panel', label: personVisible ? t('Hide person panel') : t('Show person panel'), group: t('Actions'), keys: k('person-panel'), run: togglePerson }] : []),
     ...(shownPerson ? personCommands(shownPerson) : []),
-    { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
-    { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
+    { id: 'settings', label: t('Settings'), group: t('Settings'), keys: k('settings'), run: () => openSettings('general') },
+    { id: 'appearance', label: t('Appearance'), group: t('Settings'), run: () => openSettings('appearance') },
     ...(
       [
-        ['off', 'in place of the list'],
-        ['right', 'to the right of the list'],
-        ['below', 'below the list'],
+        ['off', t('Open mail in place of the list')],
+        ['right', t('Open mail to the right of the list')],
+        ['below', t('Open mail below the list')],
       ] as const
     )
       .filter(([where]) => where !== pane)
       .map(([where, label]) => ({
         id: `reading-pane-${where}`,
-        label: `Open mail ${label}`,
-        group: 'Settings',
+        label,
+        group: t('Settings'),
         run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: where } }),
       })),
-    { id: 'shortcut-settings', label: 'Change keyboard shortcuts', group: 'Settings', run: () => openSettings('shortcuts') },
-    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
+    { id: 'shortcut-settings', label: t('Change keyboard shortcuts'), group: t('Settings'), run: () => openSettings('shortcuts') },
+    ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: t('Make Dispatch the default mail app'), group: t('Settings'), run: makeDefaultMailApp }] : []),
     {
       id: 'account-settings',
-      label: 'Account settings',
-      group: 'Settings',
-      run: () => chooseAccounts('Settings for…', ([a]) => openSettings('accounts', { name: 'settings', id: a.id })),
+      label: t('Account settings'),
+      group: t('Settings'),
+      run: () => chooseAccounts(t('Settings for…'), ([a]) => openSettings('accounts', { name: 'settings', id: a.id })),
     },
-    { id: 'accounts', label: 'Accounts', group: 'Settings', run: () => openSettings('accounts') },
-    { id: 'add-account', label: 'Add account', group: 'Settings', run: () => openSettings('accounts', { name: 'email' }) },
-    { id: 'writing', label: 'Signatures, snippets and templates', group: 'Settings', run: () => openSettings('writing') },
-    { id: 'identities', label: 'Send-as addresses', group: 'Settings', run: () => openSettings('identities') },
+    { id: 'accounts', label: t('Accounts'), group: t('Settings'), run: () => openSettings('accounts') },
+    { id: 'add-account', label: t('Add account'), group: t('Settings'), run: () => openSettings('accounts', { name: 'email' }) },
+    { id: 'writing', label: t('Signatures, snippets and templates'), group: t('Settings'), run: () => openSettings('writing') },
+    { id: 'identities', label: t('Send-as addresses'), group: t('Settings'), run: () => openSettings('identities') },
     {
       id: 'autoreply',
-      label: 'Auto-reply',
-      group: 'Settings',
-      run: () => chooseAccounts('Auto-reply for…', (list) => setOverlay({ name: 'autoreply', accountIds: list.map((a) => a.id) }), { all: true }),
+      label: t('Auto-reply'),
+      group: t('Settings'),
+      run: () => chooseAccounts(t('Auto-reply for…'), (list) => setOverlay({ name: 'autoreply', accountIds: list.map((a) => a.id) }), { all: true }),
     },
-    { id: 'filters', label: 'Filters', group: 'Settings', run: () => setOverlay({ name: 'filters' }) },
+    { id: 'filters', label: t('Filters'), group: t('Settings'), run: () => setOverlay({ name: 'filters' }) },
     {
       id: 'new-filter',
-      label: 'New filter',
-      group: 'Settings',
-      run: () => chooseAccounts('New filter for…', (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
+      label: t('New filter'),
+      group: t('Settings'),
+      run: () => chooseAccounts(t('New filter for…'), (list) => setOverlay({ name: 'new-filter', accountIds: list.map((a) => a.id) }), { all: true }),
     },
-    { id: 'folder-color', label: 'Folder color', group: 'Settings', run: chooseFolderColor },
-    { id: 'new-folder', label: 'New folder', group: 'Folders', run: () => newFolder() },
-    { id: 'rename-folder', label: 'Rename folder', group: 'Folders', run: () => renameFolder() },
-    { id: 'move-folder', label: 'Move folder', group: 'Folders', run: () => moveFolder() },
-    { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run: () => deleteFolder() },
-    { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'Help', keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
-    { id: 'tour', label: 'Take the tour', group: 'Help', run: () => setTouring(true) },
+    { id: 'folder-color', label: t('Folder color'), group: t('Settings'), run: chooseFolderColor },
+    { id: 'new-folder', label: t('New folder'), group: t('Folders'), run: () => newFolder() },
+    { id: 'rename-folder', label: t('Rename folder'), group: t('Folders'), run: () => renameFolder() },
+    { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
+    { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
+    { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
+    { id: 'tour', label: t('Take the tour'), group: t('Help'), run: () => setTouring(true) },
     ...waitingCommands,
     ...scheduled.sends
       .filter((s) => !s.soon)
       .map((s) => ({
         id: `send:${s.id}`,
-        label: `Edit “${s.subject || '(no subject)'}” to ${s.to.replace(/[\s,]+$/, '')}`,
-        group: s.error ? `Not sent yet: ${s.error}` : `Scheduled for ${timeOf(new Date(s.at))}`,
+        label: t('Edit “{subject}” to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
+        group: s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeOf(new Date(s.at)) }),
         run: () => editScheduled(s.id),
       })),
     ...reminders.map((r) => ({
       id: `remind:${r.id}`,
-      label: `Stop waiting for a reply to “${r.subject || '(no subject)'}”`,
-      group: `Back ${timeOf(new Date(r.at))} if nobody answers`,
+      label: t('Stop waiting for a reply to “{subject}”', { subject: r.subject || t('(no subject)') }),
+      group: t('Back {time} if nobody answers', { time: timeOf(new Date(r.at)) }),
       run: () => cancelReminder(r.id),
     })),
-    { id: 'inbox', label: 'Inbox', group: 'All accounts', keys: k('inbox'), run: () => setView({}) },
+    { id: 'inbox', label: t('Inbox'), group: t('All accounts'), keys: k('inbox'), run: () => setView({}) },
     ...(together
       ? TOGETHER.filter((role) => role !== 'inbox' && accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) => ({
           id: `all:${role}`,
-          label: ROLE_NAMES[role],
-          group: 'All accounts',
+          label: roleName(role),
+          group: t('All accounts'),
           run: () => show({ role }),
         }))
       : []),
-    ...(peopleOn ? [{ id: 'contacts', label: 'People', group: 'All accounts', keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
+    ...(peopleOn ? [{ id: 'contacts', label: t('People'), group: t('All accounts'), keys: k('contacts'), run: () => show({ account: CONTACTS }) }] : []),
     ...accounts.flatMap((a) =>
       (folders[a.id] ?? []).map((f) => ({
         id: `${a.id}:${f.path}`,
@@ -2583,7 +2618,7 @@ export function App() {
     ...(folders[FEEDS] ?? []).map((f) => ({
       id: `${FEEDS}:${f.path}`,
       label: f.name,
-      group: 'Feeds',
+      group: t('Feeds'),
       run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
     })),
   ]
@@ -2605,14 +2640,14 @@ export function App() {
       loading={loading}
       hasMore={hasMore}
       // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
-      empty={search ? 'Nothing matches.' : viewRole === 'inbox' && !inFeeds ? `All done. ${title} is empty.` : `${title} is empty.`}
+      empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       banner={
         trashesOfView.length > 0 && (
           <div className="list-banner">
-            <span>{view.role ? 'Messages in every account’s Trash can be deleted for good.' : 'Messages in Trash can be deleted for good.'}</span>
+            <span>{view.role ? t('Messages in every account’s Trash can be deleted for good.') : t('Messages in Trash can be deleted for good.')}</span>
             <button className="link" onClick={() => clearTrash(trashesOfView)}>
-              {view.role ? 'Clear Trash of all accounts' : 'Clear Trash'}
+              {view.role ? t('Clear Trash of all accounts') : t('Clear Trash')}
             </button>
           </div>
         )
@@ -2625,18 +2660,18 @@ export function App() {
       onMore={loadMore}
       onDone={(t) => markDone([t])}
       onStar={(t) => star([t])}
-      onDelete={(t) => move([t], 'trash', 'Deleted')}
+      onDelete={(thread) => move([thread], 'trash', t('Deleted'))}
     />
   )
   // The tour's steps: the list, a conversation, the toolbar and the hints, with the keys as they are set.
-  const kb = (id: string) => k(id) && <kbd>{k(id)}</kbd>
+  const kb = (id: string) => k(id) && <kbd key={id}>{k(id)}</kbd>
   // Which row is selected, by its place in the list; -1 before the list has loaded and picked one.
   const selectedAt = () => [...document.querySelectorAll('.list .row')].findIndex((row) => row.hasAttribute('data-selected'))
   const tourSteps: TourStep[] = [
     {
       target: '.list .row[data-selected]',
-      title: 'Your inbox',
-      text: <>Press {kb('next')} and {kb('previous')} to go down and up the list. Try it now.</>,
+      title: t('Your inbox'),
+      text: <>{tx('Press {next} and {previous} to go down and up the list. Try it now.', { next: kb('next'), previous: kb('previous') })}</>,
       optional: true,
       watch: () => {
         let from = selectedAt()
@@ -2649,31 +2684,37 @@ export function App() {
     },
     {
       target: '.list .row[data-selected]',
-      title: 'Open a conversation',
-      text: <>Press {kb('open')}, or click it, to read it.</>,
+      title: t('Open a conversation'),
+      text: <>{tx('Press {key}, or click it, to read it.', { key: kb('open') })}</>,
       optional: true,
       watch: () => () => Boolean(document.querySelector('.reader')),
     },
     {
       target: '.reader',
-      title: 'Back to the list',
-      text: <>Press {kb('back')} to go back to the list.</>,
+      title: t('Back to the list'),
+      text: <>{tx('Press {key} to go back to the list.', { key: kb('back') })}</>,
       optional: true,
       watch: () => () => !document.querySelector('.reader'),
     },
     {
-      target: 'header button[aria-label="Done"]',
-      title: 'Done with it',
-      text: <>{kb('done')} takes a conversation out of the inbox into Done. Nothing is deleted, and {kb('undo')} undoes it.</>,
+      // The toolbar's buttons are found by their names, in the language shown.
+      target: `header button[aria-label="${t('Done')}"]`,
+      title: t('Done with it'),
+      text: <>{tx('{done} takes a conversation out of the inbox into Done. Nothing is deleted, and {undo} undoes it.', { done: kb('done'), undo: kb('undo') })}</>,
       optional: true,
     },
-    { target: 'header button[aria-label="Compose"]', title: 'Write', text: <>{kb('compose')} starts a new message, from anywhere.</> },
-    { target: 'header button[aria-label="Commands"]', title: 'Everything else', text: <>{kb('palette')} finds any command or folder by its name.</>, optional: true },
+    { target: `header button[aria-label="${t('Compose')}"]`, title: t('Write'), text: <>{tx('{key} starts a new message, from anywhere.', { key: kb('compose') })}</> },
+    {
+      target: `header button[aria-label="${t('Commands')}"]`,
+      title: t('Everything else'),
+      text: <>{tx('{key} finds any command or folder by its name.', { key: kb('palette') })}</>,
+      optional: true,
+    },
     {
       target: '.hints',
-      title: 'Keys at hand',
-      text: <>The keys worth knowing stay down here, and {kb('shortcuts')} lists every one.</>,
-      ...(desktop.mailApp === 'other' && { action: { label: 'Open mail links in Dispatch', run: makeDefaultMailApp } }),
+      title: t('Keys at hand'),
+      text: <>{tx('The keys worth knowing stay down here, and {key} lists every one.', { key: kb('shortcuts') })}</>,
+      ...(desktop.mailApp === 'other' && { action: { label: t('Open mail links in Dispatch'), run: makeDefaultMailApp } }),
     },
   ]
 
@@ -2742,28 +2783,28 @@ export function App() {
       )}
       <div className="content">
         <header className="top">
-          {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label="Show sidebar" keys={k('sidebar')} onClick={toggleSidebar} />}
+          {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? 'Calendar' : title}</h1>
+          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : title}</h1>
           {sidebar.hidden && !search && subtitle && !calendarOpen && <span className="where-in muted">{subtitle}</span>}
           {calendarOpen ? null : openThread ? (
             <div className="actions">
-              <Action icon={<ArrowLeft size={18} />} label={`Back to ${title}`} keys={k('back')} onClick={() => setReading(false)} />
+              <Action icon={<ArrowLeft size={18} />} label={t('Back to {folder}', { folder: title })} keys={k('back')} onClick={() => setReading(false)} />
               <span className="divider" />
               {/* What's done most comes first; after the divider, what's done now and then. */}
-              {mailOnly && <Action icon={<Check size={18} />} label="Done" keys={k('done')} onClick={() => move([openThread], 'archive', 'Marked done')} />}
-              <Action icon={<Trash2 size={18} />} label="Delete" keys={k('delete')} onClick={() => move([openThread], 'trash', 'Deleted')} />
-              {mailOnly && <Action icon={<Clock size={18} />} label="Snooze" keys={k('snooze')} onClick={() => snooze([openThread])} />}
-              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label="Star" keys={k('star')} onClick={() => star([openThread])} />
-              <Action icon={<Mail size={18} />} label="Mark unread" keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
+              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} onClick={() => move([openThread], 'archive', t('Marked done'))} />}
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => move([openThread], 'trash', t('Deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
+              <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
+              <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <>
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label="Move to folder" keys={k('move')} onClick={() => chooseFolder([openThread])} />
-                  {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label="Label" keys={k('label')} onClick={() => chooseLabels([openThread])} />}
+                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} onClick={() => chooseFolder([openThread])} />
+                  {isGmail(openThread.accountId) && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} onClick={() => chooseLabels([openThread])} />}
                   <Action
                     icon={isMuted(openThread) ? <Bell size={18} /> : <BellOff size={18} />}
-                    label={isMuted(openThread) ? 'Unmute' : 'Mute'}
+                    label={isMuted(openThread) ? t('Unmute') : t('Mute')}
                     keys={k('mute')}
                     onClick={() => toggleMute([openThread])}
                   />
@@ -2774,9 +2815,9 @@ export function App() {
               {mailOnly && (
                 <span className="group optional">
                   <span className="divider" />
-                  <Action icon={<Reply size={18} />} label="Reply" keys={k('reply')} onClick={() => reply('reply')} />
-                  <Action icon={<ReplyAll size={18} />} label="Reply all" keys={k('reply-all')} onClick={() => reply('all')} />
-                  <Action icon={<Forward size={18} />} label="Forward" keys={k('forward')} onClick={() => reply('forward')} />
+                  <Action icon={<Reply size={18} />} label={t('Reply')} keys={k('reply')} onClick={() => reply('reply')} />
+                  <Action icon={<ReplyAll size={18} />} label={t('Reply all')} keys={k('reply-all')} onClick={() => reply('all')} />
+                  <Action icon={<Forward size={18} />} label={t('Forward')} keys={k('forward')} onClick={() => reply('forward')} />
                 </span>
               )}
             </div>
@@ -2784,25 +2825,25 @@ export function App() {
             <div className="actions">
               {shownPerson && (
                 <>
-                  <Action icon={<SquarePen size={18} />} label="Write" keys="C" onClick={() => writeToPerson()} />
-                  <Action icon={<Mails size={18} />} label="All mail" keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
-                  <Action icon={<Copy size={18} />} label="Copy address" onClick={() => copyAddress(shownAddress!)} />
-                  <Action icon={<Ellipsis size={18} />} label="More" keys="." onClick={() => openPersonMenu(shownPerson)} />
+                  <Action icon={<SquarePen size={18} />} label={t('Write')} keys="C" onClick={() => writeToPerson()} />
+                  <Action icon={<Mails size={18} />} label={t('All mail')} keys="↵" onClick={() => searchWith(`with:${shownAddress}`)} />
+                  <Action icon={<Copy size={18} />} label={t('Copy address')} onClick={() => copyAddress(shownAddress!)} />
+                  <Action icon={<Ellipsis size={18} />} label={t('More')} keys="." onClick={() => openPersonMenu(shownPerson)} />
                 </>
               )}
             </div>
           ) : (
             <div className="actions">
               <PickAll picked={picked} total={threads.length} onPick={() => setChecked(new Set(threads.map((t) => t.id)))} onClear={() => setChecked(new Set())} />
-              {picked > 0 && <span className="picked">{picked} selected</span>}
+              {picked > 0 && <span className="picked">{t('{n} selected', { n: picked })}</span>}
               <span className="divider" />
-              {mailOnly && <Action icon={<Check size={18} />} label="Done" keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', counted(listed.length, 'marked done'))} />}
-              <Action icon={<Trash2 size={18} />} label="Delete" keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', counted(listed.length, 'deleted'))} />
-              {mailOnly && <Action icon={<Clock size={18} />} label="Snooze" keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
-              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label="Star" keys={k('star')} disabled={!current} onClick={() => star(listed)} />
+              {mailOnly && <Action icon={<Check size={18} />} label={t('Done')} keys={k('done')} disabled={!current} onClick={() => move(listed, 'archive', tn(listed.length, 'Marked done', '{n} marked done'))} />}
+              <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} disabled={!current} onClick={() => move(listed, 'trash', tn(listed.length, 'Deleted', '{n} deleted'))} />
+              {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} disabled={!current} onClick={() => snooze(listed)} />}
+              <Action icon={<Star size={18} className={listed.length && listed.every((t) => t.starred) ? 'star' : undefined} />} label={t('Star')} keys={k('star')} disabled={!current} onClick={() => star(listed)} />
               <Action
                 icon={marksRead ? <MailOpen size={18} /> : <Mail size={18} />}
-                label={marksRead ? 'Mark read' : 'Mark unread'}
+                label={marksRead ? t('Mark read') : t('Mark unread')}
                 keys={k('read')}
                 disabled={!current}
                 onClick={() => toggleRead(listed)}
@@ -2810,8 +2851,8 @@ export function App() {
               {mailOnly && (
                 <>
                   <span className="divider" />
-                  <Action icon={<FolderInput size={18} />} label="Move to folder" keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
-                  {labelling && <Action icon={<Tag size={18} />} label="Label" keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
+                  <Action icon={<FolderInput size={18} />} label={t('Move to folder')} keys={k('move')} disabled={!current} onClick={() => chooseFolder(listed)} />
+                  {labelling && <Action icon={<Tag size={18} />} label={t('Label')} keys={k('label')} disabled={!current} onClick={() => chooseLabels(listed)} />}
                   <Action icon={<ShieldAlert size={18} />} label={spamLabel} keys={k('spam')} disabled={!current} onClick={() => spam(listed)} />
                 </>
               )}
@@ -2821,11 +2862,11 @@ export function App() {
           {openThread && !calendarOpen && (
             <div className="actions dispensable">
               <span className="position">
-                {index + 1} of {threads.length}
+                {t('{n} of {total}', { n: index + 1, total: threads.length })}
               </span>
-              <Action icon={<ChevronUp size={18} />} label="Previous" keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-              <Action icon={<ChevronDown size={18} />} label="Next" keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
-              <Action icon={<PanelRight size={18} />} label={personVisible ? 'Hide person' : 'Show person'} keys={k('person-panel')} onClick={togglePerson} />
+              <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
+              <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+              <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={togglePerson} />
             </div>
           )}
           {searchText !== null ? (
@@ -2842,25 +2883,25 @@ export function App() {
               <Search size={17} />
               <input
                 autoFocus
-                aria-label="Search"
+                aria-label={t('Search')}
                 value={searchText}
                 readOnly={asking}
                 aria-busy={asking || undefined}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-                placeholder={settings.ai?.ready ? 'Search, as in Gmail: from:, is:unread… or ? and words' : 'Search, as in Gmail: from:, is:unread, is:other…'}
+                placeholder={settings.ai?.ready ? t('Search, as in Gmail: from:, is:unread… or ? and words') : t('Search, as in Gmail: from:, is:unread, is:other…')}
               />
-              <button type="button" className="icon small" onClick={closeSearch} title="Close  Esc">
+              <button type="button" className="icon small" onClick={closeSearch} title={`${t('Close')}  Esc`}>
                 <X size={14} />
               </button>
             </form>
           ) : (
-            <Action icon={<Search size={18} />} label="Search" keys={k('search')} onClick={openSearch} />
+            <Action icon={<Search size={18} />} label={t('Search')} keys={k('search')} onClick={openSearch} />
           )}
-          <Action icon={<CommandIcon size={18} />} label="Commands" keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
-          <button className="compose" title={titled('Compose', k('compose'))} aria-label="Compose" onClick={compose}>
+          <Action icon={<CommandIcon size={18} />} label={t('Commands')} keys={k('palette')} className="dispensable" onClick={() => setOverlay({ name: 'palette' })} />
+          <button className="compose" title={titled(t('Compose'), k('compose'))} aria-label={t('Compose')} onClick={compose}>
             <SquarePen size={17} />
-            <span className="dispensable">Compose</span>
+            <span className="dispensable">{t('Compose')}</span>
           </button>
         </header>
 
@@ -2932,7 +2973,7 @@ export function App() {
             />
           ) : besideList ? (
             <div className="empty">
-              <span>{k('open') && <kbd>{k('open')}</kbd>} Open the selected conversation here</span>
+              <span>{k('open') && <kbd>{k('open')}</kbd>} {t('Open the selected conversation here')}</span>
             </div>
           ) : (
             messageList
@@ -2993,33 +3034,33 @@ export function App() {
 
         {calendarOpen ? (
           <footer className="hints">
-            {hint('Commands', 'palette')}
-            {hint('Back, ahead', 'calendar-back', 'calendar-ahead')}
-            {hint('Today', 'calendar-today')}
-            {hint('Events', 'calendar-next', 'calendar-previous')}
-            {hint('Day, week, agenda', 'calendar-day', 'calendar-week', 'calendar-agenda')}
-            {hint('New event', 'calendar-new')}
-            {hint('Shortcuts', 'shortcuts')}
+            {hint(t('Commands'), 'palette')}
+            {hint(t('Back, ahead'), 'calendar-back', 'calendar-ahead')}
+            {hint(t('Today'), 'calendar-today')}
+            {hint(t('Events'), 'calendar-next', 'calendar-previous')}
+            {hint(t('Day, week, agenda'), 'calendar-day', 'calendar-week', 'calendar-agenda')}
+            {hint(t('New event'), 'calendar-new')}
+            {hint(t('Shortcuts'), 'shortcuts')}
           </footer>
         ) : inContacts && !openThread ? (
           <footer className="hints">
-            {hint('Commands', 'palette')}
-            <span><kbd>C</kbd> Write</span>
-            <span><kbd>↵</kbd> All mail</span>
-            <span><kbd>.</kbd> Actions</span>
-            <span><kbd>/</kbd> Find</span>
-            {hint('Shortcuts', 'shortcuts')}
+            {hint(t('Commands'), 'palette')}
+            <span><kbd>C</kbd> {t('Write')}</span>
+            <span><kbd>↵</kbd> {t('All mail')}</span>
+            <span><kbd>.</kbd> {t('Actions')}</span>
+            <span><kbd>/</kbd> {t('Find')}</span>
+            {hint(t('Shortcuts'), 'shortcuts')}
           </footer>
         ) : (
           <footer className="hints">
-            {hint('Commands', 'palette')}
-            {hint('Compose', 'compose')}
-            {hint('Done', 'done')}
-            {mailOnly && hint('Snooze', 'snooze')}
-            {hint('Select', 'select')}
-            {hint('Undo', 'undo')}
-            {hint('Search', 'search')}
-            {hint('Shortcuts', 'shortcuts')}
+            {hint(t('Commands'), 'palette')}
+            {hint(t('Compose'), 'compose')}
+            {hint(t('Done'), 'done')}
+            {mailOnly && hint(t('Snooze'), 'snooze')}
+            {hint(t('Select'), 'select')}
+            {hint(t('Undo'), 'undo')}
+            {hint(t('Search'), 'search')}
+            {hint(t('Shortcuts'), 'shortcuts')}
           </footer>
         )}
       </div>
@@ -3042,10 +3083,15 @@ export function App() {
       {overlay?.name === 'subscribe' && <Subscribe onDone={followed} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'delete-folder' && (
         <Confirm
-          title={`Delete ${overlay.folder.name}?`}
-          detail={`${overlay.size && overlay.size.folders > 1 ? `The ${counting(overlay.size.folders - 1, 'folder')} in it go too. ` : ''}${overlay.size ? whatGoes(overlay.account, overlay.size) : 'Counting…'}.`}
-          confirm={`Delete ${overlay.folder.name}`}
-          cancel="Keep"
+          title={t('Delete {folder}?', { folder: overlay.folder.name })}
+          detail={[
+            overlay.size && overlay.size.folders > 1 ? tn(overlay.size.folders - 1, 'The {n} folder in it goes too.', 'The {n} folders in it go too.') : '',
+            overlay.size ? whatGoes(overlay.account, overlay.size) : t('Counting…'),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          confirm={t('Delete {folder}', { folder: overlay.folder.name })}
+          cancel={t('Keep')}
           danger
           onConfirm={() => confirmDeleteFolder(overlay.account, overlay.folder)}
           onClose={() => setOverlay(null)}
@@ -3062,7 +3108,7 @@ export function App() {
         />
       )}
       {eventDialogs.element}
-      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(`Subscribed to ${c.name}`))} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'calendars' && (
         <CalendarSettings
           accounts={accounts}
@@ -3075,7 +3121,17 @@ export function App() {
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
           all={accounts}
-          onSaved={(reply, count) => notify(`Auto-reply ${reply.enabled ? 'on' : 'off'}${count > 1 ? ` for ${count} accounts` : ''}`)}
+          onSaved={(reply, count) =>
+            notify(
+              count > 1
+                ? reply.enabled
+                  ? t('Auto-reply on for {n} accounts', { n: count })
+                  : t('Auto-reply off for {n} accounts', { n: count })
+                : reply.enabled
+                  ? t('Auto-reply on')
+                  : t('Auto-reply off'),
+            )
+          }
           onClose={() => setOverlay(null)}
         />
       )}
@@ -3092,7 +3148,7 @@ export function App() {
           accounts={accountsOf(overlay.accountIds)}
           all={accounts}
           folders={folders}
-          onSaved={(count) => notify(count > 1 ? `Filter added to ${count} accounts` : 'Filter added')}
+          onSaved={(count) => notify(count > 1 ? t('Filter added to {n} accounts', { n: count }) : t('Filter added'))}
           onClose={() => setOverlay(null)}
         />
       )}
@@ -3142,7 +3198,7 @@ export function App() {
       )}
       {filesOver && (
         <div className="files-over" aria-hidden>
-          Drop to write a message with them
+          {t('Drop to write a message with them')}
         </div>
       )}
       {composing && (
@@ -3169,7 +3225,7 @@ export function App() {
           {toast.text}
           {toast.undo && (
             <button onClick={() => (setToast(null), undoLast())}>
-              Undo {k('undo') && <kbd>{k('undo')}</kbd>}
+              {t('Undo')} {k('undo') && <kbd>{k('undo')}</kbd>}
             </button>
           )}
         </div>
@@ -3186,30 +3242,40 @@ export function App() {
  * warning in red.
  */
 function ClearTrash({ trashes, onConfirm, onClose }: { trashes: Trash[]; onConfirm: () => void; onClose: () => void }) {
-  const counted = trashes.every((t) => t.size)
-  const total = trashes.reduce((sum, t) => sum + (t.size?.messages ?? 0), 0)
+  const counted = trashes.every((trash) => trash.size)
+  const total = trashes.reduce((sum, trash) => sum + (trash.size?.messages ?? 0), 0)
   if (trashes.length === 1) {
     const [{ account, size }] = trashes
     return (
       <Confirm
-        title={`Clear Trash of ${accountName(account)}?`}
-        detail={`${size ? (size.messages ? `Its ${counting(size.messages, 'message')} are` : 'It holds no messages, so nothing is') : 'Everything in it is'} deleted for good. This can’t be undone.`}
-        confirm="Delete for good"
-        cancel="Keep"
+        title={t('Clear Trash of {account}?', { account: accountName(account) })}
+        detail={
+          size
+            ? size.messages
+              ? tn(size.messages, 'Its {n} message is deleted for good. This can’t be undone.', 'Its {n} messages are deleted for good. This can’t be undone.')
+              : t('It holds no messages, so nothing is deleted for good. This can’t be undone.')
+            : t('Everything in it is deleted for good. This can’t be undone.')
+        }
+        confirm={t('Delete for good')}
+        cancel={t('Keep')}
         danger
         onConfirm={onConfirm}
         onClose={onClose}
       />
     )
   }
-  const each = trashes.map((t) => `${t.size ? t.size.messages : '…'} in ${accountName(t.account)}`).join(', ')
+  const each = trashes.map((trash) => t('{n} in {account}', { n: trash.size ? trash.size.messages : '…', account: accountName(trash.account) })).join(', ')
   return (
     <Confirm
-      title={`Clear Trash of all ${trashes.length} accounts?`}
-      detail={`Everything in each account’s Trash is deleted for good: ${each}.`}
-      careful={`${counted ? `All ${counting(total, 'message')}` : 'All of it'} go at once, from every account, and can’t be brought back.`}
-      confirm={counted ? `Delete ${counting(total, 'message')} for good` : 'Delete all for good'}
-      cancel="Keep"
+      title={t('Clear Trash of all {n} accounts?', { n: trashes.length })}
+      detail={t('Everything in each account’s Trash is deleted for good: {each}.', { each })}
+      careful={
+        counted
+          ? tn(total, 'The {n} message goes at once, from every account, and can’t be brought back.', 'All {n} messages go at once, from every account, and can’t be brought back.')
+          : t('All of it goes at once, from every account, and can’t be brought back.')
+      }
+      confirm={counted ? tn(total, 'Delete {n} message for good', 'Delete {n} messages for good') : t('Delete all for good')}
+      cancel={t('Keep')}
       danger
       onConfirm={onConfirm}
       onClose={onClose}

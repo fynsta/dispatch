@@ -4,6 +4,7 @@ import { displayName, type Account, type Person, type PersonFile, type PersonInf
 import { shortDate } from './MessageList'
 import { Avatar, hueFor, size } from './Reader'
 import { AccountBadge } from './Sidebar'
+import { locale, t, tx } from './i18n'
 import { titled, useKey } from './keys'
 import { clock } from './times'
 
@@ -76,7 +77,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   return (
     <aside className={['person', over && 'over', always && 'always'].filter(Boolean).join(' ')} aria-label={name}>
       {people.length > 1 && (
-        <div className="people" aria-label="People in this conversation">
+        <div className="people" aria-label={t('People in this conversation')}>
           {shown.map((p) => (
             <button
               key={p.address}
@@ -94,7 +95,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       )}
 
       {onMenu ? (
-        <button className="profile" title={titled(`What to do with ${firstName}`, key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
+        <button className="profile" title={titled(t('What to do with {name}', { name: firstName }), key('person-menu'))} aria-haspopup="menu" onClick={menu} onContextMenu={menu}>
           <Avatar person={{ name, address }} large />
           <h2>{name}</h2>
         </button>
@@ -104,11 +105,11 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
           <h2>{name}</h2>
         </>
       )}
-      <button className="address" title="Copy address" onClick={() => onCopy(address)}>
+      <button className="address" title={t('Copy address')} onClick={() => onCopy(address)}>
         <span>{address}</span>
         <Copy size={13} />
       </button>
-      {info && info.addresses.length > 0 && <div className="also">also {info.addresses.slice(0, 2).join(', ')}</div>}
+      {info && info.addresses.length > 0 && <div className="also">{t('also {addresses}', { addresses: info.addresses.slice(0, 2).join(', ') })}</div>}
       {place && (
         <div className="org">
           <span className="badge" style={{ '--hue': hueFor(info?.domain ?? place) } as CSSProperties} aria-hidden>
@@ -120,15 +121,15 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {info?.zone && !info.bulk && <TheirTime zone={info.zone} />}
       <div className="person-actions">
         {!info?.bulk && (
-          <button title={`Write to ${firstName}  C`} onClick={onWrite}>
-            <SquarePen size={14} /> Write
+          <button title={t('Write to {name}  C', { name: firstName })} onClick={onWrite}>
+            <SquarePen size={14} /> {t('Write')}
           </button>
         )}
-        <button title={`All mail with ${firstName}  /`} onClick={() => onSearch(`with:${address}`)}>
-          <Mails size={14} /> All mail
+        <button title={t('All mail with {name}  /', { name: firstName })} onClick={() => onSearch(`with:${address}`)}>
+          <Mails size={14} /> {t('All mail')}
         </button>
         {onMenu && (
-          <button className="more" title={titled('More', key('person-menu'))} aria-label={`More for ${firstName}`} aria-haspopup="menu" onClick={menu}>
+          <button className="more" title={titled(t('More'), key('person-menu'))} aria-label={t('More for {name}', { name: firstName })} aria-haspopup="menu" onClick={menu}>
             <Ellipsis size={14} />
           </button>
         )}
@@ -137,12 +138,14 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {info && info.count > 0 && (
         <section className="numbers">
           <div>
-            <strong>{info.count}</strong> {info.count === 1 ? 'message' : 'messages'} since {since(info.since!)}
-            {info.syncing && ' so far'}
+            {counted(info.count, since(info.since!), info.syncing)}
           </div>
           {!info.bulk && (
             <div className="muted small">
-              {[info.fromThem.last && `Last from them ${shortDate(info.fromThem.last)}`, info.fromYou.last ? `from you ${shortDate(info.fromYou.last)}` : 'You haven’t written to them']
+              {[
+                info.fromThem.last && t('Last from them {when}', { when: shortDate(info.fromThem.last) }),
+                info.fromYou.last ? t('from you {when}', { when: shortDate(info.fromYou.last) }) : t('You haven’t written to them'),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </div>
@@ -153,9 +156,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {conversations.length > 0 && (
         <section>
           <h3>
-            Conversations
+            {t('Conversations')}
             <button className="link" onClick={() => onSearch(`with:${address}`)}>
-              All mail
+              {t('All mail')}
             </button>
           </h3>
           {conversations.map((row) => {
@@ -166,11 +169,11 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 <span className="title">
                   {!m.seen && <span className="dot" />}
                   {account && <AccountBadge account={account} />}
-                  <span>{m.subject || '(no subject)'}</span>
+                  <span>{m.subject || t('(no subject)')}</span>
                 </span>
                 <span className="when">{shortDate(m.date)}</span>
                 <span className="gist">
-                  {isOwn(m.from) && 'You: '}
+                  {isOwn(m.from) && t('You: ')}
                   {m.snippet}
                 </span>
               </button>
@@ -182,9 +185,9 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
       {files.length > 0 && (
         <section>
           <h3>
-            Files
+            {t('Files')}
             <button className="link" onClick={() => onSearch(`with:${address} has:attachment`)}>
-              All files
+              {t('All files')}
             </button>
           </h3>
           {files.map((row, i) => {
@@ -198,14 +201,14 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
                 {onQuickLook && (
                   <button
                     className="icon small"
-                    title="Quick Look  Space"
-                    aria-label={`Quick Look ${file.name}`}
+                    title={t('Quick Look  Space')}
+                    aria-label={t('Quick Look {name}', { name: file.name })}
                     onClick={(e) => (e.stopPropagation(), onQuickLook(file))}
                   >
                     <Eye size={13} />
                   </button>
                 )}
-                <span className="gist">{[size(file.size), file.fromYou && 'from you', shortDate(file.date)].filter(Boolean).join(' · ')}</span>
+                <span className="gist">{[size(file.size), file.fromYou && t('from you'), shortDate(file.date)].filter(Boolean).join(' · ')}</span>
               </div>
             )
           })}
@@ -246,8 +249,15 @@ export function theirTime(zone: string, now: Date) {
   return days > 0 ? `${time} tomorrow` : days < 0 ? `${time} yesterday` : time
 }
 
+/** How much mail there is with someone, and since when: all of it, or what has synced so far. */
+function counted(count: number, from: string, syncing: boolean) {
+  const parts = { n: <strong key="n">{count}</strong>, since: from }
+  if (syncing) return count === 1 ? tx('{n} message since {since} so far', parts) : tx('{n} messages since {since} so far', parts)
+  return count === 1 ? tx('{n} message since {since}', parts) : tx('{n} messages since {since}', parts)
+}
+
 /** When mail with someone started: the month, and the year where it isn't this one. */
 function since(iso: string) {
   const date = new Date(iso)
-  return date.toLocaleDateString(undefined, date.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  return date.toLocaleDateString(locale(), date.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })
 }

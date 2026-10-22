@@ -1,5 +1,6 @@
 import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { t } from './i18n'
 
 /** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
 export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; run: () => void }
@@ -7,11 +8,12 @@ export type Command = { id: string; label: string; group: string; keys?: string;
 /**
  * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.
  * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches.
+ * Labels and groups come in the language shown, and typing matches them as they show.
  */
 export function Palette({
   commands,
   initial = '',
-  placeholder = 'Type a command or folder…',
+  placeholder = t('Type a command or folder…'),
   typed,
   onClose,
 }: {
@@ -30,7 +32,7 @@ export function Palette({
   // A command whose name starts with what is typed comes first: “move folder” is Move folder before Move to folder.
   const typedText = terms.join(' ')
   const starts = (c: Command) => (typedText && c.label.toLowerCase().startsWith(typedText) ? 0 : 1)
-  const found = commands.filter((c) => terms.every((t) => `${c.label} ${c.group}`.toLowerCase().includes(t)))
+  const found = commands.filter((c) => terms.every((term) => `${c.label} ${c.group}`.toLowerCase().includes(term)))
   const matches = [...found.toSorted((a, b) => starts(a) - starts(b)), ...(own ? [own] : [])]
 
   useEffect(() => {
@@ -81,7 +83,7 @@ export function Palette({
               {c.keys && <kbd>{c.keys}</kbd>}
             </div>
           ))}
-          {!matches.length && <div className="palette-item muted">{typed ? 'Type a name' : 'No match'}</div>}
+          {!matches.length && <div className="palette-item muted">{typed ? t('Type a name') : t('No match')}</div>}
         </div>
       </div>
     </div>

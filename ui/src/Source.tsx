@@ -1,6 +1,7 @@
 import { Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, query, type Summary } from './api'
+import { t } from './i18n'
 
 // More than this is cut short on screen; Copy takes all of it.
 const SHOWN = 500_000
@@ -25,12 +26,12 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet source" onMouseDown={(e) => e.stopPropagation()}>
-        <h2>Original message</h2>
+        <h2>{t('Original message')}</h2>
         <div className="source-head">
-          <span className="muted small">{summary.subject || '(no subject)'}</span>
+          <span className="muted small">{summary.subject || t('(no subject)')}</span>
           <span className="spacer" />
           <button className="ghost" onClick={copy} disabled={text === null}>
-            <Copy size={14} /> {copied ? 'Copied' : 'Copy'}
+            <Copy size={14} /> {copied ? t('Copied') : t('Copy')}
           </button>
         </div>
         {error ? (
@@ -40,7 +41,7 @@ export function Source({ summary, onClose }: { summary: Summary; onClose: () => 
             <span className="spinner" />
           </div>
         ) : (
-          <pre>{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n\n… ${Math.round((text.length - SHOWN) / 1024)} KB more, which Copy takes too` : text}</pre>
+          <pre>{text.length > SHOWN ? `${text.slice(0, SHOWN)}\n\n${t('… {size} KB more, which Copy takes too', { size: Math.round((text.length - SHOWN) / 1024) })}` : text}</pre>
         )}
       </div>
     </div>

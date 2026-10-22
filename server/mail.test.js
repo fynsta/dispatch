@@ -295,6 +295,41 @@ describe('Outlook’s folders', () => {
   })
 })
 
+describe('Exchange’s own folders', () => {
+  const folder = (name, parent = null, role = null) => ({ path: parent ? `${parent}/${name}` : name, name, role, parent })
+
+  it('are marked by Graph’s names for them, in a German mailbox as in an English one', () => {
+    const shown = mail.exchangeOwn([
+      folder('INBOX', null, 'inbox'),
+      folder('Gesendete Elemente', null, 'sent'),
+      folder('Gelöschte Elemente', null, 'trash'),
+      folder('Archiv'),
+      folder('Unterhaltungsverlauf'),
+      folder('Synchronisierungsprobleme'),
+      folder('Konflikte', 'Synchronisierungsprobleme'),
+      folder('Konflikte'),
+      folder('Kalender', 'Projekte'),
+    ])
+    expect(shown.map((f) => [f.name, f.builtIn, f.role])).toEqual([
+      ['INBOX', undefined, 'inbox'],
+      ['Gesendete Elemente', 'sentitems', 'sent'],
+      ['Gelöschte Elemente', 'deleteditems', 'trash'],
+      ['Archiv', 'archive', 'archive'],
+      ['Unterhaltungsverlauf', 'conversationhistory', 'history'],
+      ['Synchronisierungsprobleme', 'syncissues', null],
+      ['Konflikte', 'conflicts', null],
+      // The user's own, which only share a name.
+      ['Konflikte', undefined, null],
+      ['Kalender', undefined, null],
+    ])
+  })
+
+  it('leave other hosts’ folders of those names as they are', () => {
+    const list = [folder('INBOX', null, 'inbox'), folder('Sent', null, 'sent'), folder('Archiv'), folder('Notes')]
+    expect(mail.exchangeOwn(list)).toEqual(list)
+  })
+})
+
 describe('folders of the user’s own', () => {
   const paths = async (account) => (await mail.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
 

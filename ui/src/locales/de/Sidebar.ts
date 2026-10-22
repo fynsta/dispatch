@@ -1,0 +1,22 @@
+export default {
+  'Could not be fetched': 'Konnte nicht geladen werden',
+  Accounts: 'Konten',
+  'Hide sidebar': 'Seitenleiste ausblenden',
+  'Add account': 'Konto hinzufügen',
+  'Hide this; ⌘K → Add account still adds one': 'Ausblenden; ⌘K → „Konto hinzufügen“ fügt weiterhin einen hinzu',
+  'Hide Add account': '„Konto hinzufügen“ ausblenden',
+  'All accounts': 'Alle Konten',
+  '{folder}, all accounts': '{folder}, alle Konten',
+  'Account settings': 'Kontoeinstellungen',
+  'Settings for {name}': 'Einstellungen für {name}',
+  Labels: 'Labels',
+  'Manage calendars': 'Kalender verwalten',
+  'Offline: Dispatch can’t reach this account’s server. What you do waits until it can.':
+    'Offline: Dispatch erreicht den Server dieses Kontos nicht. Was du tust, wartet, bis er wieder erreichbar ist.',
+  'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',
+  'All feeds': 'Alle Feeds',
+  Unread: 'Ungelesen',
+  Feeds: 'Feeds',
+  'Subscribe to a feed': 'Feed abonnieren',
+  'Manage feeds': 'Feeds verwalten',
+} satisfies Record<string, string>

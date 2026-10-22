@@ -6,6 +6,7 @@ import { api, apiStream, type Account, type Attachment, type Draft, type Identit
 import { useDarkScheme } from './appearance'
 import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { mentionsAttachment } from './forgotten'
+import { locale, t, tn, tx } from './i18n'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame } from './Reader'
 import { When } from './When'
@@ -68,7 +69,7 @@ export function Composer(props: Props) {
   const [error, setError] = useState(initialError)
   // What is wrong with the recipients, as sending found; gone as they change.
   const [addressError, setAddressError] = useState('')
-  const [status, setStatus] = useState(initial.saved ? 'Saved' : '')
+  const [status, setStatus] = useState(initial.saved ? t('Saved') : '')
   // Which time is being picked: when to send, or when the message comes back if nobody answers.
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
@@ -116,7 +117,7 @@ export function Composer(props: Props) {
       // What was asked for meanwhile is dropped: nothing goes without its files unless asked for again.
       if (files instanceof Error) {
         setQueued(null)
-        return setError(`The attachments could not be added: ${files.message}`)
+        return setError(t('The attachments could not be added: {error}', { error: files.message }))
       }
       // A forward nobody has touched is still as it started once its files are in, with nothing new to save.
       const untouched = !saved.current && contentOf(latest.current) === lastSaved.current
@@ -142,7 +143,7 @@ export function Composer(props: Props) {
   }, [closeRequest])
 
   useEffect(() => {
-    if (windowed) document.title = draft.subject || 'New message'
+    if (windowed) document.title = draft.subject || t('New message')
   }, [windowed, draft.subject])
 
   // After a snippet or formatting goes in, the caret goes where it says.
@@ -231,13 +232,13 @@ export function Composer(props: Props) {
     saving.current = saving.current.then(async () => {
       const content = contentOf(d)
       if (done.current || content === lastSaved.current || (isEmpty(d) && !saved.current)) return
-      setStatus('Saving…')
+      setStatus(t('Saving…'))
       try {
         saved.current = await api<Saved>('drafts', { ...d, saved: saved.current })
         lastSaved.current = content
-        setStatus('Saved')
+        setStatus(t('Saved'))
       } catch (e) {
-        setStatus(`Not saved: ${(e as Error).message}`)
+        setStatus(t('Not saved: {error}', { error: (e as Error).message }))
       }
     })
     return saving.current
@@ -270,8 +271,11 @@ export function Composer(props: Props) {
   function addressed() {
     const entries = [draft.to, draft.cc, draft.bcc].flatMap(recipients)
     const wrong = entries.filter((e) => !isAddress(e))
-    if (!entries.length) setAddressError('Add at least one recipient.')
-    else if (wrong.length) setAddressError(`${wrong.map((w) => `“${w}”`).join(' and ')} ${wrong.length > 1 ? 'aren’t email addresses' : 'isn’t an email address'}.`)
+    if (!entries.length) setAddressError(t('Add at least one recipient.'))
+    else if (wrong.length) {
+      const addresses = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(wrong.map((w) => t('“{address}”', { address: w })))
+      setAddressError(tn(wrong.length, '{addresses} isn’t an email address.', '{addresses} aren’t email addresses.', { addresses }))
+    }
     else return true
     return false
   }
@@ -338,7 +342,7 @@ export function Composer(props: Props) {
   // Snippets and templates: `;` and the start of a name, at the start of a word, offers those with that name.
   const startsWith = (name: string) => typing && name.toLowerCase().startsWith(typing.name.toLowerCase())
   const offered: Offer[] = typing
-    ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((t) => startsWith(t.name)).map((template) => ({ template }))].slice(0, 6)
+    ? [...snippets.filter((s) => startsWith(s.name)).map((snippet) => ({ snippet })), ...templates.filter((template) => startsWith(template.name)).map((template) => ({ template }))].slice(0, 6)
     : []
 
   function notice(area: HTMLTextAreaElement) {
@@ -392,7 +396,7 @@ export function Composer(props: Props) {
     const { quote, inReplyTo, references, saved, remind, ...rest } = draft
     try {
       await onSaveTemplate(name, { ...rest, text: swapSignature(draft.text, signatureOf(signatures, draft.accountId, draft.from), undefined).trimEnd() })
-      setStatus(`Saved as the template ;${name.trim().replace(/^;+/, '').replace(/\s+/g, '-')}`)
+      setStatus(t('Saved as the template ;{name}', { name: name.trim().replace(/^;+/, '').replace(/\s+/g, '-') }))
     } catch (e) {
       setError((e as Error).message)
     }
@@ -456,7 +460,7 @@ export function Composer(props: Props) {
   }
 
   async function discard() {
-    if (!isEmpty(draft) && !confirm('Discard this draft?')) return
+    if (!isEmpty(draft) && !confirm(t('Discard this draft?'))) return
     done.current = true
     await saving.current
     if (saved.current) api('drafts/discard', saved.current).catch(() => {})
@@ -519,17 +523,17 @@ export function Composer(props: Props) {
 
   return (
     <div className={windowed ? 'window-scrim' : 'scrim'} {...dropping}>
-      <div className={['composer', windowed && 'windowed', filesOver && 'files-over'].filter(Boolean).join(' ')} data-drop="Drop to attach" onKeyDown={onKeyDown}>
+      <div className={['composer', windowed && 'windowed', filesOver && 'files-over'].filter(Boolean).join(' ')} data-drop={t('Drop to attach')} onKeyDown={onKeyDown}>
         {!windowed && (
           <div className="composer-head">
-            <span>{draft.subject || 'New message'}</span>
+            <span>{draft.subject || t('New message')}</span>
             <span className="composer-head-actions">
               {onPopOut && (
-                <button className="icon" onClick={popOut} title="Open in its own window  ⌘⇧O" aria-label="Open in its own window">
+                <button className="icon" onClick={popOut} title={`${t('Open in its own window')}  ⌘⇧O`} aria-label={t('Open in its own window')}>
                   <SquareArrowOutUpRight size={15} />
                 </button>
               )}
-              <button className="icon" onClick={close} title="Close and keep the draft  Esc">
+              <button className="icon" onClick={close} title={`${t('Close and keep the draft')}  Esc`}>
                 <X size={16} />
               </button>
             </span>
@@ -537,7 +541,7 @@ export function Composer(props: Props) {
         )}
         {senders.length > 1 && (
           <label className="field">
-            <span>From</span>
+            <span>{t('From')}</span>
             <select value={senderKey(draft.accountId, draft.from)} onChange={setSender}>
               {senders.map((s) => (
                 <option key={senderKey(s.account.id, s.email)} value={senderKey(s.account.id, s.email)}>
@@ -552,28 +556,28 @@ export function Composer(props: Props) {
           </label>
         )}
         <label className="field">
-          <span>To</span>
+          <span>{t('To')}</span>
           <AddressInput value={draft.to} onChange={setAddress('to')} autoFocus={!initial.to} />
           {!copies && (
             <button className="link" onClick={() => setCopies(true)}>
-              Cc Bcc
+              {t('Cc Bcc')}
             </button>
           )}
         </label>
         {copies && (
           <>
             <label className="field">
-              <span>Cc</span>
+              <span>{t('Cc')}</span>
               <AddressInput value={draft.cc} onChange={setAddress('cc')} />
             </label>
             <label className="field">
-              <span>Bcc</span>
+              <span>{t('Bcc')}</span>
               <AddressInput value={draft.bcc} onChange={setAddress('bcc')} />
             </label>
           </>
         )}
         <label className="field">
-          <span>Subject</span>
+          <span>{t('Subject')}</span>
           <input ref={subject} value={draft.subject} onChange={set('subject')} />
         </label>
         {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={write} onClose={closeWriting} />}
@@ -608,14 +612,20 @@ export function Composer(props: Props) {
             placed.current = true
             e.currentTarget.setSelectionRange(0, 0)
           }}
-          placeholder={['Write your message…', (snippets.length || templates.length) && `Type ; for a ${templates.length ? 'snippet or template' : 'snippet'}.`, ai && '⌘J writes it with AI.'].filter(Boolean).join(' ')}
+          placeholder={[
+            t('Write your message…'),
+            (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
+            ai && t('⌘J writes it with AI.'),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         />
         {draft.quote && (
           <div className="quoted">
             <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>
-              <Quote size={14} /> {showQuote ? 'Hide the quoted message' : 'Quoted message'}
+              <Quote size={14} /> {showQuote ? t('Hide the quoted message') : t('Quoted message')}
             </button>
-            <button className="icon small" aria-label="Leave out the quoted message" title="Leave out the quoted message" onClick={() => setDraft(({ quote, ...d }) => d)}>
+            <button className="icon small" aria-label={t('Leave out the quoted message')} title={t('Leave out the quoted message')} onClick={() => setDraft(({ quote, ...d }) => d)}>
               <X size={12} />
             </button>
             {showQuote && <MailFrame html={draft.quote} remote={false} dark={dark} />}
@@ -637,7 +647,7 @@ export function Composer(props: Props) {
                 {'template' in offer ? (
                   <>
                     <span className="tag">
-                      <LayoutTemplate size={12} /> Template
+                      <LayoutTemplate size={12} /> {t('Template')}
                     </span>
                     <span className="muted">{[offer.template.subject, offer.template.text.replace(/\s+/g, ' ')].filter(Boolean).join(' · ')}</span>
                     {offer.template.attachments.some((a) => !a.cid) && (
@@ -656,14 +666,19 @@ export function Composer(props: Props) {
         {(draft.attachments.some((a) => !a.cid) || arriving.length > 0) && (
           <div className="files">
             {arriving.map((name, i) => (
-              <span key={`arriving ${i}`} className="file arriving" title="Attaching…">
+              <span key={`arriving ${i}`} className="file arriving" title={t('Attaching…')}>
                 <span className="spinner inline" /> {name}
               </span>
             ))}
             {draft.attachments.map((a, i) => !a.cid && (
               <span key={i} className="file">
                 <Paperclip size={14} /> {a.filename}
-                <button className="icon small" onClick={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}>
+                <button
+                  className="icon small"
+                  aria-label={t('Remove {file}', { file: a.filename })}
+                  title={t('Remove')}
+                  onClick={() => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== i) }))}
+                >
                   <X size={12} />
                 </button>
               </span>
@@ -672,18 +687,16 @@ export function Composer(props: Props) {
         )}
         {(addressError || error) && <div className="error">{addressError || error}</div>}
         {naming !== null && (
-          <form className="ask" aria-label="Save as template" onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
+          <form className="ask" aria-label={t('Save as template')} onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
             <LayoutTemplate size={15} />
             <label className="template-name">
-              <span>Save as the template ;</span>
-              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="name" spellCheck={false} aria-label="Template name" />
+              <span>{t('Save as the template ;')}</span>
+              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder={t('name')} spellCheck={false} aria-label={t('Template name')} />
             </label>
             <span className="ask-actions">
-              <span className="muted small">
-                <kbd>Esc</kbd> to keep writing
-              </span>
+              <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
               <button className="primary" type="submit" disabled={!naming.trim()}>
-                Save <kbd>↵</kbd>
+                {t('Save')} <kbd>↵</kbd>
               </button>
             </span>
           </form>
@@ -693,79 +706,77 @@ export function Composer(props: Props) {
             key={asking.about}
             className="ask"
             role="alertdialog"
-            aria-label={asking.about === 'attachment' ? 'No attachment' : 'No subject'}
+            aria-label={asking.about === 'attachment' ? t('No attachment') : t('No subject')}
           >
             {asking.about === 'attachment' ? <Paperclip size={15} /> : <TextCursorInput size={15} />}
-            <span>{asking.about === 'attachment' ? 'The message mentions an attachment, but nothing is attached.' : 'The message has no subject.'}</span>
+            <span>{asking.about === 'attachment' ? t('The message mentions an attachment, but nothing is attached.') : t('The message has no subject.')}</span>
             <span className="ask-actions">
-              <span className="muted small">
-                <kbd>Esc</kbd> to keep writing
-              </span>
+              <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
               {asking.about === 'attachment' ? (
                 <button className="ghost" onClick={() => backTo('files')}>
-                  <Paperclip size={15} /> Add attachment
+                  <Paperclip size={15} /> {t('Add attachment')}
                 </button>
               ) : (
                 <button className="ghost" onClick={() => backTo('subject')}>
-                  Add subject
+                  {t('Add subject')}
                 </button>
               )}
               <button className="primary" autoFocus onClick={anyway}>
-                {asking.then === 'send' ? 'Send anyway' : 'Send later anyway'} <kbd>↵</kbd>
+                {asking.then === 'send' ? t('Send anyway') : t('Send later anyway')} <kbd>↵</kbd>
               </button>
             </span>
           </div>
         )}
         <div className="composer-foot">
           <button className="primary" onClick={send}>
-            Send <kbd>⌘↵</kbd>
+            {t('Send')} <kbd>⌘↵</kbd>
           </button>
-          <button className="ghost" onClick={later} title="Send later  ⌘⇧↵">
-            <Clock size={15} /> Later
+          <button className="ghost" onClick={later} title={`${t('Send later')}  ⌘⇧↵`}>
+            <Clock size={15} /> {t('Later')}
           </button>
           {draft.remind ? (
             <span className="reminder">
-              <button className="ghost" onClick={() => setPicking('remind')} title="Back in the inbox then, if nobody answers  ⌘⇧H">
+              <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Back in the inbox then, if nobody answers')}  ⌘⇧H`}>
                 <BellRing size={15} /> {describe(new Date(draft.remind))}
               </button>
-              <button className="icon small" aria-label="No reminder" title="No reminder" onClick={() => setDraft(({ remind, ...d }) => d)}>
+              <button className="icon small" aria-label={t('No reminder')} title={t('No reminder')} onClick={() => setDraft(({ remind, ...d }) => d)}>
                 <X size={12} />
               </button>
             </span>
           ) : (
-            <button className="ghost" onClick={() => setPicking('remind')} title="Remind me if nobody answers  ⌘⇧H">
-              <BellRing size={15} /> Remind
+            <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Remind me if nobody answers')}  ⌘⇧H`}>
+              <BellRing size={15} /> {t('Remind')}
             </button>
           )}
           <button className="ghost" onClick={() => files.current?.click()}>
-            <Paperclip size={15} /> Attach
+            <Paperclip size={15} /> {t('Attach')}
           </button>
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           {onSaveTemplate && (
-            <button className="ghost" onClick={() => (setAsking(null), setNaming(''))} title="Save as template, to start other messages from with ;">
-              <LayoutTemplate size={15} /> Template
+            <button className="ghost" onClick={() => (setAsking(null), setNaming(''))} title={t('Save as template, to start other messages from with ;')}>
+              <LayoutTemplate size={15} /> {t('Template')}
             </button>
           )}
           {ai && (
-            <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title="Write with AI  ⌘J">
-              <Sparkles size={15} /> Write with AI
+            <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title={`${t('Write with AI')}  ⌘J`}>
+              <Sparkles size={15} /> {t('Write with AI')}
             </button>
           )}
           {canSign && (
-            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={signing ? 'Send it unsigned  ⌘⇧S' : 'Sign it with your certificate  ⌘⇧S'}>
-              {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? 'Signed' : 'Unsigned'}
+            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={`${signing ? t('Send it unsigned') : t('Sign it with your certificate')}  ⌘⇧S`}>
+              {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? t('Signed') : t('Unsigned')}
             </button>
           )}
           <span className="spacer" />
-          {(queued || status) && <span className="muted small">{queued ? 'Waiting for the attachments…' : status}</span>}
+          {(queued || status) && <span className="muted small">{queued ? t('Waiting for the attachments…') : status}</span>}
           <button className="ghost" onClick={discard}>
-            Discard
+            {t('Discard')}
           </button>
         </div>
       </div>
       {picking && (
         <When
-          title={picking === 'later' ? 'Send later' : 'Remind me if nobody answers by'}
+          title={picking === 'later' ? t('Send later') : t('Remind me if nobody answers by')}
           choices={picking === 'later' ? sendChoices() : remindChoices()}
           onPick={picking === 'later' ? sendLater : (at) => setDraft((d) => ({ ...d, remind: at.toISOString() }))}
           onClose={() => (setPicking(null), body.current?.focus())}

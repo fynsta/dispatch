@@ -1,4 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { phrase, t } from './i18n'
+
+/** Its name, by what it sizes, as a whole sentence for each language to say its own way. */
+const NAMES: Record<string, string> = {
+  sidebar: phrase('Resize the sidebar'),
+  list: phrase('Resize the list'),
+  'person panel': phrase('Resize the person panel'),
+  day: phrase('Resize the day'),
+}
 
 type Props = {
   /** What it sizes, for its label: "sidebar", "list"… */
@@ -76,8 +85,8 @@ export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Pro
       className={['sash', down && 'down', state].filter(Boolean).join(' ')}
       role="separator"
       aria-orientation={down ? 'horizontal' : 'vertical'}
-      aria-label={`Resize the ${label}`}
-      title="Drag to resize, double-click for the standard size"
+      aria-label={NAMES[label] ? t(NAMES[label]) : t('Resize the {panel}', { panel: label })}
+      title={t('Drag to resize, double-click for the standard size')}
       onPointerEnter={() => !drag.current && setState((now) => (now === 'settled' ? now : 'hovered'))}
       onPointerLeave={() => !drag.current && setState(null)}
       onPointerDown={start}

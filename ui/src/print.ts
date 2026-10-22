@@ -1,4 +1,5 @@
 import { FEEDS, formatPerson, type Message, type Person, type Summary } from './api'
+import { language, locale, t, tn } from './i18n'
 
 /** A message to print, and whether its images show in the reader, which is when they print too. */
 export type Printed = { summary: Summary; message: Message; images: boolean }
@@ -14,17 +15,18 @@ export function printDocument(subject: string, printed: Printed[]): { html: stri
   // Nothing remote at all unless a message's images are shown; scripts never.
   const web = allowed.length ? ' http: https:' : ''
   const policy = `default-src 'none'; img-src data: blob:${web}; style-src 'unsafe-inline'${web}; font-src data:${web}`
+  const title = escape(subject || t('(no subject)'))
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${language()}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta http-equiv="x-dns-prefetch-control" content="off">
-<title>${escape(subject || '(no subject)')}</title>
+<title>${title}</title>
 <style>${PAGE_STYLE}</style>
 </head>
 <body>
-<h1>${escape(subject || '(no subject)')}</h1>
+<h1>${title}</h1>
 ${printed.map(messageHtml).join('\n')}
 </body>
 </html>`
@@ -34,25 +36,25 @@ ${printed.map(messageHtml).join('\n')}
 /** A name for the PDF of a conversation, which the file system takes: its subject, without slashes or colons. */
 export function pdfName(subject: string) {
   const name = subject.replace(/[/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim()
-  return `${name || 'Message'}.pdf`
+  return `${name || t('Message')}.pdf`
 }
 
 function messageHtml({ summary, message, images }: Printed) {
   const feed = summary.accountId === FEEDS
-  const date = new Date(message.date || summary.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const date = new Date(message.date || summary.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
   const line = (label: string, people: Person[]) => (people.length ? `<div class="line"><span>${label}</span> ${people.map((p) => escape(formatPerson(p))).join(', ')}</div>` : '')
   const body = message.html
     ? `<div class="mail"><template shadowrootmode="open"><style>${MAIL_STYLE}</style>${inert(message.html, images)}</template></div>`
     : `<div class="plain">${escape(message.text)}</div>`
   const files = message.attachments.length
-    ? `<div class="files"><span>${message.attachments.length === 1 ? 'Attachment' : 'Attachments'}</span> ${message.attachments.map((a) => escape(a.filename)).join(', ')}</div>`
+    ? `<div class="files"><span>${tn(message.attachments.length, 'Attachment', 'Attachments')}</span> ${message.attachments.map((a) => escape(a.filename)).join(', ')}</div>`
     : ''
   return `<section class="message">
 <header>
-<div class="line from"><span>From</span> <strong>${escape(formatPerson(message.from) || 'Unknown')}</strong><time>${escape(date)}</time></div>
-${feed ? '' : line('To', message.to)}
-${feed ? '' : line('Cc', message.cc)}
-${message.link ? `<div class="line"><span>Link</span> ${escape(message.link)}</div>` : ''}
+<div class="line from"><span>${t('From')}</span> <strong>${escape(formatPerson(message.from) || t('Unknown'))}</strong><time>${escape(date)}</time></div>
+${feed ? '' : line(t('To'), message.to)}
+${feed ? '' : line(t('Cc'), message.cc)}
+${message.link ? `<div class="line"><span>${t('Link')}</span> ${escape(message.link)}</div>` : ''}
 </header>
 ${body}
 ${files}

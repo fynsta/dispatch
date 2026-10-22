@@ -2,19 +2,20 @@ import { AtSign, Bell, Keyboard, LayoutGrid, Palette, PenLine, Send, SlidersHori
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings } from './api'
 import type { Appearance } from './appearance'
+import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'ai'
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
-  { id: 'general', label: 'General', icon: SlidersHorizontal },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'appearance', label: 'Appearance', icon: Palette },
-  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
-  { id: 'accounts', label: 'Accounts', icon: AtSign },
-  { id: 'writing', label: 'Writing', icon: PenLine },
-  { id: 'identities', label: 'Send-as addresses', icon: Send },
-  { id: 'views', label: 'Views', icon: LayoutGrid },
-  { id: 'ai', label: 'AI', icon: Sparkles },
+  { id: 'general', label: phrase('General'), icon: SlidersHorizontal },
+  { id: 'notifications', label: phrase('Notifications'), icon: Bell },
+  { id: 'appearance', label: phrase('Appearance'), icon: Palette },
+  { id: 'shortcuts', label: phrase('Shortcuts'), icon: Keyboard },
+  { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
+  { id: 'writing', label: phrase('Writing'), icon: PenLine },
+  { id: 'identities', label: phrase('Send-as addresses'), icon: Send },
+  { id: 'views', label: phrase('Views'), icon: LayoutGrid },
+  { id: 'ai', label: phrase('AI'), icon: Sparkles },
 ]
 
 /**
@@ -42,9 +43,9 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
 
   return (
     <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet settings" role="dialog" aria-label="Settings" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label="Settings" onKeyDown={onKeyDown}>
-          <div className="settings-title">Settings</div>
+      <div className="sheet settings" role="dialog" aria-label={t('Settings')} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="settings-nav" ref={tabs} role="tablist" aria-orientation="vertical" aria-label={t('Settings')} onKeyDown={onKeyDown}>
+          <div className="settings-title">{t('Settings')}</div>
           {SECTIONS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -55,12 +56,12 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
               tabIndex={id === section ? 0 : -1}
               onClick={() => onSection(id)}
             >
-              <Icon size={15} /> {label}
+              <Icon size={15} /> {t(label)}
             </button>
           ))}
         </div>
         <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
-          <button className="icon close" onClick={onClose} title="Close  Esc">
+          <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
             <X size={16} />
           </button>
           {children}
@@ -121,16 +122,24 @@ export function GeneralSettings({
 }) {
   return (
     <div className="general">
-      <h2>General</h2>
+      <h2>{t('General')}</h2>
+
+      <Choice
+        label={t('Language')}
+        value={settings.language ?? 'system'}
+        options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
+        onChange={(language) => onSave({ language })}
+      />
+      <Hint>{t('System follows the language macOS shows in, where Dispatch has it; English otherwise.')}</Hint>
 
       {mailApp && (
         <div className="stacked">
-          <span>Mail links</span>
+          <span>{t('Mail links')}</span>
           {mailApp === 'default' ? (
-            <p className="setting-status">Dispatch opens mailto: links on this Mac.</p>
+            <p className="setting-status">{t('Dispatch opens mailto: links on this Mac.')}</p>
           ) : (
             <button className="ghost" onClick={onMakeDefault}>
-              Make Dispatch the default mail app
+              {t('Make Dispatch the default mail app')}
             </button>
           )}
         </div>
@@ -138,44 +147,42 @@ export function GeneralSettings({
 
       {login !== null && (
         <>
-          <Switch label="Open Dispatch when you log in" checked={login} onChange={onLogin} />
-          <Hint>So mail and notifications are there from the start. macOS lists it under Login Items too.</Hint>
+          <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
+          <Hint>{t('So mail and notifications are there from the start. macOS lists it under Login Items too.')}</Hint>
         </>
       )}
 
       <Choice
-        label="Dock"
+        label={t('Dock')}
         value={settings.badge ?? 'count'}
         options={[
-          ['count', 'Number unread'],
-          ['dot', 'A dot'],
-          ['none', 'Nothing'],
+          ['count', t('Number unread')],
+          ['dot', t('A dot')],
+          ['none', t('Nothing')],
         ]}
         onChange={(badge) => onSave({ badge })}
       />
-      <Hint>What Dispatch’s icon shows while there is unread mail in your inboxes. Feeds never count.</Hint>
+      <Hint>{t('What Dispatch’s icon shows while there is unread mail in your inboxes. Feeds never count.')}</Hint>
 
       <Choice
-        label="Mark mail read"
+        label={t('Mark mail read')}
         value={settings.markRead ?? 'open'}
         options={[
-          ['open', 'When it opens'],
-          ['later', 'After 3 seconds'],
-          ['never', 'Only with ⇧U'],
+          ['open', t('When it opens')],
+          ['later', t('After 3 seconds')],
+          ['never', t('Only with ⇧U')],
         ]}
         onChange={(markRead) => onSave({ markRead })}
       />
-      <Hint>After 3 seconds, a message you open and leave at once stays unread.</Hint>
+      <Hint>{t('After 3 seconds, a message you open and leave at once stays unread.')}</Hint>
 
       <Choice
-        label="Undo send"
+        label={t('Undo send')}
         value={settings.undoSend ?? 5}
-        options={[5, 10, 20, 30].map((s) => [s, `${s} seconds`])}
+        options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
         onChange={(undoSend) => onSave({ undoSend })}
       />
-      <Hint>
-        How long <kbd>Z</kbd> can take a message back after you send it, also a reply from a notification.
-      </Hint>
+      <Hint>{tx('How long {key} can take a message back after you send it, also a reply from a notification.', { key: <kbd key="z">Z</kbd> })}</Hint>
     </div>
   )
 }
@@ -191,31 +198,32 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   const on = notifications.on !== false
   return (
     <div className="notifications">
-      <h2>Notifications</h2>
-      <Switch label="Notify of new mail" checked={on} onChange={(on) => set({ on })} />
+      <h2>{t('Notifications')}</h2>
+      <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
       <Hint>
-        While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are
-        macOS’s, in System Settings → Notifications → Dispatch.
+        {t(
+          'While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.',
+        )}
       </Hint>
 
       {on && (
         <>
           <Choice
-            label="Mail from"
+            label={t('Mail from')}
             value={notifications.from ?? 'everyone'}
             options={[
-              ['everyone', 'Everyone'],
-              ['people', 'People you’ve written to'],
+              ['everyone', t('Everyone')],
+              ['people', t('People you’ve written to')],
             ]}
             onChange={(from) => set({ from })}
           />
-          <Hint>People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.</Hint>
+          <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.')}</Hint>
 
-          <Switch label="Play a sound" checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
+          <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
 
           {accounts.length > 1 && (
             <div className="stacked">
-              <span>Accounts</span>
+              <span>{t('Accounts')}</span>
               {accounts.map((a) => (
                 <label key={a.id} className="check">
                   <input type="checkbox" checked={!left.includes(a.id)} onChange={(e) => set({ left: e.target.checked ? left.filter((id) => id !== a.id) : [...left, a.id] })} />
@@ -238,66 +246,69 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
   const set = (change: Appearance) => onChange({ ...appearance, ...change })
   return (
     <div className="appearance">
-      <h2>Appearance</h2>
+      <h2>{t('Appearance')}</h2>
 
       <Choice
-        label="Theme"
+        label={t('Theme')}
         value={appearance.theme ?? 'system'}
         options={[
-          ['system', 'System'],
-          ['light', 'Light'],
-          ['dark', 'Dark'],
+          ['system', t('System')],
+          ['light', t('Light')],
+          ['dark', t('Dark')],
         ]}
         onChange={(theme) => set({ theme })}
       />
-      <Hint>System follows macOS as it changes between light and dark.</Hint>
+      <Hint>{t('System follows macOS as it changes between light and dark.')}</Hint>
 
-      <Switch label="Turn HTML mail dark in the dark theme" checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
-      <Hint>Either way, the sun or moon at a message's top right switches it between its own colors and dark ones.</Hint>
+      <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
+      <Hint>{t('Either way, the sun or moon at a message’s top right switches it between its own colors and dark ones.')}</Hint>
 
       <Choice
-        label="Text size"
+        label={t('Text size')}
         value={appearance.textSize ?? 'medium'}
         options={[
-          ['small', 'Small'],
-          ['medium', 'Medium'],
-          ['large', 'Large'],
+          ['small', t('Small')],
+          ['medium', t('Medium')],
+          ['large', t('Large')],
         ]}
         onChange={(textSize) => set({ textSize })}
       />
-      <Hint>In the lists, the sidebar and the mail you read.</Hint>
+      <Hint>{t('In the lists, the sidebar and the mail you read.')}</Hint>
 
       <Choice
-        label="Rows in the list"
+        label={t('Rows in the list')}
         value={appearance.density ?? 'comfortable'}
         options={[
-          ['comfortable', 'Comfortable'],
-          ['compact', 'Compact'],
+          ['comfortable', t('Comfortable')],
+          ['compact', t('Compact')],
         ]}
         onChange={(density) => set({ density })}
       />
-      <Hint>Comfortable rows show who wrote with their picture, over the subject and the start of the message; compact rows are one line each, about twice as many to the screen.</Hint>
+      <Hint>
+        {t('Comfortable rows show who wrote with their picture, over the subject and the start of the message; compact rows are one line each, about twice as many to the screen.')}
+      </Hint>
 
       <Choice
-        label="Open mail"
+        label={t('Open mail')}
         value={appearance.readingPane ?? 'off'}
         options={[
-          ['off', 'In place of the list'],
-          ['right', 'To the right of the list'],
-          ['below', 'Below the list'],
+          ['off', t('In place of the list')],
+          ['right', t('To the right of the list')],
+          ['below', t('Below the list')],
         ]}
         onChange={(readingPane) => set({ readingPane })}
       />
       <Hint>
-        To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don't fit, mail
-        opens in place of the list.
+        {t(
+          'To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don’t fit, mail opens in place of the list.',
+        )}
       </Hint>
 
-      <Switch label="All accounts in the sidebar" checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
+      <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
       <Hint>
         {single
-          ? 'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.'
-          : 'Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.'}
+          ? t('With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.')
+          : t('Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.')}
       </Hint>
     </div>
   )
@@ -323,32 +334,34 @@ export function ViewSettings({
   const blocked = Object.keys(settings.blocked ?? {}).sort()
   return (
     <div className="views">
-      <h2>Views</h2>
-      <Switch label="Calendar" checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
+      <h2>{t('Views')}</h2>
+      <Switch label={t('Calendar')} checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
       <Hint>
-        Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.{' '}
+        {t('Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.')}{' '}
         {settings.calendar !== false && (
           <button className="link" onClick={onManageCalendars}>
-            Manage calendars
+            {t('Manage calendars')}
           </button>
         )}
       </Hint>
-      <Switch label="People" checked={settings.people !== false} onChange={(people) => onSave({ people })} />
-      <Hint>Everyone you’ve written to and your Google and Outlook contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.</Hint>
+      <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
+      <Hint>
+        {t('Everyone you’ve written to and your Google and Outlook contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}
+      </Hint>
       {blocked.length > 0 && (
         <div className="stacked">
-          <span>Blocked</span>
+          <span>{t('Blocked')}</span>
           <ul className="blocked">
             {blocked.map((address) => (
               <li key={address}>
                 <span>{address}</span>
                 <button className="ghost" onClick={() => onUnblock(address)}>
-                  Unblock
+                  {t('Unblock')}
                 </button>
               </li>
             ))}
           </ul>
-          <Hint>Their mail goes to Trash, by a filter in each account, which Filters list too.</Hint>
+          <Hint>{t('Their mail goes to Trash, by a filter in each account, which Filters list too.')}</Hint>
         </div>
       )}
       {feeds}

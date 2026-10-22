@@ -1,0 +1,16 @@
+export default {
+  'Later today': 'Später heute',
+  'This evening': 'Heute Abend',
+  Tomorrow: 'Morgen',
+  'This weekend': 'Dieses Wochenende',
+  'Next week': 'Nächste Woche',
+  'Next month': 'Nächsten Monat',
+  'In an hour': 'In einer Stunde',
+  'Tomorrow morning': 'Morgen früh',
+  'Tomorrow afternoon': 'Morgen Nachmittag',
+  'Monday morning': 'Montag früh',
+  'In 3 days': 'In 3 Tagen',
+  'In 2 weeks': 'In 2 Wochen',
+  'Today, {time}': 'Heute, {time}',
+  'Tomorrow, {time}': 'Morgen, {time}',
+} satisfies Record<string, string>

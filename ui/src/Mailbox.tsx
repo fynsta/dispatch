@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { accountName, api, query, type Account, type Audience, type AutoReply, type AutoReplyState, type Filter, type FilterThen, type FilterWhen, type Filters, type Folder } from './api'
 import { AllowAccess } from './Access'
 import { folderName } from './folders'
+import { phrase, t } from './i18n'
 
 /*
  * The mailbox's own settings, kept with its mail (see server/mailbox.js): its auto-reply, and the filters that sort new mail.
@@ -12,7 +13,10 @@ import { folderName } from './folders'
 
 const KEEPER = { google: 'Gmail', microsoft: 'Outlook', sieve: 'your mail server', dispatch: 'Dispatch' }
 
-const AUDIENCE: Record<Audience, string> = { all: 'Everyone', contacts: 'Only my contacts', organisation: 'Only my organisation' }
+/** Where a filter made elsewhere was made, in words. */
+const madeIn = (where: keyof typeof KEEPER) => (where === 'sieve' ? t('made on your mail server') : t('made in {app}', { app: KEEPER[where] }))
+
+const AUDIENCE: Record<Audience, string> = { all: phrase('Everyone'), contacts: phrase('Only my contacts'), organisation: phrase('Only my organisation') }
 
 type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; error: string; access?: Account['kind'] }
 
@@ -32,7 +36,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet writing mailbox" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title="Close  Esc">
+        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
           <X size={16} />
         </button>
         <h2>{title}</h2>
@@ -85,10 +89,13 @@ function Problems({ problems, onAllowed }: { problems: Extract<Each<unknown>, { 
   )
 }
 
-/** What a sheet for these accounts is called: "Filters for Studio", "for 2 accounts", "for all accounts". */
-export function titleFor(what: string, accounts: Account[], all: Account[]) {
-  if (accounts.length === 1) return `${what} for ${accountName(accounts[0])}`
-  return accounts.length === all.length ? `${what} for all accounts` : `${what} for ${accounts.length} accounts`
+/** What a sheet for these accounts is called: "New filter for Studio", "for 2 accounts", "for all accounts". */
+export function titleFor(what: 'autoreply' | 'filter', accounts: Account[], all: Account[]) {
+  const vars = { account: accounts.length === 1 ? accountName(accounts[0]) : '', n: accounts.length }
+  const which = accounts.length === 1 ? 'one' : accounts.length === all.length ? 'all' : 'some'
+  if (what === 'autoreply')
+    return which === 'one' ? t('Auto-reply for {account}', vars) : which === 'all' ? t('Auto-reply for all accounts') : t('Auto-reply for {n} accounts', vars)
+  return which === 'one' ? t('New filter for {account}', vars) : which === 'all' ? t('New filter for all accounts') : t('New filter for {n} accounts', vars)
 }
 
 /**
@@ -122,15 +129,17 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     setSaving({ problems })
   }
 
-  const title = titleFor('Auto-reply', accounts, all)
-  if (!loaded || !reply) return <Sheet title={title} onClose={onClose}><p className="muted">Asking the mail servers…</p></Sheet>
+  const title = titleFor('autoreply', accounts, all)
+  if (!loaded || !reply) return <Sheet title={title} onClose={onClose}><p className="muted">{t('Asking the mail servers…')}</p></Sheet>
   const problems = loaded.filter(failed)
   const without = loaded.filter((each) => !failed(each) && !each.value).map((each) => each.account)
   if (!usable.length) {
     return (
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
-        {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1 ? 'This mail server doesn’t let apps set an auto-reply. Its website may have one.' : `${without.map(accountName).join(', ')}: the mail server doesn’t let apps set an auto-reply.`}</p>}
+        {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1
+              ? t('This mail server doesn’t let apps set an auto-reply. Its website may have one.')
+              : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
       </Sheet>
     )
   }
@@ -142,45 +151,49 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
   return (
     <Sheet title={title} onClose={onClose}>
       <p className="muted small">
-        {keepers.length === 1 ? KEEPER[keepers[0]].replace(/^./, (c) => c.toUpperCase()) : 'Each account’s mail server'} sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.
+        {keepers.length > 1
+          ? t('Each account’s mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.')
+          : keepers[0] === 'sieve'
+            ? t('Your mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.')
+            : t('{app} sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.', { app: KEEPER[keepers[0]] })}
       </p>
-      {without.length > 0 && <p className="muted small">Not for {without.map(accountName).join(', ')}: the mail server doesn’t let apps set an auto-reply.</p>}
+      {without.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       <form onSubmit={save}>
         <label className="check">
           <input type="checkbox" checked={reply.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-          <span>Send an auto-reply</span>
+          <span>{t('Send an auto-reply')}</span>
         </label>
         <fieldset disabled={!reply.enabled}>
           {subject && (
             <label className="stacked">
-              <span>Subject</span>
-              <input value={reply.subject} onChange={(e) => set({ subject: e.target.value })} placeholder="The subject of the message it answers" />
+              <span>{t('Subject')}</span>
+              <input value={reply.subject} onChange={(e) => set({ subject: e.target.value })} placeholder={t('The subject of the message it answers')} />
             </label>
           )}
           <label className="stacked">
-            <span>Message</span>
-            <textarea rows={6} value={reply.text} onChange={(e) => set({ text: e.target.value })} placeholder="I’m away until Monday and will answer then." />
+            <span>{t('Message')}</span>
+            <textarea rows={6} value={reply.text} onChange={(e) => set({ text: e.target.value })} placeholder={t('I’m away until Monday and will answer then.')} />
           </label>
           {schedule && (
             <div className="dates">
               <label className="stacked">
-                <span>From</span>
+                <span>{t('From')}</span>
                 <input type="date" value={reply.start ?? ''} onChange={(e) => set({ start: e.target.value || null })} />
               </label>
               <label className="stacked">
-                <span>Until</span>
+                <span>{t('Until')}</span>
                 <input type="date" value={reply.end ?? ''} min={reply.start ?? undefined} onChange={(e) => set({ end: e.target.value || null })} />
               </label>
             </div>
           )}
           {audiences.length > 1 && (
             <div className="stacked" role="radiogroup" aria-labelledby="audience">
-              <span id="audience">Who gets it</span>
+              <span id="audience">{t('Who gets it')}</span>
               {audiences.map((a) => (
                 <label key={a} className="check">
                   <input type="radio" name="audience" checked={reply.audience === a} onChange={() => set({ audience: a })} />
-                  <span>{AUDIENCE[a]}</span>
+                  <span>{t(AUDIENCE[a])}</span>
                 </label>
               ))}
             </div>
@@ -188,7 +201,7 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
         </fieldset>
         {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}
         <button className="primary wide" type="submit" disabled={Boolean(saving?.busy)}>
-          {usable.length > 1 ? `Save for ${usable.length} accounts` : 'Save'}
+          {usable.length > 1 ? t('Save for {n} accounts', { n: usable.length }) : t('Save')}
         </button>
       </form>
     </Sheet>
@@ -198,42 +211,42 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
 /** A filter in words. */
 export function describeFilter({ when, then }: Pick<Filter, 'when' | 'then'>, folders: Folder[] = []) {
   const which = [
-    when.from && `from ${when.from}`,
-    when.to && `to ${when.to}`,
-    when.subject && `subject “${when.subject}”`,
-    when.words && `with “${when.words}”`,
-    when.attachment && 'with attachments',
+    when.from && t('from {who}', { who: when.from }),
+    when.to && t('to {who}', { who: when.to }),
+    when.subject && t('subject “{words}”', { words: when.subject }),
+    when.words && t('with “{words}”', { words: when.words }),
+    when.attachment && t('with attachments'),
   ].filter(Boolean)
   const folder = then.folder && folders.find((f) => f.path === then.folder)
   const does = [
-    then.folder && `move to ${folder ? folderName(folder) : then.folder}`,
-    then.archive && 'archive',
-    then.trash && 'delete',
-    then.read && 'mark read',
-    then.star && 'star',
+    then.folder && t('move to {folder}', { folder: folder ? folderName(folder) : then.folder }),
+    then.archive && t('archive'),
+    then.trash && t('delete'),
+    then.read && t('mark read'),
+    then.star && t('star'),
   ].filter(Boolean)
-  return `Mail ${which.join(', ')} → ${does.join(', ')}`
+  return t('Mail {which} → {does}', { which: which.join(', '), does: does.join(', ') })
 }
 
 const WHERE = {
-  google: 'Gmail keeps them and sorts new mail with them, whether Dispatch is open or not.',
-  microsoft: 'Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.',
-  sieve: 'Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.',
-  dispatch: 'Your mail server keeps no filters, so Dispatch runs them: on new mail while it is open, and on what came while it was closed when it next starts.',
+  google: phrase('Gmail keeps them and sorts new mail with them, whether Dispatch is open or not.'),
+  microsoft: phrase('Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.'),
+  sieve: phrase('Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.'),
+  dispatch: phrase('Your mail server keeps no filters, so Dispatch runs them: on new mail while it is open, and on what came while it was closed when it next starts.'),
 }
 
 const WHEN_FIELDS = [
-  { key: 'from', label: 'From', placeholder: 'anna@example.com or example.com' },
-  { key: 'to', label: 'To or Cc', placeholder: 'team@example.com' },
-  { key: 'subject', label: 'Subject has', placeholder: 'Invoice' },
-  { key: 'words', label: 'Has the words', placeholder: 'unsubscribe' },
+  { key: 'from', label: phrase('From'), placeholder: phrase('anna@example.com or example.com') },
+  { key: 'to', label: phrase('To or Cc'), placeholder: phrase('team@example.com') },
+  { key: 'subject', label: phrase('Subject has'), placeholder: phrase('Invoice') },
+  { key: 'words', label: phrase('Has the words'), placeholder: phrase('unsubscribe') },
 ] as const
 
 const THEN_CHECKS = [
-  { key: 'archive', label: 'Archive it' },
-  { key: 'read', label: 'Mark it read' },
-  { key: 'star', label: 'Star it' },
-  { key: 'trash', label: 'Delete it' },
+  { key: 'archive', label: phrase('Archive it') },
+  { key: 'read', label: phrase('Mark it read') },
+  { key: 'star', label: phrase('Star it') },
+  { key: 'trash', label: phrase('Delete it') },
 ] as const
 
 type Draft = Pick<Filter, 'when' | 'then'> & { id?: string }
@@ -257,25 +270,25 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
   const setThen = (change: Partial<FilterThen>) => onChange({ ...draft, then: { ...draft.then, ...change } })
   return (
     <form className="filter-edit" onSubmit={(e) => (e.preventDefault(), onSave())}>
-      <h3>Mail that is</h3>
+      <h3>{t('Mail that is')}</h3>
       {WHEN_FIELDS.filter((f) => when.includes(f.key)).map((f) => (
         <label key={f.key} className="stacked">
-          <span>{f.label}</span>
-          <input value={draft.when[f.key] ?? ''} onChange={(e) => setWhen({ [f.key]: e.target.value })} placeholder={f.placeholder} spellCheck={false} />
+          <span>{t(f.label)}</span>
+          <input value={draft.when[f.key] ?? ''} onChange={(e) => setWhen({ [f.key]: e.target.value })} placeholder={t(f.placeholder)} spellCheck={false} />
         </label>
       ))}
       {when.includes('attachment') && (
         <label className="check">
           <input type="checkbox" checked={Boolean(draft.when.attachment)} onChange={(e) => setWhen({ attachment: e.target.checked })} />
-          <span>Has attachments</span>
+          <span>{t('Has attachments')}</span>
         </label>
       )}
-      <h3>Then</h3>
+      <h3>{t('Then')}</h3>
       {then.includes('folder') && (
         <label className="stacked">
-          <span>Move it to</span>
+          <span>{t('Move it to')}</span>
           <select value={draft.then.folder ?? ''} onChange={(e) => setThen({ folder: e.target.value || undefined })} disabled={draft.then.trash}>
-            <option value="">Leave it where it is</option>
+            <option value="">{t('Leave it where it is')}</option>
             {targets.map((path) => (
               <option key={path} value={path}>
                 {path}
@@ -292,12 +305,12 @@ function FilterForm({ draft, when, then, targets, busy, label, onChange, onSave,
             disabled={c.key === 'archive' && Boolean(draft.then.folder || draft.then.trash)}
             onChange={(e) => setThen({ [c.key]: e.target.checked })}
           />
-          <span>{c.label}</span>
+          <span>{t(c.label)}</span>
         </label>
       ))}
       <div className="buttons">
         <button type="button" className="ghost" onClick={onCancel}>
-          Cancel
+          {t('Cancel')}
         </button>
         <button type="submit" className="primary" disabled={busy}>
           {label}
@@ -340,16 +353,16 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
         <Problems problems={[{ ...loaded, account }]} onAllowed={reload} />
       ) : (
         <>
-          <p className="muted small">{WHERE[loaded.value.where]}</p>
-          {!loaded.value.rules.length && !loaded.value.foreign.length && !editing && <p className="muted small">No filters yet.</p>}
+          <p className="muted small">{t(WHERE[loaded.value.where])}</p>
+          {!loaded.value.rules.length && !loaded.value.foreign.length && !editing && <p className="muted small">{t('No filters yet.')}</p>}
           <ul className="filters">
             {loaded.value.rules.map((r) => (
               <li key={r.id}>
                 <span>{describeFilter(r, folders)}</span>
-                <button className="icon" title="Change" aria-label={`Change filter: ${describeFilter(r, folders)}`} disabled={busy} onClick={() => setEditing(r)}>
+                <button className="icon" title={t('Change')} aria-label={t('Change filter: {filter}', { filter: describeFilter(r, folders) })} disabled={busy} onClick={() => setEditing(r)}>
                   <Pencil size={15} />
                 </button>
-                <button className="icon" title="Delete" aria-label={`Delete filter: ${describeFilter(r, folders)}`} disabled={busy} onClick={() => remove(r.id)}>
+                <button className="icon" title={t('Delete')} aria-label={t('Delete filter: {filter}', { filter: describeFilter(r, folders) })} disabled={busy} onClick={() => remove(r.id)}>
                   <Trash2 size={15} />
                 </button>
               </li>
@@ -357,9 +370,9 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
             {loaded.value.foreign.map((f) => (
               <li key={f.id}>
                 <span>
-                  {f.description} <span className="muted small">made in {KEEPER[loaded.value.where]}</span>
+                  {f.description} <span className="muted small">{madeIn(loaded.value.where)}</span>
                 </span>
-                <button className="icon" title="Delete" aria-label={`Delete filter: ${f.description}`} disabled={busy} onClick={() => remove(f.id)}>
+                <button className="icon" title={t('Delete')} aria-label={t('Delete filter: {filter}', { filter: f.description })} disabled={busy} onClick={() => remove(f.id)}>
                   <Trash2 size={15} />
                 </button>
               </li>
@@ -373,14 +386,14 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
               then={loaded.value.then}
               targets={targetsOf(folders)}
               busy={busy}
-              label="Save filter"
+              label={t('Save filter')}
               onChange={setEditing}
               onSave={() => save(editing)}
               onCancel={() => (setEditing(null), setProblem(null))}
             />
           ) : (
             <button className="ghost" onClick={onNew}>
-              <Plus size={15} /> Add filter
+              <Plus size={15} /> {t('Add filter')}
             </button>
           )}
         </>
@@ -393,16 +406,16 @@ function AccountFilters({ account, start, folders, heading, onNew }: { account: 
 export function FiltersSheet({ accounts, folders, onNew, onClose }: { accounts: Account[]; folders: Record<string, Folder[]>; onNew: (account: Account) => void; onClose: () => void }) {
   const [loaded] = useEach<Filters>(accounts, (a) => `filters?${query({ account: a.id })}`)
   return (
-    <Sheet title={accounts.length === 1 ? `Filters for ${accountName(accounts[0])}` : 'Filters'} onClose={onClose}>
+    <Sheet title={accounts.length === 1 ? t('Filters for {account}', { account: accountName(accounts[0]) }) : t('Filters')} onClose={onClose}>
       {!loaded ? (
-        <p className="muted">Loading the filters…</p>
+        <p className="muted">{t('Loading the filters…')}</p>
       ) : (
         loaded.map((each) => (
           <AccountFilters key={each.account.id} account={each.account} start={each} folders={folders[each.account.id] ?? []} heading={accounts.length > 1} onNew={() => onNew(each.account)} />
         ))
       )}
       <button className="primary wide" onClick={onClose}>
-        Done
+        {t('Close')}
       </button>
     </Sheet>
   )
@@ -425,13 +438,13 @@ export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onC
   // Accounts it was saved to already, which trying again leaves out.
   const [done, setDone] = useState<string[]>([])
 
-  const title = titleFor('New filter', accounts, all)
-  if (!loaded) return <Sheet title={title} onClose={onClose}><p className="muted">Asking the mail servers…</p></Sheet>
+  const title = titleFor('filter', accounts, all)
+  if (!loaded) return <Sheet title={title} onClose={onClose}><p className="muted">{t('Asking the mail servers…')}</p></Sheet>
   const problems = loaded.filter(failed)
   const ready = loaded.flatMap((each) => (failed(each) ? [] : [{ account: each.account, can: each.value }]))
   if (!ready.length) return <Sheet title={title} onClose={onClose}><Problems problems={problems} onAllowed={reload} /></Sheet>
   const when = ready[0].can.when.filter((w) => ready.every((r) => r.can.when.includes(w)))
-  const then = ready[0].can.then.filter((t) => ready.every((r) => r.can.then.includes(t)))
+  const then = ready[0].can.then.filter((x) => ready.every((r) => r.can.then.includes(x)))
   const targets = targetsOf(folders[ready[0].account.id] ?? []).filter((path) => ready.every((r) => targetsOf(folders[r.account.id] ?? []).includes(path)))
   const keepers = [...new Set(ready.map((r) => r.can.where))]
 
@@ -454,8 +467,8 @@ export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onC
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <p className="muted small">{keepers.length === 1 ? WHERE[keepers[0]] : 'Each account’s mail server keeps it where it can, else Dispatch runs it.'}</p>
-      {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">It offers what every one of these accounts can do.</p>}
+      <p className="muted small">{keepers.length === 1 ? t(WHERE[keepers[0]]) : t('Each account’s mail server keeps it where it can, else Dispatch runs it.')}</p>
+      {ready.length > 1 && then.length < THEN_CHECKS.length + 1 && <p className="muted small">{t('It offers what every one of these accounts can do.')}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
       {saving?.problems && <Problems problems={saving.problems} onAllowed={() => setSaving(null)} />}
       <FilterForm
@@ -464,7 +477,7 @@ export function NewFilterSheet({ accounts, all = accounts, folders, onSaved, onC
         then={then}
         targets={targets}
         busy={Boolean(saving?.busy)}
-        label={ready.length > 1 ? `Add to ${ready.length - done.length} accounts` : 'Add filter'}
+        label={ready.length > 1 ? t('Add to {n} accounts', { n: ready.length - done.length }) : t('Add filter')}
         onChange={setDraft}
         onSave={save}
         onCancel={onClose}

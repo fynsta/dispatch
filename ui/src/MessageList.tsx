@@ -1,6 +1,7 @@
 import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type Person } from './api'
+import { locale, t } from './i18n'
 import { clock } from './times'
 import type { Thread } from './threads'
 import { titled, useKey } from './keys'
@@ -69,41 +70,41 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {banner}
-      {threads.map((t, i) => {
-        const wakes = wake?.(t)
-        const tag = accountTag?.(t.accountId)
-        const labelled = labels?.(t) ?? []
+      {threads.map((thread, i) => {
+        const wakes = wake?.(thread)
+        const tag = accountTag?.(thread.accountId)
+        const labelled = labels?.(thread) ?? []
         return (
           <div
-            key={t.id}
-            className={`row${t.seen ? '' : ' unread'}`}
+            key={thread.id}
+            className={`row${thread.seen ? '' : ' unread'}`}
             data-selected={i === index || undefined}
-            data-checked={checked(t) || undefined}
+            data-checked={checked(thread) || undefined}
             // ⌘-click picks a conversation, ⇧-click every one from the last picked.
             onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
-            onMouseEnter={() => onHover?.(t)}
+            onMouseEnter={() => onHover?.(thread)}
             draggable={!!onDrag}
             onDragStart={onDrag && ((e) => onDrag(i, e))}
             onDragEnd={onDragEnd}
           >
-            <button className="pick" title={titled('Select', key('select'))} aria-label="Select" onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
+            <button className="pick" title={titled(t('Select'), key('select'))} aria-label={t('Select')} onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
               <span className="dot" />
-              <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
+              <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
             </button>
-            {roomy && <Avatar person={face(t, isOwn)} small />}
+            {roomy && <Avatar person={face(thread, isOwn)} small />}
             <span className="sender">
-              <People thread={t} isOwn={isOwn} />
+              <People thread={thread} isOwn={isOwn} />
             </span>
             <span className="line">
-              <span className="subject">{t.subject || '(no subject)'}</span>
-              <span className="snippet">{t.latest.snippet}</span>
+              <span className="subject">{thread.subject || t('(no subject)')}</span>
+              <span className="snippet">{thread.latest.snippet}</span>
             </span>
             {(tag || folderLabel || labelled.length > 0) && (
               <span className="tags">
                 {labelled.map((l) => (
-                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(t, l.name))} />
+                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
                 ))}
-                {folderLabel?.(t) && <span className="tag">{folderLabel(t)}</span>}
+                {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
                 {tag && (
                   <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
                     {tag.label}
@@ -111,31 +112,31 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 )}
               </span>
             )}
-            {t.starred && <Star className="star" size={13} />}
+            {thread.starred && <Star className="star" size={13} />}
             {wakes ? (
-              <span className="date wakes" title={`Comes back ${wakes}`}>
+              <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
                 <AlarmClock size={12} /> {wakes}
               </span>
             ) : (
-              <span className="date">{shortDate(t.date)}</span>
+              <span className="date">{shortDate(thread.date)}</span>
             )}
             <span className="quick" onClick={(e) => e.stopPropagation()}>
-              <button title={titled('Star', key('star'))} onClick={() => onStar(t)}>
-                <Star size={15} className={t.starred ? 'star' : undefined} />
+              <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
+                <Star size={15} className={thread.starred ? 'star' : undefined} />
               </button>
               {/* Feed items are never done, only read. */}
-              {t.accountId !== FEEDS ? (
-                <button title={titled('Done', key('done'))} onClick={() => onDone(t)}>
+              {thread.accountId !== FEEDS ? (
+                <button title={titled(t('Done'), key('done'))} onClick={() => onDone(thread)}>
                   <Check size={15} />
                 </button>
               ) : (
-                !t.seen && (
-                  <button title={titled('Mark read', key('done'))} onClick={() => onDone(t)}>
+                !thread.seen && (
+                  <button title={titled(t('Mark read'), key('done'))} onClick={() => onDone(thread)}>
                     <MailOpen size={15} />
                   </button>
                 )
               )}
-              <button title={titled('Delete', key('delete'))} aria-label="Delete" onClick={() => onDelete(t)}>
+              <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
                 <Trash2 size={15} />
               </button>
             </span>
@@ -152,13 +153,13 @@ function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => 
   if (thread.latest.draft) {
     return (
       <>
-        <span className="draft-tag">Draft</span> {thread.latest.to.map(displayName).join(', ')}
+        <span className="draft-tag">{t('Draft')}</span> {thread.latest.to.map(displayName).join(', ')}
       </>
     )
   }
   const names: string[] = []
   for (const m of thread.messages) {
-    const name = isOwn(m.from) ? 'me' : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
+    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
     if (!names.includes(name)) names.push(name)
   }
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
@@ -181,8 +182,8 @@ export function shortDate(iso: string) {
   const date = new Date(iso)
   const now = new Date()
   if (date.toDateString() === now.toDateString()) return clock(date)
-  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' })
+  if (date.getFullYear() === now.getFullYear()) return date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'numeric', year: '2-digit' })
 }
 
 /** A Gmail label on a conversation, in its color, as Gmail shows it; with `onClick`, a button that shows the label's list. */
@@ -193,7 +194,7 @@ export function Label({ name, color, onClick }: { name: string; color?: string; 
     <button
       className="tag label"
       style={style}
-      title={`Show ${name}`}
+      title={t('Show {name}', { name })}
       // A click on a row opens its conversation; on its label, the label's list instead.
       onClick={(e) => (e.stopPropagation(), onClick())}
     >

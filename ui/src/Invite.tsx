@@ -1,14 +1,23 @@
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, displayName, itemOf, query, type Invite, type Occurrence, type Person, type Summary } from './api'
+import { locale, phrase, t, tn } from './i18n'
 import { clock } from './times'
 
 const ANSWERS = [
-  ['accepted', 'Yes'],
-  ['tentative', 'Maybe'],
-  ['declined', 'No'],
+  ['accepted', phrase('Yes')],
+  ['tentative', phrase('Maybe')],
+  ['declined', phrase('No')],
 ] as const
-const SAID: Record<string, string> = { accepted: 'said yes', tentative: 'said maybe', declined: 'said no', 'needs-action': 'has not answered', delegated: 'passed it on' }
+// A guest's answer, by its status, and the user's own.
+const SAID: Record<string, string> = {
+  accepted: phrase('{name} said yes'),
+  tentative: phrase('{name} said maybe'),
+  declined: phrase('{name} said no'),
+  'needs-action': phrase('{name} has not answered'),
+  delegated: phrase('{name} passed it on'),
+}
+const YOU_SAID: Record<string, string> = { accepted: phrase('You said yes'), tentative: phrase('You said maybe'), declined: phrase('You said no') }
 
 /** What else is in the calendars at an invitation's time, but the event itself, once it is there too. */
 function useClashes(invite: Invite) {
@@ -57,39 +66,45 @@ export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary
       <CalendarDays size={18} className="invite-icon" />
       <div className="invite-what">
         <div>
-          <strong>{invite.summary || 'Untitled event'}</strong>
-          {invite.cancelled && <span className="tag">Cancelled</span>}
+          <strong>{invite.summary || t('Untitled event')}</strong>
+          {invite.cancelled && <span className="tag">{t('Cancelled')}</span>}
         </div>
         <div>
           {when(invite)}
-          {invite.repeats && <span className="muted"> · repeats</span>}
+          {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
         </div>
         {invite.location && <div className="muted">{invite.location}</div>}
         {clashes.length > 0 && (
           <div className="invite-clash small">
-            Clashes with {clashes.map((c) => `${c.summary || 'an event'} (${clock(new Date(c.start))} – ${clock(new Date(c.end))})`).join(', ')}
+            {t('Clashes with {events}', {
+              events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
+            })}
           </div>
         )}
         {invite.method === 'REPLY' ? (
           invite.attendees.map((a) => (
             <div key={a.address} className="muted small">
-              {displayName(a)} {SAID[a.status] ?? a.status}
+              {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
             </div>
           ))
         ) : (
           <div className="muted small">
-            {invite.organizer && `From ${isOwn(invite.organizer) ? 'you' : displayName(invite.organizer)}`}
-            {guests.length > 0 && ` · ${guests.length} guest${guests.length > 1 ? 's' : ''}`}
-            {answer && ` · You ${SAID[answer]}`}
+            {[
+              invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
+              guests.length > 0 && tn(guests.length, '{n} guest', '{n} guests'),
+              answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </div>
         )}
         {error && <div className="error">{error}</div>}
       </div>
       {askable && (
-        <div className="invite-answers" role="group" aria-label="Going?">
+        <div className="invite-answers" role="group" aria-label={t('Going?')}>
           {ANSWERS.map(([value, label]) => (
             <button key={value} className="ghost" aria-pressed={answer === value} disabled={sending !== null} onClick={() => rsvp(value)}>
-              {sending === value ? <span className="spinner" /> : label}
+              {sending === value ? <span className="spinner" /> : t(label)}
             </button>
           ))}
         </div>
@@ -98,7 +113,7 @@ export function InviteCard({ invite, summary, isOwn }: { invite: Invite; summary
   )
 }
 
-const day = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const day = (date: Date) => date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 /** A YYYY-MM-DD as that day here. */
 const local = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)))
 
@@ -109,7 +124,7 @@ export function when({ start, end, allDay }: Pick<Invite, 'start' | 'end' | 'all
     // An all-day event ends at the start of the day after its last.
     const last = end ? local(end) : first
     if (end) last.setDate(last.getDate() - 1)
-    return last > first ? `${day(first)} – ${day(last)}, all day` : `${day(first)}, all day`
+    return last > first ? t('{first} – {last}, all day', { first: day(first), last: day(last) }) : t('{day}, all day', { day: day(first) })
   }
   const from = new Date(start)
   if (!end) return `${day(from)} · ${clock(from)}`

@@ -2,6 +2,7 @@ import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2, X } from 'lucide-rea
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api, type Account, type CalendarInfo } from './api'
 import { AllowAccess } from './Access'
+import { t } from './i18n'
 import { shortDate } from './MessageList'
 
 /** Follows a calendar by its address: an .ics file's, or a webcal:// link's. */
@@ -40,24 +41,24 @@ export function SubscribeCalendar({ onDone, onClose }: { onDone: (calendar: Cale
           <CalendarDays size={16} />
           <input
             autoFocus
-            aria-label="Calendar address"
+            aria-label={t('Calendar address')}
             value={url}
             onChange={(e) => (setUrl(e.target.value), setError(null))}
-            placeholder="Subscribe to a calendar… its .ics or webcal:// address"
+            placeholder={t('Subscribe to a calendar… its .ics or webcal:// address')}
             disabled={busy}
           />
         </label>
         <div className="palette-list">
           {busy ? (
             <div className="palette-item muted">
-              <span className="spinner inline" /> Fetching the calendar…
+              <span className="spinner inline" /> {t('Fetching the calendar…')}
             </div>
           ) : error ? (
             <div className="palette-item danger" role="alert">
               {error}
             </div>
           ) : (
-            <div className="palette-item muted">Press Enter to subscribe. Its events show in the calendar, fetched every hour.</div>
+            <div className="palette-item muted">{t('Press Enter to subscribe. Its events show in the calendar, fetched every hour.')}</div>
           )}
         </div>
       </form>
@@ -138,14 +139,14 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
       <input
         type="checkbox"
         checked={!calendar.hidden}
-        aria-label={`Show ${calendar.name}`}
+        aria-label={t('Show {name}', { name: calendar.name })}
         style={{ accentColor: colorOf(calendar, shown) }}
         onChange={(e) => run(calendar.id, () => api(`calendars/${calendar.id}`, { hidden: !e.target.checked }, 'PATCH'))}
       />
       <input
         type="color"
         className="calendar-color"
-        aria-label={`Color of ${calendar.name}`}
+        aria-label={t('Color of {name}', { name: calendar.name })}
         value={/^#[0-9a-f]{6}$/i.test(calendar.color ?? '') ? calendar.color! : '#1badf8'}
         onChange={(e) => run(calendar.id, () => api(`calendars/${calendar.id}`, { color: e.target.value }, 'PATCH'))}
       />
@@ -153,7 +154,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
         <input
           key={calendar.name}
           defaultValue={calendar.name}
-          aria-label={`Name of ${calendar.name}`}
+          aria-label={t('Name of {name}', { name: calendar.name })}
           onBlur={(e) => rename(calendar, e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
@@ -167,19 +168,19 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
             <CircleAlert size={12} /> {calendar.error}
           </span>
         ) : (
-          calendar.checked && <span className="muted small">Fetched {shortDate(calendar.checked)}</span>
+          calendar.checked && <span className="muted small">{t('Fetched {when}', { when: shortDate(calendar.checked) })}</span>
         )}
       </div>
-      <button className="icon" title="Fetch now" aria-label={`Fetch ${calendar.name} now`} disabled={busy !== null} onClick={() => run(calendar.id, () => api('calendars/refresh', { id: calendar.id }))}>
+      <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {name} now', { name: calendar.name })} disabled={busy !== null} onClick={() => run(calendar.id, () => api('calendars/refresh', { id: calendar.id }))}>
         <RotateCw size={15} />
       </button>
       {calendar.source === 'subscription' &&
         (confirming === calendar.id ? (
           <button className="ghost danger" onClick={() => (setConfirming(null), run(calendar.id, () => api(`calendars/${calendar.id}`, undefined, 'DELETE')))}>
-            Unsubscribe
+            {t('Unsubscribe')}
           </button>
         ) : (
-          <button className="icon" title="Unsubscribe" aria-label={`Unsubscribe from ${calendar.name}`} disabled={busy !== null} onClick={() => setConfirming(calendar.id)}>
+          <button className="icon" title={t('Unsubscribe')} aria-label={t('Unsubscribe from {name}', { name: calendar.name })} disabled={busy !== null} onClick={() => setConfirming(calendar.id)}>
             <Trash2 size={15} />
           </button>
         ))}
@@ -192,11 +193,11 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet feeds calendars" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title="Close  Esc">
+        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
           <X size={16} />
         </button>
-        <h2>Calendars</h2>
-        <p className="muted small">Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.</p>
+        <h2>{t('Calendars')}</h2>
+        <p className="muted small">{t('Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.')}</p>
         {calendars === null && !error && <span className="spinner" />}
 
         {shown.map((account) => {
@@ -207,28 +208,28 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
               {account.calendar ? (
                 <>
                   {own.map(row)}
-                  {calendars && !own.length && <p className="muted small">No calendars yet.</p>}
+                  {calendars && !own.length && <p className="muted small">{t('No calendars yet.')}</p>}
                   <button className="ghost small" disabled={busy !== null} onClick={() => stopFor(account)}>
-                    Stop showing its calendars
+                    {t('Stop showing its calendars')}
                   </button>
                 </>
               ) : account.kind !== 'password' ? (
                 <>
                   <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                    <CalendarDays size={15} /> Show its calendars
+                    <CalendarDays size={15} /> {t('Show its calendars')}
                   </button>
                   {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
                 </>
               ) : asking?.id === account.id ? (
                 <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
-                  <input autoFocus aria-label="Calendar server" placeholder="Calendar server, if Dispatch can’t find it" value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
+                  <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
                   <button type="submit" className="ghost" disabled={busy !== null}>
-                    Show calendars
+                    {t('Show calendars')}
                   </button>
                 </form>
               ) : (
                 <button className="ghost" disabled={busy !== null} onClick={() => (setAsking({ id: account.id, url: '' }), showFor(account))}>
-                  <CalendarDays size={15} /> Show its calendars
+                  <CalendarDays size={15} /> {t('Show its calendars')}
                 </button>
               )}
             </section>
@@ -236,15 +237,15 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged, onClose }: 
         })}
 
         <section className="calendar-group">
-          <h3>Subscriptions</h3>
+          <h3>{t('Subscriptions')}</h3>
           {subscriptions.map(row)}
-          {calendars && !subscriptions.length && <p className="muted small">None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.</p>}
+          {calendars && !subscriptions.length && <p className="muted small">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
         </section>
 
         {error && <div className="error">{error}</div>}
         <div className="feed-actions">
           <button className="ghost" onClick={() => (onClose(), onSubscribe())}>
-            <Plus size={15} /> Subscribe
+            <Plus size={15} /> {t('Subscribe')}
           </button>
         </div>
       </div>

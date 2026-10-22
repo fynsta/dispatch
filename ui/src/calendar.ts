@@ -1,3 +1,5 @@
+import { locale, t } from './i18n'
+
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
 // are days (YYYY-MM-DD), its end the day after its last, as iCalendar has them.
 
@@ -104,27 +106,29 @@ export function layoutDay(occurrences: Occurrence[], day: Date, shortest = 15): 
   return placed
 }
 
-const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+// Made as it is used, so it follows the language picked.
+const timeFormat = () => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' })
 
 /** When an occurrence happens, as the views label it: "10:00 – 11:00", "All day", or with the days it spans. */
 export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Date) {
   const [start, end] = [new Date(msOf(o.start)), new Date(msOf(o.end))]
   if (o.allDay) {
     const last = addDays(end, -1)
-    return sameDay(start, last) || last < start ? 'All day' : `All day, until ${new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(last)}`
+    return sameDay(start, last) || last < start ? t('All day') : t('All day, until {date}', { date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(last) })
   }
   if (day && !sameDay(start, end) && !(end.getTime() === addDays(start, 1).getTime() && end.getHours() === 0)) {
-    const short = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    const short = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     return `${short.format(start)} – ${short.format(end)}`
   }
+  const time = timeFormat()
   return end.getTime() > start.getTime() ? `${time.format(start)} – ${time.format(end)}` : time.format(start)
 }
 
 /** The title of a view: the day, the week's days, or the fortnight's. */
 export function titleOf(mode: Mode, days: Date[]) {
   const [first, last] = [days[0], days.at(-1)!]
-  if (mode === 'day') return new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(first)
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
+  if (mode === 'day') return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(first)
+  return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
 }
 
 /** The span a view asks the server for: from its first day's midnight to the midnight after its last. */

@@ -1,0 +1,28 @@
+export default {
+  'Calendar address': 'Kalenderadresse',
+  'Subscribe to a calendar… its .ics or webcal:// address': 'Kalender abonnieren … seine .ics- oder webcal://-Adresse',
+  'Fetching the calendar…': 'Kalender wird geladen …',
+  'Press Enter to subscribe. Its events show in the calendar, fetched every hour.': 'Drücke Enter zum Abonnieren. Seine Ereignisse erscheinen im Kalender und werden stündlich geladen.',
+  'Show {name}': '{name} einblenden',
+  'Color of {name}': 'Farbe von {name}',
+  'Name of {name}': 'Name von {name}',
+  'Fetched {when}': 'Geladen {when}',
+  'Fetch now': 'Jetzt laden',
+  'Fetch {name} now': '{name} jetzt laden',
+  Unsubscribe: 'Abbestellen',
+  'Unsubscribe from {name}': '{name} abbestellen',
+  'Close  Esc': 'Schließen  Esc',
+  Calendars: 'Kalender',
+  'Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.':
+    'Die Kalender der Konten werden alle fünf Minuten geladen, solange Dispatch läuft, Abonnements jede Stunde.',
+  'No calendars yet.': 'Noch keine Kalender.',
+  'Stop showing its calendars': 'Seine Kalender nicht mehr zeigen',
+  'Show its calendars': 'Seine Kalender zeigen',
+  'Calendar server': 'Kalenderserver',
+  'Calendar server, if Dispatch can’t find it': 'Kalenderserver, falls Dispatch ihn nicht findet',
+  'Show calendars': 'Kalender zeigen',
+  Subscriptions: 'Abonnements',
+  'None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.':
+    'Noch keine. Ein Abonnement ist die .ics-Adresse eines Kalenders, etwa eines mit Feiertagen oder dem eines Teams.',
+  Subscribe: 'Abonnieren',
+} satisfies Record<string, string>

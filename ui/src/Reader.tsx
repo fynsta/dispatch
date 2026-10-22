@@ -9,6 +9,7 @@ import type { ReplyKind } from './drafts'
 import { InviteCard } from './Invite'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
+import { locale, t, tx } from './i18n'
 import { titled, useKey } from './keys'
 
 /**
@@ -78,12 +79,12 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
     onLoaded(summary, message)
   }
-  const toggle = (m: Summary) => (setToggled((t) => new Map(t).set(m.id, !isOpen(m))), setFocusId(m.id))
+  const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id))
 
   function go(delta: number) {
     const next = list[Math.max(0, Math.min(list.length - 1, focused + delta))]
     setFocusId(next.id)
-    setToggled((t) => new Map(t).set(next.id, true))
+    setToggled((was) => new Map(was).set(next.id, true))
     scrollTo.current = next.id
   }
 
@@ -129,8 +130,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     <div className="reader" ref={root}>
       <article className="page">
         <h1>
-          {thread.subject || '(no subject)'}
-          {muted && <span className="tag">Muted</span>}
+          {thread.subject || t('(no subject)')}
+          {muted && <span className="tag">{t('Muted')}</span>}
           {labels.map((l) => (
             <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(l.name))} />
           ))}
@@ -156,7 +157,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   }
                 >
                   {onPerson ? (
-                    <button className="avatar-button" title={titled(`About ${displayName(m.from)}`, key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
+                    <button className="avatar-button" title={titled(t('About {name}', { name: displayName(m.from) }), key('person-panel'))} onClick={(e) => (e.stopPropagation(), onPerson(m.from))}>
                       <Avatar person={m.from} />
                     </button>
                   ) : (
@@ -164,18 +165,18 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   )}
                   <div className="who">
                     <div>
-                      <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>{' '}
+                      <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>{' '}
                       <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
                       {onUnsubscribe && listed.has(m.id) && (
-                        <button className="link unsubscribe" title={titled('Unsubscribe', key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
-                          Unsubscribe
+                        <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
+                          {t('Unsubscribe')}
                         </button>
                       )}
-                      {m.draft && <span className="draft-tag">Draft</span>}
+                      {m.draft && <span className="draft-tag">{t('Draft')}</span>}
                     </div>
-                    {m.accountId !== FEEDS && <div className="muted small">to {m.to.map(displayName).join(', ') || 'undisclosed recipients'}</div>}
+                    {m.accountId !== FEEDS && <div className="muted small">{t('to {people}', { people: m.to.map(displayName).join(', ') || t('undisclosed recipients') })}</div>}
                   </div>
-                  <time className="muted small">{new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                  <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
                 <MessageBody
                   summary={m}
@@ -188,8 +189,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
                 <Avatar person={m.from} small />
-                <strong>{own(m.from) ? 'Me' : displayName(m.from)}</strong>
-                <span className="snippet">{m.draft ? 'Draft' : m.snippet}</span>
+                <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
+                <span className="snippet">{m.draft ? t('Draft') : m.snippet}</span>
                 <time className="muted small">{shortDate(m.date)}</time>
               </button>
             )
@@ -198,7 +199,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         {/* A feed's item is no account's mail, and has nobody to answer. */}
         {thread.accountId !== FEEDS && (
           <button className="reply-hint" onClick={() => onReply('reply')}>
-            Reply to {own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from)} … {key('reply') && <kbd>{key('reply')}</kbd>}
+            {t('Reply to {name} …', { name: own(replyTo.from) ? displayName(replyTo.to[0] ?? {}) : displayName(replyTo.from) })} {key('reply') && <kbd>{key('reply')}</kbd>}
           </button>
         )}
       </article>
@@ -212,13 +213,13 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
  */
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
   const problems = [
-    signed && !signed.ok && `The signature doesn’t hold. ${signed.problem}`,
-    encrypted && !encrypted.ok && `This message is encrypted, and Dispatch can’t open it. ${encrypted.problem}`,
+    signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
+    encrypted && !encrypted.ok && t('This message is encrypted, and Dispatch can’t open it. {problem}', { problem: encrypted.problem ?? '' }),
   ].filter((p): p is string => Boolean(p))
   return (
     <>
       {problems.length > 0 && (
-        <div className="caution" role="note" aria-label="Signature and encryption">
+        <div className="caution" role="note" aria-label={t('Signature and encryption')}>
           <ShieldAlert size={15} className="caution-icon" />
           <div>
             {problems.map((problem) => (
@@ -228,16 +229,16 @@ export function SecurityNote({ security: { signed, encrypted } }: { security: Se
         </div>
       )}
       {(signed?.ok || encrypted?.ok) && (
-        <div className="secured" role="note" aria-label="Signature and encryption">
+        <div className="secured" role="note" aria-label={t('Signature and encryption')}>
           {signed?.ok && (
             <span title={signed.address ?? undefined}>
-              <ShieldCheck size={14} /> Signed by {signed.name ?? signed.address}
+              <ShieldCheck size={14} /> {t('Signed by {name}', { name: signed.name ?? signed.address ?? '' })}
               {signed.name && signed.address && <span className="muted"> · {signed.address}</span>}
             </span>
           )}
           {encrypted?.ok && (
             <span>
-              <Lock size={13} /> Encrypted
+              <Lock size={13} /> {t('Encrypted')}
             </span>
           )}
         </div>
@@ -299,12 +300,12 @@ function MessageBody({
     <>
       {message.link && (
         <a className="item-link" href={message.link} target="_blank" rel="noopener noreferrer">
-          Read on <span className="host">{hostOf(message.link)}</span>
+          {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(message.link)}</span> })}
           <ArrowUpRight size={14} />
         </a>
       )}
       {message.hints && message.hints.length > 0 && (
-        <div className="caution" role="note" aria-label="Reasons to be careful">
+        <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
           <ShieldAlert size={15} className="caution-icon" />
           <div>
             {message.hints.map((hint) => (
@@ -318,19 +319,19 @@ function MessageBody({
       {message.html && !trusted && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />
-          <span>Images are off to prevent tracking.</span>
+          <span>{t('Images are off to prevent tracking.')}</span>
           <span className="spacer" />
           <button className="link" onClick={onShowImages}>
-            Show
+            {t('Show')}
           </button>
           {sender && (
-            <button className="link" title={`Always show images from ${sender}`} onClick={() => onTrust(sender)}>
-              Allow sender
+            <button className="link" title={t('Always show images from {sender}', { sender })} onClick={() => onTrust(sender)}>
+              {t('Allow sender')}
             </button>
           )}
           {domain && (
-            <button className="link" title={`Always show images from anyone at ${domain}`} onClick={() => onTrust(`@${domain}`)}>
-              Allow domain
+            <button className="link" title={t('Always show images from anyone at {domain}', { domain })} onClick={() => onTrust(`@${domain}`)}>
+              {t('Allow domain')}
             </button>
           )}
         </div>
@@ -339,7 +340,7 @@ function MessageBody({
         <div className="mail-frame">
           <MailFrame html={message.html} remote={trusted} dark={dark && !original} />
           {dark && (
-            <button className="colours" title={original ? 'Dark colors' : 'Original colors'} aria-label={original ? 'Dark colors' : 'Original colors'} onClick={() => setOriginal(!original)}>
+            <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
             </button>
           )}
@@ -361,7 +362,7 @@ function MessageBody({
                 <Paperclip size={14} /> {a.filename} <span className="muted">{size(a.size)}</span>
               </a>
               {onQuickLook && (
-                <button className="icon" title="Quick Look  Space" aria-label={`Quick Look ${a.filename}`} onClick={() => onQuickLook(summary, a.index)}>
+                <button className="icon" title={titled(t('Quick Look'), 'Space')} aria-label={t('Quick Look {file}', { file: a.filename })} onClick={() => onQuickLook(summary, a.index)}>
                   <Eye size={14} />
                 </button>
               )}
@@ -475,7 +476,7 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
     <iframe
       ref={frame}
       className="mail"
-      title="Message"
+      title={t('Message')}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       srcDoc={srcDoc}
       style={{ height }}
@@ -506,4 +507,4 @@ function hostOf(url: string) {
   }
 }
 
-export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`)
+export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1048576).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`)

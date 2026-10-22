@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, events, type Account, type Draft, type Identity, type Settings, type TemplateInfo } from './api'
 import { applyAppearance } from './appearance'
+import { setLanguage, t, useLanguage } from './i18n'
 import { Composer } from './Composer'
 
 /**
@@ -37,18 +38,20 @@ export function ComposeWindow({ id }: { id: string }) {
   }, [id])
 
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
+  useLanguage()
+  useEffect(() => setLanguage(settings.language), [settings.language])
 
   const done = (body: { draft?: Draft; at?: string }) => api(`windows/${encodeURIComponent(id)}/close`, body).catch((e) => setFailed((e as Error).message))
 
   async function saveTemplate(name: string, draft: Draft) {
     const saved = await api<TemplateInfo>('templates', { name, draft })
-    setTemplates((list) => [...list.filter((t) => t.id !== saved.id), saved])
+    setTemplates((list) => [...list.filter((other) => other.id !== saved.id), saved])
   }
 
   if (failed || !opened)
     return (
       <div className="window-scrim">
-        <p className="muted window-note">{failed || 'Opening the draft…'}</p>
+        <p className="muted window-note">{failed || t('Opening the draft…')}</p>
       </div>
     )
   return (

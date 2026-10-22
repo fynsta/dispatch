@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Message } from './api'
 import { replyDraft, signatureBlock } from './drafts'
 import { mentionsAttachment, ownText } from './forgotten'
+import { setLanguage } from './i18n'
 
 const account: Account = { id: 'me', kind: 'password', name: 'Me', email: 'me@example.com' }
 const message = (fields: Partial<Message> = {}): Message => ({
@@ -36,6 +37,9 @@ describe('mentionsAttachment', () => {
     'Siehe Anlage',
     'In der Anlage findest du den Vertrag.',
     'ANBEI DAS PROTOKOLL',
+    'Beigefügt findest du das Angebot.',
+    'Die Anhänge kommen gleich.',
+    'Ich hänge dir die Liste an – siehe Anhang',
   ])('notices "%s"', (text) => {
     expect(mentionsAttachment(text)).toBe(true)
   })
@@ -73,6 +77,21 @@ describe('mentionsAttachment', () => {
     expect(mentionsAttachment(replyDraft('forward', message(), account).text)).toBe(false)
     expect(mentionsAttachment(replyDraft('forward', message(), account, 'Me').text)).toBe(false)
     expect(mentionsAttachment(`FYI, see attached.${replyDraft('forward', message(), account).text}`)).toBe(true)
+  })
+
+  it('ignores a reply’s quote and a forwarded message written in German', () => {
+    setLanguage('de')
+    try {
+      const reply = replyDraft('reply', message(), account, 'Me')
+      expect(reply.text).toContain('schrieb Anna <anna@example.com>:')
+      expect(mentionsAttachment(reply.text)).toBe(false)
+      const forward = replyDraft('forward', message(), account)
+      expect(forward.text).toContain('Weitergeleitete Nachricht')
+      expect(mentionsAttachment(forward.text)).toBe(false)
+      expect(mentionsAttachment(`Anbei zur Info.${forward.text}`)).toBe(true)
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('ignores the names of images put in the text', () => {

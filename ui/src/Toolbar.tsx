@@ -1,7 +1,9 @@
 import { Check, Minus } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { t } from './i18n'
+import { titled } from './keys'
 
-/** A button in the toolbar: an icon, named with its key in the tooltip. */
+/** A button in the toolbar: an icon, named with its key in the tooltip; `label` comes in the language shown. */
 export function Action({
   icon,
   label,
@@ -32,8 +34,8 @@ export function PickAll({ picked, total, onPick, onClear }: { picked: number; to
       className="pick-all"
       role="checkbox"
       aria-checked={all ? true : picked ? 'mixed' : false}
-      aria-label="Select all"
-      title={picked ? 'Clear  Esc' : 'Select all  ⌘A'}
+      aria-label={t('Select all')}
+      title={picked ? titled(t('Clear'), 'Esc') : titled(t('Select all'), '⌘A')}
       disabled={!total}
       onClick={picked ? onClear : onPick}
     >

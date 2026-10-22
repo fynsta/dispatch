@@ -1,5 +1,6 @@
 import { Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { t, tx } from './i18n'
 import { byId, clashes, commanded, DEFAULT_KEYMAP, keymapOf, keyOf, refused, SHORTCUTS, type Keymap } from './keys'
 import { Hint } from './Settings'
 import { spoken } from './Shortcuts'
@@ -33,7 +34,10 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     if (recording && !recording.first) list.current?.querySelector<HTMLElement>('[data-recording]')?.focus()
   }, [recording])
 
-  const label = (id: string) => byId.get(id)?.label ?? id
+  // In the language shown, as the list shows it and the filter finds it.
+  const label = (id: string) => t(byId.get(id)?.label ?? id)
+  /** Names as the sentences that take a key from them join them: “Star’s or Snooze’s”. */
+  const either = (ids: string[]) => ids.map(label).join(t('’s or '))
 
   /** Gives `key` to the shortcut being recorded, in place of the key it replaces, and takes it from any it clashes with. */
   function give({ id, replacing }: Recording, key: string) {
@@ -41,13 +45,13 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     const why = refused(key)
     if (why) return setSaid(why)
     const mine = keymap[id] ?? []
-    if (mine.includes(key) && key !== replacing) return setSaid(`${spoken(key)} is already ${label(id)}’s`)
+    if (mine.includes(key) && key !== replacing) return setSaid(t('{key} is already {name}’s', { key: spoken(key), name: label(id) }))
     const others = clashes(keymap, id, key)
     const next: Keymap = { ...keymap }
     for (const other of others) next[other] = next[other].filter((k) => k !== key && !k.startsWith(`${key} `) && !key.startsWith(`${k} `))
     next[id] = replacing ? mine.map((k) => (k === replacing ? key : k)) : [...mine, key]
     onSave(changesOf(next))
-    setSaid(others.length ? `${spoken(key)} is ${label(id)}’s now, no longer ${others.map(label).join('’s or ')}’s` : '')
+    setSaid(others.length ? t('{key} is {name}’s now, no longer {others}’s', { key: spoken(key), name: label(id), others: either(others) }) : '')
   }
 
   function onRecordKey(e: KeyboardEvent) {
@@ -69,7 +73,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
 
   function remove(id: string, key: string) {
     onSave(changesOf({ ...keymap, [id]: keymap[id].filter((k) => k !== key) }))
-    setSaid(`${label(id)} has ${keymap[id].length > 1 ? 'one key less' : 'no key now, only the palette runs it'}`)
+    setSaid(keymap[id].length > 1 ? t('{name} has one key less', { name: label(id) }) : t('{name} has no key now, only the palette runs it', { name: label(id) }))
   }
 
   /** Gives a shortcut its own keys back, taking them from any other that has them since. */
@@ -78,7 +82,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     const taken = DEFAULT_KEYMAP[id].flatMap((key) => clashes(next, id, key).map((other) => [other, key] as const))
     for (const [other, key] of taken) next[other] = next[other].filter((k) => k !== key && !k.startsWith(`${key} `) && !key.startsWith(`${k} `))
     onSave(changesOf(next))
-    setSaid(taken.length ? `${label(id)} has its own keys again, no longer ${[...new Set(taken.map(([o]) => label(o)))].join('’s or ')}’s` : '')
+    setSaid(taken.length ? t('{name} has its own keys again, no longer {others}’s', { name: label(id), others: either([...new Set(taken.map(([o]) => o))]) }) : '')
   }
 
   const words = filter.trim().toLowerCase()
@@ -87,15 +91,19 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
 
   return (
     <div className="key-settings">
-      <h2>Shortcuts</h2>
+      <h2>{t('Shortcuts')}</h2>
       <Hint>
-        Click a key to press another in its place, or + to add one; two keys one after the other, such as <kbd>G</kbd> <kbd>I</kbd>, make a sequence.{' '}
-        <kbd>Esc</kbd> stops. ↑ ↓, ↵, <kbd>Esc</kbd> and <kbd>Tab</kbd> always do what they do, and the composer’s keys are the Mac’s.
+        {tx('Click a key to press another in its place, or + to add one; two keys one after the other, such as {first} {second}, make a sequence.', {
+          first: <kbd key="first">G</kbd>,
+          second: <kbd key="second">I</kbd>,
+        })}{' '}
+        {tx('{esc} stops.', { esc: <kbd key="esc">Esc</kbd> })}{' '}
+        {tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })}
       </Hint>
       <div className="key-tools">
-        <input type="search" placeholder="Find a shortcut or a key" aria-label="Find a shortcut" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <button className="ghost" disabled={!changed} onClick={() => (onSave({}), setSaid('Every shortcut has its own keys again'))}>
-          Reset all
+        <input type="search" placeholder={t('Find a shortcut or a key')} aria-label={t('Find a shortcut')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <button className="ghost" disabled={!changed} onClick={() => (onSave({}), setSaid(t('Every shortcut has its own keys again')))}>
+          {t('Reset all')}
         </button>
       </div>
       <p className="key-said" role="status">
@@ -107,29 +115,33 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
           if (!rows.length) return null
           return (
             <section key={group}>
-              <h3>{group}</h3>
-              {rows.map(({ id, label }) => {
+              <h3>{t(group)}</h3>
+              {rows.map(({ id }) => {
+                const name = label(id)
                 const here = recording?.id === id ? recording : null
                 const waiting = (replacing?: string) => (here && here.replacing === replacing ? { 'data-recording': true, onKeyDown: onRecordKey, onBlur: () => setRecording(null) } : {})
                 return (
                   <div key={id} className="key-row">
-                    <span>{label}</span>
+                    <span>{name}</span>
                     <div className="key-chips">
                       {keymap[id].map((key) => (
                         <span key={key} className="key-chip">
-                          <button className="key" aria-label={`Change ${spoken(key)} for ${label}`} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
-                            <kbd>{here?.replacing === key ? (here.first ? `${here.first} …` : 'Press keys') : key}</kbd>
+                          <button className="key" aria-label={t('Change {key} for {name}', { key: spoken(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
+                            <kbd>{here?.replacing === key ? (here.first ? `${here.first} …` : t('Press keys')) : key}</kbd>
                           </button>
-                          <button className="icon small" aria-label={`Remove ${spoken(key)} from ${label}`} onClick={() => remove(id, key)}>
+                          <button className="icon small" aria-label={t('Remove {key} from {name}', { key: spoken(key), name })} onClick={() => remove(id, key)}>
                             <X size={12} />
                           </button>
                         </span>
                       ))}
-                      <button className={here && !here.replacing ? 'key adding' : 'icon small'} aria-label={`Add a key to ${label}`} onClick={() => setRecording({ id })} {...waiting(undefined)}>
-                        {here && !here.replacing ? <kbd>{here.first ? `${here.first} …` : 'Press keys'}</kbd> : <Plus size={13} />}
+                      <button className={here && !here.replacing ? 'key adding' : 'icon small'} aria-label={t('Add a key to {name}', { name })} onClick={() => setRecording({ id })} {...waiting(undefined)}>
+                        {here && !here.replacing ? <kbd>{here.first ? `${here.first} …` : t('Press keys')}</kbd> : <Plus size={13} />}
                       </button>
                       {!same(keymap[id], DEFAULT_KEYMAP[id]) && (
-                        <button className="icon small" aria-label={`Reset ${label}`} title={`Back to ${DEFAULT_KEYMAP[id].join(', ') || 'no key'}`} onClick={() => reset(id)}>
+                        <button
+                          className="icon small"
+                          aria-label={t('Reset {name}', { name })}
+                          title={DEFAULT_KEYMAP[id].length ? t('Back to {keys}', { keys: DEFAULT_KEYMAP[id].join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
                           <RotateCcw size={12} />
                         </button>
                       )}

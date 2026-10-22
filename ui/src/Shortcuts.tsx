@@ -1,120 +1,125 @@
 import { useContext } from 'react'
+import { phrase, t } from './i18n'
 import { Keys, type Keymap } from './keys'
 
 /** A line of the sheet: the shortcuts it shows the keys of, by ID (see keys.ts), or keys that never change, and what they do. */
+// In English, as are the few keys written out; `t` gives them in the language shown.
 type Line = [string[] | string, string]
 
 const GROUPS: [string, Line[]][] = [
   [
-    'Move around',
+    phrase('Move around'),
     [
-      [['next', 'previous'], 'Next / previous'],
-      ['↑ / ↓', 'Also next / previous'],
-      [['open'], 'Open, also ↵'],
-      [['back'], 'Back to the list, also Esc'],
-      ['Tab / ⇧Tab', 'Next / previous inbox'],
-      [['select'], 'Select'],
-      [['select-next', 'select-previous'], 'Select the next / previous too'],
-      [['next-message', 'previous-message'], 'Next / previous message, reading'],
-      [['page-down', 'page-up'], 'Page down / up, reading'],
-      [['open-all'], 'Open or fold all, reading'],
-      [['search'], 'Search'],
-      [['palette'], 'Commands and folders'],
-      [['sidebar'], 'Show / hide the sidebar'],
-      [['person-panel'], 'Show / hide the person panel, reading'],
-      [['person-previous', 'person-next'], 'Previous / next person, reading'],
-      [['person-into'], 'Into the person panel, and out'],
-      [['day-panel'], 'Show / hide the day'],
-      [['person-menu'], 'What to do with the person shown, reading or in People'],
-      [['settings'], 'Settings'],
+      [['next', 'previous'], phrase('Next / previous')],
+      ['↑ / ↓', phrase('Also next / previous')],
+      [['open'], phrase('Open, also ↵')],
+      [['back'], phrase('Back to the list, also Esc')],
+      ['Tab / ⇧Tab', phrase('Next / previous inbox')],
+      [['select'], phrase('Select')],
+      [['select-next', 'select-previous'], phrase('Select the next / previous too')],
+      [['next-message', 'previous-message'], phrase('Next / previous message, reading')],
+      [['page-down', 'page-up'], phrase('Page down / up, reading')],
+      [['open-all'], phrase('Open or fold all, reading')],
+      [['search'], phrase('Search')],
+      [['palette'], phrase('Commands and folders')],
+      [['sidebar'], phrase('Show / hide the sidebar')],
+      [['person-panel'], phrase('Show / hide the person panel, reading')],
+      [['person-previous', 'person-next'], phrase('Previous / next person, reading')],
+      [['person-into'], phrase('Into the person panel, and out')],
+      [['day-panel'], phrase('Show / hide the day')],
+      [['person-menu'], phrase('What to do with the person shown, reading or in People')],
+      [['settings'], phrase('Settings')],
     ],
   ],
   [
-    'Act',
+    phrase('Act'),
     [
-      [['done'], 'Done (archive)'],
-      [['snooze'], 'Snooze'],
-      [['delete'], 'Delete'],
-      [['star'], 'Star'],
-      [['read'], 'Mark read / unread'],
-      [['mute'], 'Mute / unmute'],
-      [['move'], 'Move to folder'],
-      [['spam'], 'Spam'],
-      [['unsubscribe'], 'Unsubscribe'],
-      [['undo'], 'Undo'],
-      [['print'], 'Print, reading'],
-      [['compose'], 'Compose'],
-      [['compose-window'], 'Compose in its own window, in the Mac app'],
-      [['reply', 'reply-all', 'forward'], 'Reply / reply all / forward'],
-      ['⌘↵', 'Send'],
-      ['⌘⇧↵', 'Send later'],
-      ['⌘⇧H', 'Remind me if nobody answers'],
-      ['⌘⇧S', 'Send signed / unsigned'],
-      ['⌘⇧O', 'Open the draft in its own window, in the Mac app'],
+      [['done'], phrase('Done (archive)')],
+      [['snooze'], phrase('Snooze')],
+      [['delete'], phrase('Delete')],
+      [['star'], phrase('Star')],
+      [['read'], phrase('Mark read / unread')],
+      [['mute'], phrase('Mute / unmute')],
+      [['move'], phrase('Move to folder')],
+      [['spam'], phrase('Spam')],
+      [['unsubscribe'], phrase('Unsubscribe')],
+      [['undo'], phrase('Undo')],
+      [['print'], phrase('Print, reading')],
+      [['compose'], phrase('Compose')],
+      [['compose-window'], phrase('Compose in its own window, in the Mac app')],
+      [['reply', 'reply-all', 'forward'], phrase('Reply / reply all / forward')],
+      ['⌘↵', phrase('Send')],
+      ['⌘⇧↵', phrase('Send later')],
+      ['⌘⇧H', phrase('Remind me if nobody answers')],
+      ['⌘⇧S', phrase('Send signed / unsigned')],
+      ['⌘⇧O', phrase('Open the draft in its own window, in the Mac app')],
     ],
   ],
   [
-    'Write',
+    phrase('Write'),
     [
-      ['⌘B / ⌘I', 'Bold / italic'],
-      ['⌘K, in a message', 'Link'],
-      ['⌘⇧8 / ⌘⇧7', 'Bullets / numbers'],
-      ['⌘⇧9', 'Quote'],
-      ['Paste an image', 'In the text'],
-      [';', 'Snippet or template'],
+      ['⌘B / ⌘I', phrase('Bold / italic')],
+      [phrase('⌘K, in a message'), phrase('Link')],
+      ['⌘⇧8 / ⌘⇧7', phrase('Bullets / numbers')],
+      ['⌘⇧9', phrase('Quote')],
+      [phrase('Paste an image'), phrase('In the text')],
+      [';', phrase('Snippet or template')],
     ],
   ],
   [
-    'Calendar',
+    phrase('Calendar'),
     [
-      [['calendar-back', 'calendar-ahead'], 'Back / ahead'],
-      [['calendar-today'], 'Today'],
-      [['calendar-next', 'calendar-previous'], 'Next / previous event, also ↓ / ↑'],
-      [['calendar-open', 'calendar-close'], 'Open / close an event, also ↵ / Esc'],
-      [['calendar-day', 'calendar-week', 'calendar-agenda'], 'Day / week / agenda'],
+      [['calendar-back', 'calendar-ahead'], phrase('Back / ahead')],
+      [['calendar-today'], phrase('Today')],
+      [['calendar-next', 'calendar-previous'], phrase('Next / previous event, also ↓ / ↑')],
+      [['calendar-open', 'calendar-close'], phrase('Open / close an event, also ↵ / Esc')],
+      [['calendar-day', 'calendar-week', 'calendar-agenda'], phrase('Day / week / agenda')],
     ],
   ],
   [
-    'Go to',
+    phrase('Go to'),
     [
-      [['calendar'], 'Calendar'],
-      [['inbox'], 'Inbox'],
-      [['go-starred'], 'Starred'],
-      [['go-sent'], 'Sent'],
-      [['go-drafts'], 'Drafts'],
-      [['go-snoozed'], 'Snoozed'],
-      [['go-archive'], 'Done'],
-      [['go-all'], 'All mail'],
-      [['go-spam'], 'Spam'],
-      [['go-trash'], 'Trash'],
-      [['contacts'], 'People'],
+      [['calendar'], phrase('Calendar')],
+      [['inbox'], phrase('Inbox')],
+      [['go-starred'], phrase('Starred')],
+      [['go-sent'], phrase('Sent')],
+      [['go-drafts'], phrase('Drafts')],
+      [['go-snoozed'], phrase('Snoozed')],
+      [['go-archive'], phrase('Done')],
+      [['go-all'], phrase('All mail')],
+      [['go-spam'], phrase('Spam')],
+      [['go-trash'], phrase('Trash')],
+      [['contacts'], phrase('People')],
     ],
   ],
   [
-    'Search for',
+    phrase('Search for'),
     [
-      ['from:anna', 'From, also to: cc: subject:'],
-      ['"two words"', 'Exactly that'],
-      ['has:attachment', 'With files'],
-      ['is:unread', 'Also is:read, is:starred'],
-      ['before:2026-10-01', 'Also after:, 1.10.2026'],
-      ['older_than:2w', 'Also newer_than: 3d 6m 1y'],
-      ['in:sent', 'Only there; in:anywhere for all'],
-      ['-from:anna', 'Leaves those out'],
-      ['anna OR ben', 'Either'],
+      ['from:anna', phrase('From, also to: cc: subject:')],
+      [phrase('"two words"'), phrase('Exactly that')],
+      ['has:attachment', phrase('With files')],
+      ['is:unread', phrase('Also is:read, is:starred')],
+      ['before:2026-10-01', phrase('Also after:, 1.10.2026')],
+      ['older_than:2w', phrase('Also newer_than: 3d 6m 1y')],
+      ['in:sent', phrase('Only there; in:anywhere for all')],
+      ['-from:anna', phrase('Leaves those out')],
+      ['anna OR ben', phrase('Either')],
     ],
   ],
 ]
 
 /** "G I" as the sheet says it: "G then I". */
-export const spoken = (key: string) => key.replace(' ', ' then ')
+export const spoken = (key: string) => {
+  const [first, second] = key.split(' ')
+  return second ? t('{first} then {second}', { first, second }) : key
+}
 
 /**
  * The keys a line shows, or nothing when none of its shortcuts has one. Several shortcuts show their first keys, as
  * "J / K"; one alone shows all of its own, as "# or ⌘⌫".
  */
 function keysOf(keymap: Keymap, ids: string[]): string {
-  if (ids.length === 1) return (keymap[ids[0]] ?? []).map(spoken).join(' or ')
+  if (ids.length === 1) return (keymap[ids[0]] ?? []).map(spoken).join(t(' or '))
   return ids
     .map((id) => keymap[id]?.[0])
     .filter((key) => key !== undefined)
@@ -128,23 +133,23 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet shortcuts" onMouseDown={(e) => e.stopPropagation()}>
-        <h2>Keyboard shortcuts</h2>
+        <h2>{t('Keyboard shortcuts')}</h2>
         {onChange && (
           <button className="ghost change-keys" onClick={onChange}>
-            Change shortcuts
+            {t('Change shortcuts')}
           </button>
         )}
         <div className="columns">
           {GROUPS.map(([title, lines]) => (
             <section key={title}>
-              <h3>{title}</h3>
+              <h3>{t(title)}</h3>
               {lines.map(([ids, label]) => {
-                const key = typeof ids === 'string' ? ids : keysOf(keymap, ids)
+                const key = typeof ids === 'string' ? t(ids) : keysOf(keymap, ids)
                 return (
                   key && (
                     <div key={label} className="shortcut">
                       <kbd>{key}</kbd>
-                      <span>{label}</span>
+                      <span>{t(label)}</span>
                     </div>
                   )
                 )

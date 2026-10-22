@@ -51,7 +51,8 @@ import { writing } from './write.js'
  * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, `login.on()` and
  * `login.set(on)` whether it opens as the user logs in, and `theme(theme)`
  * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
- * bar the keys Settings → Shortcuts gave its commands. `print(html, allowed, title)` shows
+ * bar the keys Settings → Shortcuts gave its commands, and `language(language)` its words in the language Settings →
+ * General picks. `print(html, allowed, title)` shows
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
  * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
@@ -65,6 +66,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   listAccounts().forEach((account) => log.info('account', servers(account)))
   desktop?.theme?.(settings().appearance?.theme)
   desktop?.keys?.(settings().keys)
+  desktop?.language?.(settings().language)
 
   // The UI listens to /api/events for news from the server: { type: 'mail', accountId } when mail arrives or wakes,
   // { type: 'scheduled' } when what is snoozed or waits to be sent changes, { type: 'calendar' } when events change, and
@@ -973,6 +975,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     updateSettings(changes)
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
+    if ('language' in req.body) desktop?.language?.(req.body.language)
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
     if ('badge' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))

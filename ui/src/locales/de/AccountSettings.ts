@@ -1,0 +1,17 @@
+export default {
+  'Remove {address} from Dispatch? Its mail stays on the server.': '{address} aus Dispatch entfernen? Die E-Mails bleiben auf dem Server.',
+  'Name in Dispatch': 'Name in Dispatch',
+  'In the sidebar, and beside its mail in All accounts.': 'In der Seitenleiste und neben seinen E-Mails unter „Alle Konten“.',
+  Color: 'Farbe',
+  'None, just the address': 'Keiner, nur die Adresse',
+  Signature: 'Signatur',
+  'No signature': 'Keine Signatur',
+  'Added below new messages, replies and forwards from this account.': 'Wird unter neue E-Mails, Antworten und Weiterleitungen aus diesem Konto gesetzt.',
+  'With the mail on the server': 'Bei den E-Mails auf dem Server',
+  'Auto-reply…': 'Automatische Antwort …',
+  'Filters…': 'Filter …',
+  'Certificate (S/MIME)': 'Zertifikat (S/MIME)',
+  'What {provider} allows Dispatch besides your mail': 'Was {provider} Dispatch neben deinen E-Mails erlaubt',
+  'Remove account': 'Konto entfernen',
+  'Its mail stays on the server.': 'Die E-Mails bleiben auf dem Server.',
+} satisfies Record<string, string>

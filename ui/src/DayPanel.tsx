@@ -5,6 +5,7 @@ import { addDays, isAllDay, onDay, sameDay, startOfDay, type Occurrence } from '
 import { colorOf } from './Calendars'
 import { slotDraft, writableOf, type EventActions } from './Events'
 import { DayColumn, EventDetail, Hours, useOccurrences } from './CalendarView'
+import { locale, t } from './i18n'
 import { titled, useKey } from './keys'
 
 const HOUR = 48
@@ -51,17 +52,17 @@ export function DayPanel({
   }, [from.getTime(), proposed?.start])
 
   return (
-    <aside className="day-panel" aria-label="Day">
+    <aside className="day-panel" aria-label={t('Day')}>
       <div className="day-panel-head">
-        <button className="icon" aria-label="Day before" title="Day before" onClick={() => setDay(addDays(day, -1))}>
+        <button className="icon" aria-label={t('Day before')} title={t('Day before')} onClick={() => setDay(addDays(day, -1))}>
           <ChevronLeft size={15} />
         </button>
-        <strong>{sameDay(day, new Date()) ? 'Today' : new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</strong>
-        <button className="icon" aria-label="Day after" title="Day after" onClick={() => setDay(addDays(day, 1))}>
+        <strong>{sameDay(day, new Date()) ? t('Today') : new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(day)}</strong>
+        <button className="icon" aria-label={t('Day after')} title={t('Day after')} onClick={() => setDay(addDays(day, 1))}>
           <ChevronRight size={15} />
         </button>
         <span className="spacer" />
-        <button className="icon" aria-label="Hide the day" title={titled('Hide the day', key('day-panel'))} onClick={onClose}>
+        <button className="icon" aria-label={t('Hide the day')} title={titled(t('Hide the day'), key('day-panel'))} onClick={onClose}>
           <X size={15} />
         </button>
       </div>
@@ -69,12 +70,12 @@ export function DayPanel({
         <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} />
       ) : (
         <>
-          {!calendars.length && <p className="muted small day-panel-note">No calendars yet: ⌘K → Manage calendars sets them up.</p>}
+          {!calendars.length && <p className="muted small day-panel-note">{t('No calendars yet: ⌘K → Manage calendars sets them up.')}</p>}
           {allDay.length > 0 && (
             <div className="all-day">
               {allDay.map((o) => (
                 <button key={o.id} className="event all-day-event" style={{ '--event': colors(o) } as React.CSSProperties} onClick={() => setOpen(o)}>
-                  {o.summary || 'Untitled event'}
+                  {o.summary || t('Untitled event')}
                 </button>
               ))}
             </div>

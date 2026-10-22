@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './server/index.js'
+import { language, setLanguage, t } from './server/words.js'
 
 // Without a window the backend serves the UI to a browser, for development.
 const headless = process.env.DISPATCH_HEADLESS === '1'
@@ -83,7 +84,7 @@ function openDraft(id) {
     minWidth: 440,
     minHeight: 360,
     ...(before && { x, y }),
-    title: 'New message',
+    title: t('New message'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
   })
@@ -114,14 +115,14 @@ function notify(account, messages, { sound = true } = {}) {
   if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
   const shown =
     messages.length > 3
-      ? [{ title: `${messages.length} new messages`, body: account.email }]
-      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || '(no subject)', message: m }))
+      ? [{ title: t('{n} new messages', { n: messages.length }), body: account.email }]
+      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || t('(no subject)'), message: m }))
   for (const { title, body, message } of shown) {
     const notification = new Notification({
       title,
       body,
       silent: !sound,
-      ...(message && { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }),
+      ...(message && { actions: [{ type: 'button', text: t('Done') }], hasReply: true, replyPlaceholder: t('Reply') }),
     })
     const item = message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId }
     // Clicking brings Dispatch forward and opens the message.
@@ -163,7 +164,7 @@ async function markDone(account, item, subject) {
     await server.move([item], 'archive')
     server.broadcast({ type: 'mail', accountId: account.id })
   } catch (e) {
-    alert(`“${subject}” could not be marked done: ${e.message}`)
+    alert(t('“{subject}” could not be marked done: {error}', { subject, error: e.message }))
   }
 }
 
@@ -204,69 +205,84 @@ function setMenu() {
     return { label, accelerator: key, click: (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || show({ type: 'command', id }) }
   }
   const separator = { type: 'separator' }
+  // Electron names the standard items in English whatever the language, so in another they are named here.
+  const english = language() === 'en'
+  const standard = (role, label, submenu) => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         role: 'appMenu',
         submenu: [
-          { role: 'about' },
+          standard('about', 'About {name}'),
           separator,
-          command('Settings…', 'settings', 'CmdOrCtrl+,'),
-          command('Appearance…', 'appearance'),
-          command('Signatures, Snippets and Templates…', 'writing'),
-          command('Send-as Addresses…', 'identities'),
+          command(t('Settings…'), 'settings', 'CmdOrCtrl+,'),
+          command(t('Appearance…'), 'appearance'),
+          command(t('Signatures, Snippets and Templates…'), 'writing'),
+          command(t('Send-as Addresses…'), 'identities'),
           separator,
-          { role: 'services' },
+          standard('services', 'Services'),
           separator,
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
+          standard('hide', 'Hide {name}'),
+          standard('hideOthers', 'Hide Others'),
+          standard('unhide', 'Show All'),
           separator,
-          { role: 'quit' },
+          standard('quit', 'Quit {name}'),
         ],
       },
       {
-        label: 'File',
+        label: t('File'),
         submenu: [
-          command('Compose', 'compose', 'C'),
-          command('Search', 'search', '/'),
+          command(t('Compose'), 'compose', 'C'),
+          command(t('Search'), 'search', '/'),
           separator,
-          command('Save as PDF…', 'save-pdf'),
-          command('Print…', 'print', 'CmdOrCtrl+P'),
+          command(t('Save as PDF…'), 'save-pdf'),
+          command(t('Print…'), 'print', 'CmdOrCtrl+P'),
           separator,
-          command('Add Account…', 'add-account'),
+          command(t('Add Account…'), 'add-account'),
           separator,
-          { role: 'close' },
+          standard('close', 'Close Window'),
         ],
       },
-      { role: 'editMenu' },
+      standard('editMenu', 'Edit', [
+        standard('undo', 'Undo'),
+        standard('redo', 'Redo'),
+        separator,
+        standard('cut', 'Cut'),
+        standard('copy', 'Copy'),
+        standard('paste', 'Paste'),
+        standard('pasteAndMatchStyle', 'Paste and Match Style'),
+        standard('delete', 'Delete'),
+        standard('selectAll', 'Select All'),
+        separator,
+        { label: t('Speech'), submenu: [standard('startSpeaking', 'Start Speaking'), standard('stopSpeaking', 'Stop Speaking')] },
+      ]),
       {
-        label: 'View',
+        label: t('View'),
         submenu: [
-          command('Command Palette', 'palette', 'CmdOrCtrl+K'),
-          command('Show or Hide Sidebar', 'sidebar', 'Ctrl+Cmd+S'),
-          command('Show or Hide Person Panel', 'person-panel', 'I'),
+          command(t('Command Palette'), 'palette', 'CmdOrCtrl+K'),
+          command(t('Show or Hide Sidebar'), 'sidebar', 'Ctrl+Cmd+S'),
+          command(t('Show or Hide Person Panel'), 'person-panel', 'I'),
           separator,
-          command('Refresh', 'refresh', 'Cmd+R', true),
+          command(t('Refresh'), 'refresh', 'Cmd+R', true),
           separator,
-          { role: 'togglefullscreen' },
+          standard('togglefullscreen', 'Toggle Full Screen'),
         ],
       },
       {
-        label: 'Message',
+        label: t('Message'),
         submenu: [
-          command('Move to Folder…', 'move', 'V'),
-          command('Snooze…', 'snooze', 'H'),
-          command('Mute or Unmute', 'mute', 'Shift+M'),
+          command(t('Move to Folder…'), 'move', 'V'),
+          command(t('Snooze…'), 'snooze', 'H'),
+          command(t('Mute or Unmute'), 'mute', 'Shift+M'),
           separator,
-          command('Unsubscribe', 'unsubscribe', 'Cmd+U'),
-          command('Mark as Spam', 'spam', '!'),
+          command(t('Unsubscribe'), 'unsubscribe', 'Cmd+U'),
+          command(t('Mark as Spam'), 'spam', '!'),
           separator,
-          command('Show Original', 'source', 'Alt+Cmd+U'),
+          command(t('Show Original'), 'source', 'Alt+Cmd+U'),
         ],
       },
-      { role: 'windowMenu' },
-      { role: 'help', submenu: [command('Keyboard Shortcuts', 'shortcuts', '?')] },
+      standard('windowMenu', 'Window', [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, standard('front', 'Bring All to Front')]),
+      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?')] },
     ]),
   )
 }
@@ -381,6 +397,8 @@ app.whenReady().then(async () => {
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
           keys: (changed) => ((keys = changed ?? {}), setMenu()),
+          // The language Settings → General picks, or the system's, which the menu and notifications speak.
+          language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), setMenu()),
           print,
           pdf,
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow() },

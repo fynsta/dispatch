@@ -1,0 +1,12 @@
+export default {
+  Select: 'Auswählen',
+  '(no subject)': '(kein Betreff)',
+  'Comes back {when}': 'Kommt {when} zurück',
+  Star: 'Markieren',
+  Done: 'Erledigt',
+  'Mark read': 'Als gelesen markieren',
+  Delete: 'Löschen',
+  Draft: 'Entwurf',
+  me: 'ich',
+  'Show {name}': '{name} einblenden',
+} satisfies Record<string, string>

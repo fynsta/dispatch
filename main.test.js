@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => {
     getLoginItemSettings: vi.fn(() => ({ openAtLogin: false })),
     setLoginItemSettings: vi.fn(),
     getLocaleCountryCode: () => 'DE',
+    getPreferredSystemLanguages: vi.fn(() => ['en-US']),
+    name: 'Dispatch',
   }
   // The session pages to print render in: what its scheme serves, and which requests it lets through.
   fake.session = {
@@ -238,6 +240,17 @@ describe('new mail notifications', () => {
       { title: 'me@example.com', body: 'Hi', silent: false, ...buttons },
     ])
     expect(fake.notifications.every((n) => n.shown)).toBe(true)
+  })
+
+  it('speaks the language Settings picks', async () => {
+    await launch()
+    fake.options.desktop.language('de')
+    fake.options.onNewMail(account, [message({ subject: '' })])
+    fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
+    expect(fake.notifications.map((n) => n.options)).toEqual([
+      { title: 'Anna', body: '(Kein Betreff)', silent: false, actions: [{ type: 'button', text: 'Erledigt' }], hasReply: true, replyPlaceholder: 'Antworten' },
+      { title: '4 neue E-Mails', body: 'me@example.com', silent: false },
+    ])
   })
 
   it('comes quietly without a sound', async () => {
@@ -543,6 +556,31 @@ describe('the menu bar', () => {
     await launch()
     items().Refresh.click(null, fake.windows[0], { triggeredByAccelerator: true })
     expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'refresh' })
+  })
+
+  it('speaks the language Settings picks, or the system’s, naming the standard items too, which Electron would leave in English', async () => {
+    await launch()
+    fake.options.desktop.language('de')
+    expect(fake.menu.template.map((m) => m.label)).toEqual([undefined, 'Ablage', 'Bearbeiten', 'Darstellung', 'E-Mail', 'Fenster', 'Hilfe'])
+    expect(fake.menu.template.map((m) => m.role)).toEqual(['appMenu', undefined, 'editMenu', undefined, undefined, 'windowMenu', 'help'])
+    expect(fake.menu.template[0].submenu.map((i) => i.label ?? i.type)).toEqual(
+      ['Über Dispatch', 'separator', 'Einstellungen…', 'Erscheinungsbild…', 'Signaturen, Textbausteine und Vorlagen…', 'Absenderadressen…', 'separator', 'Dienste', 'separator', 'Dispatch ausblenden', 'Andere ausblenden', 'Alle einblenden', 'separator', 'Dispatch beenden'],
+    )
+    expect(fake.menu.template[2].submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(
+      ['undo', 'redo', 'separator', 'cut', 'copy', 'paste', 'pasteAndMatchStyle', 'delete', 'selectAll', 'separator', 'Sprachausgabe'],
+    )
+    expect(fake.menu.template[2].submenu[4].label).toBe('Kopieren')
+    expect(items()['Neue E-Mail'].accelerator).toBe('C')
+    items()['Tastaturkurzbefehle'].click(null, fake.windows[0], {})
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'command', id: 'shortcuts' })
+    // Following the system, by the first of its languages Dispatch has.
+    fake.app.getPreferredSystemLanguages.mockReturnValueOnce(['fr-FR', 'en-GB', 'de-DE'])
+    fake.options.desktop.language('system')
+    expect(fake.menu.template[1].label).toBe('File')
+    expect(fake.menu.template[2]).toEqual({ role: 'editMenu' })
+    fake.app.getPreferredSystemLanguages.mockReturnValueOnce(['de-AT'])
+    fake.options.desktop.language(undefined)
+    expect(fake.menu.template[1].label).toBe('Ablage')
   })
 })
 

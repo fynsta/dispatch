@@ -1,6 +1,7 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Account, type Settings, type Snippet, type TemplateInfo } from './api'
+import { t, tx } from './i18n'
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
@@ -43,10 +44,10 @@ export function WritingSettings({ accounts, settings, templates, onSave, onTempl
 
   return (
     <div className="writing">
-      <h2>Writing</h2>
+      <h2>{t('Writing')}</h2>
 
-      <h3>Signatures</h3>
-      <p className="muted small">Added below new messages, replies and forwards from the account.</p>
+      <h3>{t('Signatures')}</h3>
+      <p className="muted small">{t('Added below new messages, replies and forwards from the account.')}</p>
       {accounts.map((a) => (
         <label key={a.id} className="stacked">
           <span>{a.email}</span>
@@ -54,40 +55,45 @@ export function WritingSettings({ accounts, settings, templates, onSave, onTempl
             rows={3}
             value={signatures[a.id] ?? ''}
             onChange={(e) => setSignatures((all) => ({ ...all, [a.id]: e.target.value }))}
-            placeholder={a.name || 'No signature'}
+            placeholder={a.name || t('No signature')}
           />
         </label>
       ))}
 
-      <h3>Snippets</h3>
+      <h3>{t('Snippets')}</h3>
       <p className="muted small">
-        Type <kbd>;</kbd> and a snippet's name in a message to put it in. <code>{'{first_name}'}</code> becomes the first recipient's first name.
+        {tx('Type {key} and a snippet’s name in a message to put it in. {placeholder} becomes the first recipient’s first name.', {
+          key: <kbd key="key">;</kbd>,
+          placeholder: <code key="placeholder">{'{first_name}'}</code>,
+        })}
       </p>
       {snippets.map((s, i) => (
         <div key={i} className="snippet-edit">
           <label className="name">
             <span>;</span>
-            <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder="name" spellCheck={false} />
+            <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
           </label>
-          <button className="icon" title="Remove" aria-label="Remove snippet" onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))}>
+          <button className="icon" title={t('Remove')} aria-label={t('Remove snippet')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))}>
             <Trash2 size={15} />
           </button>
-          <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={'Hi {first_name},\n\nThanks for…'} />
+          <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
         </div>
       ))}
       <button className="ghost" onClick={() => setSnippets((list) => [...list, { name: '', text: '' }])}>
-        <Plus size={15} /> Add snippet
+        <Plus size={15} /> {t('Add snippet')}
       </button>
 
-      <h3>Templates</h3>
+      <h3>{t('Templates')}</h3>
       <p className="muted small">
-        A whole message to start from, with its recipients, subject and files. Save one with Template in the composer; type <kbd>;</kbd> and its name
-        in a message, or pick it in <kbd>⌘K</kbd>, to use it.
+        {tx('A whole message to start from, with its recipients, subject and files. Save one with Template in the composer; type {key} and its name in a message, or pick it in {palette}, to use it.', {
+          key: <kbd key="key">;</kbd>,
+          palette: <kbd key="palette">⌘K</kbd>,
+        })}
       </p>
-      {templates.map((t) => (
-        <TemplateRow key={t.id} template={t} onTemplates={onTemplates} />
+      {templates.map((template) => (
+        <TemplateRow key={template.id} template={template} onTemplates={onTemplates} />
       ))}
-      {!templates.length && <p className="muted small">No templates yet.</p>}
+      {!templates.length && <p className="muted small">{t('No templates yet.')}</p>}
     </div>
   )
 }
@@ -112,13 +118,13 @@ function TemplateRow({ template, onTemplates }: { template: TemplateInfo; onTemp
     <div className="snippet-edit template-edit">
       <label className="name">
         <span>;</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label="Template name" spellCheck={false} />
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} aria-label={t('Template name')} spellCheck={false} />
       </label>
-      <button className="icon" title="Remove" aria-label="Remove template" onClick={() => change('DELETE')}>
+      <button className="icon" title={t('Remove')} aria-label={t('Remove template')} onClick={() => change('DELETE')}>
         <Trash2 size={15} />
       </button>
       <p className="template-summary muted small">
-        {[template.to && `To ${template.to}`, template.subject || '(no subject)'].filter(Boolean).join(' · ')}
+        {[template.to && t('To {to}', { to: template.to }), template.subject || t('(no subject)')].filter(Boolean).join(' · ')}
         {files.length > 0 && (
           <span className="nowrap">
             {' · '}

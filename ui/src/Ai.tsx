@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary } from './api'
+import { locale, phrase, t, tn, tx } from './i18n'
 import { Choice, Hint, Switch } from './Settings'
 
 /** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
@@ -8,7 +9,7 @@ const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: strin
   anthropic: { name: 'Anthropic', keys: 'https://console.anthropic.com/settings/keys', looks: 'sk-ant-…' },
   openai: { name: 'OpenAI', keys: 'https://platform.openai.com/api-keys', looks: 'sk-…' },
   gemini: { name: 'Google Gemini', keys: 'https://aistudio.google.com/apikey', looks: 'AIza…' },
-  other: { name: 'Other' },
+  other: { name: phrase('Other') },
 }
 
 export const OFF: AiState = { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } }
@@ -45,7 +46,10 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
     try {
       const { models } = await api<{ models: string[] }>('ai/check', {})
       setModels(models)
-      setChecked({ ok: true, text: state.provider === 'other' ? `It answers, with ${count(models.length, 'model')}.` : `The key works, with ${count(models.length, 'model')}.` })
+      setChecked({
+        ok: true,
+        text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
+      })
       if (!state.model && models[0]) await save({ model: models[0] })
     } catch (e) {
       setChecked({ ok: false, text: (e as Error).message })
@@ -73,25 +77,27 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
   return (
     <div className="ai-settings">
       <h2>AI</h2>
-      <Switch label="Write with AI" checked={state.on} onChange={(on) => save({ on })} />
+      <Switch label={t('Write with AI')} checked={state.on} onChange={(on) => save({ on })} />
       <Hint>
-        With a key of your own. Only what you ask about goes to the provider you pick, when you press <kbd>⌘J</kbd>: what you’ve written and the message you
-        answer, the conversation you read, or what a question finds in your mail. Nothing is sent in the background. Off, nothing of it shows.
+        {tx(
+          'With a key of your own. Only what you ask about goes to the provider you pick, when you press {key}: what you’ve written and the message you answer, the conversation you read, or what a question finds in your mail. Nothing is sent in the background. Off, nothing of it shows.',
+          { key: <kbd key="key">⌘J</kbd> },
+        )}
       </Hint>
 
       {state.on && (
         <>
           <Choice
-            label="Provider"
+            label={t('Provider')}
             value={state.provider ?? ('' as AiProvider)}
-            options={(Object.keys(PROVIDERS) as AiProvider[]).map((p) => [p, PROVIDERS[p].name])}
+            options={(Object.keys(PROVIDERS) as AiProvider[]).map((p) => [p, t(PROVIDERS[p].name)])}
             onChange={(provider) => save({ provider })}
           />
-          {state.provider === 'gemini' && <Hint>Google may use what is sent with a free Gemini key to improve its models; a key with billing set up keeps it out.</Hint>}
+          {state.provider === 'gemini' && <Hint>{t('Google may use what is sent with a free Gemini key to improve its models; a key with billing set up keeps it out.')}</Hint>}
           {state.provider === 'other' && (
             <>
               <label className="stacked">
-                <span>Address</span>
+                <span>{t('Address')}</span>
                 <input
                   key={state.url ?? ''}
                   defaultValue={state.url ?? ''}
@@ -100,34 +106,40 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
                   onBlur={(e) => e.target.value.trim() !== (state.url ?? '') && save({ url: e.target.value })}
                 />
               </label>
-              <Hint>Any server that speaks OpenAI’s API: Ollama or LM Studio on this Mac, which keep your mail on it, or OpenRouter and the like.</Hint>
+              <Hint>{t('Any server that speaks OpenAI’s API: Ollama or LM Studio on this Mac, which keep your mail on it, or OpenRouter and the like.')}</Hint>
             </>
           )}
 
           {provider && (
             <div className="stacked">
-              <span>{state.provider === 'other' ? 'Key, if it needs one' : 'Key'}</span>
+              <span>{state.provider === 'other' ? t('Key, if it needs one') : t('Key')}</span>
               {state.key && !replacing ? (
                 <div className="ai-key">
                   <code>…{state.key}</code>
                   <button className="ghost" onClick={() => setReplacing(true)}>
-                    Replace
+                    {t('Replace')}
                   </button>
                   <button className="ghost" onClick={() => save({ key: '' })}>
-                    Remove
+                    {t('Remove')}
                   </button>
                 </div>
               ) : (
                 <div className="ai-key">
-                  <input type="password" aria-label="Key" value={key} placeholder={provider.looks ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} onKeyDown={onKeyField} />
+                  <input type="password" aria-label={t('Key')} value={key} placeholder={provider.looks ?? ''} autoComplete="off" spellCheck={false} onChange={(e) => setKey(e.target.value)} onKeyDown={onKeyField} />
                   <button className="primary" disabled={!key.trim()} onClick={saveKey}>
-                    Save
+                    {t('Save')}
                   </button>
                 </div>
               )}
               {provider.keys && (
                 <p className="muted small hint">
-                  Made at <a href={provider.keys}>{provider.keys.replace(/^https:\/\//, '')}</a>. Kept encrypted on this Mac, with a key macOS keeps in the Keychain.
+                  {tx('Made at {link}. Kept encrypted on this Mac, with a key macOS keeps in the Keychain.', {
+                    link: (
+                      <a key="link" href={provider.keys}>
+                        {provider.keys.replace(/^https:\/\//, '')}
+                      </a>
+                    ),
+                  })}
                 </p>
               )}
             </div>
@@ -135,14 +147,14 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
 
           {provider && (
             <div className="stacked">
-              <span>Model</span>
+              <span>{t('Model')}</span>
               <div className="ai-key">
                 <input
                   key={`${state.provider} ${state.model}`}
-                  aria-label="Model"
+                  aria-label={t('Model')}
                   list={list}
                   defaultValue={state.model ?? ''}
-                  placeholder={models[0] ?? 'Check, then pick one'}
+                  placeholder={models[0] ?? t('Check, then pick one')}
                   spellCheck={false}
                   onBlur={(e) => e.target.value.trim() !== (state.model ?? '') && save({ model: e.target.value })}
                 />
@@ -152,7 +164,7 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
                   ))}
                 </datalist>
                 <button className="ghost" onClick={check} disabled={busy}>
-                  {busy ? 'Checking…' : 'Check'}
+                  {busy ? t('Checking…') : t('Check')}
                 </button>
               </div>
               {checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
@@ -161,34 +173,34 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
 
           {provider && (
             <label className="stacked">
-              <span>Quick model</span>
+              <span>{t('Quick model')}</span>
               <input
                 key={`${state.provider} ${state.quick}`}
                 list={list}
                 defaultValue={state.quick ?? ''}
-                placeholder={state.model ?? 'The model above'}
+                placeholder={state.model ?? t('The model above')}
                 spellCheck={false}
                 onBlur={(e) => e.target.value.trim() !== (state.quick ?? '') && save({ quick: e.target.value })}
               />
             </label>
           )}
-          {provider && <Hint>A cheaper one for summaries and searches. Left empty, the model above does them.</Hint>}
+          {provider && <Hint>{t('A cheaper one for summaries and searches. Left empty, the model above does them.')}</Hint>}
 
           <label className="stacked">
-            <span>How you write</span>
+            <span>{t('How you write')}</span>
             <textarea
               key={state.style}
               rows={3}
               defaultValue={state.style}
-              placeholder="Short and friendly. First names, no “Dear”. German to Germans, English to everyone else."
+              placeholder={t('Short and friendly. First names, no “Dear”. German to Germans, English to everyone else.')}
               onBlur={(e) => e.target.value.trim() !== state.style && save({ style: e.target.value })}
             />
           </label>
-          <Hint>Goes with everything AI writes for you.</Hint>
+          <Hint>{t('Goes with everything AI writes for you.')}</Hint>
 
           {accounts.length > 0 && (
             <div className="stacked">
-              <span>Mail it may send</span>
+              <span>{t('Mail it may send')}</span>
               {accounts.map((a) => (
                 <label key={a.id} className="check">
                   <input
@@ -199,16 +211,16 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
                   {a.email}
                 </label>
               ))}
-              <Hint>An account left out is never sent, such as one whose organisation doesn’t allow it.</Hint>
+              <Hint>{t('An account left out is never sent, such as one whose organisation doesn’t allow it.')}</Hint>
             </div>
           )}
 
           <div className="stacked">
-            <span>This month</span>
+            <span>{t('This month')}</span>
             <p className="setting-status">
               {state.usage.input || state.usage.output
-                ? `${state.usage.input.toLocaleString()} tokens sent, ${state.usage.output.toLocaleString()} written`
-                : 'Nothing asked yet.'}
+                ? t('{input} tokens sent, {output} written', { input: state.usage.input.toLocaleString(locale()), output: state.usage.output.toLocaleString(locale()) })
+                : t('Nothing asked yet.')}
             </p>
           </div>
         </>
@@ -218,20 +230,18 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
   )
 }
 
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
-
 /** What Write with AI does, by what is in the draft: write it, write a reply, rewrite all of it, or rewrite what is selected. */
 export type WriteMode = 'new' | 'reply' | 'rewrite' | 'selection'
 
 const PROMPTS: Record<WriteMode, string> = {
-  new: 'What should it say?',
-  reply: 'What should the reply say? ↵ alone drafts one.',
-  rewrite: 'How should it change? ↵ alone fixes spelling.',
-  selection: 'How should the selection change? ↵ alone fixes spelling.',
+  new: phrase('What should it say?'),
+  reply: phrase('What should the reply say? ↵ alone drafts one.'),
+  rewrite: phrase('How should it change? ↵ alone fixes spelling.'),
+  selection: phrase('How should the selection change? ↵ alone fixes spelling.'),
 }
 
-/** Quick instructions for a rewrite, on ⌘1 to ⌘4. */
-export const QUICK = ['Shorter', 'Longer', 'Friendlier', 'More formal']
+/** Quick instructions for a rewrite, on ⌘1 to ⌘4: sent to the model in English, shown in the language of the app. */
+export const QUICK = [phrase('Shorter'), phrase('Longer'), phrase('Friendlier'), phrase('More formal')]
 
 /**
  * The line above the composer's text that takes what Write with AI should do: ↵ asks, ⌘1–⌘4 ask one of the quick
@@ -256,12 +266,12 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
   }
 
   return (
-    <div className="write-bar" role="group" aria-label="Write with AI" aria-busy={running || undefined}>
+    <div className="write-bar" role="group" aria-label={t('Write with AI')} aria-busy={running || undefined}>
       <Sparkles size={15} />
-      <input ref={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={onKeyDown} placeholder={PROMPTS[mode]} aria-label={PROMPTS[mode]} readOnly={running} />
+      <input ref={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} onKeyDown={onKeyDown} placeholder={t(PROMPTS[mode])} aria-label={t(PROMPTS[mode])} readOnly={running} />
       {running ? (
         <span className="muted small">
-          Writing… <kbd>Esc</kbd> stops
+          {tx('Writing… {key} stops', { key: <kbd key="key">Esc</kbd> })}
         </span>
       ) : (
         rewriting &&
@@ -269,7 +279,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
           <span className="write-quick">
             {QUICK.map((q, i) => (
               <button key={q} className="ghost small" onMouseDown={(e) => e.preventDefault()} onClick={() => onAsk(q)} title={`⌘${i + 1}`}>
-                {q}
+                {t(q)}
               </button>
             ))}
           </span>
@@ -287,7 +297,7 @@ function Cited({ text, count, onCite }: { text: string; count: number; onCite: (
       {text.split(/(\[\d+\])/).map((piece, i) => {
         const n = Number(piece.match(/^\[(\d+)\]$/)?.[1])
         return n >= 1 && n <= count ? (
-          <button key={i} className="cite" onClick={() => onCite(n - 1)} title={`Open message ${n}`}>
+          <button key={i} className="cite" onClick={() => onCite(n - 1)} title={t('Open message {n}', { n })}>
             {n}
           </button>
         ) : (
@@ -344,22 +354,22 @@ export function ConversationAsk({ items, subject, onClose }: { items: Summary[];
   }
 
   return (
-    <section className="ai-panel" aria-label="AI about this conversation">
+    <section className="ai-panel" aria-label={t('AI about this conversation')}>
       {exchanges.map((x, i) => (
         <div key={i} className="ai-exchange" aria-busy={x.running || undefined}>
           {x.question && <p className="ai-question">{x.question}</p>}
           <p className="ai-answer">
             {!x.question && <Sparkles size={14} />}
-            {x.answer || (x.running ? <span className="muted">{x.question ? 'Thinking…' : 'Summarizing…'}</span> : null)}
+            {x.answer || (x.running ? <span className="muted">{x.question ? t('Thinking…') : t('Summarizing…')}</span> : null)}
           </p>
           {x.error && <p className="error">{x.error}</p>}
         </div>
       ))}
       <div className="write-bar">
         <Sparkles size={15} />
-        <input ref={field} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onKeyDown} placeholder="Ask about this conversation…" aria-label="Ask about this conversation" />
+        <input ref={field} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onKeyDown} placeholder={t('Ask about this conversation…')} aria-label={t('Ask about this conversation')} />
         <span className="muted small">
-          <kbd>Esc</kbd> {running ? 'stops' : 'closes'}
+          {running ? tx('{key} stops', { key: <kbd key="key">Esc</kbd> }) : tx('{key} closes', { key: <kbd key="key">Esc</kbd> })}
         </span>
       </div>
     </section>
@@ -419,29 +429,34 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
 
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette ask-mail" role="dialog" aria-label="Ask your mail" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className="palette ask-mail" role="dialog" aria-label={t('Ask your mail')} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Sparkles size={16} />
-          <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder="Ask your mail: when does my lease end?" aria-label="Ask your mail" />
+          <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
         </label>
         <div className="palette-list">
-          {!asked && <div className="palette-item muted">The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.</div>}
+          {!asked && <div className="palette-item muted">{t('The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.')}</div>}
           {asked && queries === null && !error && (
             <div className="palette-item muted">
-              <span className="spinner inline" /> Searching…
+              <span className="spinner inline" /> {t('Searching…')}
             </div>
           )}
           {queries && (
             <div className="palette-item muted small">
-              Searched for {queries.map((q, i) => (
-                <code key={q}>{i ? ' · ' : ''}{q}</code>
-              ))}
+              {tx('Searched for {queries}', {
+                queries: queries.map((q, i) => (
+                  <code key={q}>
+                    {i ? ' · ' : ''}
+                    {q}
+                  </code>
+                )),
+              })}
             </div>
           )}
-          {queries && !sources.length && !running && !error && <div className="palette-item">Nothing in your mail matched.</div>}
+          {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
           {(answer || (running && sources.length > 0)) && (
             <div className="ask-answer" aria-busy={running || undefined}>
-              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">Reading {sources.length} messages…</span>}
+              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">{tn(sources.length, 'Reading {n} message…', 'Reading {n} messages…')}</span>}
             </div>
           )}
           {error && (
@@ -453,8 +468,8 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
             <button key={s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
               <span className="ask-number">{i + 1}</span>
               <strong>{s.summary.from.name || s.summary.from.address}</strong>
-              <span className="ask-subject">{s.summary.subject || '(no subject)'}</span>
-              <time className="muted small">{new Date(s.summary.date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+              <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
+              <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
             </button>
           ))}
         </div>

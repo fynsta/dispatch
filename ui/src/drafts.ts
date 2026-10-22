@@ -1,4 +1,5 @@
 import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from './api'
+import { locale, t } from './i18n'
 
 export type ReplyKind = 'reply' | 'all' | 'forward'
 
@@ -64,7 +65,7 @@ export const blankDraft = (accountId: string, signature?: string): Draft => ({
 
 const list = (people: Person[]) => people.map(formatPerson).join(', ')
 const prefixed = (prefix: string, subject: string) => (subject.toLowerCase().startsWith(prefix.toLowerCase()) ? subject : `${prefix} ${subject}`)
-const when = (message: Message) => new Date(message.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const when = (message: Message) => new Date(message.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** What is inside a message's <body>, without the <head> whose styles would reach beyond the quote. */
 const bodyOf = (html: string) => html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html.replace(/<head[\s\S]*?<\/head>/i, '')
@@ -87,11 +88,17 @@ function withOriginal(text: string, intro: string[], message: Message, quote: bo
 export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string): Draft {
   const draft = { ...blankDraft(account.id, signature), ...(from && { from }) }
   if (kind === 'forward') {
-    const header = [`From: ${formatPerson(message.from)}`, `Date: ${when(message)}`, `Subject: ${message.subject}`, `To: ${list(message.to)}`]
+    // In the language shown, as Mail writes them in the user's.
+    const header = [
+      t('From: {from}', { from: formatPerson(message.from) }),
+      t('Date: {date}', { date: when(message) }),
+      t('Subject: {subject}', { subject: message.subject }),
+      t('To: {to}', { to: list(message.to) }),
+    ]
     return {
       ...draft,
       subject: prefixed('Fwd:', message.subject),
-      ...withOriginal(draft.text, ['---------- Forwarded message ----------', ...header], message, false),
+      ...withOriginal(draft.text, [t('---------- Forwarded message ----------'), ...header], message, false),
     }
   }
   const own = (p: Person) => [account.email.toLowerCase(), from].includes(p.address?.toLowerCase())
@@ -103,7 +110,7 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
     to: list(sender),
     cc: kind === 'all' ? list([...message.to, ...message.cc].filter((p) => !isOwnOrSender(p))) : '',
     subject: prefixed('Re:', message.subject),
-    ...withOriginal(draft.text, [`On ${when(message)}, ${formatPerson(message.from)} wrote:`], message, true),
+    ...withOriginal(draft.text, [t('On {date}, {name} wrote:', { date: when(message), name: formatPerson(message.from) })], message, true),
     inReplyTo: message.messageId,
     references: [...message.references, message.messageId].filter((id): id is string => Boolean(id)),
   }

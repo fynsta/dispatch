@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { phrase, t } from './i18n'
 
 /**
  * The keyboard shortcuts, and which keys each has. A key is written as it shows: the modifiers in the Mac's order, ⌃ ⌥ ⇧ ⌘,
@@ -17,98 +18,99 @@ const MAIL: Place[] = ['list', 'reading']
 const ANYWHERE: Place[] = ['list', 'reading', 'calendar']
 const shortcut = (group: string, places: Place[]) => (id: string, label: string, ...keys: string[]): Shortcut => ({ id, label, group, places, keys })
 
-const move = shortcut('Move around', MAIL)
-const reading = shortcut('Move around', ['reading'])
-const anywhere = shortcut('Move around', ANYWHERE)
-const act = shortcut('Act', MAIL)
-const goTo = shortcut('Go to', ANYWHERE)
-const calendar = shortcut('Calendar', ['calendar'])
-const more = shortcut('More', MAIL)
+const move = shortcut(phrase('Move around'), MAIL)
+const reading = shortcut(phrase('Move around'), ['reading'])
+const anywhere = shortcut(phrase('Move around'), ANYWHERE)
+const act = shortcut(phrase('Act'), MAIL)
+const goTo = shortcut(phrase('Go to'), ANYWHERE)
+const calendar = shortcut(phrase('Calendar'), ['calendar'])
+const more = shortcut(phrase('More'), MAIL)
 
+// Their labels and groups are in English; `t` gives them in the language shown, where they show.
 /** Every shortcut, with its default keys. Those without any run only from the palette until they are given one. */
 export const SHORTCUTS: Shortcut[] = [
-  move('next', 'Next', 'J'),
-  move('previous', 'Previous', 'K'),
-  shortcut('Move around', ['list'])('open', 'Open', 'O'),
-  move('back', 'Back to the list', 'U'),
-  shortcut('Move around', ['list'])('select', 'Select', 'X'),
-  shortcut('Move around', ['list'])('select-next', 'Select the next too', '⇧J'),
-  shortcut('Move around', ['list'])('select-previous', 'Select the previous too', '⇧K'),
-  shortcut('Move around', ['list'])('select-all', 'Select all', '⌘A'),
-  reading('next-message', 'Next message, reading', 'N'),
-  reading('previous-message', 'Previous message, reading', 'P'),
-  reading('page-down', 'Page down, reading', 'Space'),
-  reading('page-up', 'Page up, reading', '⇧Space'),
-  reading('open-all', 'Open or fold all, reading', 'O'),
-  anywhere('search', 'Search', '/'),
-  anywhere('palette', 'Commands and folders', '⌘K'),
-  anywhere('sidebar', 'Show / hide the sidebar', '⌃⌘S'),
-  move('person-panel', 'Show / hide the person panel', 'I'),
-  move('person-into', 'Into the person panel, and out', '⇧I'),
-  move('person-previous', 'Previous person', '['),
-  move('person-next', 'Next person', ']'),
-  move('person-menu', 'What to do with the person shown', '.'),
-  move('day-panel', 'Show / hide the day', 'D'),
-  anywhere('settings', 'Settings', '⌘,'),
-  anywhere('shortcuts', 'Keyboard shortcuts', '?'),
+  move('next', phrase('Next'), 'J'),
+  move('previous', phrase('Previous'), 'K'),
+  shortcut(phrase('Move around'), ['list'])('open', phrase('Open'), 'O'),
+  move('back', phrase('Back to the list'), 'U'),
+  shortcut(phrase('Move around'), ['list'])('select', phrase('Select'), 'X'),
+  shortcut(phrase('Move around'), ['list'])('select-next', phrase('Select the next too'), '⇧J'),
+  shortcut(phrase('Move around'), ['list'])('select-previous', phrase('Select the previous too'), '⇧K'),
+  shortcut(phrase('Move around'), ['list'])('select-all', phrase('Select all'), '⌘A'),
+  reading('next-message', phrase('Next message, reading'), 'N'),
+  reading('previous-message', phrase('Previous message, reading'), 'P'),
+  reading('page-down', phrase('Page down, reading'), 'Space'),
+  reading('page-up', phrase('Page up, reading'), '⇧Space'),
+  reading('open-all', phrase('Open or fold all, reading'), 'O'),
+  anywhere('search', phrase('Search'), '/'),
+  anywhere('palette', phrase('Commands and folders'), '⌘K'),
+  anywhere('sidebar', phrase('Show / hide the sidebar'), '⌃⌘S'),
+  move('person-panel', phrase('Show / hide the person panel'), 'I'),
+  move('person-into', phrase('Into the person panel, and out'), '⇧I'),
+  move('person-previous', phrase('Previous person'), '['),
+  move('person-next', phrase('Next person'), ']'),
+  move('person-menu', phrase('What to do with the person shown'), '.'),
+  move('day-panel', phrase('Show / hide the day'), 'D'),
+  anywhere('settings', phrase('Settings'), '⌘,'),
+  anywhere('shortcuts', phrase('Keyboard shortcuts'), '?'),
 
-  act('done', 'Done (archive)', 'E'),
-  act('snooze', 'Snooze', 'H'),
-  act('delete', 'Delete', '#', '⌘⌫'),
-  act('star', 'Star', 'S'),
-  act('read', 'Mark read / unread', '⇧U'),
-  act('mute', 'Mute / unmute', '⇧M'),
-  act('move', 'Move to folder', 'V'),
-  act('label', 'Label (Gmail)', 'L'),
-  act('spam', 'Spam / not spam', '!'),
-  act('unsubscribe', 'Unsubscribe', '⌘U'),
-  shortcut('Act', ANYWHERE)('undo', 'Undo', 'Z', '⌘Z'),
+  act('done', phrase('Done (archive)'), 'E'),
+  act('snooze', phrase('Snooze'), 'H'),
+  act('delete', phrase('Delete'), '#', '⌘⌫'),
+  act('star', phrase('Star'), 'S'),
+  act('read', phrase('Mark read / unread'), '⇧U'),
+  act('mute', phrase('Mute / unmute'), '⇧M'),
+  act('move', phrase('Move to folder'), 'V'),
+  act('label', phrase('Label (Gmail)'), 'L'),
+  act('spam', phrase('Spam / not spam'), '!'),
+  act('unsubscribe', phrase('Unsubscribe'), '⌘U'),
+  shortcut(phrase('Act'), ANYWHERE)('undo', phrase('Undo'), 'Z', '⌘Z'),
   // In the calendar, C makes an event instead.
-  act('compose', 'Compose', 'C'),
-  shortcut('Act', ANYWHERE)('new-event', 'New event', 'B'),
-  shortcut('Act', ANYWHERE)('compose-window', 'Compose in its own window', '⇧C'),
-  act('reply', 'Reply', 'R'),
-  act('reply-all', 'Reply all', 'A'),
-  act('forward', 'Forward', 'F'),
-  shortcut('Act', ['reading'])('print', 'Print', '⌘P'),
-  act('ai', 'Ask AI: about the conversation, or all your mail', '⌘J'),
+  act('compose', phrase('Compose'), 'C'),
+  shortcut(phrase('Act'), ANYWHERE)('new-event', phrase('New event'), 'B'),
+  shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
+  act('reply', phrase('Reply'), 'R'),
+  act('reply-all', phrase('Reply all'), 'A'),
+  act('forward', phrase('Forward'), 'F'),
+  shortcut(phrase('Act'), ['reading'])('print', phrase('Print'), '⌘P'),
+  act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
 
-  goTo('calendar', 'Calendar', 'G C'),
-  goTo('inbox', 'Inbox', 'G I'),
-  goTo('contacts', 'People', 'G P'),
-  goTo('go-starred', 'Starred', 'G S'),
-  goTo('go-sent', 'Sent', 'G T'),
-  goTo('go-drafts', 'Drafts', 'G D'),
-  goTo('go-snoozed', 'Snoozed', 'G H'),
-  goTo('go-archive', 'Done', 'G E'),
-  goTo('go-all', 'All mail', 'G A'),
-  goTo('go-spam', 'Spam', 'G !'),
-  goTo('go-trash', 'Trash', 'G #'),
+  goTo('calendar', phrase('Calendar'), 'G C'),
+  goTo('inbox', phrase('Inbox'), 'G I'),
+  goTo('contacts', phrase('People'), 'G P'),
+  goTo('go-starred', phrase('Starred'), 'G S'),
+  goTo('go-sent', phrase('Sent'), 'G T'),
+  goTo('go-drafts', phrase('Drafts'), 'G D'),
+  goTo('go-snoozed', phrase('Snoozed'), 'G H'),
+  goTo('go-archive', phrase('Done'), 'G E'),
+  goTo('go-all', phrase('All mail'), 'G A'),
+  goTo('go-spam', phrase('Spam'), 'G !'),
+  goTo('go-trash', phrase('Trash'), 'G #'),
 
-  calendar('calendar-back', 'Back', '←'),
-  calendar('calendar-ahead', 'Ahead', '→'),
-  calendar('calendar-today', 'Today', 'T'),
-  calendar('calendar-next', 'Next event', 'J'),
-  calendar('calendar-previous', 'Previous event', 'K'),
-  calendar('calendar-open', 'Open an event', 'O'),
-  calendar('calendar-close', 'Close an event', 'U'),
-  calendar('calendar-day', 'Day', 'D', '⌘1'),
-  calendar('calendar-week', 'Week', 'W', '⌘2'),
-  calendar('calendar-agenda', 'Agenda', 'A', '⌘3'),
-  calendar('calendar-new', 'New event', 'C'),
-  calendar('calendar-edit', 'Edit an event', 'E'),
-  calendar('calendar-delete', 'Delete an event', '#', '⌘⌫'),
-  calendar('calendar-yes', 'Going: Yes', 'Y'),
-  calendar('calendar-maybe', 'Going: Maybe', 'M'),
-  calendar('calendar-no', 'Going: No', 'N'),
+  calendar('calendar-back', phrase('Back'), '←'),
+  calendar('calendar-ahead', phrase('Ahead'), '→'),
+  calendar('calendar-today', phrase('Today'), 'T'),
+  calendar('calendar-next', phrase('Next event'), 'J'),
+  calendar('calendar-previous', phrase('Previous event'), 'K'),
+  calendar('calendar-open', phrase('Open an event'), 'O'),
+  calendar('calendar-close', phrase('Close an event'), 'U'),
+  calendar('calendar-day', phrase('Day'), 'D', '⌘1'),
+  calendar('calendar-week', phrase('Week'), 'W', '⌘2'),
+  calendar('calendar-agenda', phrase('Agenda'), 'A', '⌘3'),
+  calendar('calendar-new', phrase('New event'), 'C'),
+  calendar('calendar-edit', phrase('Edit an event'), 'E'),
+  calendar('calendar-delete', phrase('Delete an event'), '#', '⌘⌫'),
+  calendar('calendar-yes', phrase('Going: Yes'), 'Y'),
+  calendar('calendar-maybe', phrase('Going: Maybe'), 'M'),
+  calendar('calendar-no', phrase('Going: No'), 'N'),
 
-  shortcut('More', ANYWHERE)('refresh', 'Refresh', '⌘R'),
-  more('source', 'Show original', '⌥⌘U'),
-  shortcut('More', ['reading'])('save-pdf', 'Save as PDF'),
-  shortcut('More', ANYWHERE)('filters', 'Filters'),
-  shortcut('More', ANYWHERE)('autoreply', 'Auto-reply'),
-  shortcut('More', ANYWHERE)('new-folder', 'New folder'),
-  shortcut('More', ANYWHERE)('subscribe-calendar', 'Subscribe to a calendar'),
+  shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
+  more('source', phrase('Show original'), '⌥⌘U'),
+  shortcut(phrase('More'), ['reading'])('save-pdf', phrase('Save as PDF')),
+  shortcut(phrase('More'), ANYWHERE)('filters', phrase('Filters')),
+  shortcut(phrase('More'), ANYWHERE)('autoreply', phrase('Auto-reply')),
+  shortcut(phrase('More'), ANYWHERE)('new-folder', phrase('New folder')),
+  shortcut(phrase('More'), ANYWHERE)('subscribe-calendar', phrase('Subscribe to a calendar')),
 ]
 
 /** The keys that always do what they do, beside the shortcuts, and cannot be given to one. */
@@ -123,7 +125,7 @@ const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', '⌘Q', '
 /** Why a key cannot be a shortcut, or undefined if it can. */
 export function refused(key: string): string | undefined {
   const first = key.split(' ')[0]
-  if (RESERVED.has(first)) return first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') ? `${first} always does what it does` : `${first} is the Mac’s`
+  if (RESERVED.has(first)) return first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') ? t('{key} always does what it does', { key: first }) : t('{key} is the Mac’s', { key: first })
 }
 
 /** Every shortcut's keys: the defaults, and the changes in `changed`. */

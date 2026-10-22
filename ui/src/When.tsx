@@ -1,5 +1,6 @@
 import { Clock } from 'lucide-react'
 import { useEffect, useState, type KeyboardEvent } from 'react'
+import { t } from './i18n'
 import { describe, parse, type Choice } from './times'
 
 /** Picks a time: one of the usual choices, or whatever the user types, shown as it is read before it is taken. */
@@ -38,7 +39,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Clock size={16} />
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`${title}… or type “fri 3pm”, “in 2 hours”, “3.11.”`} />
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={t('{title}… or type “fri 3pm”, “in 2 hours”, “3.11.”', { title })} />
         </label>
         <div className="palette-list">
           {listed.map((c, i) => (
@@ -47,7 +48,7 @@ export function When({ title, choices, onPick, onClose }: { title: string; choic
               {!c.typed && <span className="muted small">{describe(c.at)}</span>}
             </div>
           ))}
-          {!listed.length && <div className="palette-item muted">Not a time Dispatch can read. Try “tomorrow 9am” or “next week”.</div>}
+          {!listed.length && <div className="palette-item muted">{t('Not a time Dispatch can read. Try “tomorrow 9am” or “next week”.')}</div>}
         </div>
       </div>
     </div>

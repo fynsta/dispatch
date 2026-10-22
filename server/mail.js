@@ -170,7 +170,7 @@ export async function folders(account) {
       // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
       parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
-  const shown = await mailFoldersOnly(account, result)
+  const shown = await mailFoldersOnly(account, exchangeOwn(result))
   folderCache.set(account.id, shown)
   cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
   return shown
@@ -197,6 +197,50 @@ const OUTLOOK_ROLES = {
   serverfailures: null,
 }
 
+// The folders Exchange makes in every mailbox, by Graph's names for them, under the names IMAP lists them by in English
+// and German mailboxes, so they show in the language Dispatch shows rather than the mailbox's. Some are in another
+// of them, as Conflicts is in Sync Issues.
+const EXCHANGE_NAMES = {
+  drafts: ['Drafts', 'Entwürfe'],
+  sentitems: ['Sent Items', 'Gesendete Elemente'],
+  deleteditems: ['Deleted Items', 'Gelöschte Elemente'],
+  junkemail: ['Junk Email', 'Junk E-mail', 'Junk-E-Mail'],
+  archive: ['Archive', 'Archiv'],
+  outbox: ['Outbox', 'Postausgang'],
+  conversationhistory: ['Conversation History', 'Unterhaltungsverlauf'],
+  syncissues: ['Sync Issues', 'Synchronisierungsprobleme'],
+  conflicts: ['Conflicts', 'Konflikte'],
+  localfailures: ['Local Failures', 'Lokale Fehler'],
+  serverfailures: ['Server Failures', 'Serverfehler'],
+  rssfeeds: ['RSS Feeds', 'RSS-Feeds'],
+  calendar: ['Calendar', 'Kalender'],
+  contacts: ['Contacts', 'Kontakte'],
+  tasks: ['Tasks', 'Aufgaben'],
+  notes: ['Notes', 'Notizen'],
+  journal: ['Journal'],
+}
+const IN_SYNC_ISSUES = ['conflicts', 'localfailures', 'serverfailures']
+// Those whose names only Exchange gives a folder; a mailbox with two of them at its top is Exchange's.
+const EXCHANGE_ONLY = ['sentitems', 'deleteditems', 'junkemail', 'conversationhistory', 'syncissues']
+
+/**
+ * Exchange's own folders marked with Graph's names for them (`builtIn`), and the role Outlook gives each where IMAP
+ * gives none. A mailbox is Exchange's when it has two folders at its top that only Exchange names so, as Sent Items and
+ * Deleted Items, in either language; other hosts' folders of those names are the user's own.
+ */
+export function exchangeOwn(folders) {
+  const named = (f) => Object.keys(EXCHANGE_NAMES).find((key) => EXCHANGE_NAMES[key].includes(f.name))
+  const top = folders.filter((f) => !f.parent).map(named)
+  if (EXCHANGE_ONLY.filter((key) => top.includes(key)).length < 2) return folders
+  const syncIssues = folders.find((f) => !f.parent && named(f) === 'syncissues')?.path
+  return folders.map((f) => {
+    const builtIn = named(f)
+    const placed = IN_SYNC_ISSUES.includes(builtIn) ? syncIssues && f.parent === syncIssues : !f.parent
+    if (!builtIn || !placed || f.role === 'inbox') return f
+    return { ...f, builtIn, role: f.role ?? OUTLOOK_ROLES[builtIn] ?? null }
+  })
+}
+
 /**
  * Outlook's IMAP lists every folder of the mailbox, its calendars, contacts, tasks, notes and journal too, with nothing
  * to tell them from mail; Microsoft Graph lists only the mail folders, so those are the ones Dispatch shows, with a role
@@ -218,7 +262,7 @@ async function mailFoldersOnly(account, folders) {
       const name = graphed.builtIn.get(graphed.byPath.get(f.path.toLowerCase()))
       if (!name) return [f]
       const role = OUTLOOK_ROLES[name]
-      return role === null ? [] : [{ ...f, role: f.role ?? role }]
+      return role === null ? [] : [{ ...f, builtIn: name, role: f.role ?? role }]
     })
   } catch (error) {
     graphMissing.set(account.id, Date.now())

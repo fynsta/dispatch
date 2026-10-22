@@ -1,6 +1,7 @@
 import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api, feedIconUrl, opmlUrl, type Feed, type Imported } from './api'
+import { t, tn } from './i18n'
 import { shortDate } from './MessageList'
 import { Hint, Switch } from './Settings'
 
@@ -18,8 +19,10 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 export function FeedSettings({ on, onTurn, onSubscribe, onChanged }: { on: boolean; onTurn: (on: boolean) => void; onSubscribe: () => void; onChanged: () => void }) {
   return (
     <div className="feeds">
-      <Switch label="Feeds" checked={on} onChange={onTurn} />
-      <Hint>RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</Hint>
+      <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
+      <Hint>
+        {t('RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.')}
+      </Hint>
       {on && <FeedList onSubscribe={onSubscribe} onChanged={onChanged} />}
     </div>
   )
@@ -77,7 +80,7 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
     <>
 
       {feeds === null && !error && <span className="spinner" />}
-      {feeds?.length === 0 && <p className="muted">You follow no feeds yet.</p>}
+      {feeds?.length === 0 && <p className="muted">{t('You follow no feeds yet.')}</p>}
       {feeds?.map((feed) => (
         <div key={feed.id} className="feed-row" aria-busy={busy === feed.id || undefined}>
           <FeedIcon id={feed.id} icon={feed.icon} size={18} />
@@ -85,7 +88,7 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
             <input
               key={feed.title}
               defaultValue={feed.title}
-              aria-label={`Name of ${feed.title}`}
+              aria-label={t('Name of {feed}', { feed: feed.title })}
               onBlur={(e) => rename(feed, e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             />
@@ -97,18 +100,18 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
                 <CircleAlert size={12} /> {feed.error}
               </span>
             ) : (
-              feed.checked && <span className="muted small">Fetched {shortDate(feed.checked)}</span>
+              feed.checked && <span className="muted small">{t('Fetched {date}', { date: shortDate(feed.checked) })}</span>
             )}
           </div>
-          <button className="icon" title="Fetch now" aria-label={`Fetch ${feed.title} now`} disabled={busy !== null} onClick={() => run(feed.id, () => api('feeds/refresh', { id: feed.id }))}>
+          <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {feed} now', { feed: feed.title })} disabled={busy !== null} onClick={() => run(feed.id, () => api('feeds/refresh', { id: feed.id }))}>
             <RotateCw size={15} />
           </button>
           {confirming === feed.id ? (
             <button className="ghost danger" onClick={() => (setConfirming(null), run(feed.id, () => api(`feeds/${feed.id}`, undefined, 'DELETE')))}>
-              Unsubscribe and forget its items
+              {t('Unsubscribe and forget its items')}
             </button>
           ) : (
-            <button className="icon" title="Unsubscribe" aria-label={`Unsubscribe from ${feed.title}`} disabled={busy !== null} onClick={() => setConfirming(feed.id)}>
+            <button className="icon" title={t('Unsubscribe')} aria-label={t('Unsubscribe from {feed}', { feed: feed.title })} disabled={busy !== null} onClick={() => setConfirming(feed.id)}>
               <Trash2 size={15} />
             </button>
           )}
@@ -118,16 +121,16 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
       {error && <div className="error">{error}</div>}
       {busy === 'import' && (
         <p className="muted small">
-          <span className="spinner inline" /> Following the feeds in the file…
+          <span className="spinner inline" /> {t('Following the feeds in the file…')}
         </p>
       )}
       {imported && (
         <div className="imported" role="status">
-          {imported.added ? `Subscribed to ${imported.added} feed${imported.added === 1 ? '' : 's'}.` : 'No new feeds.'}
-          {imported.known > 0 && ` ${imported.known} you follow already.`}
+          {imported.added ? tn(imported.added, 'Subscribed to {n} feed.', 'Subscribed to {n} feeds.') : t('No new feeds.')}
+          {imported.known > 0 && ' ' + t('{n} you follow already.', { n: imported.known })}
           {imported.failed.length > 0 && (
             <>
-              {` ${imported.failed.length} could not be fetched:`}
+              {' ' + t('{n} could not be fetched:', { n: imported.failed.length })}
               <ul>
                 {imported.failed.map((f) => (
                   <li key={f.url}>
@@ -142,15 +145,15 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
 
       <div className="feed-actions">
         <button className="ghost" onClick={onSubscribe}>
-          <Plus size={15} /> Subscribe
+          <Plus size={15} /> {t('Subscribe')}
         </button>
         <button className="ghost" disabled={busy !== null} onClick={() => file.current?.click()}>
-          <Upload size={15} /> Import OPML
+          <Upload size={15} /> {t('Import OPML')}
         </button>
-        <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label="OPML file" onChange={importFile} />
+        <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label={t('OPML file')} onChange={importFile} />
         {Boolean(feeds?.length) && (
-          <a className="ghost" href={opmlUrl()} download="Dispatch feeds.opml">
-            <Download size={15} /> Export OPML
+          <a className="ghost" href={opmlUrl()} download={t('Dispatch feeds.opml')}>
+            <Download size={15} /> {t('Export OPML')}
           </a>
         )}
       </div>

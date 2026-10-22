@@ -1,6 +1,7 @@
 import { Rss } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { api, type Feed } from './api'
+import { t } from './i18n'
 
 /** Follows a feed: its address, or a site's, which Dispatch looks for its feed on. */
 export function Subscribe({ onDone, onClose }: { onDone: (feed: Feed) => void; onClose: () => void }) {
@@ -38,24 +39,24 @@ export function Subscribe({ onDone, onClose }: { onDone: (feed: Feed) => void; o
           <Rss size={16} />
           <input
             autoFocus
-            aria-label="Feed or site address"
+            aria-label={t('Feed or site address')}
             value={url}
             onChange={(e) => (setUrl(e.target.value), setError(null))}
-            placeholder="Subscribe to a feed… its address, or the site’s"
+            placeholder={t('Subscribe to a feed… its address, or the site’s')}
             disabled={busy}
           />
         </label>
         <div className="palette-list">
           {busy ? (
             <div className="palette-item muted">
-              <span className="spinner inline" /> Looking for the feed…
+              <span className="spinner inline" /> {t('Looking for the feed…')}
             </div>
           ) : error ? (
             <div className="palette-item danger" role="alert">
               {error}
             </div>
           ) : (
-            <div className="palette-item muted">Press Enter to subscribe. New posts show under Feeds, without notifications.</div>
+            <div className="palette-item muted">{t('Press Enter to subscribe. New posts show under Feeds, without notifications.')}</div>
           )}
         </div>
       </form>

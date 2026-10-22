@@ -1,25 +1,48 @@
 import type { Folder } from './api'
+import { phrase, t } from './i18n'
 
+// In English; `roleName` gives them in the language shown.
 export const ROLE_NAMES: Record<string, string> = {
-  inbox: 'Inbox',
-  starred: 'Starred',
-  sent: 'Sent',
-  drafts: 'Drafts',
-  snoozed: 'Snoozed',
-  archive: 'Done',
-  all: 'All mail',
-  spam: 'Spam',
-  trash: 'Trash',
+  inbox: phrase('Inbox'),
+  starred: phrase('Starred'),
+  sent: phrase('Sent'),
+  drafts: phrase('Drafts'),
+  snoozed: phrase('Snoozed'),
+  archive: phrase('Done'),
+  all: phrase('All mail'),
+  spam: phrase('Spam'),
+  trash: phrase('Trash'),
   // Outlook's, where Teams keeps its chats; it goes among the user's own folders, as in Outlook, but no one can change it.
-  history: 'Conversation History',
+  history: phrase('Conversation History'),
 }
+
+/** The folders Exchange makes in every mailbox under names in the mailbox's language, by Graph's names for them (the server's `builtIn`). */
+const BUILT_IN_NAMES: Record<string, string> = {
+  outbox: phrase('Outbox'),
+  conversationhistory: phrase('Conversation History'),
+  syncissues: phrase('Sync Issues'),
+  conflicts: phrase('Conflicts'),
+  localfailures: phrase('Local Failures'),
+  serverfailures: phrase('Server Failures'),
+  rssfeeds: phrase('RSS Feeds'),
+  calendar: phrase('Calendar'),
+  contacts: phrase('Contacts'),
+  tasks: phrase('Tasks'),
+  notes: phrase('Notes'),
+  journal: phrase('Journal'),
+}
+
+/** A role's name in the language shown, such as Sent for every account's sent mail. */
+export const roleName = (role: string) => t(ROLE_NAMES[role] ?? role)
 // The order the sidebar lists them in, as Gmail and Outlook do.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
 /** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
 export const GMAIL_OWN = /^\[(?:Gmail|Google Mail)\]\//
 
-export const folderName = (f: Folder) => (f.role && ROLE_NAMES[f.role]) || f.name
+/** A folder's name as Dispatch shows it: by its role, or for Exchange's own folders in the language shown, else its own. */
+export const folderName = (f: Folder) =>
+  f.role && ROLE_NAMES[f.role] ? roleName(f.role) : f.builtIn && BUILT_IN_NAMES[f.builtIn] ? t(BUILT_IN_NAMES[f.builtIn]) : f.name
 
 /** The items in the order saved, those not in it after them in the order they came in. */
 export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {

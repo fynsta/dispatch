@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { t } from './i18n'
 
+/** A step's words come in the language shown. */
 export type TourStep = {
   /** What the step points at, a selector; the first match. */
   target: string
@@ -97,14 +99,14 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
       )}
       <div ref={card} className="tour-card" role="dialog" aria-label={step.title} style={place}>
         <div className="muted small">
-          {at + 1} of {steps.length}
+          {t('{step} of {steps}', { step: at + 1, steps: steps.length })}
         </div>
         <h3>{step.title}</h3>
         <p>{step.text}</p>
         <div className="tour-actions">
           {!last && (
             <button className="link" onClick={onClose}>
-              Skip tour
+              {t('Skip tour')}
             </button>
           )}
           <span className="spacer" />
@@ -114,7 +116,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
             </button>
           )}
           <button className="primary" onClick={next}>
-            {last ? 'Done' : 'Next'}
+            {last ? t('Done') : t('Next')}
           </button>
         </div>
       </div>

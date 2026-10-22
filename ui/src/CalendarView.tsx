@@ -4,6 +4,7 @@ import { api, query, type Account, type CalendarEvent, type CalendarInfo } from 
 import { addDays, daysOf, isAllDay, layoutDay, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, slotDraft, writableOf, type EventActions } from './Events'
+import { locale, phrase, t } from './i18n'
 import { titled, useKey } from './keys'
 import { linkify } from './Reader'
 
@@ -11,7 +12,10 @@ import { linkify } from './Reader'
 const HOUR = 48
 const OPENS_AT = 8
 
-const ANSWERS: Record<string, string> = { accepted: 'Going', tentative: 'Maybe', declined: 'Not going', 'needs-action': 'Not answered yet' }
+const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
+
+// The views' names, by their modes.
+const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), agenda: phrase('Agenda') }
 
 /** The occurrences of the calendars shown in a span, loaded again when `version` says something changed. */
 export function useOccurrences(from: Date, to: Date, version: number) {
@@ -137,22 +141,22 @@ export function DayColumn({
               width: `calc(${100 / columns}% - 4px)`,
               ...(moving && !moving.resize && { transform: `translate(${moving.dx}px, ${(moving.minutes / 60) * HOUR}px)` }),
             }}
-            title={`${o.summary || 'Untitled event'}\n${whenOf(o)}${o.location ? `\n${o.location}` : ''}`}
+            title={[o.summary || t('Untitled event'), whenOf(o), o.location].filter(Boolean).join('\n')}
             onPointerDown={(e) => down(e, o)}
             onPointerMove={moveTo}
             onPointerUp={() => up(o)}
             onPointerCancel={() => setDrag(null)}
             onClick={() => (dragged.current ? (dragged.current = false) : onOpen(o))}
           >
-            <span className="event-title">{o.summary || 'Untitled event'}</span>
+            <span className="event-title">{o.summary || t('Untitled event')}</span>
             {shownHeight >= 45 && <span className="event-when">{whenOf(o, day)}</span>}
             {onMove && movable?.(o) && <span className="event-resize" aria-hidden />}
           </button>
         )
       })}
       {proposedAt && (
-        <div className="event proposed" style={{ top: (proposedAt.top / 60) * HOUR, height: (proposedAt.height / 60) * HOUR - 2 }} aria-label={`Invitation: ${proposed!.summary}`}>
-          <span className="event-title">{proposed!.summary || 'Invitation'}</span>
+        <div className="event proposed" style={{ top: (proposedAt.top / 60) * HOUR, height: (proposedAt.height / 60) * HOUR - 2 }} aria-label={t('Invitation: {summary}', { summary: proposed!.summary })}>
+          <span className="event-title">{proposed!.summary || t('Invitation')}</span>
         </div>
       )}
       {sameDay(day, now) && <div className="now-line" style={{ top: (minutesOfDay(now) / 60) * HOUR }} />}
@@ -162,7 +166,7 @@ export function DayColumn({
 
 /** The hours down the side of the grid. */
 export function Hours() {
-  const label = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
+  const label = new Intl.DateTimeFormat(locale(), { hour: 'numeric' })
   return (
     <div className="hours" style={{ height: 24 * HOUR }}>
       {Array.from({ length: 23 }, (_, h) => (
@@ -205,7 +209,7 @@ function AllDay({
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
           <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
-            {o.summary || 'Untitled event'}
+            {o.summary || t('Untitled event')}
           </button>
         ))}
     </div>
@@ -228,60 +232,60 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
   }, [id, version])
   const invited = event && !event.mine && event.answer && event.writable && !event.cancelled
   return (
-    <aside className="event-detail" aria-label="Event" style={eventStyle(color)}>
-      <button className="icon close" onClick={onClose} title="Close  Esc">
+    <aside className="event-detail" aria-label={t('Event')} style={eventStyle(color)}>
+      <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
         <X size={16} />
       </button>
       {error && <p className="error">{error}</p>}
       {!event && !error && <span className="spinner" />}
       {event && (
         <>
-          <h2>{event.summary || 'Untitled event'}</h2>
+          <h2>{event.summary || t('Untitled event')}</h2>
           <p>
             {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, new Date(msOf(event.start)))}
             {' · '}
-            {new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(msOf(event.start)))}
+            {new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(msOf(event.start)))}
             {event.repeats && (
               <span className="muted">
                 {' '}
-                · <Repeat size={12} /> repeats
+                · <Repeat size={12} /> {t('repeats')}
               </span>
             )}
           </p>
           <p className="muted small calendar-name">
             <span className="dot" /> {event.calendarName}
           </p>
-          {event.cancelled && <p className="tag">Cancelled</p>}
+          {event.cancelled && <p className="tag">{t('Cancelled')}</p>}
           {actions && event.writable && (
             <div className="event-actions">
               {event.mine && (
-                <button className="ghost" title={titled('Edit', key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
-                  <Pencil size={13} /> Edit
+                <button className="ghost" title={titled(t('Edit'), key('calendar-edit'))} onClick={() => actions.edit(event.id)}>
+                  <Pencil size={13} /> {t('Edit')}
                 </button>
               )}
-              <button className="ghost" title={titled('Delete', key('calendar-delete'))} onClick={() => actions.remove(event)}>
-                <Trash2 size={13} /> Delete
+              <button className="ghost" title={titled(t('Delete'), key('calendar-delete'))} onClick={() => actions.remove(event)}>
+                <Trash2 size={13} /> {t('Delete')}
               </button>
             </div>
           )}
           {actions && invited && (
-            <div className="invite-answers" role="group" aria-label="Going?">
+            <div className="invite-answers" role="group" aria-label={t('Going?')}>
               {(
                 [
-                  ['accepted', 'Yes', 'calendar-yes'],
-                  ['tentative', 'Maybe', 'calendar-maybe'],
-                  ['declined', 'No', 'calendar-no'],
+                  ['accepted', phrase('Yes'), 'calendar-yes'],
+                  ['tentative', phrase('Maybe'), 'calendar-maybe'],
+                  ['declined', phrase('No'), 'calendar-no'],
                 ] as const
               ).map(([value, label, shortcut]) => (
-                <button key={value} className="ghost" aria-pressed={event.answer === value} title={titled(label, key(shortcut))} onClick={() => actions.answer(event, value)}>
-                  {label}
+                <button key={value} className="ghost" aria-pressed={event.answer === value} title={titled(t(label), key(shortcut))} onClick={() => actions.answer(event, value)}>
+                  {t(label)}
                 </button>
               ))}
             </div>
           )}
           {event.meeting && (
             <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
-              <Video size={15} /> Join
+              <Video size={15} /> {t('Join')}
             </a>
           )}
           {event.location && (
@@ -291,14 +295,14 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
           )}
           {event.organizer && (
             <p className="small">
-              <span className="muted">Organizer</span> {event.organizer.name || event.organizer.address}
+              <span className="muted">{t('Organizer')}</span> {event.organizer.name || event.organizer.address}
             </p>
           )}
           {event.attendees.length > 0 && (
             <ul className="attendees small">
               {event.attendees.map((a) => (
                 <li key={a.address}>
-                  {a.name || a.address} <span className="muted">{ANSWERS[a.status] ?? a.status}</span>
+                  {a.name || a.address} <span className="muted">{ANSWERS[a.status] ? t(ANSWERS[a.status]) : a.status}</span>
                 </li>
               ))}
             </ul>
@@ -437,27 +441,27 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
       <div className="calendar-head">
         <h1>{titleOf(mode, days)}</h1>
         <div className="calendar-nav">
-          <button className="icon" title={titled('Back', key('calendar-back'))} aria-label="Back" onClick={() => setAnchor((a) => step(mode, a, -1))}>
+          <button className="icon" title={titled(t('Back'), key('calendar-back'))} aria-label={t('Back')} onClick={() => setAnchor((a) => step(mode, a, -1))}>
             <ChevronLeft size={16} />
           </button>
-          <button className="ghost" title={titled('Today', key('calendar-today'))} onClick={() => setAnchor(startOfDay(new Date()))}>
-            Today
+          <button className="ghost" title={titled(t('Today'), key('calendar-today'))} onClick={() => setAnchor(startOfDay(new Date()))}>
+            {t('Today')}
           </button>
-          <button className="icon" title={titled('Ahead', key('calendar-ahead'))} aria-label="Ahead" onClick={() => setAnchor((a) => step(mode, a, 1))}>
+          <button className="icon" title={titled(t('Ahead'), key('calendar-ahead'))} aria-label={t('Ahead')} onClick={() => setAnchor((a) => step(mode, a, 1))}>
             <ChevronRight size={16} />
           </button>
         </div>
-        <div className="segmented" role="group" aria-label="View">
+        <div className="segmented" role="group" aria-label={t('View')}>
           {(['day', 'week', 'agenda'] as Mode[]).map((m) => (
-            <button key={m} aria-pressed={mode === m} title={titled(m[0].toUpperCase() + m.slice(1), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
-              {m[0].toUpperCase() + m.slice(1)}
+            <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
+              {t(MODES[m])}
             </button>
           ))}
         </div>
-        <button className="icon" title={titled('New event', key('calendar-new'))} aria-label="New event" onClick={() => actions.create()}>
+        <button className="icon" title={titled(t('New event'), key('calendar-new'))} aria-label={t('New event')} onClick={() => actions.create()}>
           <Plus size={16} />
         </button>
-        <button className="icon" title="Manage calendars" aria-label="Manage calendars" onClick={onManage}>
+        <button className="icon" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
       </div>
@@ -465,10 +469,10 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
       {!calendars.length ? (
         <div className="calendar-empty">
           <CalendarDays size={28} />
-          <p>No calendars yet.</p>
-          <p className="muted small">Show an IMAP account’s calendars, or subscribe to one by its address.</p>
+          <p>{t('No calendars yet.')}</p>
+          <p className="muted small">{t('Show an IMAP account’s calendars, or subscribe to one by its address.')}</p>
           <button className="ghost" onClick={onManage}>
-            Set up calendars
+            {t('Set up calendars')}
           </button>
         </div>
       ) : (
@@ -479,13 +483,13 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
                 const events = list.filter((o) => onDay(o, day))
                 return (
                   <section key={day.getTime()} className={sameDay(day, new Date()) ? 'agenda-day today' : 'agenda-day'}>
-                    <h3>{new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
-                    {events.length === 0 && <p className="muted small">Nothing</p>}
+                    <h3>{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</h3>
+                    {events.length === 0 && <p className="muted small">{t('Nothing')}</p>}
                     {events.map((o) => (
                       <button key={o.id} role="listitem" className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} onClick={() => openOne(o)}>
                         <span className="dot" />
-                        <span className="agenda-when">{isAllDay(o, day) ? 'All day' : whenOf(o, day)}</span>
-                        <span className="agenda-what">{o.summary || 'Untitled event'}</span>
+                        <span className="agenda-when">{isAllDay(o, day) ? t('All day') : whenOf(o, day)}</span>
+                        <span className="agenda-what">{o.summary || t('Untitled event')}</span>
                         {o.location && <span className="muted agenda-where">{o.location}</span>}
                       </button>
                     ))}
@@ -499,7 +503,7 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
                 <span className="gutter" />
                 {days.map((day) => (
                   <div key={day.getTime()} className={sameDay(day, new Date()) ? 'week-day today' : 'week-day'}>
-                    <span className="weekday">{new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(day)}</span>
+                    <span className="weekday">{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
                     <span className="date">{day.getDate()}</span>
                     <AllDay day={day} occurrences={list} colors={colors} selected={selected} onOpen={openOne} onNew={(d) => actions.create(dayDraft(d), true)} />
                   </div>
@@ -526,7 +530,7 @@ export const CalendarView = forwardRef<CalendarHandle, { calendars: CalendarInfo
           {opened && <EventDetail id={opened.id} color={colors(opened)} version={version} actions={actions} onClose={() => setOpen(null)} />}
         </div>
       )}
-      {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">Every calendar is hidden; Manage calendars shows them.</p>}
+      {calendars.length > 0 && !shown.length && <p className="muted small calendar-note">{t('Every calendar is hidden; Manage calendars shows them.')}</p>}
     </div>
   )
 })

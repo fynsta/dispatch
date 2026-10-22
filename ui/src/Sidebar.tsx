@@ -2,7 +2,8 @@ import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, Cloud
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
-import { folderName, GMAIL_OWN, moved, ROLE_NAMES, sidebarFolders } from './folders'
+import { folderName, GMAIL_OWN, moved, roleName, sidebarFolders } from './folders'
+import { phrase, t } from './i18n'
 import type { Command } from './Palette'
 import { titled, useKey } from './keys'
 
@@ -251,27 +252,27 @@ export function Sidebar({
       >
         {isValidElement(Icon) ? Icon : <Icon size={15} style={color ? { color } : undefined} />}
         <span className="name">{label}</span>
-        {alert && <CircleAlert size={13} className="alert" aria-label="Could not be fetched" />}
+        {alert && <CircleAlert size={13} className="alert" aria-label={t('Could not be fetched')} />}
         {count > 0 && <span className="count">{count}</span>}
       </button>
     )
   }
 
   return (
-    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label="Accounts" {...nowhere}>
+    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label={t('Accounts')} {...nowhere}>
       <div className="sidebar-top">
-        <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
+        <button className="icon" title={titled(t('Hide sidebar'), key('sidebar'))} aria-label={t('Hide sidebar')} onClick={onHide}>
           <PanelLeftClose size={16} />
         </button>
       </div>
       <div className="sidebar-list">
         {addLine && (
           <div className="sidebar-add">
-            <button className="item" title={rail ? 'Add account' : undefined} aria-label={rail ? 'Add account' : undefined} onClick={onAdd}>
+            <button className="item" title={rail ? t('Add account') : undefined} aria-label={rail ? t('Add account') : undefined} onClick={onAdd}>
               <Plus size={15} />
-              <span className="name">Add account</span>
+              <span className="name">{t('Add account')}</span>
             </button>
-            <button className="icon small" title="Hide this; ⌘K → Add account still adds one" aria-label="Hide Add account" onClick={onDismissAdd}>
+            <button className="icon small" title={t('Hide this; ⌘K → Add account still adds one')} aria-label={t('Hide Add account')} onClick={onDismissAdd}>
               <X size={13} />
             </button>
           </div>
@@ -279,12 +280,12 @@ export function Sidebar({
         {together && (
           <section className="sidebar-account sidebar-together">
             <div className="account-head">
-              <button className="toggle" aria-expanded={!collapsed.includes(ALL_ACCOUNTS)} title={rail ? 'All accounts' : undefined} onClick={() => onCollapse(ALL_ACCOUNTS)}>
+              <button className="toggle" aria-expanded={!collapsed.includes(ALL_ACCOUNTS)} title={rail ? t('All accounts') : undefined} onClick={() => onCollapse(ALL_ACCOUNTS)}>
                 <ChevronRight size={13} className="chevron" />
                 <span className="badge together" aria-hidden>
                   <Layers size={11} strokeWidth={2.75} />
                 </span>
-                <span className="name">All accounts</span>
+                <span className="name">{t('All accounts')}</span>
                 {collapsed.includes(ALL_ACCOUNTS) && total > 0 && <span className="count">{total}</span>}
               </button>
               <AddAccount onAdd={onAdd} />
@@ -292,8 +293,8 @@ export function Sidebar({
             {!collapsed.includes(ALL_ACCOUNTS) &&
               TOGETHER.filter((role) => role === 'inbox' || accounts.some((a) => folders[a.id]?.some((f) => f.role === role))).map((role) =>
                 role === 'inbox'
-                  ? item({}, 'Inbox', Inbox, total, 0, rail ? 'Inbox, all accounts' : undefined)
-                  : item({ role }, ROLE_NAMES[role], ICONS[role], 0, 0, rail ? `${ROLE_NAMES[role]}, all accounts` : undefined),
+                  ? item({}, roleName('inbox'), Inbox, total, 0, rail ? t('{folder}, all accounts', { folder: roleName('inbox') }) : undefined)
+                  : item({ role }, roleName(role), ICONS[role], 0, 0, rail ? t('{folder}, all accounts', { folder: roleName(role) }) : undefined),
               )}
           </section>
         )}
@@ -310,14 +311,14 @@ export function Sidebar({
                   {!open && unread[a.id] > 0 && <span className="count">{unread[a.id]}</span>}
                 </button>
                 {(offline.includes(a.id) || waiting.includes(a.id)) && <OfflineSign offline={offline.includes(a.id)} onClick={() => onOffline(a.id)} />}
-                <button className="icon small" title="Account settings" aria-label={`Settings for ${name}`} onClick={() => onSettings(a.id)}>
+                <button className="icon small" title={t('Account settings')} aria-label={t('Settings for {name}', { name })} onClick={() => onSettings(a.id)}>
                   <Settings2 size={13} />
                 </button>
               </div>
               {open &&
                 listed(a).map(({ folder: f, depth, parent }, i, all) => {
                   const dragged = { account: a.id, folder: f.path, parent }
-                  if (f.role === 'inbox') return item({ account: a.id }, 'Inbox', Inbox, unread[a.id], 0, undefined, dragged)
+                  if (f.role === 'inbox') return item({ account: a.id }, roleName('inbox'), Inbox, unread[a.id], 0, undefined, dragged)
                   // Gmail's own folders are labels, as Gmail shows them: a tag in the label's color, under a heading of their own.
                   const gmailLabel = a.kind === 'google' && !f.role && !GMAIL_OWN.test(f.path)
                   const row = item(
@@ -332,7 +333,7 @@ export function Sidebar({
                     shownColor(f.color),
                   )
                   const first = gmailLabel && !all.slice(0, i).some(({ folder }) => !folder.role && !GMAIL_OWN.test(folder.path))
-                  return first ? [<div key="labels" className="sidebar-heading">Labels</div>, row] : row
+                  return first ? [<div key="labels" className="sidebar-heading">{t('Labels')}</div>, row] : row
                 })}
             </section>
           )
@@ -355,16 +356,16 @@ export function Sidebar({
         <div className="sidebar-foot">
           {calendar && (
             <div className="sidebar-calendar">
-              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled('Calendar', key('calendar'))} onClick={onCalendar}>
+              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={onCalendar}>
                 <CalendarDays size={15} />
-                <span className="name">Calendar</span>
+                <span className="name">{t('Calendar')}</span>
               </button>
-              <button className="icon small" title="Manage calendars" aria-label="Manage calendars" onClick={onManageCalendars}>
+              <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
                 <Settings2 size={13} />
               </button>
             </div>
           )}
-          {people && item({ account: CONTACTS }, 'People', Users, 0, 0, titled('People', key('contacts')))}
+          {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
         </div>
       )}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
@@ -373,7 +374,7 @@ export function Sidebar({
 }
 
 const AddAccount = ({ onAdd }: { onAdd: () => void }) => (
-  <button className="icon small" title="Add account" aria-label="Add account" onClick={onAdd}>
+  <button className="icon small" title={t('Add account')} aria-label={t('Add account')} onClick={onAdd}>
     <Plus size={13} />
   </button>
 )
@@ -383,7 +384,7 @@ const AddAccount = ({ onAdd }: { onAdd: () => void }) => (
  * means. Clicking it lists what waits, to call off, and tries again.
  */
 function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => void }) {
-  const title = offline ? 'Offline: Dispatch can’t reach this account’s server. What you do waits until it can.' : 'Catching up on what you did offline.'
+  const title = offline ? t('Offline: Dispatch can’t reach this account’s server. What you do waits until it can.') : t('Catching up on what you did offline.')
   return (
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
@@ -440,6 +441,9 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 }
 
 const FEED_ICONS: Record<string, LucideIcon> = { inbox: Rss, unread: CircleDot, starred: Star }
+/** The names of the feeds' own folders, by role, in English as the server has them; `t` gives them in the language shown. */
+const FEED_NAMES: Record<string, string> = { inbox: phrase('All feeds'), unread: phrase('Unread'), starred: phrase('Starred') }
+const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.role]) : f.name)
 
 /**
  * The feeds, below the accounts and set apart from them: all feeds, Unread and Starred, then a line, then each feed. Its head
@@ -468,18 +472,18 @@ function FeedsSection({
   return (
     <section className="sidebar-account sidebar-feeds">
       <div className="account-head">
-        <button className="toggle" aria-expanded={open} title={rail ? 'Feeds' : undefined} onClick={onCollapse}>
+        <button className="toggle" aria-expanded={open} title={rail ? t('Feeds') : undefined} onClick={onCollapse}>
           <ChevronRight size={13} className="chevron" />
           <span className="badge feeds" aria-hidden>
             <Rss size={11} strokeWidth={2.75} />
           </span>
-          <span className="name">Feeds</span>
+          <span className="name">{t('Feeds')}</span>
           {!open && unread.INBOX > 0 && <span className="count">{unread.INBOX}</span>}
         </button>
-        <button className="icon small" title="Subscribe to a feed" aria-label="Subscribe to a feed" onClick={onSubscribe}>
+        <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
           <Plus size={13} />
         </button>
-        <button className="icon small" title="Manage feeds" aria-label="Manage feeds" onClick={onManage}>
+        <button className="icon small" title={t('Manage feeds')} aria-label={t('Manage feeds')} onClick={onManage}>
           <Settings2 size={13} />
         </button>
       </div>
@@ -489,8 +493,8 @@ function FeedsSection({
             .filter((f) => f.role)
             .map((f) =>
               f.role === 'inbox'
-                ? item({ account: FEEDS }, f.name, Rss)
-                : item({ account: FEEDS, folder: f.path }, f.name, FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
+                ? item({ account: FEEDS }, feedName(f), Rss)
+                : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
             )}
           <hr className="feeds-divider" />
           {(folders ?? [])

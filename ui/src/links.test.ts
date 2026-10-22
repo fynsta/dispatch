@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Folder, Identity } from './api'
+import { setLanguage } from './i18n'
 import { parseLink, resolveLink, type AppLink } from './links'
 
 const mail = { to: '', cc: '', bcc: '', subject: '', body: '' }
@@ -101,6 +102,17 @@ describe('where a link goes', () => {
     expect(resolve('dispatch://open?account=me@home.org&folder=Done')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
     expect(resolve('dispatch://open?folder=projects/acme')).toEqual({ view: { account: 'a2', folder: 'Projects/Acme' } })
     expect(resolve('dispatch://open?folder=Acme')).toEqual({ view: { account: 'a2', folder: 'Projects/Acme' } })
+  })
+
+  it('finds a folder by the name Dispatch gives it in German too, and by its English name still', () => {
+    setLanguage('de')
+    try {
+      expect(resolve('dispatch://open?account=me@home.org&folder=Erledigt')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
+      expect(resolve('dispatch://open?account=me@home.org&folder=Done')).toEqual({ view: { account: 'a1', folder: 'Archive' } })
+      expect(resolve('dispatch://open?folder=sent')).toEqual({ pick: 'Gesendet' })
+    } finally {
+      setLanguage('en')
+    }
   })
 
   it('leaves the pick to the palette for a folder several accounts have', () => {

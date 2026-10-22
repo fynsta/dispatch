@@ -1,6 +1,7 @@
 import type { Account, EventDraft, Folder, Identity } from './api'
 import { addDays, dayKey, startOfDay, type Mode } from './calendar'
-import { ROLE_NAMES } from './folders'
+import { ROLE_NAMES, roleName } from './folders'
+import { t } from './i18n'
 import { parseMailto, type MailLink } from './mailto'
 import type { View } from './Sidebar'
 
@@ -95,9 +96,12 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 const accountNamed = (accounts: Account[], name: string) =>
   accounts.find((a) => same(a.email, name)) ?? accounts.find((a) => same(a.label ?? '', name) || same(a.name, name))
 
-/** A folder by its role, by the name Dispatch shows for that role (Done for the archive), or by its path or name. */
+/**
+ * A folder by its role, by the name Dispatch shows for that role (Done for the archive), in English or the language shown,
+ * or by its path or name.
+ */
 function foldersNamed(folders: Folder[], name: string) {
-  const role = Object.keys(ROLE_NAMES).find((r) => same(r, name) || same(ROLE_NAMES[r], name))
+  const role = Object.keys(ROLE_NAMES).find((r) => same(r, name) || same(ROLE_NAMES[r], name) || same(roleName(r), name))
   if (role) {
     const found = folders.filter((f) => f.role === role)
     if (found.length) return found
@@ -115,23 +119,27 @@ export function resolveLink(
   if (link.action === 'compose') {
     if (!link.from) {
       const accountId = current ?? accounts[0]?.id
-      return accountId ? { compose: { accountId, mail: link.mail } } : { error: 'Add an account to write from.' }
+      return accountId ? { compose: { accountId, mail: link.mail } } : { error: t('Add an account to write from.') }
     }
     const account = accountNamed(accounts, link.from)
     if (account) return { compose: { accountId: account.id, mail: link.mail } }
     const owner = accounts.find((a) => identities[a.id]?.some((i) => same(i.email, link.from)))
     if (owner) return { compose: { accountId: owner.id, from: link.from.toLowerCase(), mail: link.mail } }
-    return { error: `There is no account or address ${link.from} to write from.` }
+    return { error: t('There is no account or address {name} to write from.', { name: link.from }) }
   }
   const account = link.account ? accountNamed(accounts, link.account) : undefined
-  if (link.account && !account) return { error: `There is no account ${link.account}.` }
+  if (link.account && !account) return { error: t('There is no account {name}.', { name: link.account }) }
   const inAccount: View = account ? { account: account.id } : {}
   if (link.action === 'search') return { view: inAccount, search: link.query }
   // The inbox of no account in particular is all of them together, as G I shows it.
   if (!link.folder || (!account && same(link.folder, 'inbox'))) return { view: inAccount }
   const found = (account ? [account] : accounts).flatMap((a) => foldersNamed(folders[a.id] ?? [], link.folder).map((f) => ({ account: a.id, folder: f })))
-  if (!found.length) return { error: `There is no folder ${link.folder}${account ? ` in ${account.email}` : ''}.` }
-  if (found.length > 1) return { pick: found[0].folder.role ? ROLE_NAMES[found[0].folder.role] : link.folder }
+  if (!found.length) return {
+      error: account
+        ? t('There is no folder {folder} in {account}.', { folder: link.folder, account: account.email })
+        : t('There is no folder {folder}.', { folder: link.folder }),
+    }
+  if (found.length > 1) return { pick: found[0].folder.role ? roleName(found[0].folder.role) : link.folder }
   const [{ account: id, folder }] = found
   return { view: folder.role === 'inbox' ? { account: id } : { account: id, folder: folder.path } }
 }

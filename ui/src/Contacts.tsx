@@ -1,6 +1,7 @@
 import { Ellipsis, Search } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { displayName, type Correspondent } from './api'
+import { t } from './i18n'
 import { shortDate } from './MessageList'
 import { Avatar } from './Reader'
 import { Empty } from './EmptyArt'
@@ -64,16 +65,16 @@ export function Contacts({ contacts, total, filter, index, field, onFilter, onSe
     <div className="contacts">
       <label className="contacts-filter">
         <Search size={15} />
-        <input ref={field} aria-label="Find someone" placeholder="Find someone by name, address or organisation" value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
+        <input ref={field} aria-label={t('Find someone')} placeholder={t('Find someone by name, address or organisation')} value={filter} onChange={(e) => onFilter(e.target.value)} onKeyDown={onKey} />
       </label>
       {!contacts ? (
         <div className="empty">
           <span className="spinner" />
         </div>
       ) : !contacts.length ? (
-        <Empty kind={total ? 'search' : 'people'}>{total ? 'Nobody matches.' : 'The people you write to show here.'}</Empty>
+        <Empty kind={total ? 'search' : 'people'}>{total ? t('Nobody matches.') : t('The people you write to show here.')}</Empty>
       ) : (
-        <div className="list" ref={list} role="listbox" aria-label="People">
+        <div className="list" ref={list} role="listbox" aria-label={t('People')}>
           {contacts.map((c, i) => {
             const place = [c.title, c.organization].filter(Boolean).join(' · ') || c.domain
             return (
@@ -93,10 +94,10 @@ export function Contacts({ contacts, total, filter, index, field, onFilter, onSe
                   <span className="muted">{c.address}</span>
                 </span>
                 <span className="place muted">{place}</span>
-                <span className="date" title={c.count ? `${c.fromYou} from you, ${c.fromThem} from them` : 'A saved contact'}>
-                  {c.count ? `${c.count} · ${shortDate(c.last!)}` : 'Saved'}
+                <span className="date" title={c.count ? t('{fromYou} from you, {fromThem} from them', { fromYou: c.fromYou, fromThem: c.fromThem }) : t('A saved contact')}>
+                  {c.count ? `${c.count} · ${shortDate(c.last!)}` : t('Saved')}
                 </span>
-                <button className="icon small more" title="Actions  ." aria-label={`Actions for ${c.name || c.address}`} onClick={menu(c, i)}>
+                <button className="icon small more" title={t('Actions  .')} aria-label={t('Actions for {name}', { name: c.name || c.address })} onClick={menu(c, i)}>
                   <Ellipsis size={15} />
                 </button>
               </div>

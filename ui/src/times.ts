@@ -1,3 +1,5 @@
+import { locale, t } from './i18n'
+
 /** A time to snooze until or send at, with its name in the picker. */
 export type Choice = { label: string; at: Date }
 
@@ -5,15 +7,40 @@ export type Choice = { label: string; at: Date }
 const MORNING = 8
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+// German, where its names start otherwise: März, Mai, Oktober, Dezember; the rest start as the English do.
+const MONATE: Record<string, number> = { mär: 2, mai: 4, okt: 9, dez: 11 }
+const monthOf = (name: string) => (MONTHS.includes(name) ? MONTHS.indexOf(name) : MONATE[name])
+// Montag or Mo: German weekdays by their first two letters, Sunday first as in DAYS.
+const TAGE = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa']
+const WOCHENTAGE = 'sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|so|mo|di|mi|do|fr|sa'
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const UNITS: [RegExp, number][] = [
-  [/^(m|mins?|minutes?)$/, MINUTE],
-  [/^(h|hrs?|hours?)$/, 60 * MINUTE],
-  [/^(d|days?)$/, DAY],
-  [/^(w|wks?|weeks?)$/, 7 * DAY],
+  [/^(m|mins?|minutes?|minuten?)$/, MINUTE],
+  [/^(h|hrs?|hours?|std|stunden?)$/, 60 * MINUTE],
+  [/^(d|days?|tag|tagen?)$/, DAY],
+  [/^(w|wks?|weeks?|wochen?)$/, 7 * DAY],
 ]
-const PARTS: Record<string, number> = { morning: 8, noon: 12, afternoon: 13, evening: 18, tonight: 20, night: 20 }
+const PARTS: Record<string, number> = {
+  morning: 8,
+  noon: 12,
+  afternoon: 13,
+  evening: 18,
+  tonight: 20,
+  night: 20,
+  // German: morgen früh, Freitag nachmittag, heute Abend.
+  morgens: 8,
+  früh: 8,
+  vormittag: 10,
+  vormittags: 10,
+  mittag: 12,
+  mittags: 12,
+  nachmittag: 13,
+  nachmittags: 13,
+  abend: 18,
+  abends: 18,
+  nacht: 20,
+}
 
 /** `days` from `base`, at `hour`:`minute`. */
 function on(base: Date, days: number, hour: number, minute = 0) {
@@ -32,22 +59,22 @@ export function snoozeChoices(now = new Date()): Choice[] {
   const nextMonth = on(now, 0, MORNING)
   nextMonth.setMonth(nextMonth.getMonth() + 1)
   return [
-    ...(later.getDate() === now.getDate() && later.getHours() <= 21 ? [{ label: 'Later today', at: later }] : []),
-    ...(now.getHours() < 16 ? [{ label: 'This evening', at: on(now, 0, 18) }] : []),
-    { label: 'Tomorrow', at: on(now, 1, MORNING) },
-    ...(now.getDay() >= 1 && now.getDay() <= 4 ? [{ label: 'This weekend', at: on(now, ahead(now, 6), MORNING) }] : []),
-    { label: 'Next week', at: on(now, ahead(now, 1), MORNING) },
-    { label: 'Next month', at: nextMonth },
+    ...(later.getDate() === now.getDate() && later.getHours() <= 21 ? [{ label: t('Later today'), at: later }] : []),
+    ...(now.getHours() < 16 ? [{ label: t('This evening'), at: on(now, 0, 18) }] : []),
+    { label: t('Tomorrow'), at: on(now, 1, MORNING) },
+    ...(now.getDay() >= 1 && now.getDay() <= 4 ? [{ label: t('This weekend'), at: on(now, ahead(now, 6), MORNING) }] : []),
+    { label: t('Next week'), at: on(now, ahead(now, 1), MORNING) },
+    { label: t('Next month'), at: nextMonth },
   ]
 }
 
 /** When a message can go: within the hour, tomorrow morning or afternoon, or Monday morning. */
 export function sendChoices(now = new Date()): Choice[] {
   const choices = [
-    { label: 'In an hour', at: new Date(now.getTime() + 60 * MINUTE) },
-    { label: 'Tomorrow morning', at: on(now, 1, MORNING) },
-    { label: 'Tomorrow afternoon', at: on(now, 1, 13) },
-    { label: 'Monday morning', at: on(now, ahead(now, 1), MORNING) },
+    { label: t('In an hour'), at: new Date(now.getTime() + 60 * MINUTE) },
+    { label: t('Tomorrow morning'), at: on(now, 1, MORNING) },
+    { label: t('Tomorrow afternoon'), at: on(now, 1, 13) },
+    { label: t('Monday morning'), at: on(now, ahead(now, 1), MORNING) },
   ]
   return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
 }
@@ -55,17 +82,18 @@ export function sendChoices(now = new Date()): Choice[] {
 /** When a message comes back if nobody has answered it: tomorrow, in three days, next week or in two weeks, each in the morning. */
 export function remindChoices(now = new Date()): Choice[] {
   const choices = [
-    { label: 'Tomorrow', at: on(now, 1, MORNING) },
-    { label: 'In 3 days', at: on(now, 3, MORNING) },
-    { label: 'Next week', at: on(now, ahead(now, 1), MORNING) },
-    { label: 'In 2 weeks', at: on(now, 14, MORNING) },
+    { label: t('Tomorrow'), at: on(now, 1, MORNING) },
+    { label: t('In 3 days'), at: on(now, 3, MORNING) },
+    { label: t('Next week'), at: on(now, ahead(now, 1), MORNING) },
+    { label: t('In 2 weeks'), at: on(now, 14, MORNING) },
   ]
   return choices.filter((c, i) => !choices.slice(0, i).some((d) => d.at.getTime() === c.at.getTime()))
 }
 
 /**
  * A time as people type it: "in 2 hours", "3h", "tomorrow", "fri 3pm", "next week", "15:30", "3.11.", "3.11. 9:00",
- * "nov 3", "2026-11-03". Null for what it cannot read, or for a time already past.
+ * "nov 3", "2026-11-03", and in German as well: "in 2 Stunden", "morgen 9 Uhr", "übermorgen", "Fr 15 Uhr",
+ * "nächste Woche", "3. November". Null for what it cannot read, or for a time already past.
  */
 export function parse(input: string, now = new Date()): Date | null {
   return read(input, now)?.at ?? null
@@ -78,10 +106,10 @@ export function parse(input: string, now = new Date()): Date | null {
 export function read(input: string, now = new Date(), { past = false } = {}): { at: Date; timed: boolean } | null {
   let text = ` ${input.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')} `
 
-  const relative = text.match(/^ (?:in )?(\d+(?:\.\d+)?|an?) ?([a-z]+) $/)
+  const relative = text.match(/^ (?:in )?(\d+(?:\.\d+)?|an?|eine[mnr]?) ?([a-z]+) $/)
   const unit = relative && UNITS.find(([pattern]) => pattern.test(relative[2]))?.[1]
   if (relative && unit) {
-    const count = /^an?$/.test(relative[1]) ? 1 : Number(relative[1])
+    const count = /^(an?|eine[mnr]?)$/.test(relative[1]) ? 1 : Number(relative[1])
     // Whole days keep the time of day, across a change to or from summer time too.
     const days = (count * unit) / DAY
     return Number.isInteger(days) ? { at: on(now, days, now.getHours(), now.getMinutes()), timed: false } : { at: new Date(now.getTime() + count * unit), timed: true }
@@ -103,7 +131,7 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
     got.day = found
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
-  const month = `(${MONTHS.join('|')})[a-z]*\\.?`
+  const month = `(${[...MONTHS, ...Object.keys(MONATE)].join('|')})[a-zä]*\\.?`
 
   take(/ (\d{4})-(\d{1,2})-(\d{1,2}) /, (m) => date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), true))
   take(/ (\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2})?)? /, (m) => date(fullYear(m[3]), Number(m[2]) - 1, Number(m[1]), Boolean(m[3])))
@@ -111,31 +139,34 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
     const monthFirst = navigator.language === 'en-US'
     date(fullYear(m[3]), Number(monthFirst ? m[1] : m[2]) - 1, Number(monthFirst ? m[2] : m[1]), Boolean(m[3]))
   })
-  take(new RegExp(` (\\d{1,2})(?:st|nd|rd|th)? ${month}(?: (\\d{4}))? `), (m) => date(fullYear(m[3]), MONTHS.indexOf(m[2]), Number(m[1]), Boolean(m[3])))
-  take(new RegExp(` ${month} (\\d{1,2})(?:st|nd|rd|th)?(?: (\\d{4}))? `), (m) => date(fullYear(m[3]), MONTHS.indexOf(m[1]), Number(m[2]), Boolean(m[3])))
-  take(/ today /, () => (got.day = on(now, 0, MORNING)))
-  take(/ (tomorrow|tmrw?) /, () => (got.day = on(now, 1, MORNING)))
-  take(/ next week /, () => (got.day = on(now, ahead(now, 1), MORNING)))
-  take(/ (this )?weekend /, () => (got.day = on(now, ahead(now, 6), MORNING)))
-  take(/ next month /, () => {
+  take(new RegExp(` (\\d{1,2})(?:st|nd|rd|th|\\.)? ${month}(?: (\\d{4}))? `), (m) => date(fullYear(m[3]), monthOf(m[2]), Number(m[1]), Boolean(m[3])))
+  take(new RegExp(` ${month} (\\d{1,2})(?:st|nd|rd|th)?(?: (\\d{4}))? `), (m) => date(fullYear(m[3]), monthOf(m[1]), Number(m[2]), Boolean(m[3])))
+  take(/ (today|heute) /, () => (got.day = on(now, 0, MORNING)))
+  take(/ übermorgen /, () => (got.day = on(now, 2, MORNING)))
+  take(/ (tomorrow|tmrw?|morgen) /, () => (got.day = on(now, 1, MORNING)))
+  take(/ (next week|nächste woche|kommende woche) /, () => (got.day = on(now, ahead(now, 1), MORNING)))
+  take(/ ((this )?weekend|(am |dieses |(am )?kommenden )?wochenende) /, () => (got.day = on(now, ahead(now, 6), MORNING)))
+  // Before the weekdays, which would take Monat for a Monday.
+  take(/ (next month|nächsten monat|nächster monat|kommenden monat) /, () => {
     got.day = on(now, 0, MORNING)
     got.day.setMonth(got.day.getMonth() + 1)
   })
   take(new RegExp(` (?:next |on )?(${DAYS.join('|')})[a-z]* `), (m) => (got.day = on(now, ahead(now, DAYS.indexOf(m[1])), MORNING)))
-  take(/ (?:at )?(\d{1,2})(?::(\d{2}))? ?(am|pm)? /, (m) => {
+  take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${WOCHENTAGE})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
+  take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
     const hour = Number(m[1])
-    // 12 am is midnight and 12 pm noon; 13 pm is no time at all.
-    got.hour = !m[3] ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
+    // 12 am is midnight and 12 pm noon; 13 pm is no time at all. 15 Uhr is the 24-hour clock's.
+    got.hour = !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
     got.minute = Number(m[2] ?? 0)
   })
-  take(new RegExp(` (?:in the |this )?(${Object.keys(PARTS).join('|')}) `), (m) => {
+  take(new RegExp(` (?:in the |this |am )?(${Object.keys(PARTS).join('|')}) `), (m) => {
     got.hour ??= PARTS[m[1]]
     if (m[1] === 'tonight') got.day ??= on(now, 0, MORNING)
   })
 
   const { day, hour, minute, wrong } = got
   // Anything left unread means the text was not a time.
-  if (wrong || text.replace(/\b(at|on|in)\b/g, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
+  if (wrong || text.replace(/\b(at|on|in|um|am)\b/g, '').trim() || (!day && hour === null) || minute > 59 || (hour ?? 0) > 23) return null
   if (!day) {
     // A time alone is the next time it comes round.
     const today = on(now, 0, hour!, minute)
@@ -149,17 +180,17 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
 // A 12-hour clock says 2:05 PM, a 24-hour one 02:05, as the Mac does.
 const twelveHour = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
 /** The time of day as the clock here says it. */
-export const clock = (date: Date) => date.toLocaleTimeString(undefined, { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
+export const clock = (date: Date) => date.toLocaleTimeString(locale(), { hour: twelveHour ? 'numeric' : '2-digit', minute: '2-digit' })
 
 /** "Today, 15:00", "Tomorrow, 08:00", "Fri, 08:00" within the week, else with the date. */
 export function describe(date: Date, now = new Date()) {
   const time = clock(date)
   const days = Math.round((on(date, 0, 0).getTime() - on(now, 0, 0).getTime()) / DAY)
-  if (days === 0) return `Today, ${time}`
-  if (days === 1) return `Tomorrow, ${time}`
-  if (days > 1 && days < 7) return `${date.toLocaleDateString(undefined, { weekday: 'short' })}, ${time}`
+  if (days === 0) return t('Today, {time}', { time })
+  if (days === 1) return t('Tomorrow, {time}', { time })
+  if (days > 1 && days < 7) return `${date.toLocaleDateString(locale(), { weekday: 'short' })}, ${time}`
   const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
-  return `${date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year })}, ${time}`
+  return `${date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year })}, ${time}`
 }
 
 /** A new event as a line types it: what, when, for how long and where. */

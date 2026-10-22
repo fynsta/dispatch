@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
 import { CertificateSettings } from './Certificate'
+import { t } from './i18n'
 import { AccountBadge } from './Sidebar'
 
 type Fields = { label: string; name: string; color: number; signature: string }
@@ -58,7 +59,7 @@ export function AccountSettings({
   const shown = { ...account, label: fields.label.trim(), color: fields.color }
 
   function remove() {
-    if (!confirm(`Remove ${account.email} from Dispatch? Its mail stays on the server.`)) return
+    if (!confirm(t('Remove {address} from Dispatch? Its mail stays on the server.', { address: account.email }))) return
     latest.current.removed = true
     onRemove()
   }
@@ -77,13 +78,13 @@ export function AccountSettings({
       </div>
 
       <label className="stacked">
-        <span>Name in Dispatch</span>
+        <span>{t('Name in Dispatch')}</span>
         <input autoFocus value={fields.label} onChange={(e) => set({ label: e.target.value })} placeholder={shortName({ ...account, label: '' }, accounts)} />
       </label>
-      <p className="muted small hint">In the sidebar, and beside its mail in All accounts.</p>
+      <p className="muted small hint">{t('In the sidebar, and beside its mail in All accounts.')}</p>
 
       <div className="stacked">
-        <span id="account-color">Color</span>
+        <span id="account-color">{t('Color')}</span>
         <div className="swatches" role="radiogroup" aria-labelledby="account-color">
           {COLORS.map((c) => (
             <button
@@ -91,8 +92,8 @@ export function AccountSettings({
               type="button"
               role="radio"
               aria-checked={fields.color === c.hue}
-              aria-label={c.name}
-              title={c.name}
+              aria-label={t(c.name)}
+              title={t(c.name)}
               className="swatch"
               style={{ '--hue': c.hue } as CSSProperties}
               onClick={() => set({ color: c.hue })}
@@ -104,47 +105,47 @@ export function AccountSettings({
       </div>
 
       <label className="stacked">
-        <span>Your name, as recipients see it</span>
-        <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder="None, just the address" />
+        <span>{t('Your name, as recipients see it')}</span>
+        <input value={fields.name} onChange={(e) => set({ name: e.target.value })} placeholder={t('None, just the address')} />
       </label>
 
       <label className="stacked">
-        <span>Signature</span>
-        <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder="No signature" />
+        <span>{t('Signature')}</span>
+        <textarea rows={4} value={fields.signature} onChange={(e) => set({ signature: e.target.value })} placeholder={t('No signature')} />
       </label>
-      <p className="muted small hint">Added below new messages, replies and forwards from this account.</p>
+      <p className="muted small hint">{t('Added below new messages, replies and forwards from this account.')}</p>
 
       {onMailbox && (
         <div className="stacked">
-          <span>With the mail on the server</span>
+          <span>{t('With the mail on the server')}</span>
           <div className="mailbox-buttons">
             <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
-              Auto-reply…
+              {t('Auto-reply…')}
             </button>
             <button type="button" className="ghost" onClick={() => onMailbox('filters')}>
-              Filters…
+              {t('Filters…')}
             </button>
           </div>
         </div>
       )}
 
       <div className="stacked">
-        <span>Certificate (S/MIME)</span>
+        <span>{t('Certificate (S/MIME)')}</span>
         <CertificateSettings account={account} onChanged={onCertificate} />
       </div>
 
       {account.kind !== 'password' && (
         <div className="stacked">
-          <span>What {KIND[account.kind]} allows Dispatch besides your mail</span>
+          <span>{t('What {provider} allows Dispatch besides your mail', { provider: KIND[account.kind] })}</span>
           <Permissions account={account} />
         </div>
       )}
 
       <div className="danger-zone">
         <button type="button" className="ghost danger" onClick={remove}>
-          Remove account
+          {t('Remove account')}
         </button>
-        <span className="muted small">Its mail stays on the server.</span>
+        <span className="muted small">{t('Its mail stays on the server.')}</span>
       </div>
     </div>
   )
