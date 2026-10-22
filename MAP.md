@@ -130,7 +130,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   lists).
 - Settings window: opened by ⌘,, the palette, the menu and the row at the foot of the sidebar (`Sidebar.tsx`, `onSettingsWindow`); `Settings.tsx` (sections in `GROUPS`, under headings, the section's title and × staying put as it scrolls (`.settings-body` in `styles.css`), filmed by `scripts/demo/examples/settings-window.js`; every field, button, choice and checkbox alike through the `.settings-body` controls in `styles.css`, measured section by section by `settings-controls.js`; lists (accounts, saved searches, send-as addresses, snippets, templates) as `.settings-card`s, what adds one their last row (`.settings-card-add`); the search field finds settings through `INDEX` and `findSettings`: a new setting gets a line there; General, Notifications, Appearance, Advanced (`AdvancedSettings`), Views, which holds
   Feeds' `FeedSettings`; Calendars and Tasks are `CalendarSettings` and `TaskListSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
-  (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
+  (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`), and on a Mac that macOS must allow them, with its page of System Settings: `MacAllows` in
+  `Settings.tsx`, `/api/notifications/system-settings`, `NOTIFICATION_SETTINGS` in `main.js`; opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
   translates, checked by `i18n.test.ts`), the menu's and notifications' in `server/words.js`; Exchange's own folders'

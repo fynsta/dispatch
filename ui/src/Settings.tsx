@@ -286,6 +286,7 @@ export function GeneralSettings({
   login,
   updates,
   keyring = true,
+  onSystemSettings,
   onMakeDefault,
   onLogin,
   onUpdates,
@@ -300,6 +301,8 @@ export function GeneralSettings({
   updates: Updates | null
   /** Whether a keyring keeps the key passwords are encrypted with; on Linux there may be none. */
   keyring?: boolean
+  /** Opens Dispatch's page of System Settings → Notifications; only on a Mac, in the app. */
+  onSystemSettings?: () => void
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
@@ -374,6 +377,7 @@ export function GeneralSettings({
         onChange={(badge) => onSave({ badge })}
       />
       <Hint>{t('What Dispatch’s icon shows while there is unread mail in your inboxes. Feeds never count.')}</Hint>
+      <MacAllows text={t('The Dock shows it only while macOS allows Dispatch’s notifications, with badges.')} onSystemSettings={onSystemSettings} />
 
       <Choice
         label={t('Mark mail read')}
@@ -439,6 +443,22 @@ export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: 
   )
 }
 
+/**
+ * That macOS must allow Dispatch's notifications, which the Dock's badge needs too, with a button to Dispatch's page of
+ * System Settings. Electron can't ask macOS whether it does, so this shows whenever there is a page to open.
+ */
+function MacAllows({ text, onSystemSettings }: { text: string; onSystemSettings?: () => void }) {
+  if (!onSystemSettings) return null
+  return (
+    <div className="stacked">
+      <p className="setting-status">{text}</p>
+      <button className="ghost" onClick={onSystemSettings}>
+        {t('Open System Settings')}
+      </button>
+    </div>
+  )
+}
+
 /** What to say of an update, as a line under the version. */
 export function updateStatus(updates: Updates): string {
   if (updates.status === 'checking') return t('Looking for a new version…')
@@ -482,7 +502,18 @@ const FOLLOWS = {
  * people you’ve written to, and in which accounts; and when the morning's tasks are told. How they look is macOS’s.
  * Saved as each changes.
  */
-export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void }) {
+export function NotificationSettings({
+  settings,
+  accounts,
+  onSystemSettings,
+  onSave,
+}: {
+  settings: Settings
+  accounts: Account[]
+  /** Opens Dispatch's page of System Settings → Notifications; only on a Mac, in the app. */
+  onSystemSettings?: () => void
+  onSave: (changes: Partial<Settings>) => void
+}) {
   const notifications = settings.notifications ?? {}
   const left = notifications.left ?? []
   const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
@@ -494,6 +525,10 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
       <Hint>
         {t(NOTIFICATIONS[system])}
       </Hint>
+      <MacAllows
+        text={t('macOS must allow them too, and badges for the Dock’s count. It asks once, as the first notification shows; if none come, or the Dock shows no count, turn them on there.')}
+        onSystemSettings={onSystemSettings}
+      />
 
       {on && (
         <>

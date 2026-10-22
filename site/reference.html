@@ -336,7 +336,7 @@ npm run package</code></pre>
           <div class="prose">
             <ul>
               <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; on Windows and the Linux AppImage, updates Dispatch by itself or not, and checks for an update now; picks what the Dock icon (the taskbar's or launcher's on Windows and Linux) shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
-              <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
+              <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings, which <strong>Open System Settings</strong> opens at Dispatch's page: notifications and the Dock's count need it to allow them.</li>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
@@ -1465,6 +1465,11 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
               also leaves out the sound, or, with several accounts, some of them. Muted conversations and feeds never notify. The Dock icon shows how many
               messages in the inboxes are unread (on Windows, the taskbar's a dot), or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
               Events remind with a notification of their own: see <a href="#calendar">Calendar</a>.
+            </p>
+            <p>
+              On a Mac, the notifications and the Dock's count both need macOS to allow Dispatch's notifications, with badges. macOS asks once, as the
+              first notification shows; if it was told no, or the question went by, none come and the Dock shows no count. Settings → Notifications and
+              the Dock setting in General say so, with <strong>Open System Settings</strong> for Dispatch's page of System Settings → Notifications.
             </p>
           </div>
         </section>

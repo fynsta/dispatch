@@ -81,7 +81,8 @@ import { writing } from './write.js'
  * to nothing if the user cancels. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is, and
  * `windows.view(id, link)` opens another main window, known by `id`, which the server then tells to go to the dispatch:
- * link `link`; with one, the window shows that alone, and its size suits it.
+ * link `link`; with one, the window shows that alone, and its size suits it. `notificationSettings()`, on a Mac, opens
+ * Dispatch's page of System Settings → Notifications, which the Dock's badge needs too.
  * The UI is served from `staticDir`; without it, as a server of its own has unless DISPATCH_UI says otherwise, only the API
  * and the booking pages answer.
  */
@@ -1719,6 +1720,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       saveAll: Boolean(desktop?.chooseFolder),
       filesKey,
       keyring: desktop?.keyring !== false,
+      notificationSettings: Boolean(desktop?.notificationSettings),
     }),
   )
 
@@ -1970,6 +1972,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // The system's settings for the microphone, or on a Mac for speech recognition, where it was refused.
   app.post('/api/voice/system-settings', (req, res) => {
     desktop?.microphoneSettings?.(req.body?.what === 'recognition' ? 'recognition' : 'microphone')
+    res.json({})
+  })
+
+  // Dispatch's page of the system's notification settings, which the Dock's badge needs on a Mac too.
+  app.post('/api/notifications/system-settings', (req, res) => {
+    desktop?.notificationSettings?.()
     res.json({})
   })
 

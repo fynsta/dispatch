@@ -1631,7 +1631,7 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, saveAll: false, filesKey: expect.any(String), keyring: true })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, saveAll: false, filesKey: expect.any(String), keyring: true, notificationSettings: false })
     expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the app opens pages behind it.' } })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
@@ -1661,6 +1661,7 @@ describe('the Mac app', () => {
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), view: vi.fn() },
       open: vi.fn(),
       chooseFolder: vi.fn(),
+      notificationSettings: vi.fn(),
     }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
@@ -1690,10 +1691,15 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, saveAll: true, filesKey: expect.any(String), keyring: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, saveAll: true, filesKey: expect.any(String), keyring: true, notificationSettings: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('opens Dispatch’s page of the system’s notification settings', async () => {
+      expect((await call('notifications/system-settings', {})).status).toBe(200)
+      expect(desktop.notificationSettings).toHaveBeenCalledOnce()
     })
 
     it('opens at login, or not, as asked', async () => {

@@ -672,6 +672,8 @@ app.whenReady().then(async () => {
           print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined,
           chooseFolder: process.env.DISPATCH_PRINT_TO ? folderToSaveIn : undefined,
           windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined,
+          // Nothing opens on the screen: the backend's log says it would have.
+          notificationSettings: mac ? () => console.log('Opened System Settings → Notifications → Dispatch') : undefined,
         }
       : {
           quickLook: mac ? quickLook : undefined,
@@ -695,6 +697,7 @@ app.whenReady().then(async () => {
             const url = what === 'recognition' && mac ? RECOGNITION_SETTINGS : MICROPHONE_SETTINGS[process.platform]
             if (url) shell.openExternal(url)
           },
+          notificationSettings: mac ? () => shell.openExternal(NOTIFICATION_SETTINGS) : undefined,
         },
     keepLog: true,
     keepCache: true,
@@ -728,6 +731,9 @@ const MICROPHONE_SETTINGS = {
   win32: 'ms-settings:privacy-microphone',
 }
 const RECOGNITION_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition'
+// Dispatch's page of System Settings → Notifications. macOS asks once, as the first notification shows, and an answer of
+// no, or a prompt let go, keeps notifications off and the Dock's badge with them, which only this page turns on again.
+const NOTIFICATION_SETTINGS = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.fynsta.dispatch'
 
 // The window's page may have the microphone, for dictation, and nothing else of the kind: no camera, no screen, and only
 // Dispatch's own page; what else pages ask for is answered as before.
