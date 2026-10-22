@@ -185,7 +185,7 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
         ]}
         onChange={(density) => set({ density })}
       />
-      <Hint>Comfortable rows have room around them; compact ones fit about half as many again on the screen.</Hint>
+      <Hint>Comfortable rows show who wrote with their picture, over the subject and the start of the message; compact rows are one line each, about twice as many to the screen.</Hint>
 
       <Choice
         label="Open mail"
@@ -193,10 +193,14 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
         options={[
           ['off', 'In place of the list'],
           ['right', 'To the right of the list'],
+          ['below', 'Below the list'],
         ]}
         onChange={(readingPane) => set({ readingPane })}
       />
-      <Hint>To the right, the list stays beside the conversation you read. In a narrow window, mail opens in place of the list.</Hint>
+      <Hint>
+        To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don't fit, mail
+        opens in place of the list.
+      </Hint>
     </div>
   )
 }

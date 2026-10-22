@@ -49,7 +49,7 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `field`, `top`, `row`, `pickFiles` in place of the file picker, `network(false)` and `network(true)` to take the mail servers away and back). Return what you
+   `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `network(false)` and `network(true)` to take the mail servers away and back). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages); otherwise `seed.mjs` seeds two.

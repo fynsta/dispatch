@@ -4,6 +4,8 @@ import { displayName, FEEDS, type Person } from './api'
 import { clock } from './times'
 import type { Thread } from './threads'
 import { titled, useKey } from './keys'
+import { useAppearance } from './appearance'
+import { Avatar } from './Reader'
 
 type Props = {
   threads: Thread[]
@@ -36,6 +38,8 @@ type Props = {
 
 export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
+  // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
+  const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
 
@@ -54,7 +58,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   if (!threads.length && (loading || !hasMore)) return <div className="empty">{loading ? <span className="spinner" /> : empty}</div>
 
   return (
-    <div className={selecting ? 'list selecting' : 'list'} ref={list}>
+    <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {threads.map((t, i) => {
         const wakes = wake?.(t)
         const tag = accountTag?.(t.accountId)
@@ -73,6 +77,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="dot" />
               <span className="box">{checked(t) && <Check size={11} strokeWidth={3} />}</span>
             </button>
+            {roomy && <Avatar person={face(t, isOwn)} small />}
             <span className="sender">
               <People thread={t} isOwn={isOwn} />
             </span>
@@ -150,6 +155,12 @@ function People({ thread, isOwn }: { thread: Thread; isOwn: (person: Person) => 
       {thread.messages.length > 1 && <span className="number">{thread.messages.length}</span>}
     </>
   )
+}
+
+/** Whom a row's picture shows: the last other person to write, or for a draft whom it is to. */
+function face(thread: Thread, isOwn: (person: Person) => boolean): Person {
+  if (thread.latest.draft) return thread.latest.to[0] ?? thread.latest.from
+  return thread.messages.findLast((m) => !isOwn(m.from))?.from ?? thread.latest.from
 }
 
 /** Time for today, day and month for this year, the date before. */

@@ -166,6 +166,8 @@ export type Settings = {
   snippets?: Snippet[]
   /** Whether the sidebar is hidden, which accounts' folders it folds away, and the order accounts and folders were dragged into. */
   sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
+  /** The sizes dragged at the panels' edges, in pixels; what is left out has its standard size. */
+  sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
   person?: { hidden?: boolean }
   /** How many seconds Z can take a message back after Send; 5 unless set. */
@@ -183,6 +185,8 @@ export type Settings = {
   /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
   ai?: AiState
 }
+/** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
+export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
 /**
  * Settings → AI: the provider and model, `url` for another server, `style` (how the user writes), the account IDs `left` out,

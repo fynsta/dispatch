@@ -116,6 +116,31 @@ window.demo = (() => {
     pointer.style.opacity = 0
   }
 
+  /** Presses on `el` and drags it `dx` across and `dy` down with the pointer, as a sash between panels is dragged. */
+  async function drag(el, dx, dy = 0) {
+    if (!el) throw new Error('Nothing to drag')
+    await pointAt(el)
+    const r = rectOf(el)
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const fire = (type, at) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x + dx * at, clientY: y + dy * at }))
+    const moving = pointer.style.transition
+    pointer.style.transition = 'transform .12s'
+    pointer.style.transform = 'scale(.85)'
+    fire('pointerdown', 0)
+    for (let step = 1; step <= 30; step++) {
+      fire('pointermove', step / 30)
+      pointer.style.left = `${x + (dx * step) / 30 - 4}px`
+      pointer.style.top = `${y + (dy * step) / 30 - 2}px`
+      await sleep(25)
+    }
+    fire('pointerup', 1)
+    pointer.style.transform = ''
+    await sleep(400)
+    pointer.style.transition = moving
+    pointer.style.opacity = 0
+  }
+
   /** The helpers that look for things in a page, for this one or the page in a draft's window. */
   function scoped(doc) {
     const view = doc.defaultView
@@ -263,6 +288,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, showPage, showWindow }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

@@ -27,7 +27,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
@@ -70,6 +70,7 @@ import {
   type Saved,
   type Scheduled,
   type Settings,
+  type Sizes,
   type Summary,
   type Template,
   type TemplateInfo,
@@ -92,6 +93,7 @@ import { AppearanceSettings, GeneralSettings, SettingsWindow, ViewSettings, type
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu, Sidebar, type View } from './Sidebar'
+import { Sash } from './Sash'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
 import { parseMailto, type MailLink } from './mailto'
@@ -171,11 +173,21 @@ const whatGoes = (account: Account, { messages }: FolderSize) =>
   !messages ? 'It holds no messages' : account.kind === 'google' ? `Its ${counting(messages, 'message')} stay in All mail` : `${counting(messages, 'message')} will be deleted`
 /** A time as it reads in a sentence: "snoozed until tomorrow, 08:00". */
 const timeOf = (at: Date) => describe(at).replace(/^T(oday|omorrow)/, 't$1')
-// How wide the space beside the sidebar must be for the person panel beside a conversation of at least 640 px.
-const ROOM_FOR_PERSON = 928
-/** Whether the person panel fits beside the conversation, and the list where it shows to the list's right, or shows over it. */
-const roomForPerson = () =>
-  (document.querySelector('.content')?.clientWidth ?? 0) - (document.querySelector<HTMLElement>('.beside > .listed')?.offsetWidth ?? 0) >= ROOM_FOR_PERSON
+/** Each panel's standard size, and the least and most it can be dragged to, in pixels. */
+const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> = {
+  sidebar: [232, 180, 400],
+  list: [380, 280, 640],
+  listHeight: [320, 140, 900],
+  person: [288, 240, 480],
+  day: [288, 240, 480],
+}
+// The narrowest a conversation gets with the person panel or the day beside it, and with the list on its left; the
+// lowest it gets under the list. With less room, the panel shows over it, and mail opens in the list's place.
+const READER_WIDTH = 640
+const READER_BESIDE_LIST = 520
+const READER_BELOW_LIST = 300
+/** At least `min`, at most `max`. */
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
 const idsOf = (messages: Summary[]) => [...new Set(messages.flatMap((m) => [m.messageId, ...m.parents]).filter((id): id is string => Boolean(id)))]
 /** Gmail's folders of its own, such as [Gmail]/Important, which are no labels to put on mail. */
@@ -204,8 +216,23 @@ export function App() {
   // The accounts in the order they were dragged into in the sidebar, which Tab and the palette go through too.
   const accountOrder = settings.sidebar?.accounts
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
-  // Mail opens to the right of the list, which stays beside it, rather than in its place.
-  const readingRight = settings.appearance?.readingPane === 'right'
+  // Mail opens to the right of the list or below it, which stays beside it, rather than in its place.
+  const pane = settings.appearance?.readingPane ?? 'off'
+  const listKept = pane !== 'off'
+  // The room under the toolbar, as the window is sized, which says what fits beside what; 0 until measured.
+  const [room, setRoom] = useState({ width: 0, height: 0 })
+  const roomWatch = useRef<ResizeObserver | null>(null)
+  const measureRoom = useCallback((el: HTMLDivElement | null) => {
+    roomWatch.current?.disconnect()
+    if (!el) return
+    setRoom({ width: el.clientWidth, height: el.clientHeight })
+    if (typeof ResizeObserver === 'undefined') return
+    roomWatch.current = new ResizeObserver(([entry]) => setRoom({ width: entry.contentRect.width, height: entry.contentRect.height }))
+    roomWatch.current.observe(el)
+  }, [])
+  // The sizes kept, and one being dragged, which is kept once let go.
+  const [dragged, setDragged] = useState<Sizes>({})
+  const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
@@ -297,6 +324,23 @@ export function App() {
   const inFeeds = view.account === FEEDS
   const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
+  // Where mail opens beside the list, the list's size, as dragged but leaving the reader its least; where they don't both
+  // fit, mail opens in the list's place. Unmeasured, as in tests, everything fits.
+  const measured = room.width > 0
+  const listWidth = clamp(sizeOf('list'), SIZES.list[1], measured ? room.width - READER_BESIDE_LIST : Infinity)
+  const listHeight = clamp(sizeOf('listHeight'), SIZES.listHeight[1], measured ? room.height - READER_BELOW_LIST : Infinity)
+  const paneFits = !measured || (pane === 'right' ? room.width - READER_BESIDE_LIST >= SIZES.list[1] : room.height - READER_BELOW_LIST >= SIZES.listHeight[1])
+  const besideList = listKept && paneFits && !calendarOpen && !inContacts
+  /** Whether a panel this wide fits beside the conversation, and the list where it is on the conversation's left. */
+  const panelFits = (width: number) => room.width - (besideList && pane === 'right' ? listWidth : 0) - width >= READER_WIDTH
+  const roomForPerson = () => panelFits(sizeOf('person'))
+  /** What a sash between panels needs: how far it drags, and to show and keep the size it is dragged to. */
+  const sash = (name: keyof Sizes, max = SIZES[name][2]) => ({
+    min: SIZES[name][1],
+    max: Math.max(SIZES[name][1], Math.min(SIZES[name][2], max)),
+    onSize: (size: number | null) => setDragged({ [name]: size ?? undefined }),
+    onDone: (size: number | null) => (setDragged({}), saveSettings({ sizes: { ...settings.sizes, [name]: size ?? undefined } })),
+  })
   // Calendar and People are on unless turned off in Settings → Calendar and People.
   const calendarOn = settings.calendar !== false
   const peopleOn = settings.people !== false
@@ -505,10 +549,10 @@ export function App() {
     const timer = setInterval(() => {
       refreshUnread()
       refreshScheduled()
-      if ((!reading || readingRight) && !search) load('merge')
+      if ((!reading || listKept) && !search) load('merge')
     }, 60_000)
     return () => clearInterval(timer)
-  }, [reading, readingRight, search, load, refreshUnread, refreshScheduled])
+  }, [reading, listKept, search, load, refreshUnread, refreshScheduled])
 
   // What the Mac app asks for waits until there are accounts to write from, their signatures and their folders.
   const waiting = useRef<ServerEvent[]>([])
@@ -533,7 +577,7 @@ export function App() {
       if (viewRole === 'drafts') load()
     } else if (event.type === 'mail') {
       refreshUnread()
-      if ((!reading || readingRight) && !search) load('merge')
+      if ((!reading || listKept) && !search) load('merge')
     } else if (event.type === 'open') {
       // A notification was clicked: its message opens once the inbox it is in has loaded it.
       pendingOpen.current = { id: event.id }
@@ -1564,6 +1608,10 @@ export function App() {
   const personInfo = shownAddress ? (people[shownAddress] ?? null) : null
   // The day, with 0, takes the person panel's place; in Contacts, the panel shows the contact picked, always.
   const personVisible = Boolean(pickedContact && !dayShown) || Boolean(openThread && shownPerson && !dayShown && (!personSettings.hidden || personOver))
+  // Where the conversation would get too narrow beside the person panel or the day, they show over it instead; in People,
+  // the panel gives way where the list would have less than 312 px left.
+  const cramped = !panelFits(dayShown ? sizeOf('day') : sizeOf('person'))
+  const squeezed = room.width - sizeOf('person') < 312
   const personRows = rowsOf(personInfo, { threadId: openThread?.latest.threadId ?? null, ids: idsOf(readList) })
 
   // Each conversation starts with the person it names, and the keys in it.
@@ -2207,12 +2255,20 @@ export function App() {
     ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
     { id: 'appearance', label: 'Appearance', group: 'Settings', run: () => openSettings('appearance') },
-    {
-      id: 'reading-pane',
-      label: readingRight ? 'Open mail in place of the list' : 'Open mail to the right of the list',
-      group: 'Settings',
-      run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: readingRight ? 'off' : 'right' } }),
-    },
+    ...(
+      [
+        ['off', 'in place of the list'],
+        ['right', 'to the right of the list'],
+        ['below', 'below the list'],
+      ] as const
+    )
+      .filter(([where]) => where !== pane)
+      .map(([where, label]) => ({
+        id: `reading-pane-${where}`,
+        label: `Open mail ${label}`,
+        group: 'Settings',
+        run: () => saveSettings({ appearance: { ...settings.appearance, readingPane: where } }),
+      })),
     { id: 'shortcut-settings', label: 'Change keyboard shortcuts', group: 'Settings', run: () => openSettings('shortcuts') },
     ...(desktop.mailApp === 'other' ? [{ id: 'mail-app', label: 'Make Dispatch the default mail app', group: 'Settings', run: makeDefaultMailApp }] : []),
     {
@@ -2278,8 +2334,7 @@ export function App() {
   ]
   commandsRef.current = commands
 
-  // The list, in place of the reader, or to its left where mail opens to its right.
-  const besideList = readingRight && !calendarOpen && !inContacts
+  // The list, in place of the reader, or beside it where mail opens to its right or below it.
   const messageList = (
     <MessageList
       threads={threads}
@@ -2307,8 +2362,20 @@ export function App() {
 
   return (
     <Keys.Provider value={keymap}>
-    <div className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}>
+    <div
+      className={`app${navigator.userAgent.includes('Electron') ? ' electron' : ''}`}
+      style={
+        {
+          '--sidebar-width': `${sizeOf('sidebar')}px`,
+          '--list-width': `${listWidth}px`,
+          '--list-height': `${listHeight}px`,
+          '--person-width': `${sizeOf('person')}px`,
+          '--day-width': `${sizeOf('day')}px`,
+        } as CSSProperties
+      }
+    >
       {!sidebar.hidden && (
+        <>
         <Sidebar
           accounts={accounts}
           folders={folders}
@@ -2338,6 +2405,8 @@ export function App() {
           onManageCalendars={() => setOverlay({ name: 'calendars' })}
           onHide={toggleSidebar}
         />
+        <Sash label="sidebar" sizes="before" {...sash('sidebar')} />
+        </>
       )}
       <div className="content">
         <header className="top">
@@ -2461,8 +2530,10 @@ export function App() {
           </button>
         </header>
 
-        <div className={besideList ? `beside split${openThread ? ' reading' : ''}` : 'beside'}>
+        <div ref={measureRoom} className={['beside', besideList && `split ${pane}`, besideList && openThread && 'reading', measured && cramped && 'cramped', measured && squeezed && 'squeezed'].filter(Boolean).join(' ')}>
+        <div className="panes">
         {besideList && <main className="listed">{messageList}</main>}
+        {besideList && (pane === 'below' ? <Sash label="list" down sizes="before" {...sash('listHeight', room.height - READER_BELOW_LIST)} /> : <Sash label="list" sizes="before" {...sash('list', room.width - READER_BESIDE_LIST)} />)}
         <main>
           {calendarOpen ? (
             <CalendarView ref={calendarView} calendars={calendars} accounts={accounts} version={calendarVersion} onManage={() => setOverlay({ name: 'calendars' })} />
@@ -2520,6 +2591,8 @@ export function App() {
             messageList
           )}
         </main>
+        </div>
+        {personVisible && shownPerson && (inContacts ? !squeezed : !cramped || !measured) && <Sash label="person panel" sizes="after" {...sash('person')} />}
         {personVisible && shownPerson && (
           <PersonPanel
             person={shownPerson}
@@ -2540,6 +2613,7 @@ export function App() {
             onQuickLook={desktop.quickLook ? quickLookPersonFile : undefined}
           />
         )}
+        {dayShown && !calendarOpen && (!cramped || !measured) && <Sash label="day" sizes="after" {...sash('day')} />}
         {dayShown && !calendarOpen && (
           <DayPanel
             day={dayShown}
