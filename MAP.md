@@ -34,7 +34,9 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Message list, conversations, mail opening to the list's right or below it | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
 | Empty lists: a drawing over the line that says so | | `EmptyArt.tsx` (`Empty`, `emptyKindOf`), `MessageList.tsx` (`empty`), `Contacts.tsx`, `App.tsx` (`emptyKind`) |
 | Panel sizes dragged at their edges | `accounts.js` (`settings.sizes`) | `Sash.tsx` (`snap`), `App.tsx` (`SIZES`, `sash`, `panelFits`, `panelMax`, `SIDEBAR_RAIL`, the `…_HIDE` sizes), `Sidebar.tsx` (`rail`) |
-| Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
+| Reading, images, dark mail, links, wide mail | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `fitWidth`, `imagesAllowed`), `dark.ts` |
+| Quoted replies behind ••• | | `quotes.ts`, `Reader.tsx` (`MessageBody`) |
+| The page a message points to (schema.org ViewAction, ⇧O), in the reader and the list | `actions.js`, `sources.js`, `cache.js` (`action`, `fillActions`), `sync.js` | `Reader.tsx` (`MessageBody`), `MessageList.tsx` (`actionOf`), `App.tsx` (`openInBrowser`) |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
 | S/MIME and PGP: signing, encrypting, opening; people's certificates (from signed mail and the Keychain) and PGP keys (Autocrypt, Web Key Directory, keys.openpgp.org) | `smime.js`, `pgp.js`, `mime.js` (taking messages apart), `accounts.js` (`saveSmime`, `savePgp`), `keys.js` (`learn`, `learnKey`, `encryptionTo`, `lookUpKeys`), `send.js` (`encryptingTo`, `signingWith`), `mail.js` (`message`), `/api/encryption`, `/api/keys/lookup` | `Certificate.tsx`, `PgpKey.tsx`, `Composer.tsx` (`certified`, `unencryptable`, `lookForKeys`) |

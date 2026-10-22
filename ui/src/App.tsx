@@ -1026,17 +1026,21 @@ export function App() {
   }
 
   /** A web page in the browser: in the Mac app behind Dispatch, where Settings → Views has feeds' pages open so. */
-  function openPage(url: string) {
+  function openPage(url: string, behind = settings.feedsBehind === true) {
     if (!desktop.open) return void window.open(url, '_blank', 'noopener,noreferrer')
-    api('open', { url, behind: settings.feedsBehind === true }).catch((e) => notify(e.message))
+    api('open', { url, behind }).catch((e) => notify(e.message))
   }
 
-  /** ⇧O: the pages feed items are about, in the browser; mail has none. Behind Dispatch, it says what opened. */
+  /** ⇧O: the pages feed items are about, in the browser, behind Dispatch where it says what opened; and for mail, the page
+   * on its sender's site that its newest message points to, as Gmail's buttons do, from the list or read so far. */
   function openInBrowser(list: Thread[]) {
+    const pages = (thread: Thread) => [...thread.messages].reverse().map((m) => m.action?.url ?? bodies.ready(m)?.action?.url).find(Boolean)
+    const actions = list.filter((thread) => !isFeed(thread)).map(pages).filter((url): url is string => Boolean(url))
     const links = list.map((t) => t.latest.link).filter((link): link is string => Boolean(link))
-    if (!links.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('Only feed items open in the browser.'))
-    links.forEach(openPage)
-    if (desktop.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: hostOf(links[0]) }))
+    if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
+    actions.forEach((url) => openPage(url, false))
+    links.forEach((url) => openPage(url))
+    if (links.length && desktop.open && settings.feedsBehind) notify(links.length > 1 ? t('Opened {n} pages behind Dispatch', { n: links.length }) : t('Opened {site} behind Dispatch', { site: hostOf(links[0]) }))
   }
 
   function spam(list: Thread[]) {
@@ -2939,7 +2943,7 @@ export function App() {
           },
         ]
       : []),
-    ...(targets().some((thread) => thread.latest.link) ? [{ id: 'browser', label: t('Open in the browser'), group: t('Actions'), keys: k('browser'), run: () => openInBrowser(targets()) }] : []),
+    ...(targets().some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action)) ? [{ id: 'browser', label: t('Open in the browser'), group: t('Actions'), keys: k('browser'), run: () => openInBrowser(targets()) }] : []),
     { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds

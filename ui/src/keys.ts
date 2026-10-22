@@ -64,7 +64,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('label', phrase('Label (Gmail)'), 'L'),
   act('spam', phrase('Spam / not spam'), '!'),
   act('unsubscribe', phrase('Unsubscribe'), '⌘U'),
-  act('browser', phrase('Open a feed item’s page in the browser'), '⇧O'),
+  act('browser', phrase('Open in the browser: a feed item’s page, or the page a message points to'), '⇧O'),
   shortcut(phrase('Act'), ANYWHERE)('undo', phrase('Undo'), 'Z', '⌘Z'),
   // In the calendar, C makes an event instead.
   act('compose', phrase('Compose'), 'C'),

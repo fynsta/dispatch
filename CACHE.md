@@ -15,7 +15,7 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC, version 6 the pages mail points to); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 
@@ -23,6 +23,7 @@ The schema has a version (`PRAGMA user_version`). A copy of an older version tha
 - **Plain text** of the messages of the last 12 months, at most 64 KB each, fetched as the snippet is: the first part of the body, parsed, not the whole source. Search reads it, and it is what offline reading will show. Twelve months is Outlook's default for mail kept offline; Apple Mail and Thunderbird keep all of it. It is one constant (`RECENT` in sync.js).
 - **HTML** of the messages of the last 90 days, at most 1 MB each as encoded, gzipped: the part the BODYSTRUCTURE says is the HTML (in multipart/alternative the HTML one), fetched by itself and decoded, without the images it shows from the message's other parts. It is what offline reading shows, as online. Three months, not twelve, as HTML is ten times the size of the text; `HTML_RECENT` in sync.js.
 - **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
+- **The page a message points to**, the schema.org ViewAction its HTML names on its sender's site (`actions.js`), for the list to show as Gmail does: worked out as its HTML is kept, and for HTML kept before the copy had it, 500 messages a folder at each sync, on this Mac.
 - **The sender's offset from UTC**, from the Date header ("+0200"), for the time where they are in the person panel. Mail fetched since comes with it; of a copy from before, the last 12 months' messages get it over the next syncs, 2,000 a folder at a time.
 - **Not** attachments or sources: opening a message still fetches it from the server.
 

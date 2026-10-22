@@ -364,7 +364,7 @@ export default {
   'Deleted {n} messages for good': '{n} E-Mails endgültig gelöscht',
   'Open in the browser': 'Im Browser öffnen',
   'This item links to no page.': 'Dieser Beitrag verlinkt keine Seite.',
-  'Only feed items open in the browser.': 'Nur Feed-Beiträge öffnen sich im Browser.',
+  'This message points to no page.': 'Diese Nachricht verweist auf keine Seite.',
   'Opened {n} pages behind Dispatch': '{n} Seiten hinter Dispatch geöffnet',
   'Opened {site} behind Dispatch': '{site} hinter Dispatch geöffnet',
   'Moved {feed} to {folder}': '{feed} nach {folder} verschoben',

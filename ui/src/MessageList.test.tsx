@@ -141,6 +141,30 @@ describe('MessageList', () => {
     expect(within(rows()[0]).getByText('Draft')).toHaveClass('draft-tag')
   })
 
+  it('links to the page a conversation’s newest message that names one points to, without opening it', async () => {
+    const github = { name: 'GitHub', address: 'notifications@github.com' }
+    const pr = { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }
+    const review = message({ from: github, action: pr })
+    // The answer after it names none, so the conversation keeps the review's.
+    const answer = message({ from: me, parents: [review.messageId!] })
+    const plain = message({ from: github, action: { name: '', url: 'https://github.com/o/r' } })
+    const { rows, onOpen, user } = setup(threadsOf([review, answer, plain]))
+    const [newest, older] = rows()
+    // Named nothing by its sender, it says what it is.
+    expect(within(newest).getByRole('link', { name: 'View page' })).toHaveAttribute('href', 'https://github.com/o/r')
+    const link = within(older).getByRole('link', { name: 'View Pull Request' })
+    expect(link).toHaveAttribute('href', pr.url)
+    expect(link).toHaveAttribute('target', '_blank')
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    await user.click(link)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('shows no page for mail that names none', () => {
+    const { rows } = setup(threadsOf([message()]))
+    expect(within(rows()[0]).queryByRole('link')).toBeNull()
+  })
+
   it('opens a conversation clicked', async () => {
     const { rows, onOpen, onCheck, user } = setup(threadsOf([message(), message()]))
     await user.click(rows()[1])

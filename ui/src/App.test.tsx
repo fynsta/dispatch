@@ -2219,18 +2219,29 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST open')).toHaveLength(4))
   })
 
-  it('opens an item’s page in a new tab outside the Mac app, and says mail has none', async () => {
+  it('opens an item’s page in a new tab outside the Mac app, and says when mail points to none', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const server = withFeed()
     server.settings.feedsBehind = true
     await start(server)
     press('O', { shiftKey: true })
-    await toasted('Only feed items open in the browser.')
+    await toasted('This message points to no page.')
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
     press('O', { shiftKey: true })
     expect(opened).toHaveBeenCalledWith('https://blog.example/new', '_blank', 'noopener,noreferrer')
     expect(server.requests('POST open')).toEqual([])
+    opened.mockRestore()
+  })
+
+  it('opens the page a message points to with ⇧O from the list, in front of Dispatch', async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    const server = inbox()
+    server.settings.feedsBehind = true
+    server.mail.find((m) => m.subject === 'Quarterly numbers')!.action = { name: 'View report', url: 'https://example.com/report' }
+    await start(server)
+    press('O', { shiftKey: true })
+    expect(opened).toHaveBeenCalledWith('https://example.com/report', '_blank', 'noopener,noreferrer')
     opened.mockRestore()
   })
 

@@ -23,6 +23,7 @@ const ZONES = 2000 // messages per sync of a folder whose Date header is fetched
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const HTML_RECENT = 90 * 24 * 3600_000 // how far back HTML is kept, so that recent mail reads offline as it shows online
+const ACTIONS = 500 // messages per sync of a folder whose kept HTML is read for the page it points to, on this Mac
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
 const EVERY = 5 * 60_000
@@ -177,10 +178,13 @@ async function sync(account, syncer, path) {
   const html = await recentHtml(account, client, path)
   const files = await attachedFiles(account, client, path)
   const zones = await senderZones(account, client, path)
+  // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
+  const actions = cache.fillActions(account.id, path, ACTIONS)
   const changes = gone.length + missing.length + flags
-  if (changes || bodies || html || files || zones) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files, zones })
-  if (changes) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || files === FILES || zones === ZONES) soon(account, path)
+  if (changes || bodies || html || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files, zones, actions })
+  // New HTML, or what was worked out from HTML kept, can give rows a page to point to.
+  if (changes || html || actions) onChange?.(account.id)
+  if (bodies === BODIES || html === HTMLS || files === FILES || zones === ZONES || actions === ACTIONS) soon(account, path)
   return changes
 }
 

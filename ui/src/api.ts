@@ -117,6 +117,8 @@ export type Summary = {
   /** For a feed's item, the ID of its feed, and the page it is about. */
   feed?: string
   link?: string | null
+  /** The page on its sender's site it points to, as Gmail's buttons do, once its HTML is in the copy on this Mac. */
+  action?: { name: string; url: string } | null
 }
 export type Message = {
   subject: string
@@ -141,6 +143,8 @@ export type Message = {
   security?: Security
   /** For a feed's item, the page it is about. */
   link?: string | null
+  /** The page on its sender's site it points to, as Gmail's buttons do, with the sender's name for it (or ''). */
+  action?: { name: string; url: string } | null
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
 }

@@ -1,4 +1,4 @@
-import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, Check, MailOpen, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import { locale, t } from './i18n'
@@ -45,6 +45,9 @@ type Props = {
   onDelete: (thread: Thread) => void
 }
 
+/** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
+export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
+
 export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
@@ -74,6 +77,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
         const wakes = wake?.(thread)
         const tag = accountTag?.(thread.accountId)
         const labelled = labels?.(thread) ?? []
+        const action = actionOf(thread)
         return (
           <div
             key={thread.id}
@@ -98,6 +102,20 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             <span className="line">
               <span className="subject">{thread.subject || t('(no subject)')}</span>
               <span className="snippet">{thread.latest.snippet}</span>
+              {action && (
+                <a
+                  className="row-action"
+                  href={action.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={titled(action.url, key('browser'))}
+                  draggable={false}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {action.name || t('View page')}
+                  <ArrowUpRight size={12} />
+                </a>
+              )}
             </span>
             {(tag || folderLabel || labelled.length > 0) && (
               <span className="tags">

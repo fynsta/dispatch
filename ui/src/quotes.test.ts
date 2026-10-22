@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { trimQuote, trimTextQuote } from './quotes'
+
+/** The text a trimmed message still shows. */
+const shown = (html: string | null) => (html === null ? null : new DOMParser().parseFromString(html, 'text/html').body.textContent!.replace(/\s+/g, ' ').trim())
+
+describe('trimQuote', () => {
+  it('hides Gmail’s quote with its attribution', () => {
+    const html = `<div dir="ltr">Sounds good, see you then.</div><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On Tue, 20 Oct 2026 at 10:00, Anna &lt;anna@example.org&gt; wrote:<br></div><blockquote class="gmail_quote">Lunch on Friday?</blockquote></div>`
+    expect(shown(trimQuote(html))).toBe('Sounds good, see you then.')
+  })
+
+  it('hides Apple Mail’s and Dispatch’s cited blockquote, with the line above it', () => {
+    expect(shown(trimQuote(`<p>Thanks!</p><p>On 20 Oct 2026, at 10:00, Anna wrote:</p><blockquote type="cite"><p>Here it is.</p></blockquote>`))).toBe('Thanks!')
+    expect(shown(trimQuote(`<div>Yes.<br><div><br><blockquote type="cite"><div>On 20 Oct, Anna wrote:</div><div>Coming?</div></blockquote></div></div>`))).toBe('Yes.')
+  })
+
+  it('hides Outlook’s header and everything after it', () => {
+    const html = `<div>Approved.</div><div id="appendonsend"></div><hr style="display:inline-block;width:98%"><div id="divRplyFwdMsg"><b>From:</b> Anna<br><b>Subject:</b> Budget</div><div>The budget is attached.</div>`
+    expect(shown(trimQuote(html))).toBe('Approved.')
+  })
+
+  it('keeps a reply written between the lines of its quote, or below it', () => {
+    expect(trimQuote(`<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote><p>Yes!</p><blockquote type="cite">Where?</blockquote>`)).toBeNull()
+    expect(trimQuote(`<blockquote type="cite">Lunch?</blockquote><p>Yes, at noon.</p>`)).toBeNull()
+  })
+
+  it('keeps a message that is all quote, a forwarded one, and one Outlook forwarded', () => {
+    expect(trimQuote(`<div class="gmail_quote">On Tue, Anna wrote:<blockquote>Hi</blockquote></div>`)).toBeNull()
+    expect(trimQuote(`<p>FYI</p><div class="gmail_quote"><div class="gmail_attr">---------- Forwarded message ---------<br>From: Anna</div>Hi</div>`)).toBeNull()
+    expect(trimQuote(`<div>FYI</div><hr><div id="divRplyFwdMsg"><b>From:</b> Anna</div><div>Hi</div>`, 'FW: Budget')).toBeNull()
+  })
+
+  it('leaves mail without a quote alone', () => {
+    expect(trimQuote('<p>Hello <b>there</b></p>')).toBeNull()
+  })
+})
+
+describe('trimTextQuote', () => {
+  it('hides the quoted lines at the end with their attribution, wrapped or not', () => {
+    expect(trimTextQuote('Sounds good.\n\nOn Tue, 20 Oct 2026 at 10:00, Anna <anna@example.org>\nwrote:\n\n> Lunch on Friday?\n> At noon.\n')).toBe('Sounds good.')
+    expect(trimTextQuote('Yes.\n\nAnna schrieb am 20.10.2026:\n> Kommst du?')).toBe('Yes.')
+  })
+
+  it('hides Outlook’s original message', () => {
+    expect(trimTextQuote('Approved.\n\n-----Original Message-----\nFrom: Anna\nThe budget.')).toBe('Approved.')
+  })
+
+  it('keeps replies between the lines, all-quote mail, forwards and mail without quotes', () => {
+    expect(trimTextQuote('> Lunch?\nYes.\n> Where?\nThe usual.')).toBeNull()
+    expect(trimTextQuote('> Lunch?\nYes.\n\n> Where?')).toBeNull()
+    expect(trimTextQuote('> Lunch?')).toBeNull()
+    expect(trimTextQuote('FYI\n\n> Hi', 'Fwd: Hi')).toBeNull()
+    expect(trimTextQuote('Just a note.')).toBeNull()
+  })
+})

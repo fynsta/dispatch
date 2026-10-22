@@ -1,0 +1,48 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "id": "start",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Catching up",
+      "text": "We should catch up about the offsite soon.",
+      "minutesAgo": 1500,
+      "seen": true
+    },
+    {
+      "id": "ask",
+      "replyTo": "start",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Lena Vogel <lena@test.local>",
+      "folder": "Sent",
+      "subject": "Re: Catching up",
+      "text": "Hi Lena,\n\nshall we have lunch on Friday? I could do noon or one.\n\nMila",
+      "minutesAgo": 1200
+    },
+    {
+      "replyTo": "ask",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Re: Catching up",
+      "text": "Friday works, see you at noon at the usual place.\n\nLena\n\nOn Wed, 21 Oct 2026 at 18:02, Mila Krause <mila@test.local> wrote:\n> Hi Lena,\n> shall we have lunch on Friday?",
+      "html": "<div dir=\"ltr\">Friday works, see you at noon at the usual place.<br><br>Lena</div><br><div class=\"gmail_quote gmail_quote_container\"><div dir=\"ltr\" class=\"gmail_attr\">On Wed, 21 Oct 2026 at 18:02, Mila Krause &lt;mila@test.local&gt; wrote:<br></div><blockquote class=\"gmail_quote\" style=\"margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex\">Hi Lena,<br><br>shall we have lunch on Friday? I could do noon or one.<br><br>Mila<br><br><div class=\"gmail_quote\">On Wed, 21 Oct 2026 at 12:40, Lena Vogel &lt;lena@test.local&gt; wrote:<br><blockquote class=\"gmail_quote\">We should catch up about the offsite soon.</blockquote></div></blockquote></div>",
+      "minutesAgo": 30
+    },
+    {
+      "from": "Mila Krause <notifications@github.com>",
+      "subject": "[fynsta/dispatch] Run failed: CI - cross-platform (8c2e37a)",
+      "text": "CI / Test and package on linux failed.",
+      "html": "<html><body><p><b>CI</b> / Test and package on linux failed in 3 minutes and 15 seconds.</p><p><a href=\"https://github.com/fynsta/dispatch/actions/runs/39777897592\">View workflow run</a></p>\n<script type=\"application/ld+json\">[{\"@context\":\"http://schema.org\",\"@type\":\"EmailMessage\",\"potentialAction\":{\"@type\":\"ViewAction\",\"target\":\"https://github.com/fynsta/dispatch/actions/runs/39777897592\",\"url\":\"https://github.com/fynsta/dispatch/actions/runs/39777897592\",\"name\":\"View workflow run\"},\"description\":\"View this workflow run on GitHub\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"GitHub\",\"url\":\"https://github.com\"}}]</script></body></html>",
+      "minutesAgo": 90
+    },
+    {
+      "from": "The Weekly Letter <news@weekly.example>",
+      "subject": "The week in mail",
+      "text": "The Weekly Letter",
+      "html": "<html><body><table width=\"1200\" cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse\"><tr><td colspan=\"3\" style=\"background:#1d3557;color:#fff;padding:28px;font:bold 34px Georgia,serif\">The Weekly Letter</td></tr><tr><td width=\"300\" style=\"padding:24px;background:#fdf1e7;font:18px/1.5 Georgia,serif\"><h2 style=\"margin:0 0 8px\">The week in mail</h2>Twelve stories on inboxes, protocols and the people who still write letters.</td><td width=\"300\" style=\"padding:24px;background:#e9f3fb;font:18px/1.5 Georgia,serif\"><h2 style=\"margin:0 0 8px\">IMAP turns 40</h2>How a protocol from 1986 still carries most of the world’s mail.</td><td width=\"300\" style=\"padding:24px;background:#eef7ea;font:18px/1.5 Georgia,serif\"><h2 style=\"margin:0 0 8px\">Fewer meetings</h2>Teams that write things down meet half as often. Here is how they do it.</td></tr></table></body></html>",
+      "minutesAgo": 300
+    }
+  ]
+}

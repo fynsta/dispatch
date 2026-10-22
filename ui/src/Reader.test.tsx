@@ -197,6 +197,31 @@ describe('a message', () => {
     expect(screen.getAllByRole('link')).toHaveLength(2)
   })
 
+  it('hides the earlier messages a reply quotes behind •••, and shows them on asking', async () => {
+    const message = mail({ messageId: '<reply@test>' })
+    open([message], {}, { '<reply@test>': { text: 'Count me in.\n\nOn Tue, Anna wrote:\n> Lunch on Friday?' } })
+    await screen.findByText('Count me in.')
+    expect(screen.queryByText(/Lunch on Friday/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
+    expect(screen.getByText(/Lunch on Friday/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide quoted text' }))
+    expect(screen.queryByText(/Lunch on Friday/)).toBeNull()
+  })
+
+  it('shows no ••• for mail without a quote at its end', async () => {
+    open([mail({ messageId: '<plain@test>' })], {}, { '<plain@test>': { text: 'Just a note.' } })
+    await screen.findByText('Just a note.')
+    expect(screen.queryByRole('button', { name: 'Show quoted text' })).toBeNull()
+  })
+
+  it('links to the page the message points to, as Gmail’s buttons do', async () => {
+    const message = mail({ messageId: '<pr@test>' })
+    open([message], {}, { '<pr@test>': { text: 'A review was requested.', action: { name: 'View Pull Request', url: 'https://github.com/fynsta/dispatch/pull/7' } } })
+    const link = await screen.findByRole('link', { name: /View Pull Request on github\.com/ })
+    expect(link).toHaveAttribute('href', 'https://github.com/fynsta/dispatch/pull/7')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
+
   it('shows the error when a message cannot be loaded', async () => {
     open([mail()], {}, {}, (server) =>
       server.on('GET message', () => {
@@ -402,6 +427,13 @@ describe('HTML mail', () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     open([message], { imagesFrom: ['@op.example', 'shop.example'] }, bodies)
     expect(await screen.findByText(/Images are off/)).toBeInTheDocument()
+  })
+  it('hides an HTML reply’s quote, and shows it whole on asking', async () => {
+    open([mail({ messageId: '<re@test>' })], {}, { '<re@test>': { html: '<p>Yes, at noon.</p><p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' } })
+    await waitFor(() => expect(frame().srcdoc).toContain('Yes, at noon.'))
+    expect(frame().srcdoc).not.toContain('Lunch?')
+    fireEvent.click(screen.getByRole('button', { name: 'Show quoted text' }))
+    expect(frame().srcdoc).toContain('Lunch?')
   })
 })
 

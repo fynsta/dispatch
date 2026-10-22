@@ -157,6 +157,39 @@ describe('the copy of mail', () => {
     expect(cache.kept('a', 'Archive', 9).html).toBe(html)
   })
 
+  it('keeps the page a message’s HTML points to, for the list to show', () => {
+    const github = { name: 'GitHub', address: 'notifications@github.com' }
+    const pr = '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/o/r/pull/7","name":"View Pull Request"}</script>'
+    cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2 })])
+    cache.putHtml('a', 'INBOX', new Map([[1, pr], [2, pr]]))
+    // Only for the sender's own site: Anna's mail doesn't come from github.com.
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.action])).toEqual([
+      [2, undefined],
+      [1, { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }],
+    ])
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
+    expect(cache.page('a', 'Archive', 0, 50)[0].action).toEqual({ name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' })
+    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
+  })
+
+  it('works out the pages of HTML kept before the copy kept them, a few at a time', () => {
+    const github = { name: 'GitHub', address: 'notifications@github.com' }
+    cache.put('a', 'INBOX', [record({ uid: 1, from: github }), record({ uid: 2, from: github }), record({ uid: 3 })])
+    cache.putHtml('a', 'INBOX', new Map([[1, '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/x"}</script>'], [2, '<p>Hi</p>']]))
+    cache.close()
+    // Version 6 kept HTML, without the action.
+    const db = new DatabaseSync(join(dir, 'mail.db'))
+    db.exec('ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 6')
+    db.close()
+    cache.open(dir)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.action)).toEqual([undefined, undefined, undefined])
+    expect(cache.fillActions('a', 'INBOX', 1)).toBe(1)
+    expect(cache.fillActions('a', 'INBOX', 10)).toBe(1)
+    // A message without HTML kept waits for it.
+    expect(cache.fillActions('a', 'INBOX', 10)).toBe(0)
+    expect(cache.page('a', 'INBOX', 0, 50).find((m) => m.uid === 1).action).toEqual({ name: '', url: 'https://github.com/x' })
+  })
+
   it('remembers what separates folders on each account', () => {
     cache.saveFolderList('a', [{ path: 'INBOX' }], '.')
     expect(cache.folderDelimiter('a')).toBe('.')
@@ -355,11 +388,11 @@ describe('attachments in the copy', () => {
     cache.put('a', 'INBOX', [record({ uid: 5, attachment: true })])
     cache.saveFolder('a', 'INBOX', { uidvalidity: '1', modseq: '9', complete: true })
     cache.close()
-    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, what version 5 added nor the senders' offsets.
+    // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, what version 5 added, the senders' offsets nor the pages mail points to.
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
       ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
-      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; PRAGMA user_version = 1`)
+      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 1`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
@@ -446,7 +479,7 @@ describe('Gmail labels in the copy', () => {
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
-      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; PRAGMA user_version = 2`)
+      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

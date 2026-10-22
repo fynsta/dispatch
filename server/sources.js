@@ -2,6 +2,7 @@ import { answers, getAccount, listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
+import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
@@ -66,6 +67,7 @@ function mailSource(account) {
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
+      const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       return {
         subject: parsed.subject ?? '',
         from: people(parsed.from)[0] ?? {},
@@ -83,6 +85,8 @@ function mailSource(account) {
         ...(invite && { invite }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
         ...(hints.length && { hints }),
+        // The page it points to, as Gmail's buttons do; never beside reasons to distrust it. See actions.js.
+        ...(action && { action }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.

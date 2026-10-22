@@ -1,4 +1,4 @@
-import { ArrowUpRight, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk } from './Ai'
@@ -11,6 +11,7 @@ import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { locale, t, tx } from './i18n'
 import { titled, useKey } from './keys'
+import { trimQuote, trimTextQuote } from './quotes'
 
 /**
  * What the app asks of the reader: to take the keys it knows, which message they are on, and what to print: the
@@ -293,6 +294,9 @@ function MessageBody({
   const dark = useDarkScheme()
   // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
+  // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
+  const [whole, setWhole] = useState(false)
+  const trimmed = useMemo(() => message && (message.html ? trimQuote(message.html, message.subject) : trimTextQuote(message.text, message.subject)), [message])
 
   useEffect(() => {
     let current = true
@@ -330,6 +334,12 @@ function MessageBody({
           <ArrowUpRight size={14} />
         </a>
       )}
+      {message.action && (
+        <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))}>
+          {tx('{action} on {site}', { action: message.action.name || t('View page'), site: <span key="site" className="host">{hostOf(message.action.url)}</span> })}
+          <ArrowUpRight size={14} />
+        </a>
+      )}
       {message.hints && message.hints.length > 0 && (
         <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
           <ShieldAlert size={15} className="caution-icon" />
@@ -364,7 +374,7 @@ function MessageBody({
       )}
       {message.html ? (
         <div className="mail-frame">
-          <MailFrame html={message.html} remote={trusted} dark={dark && !original} />
+          <MailFrame html={(!whole && trimmed) || message.html} remote={trusted} dark={dark && !original} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -372,7 +382,12 @@ function MessageBody({
           )}
         </div>
       ) : (
-        <div className="plain">{linkify(message.text)}</div>
+        <div className="plain">{linkify((!whole && trimmed) || message.text)}</div>
+      )}
+      {trimmed && (
+        <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
+          <Ellipsis size={16} />
+        </button>
       )}
       {message.attachments.length > 0 && (
         <div className="files">
@@ -484,6 +499,7 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
   function measure() {
     const doc = frame.current?.contentDocument
     if (!doc) return
+    fitWidth(doc)
     const own = Math.ceil(doc.documentElement.getBoundingClientRect().height)
     setHeight(own < frame.current!.clientHeight ? own : Math.max(own, doc.documentElement.scrollHeight))
   }
@@ -511,6 +527,18 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
       onLoad={fit}
     />
   )
+}
+
+// Mail wider than this shrinks no further, and scrolls sideways instead, as its text would be too small to read.
+const SMALLEST = 0.5
+
+/** Mail laid out wider than its frame, as newsletters' tables of fixed width are, shrunk to fit it as Gmail's apps do,
+ * rather than scrolled sideways. Measured at its own size each time, with the margin on its right that overflow leaves out. */
+function fitWidth(doc: Document) {
+  const root = doc.documentElement
+  doc.body.style.zoom = ''
+  const wide = root.scrollWidth + (parseFloat(doc.defaultView?.getComputedStyle(doc.body).paddingRight ?? '') || 0)
+  if (root.scrollWidth > root.clientWidth + 1) doc.body.style.zoom = String(Math.max(root.clientWidth / wide, SMALLEST))
 }
 
 /** Text with its web addresses as links, which open in the browser. */

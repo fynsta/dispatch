@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { woken } from './accounts.js'
+import { actionOf } from './actions.js'
 import { ago, clauses, day } from './query.js'
 
 /*
@@ -15,7 +16,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 6
+const VERSION = 7
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -25,6 +26,8 @@ const MIGRATIONS = {
   4: `ALTER TABLE folders ADD COLUMN uidnext INTEGER; ALTER TABLE folders ADD COLUMN flags_checked TEXT;
       ALTER TABLE lists ADD COLUMN delimiter TEXT; ALTER TABLE messages ADD COLUMN html BLOB`,
   5: 'ALTER TABLE messages ADD COLUMN zone TEXT',
+  // Worked out from the HTML kept, a folder's sync at a time; see fillActions.
+  6: 'ALTER TABLE messages ADD COLUMN action TEXT',
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -55,6 +58,8 @@ const SCHEMA = `
     html BLOB,
     -- The sender's offset from UTC, from the Date header, "+0200"; empty where it gives none, null until fetched.
     zone TEXT,
+    -- The page it points to, { name, url } as JSON, from its HTML (see actions.js); empty for none, null until worked out.
+    action TEXT,
     UNIQUE (account, folder, uid)
   );
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
@@ -303,11 +308,32 @@ export function wantingHtml(accountId, path, since, limit) {
     .map((r) => r.uid)
 }
 
-/** Keeps the HTML of messages, `html` mapping UIDs to it; a message without any keeps ''. */
+/** Keeps the HTML of messages, `html` mapping UIDs to it, and the page each points to; a message without any keeps ''. */
 export function putHtml(accountId, path, html) {
   if (!db || !html.size) return
-  const set = db.prepare('UPDATE messages SET html = ? WHERE account = ? AND folder = ? AND uid = ?')
-  inTransaction(() => html.forEach((text, uid) => set.run(text ? gzipSync(text) : new Uint8Array(), accountId, path, uid)))
+  const sender = db.prepare('SELECT sender FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const set = db.prepare('UPDATE messages SET html = ?, action = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() =>
+    html.forEach((text, uid) => {
+      const row = sender.get(accountId, path, uid)
+      set.run(text ? gzipSync(text) : new Uint8Array(), row ? actionText(text, row.sender) : null, accountId, path, uid)
+    }),
+  )
+}
+
+/** Works out the page up to `limit` messages of a folder point to, of those whose HTML was kept before the copy kept that; returns how many. */
+export function fillActions(accountId, path, limit) {
+  if (!db) return 0
+  const rows = db.prepare('SELECT uid, sender, html FROM messages WHERE account = ? AND folder = ? AND html IS NOT NULL AND action IS NULL LIMIT ?').all(accountId, path, limit)
+  const set = db.prepare('UPDATE messages SET action = ? WHERE account = ? AND folder = ? AND uid = ?')
+  inTransaction(() => rows.forEach((row) => set.run(actionText(row.html.length ? gunzipSync(row.html).toString('utf8') : '', row.sender), accountId, path, row.uid)))
+  return rows.length
+}
+
+/** What the action column keeps for a message's HTML and its sender, as kept. */
+const actionText = (html, sender) => {
+  const action = actionOf(html, JSON.parse(sender)?.address)
+  return action ? JSON.stringify(action) : ''
 }
 
 /** The UIDs of up to `limit` messages of a folder with attachments whose names are not kept yet, newest first. */
@@ -438,7 +464,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone, action'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -681,6 +707,7 @@ function summary(row) {
     bulk: Boolean(row.bulk),
     ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,
+    ...(row.action && { action: JSON.parse(row.action) }),
   }
 }
 

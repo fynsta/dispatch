@@ -1,4 +1,5 @@
 export default {
+  'View page': 'Seite ansehen',
   Select: 'Auswählen',
   '(no subject)': '(kein Betreff)',
   'Comes back {when}': 'Kommt {when} zurück',
