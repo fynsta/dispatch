@@ -21,6 +21,7 @@
     "type": "git",
     "url": "git+https://github.com/fynsta/dispatch.git"
   },
+  "//": "node-forge: server/smime.js uses it to decrypt keys wrapped with RSA PKCS#1 v1.5, which Node refuses, to open .p12 files and to build encrypted messages; signatures are checked with pkijs. npm audit lists GHSA-86w9-cpqp-85rv, about RSA signature verification, with no fix as of 1.4.0 (October 2026); nothing here reaches it.",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
     "@cantoo/fontkit": "^2.0.12",
