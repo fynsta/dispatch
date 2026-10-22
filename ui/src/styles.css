@@ -3946,7 +3946,7 @@ summary {
   outline: 2px solid var(--accent);
 }
 
-.rich-text.empty::before {
+.rich-text.rich-blank::before {
   content: attr(placeholder);
   position: absolute;
   color: var(--faint);

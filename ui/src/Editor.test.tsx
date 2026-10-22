@@ -64,6 +64,16 @@ describe('Editor', () => {
     expect(hrefOf('  ')).toBe('')
   })
 
+  it('says it has nothing in it with a class of its own, which shows the help text at the top', () => {
+    render(<Host />)
+    expect(text()).toHaveClass('rich-blank')
+    // `empty` is the app's empty state, which would center the line and leave the caret nowhere to be seen.
+    expect(text()).not.toHaveClass('empty')
+    text().value = 'Hi'
+    fireEvent.input(text())
+    expect(text()).not.toHaveClass('rich-blank')
+  })
+
   it('answers as a text area, in positions in its Markdown', () => {
     render(<Host start={'Hi **Anna**'} />)
     text().setSelectionRange(5, 9)

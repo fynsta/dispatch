@@ -398,7 +398,8 @@ export function Editor(props: Props) {
     const { placeholder = '', label, spellCheck = true, readOnly = false } = latest.current
     const empty = state.doc.childCount === 1 && state.doc.firstChild!.type === paragraph && !state.doc.firstChild!.content.size
     return {
-      class: empty ? 'rich-text empty' : 'rich-text',
+      // Not `empty`, the app's class for what shows where a list has nothing, which centers it.
+      class: empty ? 'rich-text rich-blank' : 'rich-text',
       role: 'textbox',
       'aria-multiline': 'true',
       ...(label && { 'aria-label': label }),
