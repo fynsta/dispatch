@@ -1,0 +1,478 @@
+<!doctype html>
+<!--
+  A static mockup of Dispatch on the phone, five screens side by side at an iPhone's 390×844 points.
+  Thumb-first rather than key-first: the splits as tabs, a swipe right for Done, actions along the bottom,
+  ⌘K as the bar at the bottom, snooze as a sheet, dictation as a strip above the keyboard's place.
+  The plan, with what it would take, is in PLANS.md under "Dispatch on the phone".
+  Open it from the repository after `npm install`; nothing in it loads from the web.
+  It doesn't use styles.css, which is made for the Mac's window; the colors are its tokens, copied.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dispatch on the phone</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/dm-sans/opsz.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/manrope/index.css" />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --sidebar: #f6f8fa;
+        --chip: #edf1f5;
+        --selected: #e8eefb;
+        --line: #e2e7eb;
+        --scrim: rgba(25, 33, 39, 0.28);
+        --fg: #192127;
+        --muted: #525e66;
+        --faint: #616c74;
+        --accent: #245acb;
+        --accent-ring: rgba(36, 90, 203, 0.18);
+        --done: #1f7a4d;
+        --font: 'DM Sans Variable', -apple-system, sans-serif;
+        --font-display: 'Manrope Variable', 'DM Sans Variable', sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        padding: 48px;
+        background: #d9dee2;
+        color: var(--fg);
+        font: 15px/1.4 var(--font);
+      }
+
+      button, input { font: inherit; color: inherit; }
+      button { border: 0; background: none; padding: 0; }
+
+      /* ——— The page: the screens in a row, each named under it. ——— */
+
+      .screens { display: flex; flex-wrap: wrap; gap: 48px; }
+      figure { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+      figcaption { font-weight: 600; color: var(--muted); text-align: center; }
+
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        overflow: hidden;
+        border-radius: 44px;
+        background: var(--bg);
+        box-shadow: 0 24px 64px rgba(25, 33, 39, 0.16), 0 0 0 10px #192127;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* ——— What screens share. ——— */
+
+      .top { padding: 54px 12px 6px; display: flex; align-items: center; justify-content: space-between; }
+      .icon { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+      .back { height: 44px; display: flex; align-items: center; color: var(--accent); font-size: 16px; }
+      .title { margin: 0; font: 800 34px/1.1 var(--font-display); letter-spacing: -0.035em; }
+      .subject { margin: 0; font: 700 24px/1.2 var(--font-display); letter-spacing: -0.03em; }
+      .avatar {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .avatar.small { width: 32px; height: 32px; font-size: 12px; }
+      .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .faint { color: var(--faint); }
+      .when { font-size: 13px; color: var(--faint); }
+      .file { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+      .file .kind {
+        width: 36px; height: 44px; border-radius: 6px; background: #fde8e6; color: #b42318;
+        font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+      }
+      .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+      .pill-button {
+        height: 44px; padding: 0 18px; border-radius: 999px; background: var(--accent); color: #fff;
+        display: inline-flex; align-items: center; gap: 6px; font-weight: 600;
+      }
+      .bottom {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 12px 16px 34px; background: rgba(255, 255, 255, 0.94); border-top: 1px solid var(--line);
+      }
+
+      /* ——— Inbox: the splits as tabs, the rows, one swiped to Done. ——— */
+
+      .inbox-head { padding: 62px 20px 8px; display: flex; flex-direction: column; gap: 14px; }
+      .inbox-head .bar { display: flex; align-items: center; justify-content: space-between; }
+      .accounts { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+      .accounts::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+      .splits { display: flex; gap: 6px; overflow: hidden; }
+      .splits button {
+        height: 32px; padding: 0 14px; border-radius: 999px; background: var(--chip); color: var(--muted);
+        display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px;
+      }
+      .splits button[aria-selected='true'] { background: var(--fg); color: #fff; font-weight: 500; }
+      .splits small { font-size: 12px; opacity: 0.75; }
+      .row { display: flex; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--bg); }
+      .row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+      .row .from { display: flex; align-items: baseline; gap: 8px; }
+      .row .from span:first-child { flex: 1; }
+      .row.unread .from span:first-child, .row.unread .what { font-weight: 600; }
+      .row .preview { font-size: 14px; }
+      .swiped { position: relative; height: 88px; overflow: hidden; border-bottom: 1px solid var(--line); }
+      .swiped .under {
+        position: absolute; inset: 0; background: var(--done); color: #fff;
+        display: flex; align-items: center; gap: 8px; padding-left: 24px; font-weight: 600; font-size: 14px;
+      }
+      .swiped .row { position: absolute; inset: 0 auto 0 112px; width: 390px; border: 0; box-shadow: -8px 0 24px rgba(25, 33, 39, 0.12); }
+      .ask-bar { display: flex; align-items: center; gap: 10px; }
+      .ask-bar .field {
+        flex: 1; height: 44px; border-radius: 999px; background: var(--chip); color: var(--muted);
+        display: flex; align-items: center; gap: 10px; padding: 0 16px;
+      }
+      .compose { width: 48px; height: 48px; border-radius: 999px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+
+      /* ——— Conversation: the summary, earlier messages folded, actions along the bottom. ——— */
+
+      .thread { flex: 1; overflow: hidden; padding: 4px 20px 140px; display: flex; flex-direction: column; gap: 16px; }
+      .summary { background: var(--chip); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
+      .folded { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+      .message { display: flex; flex-direction: column; gap: 14px; line-height: 1.55; }
+      .message p { margin: 0 0 12px; }
+      .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 10px 12px 34px; }
+      .actions button {
+        height: 52px; border-radius: 14px; display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 3px; font-size: 12px;
+      }
+      .actions .reply { background: var(--accent); color: #fff; font-weight: 600; }
+
+      /* ——— Snooze: a sheet over the conversation. ——— */
+
+      .behind { padding: 106px 20px 0; display: flex; flex-direction: column; gap: 14px; }
+      .scrim { position: absolute; inset: 0; background: var(--scrim); }
+      .sheet {
+        position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 24px 24px 0 0;
+        padding: 10px 20px 34px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 -12px 40px rgba(25, 33, 39, 0.16);
+      }
+      .grabber { align-self: center; width: 36px; height: 5px; border-radius: 999px; background: #d3dade; }
+      .sheet h2 { margin: 0; font: 700 20px var(--font-display); letter-spacing: -0.03em; }
+      .times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .times button {
+        min-height: 64px; border-radius: 14px; background: var(--sidebar); border: 1px solid var(--line);
+        display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 10px 14px; text-align: left;
+      }
+      .times b { font-weight: 600; }
+      .times span { font-size: 13px; color: var(--faint); }
+      .say-when { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+      .focused {
+        height: 48px; border-radius: 14px; border: 1.5px solid var(--accent); padding: 0 14px; font-size: 16px;
+        outline: none; box-shadow: 0 0 0 4px var(--accent-ring); color: var(--fg); background: var(--bg);
+      }
+
+      /* ——— Reply: the addresses, the text heard so far, the dictation strip. ——— */
+
+      .fields { border-top: 1px solid var(--line); }
+      .fields div { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); min-height: 48px; }
+      .fields .faint { width: 36px; }
+      .chip { height: 28px; padding: 0 10px; border-radius: 999px; background: var(--selected); display: inline-flex; align-items: center; }
+      .body { flex: 1; padding: 16px; line-height: 1.55; display: flex; flex-direction: column; gap: 12px; }
+      .body p { margin: 0; }
+      .hearing { color: var(--faint); }
+      .caret { display: inline-block; width: 2px; height: 18px; background: var(--accent); vertical-align: -3px; margin-left: 1px; }
+      .strip { margin: 0 12px 34px; padding: 12px 14px; border-radius: 20px; background: #192127; color: #e6ebee; display: flex; flex-direction: column; gap: 10px; }
+      .strip .level { display: flex; align-items: center; gap: 12px; }
+      .wave { flex: 1; height: 28px; display: flex; align-items: center; gap: 3px; }
+      .wave i { width: 4px; border-radius: 2px; background: #8cadf8; }
+      .stop { width: 44px; height: 44px; border-radius: 999px; background: #ff9b8f; color: #192127; display: flex; align-items: center; justify-content: center; }
+      .strip .more { display: flex; gap: 8px; font-size: 13px; }
+      .strip .more button { height: 32px; padding: 0 12px; border-radius: 999px; background: #283038; color: #e6ebee; font-size: 13px; }
+      .strip .more span { margin-left: auto; align-self: center; color: #a3aeb5; }
+
+      /* ——— Search or do something: commands first, then mail, then operators; the bar above the keyboard. ——— */
+
+      .results { flex: 1; padding: 62px 16px 12px; display: flex; flex-direction: column; gap: 18px; }
+      .results section { display: flex; flex-direction: column; gap: 2px; }
+      .results .label { margin: 0 0 6px 4px; }
+      .command { min-height: 48px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; text-align: left; }
+      .command.first { background: var(--selected); }
+      .command .glyph { width: 28px; height: 28px; border-radius: 8px; background: var(--chip); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+      .command span:nth-child(2) { flex: 1; }
+      .command span:last-child { font-size: 13px; color: var(--faint); }
+      .found { display: flex; gap: 12px; padding: 10px 12px; border-radius: 14px; }
+      .found .text { flex: 1; min-width: 0; }
+      .found .text div:first-child { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+      .operators { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 4px; }
+      .operators span { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--chip); color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; }
+      .search-bar { padding: 10px 16px 12px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+      .search-bar label {
+        flex: 1; height: 44px; border-radius: 999px; border: 1.5px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-ring);
+        display: flex; align-items: center; gap: 10px; padding: 0 16px;
+      }
+      .search-bar input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 16px; }
+      .keyboard { height: 260px; background: #d1d5db; }
+    </style>
+  </head>
+  <body>
+    <div class="screens">
+      <!-- Inbox -->
+      <figure>
+        <div class="phone">
+          <header class="inbox-head">
+            <div class="bar">
+              <button class="icon" aria-label="Accounts and folders" style="margin-left: -10px; color: var(--fg)">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+              </button>
+              <span class="accounts">All accounts</span>
+              <span class="avatar small" style="background: hsl(215, 55%, 88%)">FS</span>
+            </div>
+            <h1 class="title">Inbox</h1>
+            <div class="splits" role="tablist">
+              <button role="tab" aria-selected="true">Inbox <small>6</small></button>
+              <button role="tab">Team <small>3</small></button>
+              <button role="tab">Newsletters <small>12</small></button>
+              <button role="tab">Receipts</button>
+            </div>
+          </header>
+          <div class="swiped">
+            <div class="under">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>Done
+            </div>
+            <div class="row">
+              <span class="avatar" style="background: hsl(28, 55%, 88%)">MK</span>
+              <div class="text">
+                <div class="from"><span>Mara Klein</span></div>
+                <div class="what one-line">Room booked for Thursday</div>
+                <div class="preview faint one-line">See you at 10 in the big one</div>
+              </div>
+            </div>
+          </div>
+          <div class="row unread">
+            <span class="avatar" style="background: hsl(215, 55%, 88%)">JB</span>
+            <div class="text">
+              <div class="from"><span class="one-line">Jonas Becker, Lea</span><span class="when">9:41</span></div>
+              <div class="what one-line">Pitch deck: last round of notes</div>
+              <div class="preview faint one-line">Slide 7 still says Q3, the rest reads well</div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="avatar" style="background: hsl(265, 55%, 90%)">GH</span>
+            <div class="text">
+              <div class="from"><span>GitHub</span><span class="when">9:12</span></div>
+              <div class="what one-line">CI passed on main</div>
+              <div class="preview faint one-line">All checks have passed for 1092637</div>
+            </div>
+          </div>
+          <div class="row unread">
+            <span class="avatar" style="background: hsl(160, 45%, 86%)">AN</span>
+            <div class="text">
+              <div class="from"><span>Anna Novak</span><span class="when">8:30</span></div>
+              <div class="what one-line">Flat viewing Saturday?</div>
+              <div class="preview faint one-line">They moved it to 11, does that still work</div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="avatar" style="background: hsl(350, 55%, 90%)">DB</span>
+            <div class="text">
+              <div class="from"><span>Deutsche Bahn</span><span class="when">Yesterday</span></div>
+              <div class="what one-line">Your ticket to Zürich</div>
+              <div class="preview faint one-line">ICE 75 · Frankfurt (Main) Hbf 08:13</div>
+            </div>
+          </div>
+          <div class="row">
+            <span class="avatar" style="background: hsl(45, 60%, 86%)">PR</span>
+            <div class="text">
+              <div class="from"><span>Paul Richter</span><span class="when">Yesterday</span></div>
+              <div class="what one-line">Re: Dinner next week</div>
+              <div class="preview faint one-line">Tuesday works, I will book the place</div>
+            </div>
+          </div>
+          <div class="bottom ask-bar">
+            <button class="field">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+              Search or do something
+            </button>
+            <button class="compose" aria-label="New message">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
+            </button>
+          </div>
+        </div>
+        <figcaption>Inbox: splits as tabs, swipe right for Done</figcaption>
+      </figure>
+
+      <!-- Conversation -->
+      <figure>
+        <div class="phone">
+          <header class="top">
+            <button class="back">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Inbox
+            </button>
+            <div style="display: flex">
+              <button class="icon" aria-label="Star">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4L12 16.2 7.2 18.8l1-5.4-4-3.7 5.4-.7z" /></svg>
+              </button>
+              <button class="icon" aria-label="More">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+              </button>
+            </div>
+          </header>
+          <div class="thread">
+            <h1 class="subject">Pitch deck: last round of notes</h1>
+            <div class="summary">
+              <span class="label">Summary</span>
+              Jonas wants slide 7 fixed (it still says Q3). Lea asks you to send the final version by Friday noon.
+            </div>
+            <div class="folded">
+              <span class="avatar small" style="background: hsl(160, 45%, 86%)">LW</span>
+              <div style="flex: 1; min-width: 0">
+                <div style="display: flex; justify-content: space-between"><b style="font-weight: 600">Lea Wagner</b><span class="when">Mon</span></div>
+                <div class="faint one-line" style="font-size: 14px">Could we have the final one by Friday noon?</div>
+              </div>
+            </div>
+            <article class="message">
+              <div style="display: flex; align-items: center; gap: 12px">
+                <span class="avatar" style="background: hsl(215, 55%, 88%)">JB</span>
+                <div style="flex: 1">
+                  <div style="display: flex; justify-content: space-between"><b style="font-weight: 600">Jonas Becker</b><span class="when">9:41</span></div>
+                  <div class="when">to you, Lea</div>
+                </div>
+              </div>
+              <div>
+                <p>Hi Fynn,</p>
+                <p>went through it once more. Slide 7 still says Q3, the rest reads well. The market slide could lose one of the two charts.</p>
+                <p>If you send it tonight I can print it for the meeting.</p>
+                <p style="margin: 0">Jonas</p>
+              </div>
+              <div class="file">
+                <span class="kind">PDF</span>
+                <div><div style="font-size: 14px; font-weight: 500">Deck-v6-notes.pdf</div><div class="when">2.4 MB</div></div>
+              </div>
+            </article>
+          </div>
+          <div class="bottom actions">
+            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>Done</button>
+            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7" /><path d="M12 10v3l2 2M9 3h6" /></svg>Snooze</button>
+            <button><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 11h6" /></svg>Move</button>
+            <button class="reply"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8L5 12l5 4" /><path d="M5 12h9a5 5 0 015 5v1" /></svg>Reply</button>
+          </div>
+        </div>
+        <figcaption>Conversation: summary on top, actions at the thumb</figcaption>
+      </figure>
+
+      <!-- Snooze -->
+      <figure>
+        <div class="phone">
+          <div class="behind" aria-hidden="true">
+            <div class="subject">Pitch deck: last round of notes</div>
+            <div class="summary" style="height: 70px"></div>
+            <div style="line-height: 1.55">Hi Fynn, went through it once more. Slide 7 still says Q3, the rest reads well.</div>
+          </div>
+          <div class="scrim"></div>
+          <section class="sheet" aria-label="Snooze until">
+            <span class="grabber"></span>
+            <div style="display: flex; align-items: baseline; justify-content: space-between">
+              <h2>Snooze until</h2>
+              <button style="color: var(--accent)">Cancel</button>
+            </div>
+            <div class="times">
+              <button><b>Later today</b><span>18:00</span></button>
+              <button><b>Tomorrow</b><span>Thu 8:00</span></button>
+              <button><b>This weekend</b><span>Sat 9:00</span></button>
+              <button><b>Next week</b><span>Mon 8:00</span></button>
+              <button><b>When I'm home</b><span>Arriving home</span></button>
+              <button><b>If no reply</b><span>Back in 3 days</span></button>
+            </div>
+            <label class="say-when">Or say when<input class="focused" value="fri 9" /></label>
+            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 14px">
+              <span style="color: var(--muted)">Friday, 25 October, 9:00</span>
+              <button class="pill-button">Snooze</button>
+            </div>
+          </section>
+        </div>
+        <figcaption>Snooze: a sheet, and "fri 9" read as on the Mac</figcaption>
+      </figure>
+
+      <!-- Reply, dictated -->
+      <figure>
+        <div class="phone">
+          <header class="top" style="padding-left: 16px; padding-right: 16px">
+            <button style="height: 44px; color: var(--accent); font-size: 16px">Cancel</button>
+            <b style="font-weight: 600">Reply</b>
+            <button class="pill-button" style="height: 36px; padding: 0 16px">
+              Send
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </header>
+          <div class="fields">
+            <div><span class="faint">To</span><span class="chip">Jonas Becker</span><span class="chip">Lea Wagner</span></div>
+            <div><span class="faint">Re</span><span>Pitch deck: last round of notes</span></div>
+          </div>
+          <div class="body">
+            <p>Thanks Jonas, slide 7 is fixed and the market slide has one chart now.</p>
+            <p>You'll have it tonight, Lea, well before Friday<span class="hearing"> so you can print it for the</span><span class="caret"></span></p>
+            <div class="file" style="margin-top: 8px">
+              <span class="kind">PDF</span>
+              <div><div style="font-size: 14px; font-weight: 500">Deck-v7.pdf</div><div class="when">From Files · 2.1 MB</div></div>
+            </div>
+          </div>
+          <div class="strip">
+            <div class="level">
+              <div class="wave" aria-hidden="true">
+                <i style="height: 6px"></i><i style="height: 10px"></i><i style="height: 18px"></i><i style="height: 26px"></i><i style="height: 14px"></i><i style="height: 8px"></i><i style="height: 20px"></i><i style="height: 28px"></i><i style="height: 22px"></i><i style="height: 12px"></i><i style="height: 6px"></i><i style="height: 10px"></i><i style="height: 16px"></i><i style="height: 24px"></i><i style="height: 18px"></i><i style="height: 10px"></i><i style="height: 6px"></i><i style="height: 12px"></i><i style="height: 20px"></i><i style="height: 14px"></i><i style="height: 8px"></i><i style="height: 6px"></i>
+              </div>
+              <span style="font-size: 13px; color: #a3aeb5">English</span>
+              <button class="stop" aria-label="Stop dictating">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+              </button>
+            </div>
+            <div class="more"><button>Undo all</button><button>Tidy up</button><span>Say "new line"</span></div>
+          </div>
+        </div>
+        <figcaption>Reply by voice: the dictation strip, Undo all, Tidy up</figcaption>
+      </figure>
+
+      <!-- Search or do something -->
+      <figure>
+        <div class="phone">
+          <div class="results">
+            <section aria-label="Commands">
+              <h2 class="label">Do</h2>
+              <button class="command first">
+                <span class="glyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h8" /></svg></span>
+                <span>Summarize "Pitch deck"</span><span>AI</span>
+              </button>
+              <button class="command">
+                <span class="glyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 8v4l2 2M12 20a8 8 0 100-16 8 8 0 000 16z" /></svg></span>
+                <span>Snooze both until Friday</span><span>2 threads</span>
+              </button>
+              <button class="command">
+                <span class="glyph"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h6l2 2h8v10H4z" /></svg></span>
+                <span>Open the deck in Files</span><span>Deck-v6-notes.pdf</span>
+              </button>
+            </section>
+            <section aria-label="Mail">
+              <h2 class="label">Mail</h2>
+              <div class="found">
+                <span class="avatar small" style="background: hsl(215, 55%, 88%)">JB</span>
+                <div class="text"><div><span class="one-line">Pitch deck: last round of notes</span><span class="when">9:41</span></div><div class="faint one-line" style="font-size: 14px">Slide 7 still says Q3</div></div>
+              </div>
+              <div class="found">
+                <span class="avatar small" style="background: hsl(160, 45%, 86%)">LW</span>
+                <div class="text"><div><span class="one-line">The deck template</span><span class="when">Oct 14</span></div><div class="faint one-line" style="font-size: 14px">Here is the template everyone uses</div></div>
+              </div>
+            </section>
+            <div class="operators"><span>has:attachment</span><span>from:jonas</span><span>Ask all mail</span></div>
+          </div>
+          <div class="search-bar">
+            <label>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4-4" /></svg>
+              <input aria-label="Search or do something" value="deck" />
+            </label>
+            <button style="color: var(--accent); font-size: 16px">Cancel</button>
+          </div>
+          <div class="keyboard" aria-hidden="true"></div>
+        </div>
+        <figcaption>Search or do something: ⌘K for the thumb</figcaption>
+      </figure>
+    </div>
+  </body>
+</html>

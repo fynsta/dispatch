@@ -65,3 +65,92 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 - Google's verification draft and the README's *Security* section would say where keys are kept and that nothing leaves the Mac; `site/reference.html` gets a section.
 
 **Not planned:** being a key manager (signing others' keys, the web of trust, uploading to key servers), Gmail's hosted S/MIME, or encrypting the subject line.
+
+## Dispatch on the phone
+
+**When:** some day, when Dispatch is wanted away from the Mac. Mockups: [design/phone.html](design/phone.html).
+
+**Why:** mail comes along everywhere already, through the accounts' own servers, but Dispatch doesn't: splits, snooze,
+Done, the summaries and dictation stay at the desk, and the phone's own mail app shows the inbox none of them have touched.
+
+**What it would be:** an iPhone app that holds the mail itself, as the Mac does, made thumb-first rather than key-first:
+
+- *The inbox* with the splits as tabs above it, a swipe right for Done and left for Snooze, a long press for the rest.
+- *A conversation* with its summary on top and Done, Snooze, Move and Reply along the bottom.
+- *Snooze* as a sheet of times, and a field that reads "fri 9" as `times.ts` does today.
+- *Replying by voice* with the dictation strip: Undo all, Tidy up, spoken commands, heard by Apple's recognition.
+- *⌘K* becomes the bar at the bottom, *Search or do something*: commands for what is open first, then mail, then
+  search operators and *Ask all mail*.
+
+**How it would be built:**
+
+- *Capacitor*, keeping React and the web view: HTML mail renders there anyway, and what doesn't touch the screen or
+  Node moves as it is, with its tests (`threads.ts`, `quotes.ts`, `markdown.ts`, `searches.ts`, `times.ts`, `dark.ts`,
+  `i18n.ts` and the German, `query.js`, `format.js`, `phishing.js`). `App.tsx` and `styles.css`, made for keys and
+  wide windows, don't: the phone gets a shell of its own.
+- *The server can't come along*: it needs Node, `node:sqlite`, Express and sockets held open, and iOS stops an app in
+  the background. On the phone: IMAP and SMTP over a native socket plugin, the cache and its search on a SQLite plugin,
+  sync and the outbox as `cache.js`, `sync.js` and `outbox.js` do them, secrets in the Keychain, Google and Microsoft
+  signed in through the system browser.
+- *A Dispatch service in the cloud* for what has to run while the phone sleeps (below).
+
+**What only this Mac knows today,** and the phone would need from somewhere:
+
+| Kept on this Mac | What it holds |
+| --- | --- |
+| `schedule.json` | When snoozed mail comes back, mail to send later, *Remind if no reply* |
+| `muted.json`, `rules.json` | Muted conversations, and Dispatch's own filters for hosts without any (blocked senders are filters where the host keeps them, so they travel) |
+| `settings.json` | Saved searches and splits, signatures, snippets, shortcuts, the look; `templates.json` |
+| `tasks.db` | The task list *On this Mac* (the accounts' lists, CalDAV's and Apple's Reminders already reach the phone through iCloud and the providers) |
+| `feeds.db` | Feeds followed, their folders and what's been read |
+| `kept/` | Drafts while they're written, until Drafts on the server takes them |
+| `pgp.json`, `smime.json`, `keys.json` | Your keys, and people's certificates and keys |
+| `calendars.json`, `address-books.json`, the AI and speech keys | Connections and keys, to enter again or carry over |
+
+Mail, flags, folders, labels, the hosts' filters, calendars, contacts and the accounts' tasks are on the accounts'
+servers already.
+
+**The service in the cloud** would do what neither device can be trusted to be awake for:
+
+- Hold IMAP IDLE for each account and push new mail through Apple's push service, at once rather than whenever iOS
+  grants a background refresh.
+- Run `schedule.json`'s jobs (snooze, send later, follow-ups) and the mute sweep and Dispatch's own filters, so they
+  happen with the Mac asleep, which today they don't.
+- Keep the table above in step between the Mac and the phone, end-to-end encrypted with a key only the devices hold,
+  except what it has to read to run the jobs.
+
+It holds the accounts' passwords and tokens to do that. Two consequences:
+
+- *Google:* restricted data "through a third-party server" makes the yearly security assessment (CASA, see *Verify
+  Dispatch's mail access with Google*) mandatory, and the scope justification, the privacy policy and the README's
+  *Security* section stop saying nothing leaves the Mac. To stay out of it, Gmail could keep to Gmail's own push (a
+  `watch` the phone renews, the service only told "something arrived") and its snoozes wake on whichever device is
+  awake.
+- *Microsoft:* Graph's change notifications can come to the service the same way, a subscription the devices renew.
+
+**How much:** one person working with agents, full-time weeks.
+
+| Piece | Weeks |
+| --- | --- |
+| Mail on the phone: sockets, SQLite cache and search, sync, the outbox | 5–7 |
+| Accounts and sign-in | 2 |
+| The phone's screens | 6–8 |
+| Dictation with Apple's recognition | 1 |
+| The service: IDLE, push, the scheduled jobs, keeping settings in step | 5–8 |
+| TestFlight, App Store review, privacy labels | 1–2 |
+
+About 5–7 months in all. Android from the same Capacitor app: about a quarter more. Calendar, tasks, feeds, PGP and
+S/MIME, filters and import afterwards, one at a time: another 4–6 months for all of them.
+
+A cheaper first step, 6–9 weeks: the phone as a remote for the Dispatch on this Mac, through the service, with no mail
+of its own. It's dead whenever the Mac sleeps.
+
+**Before starting:**
+
+- Check which socket and SQLite plugins hold up (TLS with STARTTLS, FTS5), and whether ImapFlow runs over a socket
+  shim or the IMAP layer needs writing against the plugin.
+- Decide whether Gmail goes through the service (CASA) or keeps to its own push.
+- Decide where the service runs and what it costs per account, and who may use it.
+- Demos: `scripts/demo/` films the Mac's window; the phone needs a driver of its own on the iOS Simulator.
+
+**Not planned:** an iPad layout (the phone's, wider, at first), Apple Watch, widgets.
