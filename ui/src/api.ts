@@ -15,6 +15,8 @@ export type Account = {
   label?: string
   color?: number | null
   calendar?: string | null
+  /** Whether a Google or Microsoft account's tasks are shown; an IMAP account's come with its calendars. */
+  tasks?: boolean
   smime?: { addresses: string[]; sign: boolean } | null
   pgp?: { addresses: string[]; sign: boolean } | null
 }
@@ -57,10 +59,23 @@ export type Feed = { id: string; url: string; title: string; siteUrl: string | n
 export type CalendarInfo = { id: string; source: string; name: string; color: string | null; writable: boolean; hidden: boolean; error: string | null; checked: string | null; url?: string }
 export type { Occurrence } from './calendar'
 /**
- * A list of tasks (see TASKS.md): an account's on its CalDAV server, whose `source` is the account's ID, or the one on this
- * Mac, whose `source` is 'local'. `color` is the server's, if it gives one.
+ * A list of tasks (see TASKS.md): an account's, on its CalDAV server, in Google Tasks or in Microsoft To Do, whose `source`
+ * is the account's ID, or the one on this Mac, whose `source` is 'local'. `color` is the server's, if it gives one.
  */
-export type TaskList = { id: string; source: string; name: string; color: string | null; writable: boolean; error: string | null }
+export type TaskList = {
+  id: string
+  source: string
+  /** Where its tasks come from. */
+  kind: 'local' | 'caldav' | 'google' | 'microsoft'
+  name: string
+  color: string | null
+  writable: boolean
+  /** Left out of the views, in Dispatch alone. */
+  hidden: boolean
+  /** What it keeps beside a title, notes and a tick: a time on a task's day, whether it is important, and steps. */
+  keeps: { time: boolean; important: boolean; steps: boolean }
+  error: string | null
+}
 /** The conversation a task was made from: its Message-ID, and what is known of it, which a list on another Mac may not say. */
 export type TaskMail = { messageId: string; accountId: string | null; subject: string | null; from: string | null; date: string | null }
 /**

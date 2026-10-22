@@ -338,6 +338,8 @@ window.demo = (() => {
     'https://graph.microsoft.com/Contacts.ReadWrite': 'Have full access to your contacts',
     'https://graph.microsoft.com/Calendars.ReadWrite': 'Have full access to your calendars',
     'https://graph.microsoft.com/Mail.Send': 'Send mail as you',
+    'https://www.googleapis.com/auth/tasks': 'Create, edit, organize, and delete all your tasks',
+    'https://graph.microsoft.com/Tasks.ReadWrite': 'Create, read, update, and delete your tasks and task lists',
   }
   /**
    * Waits for Dispatch to open a provider's sign-in page, shows its consent screen over the app, and clicks Allow (or,

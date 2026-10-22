@@ -2,8 +2,8 @@
 // the server as it runs, but its IMAP hosts in memory (see hooks.mjs), seeded from DEMO_SEED, and Google's and Microsoft's
 // sign-in and APIs answered here (apis.mjs), so nothing leaves this Mac. The seed is the usual one, with `kind` ('google',
 // the default, or 'microsoft') on the account and each of `others`, `labels` ({ name, color }) and, per message, its
-// `labels` and `thread` (an ID) besides; `contacts` and `allowed` by account address, as apis.mjs takes them. The driver
-// reaches the consent screen on DEMO_PROVIDERS.
+// `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
+// apis.mjs takes them. The driver reaches the consent screen on DEMO_PROVIDERS.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,12 @@ const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
 const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
 
-const fake = providers({ accounts, contacts: seed.contacts, allowed: seed.allowed, labels, realFetch: globalThis.fetch })
+// `taskLists` give tasks a `day` (from today) for a due day, as the other seeds' times are.
+const dayOf = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv')
+const dated = (t) => ({ ...t, ...(t.day !== undefined && { due: dayOf(t.day) }), ...(t.steps && { steps: t.steps.map(dated) }) })
+const taskLists = Object.fromEntries(Object.entries(seed.taskLists ?? {}).map(([email, lists]) => [email, lists.map((l) => ({ ...l, tasks: (l.tasks ?? []).map(dated) }))]))
+const threads = Object.fromEntries((seed.messages ?? []).filter((m) => m.thread && m.messageId).map((m) => [m.thread, m.messageId]))
+const fake = providers({ accounts, contacts: seed.contacts, allowed: seed.allowed, labels, taskLists, threads, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
@@ -27,7 +32,7 @@ if (gmail && accounts.some((a) => a.kind === 'microsoft')) new FakeHost('outlook
 if (!gmail && accounts.some((a) => a.kind === 'google')) new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
-  const source = rawMessage({ from: m.from, to: `${seed.account.name} <${seed.account.email}>`, subject: m.subject, body: m.text, date })
+  const source = rawMessage({ from: m.from, to: `${seed.account.name} <${seed.account.email}>`, subject: m.subject, body: m.text, date, ...(m.messageId && { messageId: m.messageId }) })
   const flags = m.seen ? ['\\Seen'] : []
   if (!gmail) {
     host.add('INBOX', { source, flags, internalDate: date })

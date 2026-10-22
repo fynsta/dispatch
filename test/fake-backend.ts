@@ -153,8 +153,10 @@ export class FakeServer {
   /** What was asked of events: made, changed, deleted or answered. */
   changed: Record<string, unknown>[] = []
   /** The task lists, the one on this Mac first unless set, and the tasks, which the task routes change as the server would. */
-  taskLists: TaskList[] = [{ id: 'local', source: 'local', name: 'On this Mac', color: null, writable: true, error: null }]
+  taskLists: TaskList[] = [{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true }, error: null }]
   tasks: Task[] = []
+  /** The accounts Google or Microsoft allow their tasks. */
+  taskAccess: string[] = []
   private nextTask = 1
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
@@ -517,6 +519,27 @@ export class FakeServer {
       return body.gone[0]
     },
     'POST tasks/refresh': () => ({ changed: false }),
+    'PATCH tasks/lists/:id': ({ path, body }) => {
+      const id = decodeURIComponent(path.split('/')[2])
+      this.taskLists = this.taskLists.map((l) => (l.id === id ? { ...l, hidden: Boolean(body.hidden) } : l))
+      return this.taskLists.find((l) => l.id === id)
+    },
+    // Showing a Google or Microsoft account's tasks: `taskAccess` says which accounts Google or Microsoft allow it.
+    'POST accounts/:id/tasks': ({ path }) => {
+      const id = path.split('/')[1]
+      const account = this.accounts.find((a) => a.id === id)!
+      if (!this.taskAccess.includes(id)) throw Object.assign(new Refusal('Dispatch may not see this account’s tasks yet. Sign in again to allow it.', 403), { access: account.kind, permission: 'tasks' })
+      account.tasks = true
+      this.taskLists.unshift({ id: `${id}:tasks`, source: id, kind: account.kind as 'google', name: 'My Tasks', color: null, writable: true, hidden: false, keeps: { time: false, important: false, steps: true }, error: null })
+      return account
+    },
+    'DELETE accounts/:id/tasks': ({ path }) => {
+      const id = path.split('/')[1]
+      const account = this.accounts.find((a) => a.id === id)!
+      account.tasks = false
+      this.taskLists = this.taskLists.filter((l) => l.source !== id)
+      return account
+    },
     // Events made, changed, deleted and answered, kept in `changed` as asked, and in the occurrences as the server would.
     'POST event': ({ body }) => {
       this.changed.push({ made: body })

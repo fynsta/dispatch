@@ -5,12 +5,15 @@
 // to them, which `created` lists for run.sh to print.
 import { createServer } from 'node:http'
 import { PERMISSIONS } from '../../../server/oauth.js'
+import { fakeTasks } from '../../../test/fake-tasks.js'
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
 const GOOGLE_CONTACTS = 'https://www.googleapis.com/auth/contacts'
 const GOOGLE_READ_CONTACTS = ['https://www.googleapis.com/auth/contacts.readonly', GOOGLE_CONTACTS]
 const GRAPH_READ_CONTACTS = ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite']
 const GRAPH_WRITE_CONTACTS = 'https://graph.microsoft.com/Contacts.ReadWrite'
+const GOOGLE_TASKS = 'https://www.googleapis.com/auth/tasks'
+const GRAPH_TASKS = 'https://graph.microsoft.com/Tasks.ReadWrite'
 // What Microsoft asks for with every token, which needs no consent of its own here.
 const BASIC = new Set(['openid', 'email', 'profile', 'offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'])
 
@@ -21,9 +24,11 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
 /**
  * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
  * list of { name, email, organization }) and `allowed` (by account address: PERMISSIONS ids granted besides sign-in's).
+ * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
+ * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -34,6 +39,9 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
   const book = new Map(accounts.map((a) => [a.email, { saved: [...(contacts[a.email]?.saved ?? [])], other: [...(contacts[a.email]?.other ?? [])] }]))
   const created = []
   const pending = []
+  const tasks = fakeTasks()
+  for (const [thread, messageId] of Object.entries(threads)) tasks.threads.set(thread, messageId)
+  for (const [email, lists] of Object.entries(taskLists)) for (const list of lists) byEmail.get(email)?.kind === 'microsoft' ? tasks.addMicrosoft(email, list) : tasks.addGoogle(email, list)
   let signIns = 0
 
   const has = (email, scopes) => scopes.some((s) => granted.get(email)?.has(s))
@@ -107,6 +115,12 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     if (url.host === 'gmail.googleapis.com' && url.pathname.endsWith('/labels'))
       return answer({ labels: labels.map((l, i) => ({ id: `Label_${i}`, name: l.name, type: 'user', ...(l.color && { color: { backgroundColor: l.color, textColor: '#ffffff' } }) })) })
     if (url.host === 'people.googleapis.com') return people(url, init, whose(init))
+    // Tasks, once the account allowed them: Google says its scope is short, Microsoft that access is denied.
+    const email = whose(init)
+    const forTasks = url.host === 'tasks.googleapis.com' || (url.host === 'graph.microsoft.com' && url.pathname.startsWith('/v1.0/me/todo/'))
+    if (forTasks && !has(email, [GOOGLE_TASKS, GRAPH_TASKS])) return url.host === 'tasks.googleapis.com' ? scopeShort(403) : answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+    const fromTasks = tasks.answer(url, init, email)
+    if (fromTasks) return fromTasks
     if (url.host === 'graph.microsoft.com') return graph(url, init, whose(init))
     return answer({ error: { message: 'Not in the demo.' } }, 404)
   }

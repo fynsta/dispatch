@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import * as log from './log.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } },
-// and once its calendars show, calendar: { url } where they come from (see caldav.js and gcal.js),
+// once its calendars show, calendar: { url } where they come from (see caldav.js and gcal.js), and once a Google or
+// Microsoft account's tasks show, tasks: true (an IMAP account's come with its calendars; see tasks.js),
 // and as set in Dispatch, its label (what Dispatch calls it, else its address or domain) and color (a hue, else one from its ID).
 // Its password or OAuth refresh token is stored apart, encrypted with a key macOS keeps in the Keychain.
 const file = (name) => join(app.getPath('userData'), name)
@@ -70,11 +71,11 @@ export function getAccount(id) {
 }
 
 // Adding an address that is already set up replaces that account in its place, keeping its label and color, and its
-// calendars, once they are shown.
+// calendars and tasks, once they are shown.
 export function saveAccount(account) {
   const accounts = listAccounts()
   const existing = accounts.find((a) => a.id === account.id || a.email === account.email)
-  const saved = { label: existing?.label, color: existing?.color, calendar: existing?.calendar, ...account, id: existing?.id ?? account.id ?? randomUUID() }
+  const saved = { label: existing?.label, color: existing?.color, calendar: existing?.calendar, tasks: existing?.tasks, ...account, id: existing?.id ?? account.id ?? randomUUID() }
   write('accounts.json', existing ? accounts.map((a) => (a === existing ? saved : a)) : [...accounts, saved])
   return saved
 }

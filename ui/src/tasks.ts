@@ -48,6 +48,16 @@ export function dueText(due: string, now = new Date(), { full = false } = {}) {
 /** A day or time as a task keeps it: a day as YYYY-MM-DD, a time as an instant. */
 export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? null : line.timed ? line.due.toISOString() : dayKey(line.due))
 
+/** Where a list keeps its tasks, as a sentence about a task says it. */
+export function whereKept(list: TaskList | undefined, accounts: Account[]) {
+  const account = accounts.find((a) => a.id === list?.source)
+  if (!list || list.kind === 'local') return 'Kept on this Mac, in Dispatch alone.'
+  const of = account ? ` of ${account.email}` : ''
+  if (list.kind === 'google') return `In ${list.name}${of}, in Google Tasks, where Gmail and your phone see it too.`
+  if (list.kind === 'microsoft') return `In ${list.name}${of}, in Microsoft To Do, where Outlook and your phone see it too.`
+  return `In ${list.name}${of}, on its server, where its other apps see it too.`
+}
+
 /** A list as the views name it: its account's short name and its own, or "On this Mac". */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
   if (!list) return 'No list'
@@ -65,7 +75,7 @@ export function listColor(list: TaskList | undefined, accounts: Account[]) {
 
 /** The list a new task goes in: the account's own for mail from it, else the one last used, else the first. */
 export function listFor(lists: TaskList[], { accountId, last }: { accountId?: string | null; last?: string | null } = {}) {
-  const writable = lists.filter((l) => l.writable)
+  const writable = lists.filter((l) => l.writable && !l.hidden)
   return (accountId && writable.find((l) => l.source === accountId)) || writable.find((l) => l.id === last) || writable[0] || null
 }
 
@@ -122,7 +132,7 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     }
     return [...groups.values()]
   }
-  return lists.map((list) => ({
+  return lists.filter((l) => !l.hidden).map((list) => ({
     key: list.id,
     label: list.name,
     list,

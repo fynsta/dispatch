@@ -355,6 +355,7 @@ describe('permissions', () => {
       { id: 'contacts', what: 'Show your contacts’ pictures and who they are', scopes: CONTACTS.split(' '), admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, admin: false, granted: false },
       { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE], admin: false, granted: false },
+      { id: 'tasks', what: 'Show and change your tasks', scopes: ['https://www.googleapis.com/auth/tasks'], admin: false, granted: false },
     ])
     expect(fetch).toHaveBeenCalledTimes(1)
   })
@@ -362,7 +363,7 @@ describe('permissions', () => {
   it('counts Google’s contacts scope, which saving someone asks for, as reading them too', async () => {
     reply({ access_token: 'a', expires_in: 3600, scope: `https://mail.google.com/ ${GOOGLE_CONTACTS_WRITE_SCOPE} https://www.googleapis.com/auth/contacts.other.readonly` })
     const granted = Object.fromEntries((await permissions(add('google'))).map((p) => [p.id, p.granted]))
-    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true })
+    expect(granted).toEqual({ settings: false, contacts: true, calendars: false, 'save-contacts': true, tasks: false })
   })
 
   it('never asks for saving to contacts at sign-in, only when asked', () => {
@@ -402,9 +403,10 @@ describe('permissions', () => {
         admin: false,
         granted: false,
       },
+      { id: 'tasks', what: 'Show and change your tasks', scopes: ['https://graph.microsoft.com/Tasks.ReadWrite'], admin: false, granted: false },
     ])
-    // A personal account has no admin to ask, and may allow its contacts and calendars itself.
-    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts'])
+    // A personal account has no admin to ask, and may allow its contacts, calendars and tasks itself.
+    expect((await permissions({ ...account, email: 'me@outlook.com' })).map((p) => p.id)).toEqual(['send', 'settings', 'contacts', 'calendars', 'save-contacts', 'tasks'])
     fetch.mockImplementation(async () => ({ ok: false, status: 503, json: async () => ({ error: 'temporarily_unavailable' }) }))
     await expect(permissions(add('microsoft'))).rejects.toThrow('temporarily_unavailable')
   })

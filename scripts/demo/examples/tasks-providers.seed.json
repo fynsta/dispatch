@@ -1,0 +1,40 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" }],
+  "signature": "Mila",
+  "allowed": { "mila@northwind.test": ["tasks"] },
+  "taskLists": {
+    "mila@gmail.com": [
+      {
+        "title": "My Tasks",
+        "tasks": [
+          { "title": "Check the cost estimate in the sheet", "day": 0, "thread": "18f2a9c4b7e1d3f0", "subject": "Q4 roadmap review" },
+          { "title": "Slides for the offsite", "day": 1, "steps": [{ "title": "Usage numbers from Anna", "done": true }, { "title": "Ask Jonas for the demo" }] },
+          { "title": "Renew the domain", "day": 10 }
+        ]
+      }
+    ],
+    "mila@northwind.test": [
+      { "name": "Flagged email", "flagged": true, "tasks": [{ "title": "Re: Lunch on Friday?" }] },
+      {
+        "name": "Tasks",
+        "tasks": [
+          { "title": "Send the receipts to accounting", "day": -1, "important": true },
+          { "title": "Book the team dinner", "day": 2, "steps": [{ "title": "Ask who’s coming" }, { "title": "Reserve a table" }] }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@northwind.test>", "subject": "Lunch on Friday?", "text": "Hi Mila,\n\nlunch on Friday at Café Rosa?\n\nLena", "minutesAgo": 300, "seen": true },
+    { "from": "Jonas Weber <jonas@acme.test>", "subject": "Demo for the offsite", "text": "Hi Mila,\n\nI can show the export on the 5th.\n\nJonas", "minutesAgo": 150 },
+    {
+      "from": "Anna Weber <anna@acme.test>",
+      "subject": "Q4 roadmap review: the numbers before Thursday",
+      "text": "Hi Mila,\n\nhere are the numbers. Could you check the cost estimate in the sheet before Thursday?\n\nAnna",
+      "minutesAgo": 40,
+      "thread": "18f2a9c4b7e1d3f0",
+      "messageId": "<q4-roadmap@acme.test>"
+    }
+  ]
+}

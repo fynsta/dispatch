@@ -1,9 +1,9 @@
-import { CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Search, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock, ListChecks, Mail, Plus, Search, Settings2, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { titled, useKey } from './keys'
-import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, stepsOf, TASK_MODES, type TaskGroup, type TaskMode } from './tasks'
+import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, stepsOf, TASK_MODES, whereKept, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
 /*
@@ -182,6 +182,7 @@ export function QuickTask({
   const [error, setError] = useState<string | null>(null)
   const list = (from.list && lists.find((l) => l.id === from.list && l.writable)) || listFor(lists, { accountId: from.mail?.accountId, last: lastList() })
   const line = useMemo(() => parseTask(text), [text])
+  const keepsTime = list?.keeps.time !== false
 
   async function make(then: 'close' | 'done' | 'show') {
     if (!list || busy) return
@@ -189,7 +190,7 @@ export function QuickTask({
     setBusy(true)
     setError(null)
     try {
-      await onMake(list.id, { title: line.title, due: dueOf(line), important: line.important }, then)
+      await onMake(list.id, { title: line.title, due: dueOf({ ...line, timed: line.timed && keepsTime }), important: line.important }, then)
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -229,7 +230,8 @@ export function QuickTask({
               {line.title || <span className="muted">Untitled task</span>}
             </span>
             <span className="muted">
-              {line.timed ? <Clock size={12} /> : <CalendarDays size={12} />} {line.due ? dueText(dueOf(line)!, new Date(), { full: true }) : 'No day'}
+              {line.timed && keepsTime ? <Clock size={12} /> : <CalendarDays size={12} />} {line.due ? dueText(dueOf({ ...line, timed: line.timed && keepsTime })!, new Date(), { full: true }) : 'No day'}
+              {line.timed && !keepsTime && ` · ${listName(list ?? undefined, accounts)} keeps the day alone`}
             </span>
           </div>
           {from.mail && (
@@ -411,7 +413,6 @@ function TaskPage({
 }) {
   const key = useKey()
   const list = lists.find((l) => l.id === task.list)
-  const account = accounts.find((a) => a.id === list?.source)
   const steps = stepsOf(all, task.id)
   const [title, setTitle] = useState(task.title)
   const [notes, setNotes] = useState(task.notes)
@@ -453,10 +454,12 @@ function TaskPage({
           </span>
           {key('task-list') && <kbd>{key('task-list')}</kbd>}
         </button>
-        <button className="task-field" aria-pressed={task.important} title={titled(task.important ? 'Not important' : 'Important', key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
-          <span className={task.important ? 'important' : 'muted'}>!</span>
-          {task.important ? 'Important' : <span className="muted">Not important</span>}
-        </button>
+        {list?.keeps.important !== false && !task.parent && (
+          <button className="task-field" aria-pressed={task.important} title={titled(task.important ? 'Not important' : 'Important', key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
+            <span className={task.important ? 'important' : 'muted'}>!</span>
+            {task.important ? 'Important' : <span className="muted">Not important</span>}
+          </button>
+        )}
       </div>
 
       <section className="task-section">
@@ -508,7 +511,7 @@ function TaskPage({
       )}
 
       <p className="task-source">
-        {list?.source === 'local' ? 'Kept on this Mac, in Dispatch alone.' : `In ${list?.name ?? 'a list'}${account ? ` of ${account.email}` : ''}, on its server, where its other apps see it too.`}
+        {whereKept(list, accounts)}
         {list?.error && <span className="danger"> {list.error}</span>}
       </p>
     </article>
@@ -537,8 +540,9 @@ export const TasksView = forwardRef<
     actions: TaskActions
     onOpenMail: (mail: TaskMail) => void
     onPickList: (task: Task) => void
+    onManage: () => void
   }
->(function TasksView({ data, accounts, actions, onOpenMail, onPickList }, ref) {
+>(function TasksView({ data, accounts, actions, onOpenMail, onPickList, onManage }, ref) {
   const key = useKey()
   const [mode, setMode] = useState<TaskMode>('today')
   const [selected, setSelected] = useState<string | null>(null)
@@ -685,6 +689,9 @@ export const TasksView = forwardRef<
             <Search size={16} />
           </button>
         )}
+        <button className="icon" title="Manage task lists" aria-label="Manage task lists" onClick={onManage}>
+          <Settings2 size={16} />
+        </button>
       </header>
       {!data ? (
         <div className="empty">

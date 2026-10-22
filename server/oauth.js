@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, TASKS_SCOPE } from './graph.js'
 import * as log from './log.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
@@ -12,6 +12,8 @@ export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.setti
 // Adding someone to the contacts, when the user asks (see save-contact.js). It reads them too, so an account that has it
 // needs contacts.readonly no more; signing in doesn't ask for it.
 export const GOOGLE_CONTACTS_WRITE_SCOPE = 'https://www.googleapis.com/auth/contacts'
+// Google Tasks (see gtasks.js), asked for when an account's tasks are first shown, not at sign-in.
+export const GOOGLE_TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks'
 export const GOOGLE_CALENDAR_SCOPES = ['https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.events']
 
 const GMAIL_SCOPE = 'https://mail.google.com/'
@@ -58,6 +60,7 @@ export const PERMISSIONS = {
     },
     { id: 'calendars', what: 'Show your calendars', scopes: GOOGLE_CALENDAR_SCOPES, atSignIn: true },
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [GOOGLE_CONTACTS_WRITE_SCOPE] },
+    { id: 'tasks', what: 'Show and change your tasks', scopes: [GOOGLE_TASKS_SCOPE] },
   ],
   microsoft: [
     // Sending goes through Graph, so mailboxes need no SMTP AUTH, and so do the auto-reply and inbox rules. The refresh
@@ -70,6 +73,7 @@ export const PERMISSIONS = {
     { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
     // With Contacts.Read, which Outlook contacts are read with: Microsoft grants each scope apart.
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
+    { id: 'tasks', what: 'Show and change your tasks', scopes: [TASKS_SCOPE] },
   ],
 }
 

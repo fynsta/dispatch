@@ -1,0 +1,190 @@
+import { needsAccess } from './apis.js'
+import { TASKS_SCOPE } from './graph.js'
+import { accessToken } from './oauth.js'
+
+/*
+ * The tasks of Microsoft accounts, in Microsoft To Do, through Graph with a token for TASKS_SCOPE of their own, as
+ * calendars have (see mscal.js): an account consents to it in a sign-in that asks for it, and at work or school its
+ * organisation's admin may have to first. Its lists, but Flagged email, which is the account's flagged mail; their tasks,
+ * fetched whole the first time and then by the list's delta link, which says what changed; and each task's checklist,
+ * whose items are its steps, with a title and a tick and nothing more. To Do keeps a day without a time, and whether a
+ * task is important.
+ *
+ * A task made from mail keeps the mail as a linked resource of Dispatch's, its Message-ID the resource's external ID, so
+ * another Mac finds it too.
+ *
+ * A task as tasks.js takes it: { remote, parent, title, notes, due, important, done, created, messageId, subject, steps },
+ * a step's `remote` its task's ID and its own, joined by a slash.
+ */
+
+const GRAPH = 'https://graph.microsoft.com/v1.0'
+const TIMEOUT = 30_000
+const NO_ACCESS = 'Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.'
+const APP = 'Dispatch'
+const EXPAND = { $expand: 'checklistItems,linkedResources' }
+
+/** What a To Do list keeps of a task beside its title, notes and whether it is done. */
+export const KEEPS = { time: false, important: true, steps: true }
+
+/** Whether an account's tasks come from here: a Microsoft account whose tasks are shown. */
+export const of = (account) => account?.kind === 'microsoft' && account.tasks === true
+
+/** A token for the tasks; Microsoft refuses it, with an AADSTS error, until the account or its admin has consented. */
+async function token(account) {
+  return accessToken(account, TASKS_SCOPE).catch((error) => {
+    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_ACCESS, 'tasks') : error
+  })
+}
+
+/** Throws, for the UI to offer to sign in again, unless Microsoft gives the account a token for its tasks. */
+export async function checkAccess(account) {
+  await token(account)
+}
+
+/** Graph at `url`, a path or a link it gave, in UTC, so that times come as instants. */
+async function graph(account, url, { method = 'GET', body, params } = {}) {
+  const target = new URL(url.startsWith('http') ? url : `${GRAPH}/${url}`)
+  for (const [key, value] of Object.entries(params ?? {})) target.searchParams.set(key, value)
+  const response = await fetch(target, {
+    method,
+    headers: { authorization: `Bearer ${await token(account)}`, prefer: 'outlook.timezone="UTC"', ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT),
+  }).catch((error) => {
+    throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.')
+  })
+  const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
+  if (response.ok) return answer
+  if (method === 'DELETE' && response.status === 404) return {}
+  if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'tasks')
+  throw Object.assign(new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`), { status: response.status, code: answer.error?.code })
+}
+
+/** Every page of a listing, and the delta link its last page gives. */
+async function every(account, url, params) {
+  const items = []
+  let next = url
+  let delta = null
+  let first = true
+  while (next) {
+    const page = await graph(account, next, { params: first ? params : undefined })
+    first = false
+    items.push(...(page.value ?? []))
+    next = page['@odata.nextLink'] ?? null
+    delta = page['@odata.deltaLink'] ?? delta
+  }
+  return { items, delta }
+}
+
+/** The account's lists but Flagged email: [{ remote, name, color, writable }]. */
+export async function lists(account) {
+  const { items } = await every(account, 'me/todo/lists')
+  return items.filter((l) => l.wellknownListName !== 'flaggedEmails').map((l) => ({ remote: l.id, name: l.displayName || 'Tasks', color: null, writable: l.isOwner !== false }))
+}
+
+/** A time Graph gives, as { dateTime, timeZone } in UTC, as an instant. */
+const instant = (time) => (time?.dateTime ? new Date(`${time.dateTime.replace(/Z$/, '').slice(0, 23)}Z`).toISOString() : null)
+/** Text from a body, plain or HTML. */
+const textOf = (body) =>
+  !body?.content ? '' : body.contentType === 'html' ? body.content.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim() : body.content.trim()
+
+/** A task as tasks.js keeps it, with its checklist as its steps. */
+function taskOf(t) {
+  const mail = (t.linkedResources ?? []).find((r) => r.applicationName === APP && r.externalId)
+  return {
+    remote: t.id,
+    parent: null,
+    title: t.title ?? '',
+    notes: textOf(t.body),
+    due: t.dueDateTime?.dateTime ? t.dueDateTime.dateTime.slice(0, 10) : null,
+    important: t.importance === 'high',
+    done: t.status === 'completed' ? (instant(t.completedDateTime) ?? t.lastModifiedDateTime ?? new Date().toISOString()) : null,
+    created: t.createdDateTime ?? new Date().toISOString(),
+    messageId: mail?.externalId ?? null,
+    subject: mail?.displayName ?? null,
+    steps: (t.checklistItems ?? []).map((item) => ({
+      remote: `${t.id}/${item.id}`,
+      parent: t.id,
+      title: item.displayName ?? '',
+      notes: '',
+      due: null,
+      important: false,
+      done: item.isChecked ? (item.checkedDateTime ?? new Date().toISOString()) : null,
+      created: item.createdDateTime ?? t.createdDateTime ?? new Date().toISOString(),
+    })),
+  }
+}
+
+const tasksOf = (list) => `me/todo/lists/${encodeURIComponent(list.remote)}/tasks`
+
+/**
+ * What changed in a list since its cursor, a delta link: all of it the first time, or when Graph no longer knows the
+ * link, with a delta link from walking the delta once; then each task the link says changed, fetched with its checklist.
+ */
+export async function changes(account, list) {
+  if (list.cursor) {
+    try {
+      const { items, delta } = await every(account, list.cursor)
+      const removed = items.filter((t) => t['@removed']).map((t) => t.id)
+      const changed = []
+      for (const t of items.filter((i) => !i['@removed'])) {
+        const full = await graph(account, `${tasksOf(list)}/${encodeURIComponent(t.id)}`, { params: EXPAND }).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
+        if (full) changed.push(taskOf(full))
+        else removed.push(t.id)
+      }
+      return { cursor: delta ?? list.cursor, changed, removed }
+    } catch (error) {
+      if (![400, 404, 410].includes(error.status) && !/syncState|resync/i.test(error.code ?? '')) throw error
+    }
+  }
+  const { items } = await every(account, tasksOf(list), { ...EXPAND, $top: '100' })
+  const { delta } = await every(account, `${tasksOf(list)}/delta`)
+  return { cursor: delta, all: items.map(taskOf) }
+}
+
+/** Graph's fields for what a task is given. */
+function bodyOf(fields) {
+  const body = {}
+  if (typeof fields.title === 'string') body.title = fields.title
+  if (typeof fields.notes === 'string') body.body = { content: fields.notes, contentType: 'text' }
+  if ('due' in fields) body.dueDateTime = fields.due ? { dateTime: `${fields.due.length === 10 ? fields.due : new Date(fields.due).toLocaleDateString('sv')}T00:00:00.0000000`, timeZone: 'UTC' } : null
+  if (typeof fields.important === 'boolean') body.importance = fields.important ? 'high' : 'normal'
+  if (typeof fields.done === 'boolean') body.status = fields.done ? 'completed' : 'notStarted'
+  return body
+}
+
+const stepPath = (list, remote) => {
+  const [task, item] = remote.split('/')
+  return `${tasksOf(list)}/${encodeURIComponent(task)}/checklistItems${item ? `/${encodeURIComponent(item)}` : ''}`
+}
+
+/** Makes a task, or with `fields.parent` (a task's ID in Graph) a checklist item of it; returns its ID as tasks.js keeps it. */
+export async function create(account, list, fields) {
+  if (fields.parent) {
+    const item = await graph(account, stepPath(list, fields.parent), { method: 'POST', body: { displayName: fields.title ?? '', isChecked: Boolean(fields.done) } })
+    return `${fields.parent}/${item.id}`
+  }
+  const body = bodyOf({ title: '', ...fields })
+  if (fields.messageId) body.linkedResources = [{ applicationName: APP, displayName: fields.subject || fields.title || 'Mail', externalId: fields.messageId }]
+  return (await graph(account, tasksOf(list), { method: 'POST', body })).id
+}
+
+/** To Do makes a task a checklist item of another only by making it again there: tasks.js does that. */
+export const reparents = false
+
+/** Changes a task, or a step's title and tick. */
+export async function update(account, list, task, patch) {
+  if (task.parent) {
+    const body = {}
+    if (typeof patch.title === 'string') body.displayName = patch.title
+    if (typeof patch.done === 'boolean') body.isChecked = patch.done
+    if (Object.keys(body).length) await graph(account, stepPath(list, task.remote), { method: 'PATCH', body })
+    return
+  }
+  const body = bodyOf(patch)
+  if (Object.keys(body).length) await graph(account, `${tasksOf(list)}/${encodeURIComponent(task.remote)}`, { method: 'PATCH', body })
+}
+
+export async function remove(account, list, task) {
+  await graph(account, task.parent ? stepPath(list, task.remote) : `${tasksOf(list)}/${encodeURIComponent(task.remote)}`, { method: 'DELETE' })
+}

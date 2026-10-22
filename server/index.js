@@ -11,7 +11,9 @@ import * as caldav from './caldav.js'
 import { block, unblock } from './block.js'
 import * as calendars from './calendars.js'
 import * as gcal from './gcal.js'
+import * as gtasks from './gtasks.js'
 import * as mscal from './mscal.js'
+import * as mstodo from './mstodo.js'
 import { discover, loginError } from './discover.js'
 import * as feeds from './feeds.js'
 import { quoteOf } from './format.js'
@@ -967,6 +969,35 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(withMail(task))
   })
 
+  // Shows a Google or Microsoft account's tasks, once it allows Dispatch them, and no longer; an IMAP account's come with
+  // its calendars.
+  app.post('/api/accounts/:id/tasks', async (req, res) => {
+    const account = getAccount(req.params.id)
+    if (account.kind === 'google') await gtasks.checkAccess(account)
+    else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
+    else return res.status(400).json({ error: 'An IMAP account’s tasks show with its calendars.' })
+    const saved = saveAccount({ ...account, tasks: true })
+    log.info('tasks: shown for an account', { account: account.id })
+    await tasks.refreshNow(account.id)
+    broadcast({ type: 'tasks' })
+    res.json(shown(saved))
+  })
+
+  app.delete('/api/accounts/:id/tasks', (req, res) => {
+    const { tasks: _, ...account } = getAccount(req.params.id)
+    tasks.forget(account.id)
+    const saved = saveAccount({ ...account, tasks: false })
+    broadcast({ type: 'tasks' })
+    res.json(shown(saved))
+  })
+
+  // Shows or hides a list in the views, in Dispatch alone.
+  app.patch('/api/tasks/lists/:id', (req, res) => {
+    const list = tasks.setHidden(req.params.id, req.body.hidden === true)
+    broadcast({ type: 'tasks' })
+    res.json(list)
+  })
+
   app.post('/api/tasks/refresh', async (req, res) => {
     const changed = await tasks.refreshNow()
     if (changed) broadcast({ type: 'tasks' })
@@ -1433,10 +1464,11 @@ async function saveToDrafts({ saved, kept: _, ...draft }) {
 const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete the saved draft', { account: saved.accountId, folder: saved.folder, error })
 
 /** An account as the UI sees it, without its servers. */
-// `calendar` is the address of the account's calendars, once they are shown.
+// `calendar` is the address of the account's calendars, once they are shown; `tasks`, there once a Google or Microsoft
+// account's tasks are.
 // With the addresses its S/MIME certificate and its PGP key are for, and whether they sign new mail, which the composer
 // starts from.
-const shown = ({ id, kind, name, email, label, color, calendar }) => {
+const shown = ({ id, kind, name, email, label, color, calendar, tasks }) => {
   const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
   return {
     id,
@@ -1446,6 +1478,7 @@ const shown = ({ id, kind, name, email, label, color, calendar }) => {
     label,
     color,
     calendar: calendar?.url ?? null,
+    ...(tasks && { tasks: true }),
     smime: smime && { addresses: smime.addresses, sign: smime.sign },
     pgp: pgp && { addresses: pgp.addresses, sign: pgp.sign },
   }

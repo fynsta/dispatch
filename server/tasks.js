@@ -5,15 +5,22 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { listAccounts } from './accounts.js'
 import * as caldav from './caldav.js'
+import * as gtasks from './gtasks.js'
 import { calendarOf, readTodo } from './ical.js'
 import * as log from './log.js'
+import * as mstodo from './mstodo.js'
 import { changeTodo, newTodo } from './todos.js'
 
 /*
  * Tasks (see TASKS.md), in tasks.db beside the settings: the list on this Mac, which is Dispatch's own and held nowhere
- * else, so the file is kept, backed up and never made again; and a copy of the task lists of accounts whose host keeps
- * them on its CalDAV server (see caldav.js), which comes back from there, kept in step as calendars are. A change goes to
- * the server first, and the list is fetched again, so the copy is always what the server made of it.
+ * else, so the file is kept, backed up and never made again; and a copy of the task lists of accounts, which comes back
+ * from where it came from, kept in step as calendars are: those an IMAP account's host keeps on its CalDAV server (see
+ * caldav.js), as iCalendar, and those of Google Tasks (gtasks.js) and Microsoft To Do (mstodo.js), as each task's
+ * fields. A change goes to the server first, and the list is fetched again, so the copy is always what the server made of it.
+ *
+ * Google's and Microsoft's are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
+ * removed }, each task { remote, parent, title, notes, due, important, done, created, messageId, subject, steps? }, and
+ * create, update and remove, with KEEPS, what their lists keep beside a title, notes and a tick.
  *
  * A task as the UI has it: { id, list, title, notes, due, important, done, parent, created, mail }. `due` is a day
  * (YYYY-MM-DD) or an ISO instant, or null; `done` when it was done, or null; `parent` the ID of the task it is a step of;
@@ -27,14 +34,16 @@ const SCHEMA = `
     -- 'local', or the ID of the account whose list it is.
     source TEXT NOT NULL,
     remote TEXT, name TEXT NOT NULL, color TEXT, writable INTEGER NOT NULL DEFAULT 1,
-    cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT
+    cursor TEXT, checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT,
+    -- Left out of the views, in Dispatch alone.
+    hidden INTEGER NOT NULL DEFAULT 0
   );
   -- A CalDAV list's resources, each as the server gave it; ics is null for one that holds no task, kept for its ETag.
   CREATE TABLE resources (list TEXT NOT NULL, href TEXT NOT NULL, etag TEXT, ics TEXT, PRIMARY KEY (list, href));
   CREATE TABLE tasks (
     id TEXT PRIMARY KEY, list TEXT NOT NULL,
-    -- Where a CalDAV task is, and its UID; null for the Mac's own.
-    href TEXT, uid TEXT,
+    -- Where a CalDAV task is, and its UID; a Google or Microsoft task's ID there; null for the Mac's own.
+    href TEXT, uid TEXT, remote TEXT,
     parent TEXT, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', due TEXT, important INTEGER NOT NULL DEFAULT 0,
     done TEXT, created TEXT NOT NULL
   );
@@ -90,24 +99,53 @@ function inTransaction(work) {
 
 const hash = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16)
 const listIdFor = (source, remote) => `${source}:${hash(remote)}`
+// Google's and Microsoft's sources, by the kind of account.
+const SOURCES = { google: gtasks, microsoft: mstodo }
+// What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, and steps.
+const ALL = { time: true, important: true, steps: true }
 /** A CalDAV task's ID: the same for as long as it is in its list. */
 const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
 // --- Lists and tasks
 
+/** Where a list's tasks come from: 'local', 'caldav', 'google' or 'microsoft'; null for an account that no longer shows them. */
+function kindOf(list) {
+  if (list.source === LOCAL) return LOCAL
+  const account = accountOf(list.source)
+  if (caldav.of(account) && account.kind === 'password') return 'caldav'
+  return SOURCES[account?.kind]?.of(account) ? account.kind : null
+}
+
 /**
- * The task lists: { id, source, name, color, writable, error }, the accounts' by name, then the one on this Mac. `source`
- * is 'local' or the account's ID.
+ * The task lists: { id, source, kind, name, color, writable, hidden, keeps, error }, the accounts' by name, then the one on
+ * this Mac. `source` is 'local' or the account's ID; `keeps` what the list keeps beside a title, notes and a tick.
  */
 export function lists() {
   const accounts = listAccounts()
   const order = (source) => (source === LOCAL ? accounts.length : accounts.findIndex((a) => a.id === source))
   return data()
-    .prepare('SELECT id, source, name, color, writable, error FROM lists')
+    .prepare('SELECT id, source, name, color, writable, hidden, error FROM lists')
     .all()
-    .filter((l) => l.source === LOCAL || accounts.some((a) => a.id === l.source))
-    .map((l) => ({ id: l.id, source: l.source, name: l.name, color: l.color ?? null, writable: Boolean(l.writable), error: l.error ?? null }))
+    .map((l) => ({ ...l, kind: kindOf(l) }))
+    .filter((l) => l.kind)
+    .map((l) => ({
+      id: l.id,
+      source: l.source,
+      kind: l.kind,
+      name: l.name,
+      color: l.color ?? null,
+      writable: Boolean(l.writable),
+      hidden: Boolean(l.hidden),
+      keeps: SOURCES[l.kind]?.KEEPS ?? ALL,
+      error: l.error ?? null,
+    }))
     .sort((a, b) => order(a.source) - order(b.source) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+}
+
+/** Shows or hides a list in the views, in Dispatch alone. */
+export function setHidden(id, hidden) {
+  if (!data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id).changes) throw new Error('That list no longer exists.')
+  return lists().find((l) => l.id === id) ?? null
 }
 
 const shape = (row) => ({
@@ -125,9 +163,9 @@ const shape = (row) => ({
 
 const SELECT = 'SELECT t.*, k.message_id, k.account, k.subject, k.sender, k.date FROM tasks t LEFT JOIN links k ON k.task = t.id'
 
-/** Every task not done, and those done in the last month, in the lists there are. */
+/** Every task not done, and those done in the last month, in the lists shown. */
 export function all(now = Date.now()) {
-  const shown = new Set(lists().map((l) => l.id))
+  const shown = new Set(lists().filter((l) => !l.hidden).map((l) => l.id))
   return data()
     .prepare(`${SELECT} WHERE t.done IS NULL OR t.done >= ? ORDER BY t.created`)
     .all(new Date(now - DONE_SHOWN).toISOString())
@@ -175,12 +213,20 @@ function ensureRows(source, found) {
   return gone.length > 0 || [...ids].some((id) => !before.has(id))
 }
 
-/** Asks each account with a CalDAV server, or the one `source` names, which task lists it has; returns whether any came or went. */
+/**
+ * Asks each account whose tasks are shown, or the one `source` names, which task lists it has; returns whether any came
+ * or went. An account whose tasks are no longer shown loses its lists.
+ */
 async function discover(source) {
   let changed = false
-  for (const account of listAccounts().filter((a) => (!source || a.id === source) && caldav.of(a))) {
+  for (const account of listAccounts().filter((a) => !source || a.id === source)) {
+    const from = account.kind === 'password' ? (caldav.of(account) ? caldav.taskLists : null) : SOURCES[account.kind]?.of(account) ? SOURCES[account.kind].lists : null
+    if (!from) {
+      if (data().prepare('SELECT 1 FROM lists WHERE source = ?').get(account.id)) (forget(account.id), (changed = true))
+      continue
+    }
     try {
-      changed = ensureRows(account.id, await caldav.taskLists(account)) || changed
+      changed = ensureRows(account.id, await from(account)) || changed
     } catch (error) {
       log.failing(`tasks ${account.id}`, 'tasks: could not list an account’s task lists', { account: account.id, error })
     }
@@ -238,18 +284,62 @@ function store(list, { href, etag, ics }) {
 
 const listRow = (id) => data().prepare('SELECT * FROM lists WHERE id = ?').get(id)
 
+/**
+ * Takes what Google or Microsoft says changed into a list: each task, and a task's steps where it gives them, in the
+ * place of those it had.
+ */
+function applyTasks(list, { cursor, all, changed = [], removed = [] }) {
+  const idOf = (remote) => taskIdFor(list.id, remote)
+  inTransaction(() => {
+    const drop = (id) => {
+      for (const table of ['links', 'tasks']) db.prepare(`DELETE FROM ${table} WHERE ${table === 'links' ? 'task' : 'id'} IN (SELECT id FROM tasks WHERE id = ? OR parent = ?)`).run(id, id)
+    }
+    const given = [...(all ?? []), ...changed]
+    if (all) {
+      const kept = new Set(given.flatMap((t) => [t.remote, ...(t.steps ?? []).map((s) => s.remote)]).map(idOf))
+      for (const { id } of db.prepare('SELECT id FROM tasks WHERE list = ?').all(list.id)) if (!kept.has(id)) drop(id)
+    }
+    for (const remote of removed) drop(idOf(remote))
+    const put = (t) => {
+      const id = idOf(t.remote)
+      db.prepare('INSERT OR REPLACE INTO tasks (id, list, remote, parent, title, notes, due, important, done, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+        id,
+        list.id,
+        t.remote,
+        t.parent ? idOf(t.parent) : null,
+        t.title,
+        t.notes ?? '',
+        t.due ?? null,
+        t.important ? 1 : 0,
+        t.done ?? null,
+        t.created ?? new Date().toISOString(),
+      )
+      if (t.messageId) db.prepare('INSERT OR IGNORE INTO links (task, message_id, subject) VALUES (?, ?, ?)').run(id, t.messageId, t.subject ?? null)
+      if (!t.steps) return
+      const steps = new Set(t.steps.map((s) => idOf(s.remote)))
+      for (const { id: step } of db.prepare('SELECT id FROM tasks WHERE parent = ?').all(id)) if (!steps.has(step)) drop(step)
+      t.steps.forEach(put)
+    }
+    given.forEach(put)
+    db.prepare('UPDATE lists SET cursor = ?, checked = ?, failures = 0, error = NULL WHERE id = ?').run(cursor ?? null, new Date().toISOString(), list.id)
+  })
+  return Boolean(all || changed.length || removed.length)
+}
+
 /** Fetches what changed in one of an account's lists; returns whether anything did. */
 export async function refresh(id) {
   const list = listRow(id)
-  const account = list && list.source !== LOCAL && accountOf(list.source)
-  if (!account || !caldav.of(account)) return false
+  const kind = list && kindOf(list)
+  const account = kind && kind !== LOCAL && accountOf(list.source)
+  if (!account) return false
   const key = `tasks ${id}`
   try {
     const etags = Object.fromEntries(data().prepare('SELECT href, etag FROM resources WHERE list = ?').all(id).map((r) => [r.href, r.etag]))
-    const changed = apply(list, await caldav.changes(account, { ...list, etags }))
+    const changed = kind === 'caldav' ? apply(list, await caldav.changes(account, { ...list, etags })) : applyTasks(list, await SOURCES[kind].changes(account, list))
     if (log.recovered(key)) log.info('tasks: working again', { list: id })
     return changed
   } catch (error) {
+    // Access withdrawn says so on the list; a list deleted at the account's host goes once the account says which it has.
     if ([404, 410].includes(error.status) && (await discover(list.source)) && !listRow(id)) return true
     data().prepare('UPDATE lists SET checked = ?, failures = failures + 1, error = ? WHERE id = ?').run(new Date().toISOString(), error.message, id)
     log.failing(key, 'tasks: could not fetch', { list: id, error })
@@ -301,14 +391,18 @@ export function stop() {
 
 // --- Writing
 
-/** A list that tasks can be written to, with the account it is in, if any; throws for one that can't. */
+/**
+ * A list that tasks can be written to, with the account it is in and the source that writes it (null for this Mac's and
+ * CalDAV's, which are written here); throws for one that can't be.
+ */
 function writerFor(id) {
   const list = listRow(id)
   if (!list) throw new Error('That list no longer exists.')
-  if (list.source === LOCAL) return { list, account: null }
+  const kind = kindOf(list)
+  if (kind === LOCAL) return { list, account: null, source: null }
   const account = accountOf(list.source)
-  if (!account || !caldav.of(account) || !list.writable) throw new Error(`${list.name} cannot be changed from Dispatch.`)
-  return { list, account }
+  if (!kind || !account || !list.writable) throw new Error(`${list.name} cannot be changed from Dispatch.`)
+  return { list, account, source: SOURCES[kind] ?? null }
 }
 
 const row = (id) => {
@@ -349,10 +443,14 @@ export async function create(listId, given, { mail } = {}) {
   if (!fields.title) throw new Error('Give the task a name.')
   const parent = fields.parent && row(fields.parent)
   if (parent && parent.parent) throw new Error('A step can’t have steps of its own.')
-  const { list, account } = writerFor(parent ? parent.list : listId)
+  const { list, account, source } = writerFor(parent ? parent.list : listId)
   const now = new Date().toISOString()
   let id
-  if (!account) {
+  if (source) {
+    const remote = await source.create(account, list, { ...fields, parent: parent?.remote ?? null, messageId: mail?.messageId ?? null, subject: mail?.subject ?? null })
+    id = taskIdFor(list.id, remote)
+    await refresh(list.id)
+  } else if (!account) {
     id = randomUUID()
     data()
       .prepare('INSERT INTO tasks (id, list, parent, title, notes, due, important, done, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -388,7 +486,17 @@ export async function change(id, given) {
     if (parent.list !== before.list || parent.parent || parent.id === id) throw new Error('A task can only be a step of a task in its own list.')
     if (data().prepare('SELECT 1 FROM tasks WHERE parent = ?').get(id)) throw new Error('A task with steps can’t be a step itself.')
   }
-  const { list, account } = writerFor(before.list)
+  const { list, account, source } = writerFor(before.list)
+  if (source) {
+    // A source that can't put a task under another makes it again there.
+    if ('parent' in fields && fields.parent !== before.parent && source.reparents === false) return remake(before, fields)
+    const patch = { ...fields }
+    if ('parent' in fields) patch.parent = fields.parent ? row(fields.parent).remote : null
+    if (fields.done && before.done) delete patch.done
+    await source.update(account, list, { remote: before.remote, parent: before.parent ? row(before.parent).remote : null }, patch)
+    await refresh(list.id)
+    return task(id)
+  }
   if (!account) {
     const set = []
     const values = []
@@ -423,6 +531,14 @@ export async function change(id, given) {
   return task(id)
 }
 
+/** A task made again with `fields` in its own list, as a step of another or one no longer, and deleted where it was. */
+async function remake(before, fields) {
+  const was = task(before.id)
+  const made = await create(before.list, { title: was.title, notes: was.notes, due: was.due, important: was.important, done: Boolean(was.done), ...fields }, { mail: was.mail ?? undefined })
+  await removeRows([before])
+  return made
+}
+
 /** Moves a task and its steps to another list: made there, then deleted here. */
 async function move(before, to) {
   if (before.parent) throw new Error('A step moves with its task.')
@@ -452,7 +568,11 @@ export async function remove(id) {
 
 async function removeRows(rows) {
   for (const r of rows) {
-    const { list, account } = writerFor(r.list)
+    const { list, account, source } = writerFor(r.list)
+    if (source) {
+      await source.remove(account, list, { remote: r.remote, parent: r.parent ? (data().prepare('SELECT remote FROM tasks WHERE id = ?').get(r.parent)?.remote ?? null) : null })
+      continue
+    }
     if (!account) {
       data().prepare('DELETE FROM links WHERE task = ?').run(r.id)
       data().prepare('DELETE FROM tasks WHERE id = ?').run(r.id)

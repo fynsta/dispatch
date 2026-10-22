@@ -321,6 +321,9 @@ export class FakeImapFlow extends EventEmitter {
     if (query.deleted) return m.flags.has('\\Deleted')
     if (query.or) return query.or.some((q) => this.matches(m, q))
     const text = query.text ?? query.gmraw
+    // Gmail finds a message by its Message-ID, as a task names the mail it came from.
+    const id = query.gmraw?.match(/^rfc822msgid:<?([^>\s]+)>?$/i)?.[1]
+    if (id) return (valueOf(fieldsOf(m.source), 'message-id') ?? '').replace(/^<|>$/g, '') === id
     if (text) return m.source.toString().toLowerCase().includes(text.toLowerCase())
     if (query.threadId) return m.threadId === query.threadId
     if (query.header) {

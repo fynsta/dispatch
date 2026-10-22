@@ -1,0 +1,189 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeTasks } from '../test/fake-tasks.js'
+
+const oauth = vi.hoisted(() => ({
+  accessToken: vi.fn(async () => 'token'),
+  hasScope: vi.fn(async () => true),
+  GOOGLE_TASKS_SCOPE: 'tasks',
+  GOOGLE_CALENDAR_SCOPES: [],
+  GMAIL_SETTINGS_SCOPE: 'settings',
+}))
+vi.mock('./oauth.js', () => oauth)
+
+const { saveAccount } = await import('./accounts.js')
+const tasks = await import('./tasks.js')
+const gtasks = await import('./gtasks.js')
+const mstodo = await import('./mstodo.js')
+
+// Google Tasks and To Do in memory, answering every request; `asked` keeps them, by method and path.
+let fake
+let asked
+beforeEach(() => {
+  fake = fakeTasks()
+  asked = []
+  vi.stubGlobal('fetch', async (input, init) => {
+    const url = new URL(String(input))
+    asked.push(`${init?.method ?? 'GET'} ${decodeURIComponent(url.pathname)}`)
+    return fake.answer(url, init, 'me') ?? new Response('{}', { status: 404 })
+  })
+  tasks.open(mkdtempSync(join(tmpdir(), 'dispatch-tasks-')))
+})
+afterEach(() => {
+  tasks.close()
+  vi.unstubAllGlobals()
+  oauth.hasScope.mockImplementation(async () => true)
+  oauth.accessToken.mockImplementation(async () => 'token')
+})
+
+const own = (account) => tasks.lists().filter((l) => l.source === account.id)
+const titles = (list = tasks.all()) => list.map((t) => t.title).sort()
+const named = (title) => tasks.all().find((t) => t.title === title)
+
+describe('Google Tasks', () => {
+  let account
+  let listId
+  beforeEach(async () => {
+    account = saveAccount({ kind: 'google', name: 'Me', email: `g-${Math.random()}@gmail.com`, tasks: true, imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } })
+    fake.threads.set('18f2a9c4b7e1d3f0', '<q4@acme.de>')
+    fake.addGoogle('me', {
+      title: 'My Tasks',
+      tasks: [
+        { title: 'Slides for the offsite', due: '2026-10-23', steps: [{ title: 'Usage numbers', done: true }, { title: 'Ask Jonas' }] },
+        { title: 'Check the cost estimate', thread: '18f2a9c4b7e1d3f0', subject: 'Q4 roadmap review' },
+        { title: 'Back up the laptop', done: true },
+      ],
+    })
+    await tasks.refreshNow(account.id)
+    listId = own(account)[0].id
+  })
+
+  it('shows the account’s lists and tasks, with their steps, and keeps a day without a time and nothing important', () => {
+    expect(own(account)).toEqual([expect.objectContaining({ kind: 'google', name: 'My Tasks', keeps: { time: false, important: false, steps: true } })])
+    expect(titles()).toEqual(['Ask Jonas', 'Back up the laptop', 'Check the cost estimate', 'Slides for the offsite', 'Usage numbers'])
+    const slides = named('Slides for the offsite')
+    expect(slides).toMatchObject({ due: '2026-10-23', done: null })
+    expect(tasks.all().filter((t) => t.parent === slides.id).map((t) => [t.title, Boolean(t.done)])).toEqual([
+      ['Usage numbers', true],
+      ['Ask Jonas', false],
+    ])
+  })
+
+  it('links a task Gmail made to its mail, by the Message-ID of its thread', () => {
+    expect(named('Check the cost estimate').mail).toEqual({ messageId: '<q4@acme.de>', accountId: null, subject: 'Q4 roadmap review', from: null, date: null })
+  })
+
+  it('makes, changes, makes a step of and deletes tasks in Google, a time on its day kept as the day', async () => {
+    const mail = { messageId: '<renewal@acme.de>', accountId: account.id, subject: 'Contract renewal', from: 'Anna', date: '2026-10-20T10:00:00.000Z' }
+    const made = await tasks.create(listId, { title: 'Send Anna the contract', due: '2026-10-23T10:00:00.000Z' }, { mail })
+    expect(made).toMatchObject({ title: 'Send Anna the contract', due: '2026-10-23', mail })
+    const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
+    expect(google.find((t) => t.title === 'Send Anna the contract').due).toBe('2026-10-23T00:00:00.000Z')
+    expect((await tasks.change(made.id, { done: true })).done).toEqual(expect.any(String))
+    expect(google.find((t) => t.title === 'Send Anna the contract').status).toBe('completed')
+    const slides = named('Slides for the offsite')
+    expect((await tasks.change(made.id, { parent: slides.id })).parent).toBe(slides.id)
+    expect(asked).toContain(`POST /tasks/v1/lists/${fake.google.get('me').lists[0].id}/tasks/${google.find((t) => t.title === 'Send Anna the contract').id}/move`)
+    await tasks.remove(slides.id)
+    expect(titles()).toEqual(['Back up the laptop', 'Check the cost estimate'])
+  })
+
+  it('fetches what changed in Google since, and what was deleted there', async () => {
+    const google = fake.google.get('me').tasks.get(fake.google.get('me').lists[0].id)
+    google.find((t) => t.title === 'Back up the laptop').deleted = true
+    Object.assign(google.find((t) => t.title === 'Check the cost estimate'), { title: 'Check the estimate', updated: new Date().toISOString() })
+    google.find((t) => t.title === 'Back up the laptop').updated = new Date().toISOString()
+    expect(await tasks.refresh(listId)).toBe(true)
+    expect(asked.at(-1)).toMatch(/^GET \/tasks\/v1\/lists\/.+\/tasks$/)
+    expect(titles()).toEqual(['Ask Jonas', 'Check the estimate', 'Slides for the offsite', 'Usage numbers'])
+  })
+
+  it('asks to sign in again while Google has not allowed the account’s tasks', async () => {
+    oauth.hasScope.mockImplementation(async () => false)
+    await expect(gtasks.checkAccess(account)).rejects.toMatchObject({ access: 'google', permission: 'tasks' })
+  })
+})
+
+describe('Microsoft To Do', () => {
+  let account
+  let listId
+  beforeEach(async () => {
+    account = saveAccount({ kind: 'microsoft', name: 'Me', email: `m-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+    fake.addMicrosoft('me', { name: 'Flagged email', flagged: true, tasks: [{ title: 'Re: Lunch' }] })
+    fake.addMicrosoft('me', {
+      name: 'Tasks',
+      tasks: [
+        { title: 'Send the receipts', due: '2026-10-20', important: true },
+        { title: 'Slides for the offsite', steps: [{ title: 'Usage numbers', done: true }, { title: 'Ask Jonas' }] },
+        { title: 'Check the cost estimate', messageId: '<q4@acme.de>', subject: 'Q4 roadmap review' },
+      ],
+    })
+    await tasks.refreshNow(account.id)
+    listId = own(account)[0].id
+  })
+
+  const todo = () => fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[1].id)
+
+  it('shows the account’s lists but Flagged email, with each task’s checklist as its steps', () => {
+    expect(own(account).map((l) => [l.name, l.kind, l.keeps])).toEqual([['Tasks', 'microsoft', { time: false, important: true, steps: true }]])
+    expect(named('Send the receipts')).toMatchObject({ due: '2026-10-20', important: true })
+    const slides = named('Slides for the offsite')
+    expect(tasks.all().filter((t) => t.parent === slides.id).map((t) => [t.title, Boolean(t.done)])).toEqual([
+      ['Usage numbers', true],
+      ['Ask Jonas', false],
+    ])
+    expect(named('Check the cost estimate').mail).toMatchObject({ messageId: '<q4@acme.de>', subject: 'Q4 roadmap review' })
+  })
+
+  it('makes a task from mail with the mail linked in To Do, so another Mac finds it', async () => {
+    const mail = { messageId: '<renewal@acme.de>', accountId: account.id, subject: 'Contract renewal', from: 'Anna', date: null }
+    const made = await tasks.create(listId, { title: 'Send Anna the contract', important: true }, { mail })
+    expect(made).toMatchObject({ important: true, mail })
+    expect(todo().find((t) => t.title === 'Send Anna the contract').linkedResources).toEqual([expect.objectContaining({ applicationName: 'Dispatch', externalId: '<renewal@acme.de>', displayName: 'Contract renewal' })])
+  })
+
+  it('adds, ticks and deletes steps as checklist items, and makes a task a step by making it again', async () => {
+    const slides = named('Slides for the offsite')
+    const step = await tasks.create(listId, { title: 'Book the room', parent: slides.id })
+    expect(step.parent).toBe(slides.id)
+    expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems.map((i) => i.displayName)).toEqual(['Usage numbers', 'Ask Jonas', 'Book the room'])
+    expect((await tasks.change(step.id, { done: true })).done).toEqual(expect.any(String))
+    await tasks.remove(step.id)
+    expect(todo().find((t) => t.title === 'Slides for the offsite').checklistItems).toHaveLength(2)
+    const receipts = named('Send the receipts')
+    const moved = await tasks.change(receipts.id, { parent: slides.id })
+    expect(moved).toMatchObject({ title: 'Send the receipts', parent: slides.id })
+    expect(todo().map((t) => t.title)).not.toContain('Send the receipts')
+  })
+
+  it('fetches by the delta link what changed in To Do since, and what was deleted there', async () => {
+    const list = fake.microsoft.get('me').lists[1].id
+    const request = (path, method, body) => fake.answer(new URL(`https://graph.microsoft.com/v1.0/me/todo/lists/${list}/tasks${path}`), { method, body: body && JSON.stringify(body) }, 'me')
+    request('', 'POST', { title: 'Water the plants' })
+    request(`/${todo().find((t) => t.title === 'Send the receipts').id}`, 'DELETE')
+    expect(await tasks.refresh(listId)).toBe(true)
+    expect(asked.some((a) => a.endsWith('/tasks/delta'))).toBe(true)
+    expect(titles()).toEqual(['Ask Jonas', 'Check the cost estimate', 'Slides for the offsite', 'Usage numbers', 'Water the plants'])
+  })
+
+  it('asks to sign in again while Microsoft refuses a token for the account’s tasks', async () => {
+    oauth.accessToken.mockImplementation(async () => {
+      throw new Error('AADSTS65001: The user or administrator has not consented.')
+    })
+    await expect(mstodo.checkAccess(account)).rejects.toMatchObject({ access: 'microsoft', permission: 'tasks' })
+  })
+})
+
+describe('an account whose tasks are no longer shown', () => {
+  it('loses its lists when asked which it has', async () => {
+    const account = saveAccount({ kind: 'google', name: 'Me', email: `x-${Math.random()}@gmail.com`, tasks: true, imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } })
+    fake.addGoogle('me', { title: 'My Tasks', tasks: [{ title: 'One' }] })
+    await tasks.refreshNow(account.id)
+    expect(own(account)).toHaveLength(1)
+    saveAccount({ ...account, tasks: false })
+    await tasks.refreshNow(account.id)
+    expect(own(account)).toEqual([])
+  })
+})

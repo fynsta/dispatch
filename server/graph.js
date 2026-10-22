@@ -14,6 +14,8 @@ export const CONTACTS_WRITE_SCOPE = 'https://graph.microsoft.com/Contacts.ReadWr
 // The calendars (see mscal.js), to read now and to answer invitations in later. Signing in does not ask for it, so the
 // approval organisations are asked for mail stays as it was; showing an account's calendars asks for it.
 export const CALENDAR_SCOPE = 'https://graph.microsoft.com/Calendars.ReadWrite'
+// Microsoft To Do (see mstodo.js), asked for apart, as calendars are, when an account's tasks are first shown.
+export const TASKS_SCOPE = 'https://graph.microsoft.com/Tasks.ReadWrite'
 
 /**
  * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy

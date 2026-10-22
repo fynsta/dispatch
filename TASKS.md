@@ -2,7 +2,7 @@
 
 A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
 on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
-they came from. Phase 1 is built (see Phases): the list on this Mac and CalDAV's. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
+they came from. Phases 1 and 2 are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
 provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
 and permissions asked for when they are first wanted, as Save to contacts asks.
 
@@ -14,7 +14,7 @@ keep is shown where it is kept and left alone elsewhere, never faked:
 
 | | Google Tasks | Microsoft To Do | CalDAV (VTODO) | On this Mac |
 |---|---|---|---|---|
-| Due | a day (the API drops the time) | a day and time | `DUE`, a day or a time | a day or a time |
+| Due | a day (the API drops the time) | a day (To Do shows the day; a time is its reminder's) | `DUE`, a day or a time | a day or a time |
 | Reminder | none | `reminderDateTime` | `VALARM` | a time |
 | Subtasks | one level (`parent`) | checklist items, plain text | `RELATED-TO` | one level |
 | Important | none in the API | `importance` | `PRIORITY` | a flag |
@@ -29,9 +29,13 @@ to set.
 As for calendars, each source is a small module with one shape:
 
 ```
-{ lists(), changes(listId, cursor) → { upserts, deletes, cursor },
-  create(list, task), update(list, id, patch, { etag }), remove(list, id), move(list, id, { parent, after, toList }) }
+{ KEEPS, of(account), checkAccess(account), lists(account), changes(account, list) → { cursor, all | changed, removed },
+  create(account, list, fields) → remote, update(account, list, task, patch), remove(account, list, task) }
 ```
+
+CalDAV keeps whole iCalendar resources, as calendars do, so tasks.js writes it itself (`todos.js`); Google's
+(`gtasks.js`) and Microsoft's (`mstodo.js`) give each task's fields. Moving a task to another list is made there and
+deleted here, for every source; To Do makes a task a checklist item the same way, having no call for it (`reparents`).
 
 | Source | Protocol | Incremental sync | Consent |
 |---|---|---|---|
@@ -101,8 +105,10 @@ fetched again, so the copy is always what the source made of it. Offline, change
   one each morning at a time set in Settings → Notifications, "3 tasks due today", which opens Today. Both follow the
   notification settings, as mail's do.
 - **Turning it on.** A Tasks switch in Settings → Views, on by default, as Calendar's is: off, the view,
-  the keys, the strip in the reader and the fetching all go. An account's settings show *Show tasks* for a Google or
-  Microsoft account without the permission, which asks for it.
+  the keys, the strip in the reader and the fetching all go. ⌘K → Manage task lists, or the gear in Tasks' head, shows a
+  Google or Microsoft account's tasks (*Show its tasks from Google Tasks*), which offers to sign in again while the
+  account hasn't allowed them; an IMAP account's come with its calendars. It also shows and hides each list, and fetches
+  them all again. Outlook's *Flagged email* list is left out.
 - **Commands.** ⌘K → New task, Tasks, Task from this conversation, Tasks: Today (and the other three), Fetch tasks
   again. Later: New list, Manage lists (show, hide, color, rename, delete a list).
 - **Links.** `dispatch://tasks?list=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the editor
@@ -127,7 +133,8 @@ fetched again, so the copy is always what the source made of it. Offline, change
 ## Testing
 
 - Unit tests for VTODO reading and writing back, `parseTask`, the groups, and the store (`tasks.test.js`, `tasks.test.ts`), the routes (`index.test.js`) and the view (`App.tasks.test.tsx`).
-- Stand-ins for Google Tasks and Graph's To Do in `scripts/demo/providers/apis.mjs`, beside the calendar's.
+- Stand-ins for Google Tasks and Graph's To Do in `test/fake-tasks.js`, which `tasks.providers.test.js` and the demo's
+  `scripts/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
 - Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.js` makes and changes.
 - Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; and, still to do, a
   `site-screens.js` still for the reference.
@@ -138,8 +145,9 @@ fetched again, so the copy is always what the source made of it. Offline, change
    strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Left for later: `has:task`, changes made
    offline waiting in the outbox (now they fail and say so), reordering, more lists on this Mac than one, and a
    screenshot on the website.
-2. **Google, then Microsoft.** `gtasks.js` with the Gmail-made links, `mstodo.js` once LAUNCH and UZH allow it, and the
-   permission each asks for.
+2. **Google, then Microsoft.** Built: `gtasks.js` with the Gmail-made links, `mstodo.js` with checklists as steps and the
+   mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
+   importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.
 3. **Calendar and reminders.** Tasks in the all-day strip, the day panel and the agenda; reminders and the morning
    notification; `dispatch:` links.
 4. **Later, if wanted.** Repeating tasks (the next one made when one is ticked off, for CalDAV and this Mac), and

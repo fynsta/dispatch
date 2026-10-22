@@ -87,7 +87,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` (on `dav.js`) | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
 | Making, changing, answering events; reminders | `events.js` (iCalendar), `calendars.js` (Writing, Reminders), `/api/event`, `remind` in `main.js` | `Events.tsx` (line, editor, `useEventActions`), `parseEvent` in `times.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |
-| Tasks (see [TASKS.md](TASKS.md)): the list on this Mac, CalDAV task lists, steps, links to mail | `tasks.js` (store, sync, writing; `tasks.db`), `todos.js` (VTODO), `caldav.js` (`taskLists`), `/api/tasks` | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `parseTask` in `times.ts`, `App.tsx` (`openTasks`, `taskFrom`, `taskCommands`) |
+| Tasks (see [TASKS.md](TASKS.md)): the list on this Mac, CalDAV task lists, Google Tasks, To Do, steps, links to mail | `tasks.js` (store, sync, writing; `tasks.db`), `todos.js` (VTODO), `caldav.js` (`taskLists`), `gtasks.js`, `mstodo.js`, `/api/tasks`, `/api/accounts/:id/tasks`, `oauth.js` (`tasks` in `PERMISSIONS`) | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `TaskLists.tsx` (Manage task lists), `tasks.ts` (groups, days, lists), `parseTask` in `times.ts`, `App.tsx` (`openTasks`, `taskFrom`, `taskCommands`) |
 | Opening mail by its Message-ID | `query.js` and `cache.js` (`rfc822msgid:`) | `App.tsx` (`openTaskMail`) |
 | Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
 | AI providers, keys, usage (see [AI.md](AI.md)) | `ai.js` | `Ai.tsx` (`AiSettings`) |
@@ -122,7 +122,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   `.github/workflows/deploy-site.yml`.
 - Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
   `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
-- Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`,
+- Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do),
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js`.
 - Packaging: `scripts/package.sh` for the Mac; for Windows and Linux, electron-builder with `build` in `package.json`
   (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

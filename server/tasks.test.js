@@ -17,7 +17,7 @@ const titles = (list) => list.map((t) => t.title)
 
 describe('the list on this Mac', () => {
   it('is there from the start, kept in a file of its own that only the user can read', () => {
-    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', name: 'On this Mac', color: null, writable: true, error: null }])
+    expect(tasks.lists()).toEqual([{ id: 'local', source: 'local', kind: 'local', name: 'On this Mac', color: null, writable: true, hidden: false, keeps: { time: true, important: true, steps: true }, error: null }])
     expect(statSync(join(dir, 'tasks.db')).mode & 0o777).toBe(0o600)
   })
 
@@ -65,6 +65,17 @@ describe('the list on this Mac', () => {
     expect(titles(tasks.all(later))).toEqual(['Open'])
     expect(titles(tasks.all())).toEqual(['Old', 'Open'])
     expect(tasks.task(old.id).done).toEqual(expect.any(String))
+  })
+})
+
+describe('hiding a list', () => {
+  it('leaves its tasks out until it is shown again', async () => {
+    await tasks.create('local', { title: 'Book the table' })
+    expect(tasks.setHidden('local', true)).toMatchObject({ hidden: true })
+    expect(tasks.all()).toEqual([])
+    tasks.setHidden('local', false)
+    expect(titles(tasks.all())).toEqual(['Book the table'])
+    expect(() => tasks.setHidden('gone', true)).toThrow('That list no longer exists.')
   })
 })
 

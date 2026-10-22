@@ -128,6 +128,7 @@ import { Tour, type TourStep } from './Tour'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
+import { TaskListSettings } from './TaskLists'
 import { TaskStrip, TasksView, useTaskActions, type TaskData, type TasksHandle } from './TasksView'
 import { dueCount, listColor, listName, taskMark, tasksByMail } from './tasks'
 
@@ -147,6 +148,7 @@ type Overlay =
   | { name: 'subscribe-calendar' }
   | { name: 'calendars' }
   | { name: 'address-books' }
+  | { name: 'task-lists' }
   | { name: 'ask' }
   | { name: 'save-contact'; account: Account; person: Person; error: string }
   | null
@@ -2568,6 +2570,8 @@ export function App() {
     setTasksOpen(false)
     setView({})
     searchFor(`rfc822msgid:${mail.messageId}`)
+    // The search shows what found it, but the keys go to the conversation, as after searching with ↵.
+    setTimeout(() => (document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur())
   }
 
   /** T: a task from a conversation, linked to its newest message, which ⌘↵ makes and marks the conversation Done. */
@@ -2586,7 +2590,7 @@ export function App() {
 
   /** V in Tasks: another list for a task, from the palette. */
   function chooseTaskList(task: Task) {
-    const lists = (taskData?.lists ?? []).filter((l) => l.writable && l.id !== task.list)
+    const lists = (taskData?.lists ?? []).filter((l) => l.writable && !l.hidden && l.id !== task.list)
     if (!lists.length) return notify('There is no other list to move it to.')
     setOverlay({
       name: 'palette',
@@ -3072,6 +3076,7 @@ export function App() {
           run: () => tasksView.current?.setMode(mode),
         }))
       : []),
+    { id: 'task-lists', label: 'Manage task lists', group: 'Tasks', run: () => setOverlay({ name: 'task-lists' }) },
     { id: 'tasks-refresh', label: 'Fetch tasks again', group: 'Tasks', run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
   ]
 
@@ -3575,7 +3580,7 @@ export function App() {
               onManage={() => setOverlay({ name: 'calendars' })}
             />
           ) : tasksOpen ? (
-            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} />
+            <TasksView ref={tasksView} data={taskData} accounts={accounts} actions={taskActions} onOpenMail={openTaskMail} onPickList={chooseTaskList} onManage={() => setOverlay({ name: 'task-lists' })} />
           ) : openThread ? (
             <Reader
               key={openThread.id}
@@ -3795,6 +3800,9 @@ export function App() {
       {eventDialogs.element}
       {taskDialogs.element}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => setOverlay(null)} />}
+      {overlay?.name === 'task-lists' && (
+        <TaskListSettings accounts={accounts} onChanged={() => (refreshTasks(), refreshAccounts())} onManageCalendars={() => setOverlay({ name: 'calendars' })} onClose={() => setOverlay(null)} />
+      )}
       {overlay?.name === 'calendars' && (
         <CalendarSettings
           accounts={accounts}

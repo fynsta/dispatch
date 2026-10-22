@@ -135,7 +135,7 @@ describe('the Tasks view', () => {
 
   it('moves a task to another list with V', async () => {
     const server = withTasks()
-    server.taskLists.unshift({ id: 'work', source: 'a1', name: 'Reminders', color: '#ff2968', writable: true, error: null })
+    server.taskLists.unshift({ id: 'work', source: 'a1', kind: 'caldav', name: 'Reminders', color: '#ff2968', writable: true, hidden: false, keeps: { time: true, important: true, steps: true }, error: null })
     await openTasks(server)
     press('v')
     fireEvent.click(await screen.findByText('example.com · Reminders'))
@@ -206,5 +206,39 @@ describe('mail with a task', () => {
     await start(server)
     expect(screen.queryByRole('button', { name: /^Tasks/ })).toBeNull()
     expect(document.querySelector('.row .has-task')).toBeNull()
+  })
+})
+
+describe('managing task lists', () => {
+  const google = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }
+
+  async function openLists(allowed: boolean) {
+    const server = withTasks()
+    server.accounts.push({ ...google })
+    if (allowed) server.taskAccess = ['g1']
+    await openTasks(server)
+    fireEvent.click(screen.getByRole('button', { name: 'Manage task lists' }))
+    await screen.findByRole('heading', { name: 'Task lists' })
+    return server
+  }
+
+  it('shows a Google account’s tasks once asked, and its lists in Tasks', async () => {
+    const server = await openLists(true)
+    fireEvent.click(screen.getByRole('button', { name: /Show its tasks from Google Tasks/ }))
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === 'accounts/g1/tasks')).toBe(true))
+    await screen.findByRole('button', { name: 'Stop showing its tasks' })
+    expect(screen.getByRole('checkbox', { name: 'Show My Tasks' })).toBeChecked()
+  })
+
+  it('offers to sign in again while Google has not allowed it', async () => {
+    await openLists(false)
+    fireEvent.click(screen.getByRole('button', { name: /Show its tasks from Google Tasks/ }))
+    await screen.findByRole('button', { name: 'Sign in to Google again' })
+  })
+
+  it('hides a list from the views', async () => {
+    const server = await openLists(false)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show On this Mac' }))
+    await waitFor(() => expect(server.calls.find((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local')?.body).toEqual({ hidden: true }))
   })
 })
