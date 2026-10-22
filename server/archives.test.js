@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { crc32 } from 'node:zlib'
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
@@ -120,7 +120,7 @@ describe('Outlook for Mac’s .olm', () => {
 
 describe('Outlook’s .pst', () => {
   // The sample pst-extractor comes with: a mailbox from the Enron e-mail data set.
-  const enron = join(createRequire(import.meta.url).resolve('pst-extractor').replace(/dist\/.*$/, ''), 'example/testdata/enron.pst')
+  const enron = join(dirname(createRequire(import.meta.url).resolve('pst-extractor')), '..', 'example', 'testdata', 'enron.pst')
 
   it('reads the mail of the archive’s mailbox, not its search folders, keeping the headers it came with', async () => {
     const found = await all(pstMessages(enron))

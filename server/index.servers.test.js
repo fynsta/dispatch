@@ -67,7 +67,7 @@ describe('the backend against Dovecot and Mailpit', () => {
   it('adds an account after logging in to both servers', async () => {
     account = await api('accounts', { email: ` ${email.toUpperCase()} `, name: 'E2E Test', username: '', password: PASSWORD, imap: IMAP, smtp: SMTP })
     expect(account).toMatchObject({ kind: 'password', email, name: 'E2E Test' })
-    expect(await api('accounts')).toEqual([{ id: account.id, kind: 'password', name: 'E2E Test', email, calendar: null, smime: null }])
+    expect(await api('accounts')).toEqual([{ id: account.id, kind: 'password', name: 'E2E Test', email, calendar: null, smime: null, pgp: null }])
     client = await seeder(account)
   })
 
