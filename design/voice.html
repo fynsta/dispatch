@@ -1,0 +1,411 @@
+<!doctype html>
+<!--
+  A static mockup of dictation (VOICE.md): a reply being dictated in the composer, with the strip at its foot in each of
+  its states, and the Dictation part of Settings → Writing. On the app's own styles.css and fonts; open it from the
+  repository after `npm install`, nothing in it loads from the web. What styles.css has no rule for yet is in the first
+  part of the <style> below, written as it would go there; the second part only lays out the states to look at.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice</title>
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/dm-sans/opsz.css" />
+    <link rel="stylesheet" href="../node_modules/@fontsource-variable/manrope/index.css" />
+    <link rel="stylesheet" href="../ui/src/styles.css" />
+    <style>
+      /* ——— For styles.css: dictation. ——— */
+
+      /* The strip at the composer's foot while it listens: the dot, the language, the words not yet sure, the keys. */
+      .dictation {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin: 0 var(--s6) var(--s3);
+        padding: var(--s2) var(--s3);
+        border-radius: var(--radius);
+        background: color-mix(in srgb, var(--accent) 9%, transparent);
+        font-size: var(--text-sm);
+        animation: rise var(--slow) var(--ease-out);
+      }
+
+      /* The dot follows the voice's loudness: --level, 0 to 1, from the helper's `level` lines. */
+      .dictation .listening {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--danger);
+        box-shadow: 0 0 0 calc(var(--level, 0) * 6px) color-mix(in srgb, var(--danger) 22%, transparent);
+        transition: box-shadow 80ms linear;
+      }
+
+      .dictation[data-held] .listening {
+        background: var(--accent);
+        box-shadow: 0 0 0 calc(var(--level, 0) * 6px) var(--accent-ring);
+      }
+
+      .dictation .language {
+        flex: none;
+        padding: 1px 6px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line);
+        background: var(--raised);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+
+      /* What is heard but not yet final: grey, and never in the message itself. */
+      .dictation .heard {
+        flex: 1;
+        min-width: 10em;
+        color: var(--faint);
+        font-style: italic;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .dictation .keys {
+        flex: none;
+        color: var(--muted);
+      }
+
+      .dictation .keys kbd + kbd {
+        margin-left: var(--s2);
+      }
+
+      .dictation .error {
+        flex: 1;
+        margin: 0;
+      }
+
+      .dictation progress {
+        width: 120px;
+        accent-color: var(--accent);
+      }
+
+      /* The microphone in the composer's foot, lit while it listens. */
+      .composer-foot .ghost[aria-pressed='true'] {
+        color: var(--danger);
+      }
+
+      /* What was just dictated, while Tidy up writes over it. */
+      .composer .just-said {
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        border-radius: 3px;
+      }
+
+      /* ——— The mockup's own: the states to look at, above a window. ——— */
+      html,
+      body {
+        background: var(--chip);
+      }
+
+      #root {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
+
+      .states {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--s2);
+        padding: var(--s2) var(--s4);
+        font-size: var(--text-sm);
+        color: var(--muted);
+      }
+
+      .states button {
+        padding: var(--s1) var(--s3);
+        border-radius: var(--pill);
+        border: 1px solid var(--line);
+        background: var(--raised);
+      }
+
+      .states button[aria-pressed='true'] {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+
+      .states .note {
+        margin-left: var(--s3);
+      }
+
+      .window {
+        position: relative;
+        flex: 1;
+        min-height: 720px;
+        width: 100%;
+        max-width: 1280px;
+        margin: 0 auto var(--s4);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--bg);
+        box-shadow: var(--shadow);
+      }
+
+      .window .scrim {
+        position: absolute;
+      }
+
+      /* The message as the textarea shows it, with the just-dictated part marked, which a textarea can't. */
+      .composer .body {
+        flex: 1;
+        padding: var(--s5) var(--s6);
+        font-size: var(--text-md);
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow: auto;
+      }
+
+      .composer .body .caret {
+        display: inline-block;
+        width: 1.5px;
+        height: 1.1em;
+        margin: 0 1px;
+        vertical-align: -0.2em;
+        background: var(--fg);
+        animation: blink 1s steps(1) infinite;
+      }
+
+      .composer .body .signature {
+        color: var(--muted);
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+
+      .settings-mock {
+        max-width: 620px;
+        margin: var(--s8) auto;
+        padding: var(--s6) var(--s8);
+        border-radius: var(--radius);
+        background: var(--raised);
+        box-shadow: var(--shadow);
+      }
+
+      .settings-mock h3 {
+        margin: var(--s6) 0 var(--s1);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+      }
+
+      .settings-mock .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--s4);
+        padding: var(--s3) 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .settings-mock .row p {
+        margin: 2px 0 0;
+        font-size: var(--text-sm);
+        color: var(--muted);
+      }
+
+      .settings-mock .row:last-child {
+        border-bottom: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="states" role="toolbar" aria-label="States">
+        <button data-state="tapped" aria-pressed="true">Listening, ⌘D tapped</button>
+        <button data-state="held">Held, push-to-talk</button>
+        <button data-state="stopped">Stopped, Tidy up</button>
+        <button data-state="tidying">Tidying up, ⌘J</button>
+        <button data-state="refused">Microphone refused</button>
+        <button data-state="download">Language to download</button>
+        <button data-state="settings">Settings → Writing</button>
+        <span class="note">A reply to Anna, started with ⌘D while reading her mail. Light or dark follows the system.</span>
+      </div>
+
+      <div class="window" data-view="composer">
+        <div class="scrim">
+          <div class="composer sheet">
+            <div class="composer-head">
+              <span>Re: Workshop next week</span>
+              <span class="composer-head-actions"><button class="icon" title="Close and keep the draft  Esc" data-icon="x"></button></span>
+            </div>
+            <label class="field"><span>To</span><input value="Anna Weber <anna@example.org>" readonly /></label>
+            <label class="field"><span>Subject</span><input value="Re: Workshop next week" readonly /></label>
+
+            <div class="body" data-body="listening">Hi Anna,
+
+Thursday works for me, but only after four, since I teach until half past three.
+
+<span class="caret"></span>
+
+<span class="signature">–
+Fynn</span></div>
+
+            <div class="body" data-body="stopped" hidden>Hi Anna,
+
+<span class="just-said">Thursday works for me, but only after four, since I teach until half past three. Ähm I can bring the slides from last time, and if Jonas wants to join, he's welcome.</span><span class="caret"></span>
+
+<span class="signature">–
+Fynn</span></div>
+
+            <div class="body" data-body="tidying" hidden>Hi Anna,
+
+<span class="just-said">Thursday works for me, but only after four, as I teach until half past three. I can bring the slides from last time, and Jonas is welcome to</span><span class="caret"></span>
+
+<span class="signature">–
+Fynn</span></div>
+
+            <div class="body" data-body="empty" hidden><span class="caret"></span>
+
+<span class="signature">–
+Fynn</span></div>
+
+            <!-- The strip, in each state. -->
+            <div class="dictation" data-strip="tapped" style="--level: 0.6" role="status" aria-label="Dictation">
+              <span class="listening" aria-hidden="true"></span>
+              <span class="language" title="Switch language  ⌥⌘D">EN</span>
+              <span class="heard">I can bring the slides from last time and if Jonas wants to</span>
+              <span class="keys"><kbd>⌘D</kbd> stops <kbd>⌥⌘D</kbd> Deutsch</span>
+            </div>
+
+            <div class="dictation" data-strip="held" data-held style="--level: 0.9" role="status" aria-label="Dictation" hidden>
+              <span class="listening" aria-hidden="true"></span>
+              <span class="language">EN</span>
+              <span class="heard">I can bring the slides from last time and if Jonas wants to</span>
+              <span class="keys">Let go of <kbd>⌘</kbd> to stop</span>
+            </div>
+
+            <div class="dictation" data-strip="stopped" role="status" aria-label="Dictation" hidden>
+              <span data-icon="mic-off" data-size="14"></span>
+              <span class="heard" style="font-style: normal">38 words dictated. <kbd>⌘Z</kbd> takes them back.</span>
+              <button class="ghost small"><span data-icon="sparkles" data-size="14"></span> Tidy up <kbd>⌘J</kbd></button>
+            </div>
+
+            <div class="write-bar" data-strip="tidying" aria-busy="true" hidden>
+              <span data-icon="sparkles" data-size="15"></span>
+              <input value="Tidy up what I dictated" readonly />
+              <span class="muted small">Writing… <kbd>Esc</kbd> stops</span>
+            </div>
+
+            <div class="dictation" data-strip="refused" role="alert" hidden>
+              <span data-icon="mic-off" data-size="14"></span>
+              <span class="error">Dispatch may not use the microphone.</span>
+              <button class="ghost small">Open System Settings</button>
+            </div>
+
+            <div class="dictation" data-strip="download" role="status" hidden>
+              <span data-icon="download" data-size="14"></span>
+              <span class="heard" style="font-style: normal">German needs a download of about 100 MB, once. Listening starts when it's done.</span>
+              <progress value="0.42"></progress>
+              <span class="keys"><kbd>Esc</kbd> stops</span>
+            </div>
+
+            <div class="composer-foot">
+              <button class="primary">Send <kbd>⌘↵</kbd></button>
+              <button class="ghost" title="Send later  ⌘⇧↵"><span data-icon="clock" data-size="15"></span> Later</button>
+              <button class="ghost"><span data-icon="paperclip" data-size="15"></span> Attach</button>
+              <button class="ghost" data-mic aria-pressed="true" title="Dictate  ⌘D"><span data-icon="mic" data-size="15"></span> Dictate</button>
+              <button class="ghost" title="Write with AI  ⌘J"><span data-icon="sparkles" data-size="15"></span> Write with AI</button>
+              <span class="spacer"></span>
+              <button class="ghost">Discard</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-view="settings" hidden>
+        <div class="settings-mock">
+          <h2 class="settings-title">Writing</h2>
+          <h3>Spelling</h3>
+          <div class="row"><div>Check spelling as I type</div><input type="checkbox" checked /></div>
+          <h3>Dictation</h3>
+          <div class="row">
+            <div>Dictate with <kbd>⌘D</kbd><p>In a message, and reading, to start a reply. Held, it listens until you let go.</p></div>
+            <input type="checkbox" checked />
+          </div>
+          <div class="row">
+            <div>Languages<p>The conversation's to begin with; <kbd>⌥⌘D</kbd> switches.</p></div>
+            <span class="muted small">English ✓ · German <button class="link">Download, 100 MB</button></span>
+          </div>
+          <div class="row">
+            <div>Recognise speech with<p>On this Mac, nothing you say leaves it, also offline.</p></div>
+            <select><option>This Mac</option><option>OpenAI, your AI provider</option></select>
+          </div>
+          <div class="row">
+            <div>Tidy up what I dictate with AI<p>Takes out “ähm”, mends punctuation, writes it as How you write says.</p></div>
+            <select><option>When I press ⌘J</option><option>Every time I stop</option></select>
+          </div>
+          <div class="row">
+            <div>Spoken commands<p>“New paragraph”, “bullet”, “delete that”; “neuer Absatz”, “Aufzählung”, “lösch das”.</p></div>
+            <input type="checkbox" checked />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Lucide's icons, as the app draws them.
+      const ICONS = {
+        x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+        paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+        mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+        'mic-off': '<line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/>',
+        sparkles: '<path d="M9.94 14.06 8 20l-1.94-5.94L0 12l6.06-1.94L8 4l1.94 6.06L16 12z"/><path d="M20 3v4"/><path d="M22 5h-4"/>',
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+      }
+      for (const el of document.querySelectorAll('[data-icon]')) {
+        const size = el.dataset.size ?? 16
+        el.insertAdjacentHTML(
+          'afterbegin',
+          `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[el.dataset.icon]}</svg>`,
+        )
+      }
+
+      const $ = (s) => document.querySelector(s)
+      const $$ = (s) => [...document.querySelectorAll(s)]
+      // Which message each state shows: what was final so far, all of it once stopped, or nothing yet.
+      const BODY = { tapped: 'listening', held: 'listening', stopped: 'stopped', tidying: 'tidying', refused: 'empty', download: 'empty' }
+      const show = (state) => {
+        const settings = state === 'settings'
+        $('[data-view="composer"]').hidden = settings
+        $('[data-view="settings"]').hidden = !settings
+        for (const s of $$('[data-strip]')) s.hidden = s.dataset.strip !== state
+        for (const b of $$('[data-body]')) b.hidden = b.dataset.body !== BODY[state]
+        $('[data-mic]').setAttribute('aria-pressed', state === 'tapped' || state === 'held')
+      }
+      // The dot breathes with a made-up voice while listening.
+      setInterval(() => {
+        for (const s of $$('.dictation[data-strip="tapped"], .dictation[data-strip="held"]')) s.style.setProperty('--level', Math.random().toFixed(2))
+      }, 120)
+      for (const button of $$('.states button')) {
+        button.onclick = () => {
+          for (const b of $$('.states button')) b.setAttribute('aria-pressed', b === button)
+          show(button.dataset.state)
+        }
+      }
+      // A state to open with: voice.html#held, #stopped, #tidying, #refused, #download or #settings.
+      ;($(`.states [data-state="${location.hash.slice(1)}"]`) ?? $('.states button')).click()
+    </script>
+  </body>
+</html>
