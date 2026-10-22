@@ -1,0 +1,196 @@
+# Availability
+
+A design for letting people book time with you: a page that shows when you are free, live against your calendars, where
+someone picks a time and the event is made, with them as a guest and the invitation sent from your account. Not built.
+
+It is there only with a Dispatch server of your own (see the README's *On a server of your own* and
+[server/link.js](server/link.js)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
+anywhere, which a Mac can't. Without a server that people can reach, nothing of it shows: no command, no setting, no
+link.
+
+Two kinds of link, both in the first version:
+
+- **Your booking link,** one that always works, for a signature or a website: `https://dispatch.example.com/book/fynn-k3x9q2`.
+  It offers the times your settings allow, the meeting lengths you set, as far ahead as you say.
+- **A link for one message,** made in the composer: the days and the length you pick, for the people it goes to, booked
+  once and then closed, and gone after two weeks if nobody books.
+
+## Only with a server
+
+*Share availability* and Settings → Booking show once the Mac is linked to a server and Settings → Dispatch server has a
+**public address** for it: the `https://` address people outside reach it by, which may differ from the one the Mac
+links to (a Tailscale address for the Mac, a domain behind a reverse proxy for everyone else). `localhost`, `*.ts.net`
+and Tailscale's `100.64.0.0/10` are refused there with a line saying why. Unlinking, or taking the public address away,
+closes every link at once and hides the commands again.
+
+The Mac can't prove the address is reachable from outside, as it may sit on the same network. It fetches
+`<address>/book` once when the address is set and says whether a Dispatch server answered there; that is as far as it
+goes.
+
+## What the server needs that it doesn't have yet
+
+**Calendars.** The server runs the same `index.js`, so `calendars.js` already starts there, and the accounts it was
+handed carry their sign-ins, which reach Google's and Microsoft's calendars as they reach mail. What it lacks is
+`calendars.json`: which calendars are followed, hidden, named, and the `.ics` subscriptions, and the CalDAV address of
+an account whose calendars aren't where its host usually keeps them. `handOver` in `link.js` sends it as it sends the
+filters and the muted conversations, by its hash, to a new `PUT /api/link/calendars`. Calendars turned off in
+Settings → Calendars and People turn booking off too.
+
+**Your time zone,** for working hours: handed with the booking settings, as the server's own is usually UTC.
+
+**Its first routes without the token.** Everything under `/api` asks for `x-dispatch-token`. The booking pages are
+under `/book`, outside it, mounted only by `standalone.js` (a `booking: true` to `startServer`), so the app's own
+server on `127.0.0.1` never has them. What they can do, and nothing else:
+
+- show the free times of a link that exists, is open and hasn't run out, as times only, never what fills the rest;
+- book one of them, once, for a name and an address.
+
+## What the user sees
+
+### On the Mac
+
+**Settings → Booking**, under Calendars, with:
+
+- *Your booking link*, with Copy and Make a new one (the old one stops working), and a switch to close it.
+- *When:* working hours for each day of the week (Monday to Friday, 9 to 17 to begin with), how much notice (4 hours),
+  how far ahead (3 weeks), and at most how many booked a day.
+- *How long:* the lengths offered (30 minutes and an hour), and a gap kept before and after each booking (none).
+- *Busy in:* which calendars count; all that aren't hidden, to begin with. An event counts as `calendars.js` already
+  says (`busy`): not one marked free, cancelled or declined, and no all-day event.
+- *Booked in:* the calendar a booking goes into, one of `writable()`, with the title (*{name} and Fynn*), where (a place,
+  or the Meet or Teams link Google's or Microsoft's account makes, as the event editor does) and a line of notes.
+- *What the page says:* your name as the page shows it, and a sentence, such as *Pick a time for a call*.
+
+`{booking_link}` in a signature, snippet or template puts the link in; ⌘K → *Copy booking link* copies it.
+
+**Share availability** in the composer (⌘K, and a calendar icon among the composer's icons beside Send) opens a picker
+over the composer: the next two weeks as the calendar's week shows them, busy times drawn in, free times within your
+hours light, a length to pick, and days to leave out by a click. `↵` puts in where the caret is:
+
+> Pick a time that suits you: https://dispatch.example.com/book/o-7hq2mw
+
+and, with *Also as text* on, the next free times beneath it, for people who'd rather answer:
+
+> - Tue 28 Oct, 10:00–11:00
+> - Wed 29 Oct, 14:30–15:30
+
+The link is made on the server when it goes in, for the To and Cc there are then; a recipient added later can still use
+it, the address is only filled in for those. It is made again if the message is discarded, then closed.
+⌘K → *Booking links* lists the open ones made from messages, whom they went to and until when, to close.
+
+**When someone books,** the server's news says so, as it says a message went: *Anna Keller booked Wed 29 Oct, 14:30*,
+a notification while Dispatch is in the background, and the event in the calendar at the next fetch, which the news
+starts at once.
+
+### The page
+
+One page, made by the server, with no script or font from elsewhere and the same Content-Security-Policy as the UI:
+Dispatch's colours, light or dark as the browser is, in English or German as the browser asks.
+
+- Your name and the sentence; the lengths, if there are several; the days with free times and, for the day picked, its
+  times, all in the browser's time zone, which it names and lets change.
+- A time picked, a form: name, address, a note (optional). A link for one message has the address filled in when it
+  went to one person.
+- Book: *You're booked. The invitation is on its way to anna@example.com.* If the time went meanwhile: *That time was
+  just taken*, and the times again.
+- A closed or run-out link says so, and nothing else: not whose it was.
+
+## Booking
+
+What `POST /book/<link>` does, one at a time per server, so two people can't take the same time:
+
+1. Fetch now the calendars that count (`fetchNow`), then check the time with `clashes()` and the link's rules again.
+2. Make the event in *Booked in* with `calendars.create`, the booker as guest, and send the invitation it returns
+   (`{ mail }`) from the account that owns the calendar, through the outbox, so it goes once the host answers.
+3. Close a link for one message; count the booking against the day's limit for your booking link.
+4. Tell the Mac (`notice`), and the booker on the page.
+
+The invitation is the one `events.js` writes for any event, with your title, time, place and notes. The booker's name
+goes into the title, cut to 60 characters and without links; their note goes into the event's notes in your calendar
+only, never into the mail. So the page can make your account send mail only to the address typed, only an invitation,
+and only with words you set, which leaves nothing to send spam with.
+
+Cancelling and moving a booking are your calendar's, as for any event: the invitation's own Decline works for the
+guest, and you change or delete it in Dispatch, which tells them. A page of their own to move it is for later.
+
+## Abuse, and what the link gives away
+
+- A link is a name and random letters: `fynn-` and 6 for yours, `o-` and 6 for one message's, from 31 letters that
+  can't be mistaken for each other. Guessing one takes more requests than the limits below allow in a year.
+- At most 60 requests a minute to `/book` from one address, 600 from all; at most 5 bookings an hour on your link,
+  and as many a day as Settings says. Beyond that the page says *Try again later*.
+- The page shows when you are free, so whoever has your link learns that for the weeks it offers, and that you are
+  free or not at a time of day. That is what the link is for; Settings says so beside it.
+- The server keeps the booker's name, address and note in your calendar's event, where you can delete them, and
+  nothing more: the requests' addresses only for the limits, in memory.
+- Google's verification and the privacy policy: the server reading calendars is the same access the Mac has, through
+  the same sign-in, so no new scope; `site/privacy.html` adds what the booking page takes from the booker.
+
+## Storage
+
+On the server, `booking.json` in its data folder:
+
+```
+{ settings: { hours, notice, ahead, perDay, lengths, gap, busyIn, bookedIn, title, place, notes, name, line, zone },
+  personal: { id, open },
+  links: [{ id, made, until, length, days, to: [address], booked: null | { at, start, uid } }] }
+```
+
+`settings` and `personal` come from the Mac, which keeps them in `settings.json` under `booking` and hands them over as
+it hands the filters; the links for one message are made on the server (`POST /api/link/booking/links`) and only listed
+on the Mac. Unlinking deletes the file there and keeps the settings here.
+
+## Where the code goes
+
+| Part | Server | UI |
+|---|---|---|
+| Free times: hours, notice, ahead, gaps, the day's limit, over occurrences, across daylight saving | `availability.js` (`freeTimes`, pure) | the picker reads them through `/api/link/booking/free` |
+| Links, booking, limits | `booking.js` (`booking.json`, `book`) | |
+| The page | `bookpage.js` (its HTML, words in `words.js`) | |
+| Routes | `/book/:link` (GET page, POST book), `/book/:link/times`, mounted by `standalone.js`; `/api/link/calendars`, `/api/link/booking` in `index.js` | |
+| Handing over | `link.js` (`handOver`: calendars, the settings; `bookingLinks`) | |
+| Settings | `accounts.js` (`booking`) | `BookingSettings` beside `CalendarSettings`; the public address in the Dispatch server section |
+| Composer | `{booking_link}` in `templates.js` | `Availability.tsx` (the picker), `Composer.tsx` (the icon, inserting), `keys.ts` (the palette's commands) |
+
+## Testing
+
+- Unit tests for `freeTimes` (`availability.test.js`): hours on each day, notice, gaps, all-day and free and declined
+  events left out, a repeating event, the day's limit, and the weeks daylight saving starts and ends in Zurich and in
+  New York.
+- `booking.test.js`: a link run out, closed, booked twice at once (one gets the time, one *just taken*), the limits, the
+  title cut and its links taken out, the note kept out of the mail.
+- The routes in `index.test.js`: `/book` absent from the app's own server, the token never asked for there and never
+  enough to reach `/api` from it.
+- Against Radicale and Mailpit (`booking.servers.test.js`): a calendar with events, a booking made, the event on
+  Radicale with its guest, the invitation in Mailpit.
+- Demo driver `booking.js` with `"server": true` and a Radicale calendar in its seed: Settings → Booking, Share
+  availability in a reply, the page opened as the recipient would, a time booked, the news on the Mac and the
+  invitation printed from Mailpit.
+
+## Phases
+
+1. **The server's calendars and its public pages.** `calendars.json` handed over, the public address in Settings →
+   Dispatch server, `/book` mounted by `standalone.js` with its limits, and `freeTimes`. Nothing for the user yet.
+2. **Both links.** Settings → Booking and your booking link, `{booking_link}`, Share availability in the composer with
+   links for one message, ⌘K → Booking links, the page, booking and the news. This is the first version.
+3. **Later.** A page for the guest to move or cancel; several kinds of meeting on one link, each with its own length,
+   hours and title; questions the booker answers.
+
+Each phase adds what it brings to the README, `site/reference.html` (a Booking section, the composer's table, the
+palette list), `site/privacy.html` and [MAP.md](MAP.md).
+
+## Open questions
+
+- **Confirming the booker's address.** As it stands anyone can book in someone else's name, and the invitation goes to
+  them. Asking them to confirm by a code in mail first is safer, but a mail more before a booking, and the slot held
+  meanwhile. Not at first, with the limits above; worth it if it gets misused.
+- **Readable links.** `fynn-k3x9q2` says whose link it is before it is opened. `k3x9q2` alone says nothing. Is the name
+  worth it?
+- **Holding the times offered in text.** A time written into a message isn't held: it can be booked by someone else
+  through your link before they answer. Tentative holds in the calendar would guard them, and clutter it.
+- **Which account sends.** The invitation goes from the account that owns *Booked in*. A calendar subscribed to, or a
+  CalDAV one on a host that doesn't send invitations itself, has none to send from; *Booked in* offers only calendars
+  of accounts, so far.
+
+**Not planned:** booking without a server, group or round-robin booking across people, payments, and a public page of
+your whole calendar.

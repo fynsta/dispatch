@@ -66,6 +66,12 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 **Not planned:** being a key manager (signing others' keys, the web of trust, uploading to key servers), Gmail's hosted S/MIME, or encrypting the subject line.
 
+## Booking time, through a Dispatch server
+
+**When:** after the server has been used for a while; not started. The design is in [AVAILABILITY.md](AVAILABILITY.md):
+a booking link of your own and links for one message, served by the Dispatch server, live against your calendars, and
+only there.
+
 ## Dispatch on the phone
 
 **When:** some day, when Dispatch is wanted away from the Mac. Mockups: [design/phone.html](design/phone.html).
