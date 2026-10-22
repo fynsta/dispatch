@@ -7306,26 +7306,26 @@ button.tag.label:hover {
   vertical-align: -2px;
 }
 
-/* Settings → Booking: the link and its buttons, the week's hours a row a day, and the numbers side by side. */
-.booking-settings h3 {
-  margin: var(--s6) 0 var(--s2);
-}
-
+/* Settings → Booking: the link as a field with its buttons, the week a card of a row a day, days off a card of their own. */
 .booking-link {
   display: flex;
   align-items: center;
   gap: var(--s1);
+  margin-top: var(--s3);
 }
 
 .booking-link code {
   flex: 1;
   min-width: 0;
-  padding: 7px var(--s3);
+  height: 36px;
+  padding: 0 var(--s3);
+  line-height: 34px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: var(--radius-sm);
-  background: var(--chip);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
 }
 
 .booking-link code.closed {
@@ -7333,75 +7333,55 @@ button.tag.label:hover {
   text-decoration: line-through;
 }
 
-.booking-week {
-  display: grid;
-  gap: var(--s1);
-}
-
 .booking-day {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: 150px 1fr;
   align-items: center;
-  min-height: 34px;
-}
-
-.booking-day-name {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
+  min-height: 52px;
 }
 
 .booking-ranges,
 .booking-range,
-.booking-day-off {
+.booking-day-off-add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1);
+  gap: var(--s2);
 }
 
 .booking-ranges {
   gap: var(--s3);
 }
 
-.booking-numbers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4);
+.settings-body .booking-range input[type='time'],
+.settings-body .booking-day-off-add input[type='date'] {
+  width: auto;
 }
 
-.booking-days-off {
-  list-style: none;
-  margin: 0 0 var(--s2);
-  padding: 0;
-}
-
-.booking-days-off li {
+.booking-day-off {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--s1) 0;
 }
 
-.booking-calendars {
-  display: grid;
-  gap: var(--s1);
+.booking-day-off-add .settings-card-add {
+  width: auto;
+  margin-left: auto;
 }
 
-.booking-calendars label {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
+.booking-day-off-add .settings-card-add:disabled {
+  color: var(--muted);
 }
 
-.choice [role='checkbox'] {
-  padding: 5px var(--s3);
+.settings-body .choice [role='checkbox'] {
+  height: 30px;
+  padding: 0 var(--s3);
   white-space: nowrap;
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
 
-.choice [role='checkbox'][aria-checked='true'] {
+.settings-body .choice [role='checkbox'][aria-checked='true'] {
   background: var(--raised);
   color: var(--fg);
   font-weight: 600;
@@ -7425,6 +7405,23 @@ button.tag.label:hover {
   gap: var(--s2);
   margin-top: var(--s3);
   color: var(--muted);
+}
+
+/* The calendar to book into, a field as Settings' are. */
+.availability-calendar select {
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  outline: 0;
+}
+
+.availability-calendar select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .availability-days {

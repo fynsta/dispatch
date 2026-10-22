@@ -2,7 +2,7 @@ import { Copy, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, type BookingSettings as Settings, type BookingState, type CalendarInfo } from './api'
 import { locale, t, tn } from './i18n'
-import { Hint, Switch } from './Settings'
+import { Choice, Hint, Switch } from './Settings'
 
 /**
  * Settings → Booking, once Dispatch is linked to a server with a public address (see AVAILABILITY.md): the user's own
@@ -82,16 +82,17 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
       <Hint>{t('Whoever has the link sees when you are free in the weeks it offers, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.')}</Hint>
 
       <h3>{t('When')}</h3>
-      <div className="booking-week">
+      <div className="settings-card booking-week">
         {WEEK.map((day) => {
           const ranges = s.hours[day] ?? []
           return (
             <div key={day} className="booking-day">
-              <label className="booking-day-name">
+              <label className="check">
                 <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setHours(day, e.target.checked ? [['09:00', '17:00']] : [])} />
                 {weekdayName(day)}
               </label>
               <div className="booking-ranges">
+                {!ranges.length && <span className="muted small">{t('Not offered')}</span>}
                 {ranges.map(([from, to], i) => (
                   <span key={i} className="booking-range">
                     <input type="time" aria-label={t('From')} value={from} onChange={(e) => setHours(day, ranges.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))} />
@@ -114,99 +115,83 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
           )
         })}
       </div>
-      <div className="booking-numbers">
-        <label className="stacked">
-          <span>{t('Notice')}</span>
-          <select value={s.notice} onChange={(e) => save({ notice: Number(e.target.value) })}>
-            {[0, 60, 120, 240, 1440, 2880].map((n) => (
-              <option key={n} value={n}>
-                {n === 0 ? t('None') : n < 1440 ? tn(n / 60, '{n} hour', '{n} hours') : tn(n / 1440, '{n} day', '{n} days')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="stacked">
-          <span>{t('How far ahead')}</span>
-          <select value={s.ahead} onChange={(e) => save({ ahead: Number(e.target.value) })}>
-            {[7, 14, 21, 28, 42, 60, 90].map((n) => (
-              <option key={n} value={n}>
-                {n % 7 ? tn(n, '{n} day', '{n} days') : tn(n / 7, '{n} week', '{n} weeks')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="stacked">
-          <span>{t('At most a day')}</span>
-          <select value={s.perDay ?? 0} onChange={(e) => save({ perDay: Number(e.target.value) || null })}>
-            <option value={0}>{t('No limit')}</option>
-            {[1, 2, 3, 4, 5, 6, 8].map((n) => (
-              <option key={n} value={n}>
-                {tn(n, '{n} booking', '{n} bookings')}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <Choice
+        label={t('Notice')}
+        value={s.notice}
+        options={[0, 60, 120, 240, 1440, 2880].map((n) => [n, n === 0 ? t('None') : n < 1440 ? tn(n / 60, '{n} hour', '{n} hours') : tn(n / 1440, '{n} day', '{n} days')] as [number, string])}
+        onChange={(notice) => save({ notice })}
+      />
+      <Choice
+        label={t('How far ahead')}
+        value={s.ahead}
+        options={[7, 14, 21, 28, 42, 63].map((n) => [n, tn(n / 7, '{n} week', '{n} weeks')] as [number, string])}
+        onChange={(ahead) => save({ ahead })}
+      />
+      <Choice
+        label={t('At most a day')}
+        value={s.perDay ?? 0}
+        options={[[0, t('No limit')] as [number, string], ...[1, 2, 3, 4, 6].map((n) => [n, tn(n, '{n} booking', '{n} bookings')] as [number, string])]}
+        onChange={(perDay) => save({ perDay: perDay || null })}
+      />
 
       <h3>{t('Days off')}</h3>
-      {s.daysOff.length > 0 && (
-        <ul className="booking-days-off">
-          {s.daysOff.map((d, i) => (
-            <li key={`${d.from}${d.to}`}>
-              <span>{d.from === d.to ? longDay(d.from) : `${longDay(d.from)} – ${longDay(d.to)}`}</span>
-              <button className="icon small" aria-label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })}>
-                <Trash2 size={13} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="booking-day-off">
-        <input type="date" aria-label={t('First day off')} value={dayOff.from} onChange={(e) => setDayOff({ from: e.target.value, to: dayOff.to && dayOff.to >= e.target.value ? dayOff.to : e.target.value })} />
-        –
-        <input type="date" aria-label={t('Last day off')} value={dayOff.to} min={dayOff.from} onChange={(e) => setDayOff({ ...dayOff, to: e.target.value })} />
-        <button
-          className="ghost"
-          disabled={!dayOff.from}
-          onClick={() => (save({ daysOff: [...s.daysOff, { from: dayOff.from, to: dayOff.to || dayOff.from }].sort((a, b) => a.from.localeCompare(b.from)) }), setDayOff({ from: '', to: '' }))}
-        >
-          {t('Add')}
-        </button>
-      </div>
       <Hint>{t('Busy days in your calendar count anyway; these are for the days it doesn’t show, such as holidays.')}</Hint>
+      <div className="settings-card">
+        {s.daysOff.map((d, i) => (
+          <div key={`${d.from}${d.to}`} className="booking-day-off">
+            <span>{d.from === d.to ? longDay(d.from) : `${longDay(d.from)} – ${longDay(d.to)}`}</span>
+            <button className="icon small" aria-label={t('Remove')} onClick={() => save({ daysOff: s.daysOff.filter((_, j) => j !== i) })}>
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+        {!s.daysOff.length && <p className="settings-card-empty">{t('No days off yet.')}</p>}
+        <div className="booking-day-off-add">
+          <input type="date" aria-label={t('First day off')} value={dayOff.from} onChange={(e) => setDayOff({ from: e.target.value, to: dayOff.to && dayOff.to >= e.target.value ? dayOff.to : e.target.value })} />
+          –
+          <input type="date" aria-label={t('Last day off')} value={dayOff.to} min={dayOff.from} onChange={(e) => setDayOff({ ...dayOff, to: e.target.value })} />
+          <button
+            className="settings-card-add"
+            disabled={!dayOff.from}
+            onClick={() => (save({ daysOff: [...s.daysOff, { from: dayOff.from, to: dayOff.to || dayOff.from }].sort((a, b) => a.from.localeCompare(b.from)) }), setDayOff({ from: '', to: '' }))}
+          >
+            <Plus size={15} /> {t('Add days off')}
+          </button>
+        </div>
+      </div>
 
       <h3>{t('How long')}</h3>
-      <div className="choice" role="group" aria-label={t('How long')}>
-        {lengths.map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="checkbox"
-            aria-checked={s.lengths.includes(n)}
-            onClick={() => {
-              const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
-              if (next.length) save({ lengths: next })
-            }}
-          >
-            {lengthText(n)}
-          </button>
-        ))}
-      </div>
-      <label className="stacked">
-        <span>{t('Kept free before and after')}</span>
-        <select value={s.gap} onChange={(e) => save({ gap: Number(e.target.value) })}>
-          {[0, 5, 10, 15, 30].map((n) => (
-            <option key={n} value={n}>
-              {n ? tn(n, '{n} minute', '{n} minutes') : t('None')}
-            </option>
+      <div className="stacked">
+        <span>{t('Lengths offered')}</span>
+        <div className="choice" role="group" aria-label={t('Lengths offered')}>
+          {lengths.map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="checkbox"
+              aria-checked={s.lengths.includes(n)}
+              onClick={() => {
+                const next = s.lengths.includes(n) ? s.lengths.filter((l) => l !== n) : [...s.lengths, n].sort((a, b) => a - b)
+                if (next.length) save({ lengths: next })
+              }}
+            >
+              {lengthText(n)}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+      </div>
+      <Choice
+        label={t('Kept free before and after')}
+        value={s.gap}
+        options={[0, 5, 10, 15, 30].map((n) => [n, n ? tn(n, '{n} minute', '{n} minutes') : t('None')] as [number, string])}
+        onChange={(gap) => save({ gap })}
+      />
 
       <h3>{t('Busy in')}</h3>
-      <div className="booking-calendars">
+      <Hint>{t('Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.')}</Hint>
+      <div className="settings-card">
         {calendars.map((c) => (
-          <label key={c.id} className="switch-row">
+          <label key={c.id} className="check">
             <input
               type="checkbox"
               checked={counting.includes(c.id)}
@@ -215,8 +200,8 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
             <span>{c.name}</span>
           </label>
         ))}
+        {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
       </div>
-      <Hint>{t('Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.')}</Hint>
 
       <h3>{t('Booked in')}</h3>
       {writable.length ? (
@@ -236,14 +221,16 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
             <input defaultValue={s.title} onBlur={(e) => e.target.value.trim() && e.target.value !== s.title && save({ title: e.target.value.trim() })} />
           </label>
           <Hint>{t('{name} is the name of whoever books.')}</Hint>
-          <label className="stacked">
-            <span>{t('Where')}</span>
-            <select value={s.place === 'meeting' ? 'meeting' : s.place ? 'place' : ''} onChange={(e) => save({ place: e.target.value === 'meeting' ? 'meeting' : e.target.value === 'place' ? s.place || ' ' : '' })}>
-              <option value="">{t('Nowhere in particular')}</option>
-              <option value="meeting">{t('A Meet or Teams link')}</option>
-              <option value="place">{t('A place')}</option>
-            </select>
-          </label>
+          <Choice
+            label={t('Where')}
+            value={s.place === 'meeting' ? 'meeting' : s.place ? 'place' : 'none'}
+            options={[
+              ['none', t('Nowhere in particular')],
+              ['meeting', t('A Meet or Teams link')],
+              ['place', t('A place')],
+            ]}
+            onChange={(where) => save({ place: where === 'meeting' ? 'meeting' : where === 'place' ? s.place && s.place !== 'meeting' ? s.place : ' ' : '' })}
+          />
           {s.place && s.place !== 'meeting' && (
             <input aria-label={t('Place')} defaultValue={s.place.trim()} placeholder={t('Address or room')} onBlur={(e) => save({ place: e.target.value.trim() || ' ' })} />
           )}

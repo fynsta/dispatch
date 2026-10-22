@@ -46,4 +46,9 @@ export default {
   '{n} bookings': '{n} Buchungen',
   '{n} minute': '{n} Minute',
   '{n} minutes': '{n} Minuten',
+  'Not offered': 'Nicht angeboten',
+  'No days off yet.': 'Noch keine freien Tage.',
+  'Add days off': 'Freie Tage hinzufügen',
+  'Lengths offered': 'Angebotene Längen',
+  'No calendars shown yet.': 'Noch keine Kalender angezeigt.',
 } satisfies Record<string, string>
