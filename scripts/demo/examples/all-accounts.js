@@ -64,8 +64,13 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await sleep(1200)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(1000)
-  seen.push(`turned off: All accounts ${section('All accounts') ? 'shows' : 'gone'}, + in the top row: ${Boolean($('.sidebar-top [aria-label="Add account"]'))}, ${where()}`)
-  await say('Without it, Dispatch opens on the first account, and + moves to the top', 2600)
+  seen.push(`turned off: All accounts ${section('All accounts') ? 'shows' : 'gone'}, first line: ${$('.sidebar-list > *')?.textContent}, ${where()}`)
+  await say('Without it, Dispatch opens on the first account, with Add account at the top', 2600)
+  await say('Its × hides it for good', 1600)
+  await click($('.sidebar-add [aria-label="Hide Add account"]'))
+  await sleep(800)
+  seen.push(`after ×, first line: ${$('.sidebar-list > *')?.querySelector('.name')?.textContent}`)
+  await say('Turning All accounts on again')
 
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
   await sleep(700)
@@ -79,6 +84,6 @@ async ({ sleep, $, say, press, keydown, click }) => {
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(1000)
   seen.push(`turned on again: ${together().join(', ')}`)
-  await say('And back', 1400)
+  await say('All accounts is back', 1400)
   return seen
 }

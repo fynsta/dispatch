@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
@@ -67,6 +67,9 @@ type Props = {
   view: View
   /** Whether All accounts shows, above the accounts: with more than one, unless Settings → Appearance says not. */
   together: boolean
+  /** Without All accounts, whose head has a + for it, whether Add account heads the list, until its × dismisses it. */
+  addLine: boolean
+  onDismissAdd: () => void
   /** The accounts whose folders are folded away. */
   collapsed: string[]
   /** The order folders were dragged into, by account ID. */
@@ -112,6 +115,8 @@ export function Sidebar({
   feedUnread,
   view,
   together,
+  addLine,
+  onDismissAdd,
   collapsed,
   folderOrder,
   onView,
@@ -257,10 +262,19 @@ export function Sidebar({
         <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
           <PanelLeftClose size={16} />
         </button>
-        {/* Without All accounts, whose head has it, an account is added from here. */}
-        {!together && <AddAccount onAdd={onAdd} />}
       </div>
       <div className="sidebar-list">
+        {addLine && (
+          <div className="sidebar-add">
+            <button className="item" title={rail ? 'Add account' : undefined} aria-label={rail ? 'Add account' : undefined} onClick={onAdd}>
+              <Plus size={15} />
+              <span className="name">Add account</span>
+            </button>
+            <button className="icon small" title="Hide this; ⌘K → Add account still adds one" aria-label="Hide Add account" onClick={onDismissAdd}>
+              <X size={13} />
+            </button>
+          </div>
+        )}
         {together && (
           <section className="sidebar-account sidebar-together">
             <div className="account-head">

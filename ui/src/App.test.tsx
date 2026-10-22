@@ -1255,13 +1255,17 @@ describe('folders', () => {
     await waitFor(() => expect(folderItems('All accounts')[0]).toHaveAttribute('aria-current'))
   })
 
-  it("opens on the first account's inbox without All accounts, which is then added to from the top", async () => {
+  it("opens on the first account's inbox without All accounts, where Add account heads the sidebar until dismissed", async () => {
     const server = twoAccounts()
     server.settings = { appearance: { allAccounts: false } }
     await start(server)
     await waitFor(() => expect(folderItems('me@example.com')[0]).toHaveAttribute('aria-current'))
     expect(folderItems('All accounts')).toEqual([])
-    expect(within(sidebar()!.querySelector('.sidebar-top') as HTMLElement).getByRole('button', { name: 'Add account' })).toBeInTheDocument()
+    const line = () => sidebar()!.querySelector<HTMLElement>('.sidebar-list > .sidebar-add')
+    expect(line()).toHaveTextContent('Add account')
+    fireEvent.click(within(line()!).getByRole('button', { name: 'Hide Add account' }))
+    expect(line()).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { addDismissed: true } })
     go('t')
     await waitFor(() => expect(title()).toBe('Sent'))
     expect(server.requests('GET messages').at(-1)!.params.get('account')).toBe('a1')

@@ -2610,6 +2610,8 @@ export function App() {
           feedUnread={feedUnread}
           view={view}
           together={together}
+          addLine={!together && !sidebar.addDismissed}
+          onDismissAdd={() => saveSidebar({ addDismissed: true })}
           collapsed={sidebar.collapsed ?? []}
           folderOrder={sidebar.folders ?? {}}
           onView={show}

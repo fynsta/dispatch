@@ -164,8 +164,11 @@ export type Settings = {
   /** Addresses typed in to send from, by account ID. */
   identities?: Record<string, { name: string; email: string }[]>
   snippets?: Snippet[]
-  /** Whether the sidebar is hidden, which accounts' folders it folds away, and the order accounts and folders were dragged into. */
-  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]> }
+  /**
+   * Whether the sidebar is hidden, which accounts' folders it folds away, the order accounts and folders were dragged into,
+   * and whether its Add account line, there without All accounts, was dismissed.
+   */
+  sidebar?: { hidden?: boolean; collapsed?: string[]; accounts?: string[]; folders?: Record<string, string[]>; addDismissed?: boolean }
   /** The sizes dragged at the panels' edges, in pixels; what is left out has its standard size. */
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */

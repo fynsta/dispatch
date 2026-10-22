@@ -412,7 +412,6 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
   padding: 0 var(--s3);
   -webkit-app-region: drag;
 }
@@ -613,6 +612,27 @@ kbd {
   box-shadow: 0 2px 0 var(--accent);
 }
 
+/* Without All accounts, Add account heads the list, its × showing on hover as an account's settings do. */
+.sidebar-add {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sidebar-add .item {
+  flex: 1;
+}
+
+.sidebar-add .icon {
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+.sidebar-add:hover .icon,
+.sidebar-add .icon:focus-visible {
+  opacity: 1;
+}
+
 /* All accounts comes first, at the top of the list. */
 .sidebar-account.sidebar-together {
   margin-top: 0;
@@ -664,6 +684,7 @@ kbd {
 .sidebar.rail .item .alert,
 .sidebar.rail .account-head .icon,
 .sidebar.rail .sidebar-calendar .icon,
+.sidebar.rail .sidebar-add .icon,
 .sidebar.rail .feeds-divider {
   display: none;
 }
