@@ -118,6 +118,14 @@ describe('sending', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2))
   })
 
+  it('shows the buttons below the message as icons, each with its name and key in its tip', () => {
+    open()
+    expect(screen.getByRole('button', { name: 'Later' })).toHaveTextContent('')
+    expect(screen.getByRole('button', { name: 'Later' })).toHaveAttribute('title', 'Send later  ⌘⇧↵')
+    expect(screen.getByRole('button', { name: 'Remind' })).toHaveAttribute('title', 'Remind me if nobody answers  ⌘⇧H')
+    expect(screen.getByRole('button', { name: 'Discard' })).toHaveAttribute('title', 'Discard the draft')
+  })
+
   it('needs a recipient', async () => {
     const { onSend } = open()
     fireEvent.click(screen.getByRole('button', { name: /Send/ }))
@@ -153,10 +161,10 @@ describe('signing', () => {
 
   it('signs mail from an address the account’s certificate is for, unless ⌘⇧S says not', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
-    expect(sign()).toHaveTextContent('Signed')
+    expect(sign()).toHaveAccessibleName('Signed')
     expect(sign()).toHaveAttribute('aria-pressed', 'true')
     fireEvent.keyDown(body(), { key: 'S', metaKey: true, shiftKey: true })
-    expect(sign()).toHaveTextContent('Unsigned')
+    expect(sign()).toHaveAccessibleName('Unsigned')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: false })))
   })
@@ -178,9 +186,9 @@ describe('encrypting', () => {
 
   it('encrypts what ⌘⇧E says to, and saves its draft encrypted too', async () => {
     const { server, onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
-    expect(lock()).toHaveTextContent('Not encrypted')
+    expect(lock()).toHaveAccessibleName('Not encrypted')
     fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
-    expect(lock()).toHaveTextContent('Encrypted')
+    expect(lock()).toHaveAccessibleName('Encrypted')
     expect(lock()).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(server.requests('GET encryption')[0]?.params.get('addresses')).toBe('anna@example.com'))
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })

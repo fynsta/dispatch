@@ -1,5 +1,5 @@
-import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
@@ -997,9 +997,7 @@ export function Composer(props: Props) {
           <button className="primary" onClick={send}>
             {t('Send')} <kbd>{shown('⌘↵')}</kbd>
           </button>
-          <button className="ghost" onClick={later} title={`${t('Send later')}  ⌘⇧↵`}>
-            <Clock size={15} /> {t('Later')}
-          </button>
+          <Action icon={<Clock size={15} />} label={t('Later')} tip={t('Send later')} keys="⌘⇧↵" onClick={later} />
           {draft.remind ? (
             <span className="reminder">
               <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Back in the inbox then, if nobody answers')}  ⌘⇧H`}>
@@ -1010,42 +1008,45 @@ export function Composer(props: Props) {
               </button>
             </span>
           ) : (
-            <button className="ghost" onClick={() => setPicking('remind')} title={`${t('Remind me if nobody answers')}  ⌘⇧H`}>
-              <BellRing size={15} /> {t('Remind')}
-            </button>
+            <Action icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys="⌘⇧H" onClick={() => setPicking('remind')} />
           )}
-          <button className="ghost" onClick={() => files.current?.click()}>
-            <Paperclip size={15} /> {t('Attach')}
-          </button>
+          <Action icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           {onSaveTemplate && (
-            <button className="ghost" onClick={() => (setAsking(null), setNaming(''))} title={t('Save as template, to start other messages from with ;')}>
-              <LayoutTemplate size={15} /> {t('Template')}
-            </button>
+            <Action icon={<LayoutTemplate size={15} />} label={t('Template')} tip={t('Save as template, to start other messages from with ;')} onClick={() => (setAsking(null), setNaming(''))} />
           )}
-          {ai && (
-            <button className="ghost" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} title={`${t('Write with AI')}  ⌘J`}>
-              <Sparkles size={15} /> {t('Write with AI')}
-            </button>
-          )}
+          {ai && <Action icon={<Sparkles size={15} />} label={t('Write with AI')} keys="⌘J" onMouseDown={(e) => e.preventDefault()} onClick={openWriting} />}
           {canSign && (
-            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={`${signing ? t('Send it unsigned') : t('Sign it, so people can tell it is yours')}  ⌘⇧S`}>
-              {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? t('Signed') : t('Unsigned')}
-            </button>
+            <Action
+              icon={signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />}
+              label={signing ? t('Signed') : t('Unsigned')}
+              keys="⌘⇧S"
+              aria-pressed={signing}
+              onClick={toggleSign}
+              tip={signing ? t('Send it unsigned') : t('Sign it, so people can tell it is yours')}
+            />
           )}
-          <button className="ghost" aria-pressed={protecting} onClick={toggleProtect} title={`${protecting ? t('Send it as it is') : t('Protect it with a password, for people encryption can’t reach')}  ⌘⇧L`}>
-            <FileLock size={15} /> {t('Password')}
-          </button>
+          <Action
+            icon={<FileLock size={15} />}
+            label={t('Password')}
+            keys="⌘⇧L"
+            aria-pressed={protecting}
+            onClick={toggleProtect}
+            tip={protecting ? t('Send it as it is') : t('Protect it with a password, for people encryption can’t reach')}
+          />
           {canSign && (
-            <button className="ghost" aria-pressed={encrypting} onClick={toggleEncrypt} title={`${encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}  ⌘⇧E`}>
-              {encrypting ? <Lock size={15} /> : <LockOpen size={15} />} {encrypting ? t('Encrypted') : t('Not encrypted')}
-            </button>
+            <Action
+              icon={encrypting ? <Lock size={15} /> : <LockOpen size={15} />}
+              label={encrypting ? t('Encrypted') : t('Not encrypted')}
+              keys="⌘⇧E"
+              aria-pressed={encrypting}
+              onClick={toggleEncrypt}
+              tip={encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}
+            />
           )}
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? t('Waiting for the attachments…') : status}</span>}
-          <button className="ghost" onClick={discard}>
-            {t('Discard')}
-          </button>
+          <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} onClick={discard} />
         </div>
       </div>
       {picking && (
@@ -1057,6 +1058,15 @@ export function Composer(props: Props) {
         />
       )}
     </div>
+  )
+}
+
+/** A button below the message, its icon alone; resting on it shows `tip`, or its name, with its key. */
+function Action({ icon, label, tip = label, keys, ...button }: { icon: ReactNode; label: string; tip?: string; keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button className="icon action" aria-label={label} title={keys ? `${tip}  ${shown(keys)}` : tip} {...button}>
+      {icon}
+    </button>
   )
 }
 

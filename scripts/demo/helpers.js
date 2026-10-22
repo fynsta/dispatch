@@ -105,6 +105,24 @@ window.demo = (() => {
     await sleep(900)
   }
 
+  /** Moves the pointer onto `el`, and the mouse with it, so that what shows on hover shows; `hover(null)` moves both away. */
+  async function hover(el, hold = 900) {
+    if (!el) {
+      pointer.style.opacity = 0
+      console.log('demo-mouse:1 1')
+      return sleep(300)
+    }
+    await reveal(el)
+    const r = rectOf(el)
+    const x = r.left + Math.min(r.width / 2, 14)
+    const y = r.top + r.height / 2
+    pointer.style.opacity = 1
+    pointer.style.left = `${x - 4}px`
+    pointer.style.top = `${y - 2}px`
+    console.log(`demo-mouse:${x} ${y}`)
+    await sleep(hold)
+  }
+
   /** Moves the pointer onto `el` and clicks it. */
   async function click(el) {
     if (!el) throw new Error('Nothing to click')
@@ -421,6 +439,6 @@ window.demo = (() => {
 
   return {
     ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, hover, click, rightClick, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

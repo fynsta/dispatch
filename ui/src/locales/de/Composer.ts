@@ -93,4 +93,6 @@ export default {
   Close: 'Schließen',
   'Replace with': 'Ersetzen durch',
   'Replace all': 'Alle ersetzen',
+  'Attach files': 'Dateien anhängen',
+  'Discard the draft': 'Entwurf verwerfen',
 } satisfies Record<string, string>

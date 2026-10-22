@@ -3,6 +3,7 @@ import { api, events, type Account, type Draft, type Identity, type Settings, ty
 import { applyAppearance } from './appearance'
 import { setLanguage, t, useLanguage } from './i18n'
 import { Composer } from './Composer'
+import { Tooltip } from './Tooltip'
 
 /**
  * A draft in a window of its own, from the Mac app: only the composer, beside the main window and other drafts. What it
@@ -56,22 +57,25 @@ export function ComposeWindow({ id }: { id: string }) {
       </div>
     )
   return (
-    <Composer
-      windowed
-      closeRequest={closeRequest}
-      draft={opened.draft}
-      error={opened.error}
-      accounts={accounts}
-      identities={identities}
-      signatures={settings.signatures ?? {}}
-      snippets={settings.snippets ?? []}
-      ai={settings.ai?.ready === true}
-      spellcheck={settings.spellcheck !== false}
-      templates={templates}
-      onSaveTemplate={saveTemplate}
-      onSend={(draft) => done({ draft })}
-      onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
-      onClose={() => done({})}
-    />
+    <>
+      <Composer
+        windowed
+        closeRequest={closeRequest}
+        draft={opened.draft}
+        error={opened.error}
+        accounts={accounts}
+        identities={identities}
+        signatures={settings.signatures ?? {}}
+        snippets={settings.snippets ?? []}
+        ai={settings.ai?.ready === true}
+        spellcheck={settings.spellcheck !== false}
+        templates={templates}
+        onSaveTemplate={saveTemplate}
+        onSend={(draft) => done({ draft })}
+        onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
+        onClose={() => done({})}
+      />
+      <Tooltip />
+    </>
   )
 }

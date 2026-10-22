@@ -3596,9 +3596,15 @@ summary {
   flex-wrap: wrap;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
   padding: var(--s3) var(--s6) var(--s4);
   border-top: 1px solid var(--line);
+}
+
+/* Below the message, a button is its icon; resting on it shows its name and key. One pressed, as Signed, is in the accent. */
+.action[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 /* Snippets offered for the `;` being typed, over the bottom of the body. */

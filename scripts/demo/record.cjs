@@ -135,6 +135,9 @@ app.whenReady().then(async () => {
       }
       win.webContents.executeJavaScript(`window.demo.remindersRead(${reminders[1]}, ${JSON.stringify(state.lists)})`)
     }
+    // A real mouse move, so that what shows on hover shows: the drawn pointer alone moves none.
+    const mouse = /^demo-mouse:([\d.]+) ([\d.]+)$/.exec(event.message ?? '')
+    if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })
