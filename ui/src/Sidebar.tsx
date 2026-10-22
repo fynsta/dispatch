@@ -5,7 +5,7 @@ import { FeedIcon } from './Feeds'
 import { folderName, GMAIL_OWN, moved, roleName, sidebarFolders } from './folders'
 import { phrase, t } from './i18n'
 import type { Command } from './Palette'
-import { titled, useKey } from './keys'
+import { shown, titled, useKey } from './keys'
 
 /**
  * An account's folder; without a folder, the inbox of one account or, without an account, of all of them, or with `role`
@@ -275,7 +275,7 @@ export function Sidebar({
               <Plus size={15} />
               <span className="name">{t('Add account')}</span>
             </button>
-            <button className="icon small" title={t('Hide this; ⌘K → Add account still adds one')} aria-label={t('Hide Add account')} onClick={onDismissAdd}>
+            <button className="icon small" title={shown(t('Hide this; ⌘K → Add account still adds one'))} aria-label={t('Hide Add account')} onClick={onDismissAdd}>
               <X size={13} />
             </button>
           </div>

@@ -1,11 +1,15 @@
 import { createContext, useContext } from 'react'
 import { phrase, t } from './i18n'
+import { mac, system } from './platform'
 
 /**
  * The keyboard shortcuts, and which keys each has. A key is written as it shows: the modifiers in the Mac's order, ⌃ ⌥ ⇧ ⌘,
  * then the key, a capital letter or the character typed, or a name such as Space or ←: "E", "⇧U", "⌘⌫", "#". Two
  * keys one after the other, such as "G I", are a sequence. Settings → Shortcuts changes them; what was changed is kept
  * in the settings as `keys`, by shortcut, and every other shortcut has its default.
+ *
+ * On Windows and Linux ⌘ is Ctrl and ⌃ the Windows or Super key, so a keymap means the same keys everywhere; `shown`
+ * writes a key as the system says it, Ctrl+K for ⌘K.
  */
 
 /** Where a shortcut works: the list of mail, a conversation being read, or the calendar. */
@@ -44,7 +48,8 @@ export const SHORTCUTS: Shortcut[] = [
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
   anywhere('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),
-  anywhere('sidebar', phrase('Show / hide the sidebar'), '⌃⌘S'),
+  // Ctrl with the Windows key is the system's, so it is Ctrl+Shift+S there.
+  anywhere('sidebar', phrase('Show / hide the sidebar'), mac ? '⌃⌘S' : '⇧⌘S'),
   move('person-panel', phrase('Show / hide the person panel'), 'I'),
   move('person-into', phrase('Into the person panel, and out'), '⇧I'),
   move('person-previous', phrase('Previous person'), '['),
@@ -126,13 +131,16 @@ export const FIXED: Record<Place, Record<string, string>> = {
   reading: { '↓': 'next', '↑': 'previous', '↵': 'open' },
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
 }
-/** Taken by the Mac or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, and the rest are the Mac's. */
-const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space'])
+/** Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, and the rest are the system's. */
+const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])
 
 /** Why a key cannot be a shortcut, or undefined if it can. */
 export function refused(key: string): string | undefined {
   const first = key.split(' ')[0]
-  if (RESERVED.has(first)) return first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') ? t('{key} always does what it does', { key: first }) : t('{key} is the Mac’s', { key: first })
+  if (!RESERVED.has(first)) return
+  const vars = { key: shown(first) }
+  if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab')) return t('{key} always does what it does', vars)
+  return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
 }
 
 /** Every shortcut's keys: the defaults, and the changes in `changed`. */
@@ -185,9 +193,10 @@ const NAMES: Record<string, string> = {
 /**
  * The key a keydown is, written as a shortcut's are, or null for a modifier alone or a dead key. A letter is its capital,
  * with ⇧ when it was shifted; another character is what was typed, its ⇧ in it, so # is # on any keyboard. ⌥ with a
- * character keyboards type with it, such as [ on a German one, is that character; with a letter, the letter.
+ * character keyboards type with it, such as [ on a German one, is that character; with a letter, the letter. Off the
+ * Mac, Ctrl is ⌘ and the Windows or Super key ⌃, and AltGr, which Windows reports as Ctrl and Alt, types as ⌥ does.
  */
-export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): string | null {
+export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, onMac = mac): string | null {
   const letter = /^Key([A-Z])$/.exec(e.code ?? '')
   const digit = /^Digit(\d)$/.exec(e.code ?? '')
   // ⌥ with some letters starts an accent on a Mac, ⌥U ¨ for one, which the key then reports as Dead.
@@ -195,6 +204,8 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
   let key: string
   let shift = e.shiftKey
   let alt = e.altKey
+  let command = onMac ? e.metaKey : e.ctrlKey
+  const control = onMac ? e.ctrlKey : e.metaKey
   if (NAMES[e.key]) key = NAMES[e.key]
   else if (e.key === 'Dead') key = letter![1]
   else if (/^[a-z]$/i.test(e.key)) {
@@ -204,13 +215,29 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
   else if (alt && /^[\x21-\x7e]$/.test(e.key) && !/^[a-z\d]$/i.test(e.key)) {
     key = e.key
     alt = shift = false
+    if (!onMac) command = false
   } else if (alt && letter) key = letter[1]
   else if ((alt || e.metaKey || e.ctrlKey) && digit) key = digit[1]
   else if (e.key.length === 1) {
     key = e.key
     shift = false
   } else return null
-  return `${e.ctrlKey ? '⌃' : ''}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${e.metaKey ? '⌘' : ''}${key}`
+  return `${control ? '⌃' : ''}${alt ? '⌥' : ''}${shift ? '⇧' : ''}${command ? '⌘' : ''}${key}`
+}
+
+const WORDS: Record<string, string> = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete' }
+
+/**
+ * Keys written as this system says them, in a hint or in words such as "⌘K → New folder": on a Mac as they are, else
+ * with Ctrl, Alt, Shift and the Windows or Super key before the key, "Ctrl+Shift+S" for "⇧⌘S".
+ */
+export function shown(text: string, on = system): string {
+  if (on === 'mac') return text
+  return text.replace(/([⌃⌥⇧⌘]+)(Space|Tab|PageUp|PageDown|Home|End|Esc|F\d+|.)/gu, (_, mods: string, key: string) =>
+    [mods.includes('⌘') && 'Ctrl', mods.includes('⌃') && (on === 'windows' ? 'Win' : 'Super'), mods.includes('⌥') && 'Alt', mods.includes('⇧') && 'Shift', WORDS[key] ?? key]
+      .filter(Boolean)
+      .join('+'),
+  )
 }
 
 /** ⌃ in place of ⌘, as keyboards other than the Mac's have it: ⌃K for ⌘K, or undefined for a key without ⌃ alone. */
@@ -227,7 +254,10 @@ export const Keys = createContext<Keymap>(DEFAULT_KEYMAP)
 /** A shortcut's first key, as a hint shows it, or undefined when it has none. */
 export const useKey = () => {
   const keymap = useContext(Keys)
-  return (id: string): string | undefined => keymap[id]?.[0]
+  return (id: string): string | undefined => {
+    const key = keymap[id]?.[0]
+    return key && shown(key)
+  }
 }
 
 /** A button's title with its key, which the tooltip shows apart: "Done  E", or just "Done" with none. */

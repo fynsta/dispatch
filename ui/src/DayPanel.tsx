@@ -6,7 +6,7 @@ import { colorOf } from './Calendars'
 import { rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { DayColumn, EventDetail, Hours, useOccurrences, useSettled } from './CalendarView'
 import { locale, t } from './i18n'
-import { titled, useKey } from './keys'
+import { shown, titled, useKey } from './keys'
 
 const HOUR = 48
 
@@ -75,7 +75,7 @@ export function DayPanel({
         <EventDetail id={open.id} color={colors(open)} version={version} actions={actions} onClose={() => setOpen(null)} />
       ) : (
         <>
-          {!calendars.length && <p className="muted small day-panel-note">{t('No calendars yet: ⌘K → Manage calendars sets them up.')}</p>}
+          {!calendars.length && <p className="muted small day-panel-note">{shown(t('No calendars yet: ⌘K → Manage calendars sets them up.'))}</p>}
           {allDay.length > 0 && (
             <div className="all-day">
               {allDay.map((o) => (

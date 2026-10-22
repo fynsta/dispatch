@@ -1,7 +1,9 @@
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type Account, type Certificate } from './api'
-import { language, locale, t } from './i18n'
+import { language, locale, phrase, t } from './i18n'
+import { shown } from './keys'
+import { mac } from './platform'
 
 // In English as the British write it, 3 November 2026; otherwise as the language shown does.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -88,7 +90,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
             <input type="checkbox" checked={certificate.sign} disabled={busy} onChange={(e) => setSigning(e.target.checked)} />
             <span>{t('Sign new mail with it')}</span>
           </label>
-          <p className="muted small hint">{t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.')}</p>
+          <p className="muted small hint">{shown(t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.'))}</p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
             {t('Remove certificate')}
           </button>
@@ -112,7 +114,9 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
         <>
           <p className="muted small hint">
             {t(
-              'A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.',
+              mac
+                ? phrase('A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.')
+                : phrase('A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.'),
             )}
           </p>
           <button type="button" className="ghost" onClick={() => file.current?.click()}>

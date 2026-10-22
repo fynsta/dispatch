@@ -1,8 +1,9 @@
 import { simpleParser } from 'mailparser'
 import { X509Certificate } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { anchor, authority, encrypted, signed } from '../test/smime.js'
-import { encrypt, open, readIdentity, sign, unusable } from './smime.js'
+import { anchor, authority, der, encrypted, signed } from '../test/smime.js'
+import { encrypt, open, readIdentity, sign, trustedByRoots, unusable } from './smime.js'
+import { here } from './system.js'
 
 const ca = authority()
 const alice = ca.person('Alice Example', 'alice@example.test')
@@ -67,12 +68,12 @@ describe('open', () => {
     expect((await open(signed(headers, content, old, ca), { anchors })).security.signed.problem).toBe('Its certificate had expired, on 1 January 2021.')
   })
 
-  it.runIf(process.platform === 'darwin')('asks macOS whether it trusts the certificate, with the authorities of the user’s own', async () => {
+  it('asks the system whether it trusts the certificate, with the authorities of the user’s own', async () => {
     const stranger = authority('Unknown Authority')
     const bob = stranger.person('Bob', 'alice@example.test')
     expect((await open(signed(headers, content, bob, stranger), { anchors })).security.signed).toMatchObject({
       ok: false,
-      problem: 'Its certificate isn’t from an authority this Mac trusts.',
+      problem: `Its certificate isn’t from an authority ${here} trusts.`,
     })
   })
 
@@ -140,5 +141,31 @@ describe('unusable', () => {
     const old = readIdentity(ca.person('Old', 'old@example.test', { from: new Date('2020-01-01'), to: new Date('2021-01-01') }).p12(''), '')
     expect(unusable(old.certificates[0])).toBe('expired on 1 January 2021')
     expect(unusable(Buffer.from('nonsense'))).toBe('can’t be read')
+  })
+})
+
+describe('trust off the Mac', () => {
+  const now = new Date()
+
+  it('trusts a chain that leads to an authority trusted, or to one of the user’s own', async () => {
+    expect(await trustedByRoots([der(alice.cert)], now, [], [anchor(ca)])).toBe(true)
+    expect(await trustedByRoots([der(alice.cert)], now, [anchor(ca)], [])).toBe(true)
+    // With the authority sent along, as mail has it.
+    expect(await trustedByRoots([der(alice.cert), anchor(ca)], now, [], [anchor(ca)])).toBe(true)
+  })
+
+  it('trusts no chain from another authority, or at a time it was not good', async () => {
+    const stranger = authority('Unknown Authority')
+    expect(await trustedByRoots([der(stranger.person('Bob', 'bob@example.test').cert), anchor(stranger)], now, [], [anchor(ca)])).toBe(false)
+    expect(await trustedByRoots([der(alice.cert)], new Date(now.getTime() + 2 * 365 * 24 * 3600_000), [], [anchor(ca)])).toBe(false)
+  })
+
+  it('trusts a certificate only for mail, where it says what it is for', async () => {
+    const server = ca.person('Server', 'server@example.test', { use: { serverAuth: true } })
+    expect(await trustedByRoots([der(server.cert)], now, [], [anchor(ca)])).toBe(false)
+  })
+
+  it('reads the system’s authorities, which trust no test authority', async () => {
+    expect(await trustedByRoots([der(alice.cert)], now)).toBe(false)
   })
 })

@@ -44,7 +44,7 @@ describe('the log', () => {
   it('starts with the version Dispatch is', () => {
     fresh()
     // Electron's version is missing only here, outside Electron.
-    expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 (electron=\S+ )?darwin=\S+$/)
+    expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 (electron=\S+ )?(darwin|win32|linux)=\S+$/)
   })
 
   it('writes the level, the text and the fields, quoting values with spaces and leaving out empty ones', () => {

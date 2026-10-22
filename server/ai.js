@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { getSecret, hasSecret, listAccounts, removeSecret, setSecret, settings, updateSettings } from './accounts.js'
 import * as log from './log.js'
+import { here } from './system.js'
 
 /*
  * A language model, with the user's own key: Anthropic's, OpenAI's, Google's, or any server that speaks OpenAI's API, such as
@@ -260,7 +261,7 @@ async function reach(provider, base, url, init) {
     return await fetch(url, init)
   } catch (error) {
     if (init.signal?.aborted) throw error
-    throw new Error(provider === 'other' ? `Nothing answers at ${base}. Is the server running?` : `${PROVIDERS[provider].name} can’t be reached. Is this Mac online?`)
+    throw new Error(provider === 'other' ? `Nothing answers at ${base}. Is the server running?` : `${PROVIDERS[provider].name} can’t be reached. Is ${here} online?`)
   }
 }
 
@@ -281,7 +282,7 @@ function anthropicError(error) {
   if (error instanceof Anthropic.PermissionDeniedError) return new Error(`Anthropic didn’t allow this key: ${error.error?.error?.message ?? error.message}`)
   if (error instanceof Anthropic.NotFoundError) return new Error('Anthropic doesn’t know that model.')
   if (error instanceof Anthropic.RateLimitError) return new Error('Anthropic says to slow down. Try again in a moment.')
-  if (error instanceof Anthropic.APIConnectionError) return new Error('Anthropic can’t be reached. Is this Mac online?')
+  if (error instanceof Anthropic.APIConnectionError) return new Error(`Anthropic can’t be reached. Is ${here} online?`)
   if (error instanceof Anthropic.APIError) return new Error(`Anthropic: ${error.error?.error?.message ?? error.message}`)
   return error
 }

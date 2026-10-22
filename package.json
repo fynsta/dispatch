@@ -13,6 +13,8 @@
     "start": "vite build && electron .",
     "typecheck": "tsc --noEmit -p ui",
     "package": "scripts/package.sh",
+    "package:windows": "vite build && electron-builder --win --publish never",
+    "package:linux": "vite build && electron-builder --linux --publish never",
     "test": "vitest run --project server --project ui",
     "test:watch": "vitest --project server --project ui",
     "test:servers": "test/servers.sh"
@@ -58,6 +60,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "electron": "^45.0.0",
+    "electron-builder": "^26.15.3",
     "jsdom": "^30.1.3",
     "lucide-react": "^1.61.0",
     "react": "^19.3.1",
@@ -67,6 +70,76 @@
     "vitest": "^5.0.5"
   },
   "allowScripts": {
-    "fsevents": false
+    "fsevents": false,
+    "electron-winstaller": false
+  },
+  "desktopName": "dispatch.desktop",
+  "homepage": "https://dispatch.fynnstarke.com",
+  "author": {
+    "name": "Fynn Starke",
+    "url": "https://github.com/fynsta"
+  },
+  "build": {
+    "appId": "com.fynsta.dispatch",
+    "productName": "Dispatch",
+    "directories": {
+      "output": "dist/installers"
+    },
+    "files": [
+      "main.js",
+      "server/**/*.js",
+      "!server/**/*.test.js",
+      "dist/ui/**",
+      "assets/Dispatch.png",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "Mail link",
+        "schemes": [
+          "mailto"
+        ]
+      },
+      {
+        "name": "Dispatch link",
+        "schemes": [
+          "dispatch"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/Dispatch.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Dispatch"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "assets/Dispatch.png",
+      "executableName": "dispatch",
+      "category": "Network",
+      "synopsis": "A keyboard-first mail client",
+      "maintainer": "Fynn Starke",
+      "mimeTypes": [
+        "x-scheme-handler/mailto",
+        "x-scheme-handler/dispatch"
+      ],
+      "desktop": {
+        "entry": {
+          "Categories": "Network;Email;",
+          "Keywords": "mail;email;calendar;"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "publish": null
   }
 }

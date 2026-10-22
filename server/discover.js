@@ -1,5 +1,6 @@
 import { resolveMx } from 'node:dns/promises'
 import { XMLParser } from 'fast-xml-parser'
+import { here } from './system.js'
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const MICROSOFT_WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -85,8 +86,8 @@ export function loginError(error, account, which) {
     const hint = passwordNote(account.imap.host)?.note ?? 'Check it, and the username under Server settings; some hosts take an app password for mail apps.'
     return words(`${host} did not take the password for ${account.username || account.email}. ${hint}`)
   }
-  if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(said)) return words(`There is no ${name} server ${host}, or this Mac is offline. Check its name under Server settings.`, true)
-  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(said)) return words(`${host} shows a certificate this Mac doesn’t trust, so Dispatch won’t send it the password. Check the ${name} server’s name under Server settings.`, true)
+  if (/ENOTFOUND|EAI_AGAIN|EDNS/.test(said)) return words(`There is no ${name} server ${host}, or ${here} is offline. Check its name under Server settings.`, true)
+  if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ALTNAME/.test(said)) return words(`${host} shows a certificate ${here} doesn’t trust, so Dispatch won’t send it the password. Check the ${name} server’s name under Server settings.`, true)
   if (/SSL|TLS|wrong version number/i.test(said))
     return words(`${host} did not start a secure connection on port ${port}. ${name === 'IMAP' ? 'IMAP usually takes 993' : 'SMTP usually takes 465 or 587'}; check the port under Server settings.`, true)
   if (/ECONNREFUSED|ETIMEDOUT|CONNECT_TIMEOUT|ECONNRESET|EHOSTUNREACH|ENETUNREACH|timeout/i.test(said))

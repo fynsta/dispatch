@@ -54,7 +54,7 @@ import { writing } from './write.js'
  * an event about to start, `onReminder(occurrence, { sound })`, as mail's notifications go (see calendars.js `due`).
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
- * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
+ * The app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
  * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, `login.on()` and
  * `login.set(on)` whether it opens as the user logs in, and `theme(theme)`
  * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
@@ -605,7 +605,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
-    if (!desktop?.windows) return res.status(404).json({ error: 'Drafts open in windows of their own only in the Mac app.' })
+    if (!desktop?.windows) return res.status(404).json({ error: 'Drafts open in windows of their own only in the app.' })
     const id = randomUUID()
     windows.set(id, { draft: req.body.draft, error: req.body.error })
     desktop.windows.open(id)
@@ -1106,9 +1106,10 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const shownSettings = () => ({ ...settings(), feeds: feedsOn(), calendar: settings().calendar !== false, people: settings().people !== false, ai: ai.state() })
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
-  // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
+  // What the app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
   // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
-  // opening pages in the browser behind it, and the key mail dragged out to the Finder is fetched with.
+  // opening pages in the browser behind it, the key mail dragged out to the Finder is fetched with, and whether a
+  // keyring keeps the key secrets are encrypted with, which only Linux can be without.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
     res.json({
@@ -1120,24 +1121,25 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       windows: Boolean(desktop?.windows),
       open: Boolean(desktop?.open),
       filesKey,
+      keyring: desktop?.keyring !== false,
     }),
   )
 
   app.post('/api/desktop/mail-app', (req, res) => {
-    if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the Mac app can open mail links.' })
+    if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the app can open mail links.' })
     desktop.mailApp.makeDefault()
     res.json({ mailApp: mailApp() })
   })
 
   app.post('/api/desktop/login', (req, res) => {
-    if (!desktop?.login) return res.status(404).json({ error: 'Only the Mac app can open at login.' })
+    if (!desktop?.login) return res.status(404).json({ error: 'Only the app can open at login.' })
     desktop.login.set(req.body.on === true)
     res.json({ login: desktop.login.on() })
   })
 
   // A web page opened in the browser, `behind` Dispatch, without bringing the browser forward, as a feed's item's page can.
   app.post('/api/open', (req, res) => {
-    if (!desktop?.open) return res.status(404).json({ error: 'Only the Mac app opens pages behind it.' })
+    if (!desktop?.open) return res.status(404).json({ error: 'Only the app opens pages behind it.' })
     const url = String(req.body.url ?? '')
     if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'Only web pages open in the browser.' })
     desktop.open(url, { behind: req.body.behind === true })
@@ -1145,7 +1147,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   app.post('/api/quicklook', async (req, res) => {
-    if (!desktop?.quickLook) return res.status(404).json({ error: 'Quick Look is only in the Mac app.' })
+    if (!desktop?.quickLook) return res.status(404).json({ error: 'Quick Look is only in the app on a Mac.' })
     const { account, folder, uid, index } = req.body
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
     if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
@@ -1156,12 +1158,12 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   // A page to print, or to save as a PDF, as print.ts in the UI makes it.
   const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
   app.post('/api/print', async (req, res) => {
-    if (!desktop?.print) return res.status(404).json({ error: 'Printing is only in the Mac app.' })
+    if (!desktop?.print) return res.status(404).json({ error: 'Printing is only in the app.' })
     await desktop.print(...page(req.body), String(req.body.title ?? 'Message'))
     res.json({})
   })
   app.post('/api/pdf', async (req, res) => {
-    if (!desktop?.pdf) return res.status(404).json({ error: 'Saving as PDF is only in the Mac app.' })
+    if (!desktop?.pdf) return res.status(404).json({ error: 'Saving as PDF is only in the app.' })
     res.type('application/pdf').send(await desktop.pdf(...page(req.body)))
   })
 

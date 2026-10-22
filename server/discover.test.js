@@ -4,6 +4,7 @@ const { resolveMx } = vi.hoisted(() => ({ resolveMx: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ resolveMx }))
 
 import { discover, googleServers, loginError, microsoftServers, passwordNote } from './discover.js'
+import { here } from './system.js'
 
 const GOOGLE = { kind: 'google', imap: { host: 'imap.gmail.com', port: 993 }, smtp: { host: 'smtp.gmail.com', port: 465 } }
 const WORK = { kind: 'microsoft', imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } }
@@ -159,7 +160,7 @@ describe('loginError', () => {
 
   it('points at the server settings for a server that is not there, does not answer or speaks no TLS', () => {
     expect(loginError(said({ message: 'getaddrinfo ENOTFOUND imap.example.com', code: 'ENOTFOUND' }), account, 'imap')).toMatchObject({
-      message: 'There is no IMAP server imap.example.com, or this Mac is offline. Check its name under Server settings.',
+      message: `There is no IMAP server imap.example.com, or ${here} is offline. Check its name under Server settings.`,
       servers: true,
     })
     expect(loginError(said({ message: 'getaddrinfo ENOTFOUND smtp.example.com', code: 'EDNS' }), account, 'smtp').message).toMatch(/^There is no SMTP server smtp\.example\.com/)
@@ -172,7 +173,7 @@ describe('loginError', () => {
       'imap.example.com did not start a secure connection on port 993. IMAP usually takes 993; check the port under Server settings.',
     )
     expect(loginError(said({ message: 'error:0A00010B:SSL routines:wrong version number', code: 'ESOCKET' }), account, 'smtp').message).toMatch(/SMTP usually takes 465 or 587/)
-    expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toMatch(/certificate this Mac doesn’t trust/)
+    expect(loginError(said({ message: 'Hostname/IP does not match', code: 'ERR_TLS_CERT_ALTNAME_INVALID' }), account, 'imap').message).toContain(`certificate ${here} doesn’t trust`)
   })
 
   it('names the host and what it said otherwise', () => {

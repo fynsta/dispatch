@@ -10,6 +10,10 @@ const fake = vi.hoisted(() => {
     on: vi.fn((event, handler) => (fake.appHandlers[event] = handler)),
     quit: vi.fn(),
     dock: { hide: vi.fn(), setBadge: vi.fn() },
+    setBadgeCount: vi.fn(),
+    setAppUserModelId: vi.fn(),
+    requestSingleInstanceLock: vi.fn(() => true),
+    getPath: vi.fn(() => fake.appData),
     isPackaged: true,
     isDefaultProtocolClient: vi.fn(() => false),
     setAsDefaultProtocolClient: vi.fn(() => true),
@@ -32,7 +36,9 @@ const fake = vi.hoisted(() => {
     })
   fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
-    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null })
+    Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret' })
+    fake.app.requestSingleInstanceLock.mockReturnValue(true)
+    for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
     fake.app.isPackaged = true
     const { broadcast, tell, toWindow, move, shell, app, Menu } = fake
@@ -76,6 +82,7 @@ vi.mock('electron', () => {
       this.show = vi.fn()
       this.focus = vi.fn()
       this.previewFile = vi.fn()
+      this.setOverlayIcon = vi.fn()
       fake.windows.push(this)
     }
   }
@@ -94,7 +101,25 @@ vi.mock('electron', () => {
       this.shown = true
     }
   }
-  return { app: fake.app, BrowserWindow, Menu: fake.Menu, Notification, nativeTheme: fake.nativeTheme, session: fake.session, shell: fake.shell }
+  // The tray's icon, which a Linux desktop may not have.
+  class Tray {
+    constructor(image) {
+      if (fake.noTray) throw new Error('no tray')
+      this.image = image
+      this.handlers = {}
+      this.setToolTip = vi.fn()
+      this.setContextMenu = vi.fn((menu) => (this.menu = menu))
+      fake.tray = this
+    }
+    on(event, handler) {
+      this.handlers[event] = handler
+    }
+  }
+  const image = (from) => ({ from, resize: (size) => ({ from, size }) })
+  const nativeImage = { createFromPath: (path) => image(path), createFromBitmap: (pixels, size) => ({ pixels, ...size }) }
+  // Where Linux keeps the key secrets are encrypted with: a keyring, or none ('basic_text').
+  const safeStorage = { getSelectedStorageBackend: () => fake.keyring }
+  return { app: fake.app, BrowserWindow, Menu: fake.Menu, nativeImage, Notification, nativeTheme: fake.nativeTheme, safeStorage, session: fake.session, shell: fake.shell, Tray }
 })
 vi.mock('./server/index.js', () => ({ startServer: fake.startServer }))
 
@@ -112,9 +137,16 @@ const message = (fields = {}) => ({
 const item = { accountId: 'a', folder: 'INBOX', uid: 1, messageId: '<1@test>' }
 const buttons = { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }
 
-/** Starts main.js afresh; `before` runs once it has registered its handlers, before the app is ready. */
-async function launch({ headless = false, token, before } = {}) {
+const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+
+/**
+ * Starts main.js afresh, as on a Mac unless `system` says another, with `argv` as its arguments; `before` runs once it
+ * has registered its handlers, before the app is ready.
+ */
+async function launch({ headless = false, token, before, system = 'darwin', argv = [] } = {}) {
   vi.resetModules()
+  Object.defineProperty(process, 'platform', { value: system })
+  vi.spyOn(process, 'argv', 'get').mockReturnValue(['electron', '.', ...argv])
   fake.appHandlers = {}
   let ready
   fake.app.whenReady = () => new Promise((resolve) => (ready = resolve))
@@ -125,6 +157,7 @@ async function launch({ headless = false, token, before } = {}) {
   await import('./main.js')
   before?.()
   ready()
+  if (fake.app.requestSingleInstanceLock.mock.results.at(-1)?.value === false) return
   await vi.waitFor(() => expect(fake.options).not.toBeNull())
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
@@ -140,6 +173,7 @@ afterEach(() => {
   fake.appHandlers['will-quit']?.()
   delete process.env.DISPATCH_HEADLESS
   delete process.env.DISPATCH_TOKEN
+  Object.defineProperty(process, 'platform', platform)
   vi.restoreAllMocks()
 })
 
@@ -174,19 +208,11 @@ describe('starting', () => {
     expect(fake.windows).toHaveLength(1)
   })
 
-  it('keeps running with every window closed on a Mac, and quits elsewhere', async () => {
+  it('keeps running with every window closed on a Mac', async () => {
     await launch()
-    const platform = Object.getOwnPropertyDescriptor(process, 'platform')
-    try {
-      Object.defineProperty(process, 'platform', { value: 'darwin' })
-      fake.appHandlers['window-all-closed']()
-      expect(fake.app.quit).not.toHaveBeenCalled()
-      Object.defineProperty(process, 'platform', { value: 'linux' })
-      fake.appHandlers['window-all-closed']()
-      expect(fake.app.quit).toHaveBeenCalled()
-    } finally {
-      Object.defineProperty(process, 'platform', platform)
-    }
+    fake.appHandlers['window-all-closed']()
+    expect(fake.app.quit).not.toHaveBeenCalled()
+    expect(fake.tray).toBeNull()
   })
 
   it('shows on the Dock icon what the server says of unread mail', async () => {
@@ -546,13 +572,13 @@ describe('the menu bar', () => {
       'Command Palette': 'CmdOrCtrl+K',
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',
       'Show or Hide Person Panel': 'I',
-      Refresh: 'Cmd+R',
+      Refresh: 'CmdOrCtrl+R',
       'Move to Folder…': 'V',
       'Snooze…': 'H',
       'Mute or Unmute': 'Shift+M',
-      Unsubscribe: 'Cmd+U',
+      Unsubscribe: 'CmdOrCtrl+U',
       'Mark as Spam': '!',
-      'Show Original': 'Alt+Cmd+U',
+      'Show Original': 'Alt+CmdOrCtrl+U',
       'Keyboard Shortcuts': '?',
     })
   })
@@ -629,7 +655,7 @@ describe('Quick Look', () => {
     fake.options.desktop.quickLook('../q3 report.pdf', Buffer.from('%PDF'))
     const [path, name] = fake.windows[0].previewFile.mock.calls[0]
     expect(name).toBe('q3 report.pdf')
-    expect(path).toMatch(/dispatch-quicklook-[^/]+\/file-[^/]+\/q3 report\.pdf$/)
+    expect(path).toMatch(/dispatch-quicklook-[^/\\]+[/\\]file-[^/\\]+[/\\]q3 report\.pdf$/)
     expect(readFileSync(path, 'utf8')).toBe('%PDF')
     fake.options.desktop.quickLook('q3 report.pdf', Buffer.from('other'))
     expect(fake.windows[0].previewFile.mock.calls[1][0]).not.toBe(path)
@@ -748,5 +774,148 @@ describe('alerts', () => {
     fake.supported = false
     fake.options.onAlert('news')
     expect(fake.notifications).toEqual([])
+  })
+})
+
+describe('on Windows and Linux', () => {
+  /** The menu items with a label, by it, across every menu. */
+  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label).map((i) => [i.label, i]))
+
+  it('opens in the system’s frame, its menu bar hidden until Alt, with Dispatch’s icon', async () => {
+    await launch({ system: 'win32' })
+    const [window] = fake.windows
+    expect(window.options.titleBarStyle).toBeUndefined()
+    expect(window.options).toMatchObject({ autoHideMenuBar: true, icon: expect.stringMatching(/assets[/\\]Dispatch\.png$/) })
+    expect(fake.app.setAppUserModelId).toHaveBeenCalledWith('com.fynsta.dispatch')
+  })
+
+  it('writes to the link it was started with', async () => {
+    await launch({ system: 'win32', argv: ['mailto:anna@example.com?subject=Hi'] })
+    expect(fake.tell).toHaveBeenCalledTimes(1)
+    expect(fake.tell).toHaveBeenCalledWith({ type: 'mailto', url: 'mailto:anna@example.com?subject=Hi' })
+  })
+
+  it('takes the links a second Dispatch is started with, and comes forward for one started without', async () => {
+    await launch({ system: 'linux' })
+    fake.appHandlers['second-instance']({}, ['/opt/Dispatch/dispatch', '--no-sandbox', 'dispatch://search?q=lunch'])
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://search?q=lunch' })
+    fake.windows.length = 0
+    fake.appHandlers['second-instance']({}, ['/opt/Dispatch/dispatch'])
+    expect(fake.windows).toHaveLength(1)
+  })
+
+  it('quits at once when another Dispatch is running, which gets its link', async () => {
+    fake.app.requestSingleInstanceLock.mockReturnValue(false)
+    await launch({ system: 'win32', argv: ['mailto:anna@example.com'] })
+    expect(fake.app.quit).toHaveBeenCalled()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fake.startServer).not.toHaveBeenCalled()
+  })
+
+  it('runs beside another headless, for demos', async () => {
+    await launch({ system: 'linux', headless: true })
+    expect(fake.app.requestSingleInstanceLock).not.toHaveBeenCalled()
+  })
+
+  it('keeps running in the tray with every window closed, which opens it again or writes', async () => {
+    await launch({ system: 'linux' })
+    expect(fake.tray.image).toEqual({ from: expect.stringMatching(/Dispatch\.png$/), size: { width: 22 } })
+    fake.appHandlers['window-all-closed']()
+    expect(fake.app.quit).not.toHaveBeenCalled()
+    fake.windows.length = 0
+    fake.tray.handlers.click()
+    expect(fake.windows).toHaveLength(1)
+    const [open, compose, , quit] = fake.tray.menu.template
+    expect([open.label, compose.label, quit.role]).toEqual(['Open Dispatch', 'Compose', 'quit'])
+    compose.click()
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'command', id: 'compose' })
+  })
+
+  it('quits with the last window where the desktop has no tray', async () => {
+    fake.noTray = true
+    await launch({ system: 'linux' })
+    fake.appHandlers['window-all-closed']()
+    expect(fake.app.quit).toHaveBeenCalled()
+  })
+
+  it('shows unread mail as a dot on the taskbar on Windows, and as a count on Linux, and in the tray', async () => {
+    await launch({ system: 'win32' })
+    fake.options.onBadge('3')
+    const [window] = fake.windows
+    const [image, words] = window.setOverlayIcon.mock.lastCall
+    expect([image.width, image.height, image.pixels.length, words]).toEqual([16, 16, 16 * 16 * 4, '3 unread'])
+    expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: 3 unread')
+    // A window opened later has it too.
+    fake.options.desktop.windows.main()
+    fake.windows.length = 0
+    fake.options.desktop.windows.main()
+    expect(fake.windows[0].setOverlayIcon).toHaveBeenCalledWith(expect.objectContaining({ width: 16 }), '3 unread')
+    fake.options.onBadge('')
+    expect(fake.windows[0].setOverlayIcon).toHaveBeenLastCalledWith(null, '')
+    expect(fake.app.dock.setBadge).not.toHaveBeenCalled()
+
+    await launch({ system: 'linux' })
+    fake.options.onBadge('5')
+    expect(fake.app.setBadgeCount).toHaveBeenLastCalledWith(5)
+    fake.options.onBadge('•')
+    expect(fake.app.setBadgeCount).toHaveBeenLastCalledWith(0)
+    expect(fake.tray.setToolTip).toHaveBeenLastCalledWith('Dispatch: Unread mail')
+  })
+
+  it('has the settings and Quit in File and About in Help, and leaves every key but its own to the window', async () => {
+    await launch({ system: 'win32' })
+    expect(fake.menu.template.map((m) => m.role ?? m.label)).toEqual(['File', 'editMenu', 'View', 'Message', 'windowMenu', 'help'])
+    expect(fake.menu.template[0].submenu.map((i) => i.role ?? i.label ?? i.type).slice(-7)).toEqual([
+      'Settings…', 'Appearance…', 'Signatures, Snippets and Templates…', 'Send-as Addresses…', 'separator', 'close', 'quit',
+    ])
+    expect(fake.menu.template.at(-1).submenu.map((i) => i.role ?? i.label ?? i.type)).toEqual(['Keyboard Shortcuts', 'separator', 'about'])
+    const registered = Object.entries(items()).filter(([, i]) => i.registerAccelerator).map(([label]) => label)
+    expect(registered).toEqual(['Refresh'])
+    expect(items()['Show or Hide Sidebar'].accelerator).toBe('Ctrl+Shift+S')
+    // ⌘ is Ctrl there, and ⌃ the Windows key.
+    fake.options.desktop.keys({ search: ['⌥⌘F'], refresh: ['⌃R'] })
+    expect([items().Search.accelerator, items().Refresh.accelerator]).toEqual(['Alt+Ctrl+F', 'Super+R'])
+    fake.options.desktop.keys(undefined)
+  })
+
+  it('has no Quick Look, and opens Windows’ Default apps to pick the mail app in', async () => {
+    await launch({ system: 'win32' })
+    expect(fake.options.desktop.quickLook).toBeUndefined()
+    fake.options.desktop.mailApp.makeDefault()
+    expect(fake.app.setAsDefaultProtocolClient).toHaveBeenCalledWith('mailto')
+    expect(fake.shell.openExternal).toHaveBeenCalledWith('ms-settings:defaultapps')
+    fake.options.desktop.login.set(true)
+    expect(fake.app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
+  })
+
+  it('says when Linux has no keyring to keep the key secrets are encrypted with', async () => {
+    await launch({ system: 'linux' })
+    expect(fake.options.desktop.keyring).toBe(true)
+    fake.keyring = 'basic_text'
+    await launch({ system: 'linux' })
+    expect(fake.options.desktop.keyring).toBe(false)
+  })
+
+  it('opens at login on Linux from the desktop’s autostart folder, running the AppImage where it is one', async () => {
+    const { mkdtempSync, readFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-autostart-'))
+    process.env.APPIMAGE = '/home/me/Apps/Dispatch "1".AppImage'
+    try {
+      await launch({ system: 'linux' })
+      const { login } = fake.options.desktop
+      expect(login.on()).toBe(false)
+      login.set(true)
+      expect(login.on()).toBe(true)
+      expect(readFileSync(join(fake.appData, 'autostart', 'dispatch.desktop'), 'utf8')).toBe(
+        '[Desktop Entry]\nType=Application\nName=Dispatch\nExec="/home/me/Apps/Dispatch \\"1\\".AppImage"\nX-GNOME-Autostart-enabled=true\n',
+      )
+      login.set(false)
+      expect(login.on()).toBe(false)
+      expect(fake.app.setLoginItemSettings).not.toHaveBeenCalled()
+    } finally {
+      delete process.env.APPIMAGE
+    }
   })
 })

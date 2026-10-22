@@ -44,7 +44,7 @@ export function authority(name = 'Test Authority') {
   return {
     cert,
     /** A person's certificate, with its key, and as a .p12 file that `password` opens. */
-    person(name, address, { from = new Date(Date.now() - 24 * 3600_000), to = new Date(Date.now() + year) } = {}) {
+    person(name, address, { from = new Date(Date.now() - 24 * 3600_000), to = new Date(Date.now() + year), use = { emailProtection: true } } = {}) {
       const own = keys()
       const personal = certificate({
         subject: [{ name: 'commonName', value: name }],
@@ -56,7 +56,7 @@ export function authority(name = 'Test Authority') {
         to,
         extensions: [
           { name: 'subjectAltName', altNames: [{ type: 1, value: address }] },
-          { name: 'extKeyUsage', emailProtection: true },
+          { name: 'extKeyUsage', ...use },
           { name: 'keyUsage', digitalSignature: true, keyEncipherment: true },
         ],
       })
@@ -67,7 +67,8 @@ export function authority(name = 'Test Authority') {
   }
 }
 
-const der = (cert) => Buffer.from(forge.asn1.toDer(pki.certificateToAsn1(cert)).getBytes(), 'binary')
+/** A certificate as DER. */
+export const der = (cert) => Buffer.from(forge.asn1.toDer(pki.certificateToAsn1(cert)).getBytes(), 'binary')
 
 /** The certificate, DER, as smime.js takes the authorities of the user's own certificates. */
 export const anchor = (ca) => der(ca.cert)

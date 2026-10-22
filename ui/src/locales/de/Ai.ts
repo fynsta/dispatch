@@ -65,4 +65,8 @@ export default {
   'Reading {n} message…': 'Liest {n} Nachricht …',
   'Reading {n} messages…': 'Liest {n} Nachrichten …',
   '(no subject)': '(kein Betreff)',
+  'Made at {link}. Kept encrypted on this computer, with a key Windows keeps for your account.':
+    'Erstellt auf {link}. Verschlüsselt auf diesem Computer gesichert, mit einem Schlüssel, den Windows für dein Konto aufbewahrt.',
+  'Made at {link}. Kept encrypted on this computer, with a key your keyring keeps.':
+    'Erstellt auf {link}. Verschlüsselt auf diesem Computer gesichert, mit einem Schlüssel aus deinem Schlüsselbund.',
 } satisfies Record<string, string>

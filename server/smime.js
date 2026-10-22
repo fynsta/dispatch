@@ -3,6 +3,7 @@ import { constants, createDecipheriv, createHash, createPrivateKey, createPublic
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { getCACertificates } from 'node:tls'
 import { promisify } from 'node:util'
 import * as asn1js from 'asn1js'
 import forge from 'node-forge'
@@ -10,6 +11,7 @@ import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
 import { contentOf, decoded, entity, signedParts, valueOf, withContent } from './mime.js'
+import { here } from './system.js'
 
 /**
  * S/MIME: checking the signature of mail that comes signed, opening mail encrypted to a certificate the user has given
@@ -60,11 +62,12 @@ const pem = (der) => `-----BEGIN CERTIFICATE-----\n${der.toString('base64').matc
 const trustedBefore = new Map()
 
 /**
- * Whether macOS trusts the certificate `chain` (DER, leaf first) for mail at the time `at`, as Mail would: with the
- * authorities it trusts, or else with those of the user's own certificates, `anchors`. It fetches nothing from the network.
+ * Whether the system trusts the certificate `chain` (DER, leaf first) for mail at the time `at`: with the authorities
+ * it trusts, or else with those of the user's own certificates, `anchors`. On a Mac macOS says, as it would to Mail;
+ * elsewhere `trustedByRoots` does. It fetches nothing from the network.
  */
 export async function trusts(chain, at, anchors = []) {
-  if (process.platform !== 'darwin') return false
+  if (process.platform !== 'darwin') return trustedByRoots(chain, at, anchors)
   const key = `${chain.map((c) => createHash('sha256').update(c).digest('hex')).join()} ${at.toISOString().slice(0, 10)} ${anchors.length}`
   if (trustedBefore.has(key)) return trustedBefore.get(key)
   const folder = await mkdtemp(join(tmpdir(), 'dispatch-smime-'))
@@ -83,6 +86,54 @@ export async function trusts(chain, at, anchors = []) {
     return trusted
   } finally {
     await rm(folder, { recursive: true, force: true })
+  }
+}
+
+const certificate = (der) => pkijs.Certificate.fromBER(arrayBuffer(der))
+const derOf = (pem) => Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64')
+
+/** The authorities Windows or Linux trusts, and those Node comes with, read once. */
+let roots
+function rootsHere() {
+  if (roots) return roots
+  const pems = (kind) => {
+    try {
+      return getCACertificates(kind)
+    } catch {
+      return []
+    }
+  }
+  roots = [...new Set([...pems('system'), ...pems('bundled')])].flatMap((pem) => {
+    try {
+      return [certificate(derOf(pem))]
+    } catch {
+      return []
+    }
+  })
+  return roots
+}
+
+const EMAIL_PROTECTION = '1.3.6.1.5.5.7.3.4'
+const ANY_USE = '2.5.29.37.0'
+
+/**
+ * Whether `chain` (DER, leaf first) leads to one of `trusted` (DER; else the system's authorities) or the user's own
+ * `anchors` at the time `at`, every signature and date on the way good, and its leaf is for mail, as its extended key
+ * usage says where it has one.
+ */
+export async function trustedByRoots(chain, at, anchors = [], trusted) {
+  const uses = new X509Certificate(chain[0]).keyUsage
+  if (uses && !uses.includes(EMAIL_PROTECTION) && !uses.includes(ANY_USE)) return false
+  try {
+    const engine = new pkijs.CertificateChainValidationEngine({
+      trustedCerts: [...(trusted?.map(certificate) ?? rootsHere()), ...anchors.map(certificate)],
+      // The engine takes the last for the leaf.
+      certs: chain.map(certificate).reverse(),
+      checkDate: at,
+    })
+    return (await engine.verify()).result === true
+  } catch {
+    return false
   }
 }
 
@@ -121,7 +172,7 @@ async function checkSignature(der, content, from, anchors) {
   if (at < new Date(cert.validFrom)) return problem('Its certificate wasn’t valid yet when it was signed.')
   if (from && !addresses.includes(from)) return problem(`It was signed by ${addresses[0] ?? 'someone else'}, not by ${from}.`)
   const others = (signed.certificates ?? []).filter((c) => c instanceof pkijs.Certificate).map((c) => Buffer.from(c.toSchema().toBER())).filter((c) => !c.equals(leaf))
-  if (!(await trusts([leaf, ...others], at, anchors))) return problem('Its certificate isn’t from an authority this Mac trusts.')
+  if (!(await trusts([leaf, ...others], at, anchors))) return problem(`Its certificate isn’t from an authority ${here} trusts.`)
   return { result: { ...result, ok: true }, content: carried, leaf }
 }
 

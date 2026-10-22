@@ -2,7 +2,16 @@ import { Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary } from './api'
 import { locale, phrase, t, tn, tx } from './i18n'
+import { shown } from './keys'
+import { computer, system } from './platform'
 import { Choice, Hint, Switch } from './Settings'
+
+/** Where a provider's key is kept, encrypted, on each system. */
+const KEPT = {
+  mac: phrase('Made at {link}. Kept encrypted on this Mac, with a key macOS keeps in the Keychain.'),
+  windows: phrase('Made at {link}. Kept encrypted on this computer, with a key Windows keeps for your account.'),
+  linux: phrase('Made at {link}. Kept encrypted on this computer, with a key your keyring keeps.'),
+}
 
 /** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
 const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {
@@ -81,7 +90,7 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
       <Hint>
         {tx(
           'With a key of your own. Only what you ask about goes to the provider you pick, when you press {key}: what you’ve written and the message you answer, the conversation you read, or what a question finds in your mail. Nothing is sent in the background. Off, nothing of it shows.',
-          { key: <kbd key="key">⌘J</kbd> },
+          { key: <kbd key="key">{shown('⌘J')}</kbd> },
         )}
       </Hint>
 
@@ -106,7 +115,7 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
                   onBlur={(e) => e.target.value.trim() !== (state.url ?? '') && save({ url: e.target.value })}
                 />
               </label>
-              <Hint>{t('Any server that speaks OpenAI’s API: Ollama or LM Studio on this Mac, which keep your mail on it, or OpenRouter and the like.')}</Hint>
+              <Hint>{computer(t('Any server that speaks OpenAI’s API: Ollama or LM Studio on this Mac, which keep your mail on it, or OpenRouter and the like.'))}</Hint>
             </>
           )}
 
@@ -133,7 +142,7 @@ export function AiSettings({ state, accounts, onChange }: { state: AiState; acco
               )}
               {provider.keys && (
                 <p className="muted small hint">
-                  {tx('Made at {link}. Kept encrypted on this Mac, with a key macOS keeps in the Keychain.', {
+                  {tx(KEPT[system], {
                     link: (
                       <a key="link" href={provider.keys}>
                         {provider.keys.replace(/^https:\/\//, '')}
@@ -278,7 +287,7 @@ export function WriteBar({ mode, running, error, onAsk, onClose }: { mode: Write
         !instruction && (
           <span className="write-quick">
             {QUICK.map((q, i) => (
-              <button key={q} className="ghost small" onMouseDown={(e) => e.preventDefault()} onClick={() => onAsk(q)} title={`⌘${i + 1}`}>
+              <button key={q} className="ghost small" onMouseDown={(e) => e.preventDefault()} onClick={() => onAsk(q)} title={shown(`⌘${i + 1}`)}>
                 {t(q)}
               </button>
             ))}
@@ -435,7 +444,7 @@ export function AskMail({ onOpen, onClose }: { onOpen: (found: Found) => void; o
           <input autoFocus value={question} onChange={(e) => (setQuestion(e.target.value), setPicked(-1))} placeholder={t('Ask your mail: when does my lease end?')} aria-label={t('Ask your mail')} />
         </label>
         <div className="palette-list">
-          {!asked && <div className="palette-item muted">{t('The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.')}</div>}
+          {!asked && <div className="palette-item muted">{computer(t('The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.'))}</div>}
           {asked && queries === null && !error && (
             <div className="palette-item muted">
               <span className="spinner inline" /> {t('Searching…')}

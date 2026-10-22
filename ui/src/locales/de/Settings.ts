@@ -80,4 +80,23 @@ export default {
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
   'Their mail goes to Trash, by a filter in each account, which Filters list too.': 'Ihre E-Mails landen im Papierkorb, durch einen Filter in jedem Konto, der auch unter „Filter“ steht.',
+  'No keyring is running, so passwords and keys are kept with one that anyone who can read your files could use. Install GNOME Keyring or KWallet, and start Dispatch again.':
+    'Es läuft kein Schlüsselbund, deshalb sind Passwörter und Schlüssel mit einem Schlüssel gesichert, den jeder nutzen könnte, der deine Dateien lesen kann. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',
+  Taskbar: 'Taskleiste',
+  Launcher: 'Starter',
+  'So mail and notifications are there from the start. Windows lists it under Startup apps too.':
+    'So sind E-Mails und Mitteilungen von Anfang an da. Windows führt es auch unter „Autostart-Apps“.',
+  'So mail and notifications are there from the start. It is in your desktop’s autostart too.':
+    'So sind E-Mails und Mitteilungen von Anfang an da. Es steht auch im Autostart deiner Arbeitsumgebung.',
+  'While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb are Windows’, in Settings → System → Notifications.':
+    'Während Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Töne und „Nicht stören“ regelt Windows unter Einstellungen → System → Benachrichtigungen.',
+  'While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.':
+    'Während Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Wie sie erscheinen, regelt deine Arbeitsumgebung.',
+  'System follows the language Windows shows in, where Dispatch has it; English otherwise.':
+    'System folgt der Sprache von Windows, sofern Dispatch sie kennt, sonst Englisch.',
+  'System follows the language your desktop shows in, where Dispatch has it; English otherwise.':
+    'System folgt der Sprache deiner Arbeitsumgebung, sofern Dispatch sie kennt, sonst Englisch.',
+  'System follows Windows as it changes between light and dark.': 'System folgt Windows, wenn es zwischen hell und dunkel wechselt.',
+  'System follows your desktop as it changes between light and dark.':
+    'System folgt deiner Arbeitsumgebung, wenn sie zwischen hell und dunkel wechselt.',
 } satisfies Record<string, string>

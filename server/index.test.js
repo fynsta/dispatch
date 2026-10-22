@@ -1392,13 +1392,13 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, filesKey: expect.any(String) })
-    expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the Mac app opens pages behind it.' } })
-    expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, filesKey: expect.any(String), keyring: true })
+    expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the app opens pages behind it.' } })
+    expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
-    expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
+    expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the app can open mail links.' } })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
-    expect(await api('windows', { draft: { to: '' } })).toEqual({ status: 404, body: { error: 'Drafts open in windows of their own only in the Mac app.' } })
+    expect(await api('windows', { draft: { to: '' } })).toEqual({ status: 404, body: { error: 'Drafts open in windows of their own only in the app.' } })
   })
 
   it('moves messages for the caller as /api/move does', async () => {
@@ -1449,7 +1449,7 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, filesKey: expect.any(String) })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, filesKey: expect.any(String), keyring: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()

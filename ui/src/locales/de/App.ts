@@ -391,4 +391,8 @@ export default {
   Searches: 'Suchen',
   'Saved the search {name}': 'Suche {name} gesichert',
   'Save this search': 'Diese Suche sichern',
+  'Pick Dispatch for MAILTO in Windows’ Default apps, which just opened':
+    'Wähle Dispatch unter „Standard-Apps“ von Windows, die sich gerade geöffnet haben, für MAILTO',
+  'Your desktop kept its mail app: pick Dispatch in its Default Applications':
+    'Deine Arbeitsumgebung behält ihre E-Mail-App: Wähle Dispatch in ihren Standardanwendungen',
 } satisfies Record<string, string>

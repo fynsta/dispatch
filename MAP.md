@@ -96,12 +96,17 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 ## Keys, palette, settings, look
 
 - Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `App.tsx` (`runShortcut`),
-  listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`.
+  listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`. Off the Mac, `keyOf` takes Ctrl for ⌘ and
+  `shown` writes keys as Windows and Linux say them.
+- Windows and Linux: `ui/src/platform.ts` (`system`, `here`, the words that differ) and `server/system.js` (`here`);
+  in `main.js`, links as arguments (`openLink`, `second-instance`), the tray (`keepInTray`), the taskbar's dot and the
+  launcher's count (`badge`), the menu without the app menu (`setMenu`), autostart (`login`) and the keyring check
+  (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).
 - Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
   lists).
 - Settings window: `Settings.tsx` (sections in `Section`; General, Notifications, Appearance, Views, which holds
   Feeds' `FeedSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
-  (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `onBadge`); opening at login: `main.js` (`login`).
+  (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
   translates, checked by `i18n.test.ts`), the menu's and notifications' in `server/words.js`; Exchange's own folders'
@@ -117,4 +122,5 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`,
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js`.
-- Packaging: `scripts/package.sh`. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.
+- Packaging: `scripts/package.sh` for the Mac; for Windows and Linux, electron-builder with `build` in `package.json`
+  (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

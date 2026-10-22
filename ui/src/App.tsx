@@ -31,7 +31,7 @@ import type { AccountChanges } from './AccountSettings'
 import { SaveContactAccess } from './SaveContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
-import { locale, setLanguage, t, tn, tx, useLanguage } from './i18n'
+import { locale, phrase, setLanguage, t, tn, tx, useLanguage } from './i18n'
 import { bodyStore } from './bodies'
 import { startOfDay, type Mode } from './calendar'
 import { CalendarSettings, SubscribeCalendar } from './Calendars'
@@ -115,7 +115,8 @@ import { Subscribe } from './Subscribe'
 import { draggingMail, droppedMail, fileName, MAIL_ACCEPT } from './mailfiles'
 import { parseMailto, type MailLink } from './mailto'
 import { pdfName, printDocument } from './print'
-import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, titled } from './keys'
+import { asCommand, commanded, keymapOf, Keys, keyOf, lookup, shown, titled } from './keys'
+import { computer, mac, system } from './platform'
 import { hideSplash } from './splash'
 import { senderOf, threadsOf, type Thread } from './threads'
 import { Action, PickAll } from './Toolbar'
@@ -183,12 +184,19 @@ type ServerEvent =
   | { type: 'link'; url: string }
   | { type: 'reply'; item: ReturnType<typeof itemOf>; text: string }
   | { type: 'command'; id: string }
-/** What the Mac app offers beyond the browser; see /api/desktop. */
+/** What happens when Dispatch asked to become the mail app and isn't yet: the system asks, or has the user pick it. */
+const NOT_YET = {
+  mac: phrase('macOS asks whether mail links should open in Dispatch'),
+  windows: phrase('Pick Dispatch for MAILTO in Windows’ Default apps, which just opened'),
+  linux: phrase('Your desktop kept its mail app: pick Dispatch in its Default Applications'),
+}
+
+/** What the app offers beyond the browser; see /api/desktop. */
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 type Trash = { account: Account; folder: Folder; size?: FolderSize }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -299,7 +307,7 @@ export function App() {
   // The sidebar dragged down to its icons.
   const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false })
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, keyring: true })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [keptDrafts, setKeptDrafts] = useState<KeptDraft[]>([])
@@ -1157,7 +1165,7 @@ export function App() {
     const commands = (accounts ?? []).flatMap((a) =>
       (folders[a.id] ?? []).filter((f) => !f.role).map((f) => ({ id: `own:${a.id}:${f.path}`, label: f.path, group: accountName(a), run: () => onPick(a, f) })),
     )
-    if (!commands.length) return notify(t('There are no folders of your own yet; ⌘K → New folder makes one.'))
+    if (!commands.length) return notify(shown(t('There are no folders of your own yet; ⌘K → New folder makes one.')))
     setOverlay({ name: 'palette', commands, placeholder })
   }
 
@@ -1721,7 +1729,7 @@ export function App() {
     try {
       const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
       setDesktop((d) => ({ ...d, mailApp }))
-      notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t('macOS asks whether mail links should open in Dispatch'))
+      notify(mailApp === 'default' ? t('Mail links open in Dispatch now') : t(NOT_YET[system]))
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1960,7 +1968,7 @@ export function App() {
 
   function closeComposer(saved?: Saved, kept?: boolean) {
     setComposing((composingNow.current = null))
-    if (kept) notify(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.'), false, 6000)
+    if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
     else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') load()
   }
@@ -3099,7 +3107,7 @@ export function App() {
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
       label: d.to ? t('Open “{subject}” to {to}', { subject: d.subject || t('(no subject)'), to: d.to.replace(/[\s,]+$/, '') }) : t('Open “{subject}”', { subject: d.subject || t('(no subject)') }),
-      group: d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts'),
+      group: computer(d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts')),
       run: () => openKept(d.id),
     })),
     ...scheduled.sends
@@ -3183,7 +3191,7 @@ export function App() {
     />
   )
   // The tour's steps: the list, a conversation, the toolbar and the hints, with the keys as they are set.
-  const kb = (id: string) => k(id) && <kbd key={id}>{k(id)}</kbd>
+  const kb = (id: string) => k(id) && <kbd key={id}>{shown(k(id)!)}</kbd>
   // Which row is selected, by its place in the list; -1 before the list has loaded and picked one.
   const selectedAt = () => [...document.querySelectorAll('.list .row')].findIndex((row) => row.hasAttribute('data-selected'))
   const tourSteps: TourStep[] = [
@@ -3240,7 +3248,7 @@ export function App() {
   return (
     <Keys.Provider value={keymap}>
     <div
-      className={['app', navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
+      className={['app', mac && navigator.userAgent.includes('Electron') && 'electron', sizeOf('sidebar') === 0 && 'sidebar-hiding'].filter(Boolean).join(' ')}
       {...dropping}
       style={
         {
@@ -3492,7 +3500,7 @@ export function App() {
             />
           ) : besideList ? (
             <div className="empty">
-              <span>{k('open') && <kbd>{k('open')}</kbd>} {t('Open the selected conversation here')}</span>
+              <span>{kb('open')} {t('Open the selected conversation here')}</span>
             </div>
           ) : (
             messageList
@@ -3706,7 +3714,7 @@ export function App() {
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} keyring={desktop.keyring} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onSave={saveSettings} />
           )}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}
@@ -3735,7 +3743,8 @@ export function App() {
                   on={settings.feeds === true}
                   onTurn={turnFeeds}
                   behind={settings.feedsBehind === true}
-                  onBehind={desktop.open ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
+                  // Only macOS opens a page without bringing the browser forward.
+                  onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
                   onSubscribe={() => setOverlay({ name: 'subscribe' })}
                   onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
                 />
@@ -3792,7 +3801,7 @@ export function App() {
           {toast.text}
           {toast.undo && (
             <button onClick={() => (setToast(null), undoLast())}>
-              {t('Undo')} {k('undo') && <kbd>{k('undo')}</kbd>}
+              {t('Undo')} {kb('undo')}
             </button>
           )}
         </div>

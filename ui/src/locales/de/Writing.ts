@@ -23,4 +23,8 @@ export default {
   'Remove template': 'Vorlage entfernen',
   'To {to}': 'An {to}',
   '(no subject)': '(kein Betreff)',
+  'Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are Windows’.':
+    'Unterstreicht falsch geschriebene Wörter im Betreff und in der Nachricht. Ein Rechtsklick darauf zeigt Vorschläge oder lernt das Wort. Die Sprachen sind die von Windows.',
+  'Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it.':
+    'Unterstreicht falsch geschriebene Wörter im Betreff und in der Nachricht. Ein Rechtsklick darauf zeigt Vorschläge oder lernt das Wort.',
 } satisfies Record<string, string>

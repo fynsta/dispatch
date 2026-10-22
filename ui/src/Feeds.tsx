@@ -2,7 +2,9 @@ import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload } from 'luci
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { api, feedIconUrl, opmlUrl, type Feed, type Imported } from './api'
 import { t, tn } from './i18n'
+import { shown } from './keys'
 import { shortDate } from './MessageList'
+import { computer } from './platform'
 import { Hint, Switch } from './Settings'
 
 /** A feed's site's icon, or the feeds' own where it has none. */
@@ -36,12 +38,12 @@ export function FeedSettings({
     <div className="feeds">
       <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
       <Hint>
-        {t('RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.')}
+        {computer(t('RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.'))}
       </Hint>
       {on && onBehind && (
         <>
           <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
-          <Hint>{t('An item’s page, opened with ⇧O or its link, waits in the browser while you go on through the list.')}</Hint>
+          <Hint>{shown(t('An item’s page, opened with ⇧O or its link, waits in the browser while you go on through the list.'))}</Hint>
         </>
       )}
       {on && <FeedList onSubscribe={onSubscribe} onChanged={onChanged} />}

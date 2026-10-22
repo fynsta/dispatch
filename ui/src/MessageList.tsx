@@ -5,6 +5,7 @@ import { locale, t } from './i18n'
 import { clock } from './times'
 import type { Thread } from './threads'
 import { titled, useKey } from './keys'
+import { mac } from './platform'
 import { useAppearance } from './appearance'
 import { Avatar } from './Reader'
 import { Empty, type EmptyKind } from './EmptyArt'
@@ -84,8 +85,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             className={`row${thread.seen ? '' : ' unread'}`}
             data-selected={i === index || undefined}
             data-checked={checked(thread) || undefined}
-            // ⌘-click picks a conversation, ⇧-click every one from the last picked.
-            onClick={(e) => (e.metaKey || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+            // ⌘-click, Ctrl-click off the Mac, picks a conversation, ⇧-click every one from the last picked.
+            onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
             onMouseEnter={() => onHover?.(thread)}
             draggable={!!onDrag}
             onDragStart={onDrag && ((e) => onDrag(i, e))}

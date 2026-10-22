@@ -86,6 +86,20 @@ Things that trip drivers up:
 - `KEEP=1` keeps the work folder with the frames and `backend.log`; `scripts/demo/encode.sh <frames> <out.mp4>`
   re-encodes. Without ffmpeg installed, encoding runs ffmpeg in Docker.
 
+## Windows and Linux
+
+Dispatch runs on Windows and Linux too: off the Mac, Ctrl is ⌘ (`ui/src/platform.ts`, `keyOf` and `shown` in
+`ui/src/keys.ts`), and `main.js` has the tray, links as arguments and the menu without the app menu. A change that
+shows keys or says "this Mac" goes through `shown` and `here`. To check them from this Mac:
+
+- `.github/workflows/ci.yml` runs the tests and builds the installers on `windows-latest` and `ubuntu-latest` for every
+  push; the runs' artifacts are the installers.
+- The unit tests on Linux: copy the worktree without `node_modules` into the scratchpad and run
+  `npm ci && npm test` there in `node:24` in Docker, with `ELECTRON_SKIP_BINARY_DOWNLOAD=1`.
+- The installers: `npm run package:linux` and `package:windows` in `electronuserland/builder:wine` with
+  `--platform linux/amd64`, from such a copy; an Apple silicon Mac can't run the tools they need itself.
+- `SYSTEM=windows` (or `linux`) with `scripts/demo/run.sh` films the UI as it is there.
+
 ## Testing the packaged app's links
 
 To check that macOS hands `mailto:` or `dispatch:` links to a packaged build without a window on the user's screen:

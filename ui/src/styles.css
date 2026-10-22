@@ -3039,6 +3039,12 @@ a.file:hover {
   margin: 0;
 }
 
+/* What Settings must warn of, such as secrets kept without a keyring. */
+.setting-warning {
+  margin: 0 0 var(--s4);
+  color: var(--danger);
+}
+
 .account-row {
   width: 100%;
   display: flex;

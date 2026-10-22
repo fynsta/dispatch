@@ -1,7 +1,8 @@
 import { Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { t, tx } from './i18n'
-import { byId, clashes, commanded, DEFAULT_KEYMAP, keymapOf, keyOf, refused, SHORTCUTS, type Keymap } from './keys'
+import { byId, clashes, commanded, DEFAULT_KEYMAP, keymapOf, keyOf, refused, shown as asShown, SHORTCUTS, type Keymap } from './keys'
+import { mac } from './platform'
 import { Hint } from './Settings'
 import { spoken } from './Shortcuts'
 
@@ -98,7 +99,9 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
           second: <kbd key="second">I</kbd>,
         })}{' '}
         {tx('{esc} stops.', { esc: <kbd key="esc">Esc</kbd> })}{' '}
-        {tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })}
+        {mac
+          ? tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })
+          : tx('↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the system’s.', { esc: <kbd key="esc">Esc</kbd>, tab: <kbd key="tab">Tab</kbd> })}
       </Hint>
       <div className="key-tools">
         <input type="search" placeholder={t('Find a shortcut or a key')} aria-label={t('Find a shortcut')} value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -127,7 +130,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
                       {keymap[id].map((key) => (
                         <span key={key} className="key-chip">
                           <button className="key" aria-label={t('Change {key} for {name}', { key: spoken(key), name })} onClick={() => setRecording({ id, replacing: key })} {...waiting(key)}>
-                            <kbd>{here?.replacing === key ? (here.first ? `${here.first} …` : t('Press keys')) : key}</kbd>
+                            <kbd>{here?.replacing === key ? (here.first ? `${asShown(here.first)} …` : t('Press keys')) : asShown(key)}</kbd>
                           </button>
                           <button className="icon small" aria-label={t('Remove {key} from {name}', { key: spoken(key), name })} onClick={() => remove(id, key)}>
                             <X size={12} />
@@ -135,13 +138,13 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
                         </span>
                       ))}
                       <button className={here && !here.replacing ? 'key adding' : 'icon small'} aria-label={t('Add a key to {name}', { name })} onClick={() => setRecording({ id })} {...waiting(undefined)}>
-                        {here && !here.replacing ? <kbd>{here.first ? `${here.first} …` : t('Press keys')}</kbd> : <Plus size={13} />}
+                        {here && !here.replacing ? <kbd>{here.first ? `${asShown(here.first)} …` : t('Press keys')}</kbd> : <Plus size={13} />}
                       </button>
                       {!same(keymap[id], DEFAULT_KEYMAP[id]) && (
                         <button
                           className="icon small"
                           aria-label={t('Reset {name}', { name })}
-                          title={DEFAULT_KEYMAP[id].length ? t('Back to {keys}', { keys: DEFAULT_KEYMAP[id].join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
+                          title={DEFAULT_KEYMAP[id].length ? t('Back to {keys}', { keys: DEFAULT_KEYMAP[id].map((k) => asShown(k)).join(', ') }) : t('Back to no key')} onClick={() => reset(id)}>
                           <RotateCcw size={12} />
                         </button>
                       )}

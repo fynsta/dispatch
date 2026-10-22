@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import type { Account, Notifications, Settings } from './api'
 import type { Appearance } from './appearance'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
+import { shown } from './keys'
+import { computer, system } from './platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'searches' | 'ai'
 
@@ -108,15 +110,18 @@ export function GeneralSettings({
   settings,
   mailApp,
   login,
+  keyring = true,
   onMakeDefault,
   onLogin,
   onSave,
 }: {
   settings: Settings
-  /** Whether Dispatch opens mail links on this Mac; null where it cannot, outside the Mac app. */
+  /** Whether Dispatch opens mail links on this computer; null where it cannot, outside the app. */
   mailApp: 'default' | 'other' | null
-  /** Whether Dispatch opens as you log in to this Mac; null where it cannot, outside the Mac app. */
+  /** Whether Dispatch opens as you log in; null where it cannot, outside the app. */
   login: boolean | null
+  /** Whether a keyring keeps the key passwords are encrypted with; on Linux there may be none. */
+  keyring?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onSave: (changes: Partial<Settings>) => void
@@ -125,19 +130,25 @@ export function GeneralSettings({
     <div className="general">
       <h2>{t('General')}</h2>
 
+      {!keyring && (
+        <p className="setting-warning">
+          {t('No keyring is running, so passwords and keys are kept with one that anyone who can read your files could use. Install GNOME Keyring or KWallet, and start Dispatch again.')}
+        </p>
+      )}
+
       <Choice
         label={t('Language')}
         value={settings.language ?? 'system'}
         options={[['system', t('System')] as ['system', string], ...LANGUAGES]}
         onChange={(language) => onSave({ language })}
       />
-      <Hint>{t('System follows the language macOS shows in, where Dispatch has it; English otherwise.')}</Hint>
+      <Hint>{t(LANGUAGE_FOLLOWS[system])}</Hint>
 
       {mailApp && (
         <div className="stacked">
           <span>{t('Mail links')}</span>
           {mailApp === 'default' ? (
-            <p className="setting-status">{t('Dispatch opens mailto: links on this Mac.')}</p>
+            <p className="setting-status">{computer(t('Dispatch opens mailto: links on this Mac.'))}</p>
           ) : (
             <button className="ghost" onClick={onMakeDefault}>
               {t('Make Dispatch the default mail app')}
@@ -149,12 +160,12 @@ export function GeneralSettings({
       {login !== null && (
         <>
           <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
-          <Hint>{t('So mail and notifications are there from the start. macOS lists it under Login Items too.')}</Hint>
+          <Hint>{t(LOGIN_ITEMS[system])}</Hint>
         </>
       )}
 
       <Choice
-        label={t('Dock')}
+        label={t(BADGE_PLACE[system])}
         value={settings.badge ?? 'count'}
         options={[
           ['count', t('Number unread')],
@@ -171,7 +182,7 @@ export function GeneralSettings({
         options={[
           ['open', t('When it opens')],
           ['later', t('After 3 seconds')],
-          ['never', t('Only with ⇧U')],
+          ['never', shown(t('Only with ⇧U'))],
         ]}
         onChange={(markRead) => onSave({ markRead })}
       />
@@ -188,6 +199,34 @@ export function GeneralSettings({
   )
 }
 
+/** Where Dispatch's icon shows unread mail. */
+const BADGE_PLACE = { mac: phrase('Dock'), windows: phrase('Taskbar'), linux: phrase('Launcher') }
+
+// What each system does itself: where it lists what opens at login, how it shows notifications, and the language and
+// the light or dark it follows.
+const LOGIN_ITEMS = {
+  mac: phrase('So mail and notifications are there from the start. macOS lists it under Login Items too.'),
+  windows: phrase('So mail and notifications are there from the start. Windows lists it under Startup apps too.'),
+  linux: phrase('So mail and notifications are there from the start. It is in your desktop’s autostart too.'),
+}
+const NOTIFICATIONS = {
+  mac: phrase(
+    'While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.',
+  ),
+  windows: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb are Windows’, in Settings → System → Notifications.'),
+  linux: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.'),
+}
+const LANGUAGE_FOLLOWS = {
+  mac: phrase('System follows the language macOS shows in, where Dispatch has it; English otherwise.'),
+  windows: phrase('System follows the language Windows shows in, where Dispatch has it; English otherwise.'),
+  linux: phrase('System follows the language your desktop shows in, where Dispatch has it; English otherwise.'),
+}
+const FOLLOWS = {
+  mac: phrase('System follows macOS as it changes between light and dark.'),
+  windows: phrase('System follows Windows as it changes between light and dark.'),
+  linux: phrase('System follows your desktop as it changes between light and dark.'),
+}
+
 /**
  * Which new mail notifies while Dispatch is in the background: on or off, with a sound or without, from everyone or only
  * people you’ve written to, and in which accounts. How they look is macOS’s. Saved as each changes.
@@ -202,9 +241,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
       <h2>{t('Notifications')}</h2>
       <Switch label={t('Notify of new mail')} checked={on} onChange={(on) => set({ on })} />
       <Hint>
-        {t(
-          'While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.',
-        )}
+        {t(NOTIFICATIONS[system])}
       </Hint>
 
       {on && (
@@ -259,7 +296,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         ]}
         onChange={(theme) => set({ theme })}
       />
-      <Hint>{t('System follows macOS as it changes between light and dark.')}</Hint>
+      <Hint>{t(FOLLOWS[system])}</Hint>
 
       <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
       <Hint>{t('Either way, the sun or moon at a message’s top right switches it between its own colors and dark ones.')}</Hint>

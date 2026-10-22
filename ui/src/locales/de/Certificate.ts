@@ -16,4 +16,6 @@ export default {
     'Ein Zertifikat signiert deine E-Mails, damit andere sehen, dass sie von dir sind, und öffnet an dich verschlüsselte E-Mails. Deine Hochschule oder Firma stellt dir vielleicht eines aus; die Schlüsselbundverwaltung exportiert es als .p12-Datei.',
   'Add certificate…': 'Zertifikat hinzufügen …',
   'Certificate file': 'Zertifikatsdatei',
+  'A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.':
+    'Ein Zertifikat signiert deine E-Mails, damit andere sehen, dass sie von dir sind, und öffnet an dich verschlüsselte E-Mails. Deine Hochschule oder Firma stellt dir vielleicht eines aus, als .p12-Datei.',
 } satisfies Record<string, string>

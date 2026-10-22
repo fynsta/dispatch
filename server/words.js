@@ -23,6 +23,11 @@ export const GERMAN = {
   'In {n} minutes, {time}': 'In {n} Minuten, {time}',
   'Untitled event': 'Ereignis ohne Titel',
   Join: 'Teilnehmen',
+  // main.js: the tray's menu and its tooltip, on Windows and Linux.
+  'Open Dispatch': 'Dispatch öffnen',
+  'Quit Dispatch': 'Dispatch beenden',
+  'Unread mail': 'Ungelesene E-Mails',
+  '{n} unread': '{n} ungelesen',
   // main.js: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
   'Appearance…': 'Erscheinungsbild…',

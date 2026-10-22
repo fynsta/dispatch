@@ -1,15 +1,22 @@
-import { app, BrowserWindow, Menu, nativeTheme, Notification, session, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, Tray } from 'electron'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startServer } from './server/index.js'
 import { language, setLanguage, t } from './server/words.js'
 
 // Without a window the backend serves the UI to a browser, for development.
 const headless = process.env.DISPATCH_HEADLESS === '1'
+// On Windows and Linux Dispatch has the system's frame and menu bar, an icon in the tray that keeps it running with
+// every window closed, and gets links as an argument; on a Mac, the Dock does that and links come as events.
+const mac = process.platform === 'darwin'
+const windows = process.platform === 'win32'
+const icon = (name) => fileURLToPath(new URL(`./assets/${name}`, import.meta.url))
 
 app.setName('Dispatch')
+// Windows shows notifications only from an app with an ID, the one its installer gives the shortcut.
+if (windows) app.setAppUserModelId('com.fynsta.dispatch')
 let origin
 let server
 // A link that launched Dispatch comes before the server is up, and is opened once it is.
@@ -17,16 +24,28 @@ let launchedBy = null
 // Notifications are kept until they close: one that is collected takes its buttons' handlers with it.
 const notifications = new Set()
 
-// Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes; it becomes the
-// default only when asked to, from ⌘K, since macOS has the user confirm that and it is theirs to choose.
-// dispatch: links are its own, for Shortcuts and scripts; the window reads them, and they only ever open something.
-app.on('open-url', (event, url) => {
+// Dispatch is offered for mail links by the CFBundleURLTypes that scripts/package.sh writes, and on Windows and Linux
+// by what its installer registers (package.json's `build`); it becomes the default only when asked to, from ⌘K, since
+// the system has the user confirm that and it is theirs to choose. dispatch: links are its own, for Shortcuts and
+// scripts; the window reads them, and they only ever open something. Whether `url` was one of them.
+function openLink(url) {
   const type = /^mailto:/i.test(url) ? 'mailto' : /^dispatch:/i.test(url) ? 'link' : null
-  if (!type) return
-  event.preventDefault()
+  if (!type) return false
   if (server) show({ type, url })
   else launchedBy = { type, url }
-})
+  return true
+}
+app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
+
+// Windows and Linux start Dispatch again for a link, with the link among its arguments: the second hands them to the
+// first and quits. A headless backend runs beside others, for demos.
+const linkIn = (argv) => argv.find((arg) => /^(mailto|dispatch):/i.test(arg))
+const second = !mac && !headless && !app.requestSingleInstanceLock()
+if (second) app.quit()
+else if (!mac && !headless) {
+  app.on('second-instance', (event, argv) => openLink(linkIn(argv) ?? '') || (server && show()))
+  openLink(linkIn(process.argv) ?? '')
+}
 
 // Drafts in windows of their own, by the ID the server gave each; every other window but a page being printed is a main one.
 const drafts = new Map()
@@ -48,13 +67,15 @@ function openWindow() {
     height: 800,
     minWidth: 720,
     minHeight: 480,
-    titleBarStyle: 'hiddenInset',
+    // Off the Mac, the system's frame, whose menu bar Alt shows.
+    ...(mac ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
   })
   keepLinksOut(window)
   offerSpelling(window)
   window.loadURL(origin)
+  if (windows && badged) window.setOverlayIcon(dot(), badgeWords(badged))
   return window
 }
 
@@ -103,6 +124,7 @@ function openDraft(id) {
     minHeight: 360,
     ...(before && { x, y }),
     title: t('New message'),
+    ...(!mac && { autoHideMenuBar: true, icon: icon('Dispatch.png') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12171b' : '#ffffff',
     webPreferences: { sandbox: true, contextIsolation: true },
   })
@@ -206,10 +228,13 @@ function alert(text) {
 // The keys given other shortcuts in Settings → Shortcuts, by shortcut, as the UI keeps them; see ui/src/keys.ts.
 let keys = {}
 
-/** A key as the UI writes it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as "G I" has none. */
+/**
+ * A key as the UI writes it, "⇧M" or "⌥⌘U", as the menu bar does, "Shift+M" or "Alt+Cmd+U"; a sequence such as "G I" has
+ * none. Off the Mac ⌘ is Ctrl and ⌃ the Windows or Super key, as the UI takes them there.
+ */
 function acceleratorOf(key) {
   if (!key || key.includes(' ')) return undefined
-  const words = { '⌃': 'Ctrl', '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Cmd' }
+  const words = { '⌃': mac ? 'Ctrl' : 'Super', '⌥': 'Alt', '⇧': 'Shift', '⌘': mac ? 'Cmd' : 'Ctrl' }
   const named = { '↵': 'Enter', '⌫': 'Backspace', '⌦': 'Delete', '←': 'Left', '→': 'Right', '↑': 'Up', '↓': 'Down', '+': 'Plus' }
   const mods = /^[⌃⌥⇧⌘]*/.exec(key)[0]
   const rest = key.slice(mods.length)
@@ -221,80 +246,91 @@ function acceleratorOf(key) {
  * palette would. The window sees every key first and handles its own, so a shortcut that reaches the menu is one it
  * left alone, such as C typed into the composer: only a click on the item runs the command. The menu's own keys, such
  * as ⌘R for Refresh, are ones the window never handles, and run it either way, as long as they have ⌘ or ⌃. Each item
- * shows the key of its shortcut, `accelerator` unless Settings → Shortcuts gave it others.
+ * shows the key of its shortcut, `accelerator` unless Settings → Shortcuts gave it others. Windows and Linux would take
+ * the keys before the window does, C from the composer among them, so there an item only shows the window's keys.
+ *
+ * On a Mac the settings are in the app menu; elsewhere, in File, with Quit, and About is in Help.
  */
 function setMenu() {
   const command = (label, id, accelerator, own = false) => {
     const key = id in keys ? acceleratorOf(keys[id].find((k) => !k.includes(' '))) : accelerator
-    const commanded = /Cmd|Ctrl/.test(key ?? '')
-    return { label, accelerator: key, click: (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || show({ type: 'command', id }) }
+    const commanded = /Cmd|Ctrl|Super/.test(key ?? '')
+    const click = (item, window, event) => (event?.triggeredByAccelerator && !(own && commanded)) || show({ type: 'command', id })
+    return { label, accelerator: key, ...(!mac && { registerAccelerator: own }), click }
   }
   const separator = { type: 'separator' }
   // Electron names the standard items in English whatever the language, so in another they are named here.
   const english = language() === 'en'
   const standard = (role, label, submenu) => (english ? { role } : { role, label: t(label, { name: app.name }), ...(submenu && { submenu }) })
+  const settings = [
+    command(t('Settings…'), 'settings', 'CmdOrCtrl+,'),
+    command(t('Appearance…'), 'appearance'),
+    command(t('Signatures, Snippets and Templates…'), 'writing'),
+    command(t('Send-as Addresses…'), 'identities'),
+  ]
+  const file = [
+    command(t('Compose'), 'compose', 'C'),
+    command(t('Search'), 'search', '/'),
+    command(t('Save Search…'), 'save-search', 'CmdOrCtrl+S'),
+    separator,
+    command(t('Save as PDF…'), 'save-pdf'),
+    command(t('Save as .eml…'), 'save-eml'),
+    command(t('Save Conversation as mbox…'), 'save-mbox'),
+    command(t('Print…'), 'print', 'CmdOrCtrl+P'),
+    separator,
+    command(t('Import Mail into This Folder…'), 'import-mail'),
+    command(t('Export This Folder as mbox…'), 'export-folder'),
+    separator,
+    command(t('Add Account…'), 'add-account'),
+    separator,
+  ]
+  const edit = [
+    standard('undo', 'Undo'),
+    standard('redo', 'Redo'),
+    separator,
+    standard('cut', 'Cut'),
+    standard('copy', 'Copy'),
+    standard('paste', 'Paste'),
+    standard('pasteAndMatchStyle', 'Paste and Match Style'),
+    standard('delete', 'Delete'),
+    standard('selectAll', 'Select All'),
+  ]
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      {
-        role: 'appMenu',
-        submenu: [
-          standard('about', 'About {name}'),
-          separator,
-          command(t('Settings…'), 'settings', 'CmdOrCtrl+,'),
-          command(t('Appearance…'), 'appearance'),
-          command(t('Signatures, Snippets and Templates…'), 'writing'),
-          command(t('Send-as Addresses…'), 'identities'),
-          separator,
-          standard('services', 'Services'),
-          separator,
-          standard('hide', 'Hide {name}'),
-          standard('hideOthers', 'Hide Others'),
-          standard('unhide', 'Show All'),
-          separator,
-          standard('quit', 'Quit {name}'),
-        ],
-      },
-      {
-        label: t('File'),
-        submenu: [
-          command(t('Compose'), 'compose', 'C'),
-          command(t('Search'), 'search', '/'),
-          command(t('Save Search…'), 'save-search', 'CmdOrCtrl+S'),
-          separator,
-          command(t('Save as PDF…'), 'save-pdf'),
-          command(t('Save as .eml…'), 'save-eml'),
-          command(t('Save Conversation as mbox…'), 'save-mbox'),
-          command(t('Print…'), 'print', 'CmdOrCtrl+P'),
-          separator,
-          command(t('Import Mail into This Folder…'), 'import-mail'),
-          command(t('Export This Folder as mbox…'), 'export-folder'),
-          separator,
-          command(t('Add Account…'), 'add-account'),
-          separator,
-          standard('close', 'Close Window'),
-        ],
-      },
+      ...(mac
+        ? [
+            {
+              role: 'appMenu',
+              submenu: [
+                standard('about', 'About {name}'),
+                separator,
+                ...settings,
+                separator,
+                standard('services', 'Services'),
+                separator,
+                standard('hide', 'Hide {name}'),
+                standard('hideOthers', 'Hide Others'),
+                standard('unhide', 'Show All'),
+                separator,
+                standard('quit', 'Quit {name}'),
+              ],
+            },
+            { label: t('File'), submenu: [...file, standard('close', 'Close Window')] },
+          ]
+        : [{ label: t('File'), submenu: [...file, ...settings, separator, standard('close', 'Close Window'), standard('quit', 'Quit {name}')] }]),
       standard('editMenu', 'Edit', [
-        standard('undo', 'Undo'),
-        standard('redo', 'Redo'),
-        separator,
-        standard('cut', 'Cut'),
-        standard('copy', 'Copy'),
-        standard('paste', 'Paste'),
-        standard('pasteAndMatchStyle', 'Paste and Match Style'),
-        standard('delete', 'Delete'),
-        standard('selectAll', 'Select All'),
-        separator,
-        { label: t('Speech'), submenu: [standard('startSpeaking', 'Start Speaking'), standard('stopSpeaking', 'Stop Speaking')] },
+        ...edit,
+        // Speaking is the Mac's.
+        ...(mac ? [separator, { label: t('Speech'), submenu: [standard('startSpeaking', 'Start Speaking'), standard('stopSpeaking', 'Stop Speaking')] }] : []),
       ]),
       {
         label: t('View'),
         submenu: [
           command(t('Command Palette'), 'palette', 'CmdOrCtrl+K'),
-          command(t('Show or Hide Sidebar'), 'sidebar', 'Ctrl+Cmd+S'),
+          command(t('Show or Hide Sidebar'), 'sidebar', mac ? 'Ctrl+Cmd+S' : 'Ctrl+Shift+S'),
           command(t('Show or Hide Person Panel'), 'person-panel', 'I'),
           separator,
-          command(t('Refresh'), 'refresh', 'Cmd+R', true),
+          command(t('Refresh'), 'refresh', 'CmdOrCtrl+R', true),
           separator,
           standard('togglefullscreen', 'Toggle Full Screen'),
         ],
@@ -306,16 +342,75 @@ function setMenu() {
           command(t('Snooze…'), 'snooze', 'H'),
           command(t('Mute or Unmute'), 'mute', 'Shift+M'),
           separator,
-          command(t('Unsubscribe'), 'unsubscribe', 'Cmd+U'),
+          command(t('Unsubscribe'), 'unsubscribe', 'CmdOrCtrl+U'),
           command(t('Mark as Spam'), 'spam', '!'),
           separator,
-          command(t('Show Original'), 'source', 'Alt+Cmd+U'),
+          command(t('Show Original'), 'source', 'Alt+CmdOrCtrl+U'),
         ],
       },
-      standard('windowMenu', 'Window', [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, standard('front', 'Bring All to Front')]),
-      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?')] },
+      mac
+        ? standard('windowMenu', 'Window', [standard('minimize', 'Minimize'), standard('zoom', 'Zoom'), separator, standard('front', 'Bring All to Front')])
+        : standard('windowMenu', 'Window', [standard('minimize', 'Minimize')]),
+      { ...standard('help', 'Help'), submenu: [command(t('Keyboard Shortcuts'), 'shortcuts', '?'), ...(mac ? [] : [separator, standard('about', 'About {name}')])] },
     ]),
   )
+  setTrayMenu()
+}
+
+/**
+ * Off the Mac, Dispatch's icon in the tray: a click brings the window forward, and its menu writes or quits. With it,
+ * Dispatch keeps running with every window closed, for mail's notifications and events' reminders, as on a Mac.
+ */
+let tray = null
+function keepInTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(icon('Dispatch.png')).resize({ width: windows ? 16 : 22 }))
+  } catch {
+    // A Linux desktop without a tray: closing the last window quits.
+    return
+  }
+  tray.setToolTip('Dispatch')
+  setTrayMenu()
+  tray.on('click', () => show())
+}
+
+/** The tray's menu, in the language Dispatch shows; set again as the menu bar is. */
+function setTrayMenu() {
+  tray?.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: t('Open Dispatch'), click: () => show() },
+      { label: t('Compose'), click: () => show({ type: 'command', id: 'compose' }) },
+      { type: 'separator' },
+      { label: t('Quit Dispatch'), role: 'quit' },
+    ]),
+  )
+}
+
+/**
+ * What the server says of unread mail, "3", "•" or "": on the Dock icon; on Windows a dot on the taskbar's, on Linux the
+ * count on the launcher's where it has one, and in the tray's tooltip on both.
+ */
+let badged = ''
+const badgeWords = (text) => (text === '•' ? t('Unread mail') : t('{n} unread', { n: text }))
+function badge(text) {
+  badged = text
+  if (mac) return app.dock?.setBadge(text)
+  tray?.setToolTip(text ? `Dispatch: ${badgeWords(text)}` : 'Dispatch')
+  if (windows) for (const window of mainWindows()) window.setOverlayIcon(text ? dot() : null, text ? badgeWords(text) : '')
+  else app.setBadgeCount(Number(text) || 0)
+}
+
+/** A red dot for the taskbar's icon, 16 pixels across, its edge smoothed. */
+function dot() {
+  const size = 16
+  const pixels = Buffer.alloc(size * size * 4)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const cover = Math.max(0, Math.min(1, 7.5 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)))
+      // BGRA, premultiplied: #e5484d.
+      pixels.set([0x4d, 0x48, 0xe5, 255].map((c) => Math.round(c * cover)), (y * size + x) * 4)
+    }
+  return nativeImage.createFromBitmap(pixels, { width: size, height: size })
 }
 
 // Quick Look reads files, so an attachment is written to a folder of Dispatch's own, emptied when it quits.
@@ -404,6 +499,7 @@ const windowsInPage = {
 app.on('will-quit', () => previews && rmSync(previews, { recursive: true, force: true }))
 
 app.whenReady().then(async () => {
+  if (second) return
   if (headless) app.dock?.hide()
   server = await startServer({
     // DISPATCH_PORT lets a second backend run beside another, as scripts/demo does.
@@ -411,7 +507,7 @@ app.whenReady().then(async () => {
     token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
-    onBadge: (text) => app.dock?.setBadge(text),
+    onBadge: badge,
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
     onReminder: headless ? undefined : remind,
@@ -423,7 +519,9 @@ app.whenReady().then(async () => {
     desktop: headless
       ? { pdf, print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined, windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined }
       : {
-          quickLook,
+          quickLook: mac ? quickLook : undefined,
+          // Without a keyring, Linux encrypts secrets with a key that is the same for everyone, which Settings says.
+          keyring: !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text'),
           mailApp: app.isPackaged ? mailApp : undefined,
           login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
@@ -445,22 +543,38 @@ app.whenReady().then(async () => {
     return
   }
   setMenu()
+  if (!mac) keepInTray()
   show(launchedBy)
   launchedBy = null
   app.on('activate', () => mainWindows().length || openWindow())
 })
 
-// Opening at login, as Settings → General asks; macOS keeps it, and lists it in its Login Items too.
-const login = {
-  on: () => app.getLoginItemSettings().openAtLogin,
-  set: (on) => app.setLoginItemSettings({ openAtLogin: on }),
-}
+// Opening at login, as Settings → General asks; macOS and Windows keep it, and list it in their Login Items and Startup
+// apps too. On Linux it is a file in the desktop's autostart folder, which runs the AppImage where it is one.
+const autostart = () => join(app.getPath('appData'), 'autostart', 'dispatch.desktop')
+const login =
+  mac || windows
+    ? { on: () => app.getLoginItemSettings().openAtLogin, set: (on) => app.setLoginItemSettings({ openAtLogin: on }) }
+    : {
+        on: () => existsSync(autostart()),
+        set: (on) => {
+          if (!on) return rmSync(autostart(), { force: true })
+          mkdirSync(dirname(autostart()), { recursive: true })
+          const exec = process.env.APPIMAGE ?? process.execPath
+          writeFileSync(autostart(), `[Desktop Entry]\nType=Application\nName=Dispatch\nExec="${exec.replace(/(["\\`$])/g, '\\$1')}"\nX-GNOME-Autostart-enabled=true\n`)
+        },
+      }
 
+// Windows has the user pick the mail app in its Settings, which open at Default apps once Dispatch is listed there.
 const mailApp = {
   isDefault: () => app.isDefaultProtocolClient('mailto'),
-  makeDefault: () => app.setAsDefaultProtocolClient('mailto'),
+  makeDefault: () => {
+    app.setAsDefaultProtocolClient('mailto')
+    if (windows) shell.openExternal('ms-settings:defaultapps')
+  },
 }
 
+// On a Mac the Dock keeps Dispatch running with every window closed, elsewhere the tray does; without one, it quits.
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  if (!mac && !tray) app.quit()
 })

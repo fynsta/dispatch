@@ -20,6 +20,9 @@ globalThis.IntersectionObserver ??= NoIntersections as unknown as typeof Interse
 // The light scheme, as on a Mac set to it; a test of the dark one stubs matchMedia.
 window.matchMedia ??= (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
 
+// A Mac, whichever system the tests run on: keys show as ⌘K, and words say "this Mac". keys.test.ts tries the others.
+Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+
 // Real timers first, so a test that failed with fake ones cannot leave them to the next.
 afterEach(() => {
   vi.useRealTimers()

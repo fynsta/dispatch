@@ -1,0 +1,62 @@
+name: CI
+
+# Tests Dispatch on Linux and Windows and builds their installers: an AppImage and a .deb, and a Windows setup .exe,
+# which each run keeps for a week. The Mac app is built and tested on the Mac (scripts/package.sh).
+on:
+  push:
+    paths-ignore:
+      - 'site/**'
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and package on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: linux
+            runner: ubuntu-latest
+          - system: windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version of Node in Electron 45, which has node:sqlite.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      # Docker runs Linux containers only on the Linux runner.
+      - name: Test against Dovecot, Mailpit and Radicale
+        if: matrix.system == 'linux'
+        run: npm run test:servers
+
+      - run: npm run package:${{ matrix.system }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dispatch-${{ matrix.system }}
+          path: |
+            dist/installers/*.exe
+            dist/installers/*.AppImage
+            dist/installers/*.deb
+          if-no-files-found: error
+          retention-days: 7

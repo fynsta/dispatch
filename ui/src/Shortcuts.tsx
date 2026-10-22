@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import { phrase, t } from './i18n'
-import { Keys, type Keymap } from './keys'
+import { Keys, shown, type Keymap } from './keys'
 
 /** A line of the sheet: the shortcuts it shows the keys of, by ID (see keys.ts), or keys that never change, and what they do. */
 // In English, as are the few keys written out; `t` gives them in the language shown.
@@ -46,7 +46,7 @@ const GROUPS: [string, Line[]][] = [
       [['undo'], phrase('Undo')],
       [['print'], phrase('Print, reading')],
       [['compose'], phrase('Compose')],
-      [['compose-window'], phrase('Compose in its own window, in the Mac app')],
+      [['compose-window'], phrase('Compose in its own window, in the app')],
       [['reply', 'reply-all', 'forward'], phrase('Reply / reply all / forward')],
       ['⌘↵', phrase('Send')],
       ['⌘⇧↵', phrase('Send later')],
@@ -54,7 +54,7 @@ const GROUPS: [string, Line[]][] = [
       ['⌘⇧S', phrase('Send signed / unsigned')],
       ['⌘⇧E', phrase('Send encrypted / unencrypted')],
       ['⌘⇧L', phrase('Send password-protected / as it is')],
-      ['⌘⇧O', phrase('Open the draft in its own window, in the Mac app')],
+      ['⌘⇧O', phrase('Open the draft in its own window, in the app')],
     ],
   ],
   [
@@ -110,10 +110,10 @@ const GROUPS: [string, Line[]][] = [
   ],
 ]
 
-/** "G I" as the sheet says it: "G then I". */
+/** "G I" as the sheet says it: "G then I", its modifiers as the system says them. */
 export const spoken = (key: string) => {
-  const [first, second] = key.split(' ')
-  return second ? t('{first} then {second}', { first, second }) : key
+  const [first, second] = shown(key).split(' ')
+  return second ? t('{first} then {second}', { first, second }) : first
 }
 
 /**
@@ -146,7 +146,7 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
             <section key={title}>
               <h3>{t(title)}</h3>
               {lines.map(([ids, label]) => {
-                const key = typeof ids === 'string' ? t(ids) : keysOf(keymap, ids)
+                const key = typeof ids === 'string' ? shown(t(ids)) : keysOf(keymap, ids)
                 return (
                   key && (
                     <div key={label} className="shortcut">

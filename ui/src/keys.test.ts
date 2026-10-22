@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { asCommand, clashes, DEFAULT_KEYMAP, keymapOf, keyOf, lookup, refused, SHORTCUTS } from './keys'
+import { describe, expect, it, vi } from 'vitest'
+import { asCommand, clashes, DEFAULT_KEYMAP, keymapOf, keyOf, lookup, refused, shown, SHORTCUTS } from './keys'
 
 const down = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init })
 
@@ -85,5 +85,51 @@ describe('the keymap', () => {
     expect(refused('Esc')).toBe('Esc always does what it does')
     expect(refused('⌘Q')).toBe('⌘Q is the Mac’s')
     expect(refused('⌘⌫')).toBeUndefined()
+  })
+})
+
+describe('off the Mac', () => {
+  const pc = (key: string, init: Partial<KeyboardEvent> = {}) => keyOf({ key, code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...init }, false)
+
+  it('takes Ctrl for ⌘ and the Windows or Super key for ⌃, so a keymap means the same keys', () => {
+    expect(pc('k', { ctrlKey: true, code: 'KeyK' })).toBe('⌘K')
+    expect(pc('S', { ctrlKey: true, shiftKey: true, code: 'KeyS' })).toBe('⇧⌘S')
+    expect(pc('u', { ctrlKey: true, altKey: true, code: 'KeyU' })).toBe('⌥⌘U')
+    expect(pc('s', { metaKey: true, code: 'KeyS' })).toBe('⌃S')
+    expect(pc('1', { ctrlKey: true, code: 'Digit1' })).toBe('⌘1')
+  })
+
+  it('takes what AltGr types, which Windows reports as Ctrl and Alt, as the character', () => {
+    expect(pc('[', { ctrlKey: true, altKey: true, code: 'Digit8' })).toBe('[')
+    expect(pc('@', { ctrlKey: true, altKey: true, code: 'KeyQ' })).toBe('@')
+  })
+
+  it('shows keys as Windows and Linux say them', () => {
+    expect(shown('⌘K', 'windows')).toBe('Ctrl+K')
+    expect(shown('⌥⌘U', 'linux')).toBe('Ctrl+Alt+U')
+    expect(shown('⇧⌘↵', 'windows')).toBe('Ctrl+Shift+Enter')
+    expect(shown('⌃⌘S', 'windows')).toBe('Ctrl+Win+S')
+    expect(shown('⌃⌘S', 'linux')).toBe('Ctrl+Super+S')
+    expect(shown('⇧Space', 'linux')).toBe('Shift+Space')
+    expect(shown('# or ⌘⌫', 'windows')).toBe('# or Ctrl+Backspace')
+    expect(shown('No folders yet; ⌘K → New folder makes one.', 'linux')).toBe('No folders yet; Ctrl+K → New folder makes one.')
+    expect(shown('G I', 'windows')).toBe('G I')
+    expect(shown('⌘K', 'mac')).toBe('⌘K')
+  })
+
+  it('hides the sidebar with Ctrl+Shift+S, and refuses Alt+F4', async () => {
+    vi.resetModules()
+    Object.defineProperty(navigator, 'platform', { value: 'Win32', configurable: true })
+    try {
+      const keys = await import('./keys')
+      expect(keys.DEFAULT_KEYMAP.sidebar).toEqual(['⇧⌘S'])
+      expect(keys.SHORTCUTS.flatMap((s) => s.keys).filter((key) => keys.refused(key))).toEqual([])
+      for (const s of keys.SHORTCUTS) for (const key of s.keys) expect(keys.clashes(keys.DEFAULT_KEYMAP, s.id, key)).toEqual([])
+      expect(keys.refused('⌥F4')).toBe('Alt+F4 is the system’s')
+      expect(keys.refused('⌘Q')).toBe('Ctrl+Q is the system’s')
+    } finally {
+      Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
+      vi.resetModules()
+    }
   })
 })

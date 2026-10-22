@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { shown } from './keys'
 
 /** How long the pointer rests on a control before its tip shows; the browser's own waits about a second. */
 const DELAY = 300
@@ -107,7 +108,7 @@ export function Tooltip() {
   return (
     <div ref={ref} className="tooltip" role="tooltip">
       <span>{tip.text}</span>
-      {tip.keys && <kbd>{tip.keys}</kbd>}
+      {tip.keys && <kbd>{shown(tip.keys)}</kbd>}
     </div>
   )
 }

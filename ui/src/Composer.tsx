@@ -11,6 +11,8 @@ import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
 import { MailFrame } from './Reader'
 import { When } from './When'
 import { describe, remindChoices, sendChoices } from './times'
+import { shown } from './keys'
+import { computer } from './platform'
 
 /** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
@@ -258,7 +260,7 @@ export function Composer(props: Props) {
         setStatus(t('Saved'))
       } catch (e) {
         const error = (e as Error).message
-        setStatus(kept ? t('Kept on this Mac, not in Drafts: {error}', { error }) : t('Not saved: {error}', { error }))
+        setStatus(kept ? computer(t('Kept on this Mac, not in Drafts: {error}', { error })) : t('Not saved: {error}', { error }))
       }
     })
     return saving.current
@@ -690,7 +692,7 @@ export function Composer(props: Props) {
           placeholder={[
             t('Write your message…'),
             (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
-            ai && t('⌘J writes it with AI.'),
+            ai && shown(t('⌘J writes it with AI.')),
           ]
             .filter(Boolean)
             .join(' ')}
@@ -832,7 +834,7 @@ export function Composer(props: Props) {
         )}
         <div className="composer-foot">
           <button className="primary" onClick={send}>
-            {t('Send')} <kbd>⌘↵</kbd>
+            {t('Send')} <kbd>{shown('⌘↵')}</kbd>
           </button>
           <button className="ghost" onClick={later} title={`${t('Send later')}  ⌘⇧↵`}>
             <Clock size={15} /> {t('Later')}

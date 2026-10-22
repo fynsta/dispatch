@@ -1,8 +1,17 @@
 import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Account, type Settings, type Snippet, type TemplateInfo } from './api'
-import { t, tx } from './i18n'
+import { phrase, t, tx } from './i18n'
+import { shown } from './keys'
+import { system } from './platform'
 import { Hint, Switch } from './Settings'
+
+/** Whose languages spelling is checked in. */
+const SPELLING = {
+  mac: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are macOS’s.'),
+  windows: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are Windows’.'),
+  linux: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it.'),
+}
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
@@ -50,7 +59,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       <h2>{t('Writing')}</h2>
 
       <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
-      <Hint>{t('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are macOS’s.')}</Hint>
+      <Hint>{t(SPELLING[system])}</Hint>
 
       <h3>{t('Signatures')}</h3>
       <p className="muted small">{t('Added below new messages, replies and forwards from the account.')}</p>
@@ -93,7 +102,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
       <p className="muted small">
         {tx('A whole message to start from, with its recipients, subject and files. Save one with Template in the composer; type {key} and its name in a message, or pick it in {palette}, to use it.', {
           key: <kbd key="key">;</kbd>,
-          palette: <kbd key="palette">⌘K</kbd>,
+          palette: <kbd key="palette">{shown('⌘K')}</kbd>,
         })}
       </p>
       {templates.map((template) => (

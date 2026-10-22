@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="How Dispatch, a keyboard-first mail client for the Mac, works: every feature, shortcut, command and link." />
+    <meta name="description" content="How Dispatch, a keyboard-first mail client for the Mac, Windows and Linux, works: every feature, shortcut, command and link." />
     <meta name="theme-color" content="#ffffff" />
     <title>Dispatch Reference</title>
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
@@ -63,6 +63,12 @@
             <pre><code>npm install
 npm run package</code></pre>
             <p>This installs Dispatch in <code>~/Applications</code>, ready to open.</p>
+            <p>
+              On Windows, <code>npm run package:windows</code> makes <code>Dispatch Setup.exe</code> in <code>dist/installers</code>, which installs it for you alone, with
+              a shortcut in the Start menu. On Linux, <code>npm run package:linux</code> makes an AppImage, which runs as it is, and a <code>.deb</code> for Debian and
+              Ubuntu. Each push to GitHub builds all three too. Neither is signed yet, so Windows warns before the first run: <strong>More info</strong> →
+              <strong>Run anyway</strong>.
+            </p>
 
             <h3>Add an account</h3>
             <p>
@@ -102,8 +108,28 @@ npm run package</code></pre>
             <h3>Make it your mail app</h3>
             <p>
               <kbd>⌘K</kbd> → <strong>Make Dispatch the default mail app</strong>, the button in Settings → General, or <strong>Open mail links in Dispatch</strong> in
-              the tour's last step makes it the app macOS opens <code>mailto:</code> links in.
+              the tour's last step makes it the app macOS opens <code>mailto:</code> links in. Windows has you pick it yourself: the same command opens its Default apps,
+              where Dispatch goes under MAILTO. On Linux it becomes your desktop's mail app at once.
             </p>
+
+            <h3>On Windows and Linux</h3>
+            <p>
+              Dispatch works the same, with the keys of a PC: <kbd>⌘</kbd> is Ctrl, <kbd>⌥</kbd> Alt and <kbd>⇧</kbd> Shift, and the app writes them so,
+              <kbd>Ctrl+K</kbd> for <kbd>⌘K</kbd>. The one key that differs is the sidebar's, <kbd>Ctrl+Shift+S</kbd>. Where this reference says the Mac, read your computer.
+            </p>
+            <ul>
+              <li>The window has the system's frame, and the menu bar shows while you hold Alt; the settings and Quit are in its File menu.</li>
+              <li>
+                An icon in the tray keeps Dispatch running with its window closed, so mail and reminders still notify; a click opens the window, and its menu writes a
+                message or quits. Unread mail shows as a dot on the taskbar's icon on Windows, and as a count on the launcher's on Linux desktops that have one.
+              </li>
+              <li>Settings → General opens Dispatch as you log in: through Startup apps on Windows, and your desktop's autostart on Linux.</li>
+              <li>
+                Passwords are encrypted with a key Windows keeps for your account, or your Linux keyring. Without a keyring running, Settings → General says so, as the
+                key is then the same for everyone: install GNOME Keyring or KWallet.
+              </li>
+              <li>Signed mail is checked against the authorities the system trusts. Attachments open in their own app, as there is no Quick Look.</li>
+            </ul>
           </div>
         </section>
 
@@ -281,7 +307,7 @@ npm run package</code></pre>
           </figure>
           <div class="prose">
             <ul>
-              <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; picks what the Dock icon shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
+              <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; picks what the Dock icon (the taskbar's or launcher's on Windows and Linux) shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
               <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
@@ -353,7 +379,7 @@ npm run package</code></pre>
           </div>
           <div class="prose">
             <h3>Attachments</h3>
-            <p>The eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look without saving it anywhere you'd have to clean up.</p>
+            <p>On a Mac, the eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look without saving it anywhere you'd have to clean up.</p>
 
             <h3>Printing and PDFs</h3>
             <p>
@@ -984,7 +1010,8 @@ npm run package</code></pre>
           <div class="prose wide">
             <p>
               <kbd>?</kbd> shows these in the app. Single letters work in the list and the reader; in the composer they stay letters. These are the keys Dispatch
-              comes with: Settings → Shortcuts, or <strong>Change shortcuts</strong> on the sheet <kbd>?</kbd> shows, gives any of them other keys.
+              comes with: Settings → Shortcuts, or <strong>Change shortcuts</strong> on the sheet <kbd>?</kbd> shows, gives any of them other keys. On Windows and
+              Linux, <kbd>⌘</kbd> is Ctrl, <kbd>⌥</kbd> Alt and <kbd>⇧</kbd> Shift, and <kbd>⌃⌘S</kbd> is <kbd>Ctrl+Shift+S</kbd>.
             </p>
             <div class="columns">
               <div>
@@ -1102,7 +1129,7 @@ npm run package</code></pre>
               the other, such as <kbd>G</kbd> <kbd>I</kbd>, make a sequence. A key another shortcut had moves over, and Settings says from which; the arrow beside a
               changed shortcut gives it its own keys back, and <strong>Reset all</strong> all of them. Commands without a key, such as Save as PDF, Filters or New folder,
               can be given one there. The new keys show everywhere the old ones did: in tooltips, the palette, the menu bar and the sheet <kbd>?</kbd> shows.
-              <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>↵</kbd>, <kbd>Esc</kbd> and <kbd>Tab</kbd> always do what they do, and the composer's keys are the Mac's own.
+              <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>↵</kbd>, <kbd>Esc</kbd> and <kbd>Tab</kbd> always do what they do, and the composer's keys are the system's own.
             </p>
           </div>
         </section>
@@ -1113,7 +1140,7 @@ npm run package</code></pre>
             <h3>mailto:</h3>
             <p>
               Dispatch opens <code>mailto:</code> links in the composer, with To, Cc, Bcc, Subject and the body filled in, also when the link starts it. <kbd>⌘K</kbd> → <strong>Make
-              Dispatch the default mail app</strong> makes it the app macOS opens them in.
+              Dispatch the default mail app</strong> makes it the app macOS opens them in, or, on Windows, opens Default apps to pick it under MAILTO.
             </p>
 
             <h3>dispatch:</h3>
@@ -1143,6 +1170,7 @@ npm run package</code></pre>
 open 'dispatch://search?q=from%3Aanna+has%3Aattachment&amp;account=me@work.com'
 open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'
 open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:00&amp;location=Caf%C3%A9+Rosa'</code></pre>
+            <p>On Windows <code>start "" "dispatch://…"</code> opens them, and on Linux <code>xdg-open 'dispatch://…'</code>.</p>
 
             <h3>Notifications</h3>
             <p>
@@ -1153,7 +1181,7 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
             <p>
               Settings → Notifications turns them off, or keeps them to mail from people you've written to, so newsletters and strangers come in quietly; it
               also leaves out the sound, or, with several accounts, some of them. Muted conversations and feeds never notify. The Dock icon shows how many
-              messages in the inboxes are unread, or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
+              messages in the inboxes are unread (on Windows, the taskbar's a dot), or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
               Events remind with a notification of their own: see <a href="#calendar">Calendar</a>.
             </p>
           </div>
@@ -1185,7 +1213,7 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
+              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, or one Windows or your Linux keyring keeps, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>
           </div>

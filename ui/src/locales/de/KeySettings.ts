@@ -22,4 +22,6 @@ export default {
   'Reset {name}': '„{name}“ zurücksetzen',
   'Back to {keys}': 'Zurück zu {keys}',
   'Back to no key': 'Zurück zu keiner Taste',
+  '↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the system’s.':
+    '↑ ↓, ↵, {esc} und {tab} haben immer ihre feste Funktion, und im Editor gelten die Tasten des Systems.',
 } satisfies Record<string, string>

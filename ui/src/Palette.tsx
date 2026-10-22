@@ -1,6 +1,7 @@
 import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { t } from './i18n'
+import { shown } from './keys'
 
 /** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
 export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; run: () => void }
@@ -80,7 +81,7 @@ export function Palette({
               {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
               <span>{c.label}</span>
               <span className="muted small">{c.group}</span>
-              {c.keys && <kbd>{c.keys}</kbd>}
+              {c.keys && <kbd>{shown(c.keys)}</kbd>}
             </div>
           ))}
           {!matches.length && <div className="palette-item muted">{typed ? t('Type a name') : t('No match')}</div>}

@@ -6,6 +6,8 @@ import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, startO
 import { colorOf } from './Calendars'
 import { Confirm } from './Confirm'
 import { locale, phrase, t, tn, tx } from './i18n'
+import { shown } from './keys'
+import { computer } from './platform'
 import { parseEvent, type EventLine } from './times'
 
 /*
@@ -170,7 +172,7 @@ export function QuickEvent({
         </label>
         <div className="palette-list">
           {!calendar ? (
-            <div className="palette-item muted">{t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')}</div>
+            <div className="palette-item muted">{shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))}</div>
           ) : (
             <>
               <div className="palette-item quick-event-read" aria-live="polite">
@@ -468,7 +470,7 @@ export function EventEditor({
                   >
                     {[...new Set([hereZone(), fields.zone, ...allZones()])].map((z) => (
                       <option key={z} value={z}>
-                        {z === hereZone() ? t('{zone} (this Mac)', { zone: z.replace(/_/g, ' ') }) : z.replace(/_/g, ' ')}
+                        {z === hereZone() ? computer(t('{zone} (this Mac)', { zone: z.replace(/_/g, ' ') })) : z.replace(/_/g, ' ')}
                       </option>
                     ))}
                   </select>
@@ -528,7 +530,7 @@ export function EventEditor({
             {t('Cancel')} <kbd>Esc</kbd>
           </button>
           <button type="submit" className="primary" disabled={busy}>
-            {busy ? <span className="spinner inline" /> : event ? t('Save') : t('Make event')} <kbd>⌘↵</kbd>
+            {busy ? <span className="spinner inline" /> : event ? t('Save') : t('Make event')} <kbd>{shown('⌘↵')}</kbd>
           </button>
         </div>
       </form>
@@ -640,7 +642,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
 
   const actions: EventActions = {
     create: (draft, editor) => {
-      if (!writableOf(calendars).length) return notify(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))
+      if (!writableOf(calendars).length) return notify(shown(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')))
       setPending(draft?.start && draft.end && !draft.allDay ? { start: draft.start, end: draft.end, made: false } : null)
       setDialog(editor || draft ? { name: 'editor', event: null, draft: draft ?? null } : { name: 'quick' })
     },
