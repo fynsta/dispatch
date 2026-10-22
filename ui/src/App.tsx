@@ -1240,6 +1240,9 @@ export function App() {
         (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
       ))
 
+  /** Whether the user has answered the newest message someone else sent in the conversation, which the list marks with an arrow. */
+  const hasAnswer = (t: Thread) => Boolean(t.messages.findLast((m) => !m.draft && !isOwn(m.from))?.answered)
+
   const isMuted = (t: Thread) =>
     muted.some(
       (e) =>
@@ -2175,6 +2178,8 @@ export function App() {
         else if (warning) notify(warning, false, 6000)
         else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
+        // The message it answers is marked answered on the server, as the list shows at once.
+        if (draft.inReplyTo && !queued) setMessages((ms) => ms.map((m) => (m.accountId === draft.accountId && m.messageId === draft.inReplyTo ? { ...m, answered: true } : m)))
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
         // Its draft has gone, and with it the conversation's mark.
         if (draft.saved) refreshUnread()
@@ -3937,6 +3942,7 @@ export function App() {
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       drafted={hasDraft}
       doneless={isDoneless}
+      answered={hasAnswer}
       task={(t) => {
         const task = taskOf(t)
         return task && taskMark(task)

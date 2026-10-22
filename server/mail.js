@@ -678,6 +678,7 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       seen: m.flags?.has('\\Seen') ?? false,
       starred: m.flags?.has('\\Flagged') ?? false,
       draft: flagsOf(m).has('\\Draft'),
+      answered: m.flags?.has('\\Answered') ?? false,
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(account, m),
       snippet: await snippet(m),

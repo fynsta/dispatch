@@ -149,6 +149,8 @@ export type Summary = {
   seen: boolean
   starred: boolean
   draft: boolean
+  /** Whether the user has answered it, as its \\Answered flag says, which Dispatch and other mail apps set on replying. */
+  answered?: boolean
   /** Whether it came through a list or a machine sent it. */
   bulk?: boolean
   /** On Gmail, the labels of the user's own it has, by their folders' paths. */

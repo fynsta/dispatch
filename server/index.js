@@ -1118,6 +1118,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       throw error
     }
     if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
+    if (draft.inReplyTo) await outbox.markAnswered(account, draft.inReplyTo)
     await discard()
     res.json(unsaved ? { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` } : {})
   })

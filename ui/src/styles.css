@@ -1263,6 +1263,14 @@ main {
   margin-left: 6px;
 }
 
+/* Before who is in a conversation the user has answered, as Apple Mail shows it. */
+.sender > .answered {
+  flex: none;
+  margin-right: 4px;
+  color: var(--muted);
+  vertical-align: -1px;
+}
+
 .sender,
 .subject {
   white-space: nowrap;

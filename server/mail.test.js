@@ -544,6 +544,7 @@ describe('summaries', () => {
       seen: true,
       starred: true,
       draft: false,
+      answered: false,
       bulk: false,
       snippet: 'See you there.',
     })

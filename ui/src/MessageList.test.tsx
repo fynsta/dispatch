@@ -156,6 +156,15 @@ describe('MessageList', () => {
     expect(rows().filter((r) => r.querySelector('.draft-tag'))).toHaveLength(1)
   })
 
+  it('marks a conversation the user has answered with an arrow before who is in it', () => {
+    const first = message({ id: 'a', subject: 'Lunch' })
+    const second = message({ id: 'b', subject: 'Invoice' })
+    const { rows } = setup(threadsOf([first, second]), { answered: (thread) => thread.latest.id === first.id })
+    const marked = rows().find((r) => within(r).queryByText('Lunch'))!
+    expect(marked.querySelector('.sender > .answered:first-child')).toHaveAccessibleName('Answered')
+    expect(rows().filter((r) => r.querySelector('.answered'))).toHaveLength(1)
+  })
+
   it('links to the page a conversation’s newest message that names one points to, without opening it', async () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }

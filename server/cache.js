@@ -16,7 +16,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 9
+const VERSION = 10
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -39,6 +39,8 @@ const MIGRATIONS = {
       END`,
   // Gmail's drafts in All Mail, which it marks by label rather than flag: their flags and labels are fetched again, as for 2.
   8: "UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
+  // Whether the user has answered a message, its \\Answered: the flags of all are fetched again, as for 2.
+  9: "ALTER TABLE messages ADD COLUMN answered INTEGER NOT NULL DEFAULT 0; UPDATE folders SET modseq = '1' WHERE modseq IS NOT NULL",
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -73,6 +75,8 @@ const SCHEMA = `
     action TEXT,
     -- 1 once the images its HTML shows from its own parts are looked at (see the images table), null until then.
     images INTEGER,
+    -- 1 once the user has answered it, from its \\Answered flag.
+    answered INTEGER NOT NULL DEFAULT 0,
     UNIQUE (account, folder, uid)
   );
   -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
@@ -249,12 +253,12 @@ export function put(accountId, path, records) {
   if (!db || !records.length) return
   const upsert = db.prepare(
     `INSERT INTO messages (account, folder, uid, message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text,
-       people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, zone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       people, subject, date, seen, starred, draft, answered, bulk, attachment, snippet, body, files, labels, zone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (account, folder, uid) DO UPDATE SET message_id = excluded.message_id, thread_id = excluded.thread_id, parents = excluded.parents,
        sender = excluded.sender, recipients = excluded.recipients, from_text = excluded.from_text, to_text = excluded.to_text, cc_text = excluded.cc_text,
        bcc_text = excluded.bcc_text, people = excluded.people, subject = excluded.subject, date = excluded.date, seen = excluded.seen,
-       starred = excluded.starred, draft = excluded.draft, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
+       starred = excluded.starred, draft = excluded.draft, answered = excluded.answered, bulk = excluded.bulk, attachment = excluded.attachment, snippet = excluded.snippet,
        body = coalesce(excluded.body, body), files = coalesce(excluded.files, files), labels = excluded.labels,
        zone = coalesce(excluded.zone, zone)
      RETURNING rowid`,
@@ -286,6 +290,7 @@ export function put(accountId, path, records) {
         m.seen ? 1 : 0,
         m.starred ? 1 : 0,
         m.draft ? 1 : 0,
+        m.answered ? 1 : 0,
         m.bulk ? 1 : 0,
         m.attachment ? 1 : 0,
         m.snippet ?? '',
@@ -476,7 +481,7 @@ export function withAddress(accountId, address, skip = []) {
   )
 }
 
-const FLAGS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft' }
+const FLAGS = { '\\Seen': 'seen', '\\Flagged': 'starred', '\\Draft': 'draft', '\\Answered': 'answered' }
 
 /** Sets or clears a flag of messages, as the server now has it; returns how many changed. */
 export function setFlag(accountId, path, uids, flag, value) {
@@ -490,12 +495,12 @@ export function setFlag(accountId, path, uids, flag, value) {
 export function putFlags(accountId, path, flags) {
   if (!db || !flags.size) return 0
   const set = db.prepare(
-    'UPDATE messages SET seen = ?, starred = ?, draft = ? WHERE account = ? AND folder = ? AND uid = ? AND (seen, starred, draft) IS NOT (?, ?, ?)',
+    'UPDATE messages SET seen = ?, starred = ?, draft = ?, answered = ? WHERE account = ? AND folder = ? AND uid = ? AND (seen, starred, draft, answered) IS NOT (?, ?, ?, ?)',
   )
   return inTransaction(() => {
     let changed = 0
     for (const [uid, list] of flags) {
-      const values = ['\\Seen', '\\Flagged', '\\Draft'].map((f) => (list.has(f) ? 1 : 0))
+      const values = ['\\Seen', '\\Flagged', '\\Draft', '\\Answered'].map((f) => (list.has(f) ? 1 : 0))
       changed += Number(set.run(...values, accountId, path, uid, ...values).changes)
     }
     return changed
@@ -548,7 +553,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone, action, images'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, answered, bulk, attachment, snippet, body, files, labels, html, zone, action, images'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -590,6 +595,12 @@ export function withMessageId(accountId, messageId) {
   if (!db || !messageId) return null
   const row = db.prepare('SELECT * FROM messages WHERE account = ? AND message_id = ? ORDER BY date DESC LIMIT 1').get(accountId, messageId)
   return row ? summary(row) : null
+}
+
+/** Every copy of the message with `messageId` in an account, by folder and UID, as on Gmail, where it is in each of its labels. */
+export function copiesOf(accountId, messageId) {
+  if (!db || !messageId) return []
+  return db.prepare('SELECT folder, uid FROM messages WHERE account = ? AND message_id = ? AND uid > 0').all(accountId, messageId).map((r) => ({ folder: r.folder, uid: r.uid }))
 }
 
 /** The UID the message with `messageId` has in a folder's copy, as on Gmail, where a message is in each of its labels. */
@@ -827,6 +838,7 @@ function summary(row) {
     seen: Boolean(row.seen),
     starred: Boolean(row.starred),
     draft: Boolean(row.draft),
+    answered: Boolean(row.answered),
     bulk: Boolean(row.bulk),
     ...(row.labels != null && { labels: JSON.parse(row.labels) }),
     snippet: row.snippet,

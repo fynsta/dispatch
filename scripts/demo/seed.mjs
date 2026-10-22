@@ -256,7 +256,7 @@ for (const m of seed.messages ?? []) {
     Buffer.from(a.text ?? '').toString('base64'),
   ])
   const body = m.mime ? [m.mime] : files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
-  const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.draft ? ['\\Draft'] : []), ...(m.starred ? ['\\Flagged'] : [])]
+  const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.draft ? ['\\Draft'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.answered ? ['\\Answered'] : [])]
   // A folder of the account's own is made the first time mail goes in it.
   const client = await clientOf(m.account ?? email)
   const place = `${m.account ?? email} ${m.folder}`

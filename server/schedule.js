@@ -343,6 +343,7 @@ async function send(job) {
     remove()
     log.info('schedule: sent', { job: job.id, account: account.id })
     if (draft.remind) remind(account, { messageId, subject: draft.subject, to: draft.to }, draft.remind)
+    if (draft.inReplyTo) await outbox.markAnswered(account, draft.inReplyTo)
     if (unsaved) emit({ type: 'notice', text: `Sent ${name}, but its copy could not be saved to Sent (${reason(unsaved)}).`, alert: true })
     else emit({ type: 'notice', text: `Sent ${name}` })
     changed()

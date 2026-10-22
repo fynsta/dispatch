@@ -64,6 +64,7 @@ describe('the copy of mail', () => {
       seen: true,
       starred: false,
       draft: false,
+      answered: false,
       bulk: false,
       snippet: '',
     })
@@ -90,6 +91,13 @@ describe('the copy of mail', () => {
     expect(cache.setFlag('a', 'INBOX', [1, 2], '\\Seen', true)).toBe(1)
     expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Flagged'])], [2, new Set(['\\Seen'])]]))).toBe(1)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
+  })
+
+  it('keeps whether the user has answered a message, from its flags', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1 }), record({ uid: 2, answered: true })])
+    expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Answered'])], [2, new Set()]]))).toBe(2)
+    expect(cache.setFlag('a', 'INBOX', [2], '\\Answered', true)).toBe(1)
+    expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.answered])).toEqual([[2, true], [1, true]])
   })
 
   it('moves messages to another folder under their UIDs there, and drops those whose UID is not known', () => {
@@ -222,7 +230,7 @@ describe('the copy of mail', () => {
     cache.close()
     // Version 6 kept HTML, without the action.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 6`)
+    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; PRAGMA user_version = 6`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.action)).toEqual([undefined, undefined, undefined])
@@ -435,7 +443,7 @@ describe('attachments in the copy', () => {
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
       ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
-      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 1`)
+      ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; PRAGMA user_version = 1`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.uid)).toEqual([5])
@@ -523,7 +531,7 @@ describe('Gmail labels in the copy', () => {
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
     db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
-      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 2`)
+      ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; ALTER TABLE messages DROP COLUMN answered; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.labels])).toEqual([[1, undefined]])

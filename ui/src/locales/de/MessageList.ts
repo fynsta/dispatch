@@ -8,6 +8,7 @@ export default {
   'Mark read': 'Als gelesen markieren',
   Delete: 'Löschen',
   Draft: 'Entwurf',
+  Answered: 'Beantwortet',
   me: 'ich',
   'Show {name}': '{name} einblenden',
 } satisfies Record<string, string>

@@ -1807,6 +1807,25 @@ describe('writing', () => {
     expect(lunchRow().querySelectorAll('.draft-tag')).toHaveLength(1)
   })
 
+  /** The inbox, with the user's answer to the lunch conversation's message `id`. */
+  function answering(id: string) {
+    const server = inbox()
+    server.mail = server.mail.map((m) => (m.messageId === id ? { ...m, answered: true } : m))
+    return server
+  }
+
+  it('marks a conversation whose newest message from someone else the user has answered with an arrow', async () => {
+    await start(answering('<lunch-3@test>'))
+    await waitFor(() => expect(lunchRow().querySelector('.sender .answered')).toHaveAccessibleName('Answered'))
+    expect(rows().filter((r) => r.querySelector('.answered'))).toHaveLength(1)
+  })
+
+  it('leaves the arrow off once someone has written again since the answer', async () => {
+    await start(answering('<lunch-1@test>'))
+    await waitFor(() => expect(lunchRow()).toBeDefined())
+    expect(lunchRow().querySelector('.answered')).toBeNull()
+  })
+
   /** The inbox, with a reply to the lunch conversation begun in Drafts. */
   function withReply() {
     const server = inbox()
@@ -2066,6 +2085,15 @@ describe('sending', () => {
     expect(server.requests('POST send')).toHaveLength(1)
     expect(server.requests('POST send')[0].body).toMatchObject({ accountId: 'a1', to: 'Ben Okafor <ben@example.com>', subject: 'Re: Quarterly numbers', inReplyTo: '<numbers@test>' })
     await toasted('Sent')
+  })
+
+  it('marks the conversation answered once the reply has gone', async () => {
+    await replyAndSend()
+    const numbers = () => rows().find((r) => r.textContent?.includes('Quarterly numbers'))!
+    expect(numbers().querySelector('.answered')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    await toasted('Sent')
+    expect(numbers().querySelector('.sender .answered')).toHaveAccessibleName('Answered')
   })
 
   it('answers from the address the message was sent to, with its signature', async () => {

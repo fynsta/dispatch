@@ -7,7 +7,7 @@ import * as reach from './reach.js'
 
 /*
  * What the user does to mail while its server cannot be reached, kept in outbox.json and done in order once it can:
- *   { id, at, kind: 'flag', accountId, folder, uids, flag: '\\Seen' | '\\Flagged', value, subjects }
+ *   { id, at, kind: 'flag', accountId, folder, uids, flag: '\\Seen' | '\\Flagged' | '\\Answered', value, subjects }
  *   { id, at, kind: 'move', accountId, folder, to, destination, messages: [{ was, uid, messageId, kept }], subjects }
  *     messages leaving `folder` for `destination`, `to` as mail.move takes it. In the copy each waits in `destination`
  *     under `uid`: a stand-in, a negative UID of its own until the server gives it one, or, where the copy has it there
@@ -35,6 +35,7 @@ const PROBE = 30_000 // how often an offline account, or one with something wait
 const FLAG_NAMES = {
   '\\Seen': [(which) => `Mark ${which} read`, (which) => `Mark ${which} unread`],
   '\\Flagged': [(which) => `Star ${which}`, (which) => `Unstar ${which}`],
+  '\\Answered': [(which) => `Mark ${which} answered`, (which) => `Mark ${which} not answered`],
 }
 const ROLE_NAMES = { archive: 'Archive', trash: 'Delete', spam: 'Mark as spam', inbox: 'Move to Inbox' }
 
@@ -93,6 +94,17 @@ export async function flag(account, path, uids, flag, value) {
   const subjects = subjectsOf(account, path, uids)
   cache.setFlag(account.id, path, uids.map(Number), flag, value)
   keep({ kind: 'flag', accountId: account.id, folder: path, uids: uids.map(Number), flag, value, subjects, uidvalidity: validity(account.id, path) })
+}
+
+/**
+ * Marks the message with `messageId` answered, as other mail apps do once the user replies to it, in every folder the copy
+ * has it in, now or once the server answers. Being sent, the reply is not undone by a failure here.
+ */
+export async function markAnswered(account, messageId) {
+  const byFolder = Map.groupBy(cache.copiesOf(account.id, messageId), (c) => c.folder)
+  for (const [path, copies] of byFolder) {
+    await flag(account, path, copies.map((c) => c.uid), '\\Answered', true).catch((error) => log.warn('outbox: not marked answered', { account: account.id, error }))
+  }
 }
 
 /** Moves messages as mail.move does, now or once the server answers, and returns how to undo it, as mail.move does. */
