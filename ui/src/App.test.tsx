@@ -1600,7 +1600,8 @@ describe('sending', () => {
     server.bodies.set('<numbers@test>', { attachments: files })
     await start(server)
     press('f')
-    await waitFor(() => expect(chips()).toHaveLength(2))
+    // The forward opens with the attachments still arriving, without a button to take one off until they are in.
+    await waitFor(() => expect(chips().filter((c) => !c.classList.contains('arriving'))).toHaveLength(2))
     fireEvent.click(within(chips()[1]).getByRole('button'))
     fireEvent.change(field('To')!, { target: { value: 'carla@example.com' } })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
