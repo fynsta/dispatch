@@ -279,34 +279,45 @@ export function Composer(props: Props) {
     }))
   }
 
-  // Mail from an address the account's certificate is for goes signed, unless the account's settings or the user say not,
-  // and encrypted where the user says so.
-  const smime = accounts.find((a) => a.id === draft.accountId)?.smime
+  // Mail from an address the account's certificate or PGP key is for goes signed, unless the account's settings or the user
+  // say not (the certificate's, where it has both), and encrypted where the user says so.
+  const own = accounts.find((a) => a.id === draft.accountId)
   const canSign = certified(draft)
-  const signing = canSign && (draft.sign ?? smime!.sign)
+  const signing = canSign && (draft.sign ?? (own?.smime ?? own?.pgp)!.sign)
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
   const encrypting = canSign && Boolean(draft.encrypt)
   const toggleEncrypt = () => canSign && setDraft((d) => ({ ...d, encrypt: !encrypting }))
 
-  // While it is to be encrypted, why it can't be for some of its recipients, as the server says once they stop changing.
-  const [unencryptable, setUnencryptable] = useState<string | null>(null)
+  // While it is to be encrypted, why it can't be for some of its recipients, as the server says once they stop changing;
+  // with a PGP key, it can look for theirs.
+  const [unencryptable, setUnencryptable] = useState<{ problem: string; missing: string[] } | null>(null)
+  const [looked, setLooked] = useState<'looking' | number>(0)
   const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',') : ''
   useEffect(() => {
     setUnencryptable(null)
-    if (!lockedTo) return
+    if (!lockedTo || looked === 'looking') return
     let stale = false
     const asking = setTimeout(() => {
-      api<{ problem: string | null }>(`encryption?addresses=${encodeURIComponent(lockedTo)}`)
-        .then(({ problem }) => !stale && setUnencryptable(problem))
+      api<{ problem: string | null; missing: string[] }>(`encryption?account=${encodeURIComponent(draft.accountId)}&addresses=${encodeURIComponent(lockedTo)}`)
+        .then(({ problem, missing }) => !stale && setUnencryptable(problem ? { problem, missing } : null))
         .catch(() => {})
     }, 300)
     return () => ((stale = true), clearTimeout(asking))
-  }, [lockedTo])
+  }, [lockedTo, draft.accountId, looked])
 
-  /** Whether the account has a certificate for the address the draft is from, which signs and encrypts it. */
+  async function lookForKeys() {
+    if (!unencryptable) return
+    setLooked('looking')
+    const { found } = await api<{ found: string[] }>('keys/lookup', { addresses: unencryptable.missing }).catch(() => ({ found: [] as string[] }))
+    setStatus(found.length ? t('Found the key of {addresses}', { addresses: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(found) }) : t('Found no key for them'))
+    setLooked(Date.now())
+  }
+
+  /** Whether the account has a certificate or PGP key for the address the draft is from, which signs and encrypts it. */
   function certified(d: Draft) {
     const account = accounts.find((a) => a.id === d.accountId)
-    return Boolean(account?.smime?.addresses.includes((d.from ?? account.email).toLowerCase()))
+    const from = (d.from ?? account?.email ?? '').toLowerCase()
+    return Boolean(account?.smime?.addresses.includes(from) || account?.pgp?.addresses.includes(from))
   }
 
   function addressed() {
@@ -316,7 +327,7 @@ export function Composer(props: Props) {
     else if (wrong.length) {
       const addresses = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(wrong.map((w) => t('“{address}”', { address: w })))
       setAddressError(tn(wrong.length, '{addresses} isn’t an email address.', '{addresses} aren’t email addresses.', { addresses }))
-    } else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable }))
+    } else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable.problem }))
     else return true
     return false
   }
@@ -741,7 +752,17 @@ export function Composer(props: Props) {
           </div>
         )}
         {(addressError || error) && <div className="error">{addressError || error}</div>}
-        {encrypting && unencryptable && !addressError && <div className="note unencryptable">{unencryptable}</div>}
+        {encrypting && unencryptable && !addressError && (
+          <div className="note unencryptable">
+            {unencryptable.problem}
+            {own?.pgp && (
+              <button className="link" onClick={lookForKeys}>
+                {t('Look for their keys')}
+              </button>
+            )}
+          </div>
+        )}
+        {encrypting && looked === 'looking' && <div className="note unencryptable">{t('Looking for their keys…')}</div>}
         {naming !== null && (
           <form className="ask" aria-label={t('Save as template')} onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
             <LayoutTemplate size={15} />
@@ -819,7 +840,7 @@ export function Composer(props: Props) {
             </button>
           )}
           {canSign && (
-            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={`${signing ? t('Send it unsigned') : t('Sign it with your certificate')}  ⌘⇧S`}>
+            <button className="ghost" aria-pressed={signing} onClick={toggleSign} title={`${signing ? t('Send it unsigned') : t('Sign it, so people can tell it is yours')}  ⌘⇧S`}>
               {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? t('Signed') : t('Unsigned')}
             </button>
           )}

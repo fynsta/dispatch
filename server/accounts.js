@@ -94,6 +94,7 @@ export function removeAccount(id) {
   write('accounts.json', listAccounts().filter((a) => a.id !== id))
   removeSecret(id)
   removeSmime(id)
+  removePgp(id)
 }
 
 export function getSecret(id) {
@@ -159,9 +160,49 @@ export function removeSmime(id) {
   write('smime.json', rest)
 }
 
-// Other people's certificates, which mail to them is encrypted with, as their signed mail brought them: { smime: { [address]:
-// [base64 DER, the newest last] } }.
-export const peopleKeys = () => ({ smime: {}, ...read('keys.json', {}) })
+// PGP keys, at most one per account, as pgp.js makes or reads them: { [account id]: { fingerprint, addresses, name, created,
+// expires, sign (whether new mail from it is signed), publicKey: armoured, key: the private key, armoured and unlocked,
+// sealed as the passwords are } }.
+const pgpKeys = () => read('pgp.json', {})
+
+/** What the account's PGP key says, and whether its mail is signed, without the private key; null without one. */
+export function pgpInfo(id) {
+  const saved = pgpKeys()[id]
+  if (!saved) return null
+  const { key, ...info } = saved
+  return info
+}
+
+/** The account's PGP key, with its private key unsealed, as pgp.js signs and decrypts with it, or null. */
+export function pgpIdentity(id) {
+  const saved = pgpKeys()[id]
+  return saved ? { ...saved, key: safeStorage.decryptString(Buffer.from(saved.key, 'base64')) } : null
+}
+
+/** Every account's PGP key, which mail encrypted to any of them opens with. */
+export const pgpIdentities = () => Object.keys(pgpKeys()).map(pgpIdentity)
+
+export function savePgp(id, { fingerprint, addresses, name, created, expires, publicKey, key }) {
+  const saved = { fingerprint, addresses, name, created, expires, sign: true, publicKey, key: safeStorage.encryptString(key).toString('base64') }
+  write('pgp.json', { ...pgpKeys(), [id]: saved })
+  return pgpInfo(id)
+}
+
+export function setPgpSigning(id, sign) {
+  const all = pgpKeys()
+  if (!all[id]) throw new Error('This account has no PGP key.')
+  write('pgp.json', { ...all, [id]: { ...all[id], sign: Boolean(sign) } })
+  return pgpInfo(id)
+}
+
+export function removePgp(id) {
+  const { [id]: _, ...rest } = pgpKeys()
+  write('pgp.json', rest)
+}
+
+// Other people's certificates and PGP keys, which mail to them is encrypted with (see keys.js): { smime: { [address]:
+// [base64 DER, the newest last] }, pgp: { [address]: { key: armoured, from: 'mail' | 'directory' | 'keys.openpgp.org', at } } }.
+export const peopleKeys = () => ({ smime: {}, pgp: {}, ...read('keys.json', {}) })
 export const savePeopleKeys = (keys) => write('keys.json', keys)
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.

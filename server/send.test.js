@@ -2,8 +2,9 @@ import { simpleParser } from 'mailparser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { anchor, authority } from '../test/smime.js'
-import { saveAccount, saveSmime, setSecret, updateSettings } from './accounts.js'
-import { learn } from './keys.js'
+import { saveAccount, savePgp, saveSmime, setSecret, updateSettings } from './accounts.js'
+import { learn, learnKey } from './keys.js'
+import * as pgp from './pgp.js'
 import { open, readIdentity } from './smime.js'
 
 const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
@@ -66,7 +67,7 @@ describe('compose', () => {
     })
 
     it('says why it can’t sign: no certificate, or one for another address', async () => {
-      await expect(compose(account(), draft({ sign: true }))).rejects.toThrow('me@example.com has no certificate to sign with.')
+      await expect(compose(account(), draft({ sign: true }))).rejects.toThrow('me@example.com has no certificate or PGP key to sign with.')
       const other = account({ email: 'other@example.com' })
       saveSmime(other.id, me)
       await expect(compose(other, draft({ sign: true }))).rejects.toThrow('The certificate is for me@example.com, so it can’t sign mail from other@example.com.')
@@ -105,10 +106,54 @@ describe('compose', () => {
     })
 
     it('says why it can’t encrypt: no certificate of the account’s, or none for a recipient', async () => {
-      await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate, which encrypted mail needs so you can read it later.')
+      await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate or PGP key, which encrypted mail needs so you can read it later.')
       const mine = account()
       saveSmime(mine.id, me)
       await expect(compose(mine, draft({ encrypt: true }))).rejects.toThrow('It can’t be encrypted. Dispatch has no certificate for anna@example.com')
+    })
+  })
+
+  describe('with PGP', () => {
+    const mine = () => {
+      const saved = account()
+      savePgp(saved.id, me)
+      return saved
+    }
+    let me, anna
+    beforeEach(async () => {
+      me ??= await pgp.generate({ name: 'Me Myself', address: 'me@example.com' })
+      anna ??= await pgp.generate({ name: 'Anna', address: 'anna@example.com' })
+    })
+    const keysFor = (address) => (address === 'me@example.com' ? [me.publicKey] : [])
+
+    it('signs with the account’s key, and carries it in an Autocrypt header', async () => {
+      const raw = await compose(mine(), draft({ sign: true }))
+      expect(raw.toString()).toContain('protocol="application/pgp-signature"')
+      expect((await simpleParser(raw)).headers.get('autocrypt')).toMatch(/^addr=me@example.com; prefer-encrypt=mutual; keydata=/)
+      const { security } = await pgp.open(raw, { keysFor })
+      expect(security.signed).toEqual({ address: 'me@example.com', name: 'Me Myself', ok: true })
+      expect((await pgp.open(raw)).autocrypt.address).toBe('me@example.com')
+    })
+
+    it('encrypts to the recipients’ keys and the account’s, signed inside', async () => {
+      await learnKey('anna@example.com', anna.publicKey)
+      const raw = await compose(mine(), draft({ sign: true, encrypt: true, text: 'The code is 4711' }))
+      expect(raw.toString()).toContain('protocol="application/pgp-encrypted"')
+      expect(raw.toString()).not.toContain('4711')
+      for (const own of [me, anna]) {
+        const { source, security } = await pgp.open(raw, { keys: [own.key], keysFor })
+        expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'me@example.com', name: 'Me Myself', ok: true } })
+        expect((await simpleParser(source)).text.trimEnd()).toBe('The code is 4711')
+      }
+    })
+
+    it('encrypts with S/MIME where the account has a certificate too and every recipient one', async () => {
+      const saved = mine()
+      const ca = authority()
+      saveSmime(saved.id, readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), ''))
+      learn(readIdentity(ca.person('Anna', 'anna@example.com').p12(''), '').certificates[0])
+      await learnKey('anna@example.com', anna.publicKey)
+      expect((await compose(saved, draft({ encrypt: true }))).toString()).toContain('application/pkcs7-mime')
     })
   })
 

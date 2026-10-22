@@ -202,6 +202,23 @@ describe('encrypting', () => {
     expect(onSend.mock.calls[0][0].encrypt).toBeUndefined()
   })
 
+  it('encrypts with a PGP key, and looks for the recipients’ keys when asked', async () => {
+    const withKey = { ...me, pgp: { addresses: ['me@example.com'], sign: false } }
+    const { server, onSend } = open({ to: 'dora@example.org', subject: 'Plans' }, { accounts: [withKey] })
+    let found = false
+    server.on('GET encryption', () => (found ? { problem: null, missing: [] } : { problem: 'Dispatch has no PGP key for dora@example.org.', missing: ['dora@example.org'] }))
+    server.on('POST keys/lookup', () => ((found = true), { found: ['dora@example.org'] }))
+    expect(screen.getByRole('button', { name: 'Unsigned' })).toBeInTheDocument()
+    fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Look for their keys' }))
+    await waitFor(() => expect(server.requests('POST keys/lookup')[0]?.body).toEqual({ addresses: ['dora@example.org'] }))
+    expect(await screen.findByText('Found the key of dora@example.org')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/no PGP key/)).not.toBeInTheDocument())
+    await waitFor(() => expect(server.requests('GET encryption').length).toBeGreaterThan(1))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: false })))
+  })
+
   it('offers nothing, and saves the draft unencrypted, without a certificate for the address it is from', async () => {
     const { server } = open({ to: 'anna@example.com', subject: 'Plans', encrypt: true })
     expect(lock()).not.toBeInTheDocument()

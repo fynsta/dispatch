@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
-import { getSecret, smimeIdentity } from './accounts.js'
+import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
@@ -11,6 +11,7 @@ import { encryptionTo } from './keys.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
+import * as pgp from './pgp.js'
 import * as smime from './smime.js'
 
 const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
@@ -56,9 +57,10 @@ function withImageParts(html) {
  * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
  * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
  * to carry on writing, and its Bcc line, which a sent message must not show. A message to be `sign`ed is signed with the
- * account's certificate, which must be for the address it is from; a draft never is. One to `encrypt` is encrypted, after
- * signing, to every recipient's certificate and the account's own, so its copy in Sent can be read; a draft to the
- * account's alone, so it doesn't sit readable on the server.
+ * account's certificate, or else its PGP key, which must be for the address it is from; a draft never is. One to
+ * `encrypt` is encrypted to every recipient's certificate or PGP key and the account's own, so its copy in Sent can be
+ * read; a draft to the account's alone, so it doesn't sit readable on the server. Mail from an address the account's PGP
+ * key is for carries it in an Autocrypt header, so the apps of those who get it can encrypt their answers.
  */
 export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
@@ -66,8 +68,10 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   // An image deleted from the text goes from the message too.
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
   const from = await sender(account, draft.from)
-  const identity = draft.sign && !forDrafts ? signingIdentity(account, from.address) : null
   const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : [draft.to, draft.cc, draft.bcc].flatMap(addresses)) : null
+  const signer = draft.sign && !forDrafts ? signingWith(account, from.address, lock?.method) : null
+  const own = pgpIdentity(account.id)
+  const autocrypt = !forDrafts && own?.addresses.includes(from.address.toLowerCase()) ? await pgp.autocryptHeader(from.address.toLowerCase(), own.publicKey) : null
   const message = new MailComposer({
     from,
     to: draft.to,
@@ -91,30 +95,43 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
     ],
     // The answer to an invitation goes as a calendar part beside the text, which calendars read.
     icalEvent: draft.icalEvent,
+    ...(autocrypt && { headers: { Autocrypt: { prepared: true, value: autocrypt } } }),
     // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
-    ...(identity && { textEncoding: 'quoted-printable' }),
+    ...((signer || lock) && { textEncoding: 'quoted-printable' }),
   }).compile()
   message.keepBcc = keepBcc || forDrafts
   const raw = await message.build()
-  const signed = identity ? await smime.sign(raw, identity) : raw
-  return lock ? smime.encrypt(signed, lock) : signed
+  // PGP signs inside what it encrypts.
+  if (lock?.method === 'pgp') return pgp.encrypt(raw, lock.keys, signer?.identity.key)
+  const signed = !signer ? raw : signer.method === 'smime' ? await smime.sign(raw, signer.identity) : await pgp.sign(raw, signer.identity.key)
+  return lock ? smime.encrypt(signed, lock.keys) : signed
 }
 
-/** The certificates to encrypt mail from the account to `recipients` with, its own first; an error says what is missing. */
+/**
+ * How to encrypt mail from the account to `recipients`: { method: 'smime' | 'pgp', keys }, the account's own certificate
+ * or key first, with S/MIME where it reaches them all; an error says who it can't reach.
+ */
 async function encryptingTo(account, recipients) {
-  const own = smimeIdentity(account.id)
-  if (!own) throw new Error(`${account.email} has no certificate, which encrypted mail needs so you can read it later. Add one in its settings, or send it unencrypted.`)
-  const { certificates, problem } = await encryptionTo(recipients)
+  const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
+  if (!own.smime && !own.pgp) throw new Error(`${account.email} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in its settings, or send it unencrypted.`)
+  const { method, keys, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
   if (problem) throw new Error(`It can’t be encrypted. ${problem} Send it unencrypted, or without them.`)
-  return [own.certificates[0], ...certificates]
+  return { method, keys: [method === 'smime' ? own.smime.certificates[0] : own.pgp.publicKey, ...keys] }
 }
 
-/** The account's certificate, to sign mail from `address` with; an error says why there is none. */
-function signingIdentity(account, address) {
-  const identity = smimeIdentity(account.id)
-  if (!identity) throw new Error(`${account.email} has no certificate to sign with. Add one in its settings, or send it unsigned.`)
-  if (!identity.addresses.includes(address.toLowerCase())) throw new Error(`The certificate is for ${identity.addresses.join(', ')}, so it can’t sign mail from ${address}. Send it unsigned.`)
-  return identity
+/**
+ * What signs mail from `address`: the account's certificate, or else its PGP key, either for that address, and the one
+ * of the kind it is encrypted with, `method`, where it is; an error says why there is none.
+ */
+function signingWith(account, address, method) {
+  const ways = [
+    { method: 'smime', noun: 'certificate', identity: smimeIdentity(account.id) },
+    { method: 'pgp', noun: 'PGP key', identity: pgpIdentity(account.id) },
+  ].filter((w) => w.identity && (!method || w.method === method))
+  if (!ways.length) throw new Error(`${account.email} has no ${method === 'pgp' ? 'PGP key' : method === 'smime' ? 'certificate' : 'certificate or PGP key'} to sign with. Add one in its settings, or send it unsigned.`)
+  const way = ways.find((w) => w.identity.addresses.includes(address.toLowerCase()))
+  if (!way) throw new Error(`The ${ways[0].noun} is for ${ways[0].identity.addresses.join(', ')}, so it can’t sign mail from ${address}. Send it unsigned.`)
+  return way
 }
 
 /**

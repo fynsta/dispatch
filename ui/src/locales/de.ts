@@ -21,6 +21,7 @@ import Mailbox from './de/Mailbox'
 import MessageList from './de/MessageList'
 import Palette from './de/Palette'
 import PersonPanel from './de/PersonPanel'
+import PgpKey from './de/PgpKey'
 import Reader from './de/Reader'
 import SaveContact from './de/SaveContact'
 import Sash from './de/Sash'
@@ -66,6 +67,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   MessageList: MessageList,
   Palette: Palette,
   PersonPanel: PersonPanel,
+  PgpKey: PgpKey,
   Reader: Reader,
   SaveContact: SaveContact,
   Sash: Sash,

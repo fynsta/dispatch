@@ -308,8 +308,8 @@ describe('accounts', () => {
     const two = account('two@example.com')
     const { body } = await api('accounts')
     expect(body).toEqual([
-      { id: one.id, kind: 'password', name: 'One', email: 'one@example.com', calendar: null, smime: null },
-      { id: two.id, kind: 'password', name: '', email: 'two@example.com', calendar: null, smime: null },
+      { id: one.id, kind: 'password', name: 'One', email: 'one@example.com', calendar: null, smime: null, pgp: null },
+      { id: two.id, kind: 'password', name: '', email: 'two@example.com', calendar: null, smime: null, pgp: null },
     ])
     expect(mail.watch.mock.calls.map(([a]) => a.id)).toEqual([one.id, two.id])
   })
@@ -358,7 +358,7 @@ describe('accounts', () => {
     const one = account('one@example.com', { name: 'One' })
     const { status, body } = await api(`accounts/${one.id}`, { label: 'Work', color: 35, name: 'One Person', email: 'evil@example.com' }, 'PATCH')
     expect(status).toBe(200)
-    expect(body).toEqual({ id: one.id, kind: 'password', name: 'One Person', email: 'one@example.com', label: 'Work', color: 35, calendar: null, smime: null })
+    expect(body).toEqual({ id: one.id, kind: 'password', name: 'One Person', email: 'one@example.com', label: 'Work', color: 35, calendar: null, smime: null, pgp: null })
     expect((await api('accounts')).body).toEqual([body])
     expect(listAccounts()[0].imap).toEqual(one.imap)
   })

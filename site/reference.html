@@ -411,7 +411,21 @@ npm run package</code></pre>
               can read it: its copy in Sent and its draft open here as any other mail, and nobody can read them on the server. Answers and forwards of encrypted
               mail start encrypted. Dispatch keeps the certificate that signed mail from someone comes with, and finds those in the macOS Keychain, where Mail
               keeps the ones it has seen. While a recipient has none, or one that has expired, the composer says so under the message, and it doesn't go until
-              they're taken off or it goes unencrypted. The subject isn't encrypted, as in every S/MIME mail app. PGP is still to come.
+              they're taken off or it goes unencrypted. The subject isn't encrypted, as in every S/MIME mail app.
+            </p>
+            <h3>PGP</h3>
+            <p>
+              In the account's settings, <em>Make a key</em> makes a PGP key for its address, and <em>Add key…</em> takes the secret key another app exports,
+              with its passphrase. Mail from that address then carries your public key in an Autocrypt header, so the apps of people who get it can encrypt
+              their answers; <em>Copy public key</em> gives it to anyone else. Mail encrypted to your key opens as any other, whether it is PGP/MIME or the
+              armoured blocks older apps put in the text, and a signature says who signed it, or that it was signed with a key Dispatch doesn't have for the
+              sender.
+            </p>
+            <p>
+              Dispatch keeps the key that mail from someone first carries, until it no longer works, as mail can say it is from anyone. With Encrypted on, a
+              message goes with S/MIME where every recipient has a certificate, else with PGP where every one has a key, signed inside. For recipients without
+              one, <em>Look for their keys</em> asks their domain's Web Key Directory and keys.openpgp.org; nothing is looked up until you pick it. Removing
+              your key asks first: mail encrypted to a key made here opens with no other.
             </p>
           </div>
         </section>
@@ -1108,7 +1122,7 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and your certificate's private key, are kept safe with a key in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
+              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>
           </div>

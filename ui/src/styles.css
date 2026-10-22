@@ -1728,6 +1728,14 @@ main {
   margin: var(--s2) 0;
 }
 
+/* A PGP key's fingerprint, in groups of four, to compare by eye. */
+.certificate .fingerprint {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 0.02em;
+}
+
 /* Who signed a message, and that it was encrypted, when that holds. */
 .secured {
   display: flex;
@@ -3278,6 +3286,11 @@ summary {
 .composer .unencryptable {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.composer .unencryptable .link {
+  margin-left: var(--s2);
+  color: var(--accent);
 }
 
 /* Asked before sending, above the buttons that send: a file the text speaks of but nothing attached, or no subject. */

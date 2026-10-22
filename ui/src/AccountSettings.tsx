@@ -4,6 +4,7 @@ import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
 import { CertificateSettings } from './Certificate'
 import { t } from './i18n'
+import { PgpSettings } from './PgpKey'
 import { AccountBadge } from './Sidebar'
 
 type Fields = { label: string; name: string; color: number; signature: string }
@@ -132,6 +133,11 @@ export function AccountSettings({
       <div className="stacked">
         <span>{t('Certificate (S/MIME)')}</span>
         <CertificateSettings account={account} onChanged={onCertificate} />
+      </div>
+
+      <div className="stacked">
+        <span>{t('PGP key')}</span>
+        <PgpSettings account={account} onChanged={onCertificate} />
       </div>
 
       {account.kind !== 'password' && (

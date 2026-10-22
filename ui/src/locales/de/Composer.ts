@@ -55,7 +55,6 @@ export default {
   'Save as template, to start other messages from with ;': 'Als Vorlage sichern, um mit ; weitere Nachrichten damit zu beginnen',
   'Write with AI': 'Mit KI schreiben',
   'Send it unsigned': 'Unsigniert senden',
-  'Sign it with your certificate': 'Mit deinem Zertifikat signieren',
   Signed: 'Signiert',
   Unsigned: 'Unsigniert',
   'Waiting for the attachments…': 'Warte auf die Anhänge …',
@@ -67,4 +66,9 @@ export default {
   'Encrypt it, so only its recipients can read it': 'Verschlüsseln, damit nur die Empfänger sie lesen können',
   Encrypted: 'Verschlüsselt',
   'Not encrypted': 'Unverschlüsselt',
+  'Sign it, so people can tell it is yours': 'Signieren, damit andere sehen, dass sie von dir ist',
+  'Found the key of {addresses}': 'Schlüssel von {addresses} gefunden',
+  'Found no key for them': 'Keinen Schlüssel für sie gefunden',
+  'Look for their keys': 'Nach ihren Schlüsseln suchen',
+  'Looking for their keys…': 'Suche nach ihren Schlüsseln …',
 } satisfies Record<string, string>

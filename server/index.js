@@ -2,7 +2,7 @@ import express from 'express'
 import { simpleParser } from 'mailparser'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { getAccount, listAccounts, removeAccount, removeSmime, saveAccount, saveAnswer, saveSmime, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
@@ -19,7 +19,7 @@ import * as identities from './identities.js'
 import * as kept from './kept.js'
 import { draftOf } from './events.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
-import { encryptionTo } from './keys.js'
+import { encryptionTo, lookUpKeys } from './keys.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
@@ -35,6 +35,7 @@ import * as rules from './rules.js'
 import { saveContact } from './save-contact.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
+import * as pgp from './pgp.js'
 import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
@@ -296,11 +297,35 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(saveSmime(account.id, identity))
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
-  // Whether mail to `addresses` can be encrypted, which the composer says before sending: who it can't be for, and why.
-  app.get('/api/encryption', async (req, res) => {
-    const { missing, problem } = await encryptionTo(String(req.query.addresses ?? '').split(',').filter(Boolean))
-    res.json({ missing, problem })
+  // The account's PGP key, which signs its mail and opens mail encrypted to it: made here for its address, or brought
+  // from another app with its passphrase; signing new mail or not by default; its public key, to give people; removed.
+  app.get('/api/accounts/:id/pgp', (req, res) => res.json(pgpInfo(getAccount(req.params.id).id)))
+  app.post('/api/accounts/:id/pgp', async (req, res) => {
+    const account = getAccount(req.params.id)
+    const key = req.body.generate ? await pgp.generate({ name: account.name, address: account.email }) : await pgp.readIdentity(String(req.body.key ?? ''), req.body.passphrase)
+    if (!key.addresses.length) return res.status(400).json({ error: 'This key isn’t for an email address, so it can’t sign mail.' })
+    log.info('pgp: added', { account: account.id, generated: Boolean(req.body.generate) })
+    res.json(savePgp(account.id, key))
   })
+  app.patch('/api/accounts/:id/pgp', (req, res) => res.json(setPgpSigning(getAccount(req.params.id).id, req.body.sign)))
+  app.get('/api/accounts/:id/pgp/public', (req, res) => res.json({ key: pgpIdentity(getAccount(req.params.id).id)?.publicKey ?? null }))
+  app.delete('/api/accounts/:id/pgp', (req, res) => {
+    removePgp(getAccount(req.params.id).id)
+    log.info('pgp: removed', { account: req.params.id })
+    res.json({})
+  })
+
+  // Whether mail from the account to `addresses` can be encrypted, which the composer says before sending: how, who it
+  // can't be for, and why.
+  app.get('/api/encryption', async (req, res) => {
+    const account = getAccount(String(req.query.account))
+    const own = { smime: Boolean(smimeInfo(account.id)), pgp: Boolean(pgpInfo(account.id)) }
+    const { method, missing, problem } = await encryptionTo(String(req.query.addresses ?? '').split(',').filter(Boolean), own)
+    res.json({ method, missing, problem })
+  })
+
+  // Looks for the PGP keys of `addresses` in their domains' Web Key Directories and at keys.openpgp.org, as the user asks.
+  app.post('/api/keys/lookup', async (req, res) => res.json({ found: await lookUpKeys(req.body.addresses ?? []) }))
   app.delete('/api/accounts/:id/smime', (req, res) => {
     removeSmime(getAccount(req.params.id).id)
     log.info('smime: removed', { account: req.params.id })
@@ -1331,10 +1356,21 @@ const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete
 
 /** An account as the UI sees it, without its servers. */
 // `calendar` is the address of the account's calendars, once they are shown.
-// With the addresses its S/MIME certificate is for, and whether it signs new mail, which the composer starts from.
+// With the addresses its S/MIME certificate and its PGP key are for, and whether they sign new mail, which the composer
+// starts from.
 const shown = ({ id, kind, name, email, label, color, calendar }) => {
-  const smime = smimeInfo(id)
-  return { id, kind, name, email, label, color, calendar: calendar?.url ?? null, smime: smime && { addresses: smime.addresses, sign: smime.sign } }
+  const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
+  return {
+    id,
+    kind,
+    name,
+    email,
+    label,
+    color,
+    calendar: calendar?.url ?? null,
+    smime: smime && { addresses: smime.addresses, sign: smime.sign },
+    pgp: pgp && { addresses: pgp.addresses, sign: pgp.sign },
+  }
 }
 
 const servers = (account) => ({ account: account.id, kind: account.kind, imap: `${account.imap.host}:${account.imap.port}`, smtp: `${account.smtp.host}:${account.smtp.port}` })

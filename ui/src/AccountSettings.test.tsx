@@ -175,4 +175,50 @@ describe('AccountSettings', () => {
       await waitFor(() => expect(screen.getByLabelText('Sign new mail with it')).not.toBeChecked())
     })
   })
+
+  describe('PGP key', () => {
+    const key = { fingerprint: '0123456789ABCDEF0123456789ABCDEF01234567', addresses: ['me@work.org'], name: 'Me Myself', created: '2026-10-22T10:00:00.000Z', expires: null, sign: true }
+
+    it('makes a key for the account, and shows its fingerprint in groups of four', async () => {
+      answers['GET accounts/a2/pgp'] = null
+      answers['POST accounts/a2/pgp'] = key
+      const user = userEvent.setup()
+      const onCertificate = vi.fn()
+      render(<AccountSettings account={work} accounts={[home, work]} signature="" onSave={vi.fn()} onRemove={vi.fn()} onCertificate={onCertificate} />)
+      await user.click(await screen.findByRole('button', { name: 'Make a key' }))
+      expect(await screen.findByText('0123 4567 89AB CDEF 0123 4567 89AB CDEF 0123 4567')).toBeInTheDocument()
+      expect(screen.getByText(/Me Myself · me@work.org/)).toHaveTextContent('made 22 October 2026')
+      expect(sent.find((s) => s.key === 'POST accounts/a2/pgp')?.body).toEqual({ generate: true })
+      expect(onCertificate).toHaveBeenCalled()
+    })
+
+    it('brings a key from another app with its passphrase', async () => {
+      answers['GET accounts/a2/pgp'] = null
+      answers['POST accounts/a2/pgp'] = key
+      const user = userEvent.setup()
+      setup()
+      await user.upload(await screen.findByLabelText('Key file'), new File(['-----BEGIN PGP PRIVATE KEY BLOCK-----'], 'secret.asc'))
+      await user.type(screen.getByLabelText('Passphrase for secret.asc, if it has one'), 'open sesame')
+      await user.click(screen.getByRole('button', { name: 'Add key' }))
+      expect(await screen.findByText(/0123 4567/)).toBeInTheDocument()
+      expect(sent.find((s) => s.key === 'POST accounts/a2/pgp')?.body).toEqual({ key: '-----BEGIN PGP PRIVATE KEY BLOCK-----', passphrase: 'open sesame' })
+    })
+
+    it('copies the public key, and asks before removing the key', async () => {
+      answers['GET accounts/a2/pgp'] = key
+      answers['GET accounts/a2/pgp/public'] = { key: '-----BEGIN PGP PUBLIC KEY BLOCK-----' }
+      // user-event stands in for the clipboard.
+      const user = userEvent.setup()
+      setup()
+      await user.click(await screen.findByRole('button', { name: 'Copy public key' }))
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+      expect(await navigator.clipboard.readText()).toBe('-----BEGIN PGP PUBLIC KEY BLOCK-----')
+      await user.click(screen.getByRole('button', { name: 'Remove key…' }))
+      expect(screen.getByText(/Mail encrypted to this key won’t open any more/)).toBeInTheDocument()
+      expect(sent.some((s) => s.key === 'DELETE accounts/a2/pgp')).toBe(false)
+      await user.click(screen.getByRole('button', { name: 'Remove key' }))
+      expect(await screen.findByRole('button', { name: 'Make a key' })).toBeInTheDocument()
+      expect(sent.some((s) => s.key === 'DELETE accounts/a2/pgp')).toBe(true)
+    })
+  })
 })

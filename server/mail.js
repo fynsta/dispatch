@@ -1,13 +1,14 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
-import { getSecret, smimeIdentities, woken } from './accounts.js'
+import { getSecret, pgpIdentities, smimeIdentities, woken } from './accounts.js'
 import { graphFolders } from './apis.js'
 import * as cache from './cache.js'
-import { learn } from './keys.js'
+import { keysOf, learn, learnKey } from './keys.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
+import * as pgp from './pgp.js'
 import * as smime from './smime.js'
 
 const PAGE = 50
@@ -736,7 +737,8 @@ export async function bodyText(m) {
 
 /**
  * The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
- * or encrypted with S/MIME is parsed as it reads inside, and `security` says what smime.js found; null for other mail.
+ * or encrypted with S/MIME or PGP is parsed as it reads inside, and `security` says what smime.js or pgp.js found; null
+ * for other mail.
  */
 export function message(account, path, uid, { peek = false } = {}) {
   return inMailbox(account, path, async (client) => {
@@ -747,9 +749,14 @@ export function message(account, path, uid, { peek = false } = {}) {
       cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
     }
     const keys = smimeIdentities()
-    const { source, security, signer } = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+    const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
     // A signature that holds brings the certificate to encrypt mail to its signer with.
-    if (signer) learn(signer)
+    if (opened.signer) learn(opened.signer)
+    if (opened.security) return Object.assign(await simpleParser(opened.source), { security: opened.security })
+    const own = pgpIdentities()
+    const { source, security, autocrypt } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
+    // So does an Autocrypt header, for PGP.
+    if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
     return Object.assign(await simpleParser(source), { security })
   })
 }

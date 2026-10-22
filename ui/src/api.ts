@@ -4,8 +4,8 @@ import { phrase } from './i18n'
 export type Person = { name?: string; address?: string }
 /**
  * `label` and `color` are what the user set in Dispatch: what to call the account, and its hue; `calendar` the address of
- * its calendars, once Dispatch shows them; `smime` the addresses its S/MIME certificate is for, and whether new mail from them
- * is signed, once it has one.
+ * its calendars, once Dispatch shows them; `smime` and `pgp` the addresses its S/MIME certificate and its PGP key are for,
+ * and whether new mail from them is signed, once it has them.
  */
 export type Account = {
   id: string
@@ -16,12 +16,15 @@ export type Account = {
   color?: number | null
   calendar?: string | null
   smime?: { addresses: string[]; sign: boolean } | null
+  pgp?: { addresses: string[]; sign: boolean } | null
 }
 /** An account's S/MIME certificate: the addresses it is for, the name in it, who issued it, when it expires. */
 export type Certificate = { addresses: string[]; name: string | null; issuer: string | null; expires: string; sign: boolean }
+/** An account's PGP key: its fingerprint, the addresses and name in it, when it was made and expires (null: never). */
+export type PgpKey = { fingerprint: string; addresses: string[]; name: string | null; created: string; expires: string | null; sign: boolean }
 /**
- * What S/MIME says of a message: who signed it, and whether the signature holds, and whether it was encrypted and could
- * be opened; `problem` says what is wrong, in a sentence.
+ * What S/MIME or PGP says of a message: who signed it, and whether the signature holds, and whether it was encrypted and
+ * could be opened; `problem` says what is wrong, in a sentence.
  */
 export type Security = {
   signed?: { address: string | null; name: string | null; ok: boolean; problem?: string }
@@ -133,7 +136,7 @@ export type Message = {
   invite?: Invite | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
-  /** For mail signed or encrypted with S/MIME, what that says. */
+  /** For mail signed or encrypted with S/MIME or PGP, what that says. */
   security?: Security
   /** For a feed's item, the page it is about. */
   link?: string | null
@@ -183,7 +186,7 @@ export type Draft = {
   remind?: string
   /** Whether it goes signed with the account's certificate, where not as the account's settings say. */
   sign?: boolean
-  /** Whether it goes encrypted to its recipients' certificates and the account's. */
+  /** Whether it goes encrypted to its recipients' certificates or PGP keys and the account's. */
   encrypt?: boolean
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }

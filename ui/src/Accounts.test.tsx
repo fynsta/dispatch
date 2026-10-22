@@ -318,7 +318,7 @@ describe('the account list', () => {
   })
 
   it('removes an account from its settings once you confirm', async () => {
-    serve({ 'DELETE /api/accounts/1': () => ({ body: {} }), 'GET /api/accounts/1/permissions': () => ({ body: [] }), 'GET /api/accounts/1/smime': () => ({ body: null }) })
+    serve({ 'DELETE /api/accounts/1': () => ({ body: {} }), 'GET /api/accounts/1/permissions': () => ({ body: [] }), 'GET /api/accounts/1/smime': () => ({ body: null }), 'GET /api/accounts/1/pgp': () => ({ body: null }) })
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
     const onChanged = vi.fn()
@@ -331,6 +331,7 @@ describe('the account list', () => {
     expect(confirm).toHaveBeenCalledWith('Remove me@gmail.com from Dispatch? Its mail stays on the server.')
     expect(requests).toEqual([
       { method: 'GET', path: '/api/accounts/1/smime', body: undefined },
+      { method: 'GET', path: '/api/accounts/1/pgp', body: undefined },
       { method: 'GET', path: '/api/accounts/1/permissions', body: undefined },
     ])
     requests.length = 0

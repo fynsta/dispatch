@@ -9,6 +9,7 @@ import forge from 'node-forge'
 import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
+import { contentOf, decoded, entity, signedParts, valueOf, withContent } from './mime.js'
 
 /**
  * S/MIME: checking the signature of mail that comes signed, opening mail encrypted to a certificate the user has given
@@ -43,54 +44,6 @@ const CIPHERS = {
 const HASHES = { '1.3.14.3.2.26': 'sha1', '2.16.840.1.101.3.4.2.1': 'sha256', '2.16.840.1.101.3.4.2.2': 'sha384', '2.16.840.1.101.3.4.2.3': 'sha512' }
 
 const arrayBuffer = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
-
-/** A message or MIME part split where its headers end: its header lines, each with its folded continuations, and its body. */
-function entity(raw) {
-  const at = raw.subarray(0, 2).toString() === '\r\n' ? -2 : raw.indexOf('\r\n\r\n')
-  if (at === -1) return { headers: raw.toString('latin1').split('\r\n').filter(Boolean), body: Buffer.alloc(0) }
-  const headers = []
-  for (const line of raw.subarray(0, Math.max(at, 0)).toString('latin1').split('\r\n')) {
-    if (/^[ \t]/.test(line) && headers.length) headers[headers.length - 1] += `\r\n${line}`
-    else if (line) headers.push(line)
-  }
-  return { headers, body: raw.subarray(at + 4) }
-}
-
-const nameOf = (line) => line.slice(0, line.indexOf(':')).trim().toLowerCase()
-const valueOf = (headers, name) => {
-  const line = headers.find((l) => nameOf(l) === name)
-  return line ? line.slice(line.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ').trim() : ''
-}
-const isContent = (line) => nameOf(line).startsWith('content-')
-
-/** A part's body as bytes, undoing its transfer encoding. */
-function decoded(headers, body) {
-  const encoding = valueOf(headers, 'content-transfer-encoding').toLowerCase()
-  return encoding === 'base64' ? Buffer.from(body.toString('latin1').replace(/[^A-Za-z0-9+/=]/g, ''), 'base64') : body
-}
-
-/** Some clients end the lines of what they encrypt or sign opaquely with LF alone; a message's lines end with CRLF. */
-const crlf = (buffer) => (buffer.includes('\r\n') ? buffer : Buffer.from(buffer.toString('latin1').replace(/\n/g, '\r\n'), 'latin1'))
-
-/** The message with its content, the headers that say what it is and its body, swapped for `inner`'s. */
-function withContent(headers, inner) {
-  const { headers: innerHeaders, body } = entity(crlf(inner))
-  const head = [...headers.filter((l) => !isContent(l)), ...innerHeaders.filter(isContent)]
-  return Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`, 'latin1'), body])
-}
-
-/** The first part of a multipart/signed body, exactly as it was signed, and the signature part after it. */
-function signedParts(body, boundary) {
-  const delimiter = Buffer.from(`\r\n--${boundary}`)
-  const first = Buffer.concat([Buffer.from('\r\n'), body]).indexOf(delimiter)
-  if (first === -1) return null
-  const start = body.indexOf('\r\n', first) + 2
-  const end = body.indexOf(delimiter, start)
-  if (end === -1) return null
-  const after = body.indexOf('\r\n', end + 2) + 2
-  const close = body.indexOf(delimiter, after)
-  return { content: body.subarray(start, end), signature: body.subarray(after, close === -1 ? body.length : close) }
-}
 
 /** The addresses a certificate is for, from its subject alternative names and the email address in its subject. */
 export function addressesOf(der) {
@@ -331,12 +284,6 @@ export async function sign(raw, { certificates, key }) {
       ].join('\r\n'),
     ),
   ])
-}
-
-/** The message `raw`, CRLF throughout, split into its other headers and its content: the headers that say what it is, and its body. */
-function contentOf(raw) {
-  const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
-  return { outer: headers.filter((l) => !isContent(l)), content: Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body]) }
 }
 
 /**

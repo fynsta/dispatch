@@ -89,7 +89,7 @@ function withOriginal(text: string, intro: string[], message: Message, quote: bo
  * What answers or passes on encrypted mail starts encrypted, where the account can encrypt, so its text doesn't go out readable.
  */
 export function replyDraft(kind: ReplyKind, message: Message, account: Account, signature?: string, from?: string): Draft {
-  const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && account.smime && { encrypt: true }) }
+  const draft = { ...blankDraft(account.id, signature), ...(from && { from }), ...(message.security?.encrypted?.ok && (account.smime || account.pgp) && { encrypt: true }) }
   if (kind === 'forward') {
     // In the language shown, as Mail writes them in the user's.
     const header = [

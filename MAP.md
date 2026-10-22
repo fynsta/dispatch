@@ -37,7 +37,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
-| S/MIME signing and encryption; people's certificates, from their signed mail and the Keychain | `smime.js`, `accounts.js` (`saveSmime`), `keys.js` (`learn`, `encryptionTo`), `send.js` (`encryptingTo`), `/api/encryption` | `Certificate.tsx`, `Composer.tsx` (`certified`, `unencryptable`) |
+| S/MIME and PGP: signing, encrypting, opening; people's certificates (from signed mail and the Keychain) and PGP keys (Autocrypt, Web Key Directory, keys.openpgp.org) | `smime.js`, `pgp.js`, `mime.js` (taking messages apart), `accounts.js` (`saveSmime`, `savePgp`), `keys.js` (`learn`, `learnKey`, `encryptionTo`, `lookUpKeys`), `send.js` (`encryptingTo`, `signingWith`), `mail.js` (`message`), `/api/encryption`, `/api/keys/lookup` | `Certificate.tsx`, `PgpKey.tsx`, `Composer.tsx` (`certified`, `unencryptable`, `lookForKeys`) |
 | Search syntax | `query.js` (Gmail-style operators), `cache.js` FTS | `App.tsx` (`openSearch`, `searchFor`) |
 | Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `Confirm.tsx` (Delete asks here), `App.tsx` (`newFolder`…) |
 | Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |

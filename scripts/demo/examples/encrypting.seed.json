@@ -1,0 +1,30 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Mira Klein <mira@test.local>",
+      "subject": "Lunch on Friday?",
+      "text": "Hi Mila,\n\nlunch on Friday at the usual place?\n\nMira",
+      "minutesAgo": 300
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Offsite agenda",
+      "mime": "Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; micalg=sha-256; boundary=\"signed-boundary\"\r\n\r\n--signed-boundary\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nHi Mila,\r\n\r\nhere is the agenda for the offsite: Monday arrival, Tuesday workshops, Wednesday hike.\r\n\r\nLena\r\n\r\n--signed-boundary\r\nContent-Type: application/pkcs7-signature; name=smime.p7s\r\nContent-Transfer-Encoding: base64\r\n\r\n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\r\n--signed-boundary--\r\n",
+      "minutesAgo": 200
+    },
+    {
+      "from": "Max Becker <max@test.local>",
+      "subject": "Trip photos",
+      "headers": [
+        "Autocrypt: addr=max@test.local; prefer-encrypt=mutual; keydata=\r\n xjMEauw+WBYJKwYBBAHaRw8BAQdAJYvd8UAwsFvy0hsuk+NB+6POuowQp6hx6dGTAjW1CtnNG01h\r\n eCBCZWNrZXIgPG1heEB0ZXN0LmxvY2FsPsLAEwQTFgoAhQWCauw+WAMLCQcJEB5oDAVhSRGyRRQA\r\n AAAAABwAIHNhbHRAbm90YXRpb25zLm9wZW5wZ3Bqcy5vcmdH55x8QZ+Qr6HjGideQQImPa0hZfCr\r\n CUNzrNCrXOfwAAUVCggODAQWAAIBAhkBApsDAh4BFiEEoZi2BbVNUKkahJgeHmgMBWFJEbIAAEw5\r\n AQCKauXCQWP3b/fD/ZVkgt7jnHotECqMr2YVPVRnbEt83AD/RCd071F3YDCcRq1KjdV+yqZjMS7S\r\n 6rvabsd3n1jQAQfOOARq7D5YEgorBgEEAZdVAQUBAQdAEzj/4gsVDgtYgswSyFtGPZ1sScOCbvB4\r\n zAhB0hZIPVsDAQgHwr4EGBYKAHAFgmrsPlgJEB5oDAVhSRGyRRQAAAAAABwAIHNhbHRAbm90YXRp\r\n b25zLm9wZW5wZ3Bqcy5vcmfsTOfBy8v/rpZZS46Xw9kBSX6wrPCEra22ncR7/ZLglQKbDBYhBKGY\r\n tgW1TVCpGoSYHh5oDAVhSRGyAAD+9gD/Up7X3eMSRioOCJTWjaErepTXLil8ob/lCqOaGzAVupIB\r\n AKG1yFoE/23fSEwQ+fBknyHRAq0XjeCuSw9Bxepb4ZMG"
+      ],
+      "mime": "Content-Type: multipart/signed; micalg=pgp-sha512; protocol=\"application/pgp-signature\";\r\n boundary=\"----=_pgp_signed_43fa09f517732c289a993b7f\"\r\n\r\nThis is an OpenPGP/MIME signed message (RFC 4880 and 3156)\r\n------=_pgp_signed_43fa09f517732c289a993b7f\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nHi Mila,\r\n\r\nthe photos from the trip are on the shared drive. Send me the door code for the office when you can?\r\n\r\nMax\r\n\r\n------=_pgp_signed_43fa09f517732c289a993b7f\r\nContent-Type: application/pgp-signature; name=\"signature.asc\"\r\nContent-Description: OpenPGP digital signature\r\nContent-Disposition: attachment; filename=\"signature.asc\"\r\n\r\n-----BEGIN PGP SIGNATURE-----\r\n\r\nwrsEABYKAG0FgmrsPlgJEB5oDAVhSRGyRRQAAAAAABwAIHNhbHRAbm90YXRp\r\nb25zLm9wZW5wZ3Bqcy5vcme77avcnTy1KX+IaIKZQ1eDNFSY1r/evCHythwH\r\n4wCVlBYhBKGYtgW1TVCpGoSYHh5oDAVhSRGyAAA9KQEAgbHtPDWAEyg3CRrL\r\nDVxCAmLPSYxtFPdkb8CzmlKOe7IBAL17Vk4O8FktnjZleDtpiHdLX8wtGDbm\r\nj9yM8m1p6c4D\r\n=pr97\r\n-----END PGP SIGNATURE-----\r\n------=_pgp_signed_43fa09f517732c289a993b7f--\r\n",
+      "minutesAgo": 45
+    }
+  ]
+}

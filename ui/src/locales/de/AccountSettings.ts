@@ -14,4 +14,5 @@ export default {
   'What {provider} allows Dispatch besides your mail': 'Was {provider} Dispatch neben deinen E-Mails erlaubt',
   'Remove account': 'Konto entfernen',
   'Its mail stays on the server.': 'Die E-Mails bleiben auf dem Server.',
+  'PGP key': 'PGP-Schlüssel',
 } satisfies Record<string, string>
