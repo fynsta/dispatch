@@ -36,15 +36,19 @@ function helper() {
   return app?.isPackaged ? join(process.resourcesPath, 'dispatch-reminders') : join(HERE, '..', 'dist', 'helper', 'dispatch-reminders')
 }
 
+/** Starts the helper for `command`. A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang. */
+function launch(command, options) {
+  const path = helper()
+  if (!path.endsWith('.js')) return spawn(path, [command], options)
+  return spawn(process.execPath, [path, command], { ...options, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+}
+
 /** Runs the helper for `command` with `given` on its stdin; its answer, or its refusal thrown, `access` for one macOS refuses. */
 export function run(command, given) {
   return new Promise((resolve, reject) => {
     let child
     try {
-      const path = helper()
-      // A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang.
-      const script = path.endsWith('.js')
-      child = spawn(script ? process.execPath : path, script ? [path, command] : [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT, env: script ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env })
+      child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
     } catch (error) {
       return reject(new Error(`Could not ask Reminders: ${error.message}`))
     }
@@ -140,7 +144,7 @@ export async function remove(account, list, task) {
 export function watch(onChange) {
   let child
   try {
-    child = spawn(helper(), ['watch'], { stdio: ['pipe', 'pipe', 'ignore'] })
+    child = launch('watch', { stdio: ['pipe', 'pipe', 'ignore'] })
   } catch {
     return () => {}
   }
