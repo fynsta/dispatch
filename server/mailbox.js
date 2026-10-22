@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { localRules, saveLocalRules, settings, updateSettings } from './accounts.js'
-import { gmail, graph } from './apis.js'
+import { forgetGraphFolders, gmail, graph, graphFolders } from './apis.js'
 import { htmlToMarkdown, htmlToText, markdownToHtml } from './format.js'
 import { identities } from './identities.js'
 import * as log from './log.js'
@@ -317,36 +317,6 @@ const deleteGmailFilter = (account, id) => gmail(account, `settings/filters/${en
 
 // Microsoft: inbox rules, with conditions Outlook matches and actions; folders by Graph's IDs.
 
-const graphFolderCache = new Map() // account id → { byPath, byId, at }
-
-/** Graph's folder IDs by the folder paths IMAP gives the folders, and the other way round. */
-async function graphFolders(account) {
-  const known = graphFolderCache.get(account.id)
-  if (known && known.at > Date.now() - LABELS_TTL) return known
-  const byPath = new Map()
-  const byId = new Map()
-  const inbox = await graph(account, 'me/mailFolders/inbox?$select=id')
-  const walk = async (path, parentPaths) => {
-    let next = `${path}?$top=250&$select=id,displayName,childFolderCount`
-    while (next) {
-      const page = await graph(account, next.replace('https://graph.microsoft.com/v1.0/', ''))
-      for (const f of page.value ?? []) {
-        // Outlook's IMAP names the inbox INBOX, and the folders in it after it or after its own name.
-        const own = f.id === inbox.id ? ['INBOX'] : parentPaths.map((p) => (p ? `${p}/${f.displayName}` : f.displayName))
-        own.forEach((p) => byPath.set(p.toLowerCase(), f.id))
-        byId.set(f.id, own[0])
-        if (f.childFolderCount) await walk(`me/mailFolders/${f.id}/childFolders`, f.id === inbox.id ? ['INBOX', f.displayName] : own)
-      }
-      next = page['@odata.nextLink']
-    }
-  }
-  await walk('me/mailFolders', [''])
-  const archive = await graph(account, 'me/mailFolders/archive?$select=id').catch(() => null)
-  const found = { byPath, byId, archive: archive?.id ?? null, at: Date.now() }
-  graphFolderCache.set(account.id, found)
-  return found
-}
-
 async function graphRules(account) {
   const list = (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const folders = await graphFolders(account)
@@ -605,7 +575,7 @@ export async function setFolderColor(account, path, color) {
  */
 export async function foldersChanged(account, moved) {
   labelCache.delete(account.id)
-  graphFolderCache.delete(account.id)
+  forgetGraphFolders(account.id)
   const changed = new Map(moved.map((m) => [m.from, m.to]))
   const after = (path) => (changed.has(path) ? changed.get(path) : path)
   const { folderColors = {}, sidebar = {} } = settings()
@@ -630,6 +600,6 @@ export async function foldersChanged(account, moved) {
 /** Forgets what was read of an account's labels and folders, as when it signs in again or goes. */
 export function forget(accountId) {
   labelCache.delete(accountId)
-  graphFolderCache.delete(accountId)
+  forgetGraphFolders(accountId)
   sieve.forget(accountId)
 }

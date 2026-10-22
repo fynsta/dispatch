@@ -215,6 +215,70 @@ describe('folders', () => {
   })
 })
 
+describe('Outlook’s folders', () => {
+  // Outlook's IMAP lists the mailbox's calendars, contacts and notes beside its mail; Graph lists only the mail folders.
+  const OUTLOOK = [
+    ...IMAP_FOLDERS,
+    { path: 'INBOX/Newsletters' },
+    { path: 'Verlauf der Unterhaltung' },
+    { path: 'Kalender' },
+    { path: 'Kalender/Geburtstage' },
+    { path: 'Kontakte' },
+    { path: 'Notizen' },
+  ]
+  const MAIL = { 'me/mailFolders': [{ id: 'in', displayName: 'Posteingang', childFolderCount: 1 }, { id: 'v', displayName: 'Verlauf der Unterhaltung' }], 'me/mailFolders/in/childFolders': [{ id: 'n', displayName: 'Newsletters' }] }
+  let graphFolders
+  let refuse
+  const asked = vi.fn()
+
+  function outlookAccount() {
+    const account = { id: randomUUID(), kind: 'microsoft', name: 'Me', email: 'me@northwind.test', username: 'me@northwind.test', imap: { host: 'outlook.office365.com', port: 993 } }
+    made.push(account)
+    return account
+  }
+
+  beforeEach(() => {
+    host = new FakeHost('outlook.office365.com', { folders: OUTLOOK })
+    graphFolders = structuredClone(MAIL)
+    refuse = false
+    asked.mockClear()
+    vi.stubGlobal('fetch', async (url) => {
+      const path = new URL(url).pathname.replace('/v1.0/', '')
+      asked(path)
+      if (refuse) return new Response(JSON.stringify({ error: { message: 'Access is denied.' } }), { status: 403 })
+      if (path === 'me/mailFolders/inbox') return Response.json({ id: 'in' })
+      if (path === 'me/mailFolders/archive') return Response.json({ id: 'ar' })
+      return Response.json({ value: graphFolders[path] ?? [] })
+    })
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows only the folders Graph lists as mail, and those with a role', async () => {
+    expect((await mail.folders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
+  })
+
+  it('shows them all while Graph refuses, and asks again only later', async () => {
+    refuse = true
+    const account = outlookAccount()
+    expect(await mail.folders(account)).toHaveLength(OUTLOOK.length)
+    const times = asked.mock.calls.length
+    await mail.folders(account)
+    expect(asked.mock.calls.length).toBe(times)
+  })
+
+  it('asks Graph again for a folder it hasn’t seen, as one just made', async () => {
+    const account = outlookAccount()
+    await mail.folders(account)
+    await mail.folders(account)
+    const times = asked.mock.calls.length
+    host.addFolder({ path: 'Projects' })
+    graphFolders['me/mailFolders'].push({ id: 'p', displayName: 'Projects' })
+    expect((await mail.folders(account)).map((f) => f.path)).toContain('Projects')
+    expect(asked.mock.calls.length).toBeGreaterThan(times)
+  })
+})
+
 describe('folders of the user’s own', () => {
   const paths = async (account) => (await mail.folders(account)).map((f) => f.path).filter((p) => !['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash'].includes(p))
 

@@ -1,6 +1,7 @@
 import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
 import { getSecret, smimeIdentities, woken } from './accounts.js'
+import { graphFolders } from './apis.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
@@ -127,6 +128,8 @@ export async function forget(id) {
   const client = await clients.get(id)?.catch(() => null)
   clients.delete(id)
   folderCache.delete(id)
+  graphMissing.delete(id)
+  notMail.delete(id)
   contactCache.delete(id)
   unwatch(id)
   await client?.logout().catch(() => {})
@@ -166,9 +169,37 @@ export async function folders(account) {
       // The folder it is in, which the sidebar indents it under; that one may not be listed, if it holds only folders.
       parent: f.delimiter && f.path.includes(f.delimiter) ? f.path.slice(0, f.path.lastIndexOf(f.delimiter)) : null,
     }))
-  folderCache.set(account.id, result)
-  cache.saveFolderList(account.id, result, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
-  return result
+  const shown = await mailFoldersOnly(account, result)
+  folderCache.set(account.id, shown)
+  cache.saveFolderList(account.id, shown, client.namespace?.delimiter ?? list.find((f) => f.delimiter)?.delimiter)
+  return shown
+}
+
+const graphMissing = new Map() // account id → when Graph last couldn't list its folders
+const notMail = new Map() // account id → the paths of folders Graph didn't list, when it was last asked
+
+/**
+ * Outlook's IMAP lists every folder of the mailbox, its calendars, contacts, tasks, notes and journal too, with nothing
+ * to tell them from mail; Microsoft Graph lists only the mail folders, so those are the ones Dispatch shows. Folders with
+ * a role stay whatever Graph says. A folder Graph hasn't seen yet, such as one just made, has it asked again. Until
+ * Graph answers (the account's admin may not have allowed it), all of them.
+ */
+async function mailFoldersOnly(account, folders) {
+  if (account.kind !== 'microsoft' || graphMissing.get(account.id) > Date.now() - 10 * 60_000) return folders
+  try {
+    const known = notMail.get(account.id)
+    let { byPath } = await graphFolders(account, { fresh: !known })
+    const unlisted = () => folders.filter((f) => !f.role && !byPath.has(f.path.toLowerCase()))
+    if (known && unlisted().some((f) => !known.has(f.path))) ({ byPath } = await graphFolders(account, { fresh: true }))
+    graphMissing.delete(account.id)
+    const hidden = new Set(unlisted().map((f) => f.path))
+    notMail.set(account.id, hidden)
+    return folders.filter((f) => !hidden.has(f.path))
+  } catch (error) {
+    graphMissing.set(account.id, Date.now())
+    log.warn('graph: could not list the mail folders', { ...about(account), error })
+    return folders
+  }
 }
 
 export async function folderFor(account, role) {

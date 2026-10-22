@@ -52,3 +52,41 @@ export async function graph(account, path, { method = 'GET', body } = {}) {
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MAILBOX_SETTINGS)
   throw new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`)
 }
+
+const FOLDERS_TTL = 10 * 60_000
+const graphFolderCache = new Map() // account id → { byPath, byId, at }
+
+/**
+ * Graph's folder IDs by the folder paths IMAP gives the folders, and the other way round. Graph lists only mail folders,
+ * where Outlook's IMAP also lists the mailbox's calendars, contacts, tasks and notes. `fresh` asks again rather than
+ * answering from the last ten minutes.
+ */
+export async function graphFolders(account, { fresh = false } = {}) {
+  const known = graphFolderCache.get(account.id)
+  if (!fresh && known && known.at > Date.now() - FOLDERS_TTL) return known
+  const byPath = new Map()
+  const byId = new Map()
+  const inbox = await graph(account, 'me/mailFolders/inbox?$select=id')
+  const walk = async (path, parentPaths) => {
+    let next = `${path}?$top=250&$select=id,displayName,childFolderCount`
+    while (next) {
+      const page = await graph(account, next.replace('https://graph.microsoft.com/v1.0/', ''))
+      for (const f of page.value ?? []) {
+        // Outlook's IMAP names the inbox INBOX, and the folders in it after it or after its own name.
+        const own = f.id === inbox.id ? ['INBOX'] : parentPaths.map((p) => (p ? `${p}/${f.displayName}` : f.displayName))
+        own.forEach((p) => byPath.set(p.toLowerCase(), f.id))
+        byId.set(f.id, own[0])
+        if (f.childFolderCount) await walk(`me/mailFolders/${f.id}/childFolders`, f.id === inbox.id ? ['INBOX', f.displayName] : own)
+      }
+      next = page['@odata.nextLink']
+    }
+  }
+  await walk('me/mailFolders', [''])
+  const archive = await graph(account, 'me/mailFolders/archive?$select=id').catch(() => null)
+  const found = { byPath, byId, archive: archive?.id ?? null, at: Date.now() }
+  graphFolderCache.set(account.id, found)
+  return found
+}
+
+/** Forgets an account's folders as Graph listed them, as after they changed. */
+export const forgetGraphFolders = (accountId) => graphFolderCache.delete(accountId)
