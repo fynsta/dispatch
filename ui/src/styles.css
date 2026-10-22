@@ -1249,6 +1249,11 @@ main {
   margin-left: var(--s2);
 }
 
+/* After who is in a conversation a draft answers, as Gmail shows it. */
+.sender > .draft-tag {
+  margin-left: 6px;
+}
+
 .sender,
 .subject {
   white-space: nowrap;

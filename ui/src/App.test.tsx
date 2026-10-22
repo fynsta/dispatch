@@ -1767,6 +1767,77 @@ describe('writing', () => {
     expect(server.requests('GET draft')[0].params.get('folder')).toBe('INBOX')
   })
 
+  /** The inbox, with a reply to the lunch conversation begun in Drafts. */
+  function withReply() {
+    const server = inbox()
+    const reply = mail({ folder: 'Drafts', subject: 'Re: Lunch on Friday?', parents: ['<lunch-1@test>', '<lunch-3@test>'], from: self, to: [anna], draft: true, seen: true, date: day(15) })
+    server.mail.push(reply)
+    return { server, reply }
+  }
+  const lunchRow = () => rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!
+
+  it('marks the conversation a draft answers with Draft after who is in it, and deletes the draft from the conversation for good', async () => {
+    const { server, reply } = withReply()
+    await start(server)
+    await waitFor(() => expect(lunchRow().querySelector('.sender .draft-tag')).toHaveTextContent('Draft'))
+    expect(rows().filter((r) => r.querySelector('.draft-tag'))).toHaveLength(1)
+    await openLunch()
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete draft' }))
+    expect(server.requests('POST drafts/delete')[0].body).toEqual({ items: [expect.objectContaining({ accountId: 'a1', folder: 'Drafts', uid: reply.uid })] })
+    expect(server.requests('POST move')).toHaveLength(0)
+    await toasted('Draft deleted')
+    await waitFor(() => expect(document.querySelectorAll('.conversation .message.is-draft')).toHaveLength(0))
+    press('u')
+    await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toBeNull())
+    // Undo saves it to Drafts again, and the mark comes back.
+    press('z')
+    await toasted('Draft back in Drafts')
+    expect(server.requests('POST drafts/undelete')[0].body).toEqual({ undo: expect.any(String) })
+    await waitFor(() => expect(lunchRow().querySelector('.draft-tag')).toHaveTextContent('Draft'))
+  })
+
+  it('carries on with the reply begun when R answers its conversation, rather than starting another', async () => {
+    const { server, reply } = withReply()
+    await start(server)
+    await openLunch()
+    await screen.findByRole('button', { name: 'Delete draft' })
+    press('r')
+    await waitFor(() => expect(server.requests('GET draft')).toHaveLength(1))
+    expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${reply.uid}`)
+  })
+
+  it('deletes drafts in Drafts for good, not to Trash, and Z saves them there again', async () => {
+    const { server } = withReply()
+    await start(server)
+    go('d')
+    await waitFor(() => expect(subjects()).toEqual(['Re: Lunch on Friday?']))
+    press('#')
+    await toasted('Draft deleted')
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(server.mail.filter((m) => m.folder === 'Drafts' || m.folder === 'Trash')).toHaveLength(0)
+    press('z')
+    await toasted('Draft back in Drafts')
+    await waitFor(() => expect(subjects()).toEqual(['Re: Lunch on Friday?']))
+  })
+
+  it('marks no draft done, which would lose it from sight', async () => {
+    const { server } = withReply()
+    await start(server)
+    go('d')
+    await waitFor(() => expect(subjects()).toEqual(['Re: Lunch on Friday?']))
+    press('e')
+    await toasted('Drafts aren’t marked done: send them or delete them.')
+    expect(server.requests('POST move')).toHaveLength(0)
+    expect(subjects()).toEqual(['Re: Lunch on Friday?'])
+  })
+
+  /** Opens the conversation about lunch, the second in the list. */
+  async function openLunch() {
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Re: Lunch on Friday?')
+  }
+
   it('saves the draft as the composer closes and says so', async () => {
     const server = await start()
     press('c')

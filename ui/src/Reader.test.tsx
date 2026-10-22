@@ -118,6 +118,15 @@ describe('the conversation', () => {
     expect(onDraft.mock.calls.map(([m, send]) => [m.id, send])).toEqual([[draft.id, false], [draft.id, true]])
   })
 
+  it('deletes a draft in the conversation', () => {
+    const first = mail({ seen: true, date: day(1) })
+    const draft = mail({ draft: true, seen: true, from: self, date: day(2) })
+    const onDiscard = vi.fn()
+    open([first], { conversation: [first, draft], onDraft: vi.fn(), onDiscard })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete draft' }))
+    expect(onDiscard.mock.calls.map(([m]) => m.id)).toEqual([draft.id])
+  })
+
   it('keeps the message it was opened from the one N and P are on, with an answer after it', () => {
     const first = mail({ seen: true, date: day(1) })
     const answer = mail({ seen: true, from: self, date: day(2) })

@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { FakeHost, GMAIL_FOLDERS, IMAP_FOLDERS, rawMessage } from '../test/fake-imap.js'
 import { addWoken, peopleKeys, savePgp, setSecret } from './accounts.js'
+import * as cache from './cache.js'
 import * as pgp from './pgp.js'
 import * as mail from './mail.js'
 import { accessToken } from './oauth.js'
@@ -168,6 +172,19 @@ describe('folders', () => {
     expect(await mail.draftCount(imapAccount())).toBe(2)
     host = new FakeHost('imap.example.com', { folders: [{ path: 'INBOX' }] })
     expect(await mail.draftCount(imapAccount())).toBe(0)
+  })
+
+  it('lists the conversations the copy of Drafts answers, leaving out drafts that start one', async () => {
+    host = new FakeHost('imap.example.com')
+    const account = imapAccount()
+    cache.open(mkdtempSync(join(tmpdir(), 'dispatch-mail-')))
+    try {
+      const draft = (uid, fields) => ({ uid, subject: 'Draft', date: new Date(Date.UTC(2026, 0, uid)).toISOString(), draft: true, seen: true, from: { address: 'me@example.com' }, to: [], ...fields })
+      cache.put(account.id, 'Drafts', [draft(1, { parents: ['<a@x>', '<b@x>'] }), draft(2, { threadId: '77' })])
+      expect(await mail.draftReplies(account)).toEqual([{ threadId: null, ids: ['<a@x>', '<b@x>'] }])
+    } finally {
+      cache.close()
+    }
   })
 
   it('says which folder a folder is in', async () => {

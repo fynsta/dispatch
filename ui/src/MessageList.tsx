@@ -26,6 +26,8 @@ type Props = {
   onLabel?: (thread: Thread, path: string) => void
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
   wake?: (thread: Thread) => string | undefined
+  /** A conversation one of the user's drafts answers, marked Draft after who is in it, as Gmail does. */
+  drafted?: (thread: Thread) => boolean
   /** A conversation with an open task made from it: what the task is, for its mark. */
   task?: (thread: Thread) => string | undefined
   loading: boolean
@@ -53,7 +55,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -105,6 +107,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             {roomy && <Avatar person={face(thread, isOwn)} small />}
             <span className="sender">
               <People thread={thread} isOwn={isOwn} />
+              {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
             </span>
             <span className="line">
               <span className="subject">{thread.subject || t('(no subject)')}</span>

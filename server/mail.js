@@ -287,6 +287,16 @@ export async function draftCount(account) {
   return (await client.status(path, { messages: true }))?.messages ?? 0
 }
 
+/**
+ * The conversations the account's drafts answer, as the copy has its Drafts: by the Message-IDs each draft answers and, on
+ * Gmail, its thread ID. A draft that answers nothing starts a conversation of its own, and is left out.
+ */
+export async function draftReplies(account) {
+  const path = await folderFor(account, 'drafts')
+  if (!path) return []
+  return cache.page(account.id, path, 0, 500).filter((m) => m.parents.length).map((m) => ({ threadId: m.threadId, ids: m.parents }))
+}
+
 /** The account's Snoozed folder, made the first time a conversation is snoozed. */
 export async function snoozeFolder(account) {
   const known = await folderFor(account, 'snoozed')

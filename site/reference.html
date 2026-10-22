@@ -351,7 +351,7 @@ npm run package</code></pre>
           <div class="prose">
             <h3>Conversations</h3>
             <p>
-              Replies group into one row and read as one thread, with your answers from Sent (or Gmail's All Mail) in between. Read messages fold to a line. A conversation opened from a message, with answers after it, opens on that message, not on the last. A draft in it, from Drafts on any account, is boxed with a dashed line and tagged Draft, with <strong>Edit draft</strong> to carry on writing it and <strong>Send</strong> to send it as it is.
+              Replies group into one row and read as one thread, with your answers from Sent (or Gmail's All Mail) in between. Read messages fold to a line. A conversation opened from a message, with answers after it, opens on that message, not on the last. A draft in it, from Drafts on any account, is boxed with a dashed line and tagged Draft, with <strong>Edit draft</strong> to carry on writing it, <strong>Send</strong> to send it as it is and <strong>Delete draft</strong>. <kbd>R</kbd> and <kbd>A</kbd> carry on with a reply begun there rather than starting another.
             </p>
             <ul>
               <li><kbd>Enter</kbd> or <kbd>O</kbd> opens the selected conversation; <kbd>U</kbd> or <kbd>Esc</kbd> goes back to the list.</li>
@@ -637,6 +637,11 @@ npm run package</code></pre>
               Drafts can't take it, as offline, stays on this Mac and goes to Drafts once its account answers; until then <kbd>⌘K</kbd> lists it, to open. One still
               open as Dispatch quit goes to Drafts when it next starts, and Dispatch says so. A message whose send fails while you are writing another opens in a
               window of its own, or goes to Drafts, rather than taking that one's place.
+            </p>
+            <p>
+              A conversation with a reply waiting in Drafts says <strong>Draft</strong> in red after who is in it, in the inbox and every other list. A draft
+              deleted, in Drafts or in its conversation, goes for good rather than to Trash, and <kbd>Z</kbd> puts it back in Drafts as it was. <kbd>E</kbd>
+              doesn't mark drafts done, which would only lose them from sight.
             </p>
 
             <h3>Drafts in windows of their own</h3>

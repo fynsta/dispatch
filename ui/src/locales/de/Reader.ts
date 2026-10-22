@@ -6,6 +6,7 @@ export default {
   Unsubscribe: 'Abbestellen',
   Draft: 'Entwurf',
   'Edit draft': 'Entwurf bearbeiten',
+  'Delete draft': 'Entwurf löschen',
   Send: 'Senden',
   'to {people}': 'an {people}',
   'undisclosed recipients': 'Ungenannte Empfänger',

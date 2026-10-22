@@ -135,12 +135,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     onBadge?.(badgeOf(settings(), total))
     // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
     const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftCount(a).catch(() => 0)])))
+    // The conversations a draft answers, which the list marks as Gmail does.
+    const replies = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftReplies(a).catch(() => [])])))
     // The feeds count apart, in all of them and in each: the Dock's count is mail's.
     return {
       total,
       accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])),
       splits: Object.fromEntries(counts.filter((c) => c.splits).map((c) => [c.accountId, c.splits])),
       drafts,
+      replies,
       feeds: feedsOn() ? feeds.unread() : {},
     }
   }
@@ -826,6 +829,36 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/drafts/discard', async (req, res) => {
     await outbox.discard(getAccount(req.body.accountId), req.body)
     res.json({})
+  })
+
+  // Drafts deleted go for good, not to Trash, as Gmail discards them; each as it was is held here a while, for Undo to
+  // save to Drafts again. One that can't be read first, offline, goes without.
+  const discarded = new Map() // undo token → [{ accountId, raw }]
+  app.post('/api/drafts/delete', async (req, res) => {
+    const held = []
+    for (const item of req.body.items ?? []) {
+      const account = getAccount(item.accountId)
+      const raw = await mail.source(account, item.folder, item.uid).catch(() => null)
+      await outbox.discard(account, item)
+      if (raw) held.push({ accountId: account.id, raw })
+    }
+    const undo = held.length ? randomUUID() : null
+    if (undo) discarded.set(undo, held)
+    if (discarded.size > 20) discarded.delete(discarded.keys().next().value)
+    res.json({ undo })
+  })
+  app.post('/api/drafts/undelete', async (req, res) => {
+    const held = discarded.get(req.body.undo)
+    if (!held) return res.status(404).json({ error: 'That can’t be undone.' })
+    discarded.delete(req.body.undo)
+    const restored = []
+    for (const { accountId, raw } of held) {
+      const account = getAccount(accountId)
+      const at = await mail.saveDraft(account, raw, null)
+      sync.soon(account, at.folder)
+      restored.push({ accountId, ...at })
+    }
+    res.json({ restored })
   })
 
   // Messages to start from, with their files; see templates.js. The list leaves out what the files hold.
@@ -2036,6 +2069,8 @@ async function saveToDrafts({ saved, kept: _, ...draft }) {
   const raw = await smtp.compose(account, draft, { forDrafts: true })
   const location = await mail.saveDraft(account, raw, saved?.accountId === account.id ? saved : null)
   if (saved && saved.accountId !== account.id) await mail.discardDraft(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+  // The copy of Drafts takes it, which tells the list the conversation it answers has a draft now.
+  sync.soon(account, location.folder)
   return { accountId: account.id, ...location }
 }
 

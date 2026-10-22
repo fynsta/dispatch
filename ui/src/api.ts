@@ -496,6 +496,8 @@ export type Outbox = { offline: string[]; waiting: { id: string; accountId: stri
 export type Reminder = { id: string; at: string; accountId: string; to: string; subject: string }
 /** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */
 export type Muted = { accountId: string; threadId: string | null; ids: string[] }
+/** A conversation a saved draft answers: by the Message-IDs it answers, and the host's thread ID where it has one. */
+export type DraftReply = { threadId: string | null; ids: string[] }
 /** Where each account's next page starts: a message number on the server, or `cache:` and how many loaded from the copy. */
 export type Cursor = Record<string, number | string>
 /** `deeper` when the server may find more for a search than the copy on this Mac did, which `deep` asks it for. */

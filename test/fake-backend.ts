@@ -111,6 +111,8 @@ export class FakeServer {
   scheduled: Scheduled = { snoozed: [], sends: [] }
   /** Drafts kept on this Mac, by ID, as server/kept.js keeps them. */
   kept = new Map<string, { draft: Draft; open: boolean; error?: string }>()
+  /** Drafts deleted, by the token that undoes it. */
+  discarded = new Map<string, Summary[]>()
   scheduledDrafts = new Map<string, Draft>()
   /** Sent messages that come back if nobody answers them. */
   reminders: Reminder[] = []
@@ -401,7 +403,11 @@ export class FakeServer {
       }
       // What is in each account's Drafts, which the sidebar counts beside it.
       const drafts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('Drafts', a.id).length]))
-      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, drafts, feeds }
+      // The conversations those drafts answer, which the list marks.
+      const replies = Object.fromEntries(
+        this.accounts.map((a) => [a.id, this.in('Drafts', a.id).filter((m) => m.parents.length).map((m) => ({ threadId: m.threadId, ids: m.parents }))]),
+      )
+      return { total: Object.values(accounts).reduce((sum, n) => sum + n, 0), accounts, splits, drafts, replies, feeds }
     },
     'POST feeds': ({ body }) => {
       if (/nothing/.test(body.url)) throw new Refusal('There is no feed at nothing.example.')
@@ -696,7 +702,7 @@ export class FakeServer {
     'POST conversation': ({ body }) => {
       const { accountId, folder, threadId, ids } = body as { accountId: string; folder: string; threadId: string | null; ids: string[] }
       return this.mail
-        .filter((m) => m.accountId === accountId && [folder, 'Sent', 'Archive'].includes(m.folder))
+        .filter((m) => m.accountId === accountId && [folder, 'Sent', 'Archive', 'Drafts'].includes(m.folder))
         .filter((m) => (threadId ? m.threadId === threadId : ids.includes(m.messageId ?? '') || m.parents.some((p) => ids.includes(p))))
         .sort(oldestFirst)
     },
@@ -718,6 +724,19 @@ export class FakeServer {
     },
     'POST drafts': ({ body }) => ({ accountId: body.accountId, folder: 'Drafts', uid: this.nextUid++ }),
     'POST drafts/discard': () => ({}),
+    // Deleted for good; Undo saves them to Drafts again, with new UIDs.
+    'POST drafts/delete': ({ body }) => {
+      const gone = (body.items as Item[]).flatMap((i) => this.mail.filter((m) => m.accountId === i.accountId && m.folder === i.folder && m.uid === i.uid))
+      this.mail = this.mail.filter((m) => !gone.includes(m))
+      const undo = `u${this.nextUid++}`
+      this.discarded.set(undo, gone)
+      return { undo }
+    },
+    'POST drafts/undelete': ({ body }) => {
+      const back = (this.discarded.get(body.undo) ?? []).map((m) => ({ ...m, uid: this.nextUid, id: `${m.accountId}:${m.folder}:${this.nextUid++}` }))
+      this.mail.push(...back)
+      return { restored: back.map((m) => ({ accountId: m.accountId, folder: m.folder, uid: m.uid })) }
+    },
     'GET kept': () =>
       [...this.kept]
         .filter(([, k]) => !k.open)

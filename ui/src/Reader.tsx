@@ -1,4 +1,4 @@
-import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, Pencil, Send, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, Pencil, Send, ShieldAlert, ShieldCheck, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
@@ -51,6 +51,8 @@ type Props = {
   onReply: (kind: ReplyKind) => void
   /** A draft in the conversation: Edit opens it in the composer, Send sends it as it is. */
   onDraft?: (draft: Summary, send: boolean) => void
+  /** A draft in the conversation deleted, for good rather than to Trash. */
+  onDiscard?: (draft: Summary) => void
   /** Shows an attachment in Quick Look, where the Mac app offers it. */
   onQuickLook?: (summary: Summary, index: number) => void
   /** Save all clicked under a message with more than one attachment, to save them all in one folder. */
@@ -71,7 +73,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -244,6 +246,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                     <button onClick={() => onDraft(m, true)}>
                       <Send size={14} /> {t('Send')}
                     </button>
+                    {onDiscard && (
+                      <button onClick={() => onDiscard(m)}>
+                        <Trash2 size={14} /> {t('Delete draft')}
+                      </button>
+                    )}
                   </div>
                 )}
               </section>

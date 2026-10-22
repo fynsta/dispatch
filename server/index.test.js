@@ -34,6 +34,8 @@ const mocks = vi.hoisted(() => {
       restore: fn(async () => []),
       unread: fn(async () => 0),
       draftCount: fn(async () => 0),
+      draftReplies: fn(async () => []),
+      source: fn(async () => 'Subject: Hi\r\n\r\nHello\r\n'),
       contacts: fn(async () => []),
       makeFolder: fn(),
       renameFolder: fn(),
@@ -861,6 +863,26 @@ describe('drafts', () => {
     expect(mail.discardDraft).not.toHaveBeenCalled()
   })
 
+  it('deletes drafts for good, not to Trash, and Undo saves them to Drafts again as they were', async () => {
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    const { body } = await api('drafts/delete', { items: [saved] })
+    expect(mail.source).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Drafts', 12)
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    expect(mail.move).not.toHaveBeenCalled()
+    mail.saveDraft.mockResolvedValue({ folder: 'Drafts', uid: 30 })
+    expect((await api('drafts/undelete', { undo: body.undo })).body).toEqual({ restored: [{ accountId: one.id, folder: 'Drafts', uid: 30 }] })
+    expect(mail.saveDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'Subject: Hi\r\n\r\nHello\r\n', null)
+    // Once.
+    expect((await api('drafts/undelete', { undo: body.undo })).status).toBe(404)
+  })
+
+  it('deletes a draft it can’t read first without an Undo', async () => {
+    mail.source.mockRejectedValueOnce(new Error('offline'))
+    const { body } = await api('drafts/delete', { items: [{ accountId: one.id, folder: 'Drafts', uid: 12 }] })
+    expect(body).toEqual({ undo: null })
+    expect(mail.discardDraft).toHaveBeenCalled()
+  })
+
   it('discards a draft', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     expect((await api('drafts/discard', saved)).body).toEqual({})
@@ -1071,7 +1093,16 @@ describe('counts, people and settings', () => {
       if (a.id === three.id) throw new Error('offline')
       return a.id === one.id ? 2 : 0
     })
-    expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, splits: {}, drafts: { [one.id]: 2, [two.id]: 0, [three.id]: 0 }, feeds: {} })
+    // With the conversations each account's drafts answer, which the list marks.
+    mail.draftReplies.mockImplementation(async (a) => (a.id === one.id ? [{ threadId: null, ids: ['<lunch@example.com>'] }] : []))
+    expect((await api('unread')).body).toEqual({
+      total: 7,
+      accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 },
+      splits: {},
+      drafts: { [one.id]: 2, [two.id]: 0, [three.id]: 0 },
+      replies: { [one.id]: [{ threadId: null, ids: ['<lunch@example.com>'] }], [two.id]: [], [three.id]: [] },
+      feeds: {},
+    })
     expect(caller.onBadge).toHaveBeenCalledWith('7')
   })
 

@@ -78,6 +78,7 @@ import {
   type Muted,
   type Outbox,
   type Page,
+  type DraftReply,
   type Reminder,
   type Person,
   type PersonFile,
@@ -297,6 +298,8 @@ export function App() {
   // Unread feed items, in all feeds (INBOX) and in each, by its ID.
   const [feedUnread, setFeedUnread] = useState<Record<string, number>>({})
   const [draftCounts, setDraftCounts] = useState<Record<string, number>>({})
+  // The conversations each account's drafts answer, by the Message-IDs they answer and the host's thread ID: the list marks them.
+  const [draftReplies, setDraftReplies] = useState<Record<string, DraftReply[]>>({})
   // Unread mail in each split of each account's inbox, by account and split, '' the inbox's own list.
   const [splitUnread, setSplitUnread] = useState<Record<string, Record<string, number>>>({})
   const [settings, setSettings] = useState<Settings>({})
@@ -566,8 +569,8 @@ export function App() {
   }, [])
 
   const refreshUnread = useCallback(() => {
-    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; drafts?: Record<string, number>; feeds?: Record<string, number> }>('unread')
-      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setDraftCounts(r.drafts ?? {}), setFeedUnread(r.feeds ?? {})))
+    api<{ accounts: Record<string, number>; splits?: Record<string, Record<string, number>>; drafts?: Record<string, number>; replies?: Record<string, DraftReply[]>; feeds?: Record<string, number> }>('unread')
+      .then((r) => (setUnread(r.accounts), setSplitUnread(r.splits ?? {}), setDraftCounts(r.drafts ?? {}), setDraftReplies(r.replies ?? {}), setFeedUnread(r.feeds ?? {})))
       .catch(() => {})
   }, [])
 
@@ -997,12 +1000,12 @@ export function App() {
     setReading(true)
   }
 
-  /** Opens a draft in the composer, or with `now` sends it as it is. */
-  async function editDraft(m: Summary, now = false) {
+  /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is. */
+  async function editDraft(m: Summary, now = false, listen = false) {
     try {
       const draft = await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
       if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
-      else showDraft({ draft })
+      else showDraft({ draft, listen })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -1055,9 +1058,42 @@ export function App() {
    */
   function remove(list: Thread[], done: string) {
     if (!list.length) return
+    if (list.every(isDrafts)) return discardDrafts(list.flatMap((t) => t.messages))
     const inTrash = list.filter((t) => roleOf(t.accountId, t.folder) === 'trash')
     if (!inTrash.length) return move(list, 'trash', done)
     setOverlay({ name: 'delete-for-good', threads: list, messages: inTrash.reduce((n, t) => n + t.messages.length, 0) })
+  }
+
+  /**
+   * Deletes drafts, from Drafts or a conversation: for good, as Gmail discards them, not to Trash. Undo saves them to
+   * Drafts again, as they were.
+   */
+  async function discardDrafts(gone: Summary[]) {
+    const ids = new Set(gone.map((m) => m.id))
+    const next = nextAfter(new Set(threads.filter((t) => t.messages.every((m) => ids.has(m.id)))))
+    setMessages((ms) => ms.filter((m) => !ids.has(m.id)))
+    setConversation((c) => c && { ...c, messages: c.messages.filter((m) => !ids.has(m.id)) })
+    if (next) setSelectedId(next.latest.id)
+    setChecked(new Set())
+    const request = api<{ undo: string | null }>('drafts/delete', { items: gone.map(itemOf) })
+    remember({
+      run: async () => {
+        const { undo } = await request
+        if (!undo) return notify(t('That can’t be undone.'))
+        await api('drafts/undelete', { undo })
+        notify(tn(gone.length, 'Draft back in Drafts', '{n} drafts back in Drafts'))
+        if (viewRole === 'drafts') latestLoad.current('merge')
+        refreshUnread()
+      },
+    })
+    notify(tn(gone.length, 'Draft deleted', '{n} drafts deleted'), true)
+    try {
+      await request
+    } catch (e) {
+      notify((e as Error).message)
+      load()
+    }
+    refreshUnread()
   }
 
   async function move(list: Thread[], to: Destination, done: string) {
@@ -1151,6 +1187,8 @@ export function App() {
 
   /** E: marks conversations done. Feed items are never done, only read, so it marks them read, and they stay in their feed. */
   function markDone(list: Thread[]) {
+    // A draft is sent or deleted; out of Drafts it would be lost from sight.
+    if (list.length && list.every(isDrafts)) return notify(t('Drafts aren’t marked done: send them or delete them.'))
     if (!list.some(isFeed)) return move(list, 'archive', tn(list.length, 'Marked done', '{n} marked done'))
     setChecked(new Set())
     flag(
@@ -1160,6 +1198,17 @@ export function App() {
       tn(list.length, 'Marked read', '{n} marked read'),
     )
   }
+
+  /** A conversation in Drafts, whose messages are drafts. */
+  const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'
+
+  /** Whether one of the account's drafts answers the conversation, which the list shows beside who is in it. */
+  const hasDraft = (t: Thread) =>
+    !isDrafts(t) &&
+    !t.latest.draft &&
+    (draftReplies[t.accountId] ?? []).some(
+      (d) => (d.threadId && t.messages.some((m) => m.threadId === d.threadId)) || t.messages.some((m) => m.messageId && d.ids.includes(m.messageId)),
+    )
 
   const isMuted = (t: Thread) =>
     muted.some(
@@ -1697,6 +1746,9 @@ export function App() {
     if (!thread || !account) return
     // The newest message answers for the conversation, as in Gmail.
     const list = openConversation ?? thread.messages
+    // A reply begun already is written on, as in Gmail, rather than another beside it.
+    const begun = kind !== 'forward' && list.findLast((m) => m.draft)
+    if (begun) return editDraft(begun, false, listen)
     const target = list.findLast((m) => !m.draft) ?? thread.latest
     try {
       const message = await bodies.get(target)
@@ -2094,6 +2146,8 @@ export function App() {
         else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
         if (draft.remind || queued) refreshScheduled()
         if (draft.saved && viewRole === 'drafts') latestLoad.current()
+        // Its draft has gone, and with it the conversation's mark.
+        if (draft.saved) refreshUnread()
       } catch (e) {
         back(draft, (e as Error).message)
       }
@@ -2201,6 +2255,7 @@ export function App() {
     if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
     else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') load()
+    refreshUnread()
   }
 
   /** Saves an account's settings: what changed of the account, shown at once, and its signature. */
@@ -3838,6 +3893,7 @@ export function App() {
       labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
       onLabel={(t, path) => showLabel(t.accountId, path)}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
+      drafted={hasDraft}
       task={(t) => {
         const task = taskOf(t)
         return task && taskMark(task)
@@ -4199,6 +4255,7 @@ export function App() {
               onTrust={trust}
               onReply={reply}
               onDraft={editDraft}
+              onDiscard={(m) => discardDrafts([m])}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
               onSaveAll={saveAttachments}
               onFocused={(m) => (setFocusedMessage(m), setPersonPicked(null))}

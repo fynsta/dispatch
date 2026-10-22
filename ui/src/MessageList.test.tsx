@@ -147,6 +147,15 @@ describe('MessageList', () => {
     expect(within(rows()[0]).getByText('Draft')).toHaveClass('draft-tag')
   })
 
+  it('marks a conversation one of the user’s drafts answers with Draft after who is in it', () => {
+    const [first, second] = [message({ from: ben }), message({ from: carla })]
+    const { rows } = setup(threadsOf([first, second]), { drafted: (thread) => thread.latest.id === first.id })
+    const marked = rows().find((r) => r.textContent?.includes('Ben Okafor'))!
+    expect(marked.querySelector('.sender')?.textContent).toBe('Ben OkaforDraft')
+    expect(within(marked).getByText('Draft')).toHaveClass('draft-tag')
+    expect(rows().filter((r) => r.querySelector('.draft-tag'))).toHaveLength(1)
+  })
+
   it('links to the page a conversation’s newest message that names one points to, without opening it', async () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = { name: 'View Pull Request', url: 'https://github.com/o/r/pull/7' }
