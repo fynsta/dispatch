@@ -139,6 +139,8 @@ export class FakeServer {
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
   /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
   feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null }[] = []
+  /** Folders of feeds kept with no feed in them. */
+  feedFolders: string[] = []
   /** The calendars shown, and their occurrences, which GET occurrences lists in the span asked for. */
   calendars: CalendarInfo[] = []
   occurrences: Occurrence[] = []
@@ -200,7 +202,7 @@ export class FakeServer {
         { path: 'INBOX', name: 'All feeds', role: 'inbox' },
         { path: 'unread', name: 'Unread', role: 'unread' },
         { path: 'starred', name: 'Starred', role: 'starred' },
-        ...[...new Set(this.feeds.map((f) => f.folder).filter(Boolean))].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
+        ...[...new Set([...this.feedFolders, ...this.feeds.map((f) => f.folder).filter(Boolean)])].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
         ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? `folder:${f.folder}` : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
       ]
     return this.folders[accountId] ?? FOLDERS
@@ -375,6 +377,20 @@ export class FakeServer {
       const id = path.split('/')[1]
       this.feeds = this.feeds.map((f) => (f.id === id ? { ...f, ...body, folder: 'folder' in body ? body.folder || null : f.folder } : f))
       return this.feeds.find((f) => f.id === id)
+    },
+    'POST feeds/folders': ({ body }) => {
+      this.feedFolders.push(body.name)
+      return { name: body.name }
+    },
+    'POST feeds/folders/rename': ({ body }) => {
+      this.feedFolders = this.feedFolders.map((f) => (f === body.from ? body.name : f))
+      this.feeds = this.feeds.map((f) => (f.folder === body.from ? { ...f, folder: body.name } : f))
+      return { name: body.name }
+    },
+    'POST feeds/folders/delete': ({ body }) => {
+      this.feedFolders = this.feedFolders.filter((f) => f !== body.name)
+      this.feeds = this.feeds.map((f) => (f.folder === body.name ? { ...f, folder: null } : f))
+      return { ok: true }
     },
     'POST feeds/opml': ({ body }) => {
       for (let i = 0; i < this.imported.added; i++) this.feeds.push({ id: `f${this.nextUid++}`, url: `https://imported.example/${i}`, title: `${body.text.trim()} ${i + 1}` })

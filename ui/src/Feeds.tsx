@@ -50,7 +50,7 @@ export function FeedSettings({
 }
 
 /**
- * The feeds followed: each to rename, put in a folder, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
+ * The feeds followed: each to rename, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
  * and to bring others from another reader's OPML file, or take these to one. `onChanged` hears of every change.
  */
 function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
@@ -89,13 +89,6 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
     run(feed.id, () => api(`feeds/${feed.id}`, { title }, 'PATCH'))
   }
 
-  // A folder is only the name its feeds share: typing a new one makes it, and taking the last feed out ends it.
-  function moveToFolder(feed: Feed, folder: string) {
-    if (folder.trim() === (feed.folder ?? '')) return
-    run(feed.id, () => api(`feeds/${feed.id}`, { folder: folder.trim() }, 'PATCH'))
-  }
-  const folders = [...new Set((feeds ?? []).map((f) => f.folder).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b))
-
   async function importFile(e: ChangeEvent<HTMLInputElement>) {
     const chosen = e.target.files?.[0]
     e.target.value = ''
@@ -108,11 +101,6 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
     <>
 
       {feeds === null && !error && <span className="spinner" />}
-      <datalist id="feed-folders">
-        {folders.map((f) => (
-          <option key={f} value={f} />
-        ))}
-      </datalist>
       {feeds?.length === 0 && <p className="muted">{t('You follow no feeds yet.')}</p>}
       {feeds?.map((feed) => (
         <div key={feed.id} className="feed-row" aria-busy={busy === feed.id || undefined}>
@@ -128,16 +116,6 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
             <span className="muted small feed-url" title={feed.url}>
               {feed.url}
             </span>
-            <input
-              key={`folder ${feed.folder}`}
-              className="feed-folder small"
-              list="feed-folders"
-              defaultValue={feed.folder ?? ''}
-              placeholder={t('In no folder')}
-              aria-label={t('Folder of {feed}', { feed: feed.title })}
-              onBlur={(e) => moveToFolder(feed, e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            />
             {feed.error ? (
               <span className="small feed-error">
                 <CircleAlert size={12} /> {feed.error}

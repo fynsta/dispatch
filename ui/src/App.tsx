@@ -1284,6 +1284,7 @@ export function App() {
 
   /** A folder's right-click menu in the sidebar, or the account's: what can be done with it there. */
   function folderMenu(accountId: string, path?: string): Command[] {
+    if (accountId === FEEDS) return feedMenu(path)
     const account = accounts?.find((a) => a.id === accountId)
     if (!account) return []
     const folder = path ? folders[accountId]?.find((f) => f.path === path) : undefined
@@ -1972,7 +1973,7 @@ export function App() {
     }
   }
 
-  /** A feed dragged in the sidebar into the folder of feeds named `folder`, or with '' out of its folder. */
+  /** A feed dragged in the sidebar, or moved from its menu, into the folder of feeds named `folder`, or with '' out of its folder. */
   async function moveFeed(id: string, folder: string) {
     const feed = folders[FEEDS]?.find((f) => f.path === id)
     const from = folders[FEEDS]?.find((f) => f.path === feed?.parent)?.name
@@ -1985,6 +1986,143 @@ export function App() {
     } catch (e) {
       notify((e as Error).message)
     }
+  }
+
+  // ——— Folders of feeds, and the feeds, from the sidebar's right-click menu, as NetNewsWire has them. ———
+
+  /** A right-click in the feeds: on their head with no path, else on a folder of feeds or a feed. */
+  function feedMenu(path?: string): Command[] {
+    const item = path ? folders[FEEDS]?.find((f) => f.path === path) : undefined
+    if (!item)
+      return [
+        { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
+        { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
+        { id: 'menu:manage', label: t('Manage feeds…'), group: '', run: () => openSettings('views') },
+      ]
+    if (item.role === 'folder')
+      return [
+        { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeedFolder(item.name) },
+        { id: 'menu:delete', label: t('Delete folder'), group: '', run: () => deleteFeedFolder(item.name) },
+      ]
+    if (item.role) return []
+    return [
+      { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeed(item) },
+      { id: 'menu:move', label: t('Move to folder…'), group: '', run: () => chooseFeedFolder(item) },
+      { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => refreshFeed(item) },
+      ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => copyFeedAddress(item.url!) }] : []),
+      { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow(item) },
+    ]
+  }
+
+  /** ⌘K → New feed folder, or New folder… on the feeds' head: its name, typed in the palette. */
+  function newFeedFolder() {
+    askFolderName(t('Name of the new folder of feeds…'), '', (name) => t('New folder “{name}”', { name }), async (name) => {
+      try {
+        const made = await api<{ name: string }>('feeds/folders', { name })
+        await refreshFolders()
+        notify(t('Made the folder {name}', { name: made.name }))
+      } catch (e) {
+        notify((e as Error).message)
+      }
+    })
+  }
+
+  /** Renames a folder of feeds; shown, it stays shown by its new name, and folded, folded. */
+  function renameFeedFolder(from: string) {
+    askFolderName(t('New name for {folder}…', { folder: from }), from, (name) => t('Rename {folder} to “{name}”', { folder: from, name }), async (name) => {
+      try {
+        const now = (await api<{ name: string }>('feeds/folders/rename', { from, name })).name
+        const was = `folder:${from}`
+        const shut = sidebar.collapsed ?? []
+        if (shut.includes(`${FEEDS}:${was}`)) saveSidebar({ collapsed: shut.map((c) => (c === `${FEEDS}:${was}` ? `${FEEDS}:folder:${now}` : c)) })
+        await refreshFolders()
+        refreshUnread()
+        if (view.account === FEEDS && view.folder === was) setView({ account: FEEDS, folder: `folder:${now}` })
+        notify(t('Renamed {folder} to {name}', { folder: from, name: now }))
+      } catch (e) {
+        notify((e as Error).message)
+      }
+    })
+  }
+
+  /** Deletes a folder of feeds; its feeds stay, out of any folder. */
+  async function deleteFeedFolder(name: string) {
+    try {
+      await api('feeds/folders/delete', { name })
+      await refreshFolders()
+      refreshUnread()
+      notify(t('Deleted {folder}; its feeds are in no folder now', { folder: name }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function renameFeed(feed: Folder) {
+    setOverlay({
+      name: 'palette',
+      commands: [],
+      text: feed.name,
+      placeholder: t('New name for {feed}…', { feed: feed.name }),
+      typed: (name) => ({
+        id: 'name',
+        label: t('Rename {feed} to “{name}”', { feed: feed.name, name }),
+        group: t('Feed'),
+        run: async () => {
+          try {
+            await api(`feeds/${feed.path}`, { title: name }, 'PATCH')
+            await refreshFolders()
+            notify(t('Renamed {feed} to {name}', { feed: feed.name, name }))
+          } catch (e) {
+            notify((e as Error).message)
+          }
+        },
+      }),
+    })
+  }
+
+  /** The folders of feeds to move one into, or out of the one it is in; a name no folder has makes that folder. */
+  function chooseFeedFolder(feed: Folder) {
+    const named = (folders[FEEDS] ?? []).filter((f) => f.role === 'folder')
+    const from = named.find((f) => f.path === feed.parent)
+    setOverlay({
+      name: 'palette',
+      commands: [
+        ...(from ? [{ id: 'out', label: t('Out of {from}', { from: from.name }), group: feed.name, run: () => moveFeed(feed.path, '') }] : []),
+        ...named.filter((f) => f !== from).map((f) => ({ id: f.path, label: f.name, group: feed.name, run: () => moveFeed(feed.path, f.name) })),
+      ],
+      placeholder: t('Move {feed} to…', { feed: feed.name }),
+      typed: (name) =>
+        named.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())
+          ? null
+          : { id: 'new-folder', label: t('New folder “{name}”', { name }), group: feed.name, run: () => moveFeed(feed.path, name) },
+    })
+  }
+
+  async function refreshFeed(feed: Folder) {
+    try {
+      await api('feeds/refresh', { id: feed.path })
+      await refreshFolders()
+      refreshUnread()
+      if (view.account === FEEDS) load()
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function copyFeedAddress(url: string) {
+    navigator.clipboard
+      .writeText(url)
+      .then(() => notify(t('Copied the feed’s address')))
+      .catch((e) => notify(e.message))
+  }
+
+  /** Unsubscribing forgets everything a feed brought, so it asks once more, in the palette. */
+  function confirmUnfollow(feed: Folder) {
+    setOverlay({
+      name: 'palette',
+      commands: [{ id: 'unsubscribe', label: t('Unsubscribe and forget its items'), group: feed.name, run: () => unfollow([feed.path]) }],
+      placeholder: t('Unsubscribe from {feed}?', { feed: feed.name }),
+    })
   }
 
   /** A feed just followed: its folder is listed, and shown. */
@@ -2807,6 +2945,7 @@ export function App() {
     ...(settings.feeds
       ? [
           { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
+          { id: 'new-feed-folder', label: t('New folder of feeds'), group: t('Feeds'), run: newFeedFolder },
           { id: 'manage-feeds', label: t('Manage feeds'), group: t('Feeds'), run: () => openSettings('views') },
         ]
       : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),

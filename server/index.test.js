@@ -1232,6 +1232,20 @@ describe('feeds', () => {
     expect((await api('feeds', { url: feedUrl })).body).toEqual({ error: 'You already follow Site.' })
   })
 
+  it('makes, renames and deletes folders of feeds, and says why it cannot', async () => {
+    account('one@example.com')
+    mail.folders.mockResolvedValue([])
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    expect((await api('feeds/folders', { name: 'Reading' })).body).toEqual({ name: 'Reading' })
+    expect((await api('feeds/folders', { name: 'reading' })).body).toEqual({ error: 'There is already a folder named reading.' })
+    await api(`feeds/${feed.id}`, { folder: 'Reading' }, 'PATCH')
+    expect((await api('feeds/folders/rename', { from: 'Reading', name: 'Later' })).body).toEqual({ name: 'Later' })
+    expect((await api('feeds')).body[0].folder).toBe('Later')
+    await api('feeds/folders/delete', { name: 'Later' })
+    expect((await api('feeds')).body[0].folder).toBeNull()
+    expect((await api('folders')).body.find((f) => f.accountId === 'feeds').folders.filter((f) => f.role === 'folder')).toEqual([])
+  })
+
   it('has feeds off until Settings turns them on, but on for whoever followed feeds before', async () => {
     const one = account('one@example.com')
     mail.folders.mockResolvedValue([{ path: 'INBOX', name: 'INBOX', role: 'inbox' }])

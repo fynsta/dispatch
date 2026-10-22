@@ -179,7 +179,7 @@ describe('following feeds', () => {
     expect(feeds.page('INBOX').messages.every((m) => m.feed === b.id)).toBe(true)
   })
 
-  it('puts feeds in folders, which show, count and fetch the feeds in them, and end with the last feed taken out', async () => {
+  it('puts feeds in folders, which show, count and fetch the feeds in them, and stay with the last feed taken out', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(3, 1, 'B') }
     pages['/c.xml'] = { body: rss(1, 1, 'C') }
@@ -213,8 +213,39 @@ describe('following feeds', () => {
     expect(asked.map((x) => x.path).sort()).toEqual(['/a.xml', '/b.xml'])
 
     feeds.moveToFolder(c.id, '')
-    expect(feeds.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Tech'])
+    expect(feeds.folders().filter((f) => f.role === 'folder').map((f) => f.name)).toEqual(['Art', 'Tech'])
     expect(feeds.list().find((f) => f.id === c.id)?.folder).toBeNull()
+    // A folder named in another case is the same folder, by the name it has.
+    feeds.moveToFolder(c.id, 'art')
+    expect(feeds.list().find((f) => f.id === c.id)?.folder).toBe('Art')
+  })
+
+  it('makes empty folders, renames them with their feeds, merges one renamed to another, and deletes one leaving its feeds', async () => {
+    pages['/a.xml'] = { body: rss(1, 1, 'A') }
+    pages['/b.xml'] = { body: rss(1, 1, 'B') }
+    const a = await feeds.subscribe(`${base}/a.xml`, { folder: 'Tech' })
+    const b = await feeds.subscribe(`${base}/b.xml`, { folder: 'Art' })
+    const named = () => feeds.folders().filter((f) => f.role === 'folder').map((f) => f.name)
+    expect(feeds.addFolder('  Later  ')).toBe('Later')
+    expect(() => feeds.addFolder('later')).toThrow('There is already a folder named later.')
+    expect(() => feeds.addFolder(' ')).toThrow('A folder needs a name.')
+    expect(named()).toEqual(['Art', 'Later', 'Tech'])
+
+    expect(feeds.renameFolder('Tech', 'Technology')).toBe('Technology')
+    expect(feeds.list().find((f) => f.id === a.id)?.folder).toBe('Technology')
+    expect(feeds.renameFolder('Technology', 'technology')).toBe('technology')
+    expect(feeds.renameFolder('technology', 'Art')).toBe('Art')
+    expect(named()).toEqual(['Art', 'Later'])
+    expect(feeds.list().map((f) => f.folder)).toEqual(['Art', 'Art'])
+    expect(() => feeds.renameFolder('Gone', 'X')).toThrow('There is no folder named Gone.')
+
+    feeds.deleteFolder('Art')
+    expect(named()).toEqual(['Later'])
+    expect(feeds.list().map((f) => [f.id, f.folder])).toEqual([
+      [a.id, null],
+      [b.id, null],
+    ])
+    expect(feeds.exportOpml()).toContain('<outline text="Later" title="Later">')
   })
 })
 
@@ -466,6 +497,20 @@ describe('the database', () => {
       ['Done before', true],
     ])
     expect(feeds.unread()).toEqual({ INBOX: 1, f1: 1 })
+  })
+
+  it('keeps the folders feeds were in before folders were kept on their own', () => {
+    feeds.close()
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-feeds-'))
+    feeds.open(dir)
+    feeds.close()
+    const old = new DatabaseSync(join(dir, 'feeds.db'))
+    old.exec(`DROP TABLE folders;
+      INSERT INTO feeds (id, url, title, added, folder) VALUES ('f1', 'https://a.example/feed', 'A', '2026-10-01T00:00:00Z', 'News'), ('f2', 'https://b.example/feed', 'B', '2026-10-01T00:00:00Z', NULL);
+      PRAGMA user_version = 5;`)
+    old.close()
+    feeds.open(dir)
+    expect(feeds.folders().filter((f) => f.role === 'folder')).toEqual([{ path: 'folder:News', name: 'News', role: 'folder' }])
   })
 
   it('forgets articles kept that were not their items’, and keeps the others', () => {

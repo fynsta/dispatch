@@ -865,16 +865,6 @@ kbd {
   background: var(--bg);
 }
 
-.feed-about input.feed-folder {
-  font-weight: 400;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-
-.feed-about input.feed-folder:focus {
-  color: var(--fg);
-}
-
 .feed-url {
   overflow: hidden;
   text-overflow: ellipsis;

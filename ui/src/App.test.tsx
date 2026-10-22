@@ -2285,27 +2285,86 @@ describe('feeds', () => {
     expect(plainRow.querySelector('img')).toBeNull()
   })
 
-  it('puts feeds in folders from Settings, each with its unread items, folding away its feeds and showing all their items', async () => {
+  it('makes a folder of feeds from the Feeds head’s menu, moves a feed into it from the feed’s, and folds it away', async () => {
     const server = withFeed()
-    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain', folder: 'Reading' })
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
     await start(server)
-    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading', 'Plain', 'A Blog1']))
-    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
-    const folder = await sheet().findByRole('combobox', { name: 'Folder of A Blog' })
-    expect(sheet().getByRole('combobox', { name: 'Folder of Plain' })).toHaveValue('Reading')
-    await userEvent.type(folder, 'Reading{Enter}')
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1', 'Plain']))
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent === name)!
+
+    fireEvent.contextMenu(document.querySelector('.sidebar-feeds .account-head')!)
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder…', 'Subscribe to a feed…', 'Manage feeds…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New folder…' }))
+    typeInPalette('Name of the new folder of feeds…', 'Reading')
+    fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder of feeds…'), { key: 'Enter' })
+    await toasted('Made the folder Reading')
+    expect(server.requests('POST feeds/folders')[0].body).toEqual({ name: 'Reading' })
+    // Empty, it stays.
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading', 'A Blog1', 'Plain']))
+
+    fireEvent.contextMenu(row('A Blog'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Move to folder…', 'Fetch now', 'Copy the feed’s address', 'Unsubscribe…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move to folder…' }))
+    expect(paletteItems()).toEqual(['Reading'])
+    fireEvent.click(palette().getByText('Reading'))
     await waitFor(() => expect(server.requests('PATCH feeds/f1')[0]?.body).toEqual({ folder: 'Reading' }))
+    await toasted('Moved A Blog to Reading')
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain']))
-    press('Escape')
 
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Fold Reading' }))
-    expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1'])
+    expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'Plain'])
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ sidebar: { collapsed: ['feeds:folder:Reading'] } })
     openFolder('Feeds', 'Reading')
     await waitFor(() => expect(title()).toBe('Reading'))
     expect(subjects()).toEqual(['New post', 'Old post'])
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Unfold Reading' }))
     expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'Reading1', 'A Blog1', 'Plain'])
+  })
+
+  it('renames a folder of feeds from its menu, the view going with it, and deletes it, leaving its feeds', async () => {
+    const server = withFeed()
+    server.feeds[0].folder = 'Reading'
+    await start(server)
+    openFolder('Feeds', 'Reading')
+    await waitFor(() => expect(title()).toBe('Reading'))
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent?.startsWith(name))!
+
+    fireEvent.contextMenu(row('Reading'))
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Rename…', 'Delete folder'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    expect(screen.getByPlaceholderText('New name for Reading…')).toHaveValue('Reading')
+    typeInPalette('New name for Reading…', 'Later')
+    fireEvent.keyDown(screen.getByPlaceholderText('New name for Reading…'), { key: 'Enter' })
+    await toasted('Renamed Reading to Later')
+    expect(server.requests('POST feeds/folders/rename')[0].body).toEqual({ from: 'Reading', name: 'Later' })
+    await waitFor(() => expect(title()).toBe('Later'))
+
+    fireEvent.contextMenu(row('Later'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete folder' }))
+    await toasted('Deleted Later; its feeds are in no folder now')
+    expect(server.requests('POST feeds/folders/delete')[0].body).toEqual({ name: 'Later' })
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1']))
+  })
+
+  it('renames a feed and unsubscribes from it, after asking, from its menu in the sidebar', async () => {
+    const server = withFeed()
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'A Blog1']))
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent === name)!
+    fireEvent.contextMenu(row('A Blog'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
+    typeInPalette('New name for A Blog…', 'The Blog')
+    fireEvent.keyDown(screen.getByPlaceholderText('New name for A Blog…'), { key: 'Enter' })
+    await toasted('Renamed A Blog to The Blog')
+    expect(server.requests('PATCH feeds/f1')[0].body).toEqual({ title: 'The Blog' })
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread1', 'Starred', 'The Blog1']))
+
+    fireEvent.contextMenu(row('The Blog'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Unsubscribe…' }))
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(0)
+    fireEvent.click(palette().getByText('Unsubscribe and forget its items'))
+    await toasted('Unsubscribed from The Blog')
+    expect(server.requests('DELETE feeds/f1')).toHaveLength(1)
   })
 
   it('moves a feed into a folder dragged onto it, and out of one dragged below the folders', async () => {

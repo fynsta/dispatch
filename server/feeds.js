@@ -19,7 +19,7 @@ import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFro
  */
 
 export const ID = 'feeds'
-const VERSION = 5
+const VERSION = 6
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -29,6 +29,8 @@ const SCHEMA = `
     -- The name of the folder it is in, as feed readers group feeds, or null.
     folder TEXT
   );
+  -- The folders of feeds, made in the sidebar or brought by OPML; one stays when its last feed leaves it.
+  CREATE TABLE folders (name TEXT PRIMARY KEY COLLATE NOCASE);
   CREATE TABLE items (
     -- Unique across the feeds, so that every view finds an item by it.
     uid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,6 +82,8 @@ const MIGRATIONS = [
   },
   // 5: folders of feeds.
   'ALTER TABLE feeds ADD COLUMN folder TEXT;',
+  // 6: folders of their own, so that one can be made empty and stays so.
+  'CREATE TABLE folders (name TEXT PRIMARY KEY COLLATE NOCASE); INSERT OR IGNORE INTO folders SELECT DISTINCT folder FROM feeds WHERE folder IS NOT NULL;',
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
@@ -195,7 +199,7 @@ export async function subscribe(address, { title, first = FIRST, folder } = {}) 
       fetched.lastModified,
       new Date().toISOString(),
       new Date().toISOString(),
-      folderName(folder),
+      keepFolder(folder),
     )
     const newest = new Set(byDate(feed.items).slice(0, first))
     save(id, feed.items, (item) => !newest.has(item))
@@ -205,8 +209,8 @@ export async function subscribe(address, { title, first = FIRST, folder } = {}) 
   return list().find((f) => f.id === id)
 }
 
-/** The feeds followed, as OPML, which other feed readers import, each folder an outline around its feeds. */
-export const exportOpml = () => toOpml(list())
+/** The feeds followed, as OPML, which other feed readers import, each folder an outline around its feeds, empty ones too. */
+export const exportOpml = () => toOpml(list(), new Date(), data().prepare('SELECT name FROM folders').all().map((f) => f.name))
 
 /**
  * Follows the feeds an OPML file lists, a few at a time, by the names it gives them and in the folders it puts them in;
@@ -279,12 +283,52 @@ export function rename(id, title) {
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
 
-/** Puts a feed in the folder named `folder`, or in none when it is empty. */
+/** Puts a feed in the folder named `folder`, made if there is none, or in none when it is empty. */
 export function moveToFolder(id, folder) {
-  data().prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(folderName(folder), id)
+  inTransaction(() => db.prepare('UPDATE feeds SET folder = ? WHERE id = ?').run(keepFolder(folder), id))
 }
 
 const folderName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim() || null
+
+/** The folder named `name` as it is kept, made if there is none yet, or null for no folder. */
+function keepFolder(name) {
+  const named = folderName(name)
+  if (!named) return null
+  db.prepare('INSERT OR IGNORE INTO folders (name) VALUES (?)').run(named)
+  return db.prepare('SELECT name FROM folders WHERE name = ?').get(named).name
+}
+
+/** Makes an empty folder of feeds. Returns its name. */
+export function addFolder(name) {
+  const named = folderName(name)
+  if (!named) throw new Error('A folder needs a name.')
+  if (data().prepare('SELECT 1 FROM folders WHERE name = ?').get(named)) throw new Error(`There is already a folder named ${named}.`)
+  return inTransaction(() => keepFolder(named))
+}
+
+/** Renames a folder of feeds, its feeds going with it; to the name of another, the two become one. Returns the new name. */
+export function renameFolder(from, to) {
+  const named = folderName(to)
+  if (!named) throw new Error('A folder needs a name.')
+  return inTransaction(() => {
+    const was = db.prepare('SELECT name FROM folders WHERE name = ?').get(from)?.name
+    if (!was) throw new Error(`There is no folder named ${from}.`)
+    // Only another letter's case changed: the same folder, by the new spelling.
+    if (was.toLowerCase() === named.toLowerCase()) db.prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, was)
+    else db.prepare('DELETE FROM folders WHERE name = ?').run(was)
+    const now = keepFolder(named)
+    db.prepare('UPDATE feeds SET folder = ? WHERE folder = ?').run(now, was)
+    return now
+  })
+}
+
+/** Deletes a folder of feeds; its feeds stay, in no folder. */
+export function deleteFolder(name) {
+  inTransaction(() => {
+    db.prepare('UPDATE feeds SET folder = NULL WHERE folder = ?').run(name)
+    db.prepare('DELETE FROM folders WHERE name = ?').run(name)
+  })
+}
 
 /** A web page, or a feed: what was typed; where it says no scheme, with https:// and then http://, which some sites still are. */
 function addressesOf(address) {
@@ -499,7 +543,11 @@ export function forgetOld(now = Date.now()) {
  */
 export function folders() {
   const feeds = list()
-  const named = [...new Set(feeds.map((f) => f.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  const named = data()
+    .prepare('SELECT name FROM folders')
+    .all()
+    .map((f) => f.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
   return [
     { path: 'INBOX', name: 'All feeds', role: 'inbox' },
     { path: 'unread', name: 'Unread', role: 'unread' },

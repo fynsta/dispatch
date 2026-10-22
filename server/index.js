@@ -845,6 +845,14 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(feeds.list().find((f) => f.id === req.params.id) ?? {})
   })
 
+  // The folders of feeds, made, renamed and deleted from the sidebar by name; deleting one leaves its feeds in none.
+  app.post('/api/feeds/folders', (req, res) => res.json({ name: feeds.addFolder(req.body.name) }))
+  app.post('/api/feeds/folders/rename', (req, res) => res.json({ name: feeds.renameFolder(String(req.body.from ?? ''), req.body.name) }))
+  app.post('/api/feeds/folders/delete', (req, res) => {
+    feeds.deleteFolder(String(req.body.name ?? ''))
+    res.json({ ok: true })
+  })
+
   app.delete('/api/feeds/:id', (req, res) => {
     feeds.unsubscribe(req.params.id)
     res.json({})

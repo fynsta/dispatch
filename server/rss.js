@@ -159,13 +159,16 @@ export function readOpml(text) {
   return [...found.values()]
 }
 
-/** OPML of `feeds`, [{ url, title, siteUrl, folder }], as other feed readers import it: each folder an outline around its feeds. */
-export function toOpml(feeds, now = new Date()) {
+/**
+ * OPML of `feeds`, [{ url, title, siteUrl, folder }], as other feed readers import it: each folder an outline around its
+ * feeds, and each of `folders` with none an empty one.
+ */
+export function toOpml(feeds, now = new Date(), folders = []) {
   const attr = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const outline = (f, indent) => `${indent}<outline type="rss" text="${attr(f.title)}" title="${attr(f.title)}" xmlUrl="${attr(f.url)}"${f.siteUrl ? ` htmlUrl="${attr(f.siteUrl)}"` : ''}/>`
-  const folders = [...new Set(feeds.map((f) => f.folder).filter(Boolean))]
+  const named = [...new Set([...feeds.map((f) => f.folder).filter(Boolean), ...folders])]
   const outlines = [
-    ...folders.flatMap((folder) => [
+    ...named.flatMap((folder) => [
       `    <outline text="${attr(folder)}" title="${attr(folder)}">`,
       ...feeds.filter((f) => f.folder === folder).map((f) => outline(f, '      ')),
       '    </outline>',

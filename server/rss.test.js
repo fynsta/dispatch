@@ -203,6 +203,11 @@ describe('OPML', () => {
     expect(opml).toContain('xmlUrl="https://a.example/feed?x=1&amp;y=2" htmlUrl="https://a.example/"')
     expect(opml).toContain('<outline text="News &amp; such" title="News &amp; such">')
     expect(readOpml(opml)).toEqual(feeds.map(({ url, title, folder }) => ({ url, title, folder })))
+    // An empty folder is an outline with nothing in it.
+    expect(toOpml(feeds, new Date(), ['Later', 'News & such']).match(/<outline text="[^"]*" title="[^"]*">/g)).toEqual([
+      '<outline text="News &amp; such" title="News &amp; such">',
+      '<outline text="Later" title="Later">',
+    ])
   })
 })
 

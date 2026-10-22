@@ -353,6 +353,7 @@ export function Sidebar({
             onSubscribe={onSubscribe}
             onManage={onManageFeeds}
             onMoveFeed={onMoveFeed}
+            onMenu={(e, path) => openMenu(e, FEEDS, path)}
           />
         )}
       </div>
@@ -458,6 +459,7 @@ const feedName = (f: Folder) => (f.role && FEED_NAMES[f.role] ? t(FEED_NAMES[f.r
 /**
  * The feeds: All feeds, Unread and Starred, then below a line the folders of feeds, each folding away the feeds in it, and
  * the feeds in none. Folded, a folder is in `collapsed` as `feeds:` and its path, as the feeds themselves are as `feeds`.
+ * A right-click on the head makes a folder; on a folder or a feed, it offers what can be done with it.
  * A feed dragged onto a folder, or onto one of the feeds in it, goes into it; dropped anywhere else below the line, it
  * leaves its folder.
  */
@@ -472,6 +474,7 @@ function FeedsSection({
   onSubscribe,
   onManage,
   onMoveFeed,
+  onMenu,
 }: {
   folders?: Folder[]
   unread: Record<string, number>
@@ -483,6 +486,8 @@ function FeedsSection({
   onSubscribe: () => void
   onManage: () => void
   onMoveFeed: (feedId: string, folder: string) => void
+  /** A right-click: on the head or the space below the feeds without a path, else on a folder of feeds or a feed. */
+  onMenu: (e: MouseEvent, path?: string) => void
 }) {
   const all = folders ?? []
   // The feed being dragged, read from the ref as the sidebar's own drags are; and the folder it is over, '' for none.
@@ -500,6 +505,7 @@ function FeedsSection({
         moving.current = f
       }}
       onDragEnd={() => ((moving.current = null), setOver(null))}
+      onContextMenu={(e) => onMenu(e, f.path)}
     >
       {item({ account: FEEDS, folder: f.path }, f.name, <FeedIcon id={f.path} icon={f.icon} />, unread[f.path], depth, f.error ? `${f.url}\n${f.error}` : f.url, undefined, Boolean(f.error))}
     </div>
@@ -526,7 +532,7 @@ function FeedsSection({
   })
   return (
     <section className="sidebar-account sidebar-feeds">
-      <div className="account-head">
+      <div className="account-head" onContextMenu={(e) => onMenu(e)}>
         <button className="toggle" aria-expanded={open} title={rail ? t('Feeds') : undefined} onClick={() => onCollapse(FEEDS)}>
           <ChevronRight size={13} className="chevron" />
           <span className="badge feeds" aria-hidden>
@@ -552,13 +558,13 @@ function FeedsSection({
                 : item({ account: FEEDS, folder: f.path }, feedName(f), FEED_ICONS[f.role!] || Rss, f.role === 'unread' ? unread.INBOX : 0),
             )}
           <hr className="feeds-divider" />
-          <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')}>
+          <div className={over === '' ? 'feed-tree drop-into' : 'feed-tree'} {...into('')} onContextMenu={(e) => onMenu(e)}>
             {all
               .filter((f) => f.role === 'folder')
               .map((g) => {
                 const shut = collapsed.includes(`${FEEDS}:${g.path}`)
                 return (
-                  <div key={g.path} className={over === g.path ? 'feed-folder drop-into' : 'feed-folder'} {...into(g.path)}>
+                  <div key={g.path} className={over === g.path ? 'feed-folder drop-into' : 'feed-folder'} {...into(g.path)} onContextMenu={(e) => onMenu(e, g.path)}>
                     <button className="fold" aria-expanded={!shut} aria-label={shut ? t('Unfold {folder}', { folder: g.name }) : t('Fold {folder}', { folder: g.name })} onClick={() => onCollapse(`${FEEDS}:${g.path}`)}>
                       <ChevronRight size={12} className="chevron" />
                     </button>
