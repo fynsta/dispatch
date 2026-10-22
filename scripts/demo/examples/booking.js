@@ -2,6 +2,10 @@
 // a reply, the page the link opens as Lena sees it, booking a time, the news and the event on the Mac, and cancelling.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, servers, guest, showPage, shot }) => {
   const seen = []
+  // Off the Mac, ⌘ is Ctrl, as SYSTEM=windows or linux films it.
+  const mac = /Mac/.test(navigator.platform)
+  const cmd = mac ? { metaKey: true } : { ctrlKey: true }
+  const cmdName = (k) => (mac ? `⌘${k}` : `Ctrl+${k}`)
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const text = (selector) => $(selector)?.innerText.replace(/\s+/g, ' ').trim() ?? `no ${selector}`
   /** Waits until `check` holds, for up to `ms`. */
@@ -25,14 +29,14 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
 
   try {
     await say('People can book time with you, through your own Dispatch server', 2600)
-    await press('⌘,', () => key(',', { metaKey: true }))
+    await press(cmdName(','), () => key(',', cmd))
     await sleep(700)
     await click($('#settings-server'))
     await sleep(600)
     const [address, token] = document.querySelectorAll('.server-settings input')
     await typeIn(address, servers.dispatch.url, 20)
     await typeIn(token, servers.dispatch.token, 20)
-    await click(button(/Link this Mac/))
+    await click(button(/Link this (Mac|computer)/))
     await until(() => /Linked to/.test(text('.server-settings')))
     await say('Its public address is where people book', 2000)
     await typeIn($('.server-public input'), servers.dispatch.url, 25)
@@ -104,7 +108,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
         .join(' | ')}`,
     )
     await say('A link for this message, and the next free times as text', 2800)
-    await press('⌘↵', () => keyHere('Enter', { metaKey: true }))
+    await press(cmdName('↵'), () => keyHere('Enter', cmd))
     await sleep(6500)
 
     await say('Lena opens the link')
