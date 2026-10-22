@@ -101,6 +101,7 @@ await client.connect()
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
 const ids = {}
+const made = new Set()
 for (const m of seed.messages ?? []) {
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000).toUTCString()
   const id = `<${crypto.randomUUID()}@test.local>`
@@ -129,6 +130,8 @@ for (const m of seed.messages ?? []) {
   ])
   const body = m.mime ? [m.mime] : files.length ? ['Content-Type: multipart/mixed; boundary="files"', '', '--files', ...alternative, ...files, '--files--', ''] : alternative
   const flags = [...(m.seen || m.folder ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : [])]
+  // A folder of the account's own is made the first time mail goes in it.
+  if (m.folder && !made.has(m.folder)) (made.add(m.folder), await client.mailboxCreate(m.folder).catch(() => {}))
   await client.append(m.folder ?? 'INBOX', [...headers, ...body].join('\r\n'), flags, new Date(date))
 }
 await client.logout()
