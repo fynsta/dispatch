@@ -416,7 +416,7 @@ describe('closing', () => {
     expect(server.requests('POST drafts/discard')[0].body).toEqual(saved)
   })
 
-  it.each([
+  it.each<[string, Partial<Record<'a1' | 'a2', string>>]>([
     ['from an account without a signature to one with', { a2: 'Work' }],
     ['from an account with a signature to one without', { a1: 'Me' }],
     ['between two signatures', { a1: 'Me', a2: 'Work' }],
