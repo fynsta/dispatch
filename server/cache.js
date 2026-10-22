@@ -16,7 +16,7 @@ import { ago, clauses, day } from './query.js'
  */
 
 // A copy of another version is dropped and synced again: all of it comes back from the servers.
-const VERSION = 7
+const VERSION = 8
 // What changes a copy of an older version into this one without syncing it again, by the version it changes.
 const MIGRATIONS = {
   1: 'ALTER TABLE messages ADD COLUMN files TEXT',
@@ -28,6 +28,15 @@ const MIGRATIONS = {
   5: 'ALTER TABLE messages ADD COLUMN zone TEXT',
   // Worked out from the HTML kept, a folder's sync at a time; see fillActions.
   6: 'ALTER TABLE messages ADD COLUMN action TEXT',
+  // The images of the newest HTML mail; see putImages. Null until looked at, as the html column is.
+  7: `ALTER TABLE messages ADD COLUMN images INTEGER;
+      CREATE TABLE images (message INTEGER NOT NULL, cid TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (message, cid));
+      DROP TRIGGER messages_removed;
+      CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
+        INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+        DELETE FROM refs WHERE message = old.rowid;
+        DELETE FROM images WHERE message = old.rowid;
+      END`,
 }
 const SCHEMA = `
   CREATE TABLE folders (
@@ -60,8 +69,13 @@ const SCHEMA = `
     zone TEXT,
     -- The page it points to, { name, url } as JSON, from its HTML (see actions.js); empty for none, null until worked out.
     action TEXT,
+    -- 1 once the images its HTML shows from its own parts are looked at (see the images table), null until then.
+    images INTEGER,
     UNIQUE (account, folder, uid)
   );
+  -- The images an HTML message shows from its own parts, by Content-ID without the angle brackets and in lower case,
+  -- decoded; they go with the message.
+  CREATE TABLE images (message INTEGER NOT NULL, cid TEXT NOT NULL, type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (message, cid));
   CREATE INDEX messages_by_date ON messages (account, folder, date DESC, uid DESC);
   CREATE INDEX messages_by_id ON messages (account, message_id);
   CREATE INDEX messages_by_thread ON messages (account, thread_id);
@@ -77,6 +91,7 @@ const SCHEMA = `
   CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
     INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
     DELETE FROM refs WHERE message = old.rowid;
+    DELETE FROM images WHERE message = old.rowid;
   END;
   CREATE TRIGGER messages_changed AFTER UPDATE OF subject, people, body ON messages BEGIN
     INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
@@ -321,6 +336,61 @@ export function putHtml(accountId, path, html) {
   )
 }
 
+/**
+ * The newest messages since `since` whose HTML is kept, and not yet looked at for images, as { uid, html }, up to `limit`.
+ * The images are those its parts hold, so a message is only looked at once its HTML is here.
+ */
+export function wantingImages(accountId, path, since, limit) {
+  if (!db) return []
+  return db
+    .prepare('SELECT uid, html FROM messages WHERE account = ? AND folder = ? AND images IS NULL AND length(html) > 0 AND date >= ? ORDER BY date DESC LIMIT ?')
+    .all(accountId, path, since, limit)
+    .map((r) => ({ uid: r.uid, html: gunzipSync(r.html).toString('utf8') }))
+}
+
+/** The bytes of all images kept, to keep them within what the copy may use. */
+export const imageBytes = () => db?.prepare('SELECT coalesce(sum(length(data)), 0) AS n FROM images').get().n ?? 0
+
+/**
+ * Keeps the images of messages, `images` mapping UIDs to [{ cid, type, data }]; a message without any is looked at all the same.
+ * Replaces what was kept of a message.
+ */
+export function putImages(accountId, path, images) {
+  if (!db || !images.size) return
+  const find = db.prepare('SELECT rowid FROM messages WHERE account = ? AND folder = ? AND uid = ?')
+  const clear = db.prepare('DELETE FROM images WHERE message = ?')
+  const add = db.prepare('INSERT OR REPLACE INTO images (message, cid, type, data) VALUES (?, ?, ?, ?)')
+  const done = db.prepare('UPDATE messages SET images = 1 WHERE rowid = ?')
+  inTransaction(() => {
+    images.forEach((list, uid) => {
+      const row = find.get(accountId, path, uid)
+      if (!row) return
+      clear.run(row.rowid)
+      for (const { cid, type, data } of list) add.run(row.rowid, cid, type, data)
+      done.run(row.rowid)
+    })
+  })
+}
+
+/** The images kept of a message, by Content-ID. */
+const imagesOf = (rowid) => new Map(db.prepare('SELECT cid, type, data FROM images WHERE message = ?').all(rowid).map((r) => [r.cid, r]))
+
+/** Shows the images a message's HTML names by `cid:` from the copy, as data: URIs, the way mailparser does for a message just fetched. */
+export function withImages(html, images) {
+  if (!images.size) return html
+  return html.replace(/cid:([^"'\s)>]+)/gi, (all, cid) => {
+    const image = images.get(safely(cid).toLowerCase())
+    return image ? `data:${image.type};base64,${Buffer.from(image.data).toString('base64')}` : all
+  })
+}
+const safely = (text) => {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
 /** Works out the page up to `limit` messages of a folder point to, of those whose HTML was kept before the copy kept that; returns how many. */
 export function fillActions(accountId, path, limit) {
   if (!db) return 0
@@ -464,7 +534,7 @@ export function remove(accountId, path, uids) {
 }
 
 const COLUMNS =
-  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone, action'
+  'message_id, thread_id, parents, sender, recipients, from_text, to_text, cc_text, bcc_text, people, subject, date, seen, starred, draft, bulk, attachment, snippet, body, files, labels, html, zone, action, images'
 
 /**
  * Copies messages of folder `from` into folder `to` under their UIDs there, `pairs` being [{ from, to }] UIDs;
@@ -476,12 +546,15 @@ export function copy(accountId, from, to, pairs, { keep = false } = {}) {
   const drop = db.prepare('DELETE FROM messages WHERE account = ? AND folder = ? AND uid = ?')
   const clone = db.prepare(`INSERT INTO messages (account, folder, uid, ${COLUMNS}) SELECT account, ?, ?, ${COLUMNS} FROM messages WHERE rowid = ? RETURNING rowid`)
   const refs = db.prepare('INSERT INTO refs (message, account, ref) SELECT ?, account, ref FROM refs WHERE message = ?')
+  const pictures = db.prepare('INSERT INTO images (message, cid, type, data) SELECT ?, cid, type, data FROM images WHERE message = ?')
   inTransaction(() => {
     for (const pair of pairs) {
       const source = find.get(accountId, from, pair.from)
       if (source && pair.to && (from !== to || pair.to !== pair.from)) {
         drop.run(accountId, to, pair.to)
-        refs.run(clone.get(to, pair.to, source.rowid).rowid, source.rowid)
+        const made = clone.get(to, pair.to, source.rowid).rowid
+        refs.run(made, source.rowid)
+        pictures.run(made, source.rowid)
       }
       if (!keep) drop.run(accountId, from, pair.from)
     }
@@ -511,10 +584,10 @@ export function uidWith(accountId, path, messageId) {
   return db.prepare('SELECT uid FROM messages WHERE account = ? AND folder = ? AND message_id = ?').get(accountId, path, messageId)?.uid ?? null
 }
 
-/** A message as the copy has it, to read without its server: what the list shows, its Cc, its plain text and its HTML if kept. */
+/** A message as the copy has it, to read without its server: what the list shows, its Cc, its plain text and its HTML if kept, with the images of its own parts it shows. */
 export function kept(accountId, path, uid) {
-  const row = db?.prepare('SELECT * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
-  return row ? { ...summary(row), cc: row.cc_text, body: row.body, html: row.html?.length ? gunzipSync(row.html).toString('utf8') : null } : null
+  const row = db?.prepare('SELECT rowid, * FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
+  return row ? { ...summary(row), cc: row.cc_text, body: row.body, html: row.html?.length ? withImages(gunzipSync(row.html).toString('utf8'), imagesOf(row.rowid)) : null } : null
 }
 
 /** How many messages a folder's copy has. */

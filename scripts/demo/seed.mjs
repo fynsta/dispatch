@@ -207,7 +207,7 @@ async function clientOf(address) {
 }
 // A message may also give `zone`, the sender's offset from UTC its Date header says ("-0400"; else this Mac's), `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
-// (each a `filename` and its `text`), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
+// (each a `filename` and its `text`), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
 /** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
@@ -236,6 +236,13 @@ for (const m of seed.messages ?? []) {
   if (m.html) parts.push(['text/html; charset=utf-8', m.html])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
   if (m.invite) parts.push(['text/calendar; charset=utf-8; method=REQUEST', vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, 'REQUEST')])
+  // `images` (each a `cid`, its `type` and its `base64` or `text`) are parts of the HTML's own, as multipart/related carries them.
+  if (m.images && m.html) {
+    const related = ['--related', 'Content-Type: text/html; charset=utf-8', '', m.html]
+    for (const image of m.images) related.push('--related', `Content-Type: ${image.type}`, `Content-ID: <${image.cid}>`, 'Content-Transfer-Encoding: base64', '', (image.base64 ?? Buffer.from(image.text).toString('base64')))
+    parts.pop()
+    parts.push(['multipart/related; boundary="related"', [...related, '--related--'].join('\n')])
+  }
   const alternative =
     parts.length === 1
       ? [`Content-Type: ${parts[0][0]}`, '', crlf(m.text), '']

@@ -11,17 +11,19 @@ One SQLite database, `~/Library/Application Support/Dispatch/cache/mail.db`, ope
 - `folders`: per account and folder, the UIDVALIDITY, HIGHESTMODSEQ and UIDNEXT last synced, whether all its headers are here, and when the flags of all its messages were last fetched.
 - `lists`: each account's folders as last listed, and the character between a folder and the one it is in, for when its server cannot be reached.
 - `messages`: per account, folder and UID, what the list shows of a message (as `Summary`), its Cc and Bcc, whether it has attachments and their names, its plain text where it is recent, and its HTML, gzipped, where it is newer still.
+- `images`: the images the HTML of recent messages shows from the message's own parts, by Content-ID, decoded, one row each; they go with their message (a trigger), are carried with it when it moves, and leave with its account.
 - `refs`: the Message-IDs each message answers, from References and In-Reply-To, which conversations are found by.
 - `summaries`: what AI said a conversation is about, per account, by a hash of its messages' Message-IDs, so it is shown again at once until another message comes (see [AI.md](AI.md)).
 - `text`: an FTS5 index of subject, people and plain text (`unicode61`, accents folded), kept in step with `messages` by triggers.
 
-The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC, version 6 the pages mail points to); any other is dropped and synced again, since all of it can be fetched again.
+The schema has a version (`PRAGMA user_version`). A copy of an older version that `MIGRATIONS` can bring up to date is changed in place (version 1 lacked the attachments' names, version 2 Gmail's labels, version 3 the summaries, version 4 UIDNEXT, when flags were last all fetched, the delimiter and HTML, version 5 the senders' offsets from UTC, version 6 the pages mail points to, version 7 the images of recent mail); any other is dropped and synced again, since all of it can be fetched again.
 
 ## What is kept
 
 - **Headers, flags and snippets** of every message in every folder Dispatch shows. On Gmail that is Inbox, All Mail, Sent, Drafts, Spam, Trash and Snoozed, since its labels are all in All Mail; elsewhere every folder but Starred, which is a view of the others. A folder opened that is not among them, such as a Gmail label, is kept from then on.
 - **Plain text** of the messages of the last 12 months, at most 64 KB each, fetched as the snippet is: the first part of the body, parsed, not the whole source. Search reads it, and it is what offline reading will show. Twelve months is Outlook's default for mail kept offline; Apple Mail and Thunderbird keep all of it. It is one constant (`RECENT` in sync.js).
-- **HTML** of the messages of the last 90 days, at most 1 MB each as encoded, gzipped: the part the BODYSTRUCTURE says is the HTML (in multipart/alternative the HTML one), fetched by itself and decoded, without the images it shows from the message's other parts. It is what offline reading shows, as online. Three months, not twelve, as HTML is ten times the size of the text; `HTML_RECENT` in sync.js.
+- **HTML** of the messages of the last 90 days, at most 1 MB each as encoded, gzipped: the part the BODYSTRUCTURE says is the HTML (in multipart/alternative the HTML one), fetched by itself and decoded, without the images it shows from the message's other parts, which are kept next. It is what offline reading shows, as online. Three months, not twelve, as HTML is ten times the size of the text; `HTML_RECENT` in sync.js.
+- **The images of that HTML**, the parts of the message itself that its HTML names by `cid:` (multipart/related; Content-ID in any case), fetched in the same sync round right after the HTML, for the same last 90 days: only what mailparser shows online, image/png, jpeg, gif and the like (not SVG), at most 512 KB each and 2 MB a message as encoded, and 200 MB all told, past which no more are fetched. Up to 100 messages a folder at each sync, newest first, two fetches each for the BODYSTRUCTURE and the parts, so a first sync gets its headers, text and HTML first and the images follow over the next rounds. Images the HTML loads from the web (`http`) are never fetched or kept: the reader blocks them offline as online. Offline, the copy shows them as `data:` URIs in the HTML, as mailparser does for a message just fetched. They live in `mail.db` beside the rest, so out of Time Machine with it. Constants `IMAGES` and `IMAGES_TOTAL` in sync.js, `IMAGE_MOST` and `IMAGES_MOST` in mail.js.
 - **The names, sizes and types of attachments**, from the BODYSTRUCTURE of each message with any, for the person panel's files ([PERSON.md](PERSON.md)).
 - **The page a message points to**, the schema.org ViewAction its HTML names on its sender's site (`actions.js`), for the list to show as Gmail does: worked out as its HTML is kept, and for HTML kept before the copy had it, 500 messages a folder at each sync, on this Mac.
 - **The sender's offset from UTC**, from the Date header ("+0200"), for the time where they are in the person panel. Mail fetched since comes with it; of a copy from before, the last 12 months' messages get it over the next syncs, 2,000 a folder at a time.
@@ -69,7 +71,7 @@ Every half minute, and once a connection to the account succeeds, what waits is 
 
 ImapFlow answers a command whose connection dropped with `false`, as one the server refused; `mail.js` throws for it when the connection is gone, so that what it was to do waits rather than passing for done.
 
-Opening a message whose server cannot be reached shows it from the copy: its HTML for the last 90 days' mail, its plain text for the rest of the last year's, or its snippet for older mail, without attachments or the images its HTML has in it. Mail sent offline waits with what is sent later (`schedule.js`), and goes as soon as its account answers rather than back to Drafts.
+Opening a message whose server cannot be reached shows it from the copy: its HTML for the last 90 days' mail with the images of its own parts that were kept, its plain text for the rest of the last year's, or its snippet for older mail, without attachments. Mail sent offline waits with what is sent later (`schedule.js`), and goes as soon as its account answers rather than back to Drafts.
 
 ## Security
 
@@ -81,5 +83,4 @@ The log says what a sync did by account ID, folder and counts, and never names a
 
 ## Next
 
-- The images an HTML message shows from its own parts, for the newest mail, so that it reads offline with them.
 - Asking questions about the inbox, from the plain text and index kept here.

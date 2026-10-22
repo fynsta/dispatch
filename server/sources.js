@@ -138,7 +138,7 @@ const feedSource = {
 
 /**
  * A message as the copy has it, for reading while its server cannot be reached: its HTML and plain text, if it is recent
- * enough to be kept, else its first lines, without attachments or the images its HTML has in it. Opening it marks it read,
+ * enough to be kept, else its first lines, without attachments; the images its HTML shows from the message's own parts come from the copy too, as far as it kept them. Opening it marks it read,
  * as online, once the server answers.
  */
 function fromCopy(account, path, uid, peek) {

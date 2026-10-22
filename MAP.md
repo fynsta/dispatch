@@ -31,6 +31,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Conversations dragged onto a folder | | `MessageList.tsx` (`onDrag`), `Sidebar.tsx` (`conversations`, `takes`), `App.tsx` (`dragRows`, `takesThreads`, `dropThreads`) |
 | Files dropped on the composer or the window | | `Composer.tsx` (`dropping`, `carriesFiles`), `App.tsx` (`composeWith`, `dropping`) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
+| Images of recent HTML mail kept in the copy (`images` table), shown offline as `data:` URIs | `mail.js` (`imageParts`, `imagesOf`), `sync.js` (`recentImages`), `cache.js` (`wantingImages`, `putImages`, `withImages`, `kept`), `sources.js` (`fromCopy`) | `Reader.tsx` (`MailFrame`, unchanged: shows `data:` images) |
 | All accounts: every account's inbox, Drafts, Sent, Snoozed, Done, Spam and Trash together, clearing all their Trash, and whether the sidebar shows it | `index.js` `/api/messages` (`role`) | `Sidebar.tsx` (`TOGETHER`), `App.tsx` (`together`, `goTo`, `ClearTrash`), `Settings.tsx` (`AppearanceSettings`) |
 | Message list, conversations, mail opening to the list's right or below it | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
 | Empty lists: a drawing over the line that says so | | `EmptyArt.tsx` (`Empty`, `emptyKindOf`), `MessageList.tsx` (`empty`), `Contacts.tsx`, `App.tsx` (`emptyKind`) |

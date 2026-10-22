@@ -1245,3 +1245,23 @@ describe('the sender’s offset from UTC', () => {
     expect(summary).toMatchObject({ zone: '+0530', date: '2026-09-30T11:30:00.000Z' })
   })
 })
+
+describe('the images HTML shows from its own parts', () => {
+  const related = (...images) => ({
+    type: 'multipart/related',
+    childNodes: [{ type: 'text/html', part: '1' }, ...images.map((image, i) => ({ type: 'image/png', part: String(i + 2), encoding: 'base64', size: 1000, ...image }))],
+  })
+
+  it('are those the HTML names by cid:, by Content-ID in any case, up to the limits', () => {
+    const html = '<img src="cid:logo"> <img src="cid:Photo%20One"> <img src="cid:small">'
+    const found = mail.imageParts(
+      related({ id: '<LOGO>' }, { id: '<photo one>' }, { id: '<unused>' }, { id: '<huge>', size: 600 * 1024 }, { id: '<small>', type: 'application/pdf' }, {}),
+      html,
+    )
+    expect(found.map((f) => [f.cid, f.part])).toEqual([['logo', '2'], ['photo one', '3']])
+    // Past 2 MB a message's images stop.
+    const many = Array.from({ length: 6 }, (_, i) => ({ id: `<i${i}>`, size: 400 * 1024 }))
+    const all = many.map((m) => `cid:${m.id.slice(1, -1)}`).join(' ')
+    expect(mail.imageParts(related(...many), all)).toHaveLength(5)
+  })
+})

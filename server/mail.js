@@ -13,6 +13,8 @@ import * as smime from './smime.js'
 
 const PAGE = 50
 const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
+const IMAGE_MOST = 512 * 1024 // the most an image of a message's own parts may be, as encoded, to be kept
+const IMAGES_MOST = 2 * 1024 * 1024 // and all of one message's, as encoded
 const ROLES = {
   '\\Inbox': 'inbox',
   '\\Flagged': 'starred',
@@ -721,6 +723,54 @@ export async function htmlOf(client, uids) {
     }
   }
   return html
+}
+
+/** The Content-ID of a part without its angle brackets, in lower case, as `cid:` names it. */
+const contentId = (part) => part.id?.replace(/^<|>$/g, '').trim().toLowerCase() || null
+
+/** The image parts of a message that its HTML names by `cid:` and mailparser shows (image/png and the like, not image/svg+xml), from its BODYSTRUCTURE, within IMAGE_MOST each and IMAGES_MOST all told. */
+export function imageParts(part, html) {
+  const lower = html.toLowerCase()
+  const found = []
+  const walk = (p) => {
+    if (p.childNodes) return p.childNodes.forEach(walk)
+    const cid = contentId(p)
+    if (!cid || !/^image\/\w+$/i.test(p.type ?? '') || (p.size ?? 0) > IMAGE_MOST) return
+    if (found.some((f) => f.cid === cid) || !(lower.includes(`cid:${cid}`) || lower.includes(`cid:${encodeURIComponent(cid)}`))) return
+    found.push({ cid, part: p.part ?? '1', type: p.type, encoding: p.encoding ?? '7bit', size: p.size ?? 0 })
+  }
+  if (part) walk(part)
+  let total = 0
+  return found.filter((f) => (total += f.size) <= IMAGES_MOST)
+}
+
+/**
+ * The images the HTML of messages shows from their own parts, on a connection with their folder open: `wanting` is
+ * [{ uid, html }], and the answer maps each UID to [{ cid, type, data }], decoded; empty for a message with none.
+ * Remote images are not fetched: only parts of the message itself.
+ */
+export async function imagesOf(client, wanting) {
+  const images = new Map(wanting.map((w) => [w.uid, []]))
+  const html = new Map(wanting.map((w) => [w.uid, w.html]))
+  const parts = new Map()
+  for (const m of await client.fetchAll(pack(wanting.map((w) => w.uid)), { uid: true, bodyStructure: true }, { uid: true })) {
+    const found = imageParts(m.bodyStructure, html.get(m.uid) ?? '')
+    if (found.length) parts.set(m.uid, found)
+  }
+  // Messages with the same parts are fetched together.
+  const byParts = Map.groupBy(parts.keys(), (uid) => parts.get(uid).map((p) => p.part).join(','))
+  for (const [keys, list] of byParts) {
+    const bodyParts = keys.split(',').map((key) => ({ key }))
+    for (const m of await client.fetchAll(pack(list), { uid: true, bodyParts }, { uid: true })) {
+      for (const p of parts.get(m.uid) ?? []) {
+        const body = m.bodyParts?.get(p.part)
+        if (!body) continue
+        const data = p.encoding.toLowerCase() === 'base64' ? Buffer.from(body.toString('latin1'), 'base64') : body
+        if (data.length <= IMAGE_MOST) images.get(m.uid).push({ cid: p.cid, type: p.type, data })
+      }
+    }
+  }
+  return images
 }
 
 /** The plain text of a message fetched with the start of its body, as SUMMARY and BODY fetch it. */

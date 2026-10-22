@@ -211,6 +211,8 @@ describe('the copy of mail against Dovecot', () => {
   it('keeps the HTML of recent mail, also from a message of several parts', async () => {
     const [plan] = cache.page(account.id, 'Shared files', 0, 50)
     expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<p>The plan, and our logo:')
+    // Its own image is kept too, and shown from the copy as a data: URI; the PDF and the inline photo with a name are files, not that.
+    expect(cache.kept(account.id, 'Shared files', plan.uid).html).toContain('<img src="data:image/png;base64,iVBORw0KGgo=">')
     expect(cache.kept(account.id, 'INBOX', cache.page(account.id, 'INBOX', 0, 50).find((m) => m.subject === 'Lunch?').uid).html).toBeNull()
   })
 

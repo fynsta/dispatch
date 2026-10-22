@@ -23,6 +23,14 @@ beforeEach(() => {
 
 afterEach(() => cache.close())
 
+// What version 8 added, taken away: the images of the newest mail, and the trigger that drops them with a message.
+const WITHOUT_IMAGES = `DROP TRIGGER messages_removed;
+  CREATE TRIGGER messages_removed AFTER DELETE ON messages BEGIN
+    INSERT INTO text (text, rowid, subject, people, body) VALUES ('delete', old.rowid, old.subject, old.people, old.body);
+    DELETE FROM refs WHERE message = old.rowid;
+  END;
+  DROP TABLE images; ALTER TABLE messages DROP COLUMN images;`
+
 describe('the copy of mail', () => {
   it('keeps nothing until it is open', () => {
     cache.close()
@@ -158,6 +166,28 @@ describe('the copy of mail', () => {
     expect(cache.kept('a', 'Archive', 9).html).toBe(html)
   })
 
+  it('keeps the images a message’s HTML shows from its own parts, shows them as data: URIs, and drops them with the message', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-10-02T00:00:00.000Z' })])
+    cache.putHtml('a', 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))
+    // Only a message with HTML is looked at.
+    expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10).map((m) => m.uid)).toEqual([1])
+    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
+    expect(cache.wantingImages('a', 'INBOX', '2026-09-01', 10)).toEqual([])
+    expect(cache.imageBytes()).toBe(4)
+    const shown = `<p>Hi <img src="data:image/png;base64,${Buffer.from('PNG!').toString('base64')}"> <img src="cid:Missing"></p>`
+    expect(cache.kept('a', 'INBOX', 1).html).toBe(shown)
+    // Moved, it keeps them.
+    cache.copy('a', 'INBOX', 'Archive', [{ from: 1, to: 9 }])
+    expect(cache.kept('a', 'Archive', 9).html).toBe(shown)
+    expect(cache.imageBytes()).toBe(4)
+    cache.remove('a', 'Archive', [9])
+    expect(cache.imageBytes()).toBe(0)
+    // And with the account.
+    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'logo', type: 'image/png', data: Buffer.from('PNG!') }]]]))
+    cache.forget('a')
+    expect(cache.imageBytes()).toBe(0)
+  })
+
   it('keeps the page a message’s HTML points to, for the list to show', () => {
     const github = { name: 'GitHub', address: 'notifications@github.com' }
     const pr = '<script type="application/ld+json">{"@context":"http://schema.org","@type":"ViewAction","url":"https://github.com/o/r/pull/7","name":"View Pull Request"}</script>'
@@ -180,7 +210,7 @@ describe('the copy of mail', () => {
     cache.close()
     // Version 6 kept HTML, without the action.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec('ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 6')
+    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 6`)
     db.close()
     cache.open(dir)
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => m.action)).toEqual([undefined, undefined, undefined])
@@ -391,7 +421,7 @@ describe('attachments in the copy', () => {
     cache.close()
     // Version 1 was this, without the attachments' names, Gmail's labels, the summaries, what version 5 added, the senders' offsets nor the pages mail points to.
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
+    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN files; ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries;
       ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext; ALTER TABLE folders DROP COLUMN flags_checked;
       ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 1`)
     db.close()
@@ -400,6 +430,7 @@ describe('attachments in the copy', () => {
     expect(cache.wantingFiles('a', 'INBOX', 10)).toEqual([5])
     expect(cache.wantingHtml('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
     expect(cache.wantingZones('a', 'INBOX', '2000-01-01', 10)).toEqual([5])
+    expect(cache.imageBytes()).toBe(0)
     expect(cache.folder('a', 'INBOX')).toMatchObject({ complete: true, modseq: '1', uidnext: null, flagsChecked: null })
     cache.saveSummary('a', 'k', 'About lunch.')
     expect(cache.summaryOf('a', 'k')).toBe('About lunch.')
@@ -479,7 +510,7 @@ describe('Gmail labels in the copy', () => {
     cache.saveFolder('a', 'Sent', { uidvalidity: '1', modseq: null, complete: true })
     cache.close()
     const db = new DatabaseSync(join(dir, 'mail.db'))
-    db.exec(`ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
+    db.exec(`${WITHOUT_IMAGES} ALTER TABLE messages DROP COLUMN labels; DROP TABLE summaries; ALTER TABLE messages DROP COLUMN html; ALTER TABLE folders DROP COLUMN uidnext;
       ALTER TABLE folders DROP COLUMN flags_checked; ALTER TABLE lists DROP COLUMN delimiter; ALTER TABLE messages DROP COLUMN zone; ALTER TABLE messages DROP COLUMN action; PRAGMA user_version = 2`)
     db.close()
     cache.open(dir)

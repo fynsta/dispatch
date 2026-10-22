@@ -23,6 +23,8 @@ const ZONES = 2000 // messages per sync of a folder whose Date header is fetched
 const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
 const HTML_RECENT = 90 * 24 * 3600_000 // how far back HTML is kept, so that recent mail reads offline as it shows online
+const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
+const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
 const ACTIONS = 500 // messages per sync of a folder whose kept HTML is read for the page it points to, on this Mac
 const FLAGS = 2000 // the newest messages whose flags are checked on hosts without CONDSTORE
 const ALL_FLAGS_EVERY = 24 * 3600_000 // and how often the flags of all of them are
@@ -140,6 +142,7 @@ async function unchanged(account, syncer, client, path) {
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
   if (cache.wantingBodies(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
   if (cache.wantingHtml(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
+  if (cache.imageBytes() < IMAGES_TOTAL && cache.wantingImages(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
   if (cache.wantingZones(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
   // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
@@ -176,15 +179,16 @@ async function sync(account, syncer, path) {
   syncer.seen.set(path, { status, at: Date.now() })
   const bodies = await recentBodies(account, client, path)
   const html = await recentHtml(account, client, path)
+  const images = await recentImages(account, client, path)
   const files = await attachedFiles(account, client, path)
   const zones = await senderZones(account, client, path)
   // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
   const actions = cache.fillActions(account.id, path, ACTIONS)
   const changes = gone.length + missing.length + flags
-  if (changes || bodies || html || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, files, zones, actions })
+  if (changes || bodies || html || images || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, images, files, zones, actions })
   // New HTML, or what was worked out from HTML kept, can give rows a page to point to.
   if (changes || html || actions) onChange?.(account.id)
-  if (bodies === BODIES || html === HTMLS || files === FILES || zones === ZONES || actions === ACTIONS) soon(account, path)
+  if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || actions === ACTIONS) soon(account, path)
   return changes
 }
 
@@ -283,6 +287,22 @@ async function recentHtml(account, client, path) {
     if (!uids.length) break
     cache.putHtml(account.id, path, await mail.htmlOf(client, uids))
     done += uids.length
+  }
+  return done
+}
+
+/**
+ * Fetches the images the HTML of recent messages shows from their own parts, up to IMAGES messages; returns how many. They
+ * come after the HTML in the same round, for the same 90 days, and stop once the images kept come to IMAGES_TOTAL.
+ */
+async function recentImages(account, client, path) {
+  const since = new Date(Date.now() - HTML_RECENT).toISOString()
+  let done = 0
+  while (done < IMAGES && cache.imageBytes() < IMAGES_TOTAL) {
+    const wanting = cache.wantingImages(account.id, path, since, Math.min(50, IMAGES - done))
+    if (!wanting.length) break
+    cache.putImages(account.id, path, await mail.imagesOf(client, wanting))
+    done += wanting.length
   }
   return done
 }
