@@ -186,6 +186,9 @@ const SIZES: Record<keyof Sizes, [standard: number, min: number, max: number]> =
 const READER_WIDTH = 640
 const READER_BESIDE_LIST = 520
 const READER_BELOW_LIST = 300
+// The sidebar as icons only, which it snaps to when dragged narrower than SIDEBAR_SNAP; between the two, no size reads well.
+const SIDEBAR_RAIL = 60
+const SIDEBAR_SNAP = 130
 /** At least `min`, at most `max`. */
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** The Message-IDs a conversation's messages have and answer, by which its other messages are found. */
@@ -233,6 +236,8 @@ export function App() {
   // The sizes kept, and one being dragged, which is kept once let go.
   const [dragged, setDragged] = useState<Sizes>({})
   const sizeOf = (name: keyof Sizes) => ({ ...settings.sizes, ...dragged })[name] ?? SIZES[name][0]
+  // The sidebar dragged down to its icons.
+  const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
   const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
@@ -2251,6 +2256,12 @@ export function App() {
       : { id: 'ai-on', label: 'Turn on AI', group: 'Settings', run: () => openSettings('ai') },
     ...(feedOfView ? [{ id: 'unfollow', label: `Unsubscribe from ${feedOfView.name}`, group: 'Feeds', run: () => unfollow([feedOfView.path]) }] : []),
     { id: 'sidebar', label: sidebar.hidden ? 'Show sidebar' : 'Hide sidebar', group: 'Actions', keys: k('sidebar'), run: toggleSidebar },
+    {
+      id: 'sidebar-rail',
+      label: rail ? 'Show the sidebar in full' : 'Show the sidebar as icons',
+      group: 'Actions',
+      run: () => saveSettings({ sidebar: { ...sidebar, hidden: false }, sizes: { ...settings.sizes, sidebar: rail ? undefined : SIDEBAR_RAIL } }),
+    },
     ...(openThread ? [{ id: 'person-panel', label: personVisible ? 'Hide person panel' : 'Show person panel', group: 'Actions', keys: k('person-panel'), run: togglePerson }] : []),
     ...(shownPerson ? personCommands(shownPerson) : []),
     { id: 'settings', label: 'Settings', group: 'Settings', keys: k('settings'), run: () => openSettings('general') },
@@ -2404,8 +2415,9 @@ export function App() {
           onCalendar={openCalendar}
           onManageCalendars={() => setOverlay({ name: 'calendars' })}
           onHide={toggleSidebar}
+          rail={rail}
         />
-        <Sash label="sidebar" sizes="before" {...sash('sidebar')} />
+        <Sash label="sidebar" sizes="before" snap={{ below: SIDEBAR_SNAP, to: SIDEBAR_RAIL }} {...sash('sidebar')} />
         </>
       )}
       <div className="content">

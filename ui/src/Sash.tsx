@@ -9,6 +9,8 @@ type Props = {
   sizes: 'before' | 'after'
   min: number
   max: number
+  /** Dragged smaller than `below`, the panel snaps to `to` instead, as the sidebar does to its icons. */
+  snap?: { below: number; to: number }
   /** The size as it is dragged, and null to go back to the standard one, on a double-click. */
   onSize: (size: number | null) => void
   /** The drag let go, with the size it ended at, to keep. */
@@ -17,11 +19,12 @@ type Props = {
 
 /**
  * The edge between two panels, which drags the size of one of them; a double-click gives it its standard size again. It
- * shows in the accent color under the pointer and all the while it is dragged, wherever the pointer goes.
+ * shows in the accent color under the pointer and all the while it is dragged, wherever the pointer goes; let go, it
+ * stays plain until the pointer has left it, as the edge has moved under the pointer.
  */
-export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
+export function Sash({ label, down, sizes, min, max, snap, onSize, onDone }: Props) {
   const drag = useRef<{ from: number; size: number; now: number } | null>(null)
-  const [state, setState] = useState<'hovered' | 'dragged' | null>(null)
+  const [state, setState] = useState<'hovered' | 'dragged' | 'settled' | null>(null)
   const at = (e: PointerEvent) => (down ? e.clientY : e.clientX)
 
   function start(e: PointerEvent<HTMLDivElement>) {
@@ -40,7 +43,8 @@ export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
     const d = drag.current
     if (!d) return
     const moved = (at(e) - d.from) * (sizes === 'before' ? 1 : -1)
-    d.now = Math.round(Math.min(max, Math.max(min, d.size + moved)))
+    const size = d.size + moved
+    d.now = snap && size < snap.below ? snap.to : Math.round(Math.min(max, Math.max(min, size)))
     onSize(d.now)
   }
 
@@ -48,7 +52,7 @@ export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
     const d = drag.current
     if (!d) return
     drag.current = null
-    setState(null)
+    setState('settled')
     delete document.documentElement.dataset.dragging
     if (d.now !== d.size) onDone(d.now)
   }
@@ -60,12 +64,13 @@ export function Sash({ label, down, sizes, min, max, onSize, onDone }: Props) {
       aria-orientation={down ? 'horizontal' : 'vertical'}
       aria-label={`Resize the ${label}`}
       title="Drag to resize, double-click for the standard size"
-      onPointerEnter={() => !drag.current && setState('hovered')}
+      onPointerEnter={() => !drag.current && setState((now) => (now === 'settled' ? now : 'hovered'))}
       onPointerLeave={() => !drag.current && setState(null)}
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
       onDoubleClick={() => (onSize(null), onDone(null))}
     />
   )

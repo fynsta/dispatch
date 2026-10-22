@@ -78,6 +78,8 @@ type Props = {
   onCalendar: () => void
   onManageCalendars: () => void
   onHide: () => void
+  /** Dragged down to its icons: each row its icon alone, its name on hover, and what is unread on the icon. */
+  rail?: boolean
 }
 
 /**
@@ -112,6 +114,7 @@ export function Sidebar({
   onCalendar,
   onManageCalendars,
   onHide,
+  rail = false,
 }: Props) {
   const key = useKey()
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
@@ -183,7 +186,8 @@ export function Sidebar({
         {...(dragged && target(dragged))}
         aria-current={on || undefined}
         style={depth ? ({ '--depth': depth } as CSSProperties) : undefined}
-        title={title}
+        title={title ?? (rail ? label : undefined)}
+        aria-label={rail ? label : undefined}
         onClick={() => onView(to)}
         onContextMenu={dragged && ((e) => openMenu(e, dragged.account, dragged.folder))}
       >
@@ -196,7 +200,7 @@ export function Sidebar({
   }
 
   return (
-    <nav className="sidebar" aria-label="Accounts">
+    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label="Accounts">
       <div className="sidebar-top">
         <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
           <PanelLeftClose size={16} />
@@ -223,7 +227,7 @@ export function Sidebar({
           return (
             <section key={a.id} className={marked({ account: a.id }, 'sidebar-account')} {...target({ account: a.id })}>
               <div className="account-head" draggable onDragStart={(e) => start(e, { account: a.id })} onDragEnd={end} onContextMenu={(e) => openMenu(e, a.id)}>
-                <button className="toggle" aria-expanded={open} title={a.label ? a.email : undefined} onClick={() => onCollapse(a.id)}>
+                <button className="toggle" aria-expanded={open} title={rail ? `${name}${a.label ? `, ${a.email}` : ''}` : a.label ? a.email : undefined} onClick={() => onCollapse(a.id)}>
                   <ChevronRight size={13} className="chevron" />
                   <AccountBadge account={a} />
                   <span className="name">{name}</span>
@@ -250,14 +254,15 @@ export function Sidebar({
             unread={feedUnread}
             open={!collapsed.includes(FEEDS)}
             item={item}
+            rail={rail}
             onCollapse={() => onCollapse(FEEDS)}
             onSubscribe={onSubscribe}
             onManage={onManageFeeds}
           />
         )}
       </div>
-      <button className="sidebar-add" onClick={onAdd}>
-        <Plus size={15} /> Add account
+      <button className="sidebar-add" title={rail ? 'Add account' : undefined} onClick={onAdd}>
+        <Plus size={15} /> <span className="name">Add account</span>
       </button>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
@@ -337,6 +342,7 @@ function FeedsSection({
   unread,
   open,
   item,
+  rail,
   onCollapse,
   onSubscribe,
   onManage,
@@ -344,6 +350,7 @@ function FeedsSection({
   folders?: Folder[]
   unread: Record<string, number>
   open: boolean
+  rail: boolean
   item: (to: View, label: string, Icon: LucideIcon | ReactElement, count?: number, depth?: number, title?: string, dragged?: Drag, alert?: boolean) => ReactElement
   onCollapse: () => void
   onSubscribe: () => void
@@ -352,7 +359,7 @@ function FeedsSection({
   return (
     <section className="sidebar-account sidebar-feeds">
       <div className="account-head">
-        <button className="toggle" aria-expanded={open} onClick={onCollapse}>
+        <button className="toggle" aria-expanded={open} title={rail ? 'Feeds' : undefined} onClick={onCollapse}>
           <ChevronRight size={13} className="chevron" />
           <span className="badge feeds" aria-hidden>
             <Rss size={11} strokeWidth={2.75} />

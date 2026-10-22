@@ -598,6 +598,82 @@ kbd {
   margin: var(--s2);
 }
 
+/* The sidebar as icons: each row its icon alone, its name on hover, and what is unread on the icon. */
+.sidebar.rail .sidebar-top {
+  justify-content: center;
+  padding: 0;
+}
+
+/* The window's buttons sit where the button to hide the sidebar would, which ⌃⌘S does as well. */
+.electron .sidebar.rail .sidebar-top button {
+  display: none;
+}
+
+.electron > .sidebar.rail ~ .content .top {
+  padding-left: calc(92px - var(--sidebar-width));
+}
+
+.sidebar.rail .sidebar-list {
+  padding: 0 var(--s2) var(--s4);
+  scrollbar-width: none;
+}
+
+.sidebar.rail .item,
+.sidebar.rail .sidebar-account .item,
+.sidebar.rail .sidebar-add {
+  position: relative;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  gap: 0;
+}
+
+.sidebar.rail .name,
+.sidebar.rail .chevron,
+.sidebar.rail .item .alert,
+.sidebar.rail .account-head .icon,
+.sidebar.rail .sidebar-calendar .icon,
+.sidebar.rail .feeds-divider {
+  display: none;
+}
+
+.sidebar.rail .account-head {
+  flex-direction: column;
+  height: auto;
+}
+
+.sidebar.rail .account-head .toggle {
+  flex: none;
+  position: relative;
+  width: 100%;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.rail .count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 9px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.sidebar.rail .item.on .count {
+  color: var(--accent-fg);
+}
+
+.sidebar.rail .sidebar-add {
+  margin: var(--s2);
+}
+
 /* An account's initial on its color, in the avatars' tints. */
 .badge {
   flex: none;
