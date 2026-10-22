@@ -49,12 +49,16 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `network(false)` and `network(true)` to take the mail servers away and back). Return what you
+   `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail); otherwise `seed.mjs` seeds two.
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
+   For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
+   Microsoft's sign-in and APIs answered on this Mac (`scripts/demo/providers/`). The seed gives each account a `kind`,
+   `contacts` and `allowed` (permissions granted beyond signing in's) by address; signing in again shows a consent screen
+   that `consent()` clicks through, and the contacts saved are printed (`save-to-contacts.js`, `labels.js`).
 3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
    look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or
    captions out of step. Fix and run again until it is right.

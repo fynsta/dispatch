@@ -1,0 +1,145 @@
+// Google's and Microsoft's sign-in and APIs as the demo backend (backend.mjs) gets them: answered in this process, in place
+// of fetch, so nothing leaves this Mac. Each account has the scopes signing in gives it (the PERMISSIONS asked for at
+// sign-in) and those the seed's `allowed` names; signing in again adds what it asked for, once the driver clicks Allow on
+// the consent screen that `consent()` in helpers.js draws from `pending`. Contacts are the seed's, and Save to contacts adds
+// to them, which `created` lists for run.sh to print.
+import { createServer } from 'node:http'
+import { PERMISSIONS } from '../../../server/oauth.js'
+
+const GMAIL_SCOPE = 'https://mail.google.com/'
+const GOOGLE_CONTACTS = 'https://www.googleapis.com/auth/contacts'
+const GOOGLE_READ_CONTACTS = ['https://www.googleapis.com/auth/contacts.readonly', GOOGLE_CONTACTS]
+const GRAPH_READ_CONTACTS = ['https://graph.microsoft.com/Contacts.Read', 'https://graph.microsoft.com/Contacts.ReadWrite']
+const GRAPH_WRITE_CONTACTS = 'https://graph.microsoft.com/Contacts.ReadWrite'
+// What Microsoft asks for with every token, which needs no consent of its own here.
+const BASIC = new Set(['openid', 'email', 'profile', 'offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'])
+
+const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const scopeShort = (status) => answer({ error: { code: status, message: 'Request had insufficient authentication scopes.', status: 'PERMISSION_DENIED', details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } }, status)
+const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' })).toString('base64url'), 'demo'].join('.')
+
+/**
+ * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
+ * list of { name, email, organization }) and `allowed` (by account address: PERMISSIONS ids granted besides sign-in's).
+ * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
+ */
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], realFetch }) {
+  const byEmail = new Map(accounts.map((a) => [a.email, a]))
+  const granted = new Map(
+    accounts.map((a) => {
+      const ids = new Set([...PERMISSIONS[a.kind].filter((p) => p.atSignIn).map((p) => p.id), ...(allowed[a.email] ?? [])])
+      return [a.email, new Set([...(a.kind === 'google' ? [GMAIL_SCOPE] : []), ...PERMISSIONS[a.kind].filter((p) => ids.has(p.id)).flatMap((p) => p.scopes)])]
+    }),
+  )
+  const book = new Map(accounts.map((a) => [a.email, { saved: [...(contacts[a.email]?.saved ?? [])], other: [...(contacts[a.email]?.other ?? [])] }]))
+  const created = []
+  const pending = []
+  let signIns = 0
+
+  const has = (email, scopes) => scopes.some((s) => granted.get(email)?.has(s))
+  // Tokens say whose they are: `demo:<address>`, whatever they are for.
+  const whose = (init) => String(new Headers(init?.headers).get('authorization') ?? '').replace(/^Bearer demo:/, '')
+
+  function token(provider, form) {
+    if (form.get('grant_type') === 'authorization_code') {
+      // The code is the consent screen's: whose, and what was allowed.
+      const [, email, scopes] = form.get('code').split(':')
+      for (const s of Buffer.from(scopes, 'base64url').toString().split(' ')) granted.get(email)?.add(s)
+      return answer({ access_token: `demo:${email}`, refresh_token: `demo:${email}`, id_token: idToken(email), expires_in: 3600, scope: [...granted.get(email)].join(' ') })
+    }
+    const email = form.get('refresh_token').replace(/^demo:/, '')
+    if (provider === 'microsoft') {
+      // Microsoft gives a token only for what was consented to, as AADSTS65001 says otherwise.
+      const wanted = (form.get('scope') ?? '').split(' ').filter((s) => s && !BASIC.has(s))
+      if (wanted.some((s) => !granted.get(email)?.has(s)))
+        return answer({ error: 'invalid_grant', error_description: 'AADSTS65001: The user or administrator has not consented to use the application with ID demo.' }, 400)
+    }
+    return answer({ access_token: `demo:${email}`, expires_in: 3600, scope: [...granted.get(email)].join(' ') })
+  }
+
+  const googlePerson = (c) => ({
+    resourceName: `people/${c.email}`,
+    names: c.name ? [{ displayName: c.name }] : [],
+    emailAddresses: [{ value: c.email }],
+    ...(c.organization && { organizations: [{ name: c.organization }] }),
+  })
+
+  async function people(url, init, email) {
+    const path = url.pathname.replace('/v1/', '')
+    const { name } = byEmail.get(email)
+    if (path === 'people/me') return answer({ names: [{ displayName: name }], emailAddresses: [{ value: email }] })
+    if (path === 'people/me/connections') return has(email, GOOGLE_READ_CONTACTS) ? answer({ connections: book.get(email).saved.map(googlePerson) }) : scopeShort(403)
+    if (path === 'otherContacts') return answer({ otherContacts: book.get(email).other.map(googlePerson) })
+    if (path === 'people:createContact' && init?.method === 'POST') {
+      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      const body = JSON.parse(init.body)
+      const contact = { name: body.names?.[0]?.unstructuredName ?? '', email: body.emailAddresses[0].value, organization: body.organizations?.[0]?.name ?? '' }
+      book.get(email).saved.push(contact)
+      created.push({ account: email, provider: 'google', ...contact })
+      return answer(googlePerson(contact))
+    }
+    return answer({ error: { message: 'Not in the demo.' } }, 404)
+  }
+
+  async function graph(url, init, email) {
+    const path = url.pathname.replace('/v1.0/', '')
+    if (path === 'me/contacts' && init?.method === 'POST') {
+      if (!has(email, [GRAPH_WRITE_CONTACTS])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
+      const body = JSON.parse(init.body)
+      const contact = { name: body.displayName ?? '', email: body.emailAddresses[0].address, organization: body.companyName ?? '' }
+      book.get(email).saved.push(contact)
+      created.push({ account: email, provider: 'microsoft', ...contact })
+      return answer({ id: `contact-${created.length}`, ...body }, 201)
+    }
+    if (path === 'me/contacts') {
+      if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+      return answer({ value: book.get(email).saved.map((c) => ({ displayName: c.name, emailAddresses: [{ address: c.email, name: c.name }], companyName: c.organization || null })) })
+    }
+    // Pictures, colleagues and mail folders: none, as before an admin allows them.
+    return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+  }
+
+  async function fetch(input, init) {
+    const url = new URL(String(input))
+    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return realFetch(input, init)
+    if (url.host === 'oauth2.googleapis.com') return token('google', new URLSearchParams(String(init.body)))
+    if (url.host === 'login.microsoftonline.com') return token('microsoft', new URLSearchParams(String(init.body)))
+    if (url.host === 'gmail.googleapis.com' && url.pathname.endsWith('/labels'))
+      return answer({ labels: labels.map((l, i) => ({ id: `Label_${i}`, name: l.name, type: 'user', ...(l.color && { color: { backgroundColor: l.color, textColor: '#ffffff' } }) })) })
+    if (url.host === 'people.googleapis.com') return people(url, init, whose(init))
+    if (url.host === 'graph.microsoft.com') return graph(url, init, whose(init))
+    return answer({ error: { message: 'Not in the demo.' } }, 404)
+  }
+
+  /** Where Dispatch would open the provider's sign-in page in the browser: kept for the consent screen instead. */
+  function openExternal(link) {
+    const url = new URL(link)
+    const provider = url.host === 'accounts.google.com' ? 'google' : 'microsoft'
+    const scopes = (url.searchParams.get('scope') ?? '').split(' ').filter((s) => s && !BASIC.has(s) && s !== GMAIL_SCOPE)
+    pending.push({ id: ++signIns, provider, email: url.searchParams.get('login_hint') ?? '', scopes, state: url.searchParams.get('state'), redirect: url.searchParams.get('redirect_uri') })
+  }
+
+  /**
+   * A server on `port` for the driver, which the page may ask: GET /pending, the sign-in waiting for consent (or null);
+   * POST /allow?id= allows it and goes back to Dispatch, as the provider's page would; GET /created, the contacts saved.
+   */
+  function listen(port) {
+    return createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://localhost')
+      const send = (body) => res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }).end(JSON.stringify(body))
+      if (url.pathname === '/pending') return send(pending[0] ?? null)
+      if (url.pathname === '/created') return send(created)
+      if (url.pathname === '/allow' && req.method === 'POST') {
+        const at = pending.findIndex((p) => p.id === Number(url.searchParams.get('id')))
+        if (at < 0) return send({ error: 'No such sign-in.' })
+        const [signIn] = pending.splice(at, 1)
+        const code = `demo:${signIn.email}:${Buffer.from(signIn.scopes.join(' ')).toString('base64url')}`
+        const back = await realFetch(`${signIn.redirect}?${new URLSearchParams({ state: signIn.state, code })}`)
+        return send({ status: back.status })
+      }
+      res.writeHead(404, { 'access-control-allow-origin': '*' }).end()
+    }).listen(port, '127.0.0.1')
+  }
+
+  return { fetch, openExternal, listen, created }
+}

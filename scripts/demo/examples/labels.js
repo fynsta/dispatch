@@ -1,5 +1,5 @@
 // Gmail labels as labels: a conversation shows the labels it has, L puts more on it and takes them off without moving it,
-// a new name makes a label, and Z puts them back. Run with GMAIL=1, against the Gmail stand-in in scripts/demo/gmail/.
+// a new name makes a label, and Z puts them back. Run with PROVIDERS=1, against the Gmail stand-in in scripts/demo/providers/.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, reveal, row }) => {
   const seen = []
   const input = () => $('.palette-input input')

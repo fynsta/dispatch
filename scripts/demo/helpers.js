@@ -296,8 +296,78 @@ window.demo = (() => {
   }
   const networked = () => switched?.()
 
+  // The stand-ins answer through record.cjs, as the page may ask only its own server.
+  const asked = new Map()
+  let asks = 0
+  function provider(path, method = 'GET') {
+    if (!window.demoProviders) throw new Error('Google’s and Microsoft’s stand-ins need PROVIDERS=1')
+    const id = ++asks
+    console.log(`demo-providers:${id} ${method} ${path}`)
+    return new Promise((resolve) => asked.set(id, resolve))
+  }
+  const answered = (id, body) => (asked.get(id)?.(body), asked.delete(id))
+
+  // Google's or Microsoft's consent page, which signing in again opens in the browser: with PROVIDERS=1 the stand-ins in
+  // providers/ keep it, and this draws it over the app, as the browser would show it, for the driver to allow.
+  const WORDS = {
+    'https://www.googleapis.com/auth/contacts': 'See, edit, download, and permanently delete your contacts',
+    'https://www.googleapis.com/auth/contacts.readonly': 'See and download your contacts',
+    'https://www.googleapis.com/auth/contacts.other.readonly': 'See and download contact info automatically saved in your "Other contacts"',
+    'https://www.googleapis.com/auth/gmail.settings.basic': 'See, edit, create, or change your email settings and filters in Gmail',
+    'https://www.googleapis.com/auth/calendar.events': 'View and edit events on all your calendars',
+    'https://www.googleapis.com/auth/calendar.calendarlist.readonly': 'See the list of Google calendars you’re subscribed to',
+    'https://graph.microsoft.com/Contacts.Read': 'Read your contacts',
+    'https://graph.microsoft.com/Contacts.ReadWrite': 'Have full access to your contacts',
+    'https://graph.microsoft.com/Calendars.ReadWrite': 'Have full access to your calendars',
+    'https://graph.microsoft.com/Mail.Send': 'Send mail as you',
+  }
+  /**
+   * Waits for Dispatch to open a provider's sign-in page, shows its consent screen over the app, and clicks Allow (or,
+   * with `allow: false`, Cancel, which leaves it waiting). Returns what was asked: { provider, email, scopes }.
+   */
+  async function consent({ allow = true, timeout = 15000 } = {}) {
+    let signIn = null
+    for (let waited = 0; !signIn; waited += 200) {
+      if (waited > timeout) throw new Error('Dispatch opened no sign-in page')
+      signIn = await provider('/pending')
+      if (!signIn) await sleep(200)
+    }
+    const google = signIn.provider === 'google'
+    const page = document.createElement('div')
+    page.style.cssText = 'position:absolute;inset:0;background:rgba(10,14,18,.55);display:flex;align-items:center;justify-content:center;pointer-events:auto;opacity:0;transition:opacity .3s'
+    const font = google ? '"Google Sans",Roboto,-apple-system,sans-serif' : '"Segoe UI",-apple-system,sans-serif'
+    page.innerHTML = `
+      <div style="width:520px;background:#fff;color:#1f1f1f;border-radius:${google ? 28 : 4}px;box-shadow:0 12px 48px rgba(0,0,0,.45);font-family:${font};overflow:hidden">
+        <div style="padding:8px 14px;background:#eef1f4;color:#555;font-size:12px;font-family:-apple-system,sans-serif">🔒 ${google ? 'accounts.google.com' : 'login.microsoftonline.com'}</div>
+        <div style="padding:28px 36px 24px">
+          <div style="font-size:15px;color:#444;margin-bottom:14px">${google ? 'Sign in with Google' : 'Microsoft'}</div>
+          <div style="font-size:24px;margin-bottom:8px">${google ? 'Dispatch wants access to your Google Account' : 'Permissions requested'}</div>
+          <div style="font-size:14px;color:#444;margin-bottom:20px">${signIn.email}</div>
+          <div style="font-size:14px;color:#444;margin-bottom:10px">${google ? 'This will allow Dispatch to:' : 'Dispatch would like to:'}</div>
+          ${signIn.scopes.map((s) => `<div style="font-size:15px;padding:10px 0;border-top:1px solid #e3e3e3">${WORDS[s] ?? s}</div>`).join('')}
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:24px">
+            <button data-answer="cancel" style="font:inherit;font-size:14px;padding:9px 22px;border-radius:${google ? 999 : 2}px;border:1px solid #c4c7c5;background:#fff;color:${google ? '#0b57d0' : '#1f1f1f'}">Cancel</button>
+            <button data-answer="allow" style="font:inherit;font-size:14px;padding:9px 22px;border-radius:${google ? 999 : 2}px;border:0;background:${google ? '#0b57d0' : '#0067b8'};color:#fff">${google ? 'Allow' : 'Accept'}</button>
+          </div>
+        </div>
+      </div>`
+    layer.insertBefore(page, caption)
+    await sleep(50)
+    page.style.opacity = 1
+    await sleep(1200)
+    const button = page.querySelector(`[data-answer=${allow ? 'allow' : 'cancel'}]`)
+    button.onclick = () => allow && provider(`/allow?id=${signIn.id}`, 'POST')
+    await click(button)
+    page.style.opacity = 0
+    await sleep(300)
+    page.remove()
+    return { provider: signIn.provider, email: signIn.email, scopes: signIn.scopes }
+  }
+  /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
+  const savedContacts = () => provider('/created')
+
   return {
-    ...{ sleep, $, shot, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
-    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow }).map(([name, fn]) => [name, act(fn)])),
+    ...{ sleep, $, shot, savedContacts, answered, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

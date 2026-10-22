@@ -100,7 +100,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 - Website: `site/` (`index.html`, `reference.html`, `privacy.html`, `terms.html`, `images/`), deployed by
   `.github/workflows/deploy-site.yml`.
 - Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
-  `examples/`); see AGENTS.md.
+  `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`,
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale), `test/ai-stub.js`.
 - Packaging: `scripts/package.sh`. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

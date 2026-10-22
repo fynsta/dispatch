@@ -101,6 +101,13 @@ app.whenReady().then(async () => {
     if (shot && DEMO_SHOTS && latest) fs.writeFileSync(path.join(DEMO_SHOTS, `${shot[1]}.png`), latest.toPNG())
     const network = /^demo-network:(on|off)$/.exec(event.message ?? '')
     if (network) switchNetwork(network[1] === 'on').then(() => win.webContents.executeJavaScript('window.demo.networked()'))
+    // What the driver asks Google's and Microsoft's stand-ins (PROVIDERS=1), which the page's policy keeps it from asking itself.
+    const ask = /^demo-providers:(\d+) (GET|POST) (\S+)$/.exec(event.message ?? '')
+    if (ask)
+      fetch(`http://127.0.0.1:${process.env.DEMO_PROVIDERS}${ask[3]}`, { method: ask[2] })
+        .then((r) => r.json())
+        .catch((e) => ({ error: e.message }))
+        .then((body) => win.webContents.executeJavaScript(`window.demo.answered(${ask[1]}, ${JSON.stringify(body)})`))
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })
@@ -172,7 +179,8 @@ app.whenReady().then(async () => {
     const driver = fs.readFileSync(DEMO_DRIVER, 'utf8')
     // `servers`: the ports of the Dovecot and Mailpit in Docker, for a driver that adds the account itself.
     const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null })
-    const result = await win.webContents.executeJavaScript(`${helpers}\n;(${driver.trim().replace(/;$/, '')})({ ...window.demo, servers: ${servers} }).then(JSON.stringify)`)
+    // `demoProviders`: whether Google's and Microsoft's stand-ins are there, with PROVIDERS=1, for consent().
+    const result = await win.webContents.executeJavaScript(`window.demoProviders = ${Boolean(process.env.DEMO_PROVIDERS)}\n;${helpers}\n;(${driver.trim().replace(/;$/, '')})({ ...window.demo, servers: ${servers} }).then(JSON.stringify)`)
     console.log('Driver returned:', result)
   } catch (e) {
     failed = true

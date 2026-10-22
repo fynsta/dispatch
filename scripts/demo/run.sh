@@ -14,8 +14,10 @@
 # Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
 # A draft opened in a window of its own shows over the app, in the page filmed (DISPATCH_WINDOWS=page; see helpers.js).
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
-# GMAIL=1 films a Gmail account instead, which Dovecot can't be: the backend runs with an IMAP host in memory and Google's
-# APIs answered on this Mac (scripts/demo/gmail/), seeded from the driver's .seed.json; nothing is sent.
+# PROVIDERS=1 (or GMAIL=1) films Google and Microsoft accounts instead, which Dovecot can't be: the backend runs with IMAP
+# hosts in memory and Google's and Microsoft's sign-in and APIs answered on this Mac (scripts/demo/providers/), seeded
+# from the driver's .seed.json; nothing is sent. consent() in a driver allows what Dispatch asks them for, and the
+# contacts saved there are printed at the end.
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
 set -euo pipefail
 cd "${0:A:h}/../.."
@@ -28,7 +30,9 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) dav=$(free) port=$(free) aiport=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) port=$(free) aiport=$(free) providers=$(free)
+[[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
+fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
 backend= stub=
 
@@ -43,7 +47,7 @@ trap cleanup EXIT INT TERM
 seed=${driver:r}.seed.json
 [[ -f $seed ]] || seed=
 
-if [[ ${GMAIL:-} != 1 ]]; then
+if [[ $fake != 1 ]]; then
 echo "Starting Dovecot (IMAP $imap), Mailpit (SMTP $smtp, web $web) and Radicale (CalDAV $dav)…"
 docker run -d --name $name-dovecot -p 127.0.0.1:$imap:31143 -e USER_PASSWORD=pass \
   -v "$PWD/test/dovecot.conf:/etc/dovecot/conf.d/dispatch.conf:ro" "${DOVECOT_IMAGE:-dovecot/dovecot}" >/dev/null
@@ -57,10 +61,10 @@ echo "Building the UI…"
 npx vite build --logLevel error
 
 echo "Starting a headless backend on $port…"
-if [[ ${GMAIL:-} == 1 ]]; then
+if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"
-  TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_SEED=${seed:?GMAIL=1 needs the driver’s .seed.json} \
-    node --import ./scripts/demo/gmail/hooks.mjs scripts/demo/gmail/backend.mjs >"$work/backend.log" 2>&1 &
+  TMPDIR="$work/data" DEMO_PORT=$port DEMO_TOKEN=$token DEMO_PROVIDERS=$providers DEMO_SEED=${seed:?PROVIDERS=1 needs the driver’s .seed.json} \
+    node --import ./scripts/demo/providers/hooks.mjs scripts/demo/providers/backend.mjs >"$work/backend.log" 2>&1 &
 else
 DISPATCH_HEADLESS=1 DISPATCH_PORT=$port DISPATCH_TOKEN=$token DISPATCH_PRINT_TO="$work/saved" DISPATCH_WINDOWS=page npx electron . --user-data-dir="$work/data" >"$work/backend.log" 2>&1 &
 fi
@@ -71,15 +75,23 @@ for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$port/" && break; sl
 node scripts/demo/ai-stub.mjs $aiport "$seed" >"$work/ai-stub.log" 2>&1 &
 stub=$!
 
-[[ ${GMAIL:-} == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_AI=http://127.0.0.1:$aiport DEMO_SEED=$seed node scripts/demo/seed.mjs
+[[ $fake == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_AI=http://127.0.0.1:$aiport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
 
-[[ ${GMAIL:-} == 1 ]] || { echo "Mail that reached Mailpit:"
+[[ $fake == 1 ]] && { echo "Contacts saved at Google and Microsoft:"
+curl -s "http://127.0.0.1:$providers/created" | node -e '
+  let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+    const list = JSON.parse(s)
+    if (!list.length) console.log("  none")
+    for (const c of list) console.log(`  ${c.provider} ${c.account}: ${c.name} <${c.email}>${c.organization ? `, ${c.organization}` : ""}`)
+  })'; }
+
+[[ $fake == 1 ]] || { echo "Mail that reached Mailpit:"
 curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
   let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
     for (const m of JSON.parse(s).messages.reverse())
