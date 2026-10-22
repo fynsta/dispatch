@@ -41,7 +41,10 @@ export function run(command, given) {
   return new Promise((resolve, reject) => {
     let child
     try {
-      child = spawn(helper(), [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
+      const path = helper()
+      // A stand-in written in JavaScript runs through Node, as Windows can't run a script by its shebang.
+      const script = path.endsWith('.js')
+      child = spawn(script ? process.execPath : path, script ? [path, command] : [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT, env: script ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env })
     } catch (error) {
       return reject(new Error(`Could not ask Reminders: ${error.message}`))
     }
