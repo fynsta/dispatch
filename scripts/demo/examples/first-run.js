@@ -31,7 +31,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   await say('Then it shows whose the address is: Google…', 2200)
   await back()
   await lookUp('nora@icloud.com')
-  seen.push(`icloud → ${service()}; note: ${$('.password-note')?.textContent.slice(0, 50)}…`)
+  seen.push(`icloud → ${service()}; guide: ${$('.app-password h3')?.textContent}`)
   await say('…iCloud, saying it takes an app password…', 2600)
   await back()
   await lookUp('nora@test.local')

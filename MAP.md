@@ -27,7 +27,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 
 | Feature | Server | UI |
 | --- | --- | --- |
-| Accounts, adding, discovering servers, app-password notes, sign-in errors in words | `accounts.js` (store, keychain secrets, settings), `discover.js` (`passwordNote`, `loginError`) | `Accounts.tsx`, `AccountSettings.tsx` |
+| Accounts, adding, discovering servers, app-password notes, sign-in errors in words | `accounts.js` (store, keychain secrets, settings), `discover.js` (`passwordNote`, `loginError`) | `Accounts.tsx` (`PasswordStep`; `APP_PASSWORDS`, the steps and shape of iCloud’s), `AccountSettings.tsx` |
 | The welcome, and the service's mark after the address | `discover.js` (`serviceOf`) | `Welcome.tsx`, `Services.tsx` (hosts' logos in `logos/`, each naming its source), `Accounts.tsx` (`EmailStep`, `ServiceHead`) |
 | The tour of the window, after the first account and ⌘K → Take the tour | | `Tour.tsx`, `App.tsx` (`touring`, `tourSteps`) |
 | Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js`, `notice.js` (the page the browser comes back to) | `Access.tsx` |

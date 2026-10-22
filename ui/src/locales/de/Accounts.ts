@@ -17,6 +17,21 @@ export default {
   Port: 'Port',
   'Your name, as recipients see it': 'Dein Name, wie Empfänger ihn sehen',
   Password: 'Passwort',
+  'App-specific password': 'App-spezifisches Passwort',
+  'App password': 'App-Passwort',
+  'iCloud needs an app-specific password, not your Apple Account password': 'iCloud braucht ein app-spezifisches Passwort, nicht das Passwort deines Apple Accounts',
+  'Apple lets only its own apps sign in with your Apple Account password. Every other mail app, Outlook and Thunderbird included, signs in with an app-specific password you make for it.':
+    'Mit dem Passwort deines Apple Accounts lässt Apple nur seine eigenen Apps anmelden. Jede andere Mail-App, auch Outlook und Thunderbird, meldet sich mit einem app-spezifischen Passwort an, das du für sie erstellst.',
+  'Sign in at account.apple.com, with your Apple Account.': 'Melde dich auf account.apple.com mit deinem Apple Account an.',
+  'Open Sign-In and Security, then App-Specific Passwords.': 'Öffne „Anmeldung und Sicherheit“, dann „App-spezifische Passwörter“.',
+  'Make one named Dispatch, and paste it here.': 'Erstelle eines namens Dispatch und füge es hier ein.',
+  '{service} needs an app password, not your usual one': '{service} braucht ein App-Passwort, nicht dein übliches',
+  '{service} lets no mail app sign in with the password of its website, Outlook and Thunderbird included: each signs in with an app password you make for it.':
+    '{service} lässt keine Mail-App mit dem Passwort seiner Website anmelden, auch Outlook und Thunderbird nicht: Jede meldet sich mit einem App-Passwort an, das du für sie erstellst.',
+  'This host': 'Dieser Anbieter',
+  'Which password': 'Welches Passwort',
+  'That doesn’t look like an app-specific password, which is four groups of four letters, like {example}.':
+    'Das sieht nicht nach einem app-spezifischen Passwort aus: Das sind vier Gruppen aus je vier Buchstaben, wie {example}.',
   'Open {site}': '{site} öffnen',
   'Server settings (found automatically)': 'Servereinstellungen (automatisch gefunden)',
   'Server settings — check them against your provider’s help page': 'Servereinstellungen – prüfe sie anhand der Hilfeseite deines Anbieters',

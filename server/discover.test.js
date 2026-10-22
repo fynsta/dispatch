@@ -131,7 +131,9 @@ describe('servers by provider', () => {
 
 describe('passwordNote', () => {
   it('says which hosts take an app password, or IMAP turned on, by their IMAP server', () => {
-    expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/' })
+    expect(passwordNote('imap.mail.me.com')).toEqual({ note: expect.stringContaining('app-specific password'), url: 'https://account.apple.com/', appPassword: true })
+    expect(passwordNote('imap.mail.yahoo.com')?.appPassword).toBe(true)
+    expect(passwordNote('imap.gmx.net')?.appPassword).toBeUndefined()
     expect(passwordNote(' IMAP.GMX.NET ')?.note).toContain('IMAP is turned on')
     expect(passwordNote('imap.example.com')).toBeNull()
   })

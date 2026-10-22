@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AccountSettings, type AccountChanges } from './AccountSettings'
-import { t } from './i18n'
+import { phrase, t } from './i18n'
 import { accountName, api, type Account } from './api'
 import { ServiceIcon, SERVICE_NAMES, type Service } from './Services'
 import { AccountBadge } from './Sidebar'
@@ -9,16 +9,44 @@ import { WelcomeArt } from './Welcome'
 
 type Server = { host: string; port: number }
 /**
- * `note`: what the host takes in place of its usual password, such as an app password, and where to make it. `service`: who
- * the host is, if Dispatch knows it.
+ * `note`: what the host takes in place of its usual password, such as an app password (`appPassword`), and where to make
+ * it. `service`: who the host is, if Dispatch knows it.
  */
-type Discovery = { kind: Account['kind']; imap: Server; smtp: Server; found?: boolean; note?: { note: string; url?: string }; service?: { id: Service; name: string } }
+type Discovery = {
+  kind: Account['kind']
+  imap: Server
+  smtp: Server
+  found?: boolean
+  note?: { note: string; url?: string; appPassword?: boolean }
+  service?: { id: Service; name: string }
+}
 type Step =
   | { name: 'list' }
   | { name: 'email' }
   | { name: 'oauth'; email: string; provider: 'google' | 'microsoft'; state?: string; error?: string }
   | { name: 'password'; email: string; discovery: Discovery }
   | { name: 'settings'; id: string }
+
+/**
+ * The steps to make an app password where Dispatch knows them, and the shape one has, so a password that isn't one is
+ * pointed out before the host refuses it. iCloud's is four groups of four letters, shown with dashes.
+ */
+const APP_PASSWORDS: Partial<Record<Service, { name: string; heading: string; why: string; steps: string[]; shape: RegExp; example: string }>> = {
+  icloud: {
+    name: phrase('App-specific password'),
+    heading: phrase('iCloud needs an app-specific password, not your Apple Account password'),
+    why: phrase(
+      'Apple lets only its own apps sign in with your Apple Account password. Every other mail app, Outlook and Thunderbird included, signs in with an app-specific password you make for it.',
+    ),
+    steps: [
+      phrase('Sign in at account.apple.com, with your Apple Account.'),
+      phrase('Open Sign-In and Security, then App-Specific Passwords.'),
+      phrase('Make one named Dispatch, and paste it here.'),
+    ],
+    shape: /^[a-z]{4}-?[a-z]{4}-?[a-z]{4}-?[a-z]{4}$/i,
+    example: 'abcd-efgh-ijkl-mnop',
+  },
+}
 
 const PROVIDER = { google: 'Google', microsoft: 'Microsoft' }
 const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
@@ -231,10 +259,19 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
   const [imap, setImap] = useState(step.discovery.imap)
   const [smtp, setSmtp] = useState(step.discovery.smtp)
   const [serversShown, setServersShown] = useState(!step.discovery.found)
+  const [left, setLeft] = useState(false)
   useEffect(() => {
     if (serversWrong) setServersShown(true)
   }, [serversWrong])
-  const { note } = step.discovery
+  const { note, service } = step.discovery
+  const hostName = service?.name ?? t('This host')
+  const app = note?.appPassword ? APP_PASSWORDS[service?.id ?? 'other'] : undefined
+  const unlike = Boolean(app && left && password.trim() && !app.shape.test(password.trim()))
+  const link = note?.url && (
+    <a href={note.url} target="_blank" rel="noreferrer">
+      {t('Open {site}', { site: new URL(note.url).hostname })}
+    </a>
+  )
   const submit = (e: FormEvent) => (e.preventDefault(), onSubmit({ email: step.email, name, username, password, imap, smtp }))
   const server = (value: Server, update: (s: Server) => void, label: string) => (
     <div className="server">
@@ -256,21 +293,42 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
         <span>{t('Your name, as recipients see it')}</span>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      {note?.appPassword && (
+        <section className="app-password" aria-label={t('Which password')}>
+          <h3>{app ? t(app.heading) : t('{service} needs an app password, not your usual one', { service: hostName })}</h3>
+          <p>
+            {app
+              ? t(app.why)
+              : t('{service} lets no mail app sign in with the password of its website, Outlook and Thunderbird included: each signs in with an app password you make for it.', { service: hostName })}
+          </p>
+          {app ? (
+            <ol>
+              {app.steps.map((s) => (
+                <li key={s}>{t(s)}</li>
+              ))}
+            </ol>
+          ) : (
+            <p>{note.note}</p>
+          )}
+          {link}
+        </section>
+      )}
       <label className="stacked">
-        <span>{t('Password')}</span>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <span>{app ? t(app.name) : note?.appPassword ? t('App password') : t('Password')}</span>
+        <input
+          type="password"
+          value={password}
+          placeholder={app?.example.replace(/[a-z]/g, 'x')}
+          aria-invalid={unlike || undefined}
+          onChange={(e) => setPassword(e.target.value)}
+          onBlur={() => setLeft(true)}
+        />
       </label>
-      {note && (
+      {unlike && app && <p className="small password-warning">{t('That doesn’t look like an app-specific password, which is four groups of four letters, like {example}.', { example: app.example })}</p>}
+      {note && !note.appPassword && (
         <p className="muted small password-note">
           {note.note}
-          {note.url && (
-            <>
-              {' '}
-              <a href={note.url} target="_blank" rel="noreferrer">
-                {t('Open {site}', { site: new URL(note.url).hostname })}
-              </a>
-            </>
-          )}
+          {link && <> {link}</>}
         </p>
       )}
       <details open={serversShown} onToggle={(e) => setServersShown(e.currentTarget.open)}>

@@ -1699,6 +1699,43 @@ main {
   color: var(--accent);
 }
 
+/* Before the password, for a host that takes an app password: why, how to make one, and where. */
+.app-password {
+  margin-top: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  border: 1px solid var(--accent-ring);
+  background: var(--hover);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.app-password h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.app-password p,
+.app-password ol {
+  margin: 0 0 var(--s2);
+}
+
+.app-password ol {
+  padding-left: 1.4em;
+}
+
+.app-password a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A password that hasn't the shape of the host's app passwords, under the field. */
+.password-warning {
+  margin: var(--s1) 0 0;
+  color: var(--danger);
+}
+
 .end {
   height: 48px;
   display: grid;

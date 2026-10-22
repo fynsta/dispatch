@@ -187,13 +187,39 @@ describe('adding the first account', () => {
   })
 
   it('says before the password what the host takes in its place, with where to make it', async () => {
-    const note = { note: 'iCloud takes an app-specific password here.', url: 'https://account.apple.com/' }
+    const note = { note: 'GMX lets mail apps in once IMAP is turned on.', url: 'https://www.gmx.net/' }
     serve({ 'POST /api/discover': () => ({ body: { ...found, note } }) })
     const user = userEvent.setup()
     render(<Accounts accounts={[]} onChanged={() => {}} />)
+    await user.type(screen.getByPlaceholderText('you@example.com'), 'me@gmx.net{Enter}')
+    expect(await screen.findByText(/GMX lets mail apps in once IMAP is turned on\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open www.gmx.net' })).toHaveAttribute('href', 'https://www.gmx.net/')
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+
+  it('asks iCloud for an app-specific password, saying why and how to make one, and points out one that isn’t', async () => {
+    const note = { note: 'iCloud takes an app-specific password here.', url: 'https://account.apple.com/', appPassword: true }
+    serve({ 'POST /api/discover': () => ({ body: { ...found, note, service: { id: 'icloud', name: 'iCloud' } } }) })
+    const user = userEvent.setup()
+    render(<Accounts accounts={[]} onChanged={() => {}} />)
     await user.type(screen.getByPlaceholderText('you@example.com'), 'me@icloud.com{Enter}')
-    expect(await screen.findByText(/iCloud takes an app-specific password here\./)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open account.apple.com' })).toHaveAttribute('href', 'https://account.apple.com/')
+    const guide = await screen.findByRole('region', { name: 'Which password' })
+    expect(guide).toHaveTextContent('iCloud needs an app-specific password, not your Apple Account password')
+    expect(guide).toHaveTextContent('Outlook and Thunderbird included')
+    expect(within(guide).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Sign in at account.apple.com, with your Apple Account.',
+      'Open Sign-In and Security, then App-Specific Passwords.',
+      'Make one named Dispatch, and paste it here.',
+    ])
+    expect(within(guide).getByRole('link', { name: 'Open account.apple.com' })).toHaveAttribute('href', 'https://account.apple.com/')
+    const field = screen.getByLabelText('App-specific password')
+    expect(field).toHaveAttribute('placeholder', 'xxxx-xxxx-xxxx-xxxx')
+    await user.type(field, 'MyApplePassword1!')
+    await user.tab()
+    expect(screen.getByText(/doesn’t look like an app-specific password/)).toBeInTheDocument()
+    await user.clear(field)
+    await user.type(field, 'abcd-efgh-ijkl-mnop')
+    expect(screen.queryByText(/doesn’t look like an app-specific password/)).not.toBeInTheDocument()
   })
 
   it('shows why the address could not be looked up', async () => {
