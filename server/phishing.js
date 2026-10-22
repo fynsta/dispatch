@@ -17,57 +17,63 @@ const PROVIDERS = {
 // Hosts whose IMAP server is on another domain than the one that checks their mail.
 const CHECKERS = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
-// Names that phishing borrows, each with the domains (without their suffix, so any country's) that mail in its name comes from.
+// Names that phishing borrows, the first as the brand writes it, each with the domains (without their suffix, so any country's) that mail in its name comes from.
 const BRANDS = [
-  [['paypal'], ['paypal', 'paypal-communication']],
-  [['apple', 'apple id', 'icloud', 'itunes', 'app store'], ['apple', 'icloud', 'me', 'mac', 'itunes']],
-  [['microsoft', 'microsoft 365', 'office 365', 'office', 'outlook', 'onedrive', 'sharepoint', 'teams'], ['microsoft', 'outlook', 'office', 'office365', 'live', 'hotmail', 'microsoftonline', 'msn', 'onedrive', 'sharepoint', 'skype', 'azure', 'xbox', 'bing']],
-  [['google', 'gmail', 'google workspace', 'youtube'], ['google', 'gmail', 'googlemail', 'youtube', 'withgoogle']],
-  [['amazon', 'amazon prime', 'aws', 'amazon web services'], ['amazon', 'aws', 'primevideo', 'audible']],
-  [['netflix'], ['netflix']],
-  [['dhl', 'deutsche post'], ['dhl', 'deutschepost', 'dpdhl']],
-  [['fedex'], ['fedex']],
-  [['ups'], ['ups']],
-  [['dpd'], ['dpd']],
-  [['docusign'], ['docusign']],
-  [['dropbox'], ['dropbox', 'dropboxmail']],
-  [['linkedin'], ['linkedin']],
-  [['facebook', 'meta'], ['facebook', 'facebookmail', 'meta', 'fb']],
-  [['instagram'], ['instagram', 'facebookmail']],
-  [['whatsapp'], ['whatsapp', 'facebookmail']],
-  [['ebay'], ['ebay']],
-  [['coinbase'], ['coinbase']],
-  [['binance'], ['binance']],
-  [['deutsche bank'], ['db', 'deutsche-bank']],
-  [['commerzbank'], ['commerzbank']],
-  [['ing'], ['ing', 'ing-diba']],
-  [['n26'], ['n26']],
-  [['revolut'], ['revolut']],
-  [['postfinance'], ['postfinance']],
-  [['ubs'], ['ubs']],
-  [['telekom'], ['telekom', 't-online']],
-  [['vodafone'], ['vodafone']],
-  [['swisscom'], ['swisscom']],
-  [['adobe', 'adobe sign', 'adobe acrobat sign'], ['adobe', 'adobesign', 'echosign']],
-  [['zoom'], ['zoom']],
-  [['spotify'], ['spotify']],
-  [['steam'], ['steampowered', 'steamcommunity']],
-  [['stripe'], ['stripe']],
+  [['PayPal'], ['paypal', 'paypal-communication']],
+  [['Apple', 'Apple ID', 'icloud', 'itunes', 'app store'], ['apple', 'icloud', 'me', 'mac', 'itunes']],
+  [['Microsoft', 'Microsoft 365', 'office 365', 'office', 'outlook', 'onedrive', 'sharepoint', 'teams'], ['microsoft', 'outlook', 'office', 'office365', 'live', 'hotmail', 'microsoftonline', 'msn', 'onedrive', 'sharepoint', 'skype', 'azure', 'xbox', 'bing']],
+  [['Google', 'Gmail', 'google workspace', 'youtube'], ['google', 'gmail', 'googlemail', 'youtube', 'withgoogle']],
+  [['Amazon', 'Amazon Prime', 'AWS', 'amazon web services'], ['amazon', 'aws', 'primevideo', 'audible']],
+  [['Netflix'], ['netflix']],
+  [['DHL', 'Deutsche Post'], ['dhl', 'deutschepost', 'dpdhl']],
+  [['FedEx'], ['fedex']],
+  [['UPS'], ['ups']],
+  [['DPD'], ['dpd']],
+  [['DocuSign'], ['docusign']],
+  [['Dropbox'], ['dropbox', 'dropboxmail']],
+  [['LinkedIn'], ['linkedin']],
+  [['Facebook', 'Meta'], ['facebook', 'facebookmail', 'meta', 'fb']],
+  [['Instagram'], ['instagram', 'facebookmail']],
+  [['WhatsApp'], ['whatsapp', 'facebookmail']],
+  [['eBay'], ['ebay']],
+  [['Coinbase'], ['coinbase']],
+  [['Binance'], ['binance']],
+  [['Deutsche Bank'], ['db', 'deutsche-bank']],
+  [['Commerzbank'], ['commerzbank']],
+  [['ING'], ['ing', 'ing-diba']],
+  [['N26'], ['n26']],
+  [['Revolut'], ['revolut']],
+  [['PostFinance'], ['postfinance']],
+  [['UBS'], ['ubs']],
+  [['Telekom'], ['telekom', 't-online']],
+  [['Vodafone'], ['vodafone']],
+  [['Swisscom'], ['swisscom']],
+  [['Adobe', 'Adobe Sign', 'adobe acrobat sign'], ['adobe', 'adobesign', 'echosign']],
+  [['Zoom'], ['zoom']],
+  [['Spotify'], ['spotify']],
+  [['Steam'], ['steampowered', 'steamcommunity']],
+  [['Stripe'], ['stripe']],
 ]
-// Words a sender's name has beside a brand, which leave nothing else to it: "PayPal Support", "Apple ID Security Team".
+// Words a sender's name or domain has beside a brand, which leave nothing else to it: "PayPal Support", "Apple ID Security Team",
+// "paypal-secure-login.com".
 const FILLER = new Set(
-  'the your from by official team support service services customer customers care help helpdesk center centre security account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify noreply no reply admin administrator administration mail email id store developer bank banking inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en'.split(
+  'the your from by official team support service services customer customers care help helpdesk center centre desk department security secure account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify confirm confirmation login signin sign in logon unlock recovery restore protection fraud resolution noreply no reply admin administrator administration mail email id store developer bank banking delivery tracking parcel shipping shipment paket sendung refund refunds invoice rechnung wallet member members rewards inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en deutschland germany schweiz switzerland europe international global'.split(
     ' ',
   ),
 )
-// Domains well enough known to be imitated, beside those the user writes to.
-const FAMOUS = ['paypal.com', 'apple.com', 'icloud.com', 'microsoft.com', 'outlook.com', 'office.com', 'live.com', 'google.com', 'gmail.com', 'amazon.com', 'netflix.com', 'dhl.com', 'fedex.com', 'docusign.com', 'dropbox.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'ebay.com', 'coinbase.com', 'binance.com', 'adobe.com']
+// Domains well enough known to be imitated, beside those the user writes to: these, and the brands' longer names in .com.
+const FAMOUS = [
+  ...new Set([
+    ...['paypal.com', 'apple.com', 'icloud.com', 'microsoft.com', 'outlook.com', 'office.com', 'live.com', 'google.com', 'gmail.com', 'amazon.com', 'netflix.com', 'dhl.com', 'fedex.com', 'docusign.com', 'dropbox.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'ebay.com', 'coinbase.com', 'binance.com', 'adobe.com'],
+    ...BRANDS.flatMap(([, labels]) => labels.filter((l) => l.length >= 5).map((l) => `${l}.com`)),
+  ]),
+]
 
-// Letters of other alphabets that look like Latin ones, and Latin letters and digits that look like others.
+// Letters of other alphabets that look like Latin ones, and Latin letters, digits and signs that look like others.
 const CONFUSABLE = {
-  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', і: 'i', ј: 'j', ӏ: 'l', ԁ: 'd', ԛ: 'q', ԝ: 'w', ѕ: 's', һ: 'h', к: 'k', м: 'm', т: 't', в: 'b', н: 'h',
-  α: 'a', ο: 'o', ρ: 'p', ν: 'v', ι: 'i', κ: 'k', τ: 't', υ: 'u', χ: 'x', ε: 'e', ı: 'i', ł: 'l',
-  0: 'o', 1: 'l', i: 'l', '|': 'l',
+  а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', х: 'x', у: 'y', ү: 'y', і: 'l', ј: 'j', ӏ: 'l', ԁ: 'd', ԛ: 'q', ԝ: 'w', ѕ: 's', һ: 'h', к: 'k', м: 'm', т: 't', в: 'b', н: 'h', ԍ: 'g',
+  α: 'a', ο: 'o', ρ: 'p', ν: 'v', ι: 'l', κ: 'k', τ: 't', υ: 'u', χ: 'x', ε: 'e', ϲ: 'c', ı: 'l', ł: 'l', ɑ: 'a', ɡ: 'g', ɩ: 'l', ɪ: 'l', ǀ: 'l',
+  0: 'o', 1: 'l', 3: 'e', 5: 's', i: 'l', '|': 'l', '@': 'a', $: 's',
 }
 
 /** Where a domain belongs: its registrable part, "mail.paypal.co.uk" → "paypal.co.uk", or the name itself where it has none. */
@@ -218,18 +224,45 @@ export function claimedSender(name, domain) {
     if (where && home(where) !== at) return named.toLowerCase()
   }
   const label = getDomainWithoutSuffix(domain) ?? ''
-  const words = rest.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  // Words as they look, so that "PayPaI" with a capital I, "Pаypal" with a Cyrillic а and "Pay Pal" all read as PayPal.
+  const words = look(rest).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   for (const [names, labels] of BRANDS) {
-    const said = names.toSorted((a, b) => b.length - a.length).find((n) => ` ${words} `.includes(` ${n} `))
-    if (!said || labels.includes(label)) continue
-    const left = ` ${words} `.replace(` ${said} `, ' ').split(' ').filter((w) => w && !FILLER.has(w) && !names.some((n) => n.split(' ').includes(w)))
-    if (!left.length) return displayed(name, said)
+    if (labels.includes(label)) continue
+    const found = brandIn(words, names)
+    if (!found) continue
+    const own = new Set(names.flatMap((n) => look(n).split(' ')))
+    const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
+    if (left.length) continue
+    // Letters other than the brand's are there to deceive, and the name is worth showing as it is written.
+    const written = rest.replace(/\p{Cf}/gu, '').trim()
+    if (!bare(written).includes(bare(found.said))) return `“${written}” (made to look like ${names[0]})`
+    return displayed(name, found.said) ?? names[0]
   }
   return null
 }
 
-/** The brand as the sender's name spells it, "PayPal" for "paypal". */
-const displayed = (name, said) => name.normalize('NFKC').match(new RegExp(said.replace(/ /g, '[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? said
+const FILLER_LOOKS = new Set([...FILLER].map((w) => look(w)))
+
+/** Where one of a brand's names is among `words`, also run together or split up ("Pay Pal", "P a y P a l"): { said, from, to }. */
+function brandIn(words, names) {
+  for (const said of names.toSorted((a, b) => b.length - a.length)) {
+    const whole = look(said).replace(/ /g, '')
+    for (let from = 0; from < words.length; from++) {
+      let joined = ''
+      for (let to = from + 1; to <= words.length && joined.length < whole.length; to++) {
+        joined += words[to - 1]
+        if (joined === whole) return { said, from, to }
+      }
+    }
+  }
+  return null
+}
+
+/** Only the letters and digits of a text, as written. */
+const bare = (text) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
+/** The brand as the sender's name spells it, "PayPal" for "paypal", or null where it spells it apart. */
+const displayed = (name, said) => name.normalize('NFKC').match(new RegExp(said.replace(/ /g, '[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
 
 /** A sentence when `domain` only looks like one of `others`, or one of the domains phishing imitates most; else null. */
 export function lookalike(domain, others) {
@@ -244,6 +277,30 @@ export function lookalike(domain, others) {
     if (otherLabel && otherLabel !== label && looksLike(label, otherLabel)) {
       return `This was sent from ${shown(at)}, which looks like ${other} but isn't.`
     }
+  }
+  // A famous domain in front of another, "paypal.com.account-check.net", or written into one of its names, "paypal-com.account-check.net".
+  const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
+  const posed = FAMOUS.find((f) => before.includes(`.${f}.`) || before.split('.').some((part) => skeleton(part) === skeleton(f.replace('.', '-'))))
+  if (posed) return `This was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
+  const brand = brandOf(label)
+  if (brand) return `This was sent from ${shown(at)}, which isn't ${brand}'s.`
+  return null
+}
+
+/**
+ * The brand a domain's name dresses up in, "paypal-secure-login" or "appleid-verify", when it is none of the brand's own:
+ * its name and nothing but words such as "login" or "security" beside it, with a hyphen or, for longer names, without.
+ */
+function brandOf(label) {
+  const parts = skeleton(label).split('-').filter(Boolean)
+  for (const [names, labels] of BRANDS) {
+    const name = look(names[0]).replace(/ /g, '')
+    // The brand's name alone is the brand in another country, or one `looksLike` already took for it.
+    if (labels.includes(label) || parts.join('') === name) continue
+    const at = parts.findIndex((p) => p === name || (name.length >= 5 && (p.startsWith(name) || p.endsWith(name))))
+    if (at === -1) continue
+    const beside = [...parts.slice(0, at), parts[at].replace(name, ''), ...parts.slice(at + 1)].filter(Boolean)
+    if (beside.every((w) => FILLER_LOOKS.has(w))) return names[0]
   }
   return null
 }
@@ -262,9 +319,12 @@ export function looksLike(a, b) {
   return differ.length === 2 && differ[1] === differ[0] + 1 && a[differ[0]] === b[differ[1]] && a[differ[1]] === b[differ[0]]
 }
 
-/** A name as it looks: in Unicode, without accents, with letters that look alike made one. */
-function skeleton(name) {
-  return [...domainToUnicode(name).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()]
+/** A domain's name as it looks, in Unicode. */
+const skeleton = (name) => look(domainToUnicode(name))
+
+/** Text as it looks: without invisible characters or accents, in small letters, with letters that look alike made one. */
+function look(text) {
+  return [...text.replace(/\p{Cf}/gu, '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()]
     .map((c) => CONFUSABLE[c] ?? c)
     .join('')
     .replace(/rn/g, 'm')

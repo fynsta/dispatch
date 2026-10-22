@@ -168,6 +168,26 @@ describe('the sender’s name', () => {
     expect(await hints([], { from: '"ceo@company.com" <boss.private@gmail.com>' }, { known: new Set(['boss.private@gmail.com']) })).toEqual([])
   })
 
+  it('sees a brand written in letters that only look like its own, and quotes the name as written', async () => {
+    expect(await hints([], { from: '"PayPaI" <service@random.ru>' })).toEqual(["This says it's from “PayPaI” (made to look like PayPal), but it was sent from random.ru."])
+    expect(claimedSender('Р\u0430yPal Security Team', 'random.ru')).toBe('“Р\u0430yPal Security Team” (made to look like PayPal)')
+    expect(claimedSender('Amaz0n Kundenservice', 'random.ru')).toBe('“Amaz0n Kundenservice” (made to look like Amazon)')
+    expect(claimedSender('rnicrosoft 365', 'random.ru')).toBe('“rnicrosoft 365” (made to look like Microsoft)')
+    expect(claimedSender('P@yPal', 'random.ru')).toBe('“P@yPal” (made to look like PayPal)')
+    expect(claimedSender('Ápple ID', 'random.ru')).toBe('“Ápple ID” (made to look like Apple)')
+  })
+
+  it('sees a brand split up by spaces or invisible characters', () => {
+    expect(claimedSender('Pay Pal', 'random.ru')).toBe('PayPal')
+    expect(claimedSender('P a y P a l Service', 'random.ru')).toBe('PayPal')
+    expect(claimedSender('Pay\u200bPal', 'random.ru')).toBe('PayPal')
+    expect(claimedSender('Pay\u200bPal', 'paypal.com')).toBe(null)
+  })
+
+  it.each(['Paula Ing', 'Ingrid Meier', "Applebee's", 'Pineapple Team', 'Anna Paypai Schmidt'])('takes %s for nobody’s brand', (name) => {
+    expect(claimedSender(name, 'random.ru')).toBe(null)
+  })
+
   it('names the brand as the sender spelled it', () => {
     expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe(null)
     expect(claimedSender('DHL Kundenservice', 'dhl-paket.example')).toBe('DHL')
@@ -192,6 +212,29 @@ describe('lookalike domains', () => {
   it('looks like the user’s own domain too', async () => {
     expect(await hints([], { from: 'CEO <ceo@cornpany.com>' }, { own: ['me@company.com'] })).toEqual(["This was sent from cornpany.com, which looks like company.com but isn't."])
   })
+
+  it('says so when a domain dresses up in a brand’s name', async () => {
+    expect(await hints([], { from: 'Service <service@paypal-secure-login.com>' })).toEqual(["This was sent from paypal-secure-login.com, which isn't PayPal's."])
+    expect(await hints([], { from: 'Service <service@appleid-verify.net>' })).toEqual(["This was sent from appleid-verify.net, which isn't Apple's."])
+    expect(await hints([], { from: 'Service <service@ups-tracking.info>' })).toEqual(["This was sent from ups-tracking.info, which isn't UPS's."])
+    expect(await hints([], { from: 'Service <service@spotlfy.com>' })).toEqual(["This was sent from spotlfy.com, which looks like spotify.com but isn't."])
+  })
+
+  it('says so when a famous domain stands in front of another', async () => {
+    expect(await hints([], { from: 'Service <service@paypal.com.account-check.net>' })).toEqual([
+      "This was sent from paypal.com.account-check.net, which belongs to account-check.net, not to paypal.com.",
+    ])
+    expect(await hints([], { from: 'Service <service@mail.paypal-com.example.net>' })).toEqual([
+      "This was sent from mail.paypal-com.example.net, which belongs to example.net, not to paypal.com.",
+    ])
+  })
+
+  it.each(['paypal.de', 'paypal-communication.com', 'pineapple-store.com', 'zoominfo.com', 'google-analytics.com', 'live-music.com', 'office.company.com', 'macrumors.com'])(
+    'says nothing about %s',
+    async (domain) => {
+      expect(await hints([], { from: `Service <service@${domain}>` })).toEqual([])
+    },
+  )
 
   it('says nothing about the same name elsewhere, or a name a letter apart', async () => {
     expect(await hints([], { from: 'Anna <anna@company.de>' }, { known: written })).toEqual([])

@@ -456,8 +456,8 @@ npm run package</code></pre>
             <p>Above a message that gives a reason to doubt it, a short note says what:</p>
             <ul>
               <li>that your mail provider could not confirm where it came from;</li>
-              <li>that its sender's name claims PayPal, or an address, that its mail does not come from;</li>
-              <li>that it comes from a domain that only looks like one you write to ("paypa1.com"), and then where replies would go.</li>
+              <li>that its sender's name claims PayPal, or an address, that its mail does not come from, also when the name is spelled to deceive ("PayPaI" with a capital I, a Cyrillic "а", letters spaced apart);</li>
+              <li>that it comes from a domain that only looks like one you write to or a well-known one ("paypa1.com"), that dresses up in a brand's name ("paypal-secure-login.com"), or that puts one in front of its own ("paypal.com.account-check.net"), and then where replies would go.</li>
             </ul>
             <p>
               Mail from people you've written to is taken at its name, and most mail shows nothing. The hints are worked out on this Mac, from the message's headers
@@ -465,8 +465,8 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/phishing.webp" alt="A message from “PayPal Support” at paypa1-billing.test, with a red note above it: This says it's from PayPal, but it was sent from paypa1-billing.test." width="2000" height="1250" loading="lazy" />
-            <figcaption>A sender whose name claims PayPal.</figcaption>
+            <img src="images/phishing.webp" alt="A message from “PayPaI Support” at paypa1-billing.test, with a red note above it: This says it's from “PayPaI Support” (made to look like PayPal), but it was sent from paypa1-billing.test. This was sent from paypa1-billing.test, which isn't PayPal's." width="2000" height="1250" loading="lazy" />
+            <figcaption>A sender whose name only looks like PayPal's.</figcaption>
           </figure>
           <div class="prose">
             <h3>Signed and encrypted mail</h3>
