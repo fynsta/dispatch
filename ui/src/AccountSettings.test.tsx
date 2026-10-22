@@ -78,19 +78,17 @@ describe('AccountSettings', () => {
   })
 
   it('removes the account once you confirm, and then saves nothing', () => {
-    const confirm = vi.fn(() => false)
-    vi.stubGlobal('confirm', confirm)
     const { unmount, onSave, onRemove } = setup()
     fireEvent.change(screen.getByLabelText('Name in Dispatch'), { target: { value: 'Work' } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove account' }))
-    expect(confirm).toHaveBeenCalledWith('Remove me@work.org from Dispatch? Its mail stays on the server.')
+    expect(screen.getByRole('alertdialog', { name: 'Remove me@work.org from Dispatch?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Keep/ }))
     expect(onRemove).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove account' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
     expect(onRemove).toHaveBeenCalledOnce()
     unmount()
     expect(onSave).not.toHaveBeenCalled()
-    vi.unstubAllGlobals()
   })
 
   it('lists what Microsoft allows the account, and asks again for what it doesn’t', async () => {

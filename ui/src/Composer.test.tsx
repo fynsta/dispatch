@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -383,32 +383,32 @@ describe('closing', () => {
   it('discards a draft after asking, and removes it from Drafts', async () => {
     const saved = { accountId: 'a1', folder: 'Drafts', uid: 7 }
     const { server, onClose } = open({ subject: 'Packing list', saved })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
-    expect(confirm).toHaveBeenCalledWith('Discard this draft?')
+    expect(screen.getByRole('alertdialog', { name: 'Discard this draft?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Keep/ }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onClose).not.toHaveBeenCalled()
 
-    confirm.mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
     await waitFor(() => expect(onClose).toHaveBeenCalledWith())
     expect(server.requests('POST drafts/discard')[0].body).toEqual(saved)
   })
 
   it('discards an empty message without asking', async () => {
     const { server, onClose } = open()
-    const confirm = vi.spyOn(window, 'confirm')
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledWith())
-    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(server.requests('POST drafts/discard')).toHaveLength(0)
   })
 
   it('saves nothing more once discarded', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     type(field('Subject')!, 'Never mind')
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST drafts')).toHaveLength(0)
   })

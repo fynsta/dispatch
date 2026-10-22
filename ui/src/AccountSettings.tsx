@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Permissions } from './Access'
 import { COLORS, hueOf, shortName, type Account } from './api'
 import { CertificateSettings } from './Certificate'
+import { Confirm } from './Confirm'
 import { t } from './i18n'
 import { PgpSettings } from './PgpKey'
 import { AccountBadge } from './Sidebar'
@@ -39,6 +40,7 @@ export function AccountSettings({
 }) {
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
   const [fields, setFields] = useState(initial)
+  const [removing, setRemoving] = useState(false)
   const latest = useRef({ fields, removed: false })
   latest.current.fields = fields
 
@@ -60,7 +62,6 @@ export function AccountSettings({
   const shown = { ...account, label: fields.label.trim(), color: fields.color }
 
   function remove() {
-    if (!confirm(t('Remove {address} from Dispatch? Its mail stays on the server.', { address: account.email }))) return
     latest.current.removed = true
     onRemove()
   }
@@ -148,11 +149,22 @@ export function AccountSettings({
       )}
 
       <div className="danger-zone">
-        <button type="button" className="ghost danger" onClick={remove}>
+        <button type="button" className="ghost danger" onClick={() => setRemoving(true)}>
           {t('Remove account')}
         </button>
         <span className="muted small">{t('Its mail stays on the server.')}</span>
       </div>
+      {removing && (
+        <Confirm
+          title={t('Remove {address} from Dispatch?', { address: account.email })}
+          detail={t('Its mail stays on the server.')}
+          confirm={t('Remove account')}
+          cancel={t('Keep')}
+          danger
+          onConfirm={remove}
+          onClose={() => setRemoving(false)}
+        />
+      )}
     </div>
   )
 }

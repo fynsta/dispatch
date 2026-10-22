@@ -1,5 +1,6 @@
 export default {
-  'Remove {address} from Dispatch? Its mail stays on the server.': '{address} aus Dispatch entfernen? Die E-Mails bleiben auf dem Server.',
+  'Remove {address} from Dispatch?': '{address} aus Dispatch entfernen?',
+  Keep: 'Behalten',
   'Name in Dispatch': 'Name in Dispatch',
   'In the sidebar, and beside its mail in All accounts.': 'In der Seitenleiste und neben seinen E-Mails unter „Alle Konten“.',
   Color: 'Farbe',

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Accounts } from './Accounts'
@@ -319,8 +319,6 @@ describe('the account list', () => {
 
   it('removes an account from its settings once you confirm', async () => {
     serve({ 'DELETE /api/accounts/1': () => ({ body: {} }), 'GET /api/accounts/1/permissions': () => ({ body: [] }), 'GET /api/accounts/1/smime': () => ({ body: null }), 'GET /api/accounts/1/pgp': () => ({ body: null }) })
-    const confirm = vi.fn(() => false)
-    vi.stubGlobal('confirm', confirm)
     const onChanged = vi.fn()
     const onSave = vi.fn()
     const user = userEvent.setup()
@@ -328,15 +326,16 @@ describe('the account list', () => {
     await user.click(screen.getByRole('button', { name: /me@gmail\.com/ }))
     await user.type(screen.getByLabelText('Name in Dispatch'), 'Gone soon')
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
-    expect(confirm).toHaveBeenCalledWith('Remove me@gmail.com from Dispatch? Its mail stays on the server.')
+    expect(screen.getByRole('alertdialog', { name: 'Remove me@gmail.com from Dispatch?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Keep/ }))
     expect(requests).toEqual([
       { method: 'GET', path: '/api/accounts/1/smime', body: undefined },
       { method: 'GET', path: '/api/accounts/1/pgp', body: undefined },
       { method: 'GET', path: '/api/accounts/1/permissions', body: undefined },
     ])
     requests.length = 0
-    confirm.mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Remove account' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
     await settle()
     expect(requests).toEqual([{ method: 'DELETE', path: '/api/accounts/1', body: undefined }])
     expect(onChanged).toHaveBeenCalledOnce()

@@ -1,6 +1,7 @@
 import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
+import { Confirm } from './Confirm'
 import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo, type VoiceState } from './api'
@@ -86,6 +87,7 @@ export function Composer(props: Props) {
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
+  const [discarding, setDiscarding] = useState(false)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   // What is wrong with the recipients, as sending found; gone as they change.
@@ -745,8 +747,12 @@ export function Composer(props: Props) {
     else onClose(saved.current, true)
   }
 
-  async function discard() {
-    if (!isEmpty(draft) && !confirm(t('Discard this draft?'))) return
+  function discard() {
+    if (isEmpty(draft)) return discarded()
+    setDiscarding(true)
+  }
+
+  async function discarded() {
     done.current = true
     await saving.current
     if (saved.current) api('drafts/discard', saved.current).catch(() => {})
@@ -1192,6 +1198,17 @@ export function Composer(props: Props) {
           choices={picking === 'later' ? sendChoices() : remindChoices()}
           onPick={picking === 'later' ? sendLater : (at) => setDraft((d) => ({ ...d, remind: at.toISOString() }))}
           onClose={() => (setPicking(null), body.current?.focus())}
+        />
+      )}
+      {discarding && (
+        <Confirm
+          title={t('Discard this draft?')}
+          detail={t('It is removed from Drafts too. This can’t be undone.')}
+          confirm={t('Discard')}
+          cancel={t('Keep')}
+          danger
+          onConfirm={discarded}
+          onClose={() => (setDiscarding(false), body.current?.focus())}
         />
       )}
     </div>

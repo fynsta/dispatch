@@ -10,6 +10,8 @@ export default {
   '{addresses} aren’t email addresses.': '{addresses} sind keine E-Mail-Adressen.',
   'Saved as the template ;{name}': 'Als Vorlage ;{name} gesichert',
   'Discard this draft?': 'Diesen Entwurf verwerfen?',
+  'It is removed from Drafts too. This can’t be undone.': 'Er wird auch aus „Entwürfe“ entfernt. Das lässt sich nicht rückgängig machen.',
+  Keep: 'Behalten',
   'Drop to attach': 'Zum Anhängen loslassen',
   'Open in its own window': 'In eigenem Fenster öffnen',
   'Close and keep the draft': 'Schließen und Entwurf behalten',

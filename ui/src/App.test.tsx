@@ -450,11 +450,11 @@ describe('account settings', () => {
       server.accounts = server.accounts.filter((a) => a.id !== 'a2')
       return {}
     })
-    vi.stubGlobal('confirm', () => true)
     openFolder('me@work.org')
     await waitFor(() => expect(subjects()).toEqual(['Work news']))
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Settings for me@work.org' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove account' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Remove account/ }))
     await waitFor(() => expect(screen.queryByLabelText('Name in Dispatch')).toBeNull())
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('account')).toBeNull())
     expect(folderItems('me@work.org')).toEqual([])
