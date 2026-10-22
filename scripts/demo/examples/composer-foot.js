@@ -1,5 +1,5 @@
 // The buttons below a message are icons; resting the pointer on one shows its name and key.
-async ({ sleep, $, say, press, keydown, typeIn, hover, field, top }) => {
+async ({ sleep, $, say, press, keydown, typeIn, pointAt, field, top }) => {
   const seen = []
   const actions = () => [...document.querySelectorAll('.composer-foot .action')]
   const tip = () => $('.tooltip')?.textContent || 'no tip'
@@ -13,10 +13,10 @@ async ({ sleep, $, say, press, keydown, typeIn, hover, field, top }) => {
   seen.push(`buttons: ${actions().map((b) => b.getAttribute('aria-label')).join(', ')}`)
   await say('Resting on one shows what it does, and its key', 1400)
   for (const button of actions()) {
-    await hover(button, 1300)
+    await pointAt(button, 1300)
     seen.push(`${button.getAttribute('aria-label')}: ${tip()}`)
   }
-  await hover(null)
+  await pointAt(null)
   seen.push(`pointer gone: ${tip()}`)
   await sleep(1000)
   await say('')

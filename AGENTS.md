@@ -49,7 +49,7 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `hover` to rest the pointer and the mouse on something, so what shows on hover shows (`hover(null)` takes it away), `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would). Return what you
+   `click` with a visible pointer, `pointAt` to rest the pointer and the mouse on something without clicking, so what shows on hover shows (`pointAt(null)` takes it away), `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail); otherwise `seed.mjs` seeds two.
