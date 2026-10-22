@@ -1,5 +1,6 @@
 import { answers, getAccount, listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
+import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import { readInvite, inviteText } from './invite.js'
 import * as mail from './mail.js'
@@ -169,13 +170,22 @@ async function find(account, path, q, deep) {
   return { messages: cache.search(account.id, known, q), deeper: everywhere || tokens(q).some((t) => !t.key) }
 }
 
-/** The invitation in a parsed message, with how the user answered it: here, or as the invitation says they did. */
+const ANSWERED = ['accepted', 'tentative', 'declined']
+
+/**
+ * The invitation in a parsed message, with how the user answered it: here, unless the account's calendar has an answer
+ * given since (in Gmail, say), else as the calendar or the invitation says they did.
+ */
 export function inviteOf(account, parsed) {
   const ics = inviteText(parsed.attachments)
   const invite = ics && readInvite(ics)
   if (!invite) return null
-  const own = invite.attendees.find((a) => a.address === account.email)?.status
-  return { ...invite, answer: answers()[`${account.id} ${invite.uid}`] ?? (['accepted', 'tentative', 'declined'].includes(own) ? own : null) }
+  const saved = answers()[`${account.id} ${invite.uid}`]
+  const here = typeof saved === 'string' ? { answer: saved } : saved
+  const calendar = calendars.answerOf(account.id, invite.uid)
+  const own = invite.attendees.find((a) => a.address === account.email.toLowerCase())?.status
+  const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) => ANSWERED.includes(a)) ?? null
+  return { ...invite, answer }
 }
 
 /**

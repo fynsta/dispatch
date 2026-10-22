@@ -388,7 +388,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       references: [parsed.references, parsed.messageId].flat().filter(Boolean),
       icalEvent: { method: 'REPLY', content },
     })
-    saveAnswer(`${account.id} ${invite.uid}`, answer)
+    saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid) })
     log.info('rsvp: answered', { account: account.id, answer })
     res.json(unsaved ? { answer, warning: `Answered, but the answer could not be saved to Sent (${unsaved.message}).` } : { answer })
   })

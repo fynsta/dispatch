@@ -3,8 +3,9 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { calendarChoices, saveAccount, saveCalendarChoices } from './accounts.js'
+import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices } from './accounts.js'
 import * as calendars from './calendars.js'
+import { inviteOf } from './sources.js'
 
 // A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -193,6 +194,25 @@ describe('accounts’ calendars', () => {
     expect(await calendars.refreshNow()).toBe(true)
     expect(calendars.list()).toEqual([expect.objectContaining({ source: 'acc', name: 'Work', color: '#00ff00', writable: true })])
     expect(calendars.between(soon, soon + 24 * HOUR).map((o) => [o.summary, o.answer, o.busy])).toEqual([['Lunch', 'declined', false]])
+  })
+
+  it('shows how an invitation was answered in the calendar (in Gmail, say), and in Dispatch until it is answered there again', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const asked = (partstat) => ics([[...lunch, 'ORGANIZER:mailto:anna@example.com', `ATTENDEE;PARTSTAT=${partstat}:mailto:me@example.com`]], ['METHOD:REQUEST'])
+    const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(asked('NEEDS-ACTION')) }] }
+    const answered = (partstat) => (changes = () => ({ cursor: partstat, all: [{ href: '/lunch.ics', ics: ics([[...lunch, `ATTENDEE;PARTSTAT=${partstat}:mailto:Me@Example.com`]], []) }] }))
+    answered('ACCEPTED')
+    await calendars.refreshNow()
+    expect(calendars.answerOf('acc', 'lunch')).toBe('accepted')
+    expect(calendars.answerOf('other', 'lunch')).toBeNull()
+    expect(inviteOf(account, message).answer).toBe('accepted')
+
+    saveAnswer('acc lunch', { answer: 'declined', calendar: calendars.answerOf('acc', 'lunch') })
+    expect(inviteOf(account, message).answer).toBe('declined')
+    answered('TENTATIVE')
+    await calendars.refreshNow()
+    expect(inviteOf(account, message).answer).toBe('tentative')
   })
 
   it('takes in changes and removals since its cursor, and drops calendars the account no longer has', async () => {

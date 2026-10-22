@@ -141,7 +141,9 @@ export function addWoken(entry) {
   write('woken.json', [...woken().filter((w) => w.at > since), entry])
 }
 
-// How the user answered invitations: { [`${account id} ${event UID}`]: 'accepted' | 'tentative' | 'declined' }.
+// How the user answered invitations in Dispatch: { [`${account id} ${event UID}`]: { answer, calendar } }, `answer`
+// 'accepted', 'tentative' or 'declined', and `calendar` what the account's calendar said then; once that has changed,
+// the answer was given again somewhere else. Older ones are only the answer.
 export const answers = () => read('answers.json', {})
 export const saveAnswer = (key, answer) => write('answers.json', { ...answers(), [key]: answer })
 

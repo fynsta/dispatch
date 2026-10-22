@@ -346,6 +346,20 @@ export function clashes(start, end, { uid } = {}) {
   return between(from, to).filter((o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from)
 }
 
+/**
+ * How an account's owner answered an event in its own calendars, as answered anywhere (in Gmail, say): 'accepted',
+ * 'tentative', 'declined' or 'needs-action'; null when it isn't there or they aren't invited. A repeating event's first.
+ */
+export function answerOf(accountId, uid) {
+  const row = data()
+    .prepare(
+      `SELECT o.answer FROM occurrences o JOIN calendars c ON c.id = o.calendar
+       WHERE c.source = ? AND o.uid = ? AND o.answer IS NOT NULL ORDER BY o.start_ms LIMIT 1`,
+    )
+    .get(accountId, uid)
+  return row?.answer ?? null
+}
+
 // Where meetings are held online, by the hosts their links go to.
 const MEETINGS = /^https:\/\/([\w-]+\.)*(zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com|meet\.jit\.si|facetime\.apple\.com)\//i
 
