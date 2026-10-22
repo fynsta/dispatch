@@ -1265,6 +1265,7 @@ export function Composer(props: Props) {
       {sharing && (
         <Availability
           to={recipients(`${draft.to}, ${draft.cc ?? ''}`).map((r) => (r.match(/<([^>]*)>\s*$/)?.[1] ?? r).trim().toLowerCase()).filter(isAddress)}
+          accountId={draft.accountId}
           onInsert={(text, link) => shareIn(text, link.id)}
           onClose={() => (setSharing(false), body.current?.focus())}
         />

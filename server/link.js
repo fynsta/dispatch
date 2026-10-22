@@ -137,11 +137,28 @@ export function bookingSettings() {
   return made
 }
 
-/** Settings → Booking to begin with, beside availability.js's: the first account's name, the first calendar written to. */
+/**
+ * An account's main calendar of those Dispatch can write to, which a booking from its mail goes into: the one named as its
+ * address, as Google's own is, else Outlook's and iCloud's own ("Calendar", "Kalender", "Home"), else its first; null for
+ * an account without one.
+ */
+export function mainCalendar(accountId, writable = calendars.writable()) {
+  const account = listAccounts().find((a) => a.id === accountId)
+  const own = writable.filter((c) => c.source === accountId)
+  if (!account || !own.length) return null
+  return (
+    own.find((c) => c.name.toLowerCase() === account.email.toLowerCase()) ??
+    own.find((c) => /^(calendar|kalender|home|default|personal calendar)$/i.test(c.name)) ??
+    own[0]
+  ).id
+}
+
+/** Settings → Booking to begin with, beside availability.js's: the first account's name and its main calendar. */
 export function bookingDefaults() {
   const first = listAccounts()[0]
   const name = first?.name || ''
-  const into = calendars.writable()[0]
+  const writable = calendars.writable()
+  const into = writable.find((c) => c.id === (first && mainCalendar(first.id, writable))) ?? writable[0]
   const kind = listAccounts().find((a) => a.id === into?.source)?.kind
   return {
     ...DEFAULTS,

@@ -1118,7 +1118,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/booking', (req, res) => {
     if (!link.bookable()) return res.json({ available: false })
     const { settings: own = {}, personal } = link.bookingSettings()
-    res.json({ available: true, settings: { ...link.bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}` })
+    // Each account's main calendar, which a link from its mail books into.
+    const writable = calendars.writable()
+    const main = Object.fromEntries(listAccounts().map((a) => [a.id, link.mainCalendar(a.id, writable)]).filter(([, id]) => id))
+    res.json({ available: true, settings: { ...link.bookingDefaults(), ...own }, personal, url: `${link.publicAddress()}/book/${personal.id}`, main })
   })
   app.put('/api/booking', (req, res) => {
     const kept = link.bookingSettings()
@@ -1137,7 +1140,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/booking/links', async (req, res) => res.json(await link.booking('GET', '/links')))
   app.post('/api/booking/links', async (req, res) => res.json(await link.booking('POST', '/links', req.body)))
   app.delete('/api/booking/links/:id', async (req, res) => res.json(await link.booking('DELETE', `/links/${encodeURIComponent(req.params.id)}`)))
-  app.get('/api/booking/free', async (req, res) => res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}`)))
+  app.get('/api/booking/free', async (req, res) => {
+    const calendar = req.query.calendar ? `&calendar=${encodeURIComponent(String(req.query.calendar))}` : ''
+    res.json(await link.booking('GET', `/free?length=${Number(req.query.length) || 30}${calendar}`))
+  })
 
   // What a Mac linked to this server hands it, as link.js there does: its accounts with their passwords or sign-ins, the
   // sign-in clients, muted conversations, Dispatch's own filters and jobs, which this server then runs as its own.
@@ -1192,9 +1198,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({})
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
-  app.post('/api/link/booking/links', (req, res) => res.json(booking.makeLink(req.body)))
+  app.post('/api/link/booking/links', (req, res) => {
+    if (req.body.calendar && !calendars.writable().some((c) => c.id === req.body.calendar)) return res.status(400).json({ error: 'That calendar can’t be booked into from here.' })
+    res.json(booking.makeLink(req.body))
+  })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
-  app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length))))
+  app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar ? String(req.query.calendar) : undefined)))
   app.post('/api/link/forget', (req, res) => {
     schedule.forget(req.body.accountId, req.body.folder, req.body.items ?? [])
     res.json({})

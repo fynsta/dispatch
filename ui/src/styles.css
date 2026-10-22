@@ -7419,6 +7419,14 @@ button.tag.label:hover {
   gap: var(--s2);
 }
 
+.availability-calendar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  color: var(--muted);
+}
+
 .availability-days {
   display: grid;
   gap: 3px;

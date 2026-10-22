@@ -19,7 +19,8 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url).replace(/^\/api\//, '')
       const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
-      if (path === 'booking') return json({ available: true, settings, personal: { id: 'fynn-abc234', open: true }, url: 'https://book.example.com/book/fynn-abc234' })
+      if (path === 'booking') return json({ available: true, settings: { ...settings, bookedIn: 'cal-home' }, personal: { id: 'fynn-abc234', open: true }, url: 'https://book.example.com/book/fynn-abc234', main: { work: 'cal-work' } })
+      if (path === 'calendars/writable') return json([{ id: 'cal-home', name: 'Home', source: 'home' }, { id: 'cal-work', name: 'Work', source: 'work' }])
       if (path.startsWith('booking/free')) return json({ free, busy: [{ start: '2026-10-22T09:00:00.000Z', end: '2026-10-22T10:00:00.000Z', allDay: false }], hours: { 1: [['09:00', '17:00']] }, zone: 'Europe/Berlin' })
       if (path === 'booking/links') {
         posted.push(JSON.parse(String(init?.body)))
@@ -36,7 +37,7 @@ const settle = () => act(async () => {})
 describe('Share availability', () => {
   it('shows two weeks, offers the days with free times, and puts in a link for the days left', async () => {
     const onInsert = vi.fn()
-    render(<Availability to={['anna@example.com']} onInsert={onInsert} onClose={() => {}} />)
+    render(<Availability to={['anna@example.com']} accountId="work" onInsert={onInsert} onClose={() => {}} />)
     await settle()
     await settle()
     const days = screen.getAllByRole('button', { name: /Oct|Nov/ })
@@ -47,17 +48,22 @@ describe('Share availability', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Also as text' }))
     fireEvent.click(screen.getByRole('button', { name: /Put in/ }))
     await settle()
-    expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'] }])
+    expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'], calendar: 'cal-work' }])
     const [text] = onInsert.mock.calls[0]
     expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*9:00.*–9:30/), expect.stringMatching(/^- Tue.*27/)])
   })
 
-  it('asks the server again for another length', async () => {
-    render(<Availability to={[]} onInsert={() => {}} onClose={() => {}} />)
+  it('asks the server again for another length or calendar, Settings → Booking’s to begin with for an account without one', async () => {
+    render(<Availability to={[]} accountId="other" onInsert={() => {}} onClose={() => {}} />)
     await settle()
     await settle()
+    const asked = () => vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+    expect(asked()).toContain('/api/booking/free?length=30&calendar=cal-home')
     fireEvent.click(screen.getByRole('radio', { name: '1 h' }))
     await settle()
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain('/api/booking/free?length=60')
+    expect(asked()).toContain('/api/booking/free?length=60&calendar=cal-home')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Booked in' }), { target: { value: 'cal-work' } })
+    await settle()
+    expect(asked()).toContain('/api/booking/free?length=60&calendar=cal-work')
   })
 })

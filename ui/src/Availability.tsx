@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
-import { api, type BookingLink, type BookingState, type FreeTimes } from './api'
+import { api, type BookingLink, type BookingState, type CalendarInfo, type FreeTimes } from './api'
 import { lengthText } from './BookingSettings'
 import { locale, t } from './i18n'
 import { Switch } from './Settings'
@@ -9,13 +9,16 @@ const DAYS = 14
 
 /**
  * Share availability, over the composer (see AVAILABILITY.md): the next two weeks, a day to a row, with what is busy drawn
- * in and the free times within the user's hours light; a length to pick, and days to leave out by a click. ↵ makes a link
- * for this message on the server, for the people it goes to, and puts it in with `onInsert`; with *Also as text*, the next
+ * in and the free times within the user's hours light; a length and the calendar to book into to pick, that of the account
+ * the message goes from to begin with, else Settings → Booking's, and days to leave out by a click. ↵ makes a link for
+ * this message on the server, for the people it goes to, and puts it in with `onInsert`; with *Also as text*, the next
  * free times beneath it.
  */
-export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert: (text: string, link: BookingLink) => void; onClose: () => void }) {
+export function Availability({ to, accountId, onInsert, onClose }: { to: string[]; accountId: string; onInsert: (text: string, link: BookingLink) => void; onClose: () => void }) {
   const [lengths, setLengths] = useState<number[] | null>(null)
   const [length, setLength] = useState(30)
+  const [calendars, setCalendars] = useState<CalendarInfo[]>([])
+  const [calendar, setCalendar] = useState<string | null>(null)
   const [times, setTimes] = useState<FreeTimes | null>(null)
   const [left, setLeft] = useState<Set<string>>(new Set())
   const [asText, setAsText] = useState(false)
@@ -23,9 +26,11 @@ export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    api<BookingState>('booking')
-      .then((state) => {
+    Promise.all([api<BookingState>('booking'), api<CalendarInfo[]>('calendars/writable')])
+      .then(([state, writable]) => {
         if (!state.available) return setError(t('Booking needs a Dispatch server with a public address, in Settings → Dispatch server.'))
+        setCalendars(writable)
+        setCalendar(state.main[accountId] ?? state.settings.bookedIn ?? writable[0]?.id ?? null)
         setLengths(state.settings.lengths)
         setLength(state.settings.lengths[0] ?? 30)
       })
@@ -34,10 +39,10 @@ export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert
   useEffect(() => {
     if (!lengths) return
     setTimes(null)
-    api<FreeTimes>(`booking/free?length=${length}`)
+    api<FreeTimes>(`booking/free?length=${length}${calendar ? `&calendar=${encodeURIComponent(calendar)}` : ''}`)
       .then(setTimes)
       .catch((e) => setError(e.message))
-  }, [length, lengths])
+  }, [length, lengths, calendar])
 
   const days = useMemo(() => {
     const today = new Date()
@@ -74,7 +79,7 @@ export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert
     setBusy(true)
     setError(null)
     try {
-      const link = await api<BookingLink>('booking/links', { length, days: offered.map((d) => d.key), to })
+      const link = await api<BookingLink>('booking/links', { length, days: offered.map((d) => d.key), to, calendar })
       const lines = [`${t('Pick a time that suits you:')} ${link.url}`]
       if (asText) {
         // The first free time of each of the first three days offered.
@@ -114,6 +119,18 @@ export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert
               </button>
             ))}
           </div>
+        )}
+        {calendars.length > 1 && (
+          <label className="availability-calendar">
+            <span>{t('Booked in')}</span>
+            <select value={calendar ?? ''} onChange={(e) => setCalendar(e.target.value)}>
+              {calendars.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="availability-days" aria-busy={!times || undefined}>
           {days.map((d) => {

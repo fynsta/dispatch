@@ -9,7 +9,7 @@ import * as log from './log.js'
  * makes the links for one message, offers the free times, books and cancels. Kept in booking.json:
  *
  *   { settings, personal: { id, open }, address,
- *     links: [{ id, made, until, length, days, to: [address], booked: null | { at, start, uid } }],
+ *     links: [{ id, made, until, length, days, to: [address], calendar, booked: null | { at, start, uid } }],
  *     bookings: [{ token, link, made, start, end, calendar, uid, name }] }
  *
  * What it does to calendars and mail goes through `deps`, which index.js gives it (`start`):
@@ -84,8 +84,11 @@ export function configure(given) {
 const settingsOf = (data) => settled(data.settings)
 export const urlOf = (data, id) => `${data.address}/book/${id}`
 
-/** Makes a link for one message: meetings of `length` minutes on `days`, for the people it goes to. */
-export function makeLink({ length, days, to }, now = Date.now()) {
+/**
+ * Makes a link for one message: meetings of `length` minutes on `days`, for the people it goes to, booked into `calendar`,
+ * or the one Settings → Booking books into.
+ */
+export function makeLink({ length, days, to, calendar }, now = Date.now()) {
   const data = load(now)
   if (!data.settings) throw Object.assign(new Error('Booking isn’t set up on the server yet.'), { status: 409 })
   const s = settingsOf(data)
@@ -98,6 +101,7 @@ export function makeLink({ length, days, to }, now = Date.now()) {
     length,
     days: Array.isArray(days) ? days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [],
     to: (Array.isArray(to) ? to : []).map((a) => String(a).trim().toLowerCase()).filter(isAddress),
+    calendar: typeof calendar === 'string' && calendar ? calendar : null,
     booked: null,
   }
   save({ ...data, links: [...data.links.filter((l) => Date.parse(l.until) > now), link] })
@@ -119,13 +123,13 @@ export function closeLink(id) {
   save({ ...data, links: data.links.filter((l) => l.id !== id) })
 }
 
-/** A link by its ID, if it is open: { kind, lengths, days, to }; null for one that is closed, booked or run out. */
+/** A link by its ID, if it is open: { kind, lengths, days, to, calendar }; null for one that is closed, booked or run out. */
 function find(data, id, now) {
   if (!data.settings || !data.address) return null
-  if (data.personal?.id && data.personal.id === id) return data.personal.open === false ? null : { kind: 'personal', id, lengths: settingsOf(data).lengths }
+  if (data.personal?.id && data.personal.id === id) return data.personal.open === false ? null : { kind: 'personal', id, lengths: settingsOf(data).lengths, calendar: data.settings.bookedIn }
   const link = data.links.find((l) => l.id === id)
   if (!link || link.booked || Date.parse(link.until) <= now) return null
-  return { kind: 'message', id, lengths: [link.length], days: link.days.length ? link.days : undefined, to: link.to, until: link.until }
+  return { kind: 'message', id, lengths: [link.length], days: link.days.length ? link.days : undefined, to: link.to, until: link.until, calendar: link.calendar ?? data.settings.bookedIn }
 }
 
 /** What the page shows of an open link: the name, the line, the lengths, the address to fill in; null for none. */
@@ -138,13 +142,14 @@ export function about(id, now = Date.now()) {
 }
 
 /**
- * What takes up the time from now as far ahead as the settings offer, in the calendars that count, and the bookings made,
- * which take theirs before the calendar shows them.
+ * What takes up the time from now as far ahead as the settings offer, in the calendars that count and the one a link books
+ * into, and the bookings made, which take theirs before the calendar shows them.
  */
-function busyFor(data, now) {
+function busyFor(data, now, calendar = data.settings?.bookedIn) {
   const s = settingsOf(data)
+  const [from, to] = [now - DAY, now + (s.ahead + 2) * DAY]
   const own = data.bookings.map((b) => ({ start: b.start, end: b.end }))
-  return [...deps.busy(now - DAY, now + (s.ahead + 2) * DAY, Array.isArray(s.busyIn) ? s.busyIn : null), ...own]
+  return [...deps.busy(from, to, Array.isArray(s.busyIn) ? s.busyIn : null), ...(calendar ? deps.busy(from, to, [calendar]) : []), ...own]
 }
 const booked = (data) => data.bookings.map((b) => b.start)
 
@@ -154,18 +159,18 @@ export function times(id, length, now = Date.now()) {
   const link = find(data, id, now)
   if (!link || !link.lengths.includes(Number(length))) return []
   const s = settingsOf(data)
-  return freeTimes(s, { busy: busyFor(data, now), booked: booked(data), now, length: Number(length), days: link.days })
+  return freeTimes(s, { busy: busyFor(data, now, link.calendar), booked: booked(data), now, length: Number(length), days: link.days })
 }
 
 /**
  * For the Mac's picker: the free times for a meeting of `length` minutes, what is busy (times only), the hours of each
  * weekday and the zone they are in.
  */
-export function free(length, now = Date.now()) {
+export function free(length, now = Date.now(), calendar = undefined) {
   const data = load(now)
   if (!data.settings) return { free: [], busy: [], hours: {}, zone: 'UTC' }
   const s = settingsOf(data)
-  const busy = busyFor(data, now)
+  const busy = busyFor(data, now, calendar || data.settings.bookedIn)
   return {
     free: freeTimes(s, { busy, booked: booked(data), now, length: Number(length) }),
     busy: busy.map(({ start, end, allDay }) => ({ start, end, allDay: Boolean(allDay) })),
@@ -221,8 +226,8 @@ async function booking(id, form, now) {
   if (!link.lengths.includes(length)) throw refused('taken')
   if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - 3600_000).length >= HOURLY) throw refused('later')
   const counting = Array.isArray(s.busyIn) ? s.busyIn : null
-  if (!(await deps.refresh(counting))) throw refused('later', 'A calendar that counts could not be fetched.')
-  if (!isFree(s, form.start, length, { busy: busyFor(data, now), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
+  if (!(await deps.refresh(counting)) || (link.calendar && !(await deps.refresh([link.calendar])))) throw refused('later', 'A calendar that counts could not be fetched.')
+  if (!isFree(s, form.start, length, { busy: busyFor(data, now, link.calendar), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
   const start = new Date(Date.parse(form.start)).toISOString()
   const end = new Date(Date.parse(start) + length * MINUTE).toISOString()
   const token = randomLetters(20)
@@ -237,10 +242,10 @@ async function booking(id, form, now) {
     description: [s.notes, `To cancel: ${cancelUrl}`].filter(Boolean).join('\n\n'),
     guests: [{ name, address }, ...guests.map((g) => ({ name: '', address: g }))],
   }
-  const { uid } = await deps.create(s.bookedIn, draft)
+  const { uid } = await deps.create(link.calendar, draft)
   // Whatever happened meanwhile, the booking is read again before it is kept.
   const after = load(now)
-  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar: s.bookedIn, uid, name })
+  after.bookings.push({ token, link: id, made: new Date(now).toISOString(), start, end, calendar: link.calendar, uid, name })
   if (link.kind === 'message') after.links = after.links.map((l) => (l.id === id ? { ...l, booked: { at: new Date(now).toISOString(), start, uid } } : l))
   save(after)
   log.info('booking: booked', { link: link.kind, guests: guests.length })

@@ -205,3 +205,15 @@ describe('the public address', () => {
     expect(link.publicProblem('nonsense')).toMatch(/address/)
   })
 })
+
+describe('an account’s main calendar', () => {
+  it('is the one named as its address, else its own by name, else its first', () => {
+    const c = (id, name, source = account.id) => ({ id, name, source })
+    expect(link.mainCalendar(account.id, [c('a', 'Birthdays'), c('b', 'me@example.com'), c('x', 'Calendar', 'other')])).toBe('b')
+    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Kalender')])).toBe('b')
+    expect(link.mainCalendar(account.id, [c('a', 'Team'), c('b', 'Side project')])).toBe('a')
+    expect(link.mainCalendar(account.id, [c('x', 'Calendar', 'other')])).toBeNull()
+    expect(link.mainCalendar('nobody', [c('a', 'Team')])).toBeNull()
+  })
+})
+

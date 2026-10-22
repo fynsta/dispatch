@@ -373,10 +373,15 @@ export type BookingSettings = {
   name: string
   line: string
 }
-/** Booking, once there is a server with a public address: the settings, and the user's own link. */
-export type BookingState = { available: false } | { available: true; settings: BookingSettings; personal: { id: string; open: boolean }; url: string }
-/** A link for one message, open until `until`, for meetings of `length` minutes on `days` (all, when none), sent `to`. */
-export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[] }
+/** Booking, once there is a server with a public address: the settings, the user's own link, and each account's main calendar. */
+export type BookingState =
+  | { available: false }
+  | { available: true; settings: BookingSettings; personal: { id: string; open: boolean }; url: string; main: Record<string, string> }
+/**
+ * A link for one message, open until `until`, for meetings of `length` minutes on `days` (all, when none), sent `to`, booked
+ * into `calendar`, or Settings → Booking's when null.
+ */
+export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[]; calendar: string | null }
 /** What the picker shows: the free times, what is busy, the hours by weekday and the zone they are in. */
 export type FreeTimes = { free: { start: string; end: string }[]; busy: { start: string; end: string; allDay: boolean }[]; hours: Record<number, [string, string][]>; zone: string }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'

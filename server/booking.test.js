@@ -203,3 +203,18 @@ describe('cancelling', () => {
     expect(booking.cancelling(tokenOf(), Date.parse('2026-10-23T00:00:00Z'))).toBeNull()
   })
 })
+
+describe('a link for one message into a calendar of its own', () => {
+  it('books into it, and keeps what is busy there free', async () => {
+    deps.busy.mockImplementation((from, to, ids) => (ids?.includes('cal-team') ? [{ start: THURSDAY_9, end: THURSDAY_10 }] : []))
+    const link = booking.makeLink({ length: 60, days: [], to: [], calendar: 'cal-team' }, NOW)
+    expect(booking.times(link.id, 60, NOW).map((t) => t.start)).not.toContain(THURSDAY_9)
+    expect(booking.times('fynn-abc234', 60, NOW).map((t) => t.start)).toContain(THURSDAY_9)
+    await expect(booking.book(link.id, form(), NOW)).rejects.toMatchObject({ refused: 'taken' })
+    await booking.book(link.id, form({ start: THURSDAY_10 }), NOW)
+    expect(made[0].calendar).toBe('cal-team')
+    expect(deps.refresh).toHaveBeenCalledWith(['cal-team'])
+    await booking.cancel(made[0].draft.description.match(/cancel\/(\w+)/)[1], NOW)
+    expect(deps.remove).toHaveBeenCalledWith('cal-team', 'uid-0')
+  })
+})
