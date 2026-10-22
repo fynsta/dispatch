@@ -1,4 +1,4 @@
-import { ExternalLink, Eye, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Eye, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk } from './Ai'
@@ -286,7 +286,8 @@ function MessageBody({
     <>
       {message.link && (
         <a className="item-link" href={message.link} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={14} /> Read on {hostOf(message.link)}
+          Read on <span className="host">{hostOf(message.link)}</span>
+          <ArrowUpRight size={14} />
         </a>
       )}
       {message.hints && message.hints.length > 0 && (
@@ -420,6 +421,21 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
   const [height, setHeight] = useState(240)
   const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
+  const srcDoc = (remote ? '' : NOTHING_REMOTE) + frameStyle(dark, size) + page
+  // The documents the frame's size already follows.
+  const fitted = useRef(new WeakSet<Document>())
+
+  // The frame's load waits for every image, which from a slow site comes long after the text: its size follows the mail
+  // as soon as the mail is read, and the images grow it as they arrive.
+  useEffect(() => {
+    const before = frame.current?.contentDocument
+    let next = requestAnimationFrame(function check() {
+      const doc = frame.current?.contentDocument
+      if (doc && doc !== before && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') fit()
+      else next = requestAnimationFrame(check)
+    })
+    return () => cancelAnimationFrame(next)
+  }, [srcDoc])
 
   /** The mail's height: a page is never shorter than its frame, so mail shorter than the frame is measured by its own box,
    * rounded up, as a fraction of a pixel short would scroll. */
@@ -432,7 +448,8 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
 
   function fit() {
     const doc = frame.current?.contentDocument
-    if (!doc) return
+    if (!doc?.body || fitted.current.has(doc)) return
+    fitted.current.add(doc)
     // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -447,7 +464,7 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
       className="mail"
       title="Message"
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      srcDoc={(remote ? '' : NOTHING_REMOTE) + frameStyle(dark, size) + page}
+      srcDoc={srcDoc}
       style={{ height }}
       onLoad={fit}
     />
