@@ -239,14 +239,12 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
           <h3>{t('Subscriptions')}</h3>
           {subscriptions.map(row)}
           {calendars && !subscriptions.length && <p className="muted small">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
-        </section>
-
-        {error && <div className="error">{error}</div>}
-        <div className="feed-actions">
           <button className="ghost" onClick={onSubscribe}>
             <Plus size={15} /> {t('Subscribe')}
           </button>
-        </div>
+        </section>
+
+        {error && <div className="error">{error}</div>}
     </div>
   )
 }

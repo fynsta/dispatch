@@ -76,41 +76,43 @@ export function IdentitySettings({
           <section key={a.id}>
             <h3 className="account">{accountName(a)}</h3>
             <p className="muted small">{t(HINT[a.kind])}</p>
-            {found.map((i) => (
-              <div key={i.email} className="identity-edit">
-                <span className="identity-found">
-                  {i.name ? `${i.name} <${i.email}>` : i.email} <span className="muted small">{t('from Gmail')}</span>
-                </span>
-                {signature(a, i.email)}
-              </div>
-            ))}
-            {(typed[a.id] ?? []).map((one, i) => (
-              <div key={i} className="identity-edit">
-                <input value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
-                <input
-                  value={one.email}
-                  onChange={(e) => edit(a.id, i, { email: e.target.value })}
-                  placeholder="address@example.com"
-                  aria-label={t('Address')}
-                  aria-invalid={Boolean(one.email.trim()) && !isAddress(one.email.trim())}
-                  spellCheck={false}
-                />
-                <button
-                  className="icon"
-                  title={t('Remove')}
-                  aria-label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
-                  onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
-                >
-                  <Trash2 size={15} />
-                </button>
-                {isAddress(one.email.trim())
-                  ? signature(a, one.email.trim().toLowerCase())
-                  : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
-              </div>
-            ))}
-            <button className="ghost" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>
-              <Plus size={15} /> {t('Add address')}
-            </button>
+            <div className="settings-card">
+              {found.map((i) => (
+                <div key={i.email} className="identity-edit">
+                  <span className="identity-found">
+                    {i.name ? `${i.name} <${i.email}>` : i.email} <span className="muted small">{t('from Gmail')}</span>
+                  </span>
+                  {signature(a, i.email)}
+                </div>
+              ))}
+              {(typed[a.id] ?? []).map((one, i) => (
+                <div key={i} className="identity-edit">
+                  <input value={one.name} onChange={(e) => edit(a.id, i, { name: e.target.value })} placeholder={a.name || t('Name')} aria-label={t('Name')} />
+                  <input
+                    value={one.email}
+                    onChange={(e) => edit(a.id, i, { email: e.target.value })}
+                    placeholder="address@example.com"
+                    aria-label={t('Address')}
+                    aria-invalid={Boolean(one.email.trim()) && !isAddress(one.email.trim())}
+                    spellCheck={false}
+                  />
+                  <button
+                    className="icon"
+                    title={t('Remove')}
+                    aria-label={one.email ? t('Remove {address}', { address: one.email }) : t('Remove address')}
+                    onClick={() => setTyped((all) => ({ ...all, [a.id]: (all[a.id] ?? []).filter((_, j) => j !== i) }))}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                  {isAddress(one.email.trim())
+                    ? signature(a, one.email.trim().toLowerCase())
+                    : one.email.trim() && <p className="identity-note small">{t('Not an address yet, such as name@example.com, so it isn’t kept.')}</p>}
+                </div>
+              ))}
+              <button className="settings-card-add" onClick={() => setTyped((all) => ({ ...all, [a.id]: [...(all[a.id] ?? []), { name: a.name, email: '' }] }))}>
+                <Plus size={15} /> {t('Add address')}
+              </button>
+            </div>
           </section>
         )
       })}

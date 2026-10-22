@@ -91,28 +91,30 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
       {step.name === 'list' && (
         <>
           <h2>{t('Accounts')}</h2>
-          {accounts.map((a) => (
-            <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
-              <AccountBadge account={a} />
-              <div>
-                <div>{accountName(a)}</div>
-                <div className="muted small">
-                  {a.label ? `${a.email} · ` : ''}
-                  {KIND[a.kind]}
-                  {a.name && ` · ${a.name}`}
+          <div className="settings-card">
+            {accounts.map((a) => (
+              <button key={a.id} className="account-row" onClick={() => setStep({ name: 'settings', id: a.id })}>
+                <AccountBadge account={a} large />
+                <div>
+                  <div className="account-name">{accountName(a)}</div>
+                  <div className="muted small">
+                    {a.label ? `${a.email} · ` : ''}
+                    {KIND[a.kind]}
+                    {a.name && ` · ${a.name}`}
+                  </div>
                 </div>
                 <div className="account-uses">
                   <span>{t('Mail')}</span>
                   {a.calendar && <span>{t('Calendars')}</span>}
                   {(a.kind === 'password' ? a.calendar : a.tasks) && <span>{t('Tasks')}</span>}
                 </div>
-              </div>
-              <ChevronRight size={16} className="muted" />
+                <ChevronRight size={16} className="muted" />
+              </button>
+            ))}
+            <button className="settings-card-add" onClick={() => setStep({ name: 'email' })}>
+              <Plus size={15} /> {t('Add account')}
             </button>
-          ))}
-          <button className="primary wide" onClick={() => setStep({ name: 'email' })}>
-            <Plus size={15} /> {t('Add account')}
-          </button>
+          </div>
         </>
       )}
 

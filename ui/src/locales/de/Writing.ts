@@ -19,6 +19,7 @@ export default {
   'A whole message to start from, with its recipients, subject and files. Save one with Template in the composer; type {key} and its name in a message, or pick it in {palette}, to use it.':
     'Eine ganze Nachricht als Ausgangspunkt, mit Empfängern, Betreff und Dateien. Sichere eine mit „Vorlage“ beim Schreiben; tippe {key} und ihren Namen in einer Nachricht oder wähle sie in {palette}, um sie zu verwenden.',
   'No templates yet.': 'Noch keine Vorlagen.',
+  'No snippets yet.': 'Noch keine Textbausteine.',
   'Template name': 'Name der Vorlage',
   'Remove template': 'Vorlage entfernen',
   'To {to}': 'An {to}',

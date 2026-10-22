@@ -85,31 +85,35 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
         <GripVertical size={14} />
       </button>
       <input className="name" aria-label={t('Name')} value={s.name} onChange={(e) => edit(s.id, { name: e.target.value })} placeholder={t('Name')} />
-      {s.split && (
-        <button
-          className="icon"
-          aria-pressed={Boolean(s.notify)}
-          title={s.notify ? t('Tells of new mail, and counts in the Dock') : t('Quiet: no notifications, and not in the Dock')}
-          aria-label={t('Notify of new mail in {name}', { name: s.name || s.query })}
-          onClick={() => edit(s.id, { notify: !s.notify })}
-        >
-          {s.notify ? <Bell size={15} /> : <BellOff size={15} />}
-        </button>
-      )}
-      <button className="icon" title={t('Make a filter from this search')} aria-label={t('Make a filter from {name}', { name: s.name || s.query })} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })}>
-        <Filter size={15} />
-      </button>
-      <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: s.name || s.query })} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))}>
-        <Trash2 size={15} />
-      </button>
       <input className="query" aria-label={t('Search for')} value={s.query} onChange={(e) => edit(s.id, { query: e.target.value })} placeholder="from:anna has:attachment" spellCheck={false} />
-      <span className="muted small where">{t('In {place}', { place: whereOf(s) })}</span>
-      {splittable(viewOf(s)) && (
-        <label className="split-check">
-          <input type="checkbox" checked={Boolean(s.split)} onChange={(e) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split: e.target.checked } : o))))} />
-          {t('Split the inbox: its mail leaves Inbox for a tab of its own')}
-        </label>
-      )}
+      <div className="actions">
+        {s.split && (
+          <button
+            className="icon"
+            aria-pressed={Boolean(s.notify)}
+            title={s.notify ? t('Tells of new mail, and counts in the Dock') : t('Quiet: no notifications, and not in the Dock')}
+            aria-label={t('Notify of new mail in {name}', { name: s.name || s.query })}
+            onClick={() => edit(s.id, { notify: !s.notify })}
+          >
+            {s.notify ? <Bell size={15} /> : <BellOff size={15} />}
+          </button>
+        )}
+        <button className="icon" title={t('Make a filter from this search')} aria-label={t('Make a filter from {name}', { name: s.name || s.query })} disabled={!s.query.trim()} onClick={() => onFilter({ ...s, query: s.query.trim() })}>
+          <Filter size={15} />
+        </button>
+        <button className="icon" title={t('Remove')} aria-label={t('Remove {name}', { name: s.name || s.query })} onClick={() => setList((all) => all.filter((o) => o.id !== s.id))}>
+          <Trash2 size={15} />
+        </button>
+      </div>
+      <div className="saved-where">
+        <span className="muted small">{t('In {place}', { place: whereOf(s) })}</span>
+        {splittable(viewOf(s)) && (
+          <label className="check small">
+            <input type="checkbox" checked={Boolean(s.split)} onChange={(e) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split: e.target.checked } : o))))} />
+            {t('Split the inbox: its mail leaves Inbox for a tab of its own')}
+          </label>
+        )}
+      </div>
     </div>
   )
 
@@ -135,14 +139,17 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
             ]}
             onChange={onSplitsShown}
           />
-          {splits.map(row)}
-          {others.length > 0 && <h3>{t('Other saved searches')}</h3>}
+          <div className="settings-card">{splits.map(row)}</div>
+          <h3>{t('Other saved searches')}</h3>
         </>
       )}
-      {others.map(row)}
-      <button className="ghost" onClick={() => setList((all) => [...all, savedOf(all, '', '', {})])}>
-        <Plus size={15} /> {t('Add search')}
-      </button>
+      <div className="settings-card">
+        {others.map(row)}
+        {!list.length && <p className="settings-card-empty">{t('No saved searches yet.')}</p>}
+        <button className="settings-card-add" onClick={() => setList((all) => [...all, savedOf(all, '', '', {})])}>
+          <Plus size={15} /> {t('Add search')}
+        </button>
+      </div>
     </div>
   )
 }

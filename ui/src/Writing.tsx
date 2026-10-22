@@ -87,21 +87,24 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
           placeholder: <code key="placeholder">{'{first_name}'}</code>,
         })}
       </p>
-      {snippets.map((s, i) => (
-        <div key={i} className="snippet-edit">
-          <label className="name">
-            <span>;</span>
-            <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
-          </label>
-          <button className="icon" title={t('Remove')} aria-label={t('Remove snippet')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))}>
-            <Trash2 size={15} />
-          </button>
-          <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
-        </div>
-      ))}
-      <button className="ghost" onClick={() => setSnippets((list) => [...list, { name: '', text: '' }])}>
-        <Plus size={15} /> {t('Add snippet')}
-      </button>
+      <div className="settings-card">
+        {snippets.map((s, i) => (
+          <div key={i} className="snippet-edit">
+            <label className="name">
+              <span>;</span>
+              <input value={s.name} onChange={(e) => edit(i, { name: e.target.value })} placeholder={t('name')} spellCheck={false} />
+            </label>
+            <button className="icon" title={t('Remove')} aria-label={t('Remove snippet')} onClick={() => setSnippets((list) => list.filter((_, j) => j !== i))}>
+              <Trash2 size={15} />
+            </button>
+            <textarea rows={3} value={s.text} onChange={(e) => edit(i, { text: e.target.value })} placeholder={`${t('Hi {first_name},')}\n\n${t('Thanks for…')}`} />
+          </div>
+        ))}
+        {!snippets.length && <p className="settings-card-empty">{t('No snippets yet.')}</p>}
+        <button className="settings-card-add" onClick={() => setSnippets((list) => [...list, { name: '', text: '' }])}>
+          <Plus size={15} /> {t('Add snippet')}
+        </button>
+      </div>
 
       <h3>{t('Templates')}</h3>
       <p className="muted small">
@@ -110,10 +113,12 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
           palette: <kbd key="palette">{shown('⌘K')}</kbd>,
         })}
       </p>
-      {templates.map((template) => (
-        <TemplateRow key={template.id} template={template} onTemplates={onTemplates} />
-      ))}
-      {!templates.length && <p className="muted small">{t('No templates yet.')}</p>}
+      <div className="settings-card">
+        {templates.map((template) => (
+          <TemplateRow key={template.id} template={template} onTemplates={onTemplates} />
+        ))}
+        {!templates.length && <p className="settings-card-empty">{t('No templates yet.')}</p>}
+      </div>
     </div>
   )
 }

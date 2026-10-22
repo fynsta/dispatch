@@ -1,5 +1,5 @@
-// Every section of Settings with something in it (a snippet, a saved search, a send-as address, AI and dictation with
-// a provider, an account opened), and what each field, checkbox and button measures, to see that they look alike: one
+// Every section of Settings with something in it (two accounts, saved searches and splits, snippets, a send-as address,
+// AI and dictation with a provider, an account opened), and what each field, checkbox and button measures, to see that they look alike: one
 // line per kind of control and look, so a section that differs shows as a line of its own. With SHOTS, a still of each.
 async ({ sleep, $, keydown, say, shot }) => {
   const seen = []
@@ -44,6 +44,9 @@ async ({ sleep, $, keydown, say, shot }) => {
     else await sleep(900)
   }
   await tab('accounts')
+  measure('accounts')
+  await shot('c-accounts')
+  await say('Lists are cards: accounts, searches, send-as addresses, snippets', 2200)
   $('.account-row').click()
   await sleep(800)
   measure('account')
@@ -51,7 +54,6 @@ async ({ sleep, $, keydown, say, shot }) => {
   await sleep(900)
   await say('A snippet’s name is a field like the others', 1400)
   await tab('writing')
-  await press(/Add snippet/)
   measure('writing')
   $('.settings-body').scrollTop = 9999
   await sleep(300)
@@ -63,16 +65,11 @@ async ({ sleep, $, keydown, say, shot }) => {
   await shot('c-identities')
   await sleep(1200)
   await tab('searches')
-  await press(/Add search/)
   await say('Checkboxes in the accent, as the switches are', 1800)
   measure('searches')
   await shot('c-searches')
   await sleep(1400)
   await tab('ai')
-  $('.settings-body input[role=switch]').click()
-  await sleep(800)
-  ;[...document.querySelectorAll('.settings-body [role=radio]')].find((r) => r.textContent === 'Anthropic')?.click()
-  await sleep(800)
   measure('ai')
   await shot('c-ai')
   await sleep(1600)

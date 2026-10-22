@@ -6,6 +6,7 @@ export default {
   'Make a filter from {name}': 'Filter aus {name} erstellen',
   'In {place}': 'In {place}',
   'Add search': 'Suche hinzufügen',
+  'No saved searches yet.': 'Noch keine gesicherten Suchen.',
   'Drag, or ⌥↑ and ⌥↓, to change the order': 'Ziehen, oder ⌥↑ und ⌥↓, um die Reihenfolge zu ändern',
   'Move {name}': '{name} verschieben',
   'Tells of new mail, and counts in the Dock': 'Meldet neue E-Mails und zählt im Dock',

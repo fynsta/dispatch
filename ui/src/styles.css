@@ -3352,26 +3352,25 @@ a.file:hover {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  padding: var(--s3) var(--s2);
-  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
-.account-row > div {
+.account-row > div:not(.account-uses) {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.account-row:hover {
-  background: var(--hover);
+.account-name {
+  font-weight: 600;
 }
 
-/* What an account is used for, under its name in the list. */
+/* What an account is used for, beside its name in the list. */
 .account-uses {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--s1);
-  margin-top: var(--s1);
 }
 
 .account-uses span {
@@ -3978,10 +3977,8 @@ summary {
 .snippet-edit {
   display: grid;
   grid-template-columns: 1fr auto;
+  align-items: center;
   gap: var(--s2);
-  margin: var(--s3) 0;
-  padding-bottom: var(--s3);
-  border-bottom: 1px solid var(--line);
 }
 
 .snippet-edit textarea {
@@ -3993,9 +3990,6 @@ summary {
   grid-template-columns: 1fr 1.4fr auto;
   align-items: center;
   gap: var(--s2);
-  margin: var(--s3) 0;
-  padding-bottom: var(--s3);
-  border-bottom: 1px solid var(--line);
 }
 
 .identity-note {
@@ -4024,16 +4018,21 @@ summary {
 
 .saved-search-edit {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto minmax(7em, 2fr) 3fr auto;
   align-items: center;
   gap: var(--s2);
-  margin: var(--s3) 0;
-  padding-bottom: var(--s3);
-  border-bottom: 1px solid var(--line);
 }
 
-.saved-search-edit.split {
-  grid-template-columns: auto 1fr auto auto auto;
+.saved-search-edit .actions {
+  display: flex;
+}
+
+.saved-search-edit .saved-where {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s4);
 }
 
 .saved-search-edit.dragged {
@@ -4049,21 +4048,11 @@ summary {
   color: var(--accent);
 }
 
-.saved-search-edit .query,
-.saved-search-edit .where,
-.saved-search-edit .split-check {
-  grid-column: 2 / -1;
-}
-
 .settings-body .saved-search-edit .query {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
-.saved-search-edit .split-check {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-size: var(--text-sm);
+.saved-search-edit .saved-where .check {
   color: var(--muted);
 }
 
@@ -5276,7 +5265,17 @@ summary {
   margin-top: var(--s4);
   padding: var(--s3) var(--s4) var(--s4);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+/* What a card says and what it does, a little apart, none of it adding room at the card's foot. */
+.connections .calendar-group > p {
+  margin: 0 0 var(--s3);
+}
+
+.connections .calendar-group > :last-child {
+  margin-bottom: 0;
 }
 
 .calendar-group h3 {
@@ -6014,6 +6013,7 @@ button.tag.label:hover {
 .settings-body h2 + .switch,
 .settings-body h3 + .stacked,
 .settings-body h3 + .switch,
+.settings-body h3 + p + div.stacked,
 .settings-body > * > .setting-warning + .stacked {
   margin-top: var(--s5);
   padding-top: 0;
@@ -6138,6 +6138,56 @@ button.tag.label:hover {
 
 .settings-body input:is([type='checkbox'], [type='radio']):disabled {
   opacity: 0.5;
+}
+
+/*
+ * A list in Settings, such as the accounts, saved searches, send-as addresses and snippets: a card of rows a line apart,
+ * on a tint of its own so that their fields stand out, with what adds one as its last row.
+ */
+.settings-body {
+  --card: color-mix(in srgb, var(--sidebar) 70%, var(--raised));
+  --radius-card: 10px;
+}
+
+.settings-card {
+  margin-top: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.settings-card > * {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+}
+
+.settings-card > * + * {
+  border-top: 1px solid var(--line);
+}
+
+/* A row to open, such as an account: the whole row lights up under the pointer. */
+.settings-card > button:hover {
+  background: var(--hover);
+}
+
+.settings-card-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  color: var(--accent);
+  font-weight: 500;
+  text-align: left;
+}
+
+.settings-card-empty {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.settings-card + h3 {
+  margin-top: var(--s7);
 }
 
 /* A checkbox or radio button and what it says, side by side, wherever in Settings it is. */
