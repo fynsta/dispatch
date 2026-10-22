@@ -127,32 +127,33 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                 </a>
               )}
             </span>
-            {(tag || folderLabel || labelled.length > 0) && (
-              <span className="tags">
-                {labelled.map((l) => (
-                  <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
-                ))}
-                {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
-                {tag && (
-                  <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
-                    {tag.label}
-                  </span>
-                )}
-              </span>
-            )}
-            {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
-            {thread.starred && <Star className="star" size={13} />}
-            {wakes ? (
-              <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
-                <AlarmClock size={12} /> {wakes}
-              </span>
-            ) : (
-              <span className="date">{shortDate(thread.date)}</span>
-            )}
+            {/* The end of the row: labels, task, date and star, which the buttons take the place of on hover. Its star
+                is last, where the Star button shows, so it stays put; a row without one keeps its place. */}
+            <span className="row-end">
+              {(tag || folderLabel || labelled.length > 0) && (
+                <span className="tags">
+                  {labelled.map((l) => (
+                    <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
+                  ))}
+                  {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
+                  {tag && (
+                    <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
+                      {tag.label}
+                    </span>
+                  )}
+                </span>
+              )}
+              {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
+              {wakes ? (
+                <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
+                  <AlarmClock size={12} /> {wakes}
+                </span>
+              ) : (
+                <span className="date">{shortDate(thread.date)}</span>
+              )}
+              <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
+            </span>
             <span className="quick" onClick={(e) => e.stopPropagation()}>
-              <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
-                <Star size={15} className={thread.starred ? 'star' : undefined} />
-              </button>
               {/* Feed items are never done, only read; drafts are sent or deleted. */}
               {thread.messages.every((m) => m.draft) ? null : thread.accountId !== FEEDS ? (
                 <button title={titled(t('Done'), key('done'))} onClick={() => onDone(thread)}>
@@ -167,6 +168,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               )}
               <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
                 <Trash2 size={15} />
+              </button>
+              <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
+                <Star size={14} className={thread.starred ? 'star' : undefined} />
               </button>
             </span>
           </div>

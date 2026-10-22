@@ -1083,11 +1083,13 @@ main {
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 16px minmax(120px, 200px) 1fr auto auto auto;
+  /* The space after the row's end; the buttons on hover sit so that the Star button's star is where the row's is. */
+  --end: 14px;
+  grid-template-columns: 16px minmax(120px, 200px) 1fr auto;
   align-items: center;
   gap: var(--row-gap, 14px);
   height: var(--row);
-  padding: 0 14px 0 var(--s3);
+  padding: 0 var(--end) 0 var(--s3);
   border-radius: var(--radius);
   cursor: default;
   color: var(--muted);
@@ -1095,7 +1097,7 @@ main {
 
 /* Comfortable rows: the picture of who wrote, their name and the date over the subject and the start of the message. */
 .roomy .row {
-  grid-template-columns: 16px 32px minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 16px 32px minmax(0, 1fr) auto;
   row-gap: 2px;
   column-gap: var(--s3);
   height: auto;
@@ -1123,7 +1125,7 @@ main {
   grid-column: 3 / -1;
 }
 
-.roomy .row > .date {
+.roomy .row > .row-end {
   grid-row: 1;
   grid-column: -2;
 }
@@ -1360,6 +1362,27 @@ main {
   fill: var(--star);
 }
 
+/* Labels, task, date and star, in a column of their own; a row of one line keeps it as wide as the buttons that take
+   its place on hover, so its line never shifts under them and the page it points to stays clear of them. */
+.row-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--row-gap, 14px);
+}
+
+.list:not(.roomy) .row-end {
+  min-width: calc(3 * 28px + 2 * 2px - 7px + var(--s1));
+}
+
+/* Every row keeps the star's place, so dates line up whether starred or not. */
+.star-slot {
+  flex: none;
+  display: grid;
+  width: 14px;
+  margin-left: calc(var(--s2) - var(--row-gap, 14px));
+}
+
 .date {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -1385,7 +1408,7 @@ main {
   display: none;
   gap: 2px;
   position: absolute;
-  right: 10px;
+  right: calc(var(--end) - 7px);
   background: inherit;
 }
 
@@ -1407,18 +1430,9 @@ main {
   display: flex;
 }
 
-/* Hovered, a conversation's buttons take the place of everything at its end: its labels, account, task, star and date.
-   On a row of one line they would cover the end of it, so the line, and the page it points to, stops short of them. */
-.row:not(.contact):hover > :is(.tags, .has-task, .star, .date) {
-  display: none;
-}
-
-.list:not(.roomy) .row:not(.contact):hover {
-  padding-right: calc(10px + 3 * 28px + 2 * 2px + var(--s2));
-}
-
-.split.right .listed .list .row:not(.contact):hover {
-  padding-right: var(--s3);
+/* Hovered, a conversation's buttons take the place of everything at its end, its labels, account, task, date and star. */
+.row:hover > .row-end {
+  visibility: hidden;
 }
 
 .empty {
@@ -2264,11 +2278,12 @@ a.file:hover {
 }
 
 .split.right .listed .row {
-  grid-template-columns: 16px minmax(0, 1fr) auto auto auto;
+  --end: var(--s3);
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   row-gap: 2px;
   column-gap: var(--s2);
   height: auto;
-  padding: 6px var(--s3) 6px var(--s2);
+  padding: 6px var(--end) 6px var(--s2);
 }
 
 .split.right .listed .row > .line {
@@ -2276,7 +2291,7 @@ a.file:hover {
   grid-column: 2 / -1;
 }
 
-.split.right .listed .row > .date {
+.split.right .listed .row > .row-end {
   grid-row: 1;
   grid-column: -2;
 }
@@ -2286,7 +2301,7 @@ a.file:hover {
 }
 
 .split.right .listed .roomy .row {
-  grid-template-columns: 16px 32px minmax(0, 1fr) auto auto auto;
+  grid-template-columns: 16px 32px minmax(0, 1fr) auto;
   padding-block: var(--s3);
 }
 
