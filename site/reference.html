@@ -404,7 +404,14 @@ npm run package</code></pre>
               Add your certificate in the account's settings, from the <code>.p12</code> file your school or company gives you, or Keychain Access exports, and
               its password. Mail encrypted to you then opens as any other, and what you send from its address goes signed. The composer's Signed button, or
               <kbd>⌘⇧S</kbd>, sends a message unsigned; turning off <em>Sign new mail with it</em> in the account's settings makes that the default. Decrypted
-              mail is shown, never kept on this Mac, so its words aren't found by search. Encrypting what you send, and PGP, are still to come.
+              mail is shown, never kept on this Mac, so its words aren't found by search.
+            </p>
+            <p>
+              The composer's Encrypted button, or <kbd>⌘⇧E</kbd>, encrypts a message to each of its recipients' certificates and to yours, so only they and you
+              can read it: its copy in Sent and its draft open here as any other mail, and nobody can read them on the server. Answers and forwards of encrypted
+              mail start encrypted. Dispatch keeps the certificate that signed mail from someone comes with, and finds those in the macOS Keychain, where Mail
+              keeps the ones it has seen. While a recipient has none, or one that has expired, the composer says so under the message, and it doesn't go until
+              they're taken off or it goes unencrypted. The subject isn't encrypted, as in every S/MIME mail app. PGP is still to come.
             </p>
           </div>
         </section>
@@ -996,6 +1003,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘⇧↵</kbd></td><td>Send later</td></tr>
                     <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
                     <tr><td><kbd>⌘⇧S</kbd></td><td>Send signed / unsigned</td></tr>
+                    <tr><td><kbd>⌘⇧E</kbd></td><td>Send encrypted / unencrypted</td></tr>
                     <tr><td><kbd>⌘⇧O</kbd></td><td>Open the draft in its own window</td></tr>
                     <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
                     <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>

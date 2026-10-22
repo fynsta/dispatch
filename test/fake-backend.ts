@@ -609,6 +609,8 @@ export class FakeServer {
       this.scheduled.sends.push({ id: `s${this.nextUid++}`, at: new Date().toISOString(), accountId: body.accountId, to: body.to, subject: body.subject, error: null, soon: true })
       return { queued: true }
     },
+    // Every recipient has a certificate, unless a test says otherwise.
+    'GET encryption': () => ({ missing: [], problem: null }),
     'GET outbox': () => this.outbox,
     'POST outbox/cancel': ({ body }) => {
       if (!this.outbox.waiting.some((w) => w.id === body.id)) throw new Refusal('That is done already.', 404)

@@ -3,6 +3,7 @@ import { simpleParser } from 'mailparser'
 import { getSecret, smimeIdentities, woken } from './accounts.js'
 import { graphFolders } from './apis.js'
 import * as cache from './cache.js'
+import { learn } from './keys.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
@@ -746,7 +747,9 @@ export function message(account, path, uid, { peek = false } = {}) {
       cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
     }
     const keys = smimeIdentities()
-    const { source, security } = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+    const { source, security, signer } = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
+    // A signature that holds brings the certificate to encrypt mail to its signer with.
+    if (signer) learn(signer)
     return Object.assign(await simpleParser(source), { security })
   })
 }

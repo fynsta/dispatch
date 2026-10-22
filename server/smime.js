@@ -12,7 +12,7 @@ import * as pkijs from 'pkijs'
 
 /**
  * S/MIME: checking the signature of mail that comes signed, opening mail encrypted to a certificate the user has given
- * Dispatch, and signing what they send with it.
+ * Dispatch, and signing what they send with it and encrypting it to the people it goes to.
  *
  * An identity is a certificate with its private key, as a .p12 file holds them: { certificates: [DER, leaf first],
  * key: PKCS#8 DER }. Whether a signer's certificate is to be trusted is for macOS to say, as it does for Mail, with
@@ -169,7 +169,7 @@ async function checkSignature(der, content, from, anchors) {
   if (from && !addresses.includes(from)) return problem(`It was signed by ${addresses[0] ?? 'someone else'}, not by ${from}.`)
   const others = (signed.certificates ?? []).filter((c) => c instanceof pkijs.Certificate).map((c) => Buffer.from(c.toSchema().toBER())).filter((c) => !c.equals(leaf))
   if (!(await trusts([leaf, ...others], at, anchors))) return problem('Its certificate isn’t from an authority this Mac trusts.')
-  return { result: { ...result, ok: true }, content: carried }
+  return { result: { ...result, ok: true }, content: carried, leaf }
 }
 
 function signingTime(signerInfo) {
@@ -225,11 +225,13 @@ function decrypt(der, keys) {
 /**
  * Opens the S/MIME layers of the message `source`: checks a signature, and decrypts with `keys`, the user's identities.
  * Returns the message as it reads inside them, with the outer headers, and what was found: `security` is null for mail
- * neither signed nor encrypted, else { signed?: { address, name, ok, problem? }, encrypted?: { ok, problem? } }.
+ * neither signed nor encrypted, else { signed?: { address, name, ok, problem? }, encrypted?: { ok, problem? } }; `signer`
+ * the certificate (DER) of a signature that holds, which mail to its signer can be encrypted with.
  */
 export async function open(source, { keys = [], anchors = [] } = {}) {
   let raw = source
   const security = {}
+  let signer = null
   for (let layer = 0; layer < 4; layer++) {
     const { headers, body } = entity(raw)
     const type = parseHeaderValue(valueOf(headers, 'content-type') || 'text/plain')
@@ -239,8 +241,8 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
       const parts = type.params.boundary && signedParts(body, type.params.boundary)
       if (!parts) break
       const signature = entity(parts.signature)
-      const { result } = await checkSignature(decoded(signature.headers, signature.body), parts.content, from, anchors)
-      security.signed ??= result
+      const { result, leaf } = await checkSignature(decoded(signature.headers, signature.body), parts.content, from, anchors)
+      if (!security.signed) [security.signed, signer] = [result, leaf ?? null]
       raw = withContent(headers, parts.content)
     } else if (/^application\/(x-)?pkcs7-mime$/.test(kind)) {
       const der = decoded(headers, body)
@@ -251,8 +253,8 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
         break
       }
       if (contentType === OID.signedData) {
-        const { result, content } = await checkSignature(der, null, from, anchors)
-        security.signed ??= result
+        const { result, content, leaf } = await checkSignature(der, null, from, anchors)
+        if (!security.signed) [security.signed, signer] = [result, leaf ?? null]
         if (!content?.length) break
         raw = withContent(headers, content)
       } else {
@@ -269,7 +271,7 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
       }
     } else break
   }
-  return { source: raw, security: Object.keys(security).length ? security : null }
+  return { source: raw, security: Object.keys(security).length ? security : null, signer }
 }
 
 /**
@@ -278,8 +280,7 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
  */
 export async function sign(raw, { certificates, key }) {
   // MailComposer ends some lines with LF alone, which every server turns into CRLF: signed so, the signature would break.
-  const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
-  const content = Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body])
+  const { outer: headers, content } = contentOf(raw)
   const leaf = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
   const attribute = (type, value) => new pkijs.Attribute({ type, values: [value] })
   const signed = new pkijs.SignedData({
@@ -310,7 +311,7 @@ export async function sign(raw, { certificates, key }) {
   const der = Buffer.from(new pkijs.ContentInfo({ contentType: OID.signedData, content: signed.toSchema(true) }).toSchema().toBER())
   const boundary = `----=_smime_${randomBytes(12).toString('hex')}`
   const outer = [
-    ...headers.filter((l) => !isContent(l)),
+    ...headers,
     `Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg=sha-256;\r\n boundary="${boundary}"`,
   ]
   return Buffer.concat([
@@ -330,6 +331,57 @@ export async function sign(raw, { certificates, key }) {
       ].join('\r\n'),
     ),
   ])
+}
+
+/** The message `raw`, CRLF throughout, split into its other headers and its content: the headers that say what it is, and its body. */
+function contentOf(raw) {
+  const { headers, body } = entity(Buffer.from(raw.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1'))
+  return { outer: headers.filter((l) => !isContent(l)), content: Buffer.concat([Buffer.from(`${headers.filter(isContent).join('\r\n')}\r\n\r\n`, 'latin1'), body]) }
+}
+
+/**
+ * Why mail can't be encrypted to the certificate `der` (DER) now, as what follows "The certificate", or null when it can:
+ * it must be valid today, for mail, and have an RSA key, the kind nearly every mail app reads and Dispatch encrypts to.
+ */
+export function unusable(der, at = new Date()) {
+  let cert
+  try {
+    cert = new X509Certificate(der)
+  } catch {
+    return 'can’t be read'
+  }
+  if (at > new Date(cert.validTo)) return `expired on ${day(new Date(cert.validTo))}`
+  if (at < new Date(cert.validFrom)) return 'isn’t valid yet'
+  if (cert.publicKey.asymmetricKeyType !== 'rsa') return 'has a kind of key Dispatch can’t encrypt to yet'
+  if (cert.keyUsage && !cert.keyUsage.includes('1.3.6.1.5.5.7.3.4') && !cert.keyUsage.includes('2.5.29.37.0')) return 'isn’t for mail'
+  return null
+}
+
+/**
+ * Encrypts the message `raw` (as MailComposer builds it, or as `sign` signed it) to each of the certificates `recipients`
+ * (DER): its content goes, as it is, into an enveloped-data part, with AES-256 and the key for each recipient wrapped with
+ * RSA as every mail app reads it, and its other headers, the subject among them, stay outside.
+ */
+export function encrypt(raw, recipients) {
+  const { outer, content } = contentOf(raw)
+  const p7 = forge.pkcs7.createEnvelopedData()
+  for (const der of recipients) p7.addRecipient(forge.pki.certificateFromAsn1(forge.asn1.fromDer(forge.util.createBuffer(der.toString('binary')))))
+  p7.content = forge.util.createBuffer(content.toString('binary'))
+  p7.encrypt(undefined, forge.pki.oids['aes256-CBC'])
+  const der = Buffer.from(forge.asn1.toDer(p7.toAsn1()).getBytes(), 'binary')
+  return Buffer.from(
+    [
+      ...outer,
+      'Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"',
+      'Content-Transfer-Encoding: base64',
+      'Content-Disposition: attachment; filename="smime.p7m"',
+      'Content-Description: S/MIME Encrypted Message',
+      '',
+      der.toString('base64').match(/.{1,76}/g).join('\r\n'),
+      '',
+    ].join('\r\n'),
+    'latin1',
+  )
 }
 
 /**

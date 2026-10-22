@@ -7,6 +7,7 @@ import { needsAccess } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import { sender } from './identities.js'
+import { encryptionTo } from './keys.js'
 import * as log from './log.js'
 import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
@@ -55,7 +56,9 @@ function withImageParts(html) {
  * The message as MIME: what was written, in Markdown, as HTML beside plain text made from it, with images in the text as
  * parts the HTML refers to; or, where nothing is formatted, as the plain text it is. A draft keeps its Markdown as the text,
  * to carry on writing, and its Bcc line, which a sent message must not show. A message to be `sign`ed is signed with the
- * account's certificate, which must be for the address it is from; a draft never is.
+ * account's certificate, which must be for the address it is from; a draft never is. One to `encrypt` is encrypted, after
+ * signing, to every recipient's certificate and the account's own, so its copy in Sent can be read; a draft to the
+ * account's alone, so it doesn't sit readable on the server.
  */
 export async function compose(account, draft, { keepBcc = false, forDrafts = false } = {}) {
   const formatted = isFormatted(draft.text, draft.quote)
@@ -64,6 +67,7 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   const files = (draft.attachments ?? []).filter((a) => !a.cid || html?.includes(`cid:${a.cid}`))
   const from = await sender(account, draft.from)
   const identity = draft.sign && !forDrafts ? signingIdentity(account, from.address) : null
+  const lock = draft.encrypt ? await encryptingTo(account, forDrafts ? [] : [draft.to, draft.cc, draft.bcc].flatMap(addresses)) : null
   const message = new MailComposer({
     from,
     to: draft.to,
@@ -92,7 +96,17 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
   }).compile()
   message.keepBcc = keepBcc || forDrafts
   const raw = await message.build()
-  return identity ? smime.sign(raw, identity) : raw
+  const signed = identity ? await smime.sign(raw, identity) : raw
+  return lock ? smime.encrypt(signed, lock) : signed
+}
+
+/** The certificates to encrypt mail from the account to `recipients` with, its own first; an error says what is missing. */
+async function encryptingTo(account, recipients) {
+  const own = smimeIdentity(account.id)
+  if (!own) throw new Error(`${account.email} has no certificate, which encrypted mail needs so you can read it later. Add one in its settings, or send it unencrypted.`)
+  const { certificates, problem } = await encryptionTo(recipients)
+  if (problem) throw new Error(`It can’t be encrypted. ${problem} Send it unencrypted, or without them.`)
+  return [own.certificates[0], ...certificates]
 }
 
 /** The account's certificate, to sign mail from `address` with; an error says why there is none. */

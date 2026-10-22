@@ -183,6 +183,8 @@ export type Draft = {
   remind?: string
   /** Whether it goes signed with the account's certificate, where not as the account's settings say. */
   sign?: boolean
+  /** Whether it goes encrypted to its recipients' certificates and the account's. */
+  encrypt?: boolean
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */

@@ -52,6 +52,7 @@ const GROUPS: [string, Line[]][] = [
       ['⌘⇧↵', phrase('Send later')],
       ['⌘⇧H', phrase('Remind me if nobody answers')],
       ['⌘⇧S', phrase('Send signed / unsigned')],
+      ['⌘⇧E', phrase('Send encrypted / unencrypted')],
       ['⌘⇧O', phrase('Open the draft in its own window, in the Mac app')],
     ],
   ],

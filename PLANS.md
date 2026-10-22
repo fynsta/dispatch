@@ -45,7 +45,7 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 ## Signed and encrypted mail (S/MIME and PGP)
 
-**When:** not started. S/MIME first, as universities and companies hand out its certificates and Outlook and Apple Mail use it; PGP after, if it is wanted.
+**When:** S/MIME is done: checking signatures, opening encrypted mail, signing, and encrypting what you send to the certificates their signed mail and the Keychain give. PGP is next.
 
 **Why:** Dispatch can neither read nor write either. A signed message shows its signature (`smime.p7s`, `signature.asc`) as an attachment, with nothing checked. An encrypted one shows no text at all, only `smime.p7m` or `encrypted.asc`, or the armoured PGP block as its body. Someone who gets encrypted mail has to open another app to read it.
 

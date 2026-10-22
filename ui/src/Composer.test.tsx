@@ -172,6 +172,45 @@ describe('signing', () => {
   })
 })
 
+describe('encrypting', () => {
+  const signer = { ...me, smime: { addresses: ['me@example.com'], sign: true } }
+  const lock = () => screen.queryByRole('button', { name: /Encrypted|Not encrypted/ })
+
+  it('encrypts what ⌘⇧E says to, and saves its draft encrypted too', async () => {
+    const { server, onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [signer] })
+    expect(lock()).toHaveTextContent('Not encrypted')
+    fireEvent.keyDown(body(), { key: 'E', metaKey: true, shiftKey: true })
+    expect(lock()).toHaveTextContent('Encrypted')
+    expect(lock()).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(server.requests('GET encryption')[0]?.params.get('addresses')).toBe('anna@example.com'))
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: true })))
+    expect(server.requests('POST drafts')[0].body).toMatchObject({ encrypt: true })
+  })
+
+  it('names the recipients it can’t be encrypted to, and doesn’t send until they go or it goes unencrypted', async () => {
+    const { server, onSend } = open({ to: 'Anna <anna@example.com>, ben@example.com', subject: 'Plans', encrypt: true }, { accounts: [signer] })
+    const problem = 'Dispatch has no certificate for ben@example.com: it keeps the one signed mail from them comes with.'
+    server.on('GET encryption', ({ params }) => ({ problem: params.get('addresses')!.includes('ben') ? problem : null }))
+    await waitFor(() => expect(screen.getByText(problem)).toBeInTheDocument())
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(await screen.findByText(`It can’t be encrypted. ${problem}`)).toBeInTheDocument()
+    expect(onSend).not.toHaveBeenCalled()
+    await userEvent.setup().click(lock()!)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ to: 'Anna <anna@example.com>, ben@example.com' })))
+    expect(onSend.mock.calls[0][0].encrypt).toBeUndefined()
+  })
+
+  it('offers nothing, and saves the draft unencrypted, without a certificate for the address it is from', async () => {
+    const { server } = open({ to: 'anna@example.com', subject: 'Plans', encrypt: true })
+    expect(lock()).not.toBeInTheDocument()
+    type(body(), 'Hello')
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1), { timeout: 4000 })
+    expect(server.requests('POST drafts')[0].body.encrypt).toBeUndefined()
+  })
+})
+
 describe('sending later', () => {
   it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
     const { server, onSendLater, onSend } = open({ subject: 'Hi' })

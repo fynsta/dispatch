@@ -19,6 +19,7 @@ import * as identities from './identities.js'
 import * as kept from './kept.js'
 import { draftOf } from './events.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
+import { encryptionTo } from './keys.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
@@ -295,6 +296,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json(saveSmime(account.id, identity))
   })
   app.patch('/api/accounts/:id/smime', (req, res) => res.json(setSmimeSigning(getAccount(req.params.id).id, req.body.sign)))
+  // Whether mail to `addresses` can be encrypted, which the composer says before sending: who it can't be for, and why.
+  app.get('/api/encryption', async (req, res) => {
+    const { missing, problem } = await encryptionTo(String(req.query.addresses ?? '').split(',').filter(Boolean))
+    res.json({ missing, problem })
+  })
   app.delete('/api/accounts/:id/smime', (req, res) => {
     removeSmime(getAccount(req.params.id).id)
     log.info('smime: removed', { account: req.params.id })
@@ -512,6 +518,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
           ...(a.related && { cid: a.cid }),
         })),
       ...(quoteOf(parsed.html) && { quote: quoteOf(parsed.html) }),
+      // Encrypted when it was saved, it goes on being so.
+      ...(parsed.security?.encrypted?.ok && { encrypt: true }),
       saved: { accountId: account, folder, uid: Number(uid) },
     })
   })

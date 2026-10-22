@@ -37,7 +37,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
-| S/MIME signing and encryption | `smime.js`, `accounts.js` (`saveSmime`) | `Certificate.tsx` |
+| S/MIME signing and encryption; people's certificates, from their signed mail and the Keychain | `smime.js`, `accounts.js` (`saveSmime`), `keys.js` (`learn`, `encryptionTo`), `send.js` (`encryptingTo`), `/api/encryption` | `Certificate.tsx`, `Composer.tsx` (`certified`, `unencryptable`) |
 | Search syntax | `query.js` (Gmail-style operators), `cache.js` FTS | `App.tsx` (`openSearch`, `searchFor`) |
 | Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `Confirm.tsx` (Delete asks here), `App.tsx` (`newFolder`…) |
 | Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`), `Sidebar.tsx` (under Labels) |

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { anchor, authority } from '../test/smime.js'
 import { saveAccount, saveSmime, setSecret, updateSettings } from './accounts.js'
+import { learn } from './keys.js'
 import { open, readIdentity } from './smime.js'
 
 const { createTransport, transport, saveToSent, accessToken, sendMime } = vi.hoisted(() => {
@@ -69,6 +70,45 @@ describe('compose', () => {
       const other = account({ email: 'other@example.com' })
       saveSmime(other.id, me)
       await expect(compose(other, draft({ sign: true }))).rejects.toThrow('The certificate is for me@example.com, so it can’t sign mail from other@example.com.')
+    })
+  })
+
+  describe('encrypted', () => {
+    const ca = authority()
+    const me = readIdentity(ca.person('Me Myself', 'me@example.com').p12(''), '')
+    const anna = readIdentity(ca.person('Anna', 'anna@example.com').p12(''), '')
+    const ben = readIdentity(ca.person('Ben', 'ben@example.com').p12(''), '')
+
+    it('encrypts to every recipient, Bcc too, and to the account, so Sent can be read; signed inside where it is signed', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      learn(anna.certificates[0])
+      learn(ben.certificates[0])
+      const raw = await compose(mine, draft({ bcc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is 4711' }))
+      expect(raw.toString()).toContain('Content-Type: application/pkcs7-mime; smime-type=enveloped-data')
+      expect(raw.toString()).not.toContain('4711')
+      expect((await simpleParser(raw)).subject).toBe('Hello')
+      for (const keys of [[me], [anna], [ben]]) {
+        const { source, security } = await open(raw, { keys, anchors: [anchor(ca)] })
+        expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'me@example.com', name: 'Me Myself', ok: true } })
+        expect((await simpleParser(source)).text).toBe('The code is 4711')
+      }
+    })
+
+    it('encrypts a draft to the account alone, and doesn’t ask for the recipients’ certificates', async () => {
+      const mine = account()
+      saveSmime(mine.id, me)
+      const raw = await compose(mine, draft({ encrypt: true, text: 'Not yet' }), { forDrafts: true })
+      expect(raw.toString()).not.toContain('Not yet')
+      expect((await simpleParser((await open(raw, { keys: [me] })).source)).text.trimEnd()).toBe('Not yet')
+      expect((await open(raw, { keys: [anna] })).security.encrypted.ok).toBe(false)
+    })
+
+    it('says why it can’t encrypt: no certificate of the account’s, or none for a recipient', async () => {
+      await expect(compose(account(), draft({ encrypt: true }))).rejects.toThrow('me@example.com has no certificate, which encrypted mail needs so you can read it later.')
+      const mine = account()
+      saveSmime(mine.id, me)
+      await expect(compose(mine, draft({ encrypt: true }))).rejects.toThrow('It can’t be encrypted. Dispatch has no certificate for anna@example.com')
     })
   })
 

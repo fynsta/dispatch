@@ -3269,8 +3269,15 @@ summary {
 }
 
 .composer .files,
-.composer .error {
+.composer .error,
+.composer .unencryptable {
   margin: 0 var(--s6) 10px;
+}
+
+/* Who mail to be encrypted can't be encrypted to, while it is written: quieter than an error, until sending finds it. */
+.composer .unencryptable {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 /* Asked before sending, above the buttons that send: a file the text speaks of but nothing attached, or no subject. */

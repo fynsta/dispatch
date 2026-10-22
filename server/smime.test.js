@@ -1,7 +1,8 @@
 import { simpleParser } from 'mailparser'
+import { X509Certificate } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { anchor, authority, encrypted, signed } from '../test/smime.js'
-import { open, readIdentity, sign } from './smime.js'
+import { encrypt, open, readIdentity, sign, unusable } from './smime.js'
 
 const ca = authority()
 const alice = ca.person('Alice Example', 'alice@example.test')
@@ -32,7 +33,7 @@ describe('readIdentity', () => {
 
 describe('open', () => {
   it('leaves mail that is neither signed nor encrypted as it is', async () => {
-    expect(await open(plain)).toEqual({ source: plain, security: null })
+    expect(await open(plain)).toEqual({ source: plain, security: null, signer: null })
   })
 
   it('checks a signature other mail apps make, and leaves the signature out of the message', async () => {
@@ -42,6 +43,13 @@ describe('open', () => {
     expect(parsed.text).toBe('Hi Bob,\nthis is signed.\n')
     expect(parsed.subject).toBe('Hello')
     expect(parsed.attachments).toEqual([])
+  })
+
+  it('gives the certificate of a signature that holds, to encrypt mail to its signer with, and none of one that doesn’t', async () => {
+    const { signer } = await open(signed(headers, content, alice, ca), { anchors })
+    expect(new X509Certificate(signer).subject).toContain('CN=Alice Example')
+    const changed = Buffer.from(signed(headers, content, alice, ca).toString().replace('this is signed', 'this is forged'))
+    expect((await open(changed, { anchors })).signer).toBeNull()
   })
 
   it('says when a message was changed after it was signed', async () => {
@@ -98,5 +106,39 @@ describe('sign', () => {
     const { source, security } = await open(raw, { anchors })
     expect(security).toEqual({ signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
     expect(await textOf(source)).toBe('Hi Bob,\nthis is signed.\n')
+  })
+})
+
+describe('encrypt', () => {
+  const bob = ca.person('Bob Example', 'bob@example.test')
+  const bobs = readIdentity(bob.p12(''), '')
+  const carol = readIdentity(ca.person('Carol', 'carol@example.test').p12(''), '')
+
+  it('encrypts the message to each certificate, with its headers outside and its text unreadable', async () => {
+    const raw = encrypt(plain, [identity.certificates[0], bobs.certificates[0]])
+    expect(raw.toString()).toMatch(/^From: Alice Example <alice@example.test>\r\nTo: bob@example.test\r\nSubject: Hello\r\nMIME-Version: 1.0\r\nContent-Type: application\/pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"\r\n/)
+    expect(raw.toString()).not.toContain('Hi Bob')
+    for (const keys of [[identity], [bobs]]) {
+      const { source, security } = await open(raw, { keys })
+      expect(security).toEqual({ encrypted: { ok: true } })
+      expect(await textOf(source)).toBe('Hi Bob,\nthis is signed.\n')
+    }
+    expect((await open(raw, { keys: [carol] })).security.encrypted.ok).toBe(false)
+  })
+
+  it('encrypts what it signed, which opens signed', async () => {
+    const raw = encrypt(await sign(plain, identity), [bobs.certificates[0]])
+    const { source, security } = await open(raw, { keys: [bobs], anchors })
+    expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'alice@example.test', name: 'Alice Example', ok: true } })
+    expect(await textOf(source)).toBe('Hi Bob,\nthis is signed.\n')
+  })
+})
+
+describe('unusable', () => {
+  it('says why mail can’t be encrypted to a certificate, or nothing when it can', () => {
+    expect(unusable(identity.certificates[0])).toBeNull()
+    const old = readIdentity(ca.person('Old', 'old@example.test', { from: new Date('2020-01-01'), to: new Date('2021-01-01') }).p12(''), '')
+    expect(unusable(old.certificates[0])).toBe('expired on 1 January 2021')
+    expect(unusable(Buffer.from('nonsense'))).toBe('can’t be read')
   })
 })

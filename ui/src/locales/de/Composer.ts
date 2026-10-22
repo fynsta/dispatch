@@ -62,4 +62,9 @@ export default {
   Discard: 'Verwerfen',
   'Remind me if nobody answers by': 'Erinnern, wenn niemand antwortet bis',
   'Kept on this Mac, not in Drafts: {error}': 'Auf diesem Mac, nicht in „Entwürfe“: {error}',
+  'It can’t be encrypted. {problem}': 'Sie kann nicht verschlüsselt werden. {problem}',
+  'Send it unencrypted': 'Unverschlüsselt senden',
+  'Encrypt it, so only its recipients can read it': 'Verschlüsseln, damit nur die Empfänger sie lesen können',
+  Encrypted: 'Verschlüsselt',
+  'Not encrypted': 'Unverschlüsselt',
 } satisfies Record<string, string>

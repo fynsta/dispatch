@@ -159,6 +159,11 @@ export function removeSmime(id) {
   write('smime.json', rest)
 }
 
+// Other people's certificates, which mail to them is encrypted with, as their signed mail brought them: { smime: { [address]:
+// [base64 DER, the newest last] } }.
+export const peopleKeys = () => ({ smime: {}, ...read('keys.json', {}) })
+export const savePeopleKeys = (keys) => write('keys.json', keys)
+
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
 export const oauthClients = () => read('oauth.json', {})
 

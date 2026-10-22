@@ -17,6 +17,7 @@ export default {
   'Send later': 'Später senden',
   'Remind me if nobody answers': 'Erinnern, wenn niemand antwortet',
   'Send signed / unsigned': 'Signiert / unsigniert senden',
+  'Send encrypted / unencrypted': 'Verschlüsselt / unverschlüsselt senden',
   'Open the draft in its own window, in the Mac app': 'Entwurf im eigenen Fenster öffnen, in der Mac-App',
   Write: 'Schreiben',
   'Bold / italic': 'Fett / kursiv',

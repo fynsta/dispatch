@@ -1,4 +1,4 @@
-import { BellRing, Clock, LayoutTemplate, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
+import { BellRing, Clock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
@@ -250,7 +250,8 @@ export function Composer(props: Props) {
       if (done.current || content === lastSaved.current || (isEmpty(d) && !saved.current)) return
       setStatus(t('Saving…'))
       try {
-        saved.current = await api<Saved>('drafts', { ...d, saved: saved.current })
+        // Encrypted only where the account has a certificate for the address it is from, as sending would be.
+        saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), saved: saved.current })
         lastSaved.current = content
         setStatus(t('Saved'))
       } catch (e) {
@@ -278,12 +279,35 @@ export function Composer(props: Props) {
     }))
   }
 
-  // Mail from an address the account's certificate is for goes signed, unless the account's settings or the user say not.
+  // Mail from an address the account's certificate is for goes signed, unless the account's settings or the user say not,
+  // and encrypted where the user says so.
   const smime = accounts.find((a) => a.id === draft.accountId)?.smime
-  const fromAddress = (draft.from ?? accounts.find((a) => a.id === draft.accountId)?.email ?? '').toLowerCase()
-  const canSign = Boolean(smime?.addresses.includes(fromAddress))
+  const canSign = certified(draft)
   const signing = canSign && (draft.sign ?? smime!.sign)
   const toggleSign = () => canSign && setDraft((d) => ({ ...d, sign: !signing }))
+  const encrypting = canSign && Boolean(draft.encrypt)
+  const toggleEncrypt = () => canSign && setDraft((d) => ({ ...d, encrypt: !encrypting }))
+
+  // While it is to be encrypted, why it can't be for some of its recipients, as the server says once they stop changing.
+  const [unencryptable, setUnencryptable] = useState<string | null>(null)
+  const lockedTo = encrypting ? [draft.to, draft.cc, draft.bcc].flatMap(recipients).filter(isAddress).map(addressIn).join(',') : ''
+  useEffect(() => {
+    setUnencryptable(null)
+    if (!lockedTo) return
+    let stale = false
+    const asking = setTimeout(() => {
+      api<{ problem: string | null }>(`encryption?addresses=${encodeURIComponent(lockedTo)}`)
+        .then(({ problem }) => !stale && setUnencryptable(problem))
+        .catch(() => {})
+    }, 300)
+    return () => ((stale = true), clearTimeout(asking))
+  }, [lockedTo])
+
+  /** Whether the account has a certificate for the address the draft is from, which signs and encrypts it. */
+  function certified(d: Draft) {
+    const account = accounts.find((a) => a.id === d.accountId)
+    return Boolean(account?.smime?.addresses.includes((d.from ?? account.email).toLowerCase()))
+  }
 
   function addressed() {
     const entries = [draft.to, draft.cc, draft.bcc].flatMap(recipients)
@@ -292,7 +316,7 @@ export function Composer(props: Props) {
     else if (wrong.length) {
       const addresses = new Intl.ListFormat(locale(), { type: 'conjunction' }).format(wrong.map((w) => t('“{address}”', { address: w })))
       setAddressError(tn(wrong.length, '{addresses} isn’t an email address.', '{addresses} aren’t email addresses.', { addresses }))
-    }
+    } else if (encrypting && unencryptable) setAddressError(t('It can’t be encrypted. {problem}', { problem: unencryptable }))
     else return true
     return false
   }
@@ -338,7 +362,7 @@ export function Composer(props: Props) {
     await save(draft)
     done.current = true
     if (kept) await keep(draft)
-    onSend(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }))
+    onSend(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, saved: saved.current }))
   }
 
   async function sendLater(at: Date) {
@@ -346,7 +370,7 @@ export function Composer(props: Props) {
     await save(draft)
     done.current = true
     if (kept) await keep(draft)
-    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), saved: saved.current }), at)
+    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, saved: saved.current }), at)
   }
 
   /** Saved, and on in a window of its own. */
@@ -524,6 +548,7 @@ export function Composer(props: Props) {
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
     else if (ai && e.key.toLowerCase() === 'j' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openWriting()
     else if (e.key.toLowerCase() === 's' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleSign()
+    else if (e.key.toLowerCase() === 'e' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleEncrypt()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -716,6 +741,7 @@ export function Composer(props: Props) {
           </div>
         )}
         {(addressError || error) && <div className="error">{addressError || error}</div>}
+        {encrypting && unencryptable && !addressError && <div className="note unencryptable">{unencryptable}</div>}
         {naming !== null && (
           <form className="ask" aria-label={t('Save as template')} onSubmit={(e) => (e.preventDefault(), saveTemplate(naming))}>
             <LayoutTemplate size={15} />
@@ -797,6 +823,11 @@ export function Composer(props: Props) {
               {signing ? <ShieldCheck size={15} /> : <ShieldOff size={15} />} {signing ? t('Signed') : t('Unsigned')}
             </button>
           )}
+          {canSign && (
+            <button className="ghost" aria-pressed={encrypting} onClick={toggleEncrypt} title={`${encrypting ? t('Send it unencrypted') : t('Encrypt it, so only its recipients can read it')}  ⌘⇧E`}>
+              {encrypting ? <Lock size={15} /> : <LockOpen size={15} />} {encrypting ? t('Encrypted') : t('Not encrypted')}
+            </button>
+          )}
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? t('Waiting for the attachments…') : status}</span>}
           <button className="ghost" onClick={discard}>
@@ -815,6 +846,9 @@ export function Composer(props: Props) {
     </div>
   )
 }
+
+/** The address in a recipient as typed, “Anna <anna@example.com>” or the address alone. */
+const addressIn = (entry: string) => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */
 const named = (d: Draft) => (d.to && d.text.includes('{first_name}') ? { ...d, text: d.text.replace(/\{first_name\}/g, firstName(d.to)) } : d)

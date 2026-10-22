@@ -65,6 +65,15 @@ describe('replyDraft', () => {
     })
   })
 
+  it('answers and forwards encrypted mail encrypted, where the account can encrypt', () => {
+    const secret = message({ security: { encrypted: { ok: true } } })
+    const certified = { ...account, smime: { addresses: ['me@example.com'], sign: true } }
+    expect(replyDraft('reply', secret, certified).encrypt).toBe(true)
+    expect(replyDraft('forward', secret, certified).encrypt).toBe(true)
+    expect(replyDraft('reply', secret, account).encrypt).toBeUndefined()
+    expect(replyDraft('reply', message(), certified).encrypt).toBeUndefined()
+  })
+
   it('does not add Re: or Fwd: twice, whatever their case', () => {
     expect(replyDraft('reply', message({ subject: 'RE: Lunch' }), account).subject).toBe('RE: Lunch')
     expect(replyDraft('all', message({ subject: 're: Lunch' }), account).subject).toBe('re: Lunch')
