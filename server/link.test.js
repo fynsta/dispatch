@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { jobs, removeAccount, saveAccount, saveCalendarChoices, saveJobs, saveLocalRules, saveMuted, setSecret, settings, updateSettings } from './accounts.js'
+import * as calendars from './calendars.js'
 import * as link from './link.js'
 
 // A Dispatch server as link.js sees it: what it was handed, and what it answers.
@@ -221,6 +222,22 @@ describe('the public address', () => {
     expect(link.publicProblem('https://100.101.102.103')).toMatch(/private/)
     expect(link.publicProblem('https://192.168.1.20')).toMatch(/private/)
     expect(link.publicProblem('nonsense')).toMatch(/address/)
+  })
+})
+
+describe('Busy in', () => {
+  it('keeps of a list saved before only what differs from the default, so a calendar added later counts', () => {
+    vi.spyOn(calendars, 'list').mockReturnValue([
+      { id: 'work', hidden: false },
+      { id: 'side', hidden: false },
+      { id: 'holidays', hidden: true },
+      { id: 'team', hidden: true },
+    ])
+    // Side unticked, Team ticked though hidden; Holidays, hidden, left as it was.
+    updateSettings({ booking: { settings: { busyIn: ['work', 'team'], lengths: [30] }, personal: { id: 'me-abc234', open: true } } })
+    expect(link.bookingSettings().settings).toEqual({ busy: { side: false, team: true }, lengths: [30] })
+    expect(settings().booking.settings.busyIn).toBeUndefined()
+    vi.restoreAllMocks()
   })
 })
 

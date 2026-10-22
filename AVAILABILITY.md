@@ -159,7 +159,7 @@ them. A page for the guest to move it is for later.
 On the server, `booking.json` in its data folder:
 
 ```
-{ settings: { hours, daysOff, notice, ahead, perDay, lengths, gap, busyIn, bookedIn, title, place, notes, name, line, zone },
+{ settings: { hours, daysOff, notice, ahead, perDay, lengths, gap, busy, bookedIn, title, place, notes, name, line, zone },
   personal: { id, open },
   links: [{ id, made, until, length, days, to: [address], booked: null | { at, start, uid } }],
   bookings: [{ token, link, start, end, calendar, uid }] }
@@ -242,6 +242,10 @@ palette list), `site/privacy.html` and [MAP.md](MAP.md).
   stays. The note is in that mail, which only the owner gets.
 - **A link from the calendar:** the clock icon in the calendar's head, and ⌘K → *Get a booking link*, open Share
   availability's picker to copy a link for one booking, for anyone (`to` empty), or the user's own link instead.
+- **Busy in keeps what differs.** `busy` holds, by calendar, only a choice that differs from the default (a calendar
+  shown counts, a hidden one doesn't), so a calendar added later counts without a visit to Settings. It was once the
+  whole list ticked, `busyIn`, saved at the first change, which left later calendars out; `bookingSettings` in `link.js`
+  turns a list kept from then into `busy`.
 - **Demos** (`scripts/demo/run.sh` with `"server": true`) let the server's address on the Mac stand for a public one
   (`DISPATCH_LOCAL_BOOKING`), and `guest()` opens the page as someone booking would (`examples/booking.js`).
 

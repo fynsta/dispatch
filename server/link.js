@@ -129,7 +129,15 @@ export async function answersAt(address) {
 
 /** Settings → Booking as kept, with the user's own link made the first time it is asked for. */
 export function bookingSettings() {
-  const kept = settings().booking ?? {}
+  let kept = settings().booking ?? {}
+  // Busy in was once the whole list of calendars that count, saved at the first change, which left out every calendar added
+  // after it; now only what differs from the default is kept.
+  if (Array.isArray(kept.settings?.busyIn)) {
+    const { busyIn, ...rest } = kept.settings
+    const busy = Object.fromEntries(calendars.list().flatMap((c) => (busyIn.includes(c.id) === !c.hidden ? [] : [[c.id, busyIn.includes(c.id)]])))
+    kept = { ...kept, settings: { ...rest, busy } }
+    updateSettings({ booking: kept })
+  }
   if (kept.personal?.id) return kept
   const name = kept.settings?.name || listAccounts()[0]?.name || ''
   const made = { ...kept, personal: { id: linkId(name), open: true } }
@@ -162,7 +170,7 @@ export function bookingDefaults() {
   const kind = listAccounts().find((a) => a.id === into?.source)?.kind
   return {
     ...DEFAULTS,
-    busyIn: null,
+    busy: {},
     bookedIn: into?.id ?? null,
     title: name ? `{name} and ${name.split(' ')[0]}` : '{name}',
     place: ['google', 'microsoft'].includes(kind) ? 'meeting' : '',

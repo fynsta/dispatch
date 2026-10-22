@@ -295,15 +295,20 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Booking time with the user, on a server of their own (booking.js): what it reads and writes of the calendars.
   booking.start({
+    // Settings → Booking's Busy in keeps only what differs from this: a calendar shown counts, a hidden one doesn't.
+    counting: (busy) =>
+      calendars
+        .list()
+        .filter((c) => busy[c.id] ?? !c.hidden)
+        .map((c) => c.id),
     busy: (from, to, ids) =>
       calendars
-        .between(from, to, { hidden: Boolean(ids) })
-        .filter((o) => o.busy && (!ids || ids.includes(o.calendar)))
+        .between(from, to, { hidden: true })
+        .filter((o) => o.busy && ids.includes(o.calendar))
         .map((o) => ({ start: o.start, end: o.end, allDay: o.allDay })),
     refresh: async (ids) => {
-      const counting = ids ?? calendars.list().filter((c) => !c.hidden).map((c) => c.id)
-      for (const id of counting) await calendars.fetchNow(id)
-      return counting.every(calendars.fetched)
+      for (const id of ids) await calendars.fetchNow(id)
+      return ids.every(calendars.fetched)
     },
     // The event is made whatever becomes of its invitation, which the Mac hears of if it couldn't go.
     create: async (calendar, draft) => {

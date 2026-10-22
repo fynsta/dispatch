@@ -14,7 +14,8 @@ import * as log from './log.js'
  *     bookings: [{ token, link, made, start, end, calendar, uid, name, address }] }
  *
  * What it does to calendars and mail goes through `deps`, which index.js gives it (`start`):
- *   busy(from, to, calendars)       what takes up the time in those calendars (ids, or null for all shown): [{ start, end, allDay }]
+ *   counting(busy)                  the ids of the calendars that count: those `busy` says, else those shown
+ *   busy(from, to, calendars)       what takes up the time in those calendars (ids): [{ start, end, allDay }]
  *   refresh(calendars)              fetches them now; true when every one was fetched
  *   create(calendar, draft)         makes the event and sends its invitation; { uid }
  *   occurrence(calendar, uid)       the event as it is now, or null once it has gone
@@ -48,6 +49,7 @@ const HOURLY = 5
 const LIMITS = { one: 60, all: 600 }
 
 let deps = {
+  counting: () => [],
   busy: () => [],
   refresh: async () => true,
   create: async () => ({ uid: null }),
@@ -154,7 +156,7 @@ function busyFor(data, now, calendar = data.settings?.bookedIn) {
   const s = settingsOf(data)
   const [from, to] = [now - DAY, now + (s.ahead + 2) * DAY]
   const own = data.bookings.map((b) => ({ start: b.start, end: b.end }))
-  return [...deps.busy(from, to, Array.isArray(s.busyIn) ? s.busyIn : null), ...(calendar ? deps.busy(from, to, [calendar]) : []), ...own]
+  return [...deps.busy(from, to, deps.counting(s.busy ?? {})), ...(calendar ? deps.busy(from, to, [calendar]) : []), ...own]
 }
 const booked = (data) => data.bookings.map((b) => b.start)
 
@@ -262,7 +264,7 @@ async function booking(id, form, now) {
   const unreached = await firstUnreached([address, ...guests])
   if (unreached) throw Object.assign(refused('address'), { address: unreached })
   if (link.kind === 'personal' && data.bookings.filter((b) => b.link === id && Date.parse(b.made) > now - 3600_000).length >= HOURLY) throw refused('later')
-  const counting = Array.isArray(s.busyIn) ? s.busyIn : null
+  const counting = deps.counting(s.busy ?? {})
   if (!(await deps.refresh(counting)) || (link.calendar && !(await deps.refresh([link.calendar])))) throw refused('later', 'A calendar that counts could not be fetched.')
   if (!isFree(s, form.start, length, { busy: busyFor(data, now, link.calendar), booked: booked(data), now, days: link.days, anyLength: true })) throw refused('taken')
   const start = new Date(Date.parse(form.start)).toISOString()

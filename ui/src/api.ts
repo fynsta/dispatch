@@ -377,7 +377,8 @@ export type ServerState =
   | { linked: true; url: string; public: string | null; reachable: boolean | null; error: string | null; at: string | null; accounts: number; jobs: number; waiting: number }
 /**
  * Settings → Booking (see AVAILABILITY.md): `hours` by weekday, 0 Sunday, wall times; `daysOff` days, YYYY-MM-DD; `notice`,
- * `lengths` and `gap` in minutes, `ahead` in days; `busyIn` the calendars that count, null for all shown; `bookedIn` the one
+ * `lengths` and `gap` in minutes, `ahead` in days; `busy` whether a calendar counts, where it differs from the
+ * default, which is that one shown counts and a hidden one doesn't, so a calendar added later follows it; `bookedIn` the one
  * a booking goes into; `title` with {name} for the booker's; `place` 'meeting' for a Meet or Teams link, else where.
  */
 export type BookingSettings = {
@@ -388,7 +389,7 @@ export type BookingSettings = {
   perDay: number | null
   lengths: number[]
   gap: number
-  busyIn: string[] | null
+  busy: Record<string, boolean>
   bookedIn: string | null
   title: string
   place: string

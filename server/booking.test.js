@@ -24,7 +24,7 @@ const SETTINGS = {
   ahead: 21,
   lengths: [30, 60],
   bookedIn: 'cal-work',
-  busyIn: null,
+  busy: { 'cal-home': false },
   title: '{name} and Fynn',
   place: 'meeting',
   notes: 'Looking forward to it.',
@@ -41,6 +41,7 @@ beforeEach(() => {
   made = []
   events = new Map()
   deps = {
+    counting: vi.fn((busy) => ['cal-work', 'cal-home'].filter((id) => busy[id] ?? true)),
     busy: vi.fn(() => [{ start: '2026-10-22T09:00:00Z', end: '2026-10-22T10:00:00Z' }]),
     refresh: vi.fn(async () => true),
     create: vi.fn(async (calendar, draft) => {
@@ -101,7 +102,9 @@ describe('booking', () => {
   it('makes the event with the booker as a guest, and the cancel link in its notes, and tells the Mac', async () => {
     const result = await booking.book('fynn-abc234', form({ guests: ['bo@example.com'], note: 'About the deck' }), NOW)
     expect(result).toEqual({ start: THURSDAY_9, end: THURSDAY_10, address: 'anna@example.com' })
-    expect(deps.refresh).toHaveBeenCalledWith(null)
+    // The calendars that count, by what Settings → Booking keeps of Busy in: Home left out.
+    expect(deps.counting).toHaveBeenCalledWith({ 'cal-home': false })
+    expect(deps.refresh).toHaveBeenCalledWith(['cal-work'])
     const [{ calendar, draft }] = made
     expect(calendar).toBe('cal-work')
     expect(draft).toMatchObject({ summary: 'Anna Keller and Fynn', start: THURSDAY_9, end: THURSDAY_10, meeting: true, timeZone: 'Europe/Zurich' })

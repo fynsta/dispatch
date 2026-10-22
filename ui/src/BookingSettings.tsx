@@ -55,7 +55,14 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
 
   const setHours = (day: number, ranges: [string, string][]) => save({ hours: { ...s.hours, [day]: ranges } })
   const lengths = [15, 20, 30, 45, 60, 90, 120]
-  const counting = s.busyIn ?? calendars.filter((c) => !c.hidden).map((c) => c.id)
+  // Kept only where it differs from the default, a calendar shown counting and a hidden one not, so one added later follows it.
+  const counts = (c: CalendarInfo) => s.busy?.[c.id] ?? !c.hidden
+  function setCounts(c: CalendarInfo, on: boolean) {
+    const busy = { ...s.busy }
+    if (on === !c.hidden) delete busy[c.id]
+    else busy[c.id] = on
+    save({ busy })
+  }
 
   return (
     <div className="booking-settings">
@@ -194,8 +201,8 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
           <label key={c.id} className="check">
             <input
               type="checkbox"
-              checked={counting.includes(c.id)}
-              onChange={(e) => save({ busyIn: e.target.checked ? [...counting, c.id] : counting.filter((id) => id !== c.id) })}
+              checked={counts(c)}
+              onChange={(e) => setCounts(c, e.target.checked)}
             />
             <span>{c.name}</span>
           </label>
