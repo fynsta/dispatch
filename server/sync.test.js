@@ -174,10 +174,13 @@ describe('a search that fails', () => {
 describe('a message the server fails on', () => {
   // As Gmail hangs up on some messages ("BYE System Error"), whichever others a fetch asks for with them.
   const recent = (i) => new Date(Date.now() - DAY + i * 60_000)
+  beforeEach(() => (sync.timing.pause = 0))
+  afterEach(() => (sync.timing.pause = 2000))
 
   it('leaves the rest of the folder syncing, and fetches it with less', async () => {
     host.add('INBOX', Array.from({ length: 300 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), body: `Text ${i + 1}`, unreadable: i === 250 ? 'text' : null })))
-    await sync.soon(account, 'INBOX')
+    // Finding it among 200 takes more hang-ups than one sync allows: the next goes on from there.
+    for (let i = 0; i < 4; i++) await sync.soon(account, 'INBOX')
     expect(cache.count(account.id, 'INBOX')).toBe(300)
     expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
     // Without the start of its text, it has its headers all the same.
@@ -195,6 +198,19 @@ describe('a message the server fails on', () => {
     await sync.soon(account, 'INBOX')
     expect(cache.count(account.id, 'INBOX')).toBe(20)
     expect(host.called('fetchAll').filter((c) => c.args[1].envelope).map((c) => c.args[0])).toEqual(['21'])
+  })
+
+  it('stops after a few hang-ups, keeping what came, and goes on from the messages it last failed on', async () => {
+    // Two it fails on whatever is asked, among 400: more hang-ups than one sync allows.
+    host.add('INBOX', Array.from({ length: 400 }, (_, i) => ({ subject: `Message ${i + 1}`, date: recent(i), unreadable: i === 10 || i === 300 ? 'all' : null })))
+    await sync.soon(account, 'INBOX')
+    const first = cache.count(account.id, 'INBOX')
+    expect(first).toBeGreaterThan(0)
+    expect(first).toBeLessThan(398)
+    expect(cache.folder(account.id, 'INBOX').complete).toBeFalsy()
+    for (let i = 0; i < 5 && !cache.folder(account.id, 'INBOX').complete; i++) await sync.soon(account, 'INBOX')
+    expect(cache.count(account.id, 'INBOX')).toBe(398)
+    expect(cache.folder(account.id, 'INBOX').complete).toBe(true)
   })
 
   it('closes the connection of a sync that failed, rather than leaving it open on the server', async () => {

@@ -40,7 +40,13 @@ const FIRST_ROLES = ['inbox', 'sent', 'archive', 'all', 'drafts', 'snoozed']
 const without = (query, ...keys) => Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)))
 const less = () => [without(mail.SUMMARY, 'bodyParts'), without(mail.SUMMARY, 'bodyParts', 'headers')]
 
-const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid"> }
+// A server that hangs up on a fetch is given a moment before Dispatch connects again, longer after each time: Gmail, after a
+// few in a row, signs nobody in for a while ("Temporary system problem"). After HANG_UPS in one sync of a folder the rest
+// waits for the next sync, which starts with the fewest messages a fetch still failed on (`suspect`).
+const HANG_UPS = 6
+export const timing = { pause: 2000 } // in milliseconds, times the hang-ups so far; tests shorten it
+
+const syncers = new Map() // account id → { client: Promise<ImapFlow> | null, queue: Promise, waiting: Map<path, Promise<number>>, seen: Map<path, …>, skipped: Set<"path uid">, suspect: Map<path, Set<uid>>, hangUps: number }
 let onChange = null
 let timer = null
 
@@ -87,7 +93,7 @@ export async function everything(account) {
 export function soon(account, path) {
   if (!onChange) return Promise.resolve(0)
   let syncer = syncers.get(account.id)
-  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set() }))
+  if (!syncer) syncers.set(account.id, (syncer = { client: null, queue: Promise.resolve(), waiting: new Map(), seen: new Map(), skipped: new Set(), suspect: new Map(), hangUps: 0 }))
   const waiting = syncer.waiting.get(path)
   if (waiting) return waiting
   const run = syncer.queue.then(async () => {
@@ -140,23 +146,62 @@ async function reopened(account, syncer, path) {
 }
 
 /**
- * What `fetch(client, uids)` gives, a Map by UID, in one go as servers mostly answer. Where the server fails or hangs up on a
- * batch, as Gmail does on a message it can't read, the batch is halved until that message is alone, so the rest comes all
- * the same; `failed` has the UIDs it failed on. Not reaching the server at all fails the sync, as before.
+ * Fetches with `fetch(client, uids)`, which gives a Map by UID, and hands what came to `keep` with the UIDs asked for, in one go as servers mostly
+ * answer. Where the server fails or hangs up on a batch, as Gmail does on a message it can't read, the batch is halved
+ * until that message is alone, so the rest comes all the same; resolves to the UIDs it failed on alone. Past HANG_UPS in
+ * this sync it fails, the batch it failed on last kept as `suspect` for the next; not reaching the server fails it too.
  */
-async function tolerant(account, syncer, path, uids, fetch) {
+async function tolerant(account, syncer, path, uids, fetch, keep) {
   const client = await reopened(account, syncer, path)
+  const suspect = suspectIn(syncer, path)
+  let got
   try {
-    return { got: await fetch(client, uids), failed: [] }
+    got = await fetch(client, uids)
   } catch (error) {
+    syncer.hangUps += 1
+    if (syncer.hangUps >= HANG_UPS) {
+      uids.forEach((uid) => suspect.add(uid))
+      throw error
+    }
+    await new Promise((resolve) => setTimeout(resolve, timing.pause * syncer.hangUps))
     if (uids.length === 1) {
+      suspect.delete(uids[0])
       log.warn('sync: the server failed on a message', { account: account.id, folder: path, uid: uids[0], error })
-      return { got: new Map(), failed: uids }
+      return uids
     }
     const half = Math.ceil(uids.length / 2)
-    const first = await tolerant(account, syncer, path, uids.slice(0, half), fetch)
-    const second = await tolerant(account, syncer, path, uids.slice(half), fetch)
-    return { got: new Map([...first.got, ...second.got]), failed: [...first.failed, ...second.failed] }
+    return [...(await tolerant(account, syncer, path, uids.slice(0, half), fetch, keep)), ...(await tolerant(account, syncer, path, uids.slice(half), fetch, keep))]
+  }
+  // What goes wrong keeping it is this Mac's, not the server's: it fails the sync.
+  await keep(got, uids)
+  uids.forEach((uid) => suspect.delete(uid))
+  return []
+}
+
+/** The messages of a folder a fetch failed on when its sync stopped, which later fetches ask for apart from the rest. */
+function suspectIn(syncer, path) {
+  if (!syncer.suspect.has(path)) syncer.suspect.set(path, new Set())
+  return syncer.suspect.get(path)
+}
+
+/** `uids` in two lists, those a fetch failed on before last, so that the rest is not held up by them. */
+function inTurn(syncer, path, uids) {
+  const suspect = suspectIn(syncer, path)
+  return [uids.filter((uid) => !suspect.has(uid)), uids.filter((uid) => suspect.has(uid))].filter((list) => list.length)
+}
+
+/**
+ * Fetches `uids` as `tolerant` does and keeps each part as it comes with `put`, a Map by UID of `value(what came)`, or `none`
+ * for one the server no longer has or failed on alone, so that neither is asked for again.
+ */
+async function eachKept(account, syncer, path, uids, fetch, value, none, put) {
+  for (const list of inTurn(syncer, path, uids)) {
+    const failed = await tolerant(account, syncer, path, list, fetch, async (got, asked) => {
+      const kept = new Map(asked.map((uid) => [uid, none]))
+      for (const [uid, m] of got) kept.set(uid, await value(m))
+      put(kept)
+    })
+    if (failed.length) put(new Map(failed.map((uid) => [uid, none])))
   }
 }
 
@@ -164,22 +209,23 @@ async function tolerant(account, syncer, path, uids, fetch) {
 const byUid = (query) => async (client, uids) => new Map((await client.fetchAll(mail.pack(uids), query, { uid: true })).map((m) => [m.uid, m]))
 
 /**
- * The headers of new messages, as SUMMARY has them, and with less for one the server fails on; one it fails on even then is
- * left out of this sync, and of later ones until Dispatch starts again.
+ * Fetches the headers of new messages as SUMMARY has them, and with less for one the server fails on, handing each part to
+ * `keep` as it comes; one it fails on even then is left out of this sync, and of later ones until Dispatch starts again.
  */
-async function headersOf(account, syncer, path, uids) {
-  const { got, failed } = await tolerant(account, syncer, path, uids, byUid(mail.SUMMARY))
+async function headersOf(account, syncer, path, uids, keep) {
+  const failed = await tolerant(account, syncer, path, uids, byUid(mail.SUMMARY), keep)
   for (const uid of failed) {
+    let got = false
     for (const [i, query] of less().entries()) {
-      const less = await tolerant(account, syncer, path, [uid], byUid(query))
-      if (!less.got.size) continue
+      await tolerant(account, syncer, path, [uid], byUid(query), async (fetched) => {
+        if (fetched.size) (await keep(fetched), (got = true))
+      })
+      if (!got) continue
       log.info('sync: fetched a message with less', { account: account.id, folder: path, uid, without: i ? 'header fields and text' : 'text' })
-      for (const [key, m] of less.got) got.set(key, m)
       break
     }
-    if (!got.has(uid)) syncer.skipped.add(`${path} ${uid}`)
+    if (!got) syncer.skipped.add(`${path} ${uid}`)
   }
-  return [...got.values()]
 }
 
 async function connection(account, syncer) {
@@ -221,6 +267,7 @@ async function unchanged(account, syncer, client, path) {
 }
 
 async function sync(account, syncer, path) {
+  syncer.hangUps = 0
   let client = await connection(account, syncer)
   if (await unchanged(account, syncer, client, path)) return 0
   let state = cache.folder(account.id, path)
@@ -235,13 +282,14 @@ async function sync(account, syncer, path) {
   }
   const found = (state && box.qresync && (await resynced(account, client, path, state, box, vanished, flagged))) || (await compared(account, client, path, state, box, modseq))
   const { gone, flags } = found
-  const missing = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
-  for (let i = 0; i < missing.length; ) {
-    const batch = missing.slice(i, (i += i ? BATCH : FIRST))
-    const fetched = await headersOf(account, syncer, path, batch)
-    cache.put(account.id, path, await mail.summaries(account, path, fetched, { full: true }))
+  const wanted = found.missing.filter((uid) => !syncer.skipped.has(`${path} ${uid}`))
+  const keep = async (fetched) => {
+    cache.put(account.id, path, await mail.summaries(account, path, [...fetched.values()], { full: true }))
     // A first sync cut short goes on from here the next time.
     if (!state) state = (cache.saveFolder(account.id, path, { uidvalidity }), cache.folder(account.id, path))
+  }
+  for (const list of inTurn(syncer, path, wanted)) {
+    for (let i = 0; i < list.length; ) await headersOf(account, syncer, path, list.slice(i, (i += i ? BATCH : FIRST)), keep)
   }
   // A first sync fetched every message's flags with its headers.
   const flagsChecked = found.allFlags || !found.state ? new Date().toISOString() : null
@@ -256,8 +304,8 @@ async function sync(account, syncer, path) {
   const zones = await senderZones(account, syncer, path)
   // The pages that HTML kept from before the copy kept them points to, worked out on this Mac.
   const actions = cache.fillActions(account.id, path, ACTIONS)
-  const changes = gone.length + missing.length + flags
-  if (changes || bodies || html || images || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: missing.length, gone: gone.length, flags, bodies, html, images, files, zones, actions })
+  const changes = gone.length + wanted.length + flags
+  if (changes || bodies || html || images || files || zones || actions) log.info('sync: synced', { account: account.id, folder: path, qresync: Boolean(found.qresync), new: wanted.length, gone: gone.length, flags, bodies, html, images, files, zones, actions })
   // New HTML, or what was worked out from HTML kept, can give rows a page to point to.
   if (changes || html || actions) onChange?.(account.id)
   if (bodies === BODIES || html === HTMLS || images === IMAGES || files === FILES || zones === ZONES || actions === ACTIONS) soon(account, path)
@@ -357,9 +405,7 @@ async function recentHtml(account, syncer, path) {
   while (done < HTMLS) {
     const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
     if (!uids.length) break
-    // One the server fails on keeps none, rather than being asked for again.
-    const { got } = await tolerant(account, syncer, path, uids, mail.htmlOf)
-    cache.putHtml(account.id, path, new Map([...uids.map((uid) => [uid, '']), ...got]))
+    await eachKept(account, syncer, path, uids, mail.htmlOf, (html) => html, '', (html) => cache.putHtml(account.id, path, html))
     done += uids.length
   }
   return done
@@ -388,9 +434,7 @@ async function recentBodies(account, syncer, path) {
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
     if (!uids.length) break
-    const bodies = new Map(uids.map((uid) => [uid, '']))
-    for (const m of (await tolerant(account, syncer, path, uids, byUid(BODY))).got.values()) bodies.set(m.uid, (await mail.bodyText(m)).slice(0, 64 * 1024))
-    cache.putBodies(account.id, path, bodies)
+    await eachKept(account, syncer, path, uids, byUid(BODY), async (m) => (await mail.bodyText(m)).slice(0, 64 * 1024), '', (bodies) => cache.putBodies(account.id, path, bodies))
     done += uids.length
   }
   return done
@@ -406,9 +450,8 @@ async function senderZones(account, syncer, path) {
   while (done < ZONES) {
     const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))
     if (!uids.length) break
-    const zones = new Map(uids.map((uid) => [uid, '']))
-    for (const m of (await tolerant(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }))).got.values()) zones.set(m.uid, mail.zoneIn(m.headers?.toString() ?? ''))
-    cache.putZones(account.id, path, zones)
+    const date = (m) => mail.zoneIn(m.headers?.toString() ?? '')
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, headers: ['date'] }), date, '', (zones) => cache.putZones(account.id, path, zones))
     done += uids.length
   }
   return done
@@ -420,10 +463,8 @@ async function attachedFiles(account, syncer, path) {
   while (done < FILES) {
     const uids = cache.wantingFiles(account.id, path, Math.min(100, FILES - done))
     if (!uids.length) break
-    // One that has gone from the server meanwhile keeps none, rather than being asked for again.
-    const files = new Map(uids.map((uid) => [uid, []]))
-    for (const m of (await tolerant(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }))).got.values()) files.set(m.uid, mail.filesIn(m.bodyStructure))
-    cache.putFiles(account.id, path, files)
+    const names = (m) => mail.filesIn(m.bodyStructure)
+    await eachKept(account, syncer, path, uids, byUid({ uid: true, bodyStructure: true }), names, [], (files) => cache.putFiles(account.id, path, files))
     done += uids.length
   }
   return done
