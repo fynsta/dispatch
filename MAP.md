@@ -17,7 +17,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   feature's route with `grep -n "'/api/<name>" server/index.js`.
 - `server/standalone.js`: the same server on a server of its own, in plain Node, as `Dockerfile` and `compose.yaml` run
   it, bundled by `server/rolldown.config.js`; `server/no-electron.js` stands in for Electron there (the data folder, and
-  secrets sealed with `DISPATCH_KEY`).
+  secrets sealed with `DISPATCH_KEY`). It serves the UI only with `DISPATCH_UI=1`. Without Docker: `deploy/` (the systemd
+  unit, nginx passing on only what a linked Mac calls and `/book`) and `scripts/deploy-server.sh`.
 - `ui/src/App.tsx`: the whole screen's state and every action, keyboard dispatch (`runShortcut`), palette
   commands (`runCommand`, `…Commands`), and the layout (`return (` near the end). `ui/src/api.ts` has the types
   shared with the server and one function per route. `ui/src/styles.css` styles everything.

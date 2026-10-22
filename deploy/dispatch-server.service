@@ -1,0 +1,28 @@
+# Dispatch's server straight on a Linux server, without Docker (README, "Without Docker"): the bundle that
+# scripts/deploy-server.sh puts in /opt/dispatch-server, run by Node as the user dispatch, with its data in
+# /var/lib/dispatch and the key that seals the passwords apart from it, in /etc/dispatch.
+# Copy to /etc/systemd/system/, then `systemctl enable --now dispatch-server`.
+[Unit]
+Description=Dispatch server (snooze, send later, filters and booking for a linked Mac)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=dispatch
+Group=dispatch
+WorkingDirectory=/opt/dispatch-server
+# It listens on this machine alone; nginx (deploy/nginx.conf) passes on what may come from outside.
+# Snooze, send later and the mornings' tasks keep TZ. DISPATCH_UI=1 would serve the UI for a browser too.
+Environment=NODE_ENV=production DISPATCH_DATA=/var/lib/dispatch DISPATCH_KEY_FILE=/etc/dispatch/dispatch.key DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=4517 TZ=Europe/Berlin
+ExecStart=/usr/bin/node server/standalone.js
+Restart=on-failure
+RestartSec=5
+MemoryHigh=300M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/dispatch
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

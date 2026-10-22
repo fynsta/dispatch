@@ -1496,6 +1496,34 @@ describe('booking pages', () => {
   })
 })
 
+describe('a server of its own without the UI', () => {
+  // As standalone.js starts it unless DISPATCH_UI=1: what a linked Mac calls and the booking pages, and no page of the app.
+  let bare
+  let bareServer
+  beforeAll(async () => {
+    const listen = vi.spyOn(Server.prototype, 'listen')
+    const started = await startServer({ port: 0, token: 'bare-token', booking: true, anyHost: true })
+    bareServer = listen.mock.contexts[0]
+    listen.mockRestore()
+    bare = new URL(started.url).origin
+  })
+  afterAll(async () => {
+    bareServer.closeAllConnections()
+    await new Promise((resolve) => bareServer.close(resolve))
+  })
+
+  it('shows no page of the app', async () => {
+    expect((await fetch(`${bare}/`)).status).toBe(404)
+    expect((await fetch(`${bare}/index.html`)).status).toBe(404)
+  })
+
+  it('still answers the linked Mac and the people booking', async () => {
+    expect((await fetch(`${bare}/api/link`, { headers: { 'x-dispatch-token': 'bare-token' } })).status).toBe(200)
+    expect((await fetch(`${bare}/api/link`)).status).toBe(401)
+    expect((await fetch(`${bare}/book`)).headers.get('x-dispatch')).toBe('booking')
+  })
+})
+
 describe('tasks', () => {
   // The app data folder is emptied before each test; the tasks' database opens again in it.
   beforeEach(() => tasks.close())

@@ -1,5 +1,6 @@
-# Dispatch's server on a server of its own: sync, IDLE, snooze and send later, mute and filters, with the UI for a
-# browser. See server/standalone.js for what it reads from the environment, and compose.yaml for running it.
+# Dispatch's server on a server of its own: sync, IDLE, snooze and send later, mute and filters, and the booking pages,
+# with the UI for a browser when DISPATCH_UI=1. See server/standalone.js for what it reads from the environment, and
+# compose.yaml for running it.
 
 # The UI, and the server bundled with only the code it runs from its dependencies (server/rolldown.config.js), built
 # with the dev dependencies; Electron's own binary isn't needed for either.

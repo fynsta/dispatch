@@ -82,6 +82,8 @@ import { writing } from './write.js'
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is, and
  * `windows.view(id, link)` opens another main window, known by `id`, which the server then tells to go to the dispatch:
  * link `link`; with one, the window shows that alone, and its size suits it.
+ * The UI is served from `staticDir`; without it, as a server of its own has unless DISPATCH_UI says otherwise, only the API
+ * and the booking pages answer.
  */
 export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
@@ -1952,7 +1954,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Only the app's own scripts run; mail, shown in a frame without scripts, may load images and styles from anywhere.
   const policy = "default-src 'self'; script-src 'self'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; frame-src 'self'; connect-src 'self'"
   app.use((req, res, next) => (res.set('Content-Security-Policy', policy), next()))
-  app.use(express.static(staticDir))
+  if (staticDir) app.use(express.static(staticDir))
 
   app.use((error, req, res, next) => {
     // The path alone: the query has the token, and what was searched for.

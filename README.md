@@ -128,7 +128,28 @@ docker compose up -d
 docker compose exec dispatch cat /data/token   # the token to link with
 ```
 
-`compose.yaml` keeps the data in a volume and the key apart from it, as a Docker secret: passwords are sealed with that key, so a copy of the data alone doesn't open the accounts. Set `TZ` to your time zone, for snooze and send later. It listens on that machine alone: reach it over Tailscale, or put a proxy with HTTPS in front (Caddy, Traefik) before you open the port. As passwords go to it, the Mac links only over HTTPS, or HTTP on the Mac itself or over Tailscale. The image is the server bundled with only the code it runs, on Alpine with Node alone, 57 MB to download. Its page works in a browser too, with the same window; accounts added there sign in with a password, since Google's and Microsoft's sign-in come back to the machine that asked.
+`compose.yaml` keeps the data in a volume and the key apart from it, as a Docker secret: passwords are sealed with that key, so a copy of the data alone doesn't open the accounts. Set `TZ` to your time zone, for snooze and send later. It listens on that machine alone: reach it over Tailscale, or put a proxy with HTTPS in front (Caddy, Traefik) before you open the port. As passwords go to it, the Mac links only over HTTPS, or HTTP on the Mac itself or over Tailscale. The image is the server bundled with only the code it runs, on Alpine with Node alone, 57 MB to download. It answers what a linked Mac calls and the booking pages, and shows no page of its own; with `DISPATCH_UI=1` its page works in a browser too, with the same window, and accounts added there sign in with a password, since Google's and Microsoft's sign-in come back to the machine that asked. In front of it, a proxy need pass on only `/api/link`, `/api/events` and `/book`, as `deploy/nginx.conf` does.
+
+### Without Docker
+
+On a small Linux server with Node 22.15 or later, nginx and certbot, the bundle runs straight under systemd, which needs less memory than Docker. Once, as root on the server:
+
+```bash
+useradd --system --home /var/lib/dispatch --shell /usr/sbin/nologin dispatch
+install -d -o dispatch -g dispatch -m 700 /var/lib/dispatch
+install -d -o root -g dispatch -m 750 /etc/dispatch
+(umask 027; openssl rand -base64 32 > /etc/dispatch/dispatch.key) && chgrp dispatch /etc/dispatch/dispatch.key
+```
+
+Copy `deploy/dispatch-server.service` to `/etc/systemd/system/` (set `TZ` in it) and `deploy/nginx.conf` to `/etc/nginx/sites-available/dispatch-server` (set `server_name`), link that into `sites-enabled`, then:
+
+```bash
+nginx -t && systemctl reload nginx
+certbot --nginx -d <its address> --redirect
+systemctl enable dispatch-server
+```
+
+From the Mac, `scripts/deploy-server.sh <ssh host>` bundles the server, copies it to `/opt/dispatch-server` and starts it, then and after every change. The token to link with is in `/var/lib/dispatch/token`; the public address for booking is the same `https://` address.
 
 ## Accounts
 
