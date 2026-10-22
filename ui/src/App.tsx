@@ -4083,6 +4083,8 @@ export function App() {
           onTasks={openTasks}
           onManageCalendars={() => openSettings('calendars')}
           onHide={toggleSidebar}
+          settingsOpen={overlay?.name === 'settings'}
+          onSettingsWindow={() => openSettings('general')}
           rail={rail}
           conversations={{ fits: takesThreads, onDrop: dropThreads }}
           splits={splitsShown === 'sidebar' ? (inbox) => splitsIn(searches, inbox).map((s) => ({ id: s.id, name: s.name, unread: unreadIn(splitUnread, inbox, s.id) })) : undefined}

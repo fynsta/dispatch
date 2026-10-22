@@ -11,6 +11,7 @@ export default {
   'Settings for {name}': 'Einstellungen für {name}',
   Labels: 'Labels',
   'Manage calendars': 'Kalender verwalten',
+  Settings: 'Einstellungen',
   'Offline: Dispatch can’t reach this account’s server. What you do waits until it can.':
     'Offline: Dispatch erreicht den Server dieses Kontos nicht. Was du tust, wartet, bis er wieder erreichbar ist.',
   'Catching up on what you did offline.': 'Holt nach, was du offline getan hast.',

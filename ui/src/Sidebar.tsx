@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Hash, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { Fragment, isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
 import { ContextMenu } from './ContextMenu'
@@ -105,6 +105,9 @@ type Props = {
   tasksDue: number
   onTasks: () => void
   onHide: () => void
+  /** Settings, always at the foot of the sidebar, where people look for it; whether its window is open. */
+  settingsOpen: boolean
+  onSettingsWindow: () => void
   /** Dragged down to its icons: each row its icon alone, its name on hover, and what is unread on the icon. */
   rail?: boolean
   /** Conversations dragged from the list: whether a folder takes them, and them dropped on it. */
@@ -162,6 +165,8 @@ export function Sidebar({
   tasksDue,
   onTasks,
   onHide,
+  settingsOpen,
+  onSettingsWindow,
   rail = false,
   conversations,
   newWindow,
@@ -408,34 +413,36 @@ export function Sidebar({
           />
         )}
       </div>
-      {/* Calendar, Tasks and People, apart from the mail, which scrolls above them. */}
-      {(calendar || tasks || people) && (
-        <div className="sidebar-foot">
-          {calendar && (
-            <div className="sidebar-calendar">
-              <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')}>
-                <CalendarDays size={15} />
-                <span className="name">{t('Calendar')}</span>
-              </button>
-              <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
-                <Settings2 size={13} />
-              </button>
-            </div>
-          )}
-          {tasks && (
-            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={(e) => opensWindow(e, 'tasks') || onTasks()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}>
-              <CircleCheck size={15} />
-              <span className="name">{t('Tasks')}</span>
-              {tasksDue > 0 && (
-                <span className="count" title={t('Due today or overdue')}>
-                  {tasksDue}
-                </span>
-              )}
+      {/* Calendar, Tasks, People and Settings, apart from the mail, which scrolls above them. */}
+      <div className="sidebar-foot">
+        {calendar && (
+          <div className="sidebar-calendar">
+            <button className={calendarOpen ? 'item on' : 'item'} aria-current={calendarOpen || undefined} title={titled(t('Calendar'), key('calendar'))} onClick={(e) => opensWindow(e, 'calendar') || onCalendar()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'calendar')}>
+              <CalendarDays size={15} />
+              <span className="name">{t('Calendar')}</span>
             </button>
-          )}
-          {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
-        </div>
-      )}
+            <button className="icon small" title={t('Manage calendars')} aria-label={t('Manage calendars')} onClick={onManageCalendars}>
+              <Settings2 size={13} />
+            </button>
+          </div>
+        )}
+        {tasks && (
+          <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={(e) => opensWindow(e, 'tasks') || onTasks()} onContextMenu={(e) => openMenu(e, undefined, undefined, 'tasks')}>
+            <CircleCheck size={15} />
+            <span className="name">{t('Tasks')}</span>
+            {tasksDue > 0 && (
+              <span className="count" title={t('Due today or overdue')}>
+                {tasksDue}
+              </span>
+            )}
+          </button>
+        )}
+        {people && item({ account: CONTACTS }, t('People'), Users, 0, 0, titled(t('People'), key('contacts')))}
+        <button className={settingsOpen ? 'item on' : 'item'} aria-current={settingsOpen || undefined} title={titled(t('Settings'), key('settings'))} aria-label={rail ? t('Settings') : undefined} onClick={onSettingsWindow}>
+          <Settings size={15} />
+          <span className="name">{t('Settings')}</span>
+        </button>
+      </div>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </nav>
   )
