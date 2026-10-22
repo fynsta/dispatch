@@ -3986,11 +3986,6 @@ summary {
 
 .snippet-edit textarea {
   grid-column: 1 / -1;
-  padding: 10px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: 0;
 }
 
 .identity-edit {
@@ -4001,20 +3996,6 @@ summary {
   margin: var(--s3) 0;
   padding-bottom: var(--s3);
   border-bottom: 1px solid var(--line);
-}
-
-.identity-edit input,
-.identity-edit textarea {
-  padding: 8px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  outline: 0;
-  min-width: 0;
-}
-
-.identity-edit input[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 
 .identity-note {
@@ -4064,24 +4045,6 @@ summary {
   cursor: grab;
 }
 
-.saved-search-edit input:not([type='checkbox']) {
-  padding: 8px var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--fg);
-  outline: 0;
-}
-
-.saved-search-edit input:not([type='checkbox']):focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.saved-search-edit .name {
-  font-weight: 600;
-}
-
 .saved-search-edit .icon[aria-pressed='true'] {
   color: var(--accent);
 }
@@ -4092,7 +4055,7 @@ summary {
   grid-column: 2 / -1;
 }
 
-.saved-search-edit .query {
+.settings-body .saved-search-edit .query {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
@@ -4105,23 +4068,15 @@ summary {
 }
 
 .snippet-edit .name {
-  display: flex;
-  align-items: center;
   gap: var(--s1);
-  font-weight: 600;
 }
 
 .snippet-edit .name span {
   color: var(--faint);
 }
 
-.snippet-edit input {
+.snippet-edit .name input {
   flex: 1;
-  padding: var(--s1) 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-weight: 600;
 }
 
 .template-summary {
@@ -6047,7 +6002,9 @@ button.tag.label:hover {
 /* The section's own settings a line apart, each with what it does below it; not the first under a title, nor the fields
  * of a form such as the Dispatch server's. */
 .settings-body > * > div.stacked,
-.settings-body > * > .switch {
+.settings-body > * > .switch,
+.settings-body .dictation-settings > div.stacked,
+.settings-body .dictation-settings > .switch {
   margin-top: var(--s5);
   padding-top: var(--s5);
   border-top: 1px solid var(--line);
@@ -6065,6 +6022,154 @@ button.tag.label:hover {
 
 .settings-body .hint {
   margin-top: var(--s2);
+}
+
+/*
+ * Settings' controls, every section alike: a field, a button and a few values to pick from all 36px high, with the same
+ * border, corners and ring as they get focus; a checkbox or radio button 16px, in the accent once on.
+ */
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 400;
+  outline: 0;
+  transition: border-color var(--fast) ease, box-shadow var(--fast) ease;
+}
+
+.settings-body :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file'], [type='range'], .big), select) {
+  height: 36px;
+  padding: 0 var(--s3);
+}
+
+.settings-body textarea,
+.settings-body label.stacked textarea {
+  padding: var(--s2) var(--s3);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.settings-body :is(input, select, textarea)::placeholder {
+  color: var(--faint);
+}
+
+.settings-body :is(input, select, textarea):hover:not(:focus, :disabled) {
+  border-color: color-mix(in srgb, var(--fg) 22%, var(--line));
+}
+
+.settings-body :is(input, select, textarea):focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.settings-body :is(.ghost, .primary) {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--text);
+  white-space: nowrap;
+}
+
+.settings-body .ghost.small {
+  height: 30px;
+  padding: 0 10px;
+  font-size: var(--text-sm);
+}
+
+.settings-body .choice {
+  padding: 3px;
+}
+
+.settings-body .choice [role='radio'] {
+  height: 30px;
+  padding: 0 var(--s3);
+}
+
+.settings-body input:is([type='checkbox']:not([role='switch']), [type='radio']) {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 30%, transparent);
+  border-radius: 4px;
+  background: var(--bg);
+  transition: background var(--fast) ease, border-color var(--fast) ease;
+}
+
+.settings-body input[type='radio'] {
+  border-radius: 50%;
+}
+
+.settings-body input:is([type='checkbox'], [type='radio']):checked:not([role='switch']) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.settings-body input[type='checkbox']:checked:not([role='switch'])::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--accent-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 5.2 4 7.6 8.5 2.6' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.settings-body input[type='radio']:checked::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-fg);
+}
+
+.settings-body input:is([type='checkbox']:not([role='switch']), [type='radio']):focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body input:is([type='checkbox'], [type='radio']):disabled {
+  opacity: 0.5;
+}
+
+/* A checkbox or radio button and what it says, side by side, wherever in Settings it is. */
+.settings-body label.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* A snippet's name, ; and all, as one field. */
+.settings-body .snippet-edit .name {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-left: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.settings-body .snippet-edit .name:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.settings-body .snippet-edit .name input {
+  height: 34px;
+  padding: 0 var(--s3) 0 2px;
+  border: 0;
+  box-shadow: none;
+  background: none;
 }
 
 /* Files dragged over the composer, or over the window with none open: where they go, all over it. */
