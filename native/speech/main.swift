@@ -1,7 +1,8 @@
 // dispatch-speech: Apple's speech recognition for Dispatch's dictation, on the Mac (server/voice.js runs it).
 //
 //   dispatch-speech status --locales en-US,de-DE   whether it may be used, and each language's model
-//   dispatch-speech authorize                      asks macOS once whether Dispatch may recognise speech
+//   dispatch-speech authorize                      asks macOS once whether Dispatch may recognise speech, which
+//                                                  SFSpeechRecognizer needs and SpeechAnalyzer doesn't
 //   dispatch-speech install --locale de-DE         downloads a language's model: { progress } lines, then { done }
 //   dispatch-speech listen --locale de-DE [--words "Anna, Jonas"]
 //                                                  hears 16 kHz mono 16-bit PCM on stdin until it ends, and says what
@@ -102,7 +103,7 @@ let words = (option("--words") ?? "").split(separator: ",").map { $0.trimmingCha
 @available(macOS 26, *)
 func transcriberFor(_ locale: Locale) async -> SpeechTranscriber? {
   guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { return nil }
-  return SpeechTranscriber(locale: supported, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
+  return SpeechTranscriber(locale: supported, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
 }
 
 func status() async {
@@ -266,11 +267,11 @@ func listenWithRecognizer() async {
 }
 
 func listen() async {
-  let status = authorization()
-  if status == "denied" || status == "restricted" { fail("Dispatch may not recognise speech.", status) }
   if #available(macOS 26, *) {
     await listenWithAnalyzer()
   } else {
+    let status = authorization()
+    if status == "denied" || status == "restricted" { fail("Dispatch may not recognise speech.", status) }
     await listenWithRecognizer()
   }
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -1867,5 +1867,30 @@ describe('dictation', () => {
 
   it('asks for the microphone where the app can, and is allowed it in a browser, which asks itself', async () => {
     expect((await api('voice/microphone', {})).body).toEqual({ microphone: 'granted', recognition: null })
+  })
+
+  // A stand-in for the helper: macOS 26's SpeechAnalyzer, or SFSpeechRecognizer before it, never asked yet.
+  it.skipIf(process.platform === 'win32')('asks macOS for speech recognition only where the older recognizer needs it', async () => {
+    const { tmpdir } = await import('node:os')
+    const fake = join(tmpdir(), `fake-speech-${process.pid}`)
+    const asked = `${fake}.asked`
+    const helper = (engine) =>
+      writeFileSync(
+        fake,
+        `#!/usr/bin/env node\nconst fs = require('fs')\nconst [command] = process.argv.slice(2)\nif (command === 'authorize') fs.writeFileSync(${JSON.stringify(asked)}, 'yes')\nconsole.log(JSON.stringify(command === 'authorize' ? { authorized: 'authorized' } : { authorized: 'notDetermined', engine: '${engine}', locales: {} }))\n`,
+      )
+    helper('analyzer')
+    chmodSync(fake, 0o755)
+    const before = process.env.DISPATCH_SPEECH_HELPER
+    process.env.DISPATCH_SPEECH_HELPER = fake
+    try {
+      await api('voice', { engine: 'apple' }, 'PUT')
+      expect((await api('voice/microphone', {})).body).toEqual({ microphone: 'granted', recognition: null })
+      helper('recognizer')
+      expect((await api('voice/microphone', {})).body).toEqual({ microphone: 'granted', recognition: 'authorized' })
+      expect(readFileSync(asked, 'utf8')).toBe('yes')
+    } finally {
+      process.env.DISPATCH_SPEECH_HELPER = before
+    }
   })
 })

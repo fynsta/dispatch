@@ -1560,14 +1560,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     }
   })
 
-  // The microphone, which the system asks for the first time, where it asks; then, for Apple's recognition, speech
-  // recognition, which macOS asks for once too. Each 'granted', 'denied', 'restricted' or 'not-determined'.
+  // The microphone, which the system asks for the first time, where it asks; then, for Apple's recognition before
+  // macOS 26 (SFSpeechRecognizer), speech recognition, which macOS asks for once too; SpeechAnalyzer needs no such
+  // permission. Each 'granted', 'denied', 'restricted' or 'not-determined'.
   app.post('/api/voice/microphone', async (req, res) => {
     const microphone = desktop?.microphone ? await desktop.microphone() : 'granted'
     let recognition = null
     if (microphone === 'granted' && voice.state().engine === 'apple') {
-      const status = (await voice.appleStatus())?.authorized
-      recognition = status === 'notDetermined' ? await voice.authorize() : status
+      const status = await voice.appleStatus()
+      if (status?.engine === 'recognizer') recognition = status.authorized === 'notDetermined' ? await voice.authorize() : status.authorized
     }
     res.json({ microphone, recognition })
   })

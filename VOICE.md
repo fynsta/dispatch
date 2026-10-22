@@ -211,7 +211,7 @@ Asked for only the first time `⌘D` is pressed, never at start.
 | | Mac | Windows | Linux |
 |---|---|---|---|
 | Microphone | macOS asks once. `NSMicrophoneUsageDescription` in `Info.plist`: "Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac." main.js asks with `systemPreferences.askForMediaAccess('microphone')` when `getMediaAccessStatus` is `not-determined` | No question: desktop apps all have the microphone or none, by *Let desktop apps access your microphone* in Settings → Privacy & security → Microphone. `getMediaAccessStatus('microphone')` reads it | No question for an AppImage or a `.deb`; PipeWire or PulseAudio give the page the microphone |
-| Speech recognition | `NSSpeechRecognitionUsageDescription`: "Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it." asked by the helper with `requestAuthorization` right after the microphone, so the two come together. `SFSpeechRecognizer` needs it; whether `SpeechTranscriber` does is to be tried | None: Whisper is Dispatch's own | None |
+| Speech recognition | `NSSpeechRecognitionUsageDescription`: "Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it." asked by the helper with `requestAuthorization` right after the microphone, on macOS 12 to 15 only: `SFSpeechRecognizer` needs it, and `SpeechTranscriber` doesn't (tried on macOS 27: it heard speech with the permission never asked), so from macOS 26 the microphone is the one question | None: Whisper is Dispatch's own | None |
 | Refused | The strip's error with *Open settings* (`x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`). macOS doesn't ask twice; once allowed there, Dispatch must be restarted, which the strip says | *Open settings* opens `ms-settings:privacy-microphone` | The error names the sound settings; there is no permission to open |
 
 On every system, the page's `getUserMedia` also passes Electron's permission handler: main.js allows `media` with audio
@@ -296,8 +296,13 @@ Push-to-talk against a toggle is not a setting, as both work on the same key.
 - `Dictation.test.tsx` and `App.dictation.test.tsx`, with the audio layer standing in for itself: what is final goes in
   at the caret and what is volatile doesn't, the commands, `⌘Z`, `Esc`, a held `⌘D`, the language and `⌘⇧D`, reply by
   voice, the first-run choice, refusals, Tidy up, and `⌘D` in the ⌘J line.
-- The Swift helper is built and its `status` tried by hand on this Mac; it never opens the microphone. Hearing speech
-  through it needs macOS's permission and a language's model, so it hasn't been run against real audio yet.
+- The Swift helper was tried by hand on this Mac (macOS 27), in an app bundle of its own launched with `open`, so that
+  macOS counted it as its own app and not the terminal's: `say` made 5.9 seconds of English, piped in, and it heard
+  every word ("Hi Anna. Thursday works for me, but only after four. I will bring the slides from last time.").
+  Fed at speaking pace, words came about a second behind the voice with `.fastResults`, and four seconds behind
+  without, which is why the helper asks for it. Two things learned: SpeechTranscriber needs no speech-recognition
+  permission, and a language's model is reserved per app, so Dispatch downloads (reserves) it itself even where macOS
+  has it already, which takes a moment then. German was not tried.
 - `scripts/demo/examples/dictation.js`: a German reply by voice, "Neuer Absatz", "Lösch das", stopping, and `⌘J`
   tidying it up, sent to Mailpit. The page hears a tone `speak()` sounds in place of a microphone, and the AI stub,
   standing in for Whisper, hears each phrase as the seed's next.
@@ -338,15 +343,11 @@ Each phase adds what it brings to the README, `site/reference.html` and [MAP.md]
 - **Is Whisper fast enough on the PCs people have?** `turbo` on a laptop's CPU alone may not keep up with speech, and
   CI builds whisper.cpp for the CPU only. Which model should be the first one, and is a Vulkan build worth it? Needs
   measuring on a few real machines, which CI's runners are not.
-- **Apple's recognition, heard for real.** The helper is built and answers `status`; whether `SpeechTranscriber` needs
-  the speech-recognition permission, and how it does with real speech, needs a run with macOS's question answered and a
-  language's model downloaded.
 - **Mixed German and English on the Mac.** Apple's transcriber takes one language at a time. Is the conversation's
   language with `⌘⇧D` enough, or should Whisper be the Mac's default too, at the cost of its download?
-- **Does `SpeechTranscriber` need the speech-recognition permission,** or only the microphone's? Apple's pages don't
-  say plainly. If it needs none, the Mac asks once instead of twice on macOS 26.
-- **How large is each language's model on the Mac,** and does a Mac with Apple's Dictation already on have it? The
-  error lines above need the real numbers.
+- **How large is each language's model on the Mac?** English was already on this Mac and only had to be reserved for the
+  helper, at once; a Mac without it downloads it, and the strip's line says "a download, once" without a size. How many
+  languages an app may reserve (`AssetInventory.maximumReservedLocales`) is to be checked with German beside English.
 - **`⌘D` or another key.** `⌘D` reads as *dictate* and is free in the composer and reading on all three systems, but
   the calendar uses it to duplicate an event. The other way is to leave the message to the systems' own dictation
   (`Fn Fn`, `Win+H`) and add keys only for replies and AI, which would leave Linux with nothing.

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The helper's own Info.plist, linked into it (scripts/build-speech.sh): macOS stops a program that asks for speech
+     recognition without saying why. Inside Dispatch.app, macOS asks in Dispatch's name, with scripts/speech.plist. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.fynsta.dispatch.speech</string>
+  <key>CFBundleName</key>
+  <string>Dispatch</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Speech is recognised on this Mac, so you can dictate mail. Nothing you say leaves it.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Dispatch listens only while you dictate, after you press ⌘D. What you say is turned into text on this Mac.</string>
+</dict>
+</plist>
