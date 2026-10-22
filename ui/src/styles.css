@@ -213,6 +213,34 @@ a {
   color: inherit;
 }
 
+/* Scrollbars as the Mac's: no track, a thin rounded thumb in the text's colour that darkens and widens under the
+ * pointer. The transparent border keeps it clear of the edge. */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  min-width: 32px;
+  border: 3px solid transparent;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--fg) 24%, transparent);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
