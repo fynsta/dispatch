@@ -79,6 +79,7 @@ import {
 import { Composer, carriesFiles, read, type Attaching } from './Composer'
 import { DayPanel } from './DayPanel'
 import { Contacts, filterContacts } from './Contacts'
+import { emptyKindOf } from './EmptyArt'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from './drafts'
 import { FeedSettings } from './Feeds'
 import { AiSettings, AskMail, OFF, type Found } from './Ai'
@@ -2569,7 +2570,9 @@ export function App() {
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       loading={loading}
       hasMore={hasMore}
-      empty={search ? 'Nothing matches.' : `All done. ${title} is empty.`}
+      // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
+      empty={search ? 'Nothing matches.' : viewRole === 'inbox' && !inFeeds ? `All done. ${title} is empty.` : `${title} is empty.`}
+      emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
       banner={
         trashesOfView.length > 0 && (
           <div className="list-banner">

@@ -176,6 +176,16 @@ describe('starting', () => {
   it('says when the inbox is empty', async () => {
     await start(new FakeServer({ accounts: [me] }))
     expect(screen.getByText('All done. Inbox is empty.')).toBeInTheDocument()
+    expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'inbox')
+  })
+
+  it('says only of the inbox that all is done, and plainly of another folder that it is empty', async () => {
+    await start(new FakeServer({ accounts: [me] }))
+    go('t')
+    await waitFor(() => expect(title()).toBe('Sent'))
+    expect(screen.getByText('Sent is empty.')).toBeInTheDocument()
+    expect(screen.queryByText(/All done/)).toBeNull()
+    expect(document.querySelector('.empty-art')).toHaveAttribute('data-kind', 'sent')
   })
 
   it('shows an account that could not be read', async () => {

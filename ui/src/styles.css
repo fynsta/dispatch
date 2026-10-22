@@ -1196,6 +1196,150 @@ main {
   font-size: var(--text-md);
 }
 
+/* An empty list: a small drawing over the line that says so, a little above the middle where the eye rests. */
+.empty-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  padding: 0 var(--s7) var(--s8);
+  text-align: center;
+}
+
+.empty-body p {
+  margin: 0;
+}
+
+/* Drawn with the welcome letter's hand: soft outlines, paper, and the accent where something happens. */
+.empty-art {
+  height: clamp(64px, 22vh, 132px);
+  width: auto;
+  overflow: visible;
+  fill: none;
+  stroke: color-mix(in srgb, var(--faint) 50%, var(--line));
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.empty-art .ground {
+  fill: var(--chip);
+  stroke: none;
+}
+
+.empty-art .paper {
+  fill: var(--raised);
+}
+
+.empty-art .tint {
+  fill: color-mix(in srgb, var(--accent) 16%, var(--raised));
+  stroke: var(--accent);
+}
+
+.empty-art .gold {
+  fill: color-mix(in srgb, var(--star) 24%, var(--raised));
+  stroke: var(--star);
+  stroke-width: 2.5;
+}
+
+.empty-art .accent {
+  stroke: var(--accent);
+}
+
+.empty-art .bold {
+  stroke-width: 3.5;
+}
+
+.empty-art .grip {
+  stroke-width: 7;
+}
+
+.empty-art .dots {
+  stroke-width: 3;
+  stroke-dasharray: 0.1 7;
+}
+
+.empty-art .soft {
+  stroke: var(--line);
+}
+
+.empty-art .solid {
+  fill: var(--accent);
+  stroke: none;
+}
+
+.empty-art .check {
+  stroke: var(--accent-fg);
+  stroke-width: 2.5;
+}
+
+.empty-art .perf {
+  fill: var(--raised);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 3;
+}
+
+.empty-art .ghost {
+  stroke-dasharray: 3 5;
+}
+
+.empty-art .spark {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* It settles in as the list empties, floats a little, and its sparkles twinkle one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .empty-art {
+    animation: empty-in 480ms var(--ease-out) backwards;
+  }
+
+  .empty-art .float {
+    animation: empty-float 4s ease-in-out infinite;
+  }
+
+  .empty-art .spark {
+    animation: empty-twinkle 2.6s ease-in-out infinite;
+  }
+
+  .empty-art .spark.s1 {
+    animation-delay: 0.9s;
+  }
+
+  .empty-art .spark.s2 {
+    animation-delay: 1.7s;
+  }
+}
+
+@keyframes empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes empty-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes empty-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+}
+
 .small-empty {
   height: 160px;
   min-height: 0;

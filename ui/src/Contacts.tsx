@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject 
 import { displayName, type Correspondent } from './api'
 import { shortDate } from './MessageList'
 import { Avatar } from './Reader'
+import { Empty } from './EmptyArt'
 
 /** The contacts whose name, address or organisation has every word of `filter`, in the order they came. */
 export function filterContacts(contacts: Correspondent[], filter: string) {
@@ -70,7 +71,7 @@ export function Contacts({ contacts, total, filter, index, field, onFilter, onSe
           <span className="spinner" />
         </div>
       ) : !contacts.length ? (
-        <div className="empty">{total ? 'Nobody matches.' : 'The people you write to show here.'}</div>
+        <Empty kind={total ? 'search' : 'people'}>{total ? 'Nobody matches.' : 'The people you write to show here.'}</Empty>
       ) : (
         <div className="list" ref={list} role="listbox" aria-label="People">
           {contacts.map((c, i) => {

@@ -6,6 +6,7 @@ import type { Thread } from './threads'
 import { titled, useKey } from './keys'
 import { useAppearance } from './appearance'
 import { Avatar } from './Reader'
+import { Empty, type EmptyKind } from './EmptyArt'
 
 type Props = {
   threads: Thread[]
@@ -26,6 +27,8 @@ type Props = {
   loading: boolean
   hasMore: boolean
   empty: string
+  /** What the list is empty of, which picks the drawing over the line; a folder's if not said. */
+  emptyKind?: EmptyKind
   /** A line over the rows, such as Trash's Clear Trash. */
   banner?: ReactNode
   onOpen: (index: number) => void
@@ -41,7 +44,7 @@ type Props = {
   onDelete: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -60,7 +63,8 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
     return () => observer.disconnect()
   }, [hasMore, onMore])
 
-  if (!threads.length && (loading || !hasMore)) return <div className="empty">{loading ? <span className="spinner" /> : empty}</div>
+  if (!threads.length && loading) return <div className="empty"><span className="spinner" /></div>
+  if (!threads.length && !hasMore) return <Empty kind={emptyKind}>{empty}</Empty>
 
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
