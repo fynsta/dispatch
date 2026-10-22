@@ -1,0 +1,96 @@
+# Where things are
+
+A map from each feature to the files that hold it, so a session can go straight there instead of reading around.
+Names, not line numbers: search for the function or route named. A feature usually spans a route in
+`server/index.js`, a module beside it in `server/`, a call in `ui/src/api.ts` and a component or a handler in
+`ui/src/App.tsx`. Every module has its test beside it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against
+Dovecot and Mailpit). A new file or a feature that moves updates this map in the same commit.
+
+## The three parts
+
+- `main.js`: the Electron app. Windows (`openWindow`, drafts in their own `openDraft`), the menu (`setMenu`),
+  notifications and replies typed into them (`notify`), mailto:/dispatch: links (`show`), Quick Look, printing and
+  Save as PDF (`print`, `printToFolder`). Tests: `main.test.js`.
+- `server/index.js`: the local HTTP server, `startServer`. Every `/api/…` route, the `/api/events` stream the UI
+  listens to, and what starts with it: sync, IDLE watching, filters, mute sweep, outbox, feeds, calendars. Find a
+  feature's route with `grep -n "'/api/<name>" server/index.js`.
+- `ui/src/App.tsx`: the whole screen's state and every action, keyboard dispatch (`runShortcut`), palette
+  commands (`runCommand`, `…Commands`), and the layout (`return (` near the end). `ui/src/api.ts` has the types
+  shared with the server and one function per route. `ui/src/styles.css` styles everything.
+
+## Mail
+
+| Feature | Server | UI |
+| --- | --- | --- |
+| Accounts, adding, discovering servers | `accounts.js` (store, keychain secrets, settings), `discover.js` | `Accounts.tsx`, `AccountSettings.tsx` |
+| Google / Microsoft sign-in, permissions | `oauth.js` (scopes in `PERMISSIONS`), `apis.js`, `graph.js` | `Access.tsx` |
+| IMAP connections, folders, flags, moves, drafts | `mail.js` | `App.tsx` (`star`, `markDone`, `chooseFolder`, …) |
+| Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
+| Message list, conversations | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts` |
+| Reading, images, dark mail, links | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `imagesAllowed`), `dark.ts` |
+| Show original | `/api/source` | `Source.tsx` |
+| Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
+| S/MIME signing and encryption | `smime.js`, `accounts.js` (`saveSmime`) | `Certificate.tsx` |
+| Search syntax | `query.js` (Gmail-style operators), `cache.js` FTS | `App.tsx` (`openSearch`, `searchFor`) |
+| Folders: make, rename, move, delete, colors | `mail.js`, `outbox.js` (`makeFolder`…) | `Sidebar.tsx`, `folders.ts`, `App.tsx` (`newFolder`…) |
+| Gmail labels | `/api/labels`, `mail.js` | `App.tsx` (`chooseLabels`), `MessageList.tsx` (`Label`) |
+| Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `App.tsx` (`snooze`) |
+| Mute | `mute.js` | `App.tsx` (`toggleMute`) |
+| Block a sender | `block.js` | `App.tsx` (`personCommands`) |
+| Unsubscribe from lists (⌘U) | `unsubscribe.js` | `App.tsx` (`unsubscribe`) |
+| Filters and auto-reply (Gmail, Microsoft, Sieve, own) | `mailbox.js`, `sieve.js`, `rules.js` (Dispatch's own) | `Mailbox.tsx` |
+| Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `App.tsx` (`callOff`, `tryAgain`) |
+| Unread counts, Dock badge | `/api/unread` | `App.tsx` (`refreshUnread`), `main.js` |
+| Logging | `log.js` | |
+
+## Writing
+
+| Feature | Server | UI |
+| --- | --- | --- |
+| Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `Composer.tsx`, `forgotten.ts` |
+| Markdown → HTML mail, quotes | `format.js` | `markdown.ts` (editing shortcuts) |
+| Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
+| Sending, Undo | `send.js`, `/api/send` | `App.tsx` (`send`) |
+| Addresses and suggestions | `/api/contacts` | `AddressInput.tsx` |
+| Send-as identities, signatures | `identities.js` | `Identities.tsx`, `Writing.tsx` |
+| Templates, snippets | `templates.js` | `Writing.tsx` |
+| Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |
+| mailto: and dispatch: links | `/api/events` (`tell`) | `mailto.ts`, `links.ts`, `App.tsx` (`openLink`) |
+| Printing, PDF | `/api/print`, `/api/pdf` | `print.ts`, `main.js` (`print`) |
+
+## People, feeds, calendar, AI
+
+| Feature | Server | UI |
+| --- | --- | --- |
+| Person panel (see [PERSON.md](PERSON.md)) | `person.js`, `/api/person` | `PersonPanel.tsx`, `App.tsx` (`personCommands`, `onPersonKey`) |
+| Pictures of people | `pictures.js` | `Reader.tsx` (`Avatar`) |
+| People / Contacts view | `person.js` (`contactsOf`) | `Contacts.tsx`, `App.tsx` (`onContactsKey`) |
+| RSS / Atom / JSON feeds, OPML | `feeds.js` (store, fetching), `rss.js` (parsing) | `Feeds.tsx`, `Subscribe.tsx` (following one), `Sidebar.tsx` (`FeedsSection`) |
+| Calendars (see [CALENDAR.md](CALENDAR.md)) | `calendars.js` (store), `gcal.js`, `mscal.js`, `caldav.js` | `CalendarView.tsx`, `Calendars.tsx`, `DayPanel.tsx`, `calendar.ts` |
+| iCalendar, recurrence | `ical.js`, `recur.js` | |
+| Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
+| AI providers, keys, usage (see [AI.md](AI.md)) | `ai.js` | `Ai.tsx` (`AiSettings`) |
+| Write / rewrite with AI | `write.js`, `/api/ai/write` | `Ai.tsx` (`WriteBar`) |
+| Summaries, asking a conversation | `summary.js`, `/api/ai/summary` | `Ai.tsx` (`ConversationAsk`) |
+| Asking all mail, AI search | `ask.js`, `/api/ai/ask`, `/api/ai/query` | `Ai.tsx` (`AskMail`) |
+
+## Keys, palette, settings, look
+
+- Shortcuts: every one is defined in `ui/src/keys.ts` (`SHORTCUTS`, `FIXED`), run in `App.tsx` (`runShortcut`),
+  listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`.
+- Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
+  lists).
+- Settings window: `Settings.tsx` (sections in `Section`; General, Appearance, Views), with each section's own file
+  above. Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
+- Appearance and theme: `appearance.ts`; splash: `splash.ts` and `ui/index.html`; tooltips: `Tooltip.tsx`;
+  toolbar buttons: `Toolbar.tsx`.
+
+## Around the app
+
+- Website: `site/` (`index.html`, `reference.html`, `privacy.html`, `terms.html`, `images/`), deployed by
+  `.github/workflows/deploy-site.yml`.
+- Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
+  `examples/`); see AGENTS.md.
+- Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`,
+  `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale), `test/ai-stub.js`.
+- Packaging: `scripts/package.sh`. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.
