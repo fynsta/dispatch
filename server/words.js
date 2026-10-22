@@ -28,6 +28,15 @@ export const GERMAN = {
   'Quit Dispatch': 'Dispatch beenden',
   'Unread mail': 'Ungelesene E-Mails',
   '{n} unread': '{n} ungelesen',
+  // main.js: reminders of tasks, and each morning's.
+  'Untitled task': 'Aufgabe ohne Titel',
+  'Due {time}': 'Fällig {time}',
+  Reminder: 'Erinnerung',
+  Tomorrow: 'Morgen',
+  '“{title}” could not be changed: {error}': '„{title}“ konnte nicht geändert werden: {error}',
+  '1 task due today': '1 Aufgabe heute fällig',
+  '{n} tasks due today': '{n} Aufgaben heute fällig',
+  ' and {n} more': ' und {n} weitere',
   // main.js: the menu bar, its own commands.
   'Settings…': 'Einstellungen…',
   'Appearance…': 'Erscheinungsbild…',

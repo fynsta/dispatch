@@ -211,19 +211,19 @@ function remind(occurrence, { sound = true } = {}) {
  */
 function remindTask(task, { sound = true } = {}) {
   if (!Notification.isSupported()) return
-  const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : null
+  const due = task.due && task.due.length > 10 ? new Date(task.due).toLocaleTimeString(language() === 'de' ? 'de' : undefined, { hour: 'numeric', minute: '2-digit' }) : null
   const notification = new Notification({
-    title: task.title || 'Untitled task',
-    body: [due ? `Due ${due}` : 'Reminder', task.mail?.subject].filter(Boolean).join(' · '),
+    title: task.title || t('Untitled task'),
+    body: [due ? t('Due {time}', { time: due }) : t('Reminder'), task.mail?.subject].filter(Boolean).join(' · '),
     silent: !sound,
     actions: [
-      { type: 'button', text: 'Done' },
-      { type: 'button', text: 'Tomorrow' },
+      { type: 'button', text: t('Done') },
+      { type: 'button', text: t('Tomorrow') },
     ],
   })
   notification.on('click', () => show({ type: 'task', id: task.id }))
   notification.on('action', ({ actionIndex }) =>
-    server.taskAction(task.id, actionIndex === 0 ? 'done' : 'tomorrow').catch((e) => alert(`“${task.title}” could not be changed: ${e.message}`)),
+    server.taskAction(task.id, actionIndex === 0 ? 'done' : 'tomorrow').catch((e) => alert(t('“{title}” could not be changed: {error}', { title: task.title, error: e.message }))),
   )
   notification.on('close', () => notifications.delete(notification))
   notifications.add(notification)
@@ -234,11 +234,11 @@ function remindTask(task, { sound = true } = {}) {
 function tasksDue(due, { sound = true } = {}) {
   if (!Notification.isSupported()) return
   const notification = new Notification({
-    title: due.length === 1 ? '1 task due today' : `${due.length} tasks due today`,
+    title: due.length === 1 ? t('1 task due today') : t('{n} tasks due today', { n: due.length }),
     body: due
       .slice(0, 3)
       .map((t) => t.title)
-      .join(', ') + (due.length > 3 ? ` and ${due.length - 3} more` : ''),
+      .join(', ') + (due.length > 3 ? t(' and {n} more', { n: due.length - 3 }) : ''),
     silent: !sound,
   })
   notification.on('click', () => show({ type: 'task' }))

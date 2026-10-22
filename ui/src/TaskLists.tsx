@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, RotateCw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from './Access'
 import { accountName, api, type Account, type TaskList } from './api'
+import { t } from './i18n'
 import { listColor } from './tasks'
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
@@ -59,17 +60,19 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: false } : a)))
     })
 
+  // The list on this Mac is named by Dispatch, in the language shown.
+  const nameOf = (list: TaskList) => (list.source === 'local' ? t('On this Mac') : list.name)
   const row = (list: TaskList) => (
     <div key={list.id} className="feed-row calendar-row" aria-busy={busy === list.id || undefined}>
       <input
         type="checkbox"
         checked={!list.hidden}
-        aria-label={`Show ${list.name}`}
+        aria-label={t('Show {name}', { name: nameOf(list) })}
         style={{ accentColor: listColor(list, shown) }}
         onChange={(e) => run(list.id, () => api(`tasks/lists/${encodeURIComponent(list.id)}`, { hidden: !e.target.checked }, 'PATCH'))}
       />
       <div className="feed-about">
-        <span>{list.name}</span>
+        <span>{nameOf(list)}</span>
         {list.error && (
           <span className="small feed-error">
             <CircleAlert size={12} /> {list.error}
@@ -83,11 +86,11 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet feeds calendars" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title="Close  Esc">
+        <button className="icon close" onClick={onClose} title={`${t('Close')}  Esc`}>
           <X size={16} />
         </button>
-        <h2>Task lists</h2>
-        <p className="muted small">Accounts’ lists are fetched every five minutes while Dispatch runs, and what you change goes to them.</p>
+        <h2>{t('Task lists')}</h2>
+        <p className="muted small">{t('Accounts’ lists are fetched every five minutes while Dispatch runs, and what you change goes to them.')}</p>
         {lists === null && !error && <span className="spinner" />}
 
         {shown.map((account) => {
@@ -99,28 +102,28 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
                 account.calendar ? (
                   <>
                     {own.map(row)}
-                    {lists && !own.length && <p className="muted small">Its calendar server keeps no task lists.</p>}
+                    {lists && !own.length && <p className="muted small">{t('Its calendar server keeps no task lists.')}</p>}
                   </>
                 ) : (
                   <p className="muted small">
-                    Its task lists show once its calendars do, from the same server.{' '}
+                    {t('Its task lists show once its calendars do, from the same server.')}{' '}
                     <button className="link" onClick={() => (onClose(), onManageCalendars())}>
-                      Manage calendars
+                      {t('Manage calendars')}
                     </button>
                   </p>
                 )
               ) : account.tasks ? (
                 <>
                   {own.map(row)}
-                  {lists && !own.length && <p className="muted small">No lists yet.</p>}
+                  {lists && !own.length && <p className="muted small">{t('No lists yet.')}</p>}
                   <button className="ghost small" disabled={busy !== null} onClick={() => stopFor(account)}>
-                    Stop showing its tasks
+                    {t('Stop showing its tasks')}
                   </button>
                 </>
               ) : (
                 <>
                   <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                    <CircleCheck size={15} /> Show its tasks from {SOURCE[account.kind as keyof typeof SOURCE]}
+                    <CircleCheck size={15} /> {t('Show its tasks from {source}', { source: SOURCE[account.kind as keyof typeof SOURCE] })}
                   </button>
                   {needsAccess === account.id && <AllowAccess account={account} permission="tasks" onAllowed={() => showFor(account)} />}
                 </>
@@ -130,14 +133,14 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
         })}
 
         <section className="calendar-group">
-          <h3>On this Mac</h3>
+          <h3>{t('On this Mac')}</h3>
           {local.map(row)}
         </section>
 
         {error && <div className="error">{error}</div>}
         <div className="feed-actions">
           <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => api('tasks/refresh', {}))}>
-            <RotateCw size={15} /> Fetch all again
+            <RotateCw size={15} /> {t('Fetch all again')}
           </button>
         </div>
       </div>

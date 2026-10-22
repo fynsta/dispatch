@@ -395,4 +395,23 @@ export default {
     'Wähle Dispatch unter „Standard-Apps“ von Windows, die sich gerade geöffnet haben, für MAILTO',
   'Your desktop kept its mail app: pick Dispatch in its Default Applications':
     'Deine Arbeitsumgebung behält ihre E-Mail-App: Wähle Dispatch in ihren Standardanwendungen',
+  // Tasks.
+  'Tasks are off: Settings → Views turns them on.': 'Aufgaben sind aus: Einstellungen → Ansichten schaltet sie ein.',
+  'There is no list {list}; the task goes in the one shown.': 'Es gibt keine Liste {list}; die Aufgabe kommt in die angezeigte.',
+  'That message has no Message-ID to link a task to.': 'Diese E-Mail hat keine Message-ID, mit der sich eine Aufgabe verknüpfen ließe.',
+  'and mark the conversation Done': 'und die Konversation als erledigt markieren',
+  'There is no other list to move it to.': 'Es gibt keine andere Liste, in die sie verschoben werden könnte.',
+  'Move “{title}” to…': '„{title}“ verschieben nach…',
+  'Moved to {list}': 'Nach {list} verschoben',
+  'Task from this conversation': 'Aufgabe aus dieser Konversation',
+  'Suggest tasks from this conversation': 'Aufgaben aus dieser Konversation vorschlagen',
+  'Tasks: {view}': 'Aufgaben: {view}',
+  'Fetch tasks again': 'Aufgaben neu laden',
+  'Turn on Tasks': 'Aufgaben einschalten',
+  'Task': 'Aufgabe',
+  'Another day': 'Anderer Tag',
+  'Another list': 'Andere Liste',
+  'Make a step': 'Zum Schritt machen',
+  'Its conversation': 'Ihre Konversation',
+  'Today, upcoming, anytime, lists': 'Heute, demnächst, irgendwann, Listen',
 } satisfies Record<string, string>

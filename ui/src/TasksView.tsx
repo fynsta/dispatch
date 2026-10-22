@@ -2,7 +2,8 @@ import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
 import { addDays, dayKey, startOfDay } from './calendar'
-import { titled, useKey } from './keys'
+import { locale, phrase, t, tn, tx } from './i18n'
+import { shown, titled, useKey } from './keys'
 import { dueDay, dueOf, dueText, groupsOf, late, listColor, listFor, listName, matches, repeatText, stepsOf, TASK_MODES, tasksOnDay, whereKept, type TaskGroup, type TaskMode } from './tasks'
 import { parseTask, read } from './times'
 
@@ -122,7 +123,7 @@ export function useTaskActions({
         if (next) reload()
       })
       if (next) reload()
-      notify(done ? `Done: ${task.title}${next ? ', the next one is made' : ''}` : `Not done: ${task.title}`, true)
+      notify(done ? (next ? t('Done: {title}, the next one is made', { title: task.title }) : t('Done: {title}', { title: task.title })) : t('Not done: {title}', { title: task.title }), true)
     })
   }
 
@@ -131,7 +132,7 @@ export function useTaskActions({
     try {
       const { gone } = await api<{ gone: Task[] }>(`tasks/${encodeURIComponent(task.id)}`, undefined, 'DELETE')
       remember(() => api<Task>('tasks/restore', { gone }).then(reload))
-      notify(`Deleted ${task.title}`, true)
+      notify(t('Deleted {title}', { title: task.title }), true)
     } catch (e) {
       failed(e)
     }
@@ -148,10 +149,10 @@ export function useTaskActions({
   /** A task made at once: in the account's own list for mail, else the last used; a time on its day where the list keeps one. */
   async function makeNow(fields: TaskFields, mail?: TaskMail) {
     const list = listFor(lists, { accountId: mail?.accountId, last: lastList() })
-    if (!list) throw new Error('There is no list to make it in.')
+    if (!list) throw new Error(t('There is no list to make it in.'))
     const due = fields.due && fields.due.length > 10 && !list.keeps.time ? dayKey(new Date(fields.due)) : fields.due
     const made = await make(list.id, { ...fields, due }, mail)
-    notify(`Made ${made.title} in ${listName(list, accounts)}`, true)
+    notify(t('Made {title} in {list}', { title: made.title, list: listName(list, accounts) }), true)
     return made
   }
 
@@ -166,7 +167,7 @@ export function useTaskActions({
           from={making}
           onMake={async (list, fields, then) => {
             const made = await make(list, fields, making.mail)
-            notify(`Made ${made.title}${made.due ? `, due ${dueText(made.due, new Date(), { full: true }).toLowerCase()}` : ''}`, true)
+            notify(made.due ? t('Made {title}, due {when}', { title: made.title, when: dueText(made.due, new Date(), { full: true, inSentence: true }) }) : t('Made {title}', { title: made.title }), true)
             if (then === 'done') making.andDone?.run()
             if (then === 'show') onShow(made.id)
           }}
@@ -178,7 +179,7 @@ export function useTaskActions({
           task={dating}
           onPick={(due) => {
             change(dating, { due }).then((changed) => changed && remember(() => void change(changed, { due: dating.due })))
-            notify(due ? `Due ${dueText(due, new Date(), { full: true }).toLowerCase()}` : 'No day', true)
+            notify(due ? t('Due {when}', { when: dueText(due, new Date(), { full: true, inSentence: true }) }) : t('No day'), true)
           }}
           onClose={() => setDating(null)}
         />
@@ -188,7 +189,7 @@ export function useTaskActions({
           task={reminding}
           onPick={(remind) => {
             change(reminding, { remind }).then((changed) => changed && remember(() => void change(changed, { remind: reminding.remind })))
-            notify(remind ? `Reminds ${dueText(remind, new Date(), { full: true }).toLowerCase()}` : 'No reminder', true)
+            notify(remind ? t('Reminds {when}', { when: dueText(remind, new Date(), { full: true, inSentence: true }) }) : t('No reminder'), true)
           }}
           onClose={() => setReminding(null)}
         />
@@ -198,7 +199,7 @@ export function useTaskActions({
           task={repeating}
           onPick={(repeat) => {
             change(repeating, { repeat, ...(repeat && !repeating.due && { due: dayKey(new Date()) }) }).then((changed) => changed && remember(() => void change(changed, { repeat: repeating.repeat })))
-            notify(repeat ? `Repeats ${repeatText(repeat).toLowerCase()}` : 'Repeats no more', true)
+            notify(repeat ? t('Repeats: {how}', { how: repeatText(repeat) }) : t('Repeats no more'), true)
           }}
           onClose={() => setRepeating(null)}
         />
@@ -236,7 +237,7 @@ export function QuickTask({
 
   async function make(then: 'close' | 'done' | 'show') {
     if (!list || busy) return
-    if (!line.title.trim()) return setError('Give the task a name, as “Send Anna the contract friday”.')
+    if (!line.title.trim()) return setError(t('Give the task a name, as “Send Anna the contract friday”.'))
     setBusy(true)
     setError(null)
     try {
@@ -264,12 +265,12 @@ export function QuickTask({
           <CirclePlus size={16} />
           <input
             autoFocus
-            aria-label={from.mail ? 'New task from this conversation' : 'New task'}
+            aria-label={from.mail ? t('New task from this conversation') : t('New task')}
             value={text}
             disabled={busy}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => (setText(e.target.value), setError(null))}
-            placeholder="New task… “Send Anna the contract friday 10:00 !”"
+            placeholder={t('New task… “Send Anna the contract friday 10:00 !”')}
           />
         </label>
         <div className="palette-list">
@@ -277,15 +278,15 @@ export function QuickTask({
             <span className="dot" style={{ background: listColor(list ?? undefined, accounts) }} />
             <span className="quick-task-what">
               {line.important && <span className="important">!</span>}
-              {line.title || <span className="muted">Untitled task</span>}
+              {line.title || <span className="muted">{t('Untitled task')}</span>}
             </span>
             <span className="muted">
-              {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : 'No day'}
-              {line.timed && !keepsTime && ` · ${listName(list ?? undefined, accounts)} keeps the day alone`}
+              {due && due.length > 10 ? <Clock size={12} /> : <CalendarDays size={12} />} {due ? dueText(due, new Date(), { full: true }) : t('No day')}
+              {line.timed && !keepsTime && ` · ${t('{list} keeps the day alone', { list: listName(list ?? undefined, accounts) })}`}
             </span>
             {line.repeat && (
               <span className="muted">
-                <Repeat size={12} /> {list?.keeps.repeat === false ? `${listName(list, accounts)} keeps no repeats` : repeatText(line.repeat)}
+                <Repeat size={12} /> {list?.keeps.repeat === false ? t('{list} keeps no repeats', { list: listName(list, accounts) }) : repeatText(line.repeat)}
               </span>
             )}
           </div>
@@ -294,7 +295,7 @@ export function QuickTask({
             <div className="palette-item quick-task-mail">
               <Mail size={13} />
               <span>
-                Linked to <strong>{from.mail.subject || 'the conversation'}</strong>
+                {tx('Linked to {subject}', { subject: <strong key="s">{from.mail.subject || t('the conversation')}</strong> })}
               </span>
             </div>
           )}
@@ -305,14 +306,14 @@ export function QuickTask({
           ) : (
             <div className="palette-item muted small">
               <span>
-                {busy ? <span className="spinner inline" /> : <kbd>↵</kbd>} in {listName(list ?? undefined, accounts)}
+                {tx('{enter} in {list}', { enter: busy ? <span key="k" className="spinner inline" /> : <kbd key="k">↵</kbd>, list: listName(list ?? undefined, accounts) })}
                 {from.andDone && (
                   <>
                     {' '}
-                    · <kbd>⌘↵</kbd> {from.andDone.label}
+                    · <kbd>{shown('⌘↵')}</kbd> {from.andDone.label}
                   </>
                 )}{' '}
-                · <kbd>Tab</kbd> to open it in Tasks
+                · {tx('{tab} to open it in Tasks', { tab: <kbd key="k">Tab</kbd> })}
               </span>
             </div>
           )}
@@ -334,11 +335,11 @@ function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string
   const choices: { label: string; due: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: '', due: typed.timed ? typed.at.toISOString() : dayKey(typed.at), typed: true }] : []),
     ...[
-      { label: 'Today', due: dayKey(today) },
-      { label: 'Tomorrow', due: dayKey(addDays(today, 1)) },
-      { label: 'This weekend', due: dayKey(weekend) },
-      { label: 'Next week', due: dayKey(monday) },
-      { label: 'No day', due: null },
+      { label: t('Today'), due: dayKey(today) },
+      { label: t('Tomorrow'), due: dayKey(addDays(today, 1)) },
+      { label: t('This weekend'), due: dayKey(weekend) },
+      { label: t('Next week'), due: dayKey(monday) },
+      { label: t('No day'), due: null },
     ].filter((c) => !text.trim() || c.label.toLowerCase().includes(text.trim().toLowerCase())),
   ]
   useEffect(() => setIndex(0), [text])
@@ -364,7 +365,7 @@ function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <CalendarDays size={16} />
-          <input autoFocus aria-label="When it is due" value={text} onChange={(e) => setText(e.target.value)} placeholder={`When is “${task.title}” due? Or type “fri”, “3.11. 10:00”`} />
+          <input autoFocus aria-label={t('When it is due')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('When is “{title}” due? Or type “fri”, “3.11. 10:00”', { title: task.title })} />
         </label>
         <div className="palette-list">
           {choices.map((c, i) => (
@@ -373,7 +374,7 @@ function DuePicker({ task, onPick, onClose }: { task: Task; onPick: (due: string
               {!c.typed && c.due && <span className="muted small">{dueText(c.due, now, { full: true })}</span>}
             </div>
           ))}
-          {!choices.length && <div className="palette-item muted">That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”</div>}
+          {!choices.length && <div className="palette-item muted">{t('That is not a day: try “tomorrow”, “fri 10:00” or “3.11.”')}</div>}
         </div>
       </div>
     </div>
@@ -394,11 +395,11 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
   const choices: { label: string; remind: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: '', remind: (typed.timed ? typed.at : at(typed.at, 9)).toISOString(), typed: true }] : []),
     ...[
-      ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: 'When it is due', remind: task.due }] : []),
-      ...(day && at(day, 9) > now ? [{ label: 'That morning', remind: at(day, 9).toISOString() }] : []),
-      ...(now.getHours() < 18 ? [{ label: 'This evening', remind: at(now, 18).toISOString() }] : []),
-      { label: 'Tomorrow morning', remind: at(addDays(now, 1), 9).toISOString() },
-      { label: 'No reminder', remind: null },
+      ...(task.due && task.due.length > 10 && Date.parse(task.due) > now.getTime() ? [{ label: t('When it is due'), remind: task.due }] : []),
+      ...(day && at(day, 9) > now ? [{ label: t('That morning'), remind: at(day, 9).toISOString() }] : []),
+      ...(now.getHours() < 18 ? [{ label: t('This evening'), remind: at(now, 18).toISOString() }] : []),
+      { label: t('Tomorrow morning'), remind: at(addDays(now, 1), 9).toISOString() },
+      { label: t('No reminder'), remind: null },
     ].filter((c) => !text.trim() || c.label.toLowerCase().includes(text.trim().toLowerCase())),
   ]
   useEffect(() => setIndex(0), [text])
@@ -424,7 +425,7 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Bell size={16} />
-          <input autoFocus aria-label="When to remind" value={text} onChange={(e) => setText(e.target.value)} placeholder={`When to remind of “${task.title}”? Or type “fri 9:00”`} />
+          <input autoFocus aria-label={t('When to remind')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('When to remind of “{title}”? Or type “fri 9:00”', { title: task.title })} />
         </label>
         <div className="palette-list">
           {choices.map((c, i) => (
@@ -433,7 +434,7 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
               {!c.typed && c.remind && <span className="muted small">{dueText(c.remind, now, { full: true })}</span>}
             </div>
           ))}
-          {!choices.length && <div className="palette-item muted">That is not a time: try “tomorrow 9:00” or “fri 18:00”.</div>}
+          {!choices.length && <div className="palette-item muted">{t('That is not a time: try “tomorrow 9:00” or “fri 18:00”.')}</div>}
         </div>
       </div>
     </div>
@@ -444,16 +445,13 @@ function RemindPicker({ task, onPick, onClose }: { task: Task; onPick: (remind: 
 function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: string | null) => void; onClose: () => void }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
-  const typed = text.trim() ? parseTask(/^every\b|^(daily|weekly|monthly|yearly)$/i.test(text.trim()) ? text.trim() : `every ${text.trim()}`).repeat : null
+  // What is typed repeats as it says, "3 days" as every 3 days, in English or German.
+  const typed = text.trim() ? (parseTask(text.trim()).repeat ?? parseTask(`every ${text.trim()}`).repeat ?? parseTask(`alle ${text.trim()}`).repeat) : null
   const choices: { label: string; repeat: string | null; typed?: boolean }[] = [
     ...(typed ? [{ label: repeatText(typed), repeat: typed, typed: true }] : []),
     ...[
-      { label: 'Every day', repeat: 'FREQ=DAILY' },
-      { label: 'Every week', repeat: 'FREQ=WEEKLY' },
-      { label: 'Every 2 weeks', repeat: 'FREQ=WEEKLY;INTERVAL=2' },
-      { label: 'Every month', repeat: 'FREQ=MONTHLY' },
-      { label: 'Every year', repeat: 'FREQ=YEARLY' },
-      { label: 'Doesn’t repeat', repeat: null },
+      ...['FREQ=DAILY', 'FREQ=WEEKLY', 'FREQ=WEEKLY;INTERVAL=2', 'FREQ=MONTHLY', 'FREQ=YEARLY'].map((repeat) => ({ label: repeatText(repeat), repeat })),
+      { label: t('Doesn’t repeat'), repeat: null },
     ].filter((c) => !text.trim() || (c.label.toLowerCase().includes(text.trim().toLowerCase()) && c.repeat !== typed)),
   ]
   useEffect(() => setIndex(0), [text])
@@ -479,7 +477,7 @@ function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: 
       <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Repeat size={16} />
-          <input autoFocus aria-label="How it repeats" value={text} onChange={(e) => setText(e.target.value)} placeholder={`How does “${task.title}” repeat? Or type “every 3 days”`} />
+          <input autoFocus aria-label={t('How it repeats')} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('How does “{title}” repeat? Or type “every 3 days”', { title: task.title })} />
         </label>
         <div className="palette-list">
           {choices.map((c, i) => (
@@ -487,7 +485,7 @@ function RepeatPicker({ task, onPick, onClose }: { task: Task; onPick: (repeat: 
               <span>{c.label}</span>
             </div>
           ))}
-          {!choices.length && <div className="palette-item muted">That is not a way to repeat: try “every 3 days” or “every month”.</div>}
+          {!choices.length && <div className="palette-item muted">{t('That is not a way to repeat: try “every 3 days” or “every month”.')}</div>}
         </div>
       </div>
     </div>
@@ -502,8 +500,8 @@ function Tick({ task, onToggle, size = 'row' }: { task: Pick<Task, 'done' | 'tit
       className={size === 'row' ? 'tick' : `tick tick-${size}`}
       role="checkbox"
       aria-checked={Boolean(task.done)}
-      aria-label={task.done ? `Not done: ${task.title}` : `Done: ${task.title}`}
-      title={titled(task.done ? 'Not done' : 'Done', key('task-done'))}
+      aria-label={task.done ? t('Not done: {title}', { title: task.title }) : t('Done: {title}', { title: task.title })}
+      title={titled(task.done ? t('Not done') : t('Done'), key('task-done'))}
       onClick={(e) => (e.stopPropagation(), onToggle())}
     >
       <Check size={size === 'page' ? 13 : size === 'step' ? 9 : 10} strokeWidth={3} />
@@ -522,7 +520,7 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
       <Tick task={task} onToggle={onToggle} />
       <span className="task-title">
         {task.important && (
-          <span className="important" title="Important">
+          <span className="important" title={t('Important')}>
             !
           </span>
         )}
@@ -530,7 +528,7 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
       </span>
       <span className="task-about">
         {task.done ? (
-          <span>Done {dueText(dayKey(new Date(task.done)), now).toLowerCase()}</span>
+          <span>{t('Done {when}', { when: dueText(dayKey(new Date(task.done)), now, { inSentence: true }) })}</span>
         ) : (
           task.due && (
             <span className={['due', late(task, now) && 'late', today && !late(task, now) && 'today'].filter(Boolean).join(' ')}>
@@ -550,7 +548,7 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
           </span>
         )}
         {steps.length > 0 && (
-          <span title="Steps done">
+          <span title={t('Steps done')}>
             <ListChecks size={12} />
             {doneSteps}/{steps.length}
           </span>
@@ -558,7 +556,7 @@ function TaskRow({ task, steps, lists, accounts, showList, selected, onSelect, o
         {task.mail && (
           <span className="from" title={task.mail.subject ?? undefined}>
             <Mail size={12} />
-            {task.mail.subject || 'From mail'}
+            {task.mail.subject || t('From mail')}
           </span>
         )}
       </span>
@@ -615,53 +613,53 @@ function TaskPage({
     <article className="task-page" aria-label={task.title}>
       <div className="task-heading">
         <Tick task={task} onToggle={() => actions.toggleDone(task)} size="page" />
-        <input ref={titleField} className="task-title-input" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => leave(e, saveTitle)} />
+        <input ref={titleField} className="task-title-input" aria-label={t('Title')} value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => leave(e, saveTitle)} />
       </div>
       <div className="task-fields">
-        <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled('When it is due', key('task-due'))} onClick={() => actions.pickDue(task)}>
+        <button className={task.due && late(task, now) ? 'task-field late' : 'task-field'} title={titled(t('When it is due'), key('task-due'))} onClick={() => actions.pickDue(task)}>
           {task.due && task.due.length > 10 ? <Clock size={13} /> : <CalendarDays size={13} />}
-          {task.due ? dueText(task.due, now, { full: true }) : <span className="muted">No day</span>}
+          {task.due ? dueText(task.due, now, { full: true }) : <span className="muted">{t('No day')}</span>}
           {key('task-due') && <kbd>{key('task-due')}</kbd>}
         </button>
-        <button className="task-field" title={titled('Move to another list', key('task-list'))} onClick={() => onPickList(task)}>
+        <button className="task-field" title={titled(t('Move to another list'), key('task-list'))} onClick={() => onPickList(task)}>
           <span className="list-tag" style={listStyle(listColor(list, accounts))}>
             {listName(list, accounts)}
           </span>
           {key('task-list') && <kbd>{key('task-list')}</kbd>}
         </button>
         {list?.keeps.repeat !== false && !task.parent && (
-          <button className="task-field" title="How it repeats" onClick={() => actions.pickRepeat(task)}>
+          <button className="task-field" title={t('How it repeats')} onClick={() => actions.pickRepeat(task)}>
             <Repeat size={13} />
-            {task.repeat ? repeatText(task.repeat) : <span className="muted">Doesn’t repeat</span>}
+            {task.repeat ? repeatText(task.repeat) : <span className="muted">{t('Doesn’t repeat')}</span>}
           </button>
         )}
         {list?.keeps.reminder !== false && !task.parent && (
-          <button className="task-field" title="When to remind" onClick={() => actions.pickRemind(task)}>
+          <button className="task-field" title={t('When to remind')} onClick={() => actions.pickRemind(task)}>
             <Bell size={13} />
-            {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">No reminder</span>}
+            {task.remind ? dueText(task.remind, now, { full: true }) : <span className="muted">{t('No reminder')}</span>}
           </button>
         )}
         {list?.keeps.important !== false && !task.parent && (
-          <button className="task-field" aria-pressed={task.important} title={titled(task.important ? 'Not important' : 'Important', key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
+          <button className="task-field" aria-pressed={task.important} title={titled(task.important ? t('Not important') : t('Important'), key('task-important'))} onClick={() => actions.change(task, { important: !task.important })}>
             <span className={task.important ? 'important' : 'muted'}>!</span>
-            {task.important ? 'Important' : <span className="muted">Not important</span>}
+            {task.important ? t('Important') : <span className="muted">{t('Not important')}</span>}
           </button>
         )}
       </div>
 
       <section className="task-section">
-        <h3>Notes</h3>
-        <textarea className="task-notes" aria-label="Notes" placeholder="Notes" rows={Math.max(2, notes.split('\n').length)} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} onKeyDown={(e) => leave(e, saveNotes)} />
+        <h3>{t('Notes')}</h3>
+        <textarea className="task-notes" aria-label={t('Notes')} placeholder={t('Notes')} rows={Math.max(2, notes.split('\n').length)} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} onKeyDown={(e) => leave(e, saveNotes)} />
       </section>
 
       {!task.parent && (
         <section className="task-section">
-          <h3>Steps</h3>
+          <h3>{t('Steps')}</h3>
           {steps.map((s) => (
             <div key={s.id} className="step" data-done={s.done ? '' : undefined}>
               <Tick task={s} onToggle={() => actions.toggleDone(s)} size="step" />
               <span>{s.title}</span>
-              <button className="icon small" title="Delete the step" aria-label={`Delete ${s.title}`} onClick={() => actions.remove(s)}>
+              <button className="icon small" title={t('Delete the step')} aria-label={t('Delete {title}', { title: s.title })} onClick={() => actions.remove(s)}>
                 <X size={12} />
               </button>
             </div>
@@ -669,8 +667,8 @@ function TaskPage({
           <label className="step add">
             <Plus size={14} />
             <input
-              aria-label="Add a step"
-              placeholder="Add a step"
+              aria-label={t('Add a step')}
+              placeholder={t('Add a step')}
               value={step}
               onChange={(e) => setStep(e.target.value)}
               onKeyDown={(e) => {
@@ -687,12 +685,12 @@ function TaskPage({
 
       {task.mail && (
         <section className="task-section">
-          <h3>From the conversation</h3>
-          <button className="task-mail" title={titled('Open the conversation', key('task-mail'))} onClick={() => onOpenMail(task.mail!)}>
+          <h3>{t('From the conversation')}</h3>
+          <button className="task-mail" title={titled(t('Open the conversation'), key('task-mail'))} onClick={() => onOpenMail(task.mail!)}>
             <Mail size={15} />
-            <strong>{task.mail.subject || 'The conversation it was made from'}</strong>
-            {task.mail.date && <time>{new Date(task.mail.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time>}
-            <span className="muted">{task.mail.from ? `From ${task.mail.from}` : 'Opens where it is now'}</span>
+            <strong>{task.mail.subject || t('The conversation it was made from')}</strong>
+            {task.mail.date && <time>{new Date(task.mail.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</time>}
+            <span className="muted">{task.mail.from ? t('From {name}', { name: task.mail.from }) : t('Opens where it is now')}</span>
           </button>
         </section>
       )}
@@ -709,10 +707,10 @@ function TaskPage({
 export type TasksHandle = { act: (id: string) => boolean; show: (id: string) => void; setMode: (mode: TaskMode) => void }
 
 const EMPTY: Record<TaskMode, string> = {
-  today: 'Nothing is due today.',
-  upcoming: 'Nothing is due from tomorrow on.',
-  anytime: 'Every task has a day.',
-  lists: 'There are no tasks.',
+  today: phrase('Nothing is due today.'),
+  upcoming: phrase('Nothing is due from tomorrow on.'),
+  anytime: phrase('Every task has a day.'),
+  lists: phrase('There are no tasks.'),
 }
 
 /**
@@ -833,8 +831,9 @@ export const TasksView = forwardRef<
   }))
 
   const fold = (key: string) => setUnfolded((u) => (u.has(key) ? new Set([...u].filter((k) => k !== key)) : new Set([...u, key])))
-  const heading = finding !== null ? 'Find' : TASK_MODES.find((m) => m.mode === mode)!.label
-  const subtitle = finding !== null ? null : mode === 'today' ? now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : mode === 'upcoming' ? 'from tomorrow' : mode === 'anytime' ? 'without a day' : `${lists.length} ${lists.length === 1 ? 'list' : 'lists'}`
+  const heading = finding !== null ? t('Find') : t(TASK_MODES.find((m) => m.mode === mode)!.label)
+  const subtitle =
+    finding !== null ? null : mode === 'today' ? now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }) : mode === 'upcoming' ? t('from tomorrow') : mode === 'anytime' ? t('without a day') : tn(lists.length, '{n} list', '{n} lists')
   const shownCount = groups.reduce((n, g) => n + g.tasks.length, 0)
 
   return (
@@ -849,8 +848,8 @@ export const TasksView = forwardRef<
             <input
               ref={findField}
               autoFocus
-              aria-label="Find tasks"
-              placeholder="Find tasks by their words"
+              aria-label={t('Find tasks')}
+              placeholder={t('Find tasks by their words')}
               value={finding}
               onChange={(e) => setFinding(e.target.value)}
               onKeyDown={(e) => {
@@ -858,25 +857,25 @@ export const TasksView = forwardRef<
                 else if (e.key === 'Enter' || e.key === 'ArrowDown') (e.preventDefault(), e.currentTarget.blur())
               }}
             />
-            <button className="icon small" title="Close  Esc" aria-label="Close" onClick={() => setFinding(null)}>
+            <button className="icon small" title={titled(t('Close'), 'Esc')} aria-label={t('Close')} onClick={() => setFinding(null)}>
               <X size={14} />
             </button>
           </label>
         ) : (
-          <div className="segmented" role="group" aria-label="Show">
+          <div className="segmented" role="group" aria-label={t('Show')}>
             {TASK_MODES.map((m) => (
-              <button key={m.mode} aria-pressed={mode === m.mode} title={titled(m.label, key(`tasks-${m.mode}`))} onClick={() => switchTo(m.mode)}>
-                {m.label}
+              <button key={m.mode} aria-pressed={mode === m.mode} title={titled(t(m.label), key(`tasks-${m.mode}`))} onClick={() => switchTo(m.mode)}>
+                {t(m.label)}
               </button>
             ))}
           </div>
         )}
         {finding === null && (
-          <button className="icon" title={titled('Find tasks', key('task-find'))} aria-label="Find tasks" onClick={() => (setFinding(''), setTimeout(() => findField.current?.focus()))}>
+          <button className="icon" title={titled(t('Find tasks'), key('task-find'))} aria-label={t('Find tasks')} onClick={() => (setFinding(''), setTimeout(() => findField.current?.focus()))}>
             <Search size={16} />
           </button>
         )}
-        <button className="icon" title="Manage task lists" aria-label="Manage task lists" onClick={onManage}>
+        <button className="icon" title={t('Manage task lists')} aria-label={t('Manage task lists')} onClick={onManage}>
           <Settings2 size={16} />
         </button>
       </header>
@@ -886,7 +885,7 @@ export const TasksView = forwardRef<
         </div>
       ) : (
         <div className="tasks-body">
-          <div className="tasks-list" ref={list} role="listbox" aria-label="Tasks">
+          <div className="tasks-list" ref={list} role="listbox" aria-label={t('Tasks')}>
             {groups.map((g) => (
               <div key={g.key} className="task-group-block">
                 {(groups.length > 1 || mode !== 'anytime') && (
@@ -899,17 +898,17 @@ export const TasksView = forwardRef<
                       g.label
                     )}{' '}
                     <span className="muted">{g.detail ?? (g.tasks.length || '')}</span>
-                    {g.list?.error && <span className="danger" title={g.list.error}> could not be fetched</span>}
+                    {g.list?.error && <span className="danger" title={g.list.error}> {t('could not be fetched')}</span>}
                   </div>
                 )}
                 {g.tasks.map((t) => (
                   <TaskRow key={t.id} task={t} steps={stepsOf(all, t.id)} lists={lists} accounts={accounts} showList={mode !== 'lists' && !finding} selected={t.id === selected} onSelect={() => setSelected(t.id)} onOpen={() => (setSelected(t.id), setTimeout(() => titleField.current?.focus()))} onToggle={() => actions.toggleDone(t)} />
                 ))}
-                {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">Nothing to do here.</div>}
+                {!g.tasks.length && mode === 'lists' && !finding && <div className="task-none muted">{t('Nothing to do here.')}</div>}
                 {g.done && g.done.length > 0 && !finding?.trim() && (
                   <button className="task-folded" aria-expanded={unfolded.has(g.key)} onClick={() => fold(g.key)}>
                     {unfolded.has(g.key) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                    {g.done.length} done{mode === 'today' ? ' today' : ''}
+                    {mode === 'today' ? tn(g.done.length, '{n} done today', '{n} done today') : tn(g.done.length, '{n} done', '{n} done')}
                   </button>
                 )}
                 {(unfolded.has(g.key) || finding?.trim()) &&
@@ -918,10 +917,10 @@ export const TasksView = forwardRef<
             ))}
             {!shownCount && !rows.length && (
               <div className="tasks-empty">
-                <p>{finding?.trim() ? 'No task has those words.' : EMPTY[mode]}</p>
+                <p>{finding?.trim() ? t('No task has those words.') : t(EMPTY[mode])}</p>
                 {!finding && (
                   <button className="ghost" onClick={() => actions.create()}>
-                    <Plus size={14} /> New task {key('task-new') && <kbd>{key('task-new')}</kbd>}
+                    <Plus size={14} /> {t('New task')} {key('task-new') && <kbd>{key('task-new')}</kbd>}
                   </button>
                 )}
               </div>
@@ -932,7 +931,7 @@ export const TasksView = forwardRef<
               <TaskPage key={picked.id} task={picked} all={all} lists={lists} accounts={accounts} actions={actions} titleField={titleField} onOpenMail={onOpenMail} onPickList={onPickList} />
             ) : (
               <div className="empty">
-                <span>{rows.length ? 'Pick a task to see it here' : ''}</span>
+                <span>{rows.length ? t('Pick a task to see it here') : ''}</span>
               </div>
             )}
           </div>
@@ -947,14 +946,14 @@ export function TaskStrip({ task, onToggle, onOpen }: { task: Task; onToggle: ()
   const key = useKey()
   const now = new Date()
   return (
-    <div className="task-strip" role="note" aria-label={`Task: ${task.title}`}>
+    <div className="task-strip" role="note" aria-label={t('Task: {title}', { title: task.title })}>
       <Tick task={task} onToggle={onToggle} />
       <span className="what">
         <strong>{task.title}</strong>
-        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>due {dueText(task.due, now, { full: true }).replace(/^(Today|Tomorrow|Yesterday)/, (d) => d.toLowerCase())}</span>}
+        {task.due && <span className={late(task, now) ? 'due late' : 'due'}>{t('due {when}', { when: dueText(task.due, now, { full: true, inSentence: true }) })}</span>}
       </span>
-      <button className="ghost" title={titled('Open in Tasks', key('tasks'))} onClick={onOpen}>
-        Open in Tasks
+      <button className="ghost" title={titled(t('Open in Tasks'), key('tasks'))} onClick={onOpen}>
+        {t('Open in Tasks')}
       </button>
     </div>
   )
@@ -971,12 +970,12 @@ export function DayTasks({ day, data, accounts, actions, onOpen }: { day: Date; 
   if (!shown.length) return null
   return (
     <>
-      {shown.map((t) => (
-        <div key={t.id} className="day-task" data-done={t.done ? '' : undefined} style={listStyle(listColor(data?.lists.find((l) => l.id === t.list), accounts))}>
-          <Tick task={t} onToggle={() => actions.toggleDone(t)} size="step" />
-          <button className={late(t, now) ? 'day-task-title late' : 'day-task-title'} title={`${t.title}${t.due ? ` · ${dueText(t.due, now, { full: true })}` : ''}`} onClick={() => onOpen(t)}>
-            {t.due && t.due.length > 10 && !late(t, now) && <span className="muted">{dueText(t.due, now)} </span>}
-            {t.title}
+      {shown.map((task) => (
+        <div key={task.id} className="day-task" data-done={task.done ? '' : undefined} style={listStyle(listColor(data?.lists.find((l) => l.id === task.list), accounts))}>
+          <Tick task={task} onToggle={() => actions.toggleDone(task)} size="step" />
+          <button className={late(task, now) ? 'day-task-title late' : 'day-task-title'} title={task.due ? `${task.title} · ${dueText(task.due, now, { full: true })}` : task.title} onClick={() => onOpen(task)}>
+            {task.due && task.due.length > 10 && !late(task, now) && <span className="muted">{dueText(task.due, now)} </span>}
+            {task.title}
           </button>
         </div>
       ))}

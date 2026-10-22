@@ -381,11 +381,11 @@ export function Sidebar({
             </div>
           )}
           {tasks && (
-            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled('Tasks', key('tasks'))} aria-label={rail ? 'Tasks' : undefined} onClick={onTasks}>
+            <button className={tasksOpen ? 'item on' : 'item'} aria-current={tasksOpen || undefined} title={titled(t('Tasks'), key('tasks'))} aria-label={rail ? t('Tasks') : undefined} onClick={onTasks}>
               <CircleCheck size={15} />
-              <span className="name">Tasks</span>
+              <span className="name">{t('Tasks')}</span>
               {tasksDue > 0 && (
-                <span className="count" title="Due today or overdue">
+                <span className="count" title={t('Due today or overdue')}>
                   {tasksDue}
                 </span>
               )}

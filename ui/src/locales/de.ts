@@ -32,6 +32,8 @@ import Sidebar from './de/Sidebar'
 import Source from './de/Source'
 import Subscribe from './de/Subscribe'
 import Toolbar from './de/Toolbar'
+import TaskLists from './de/TaskLists'
+import TasksView from './de/TasksView'
 import Tour from './de/Tour'
 import When from './de/When'
 import Writing from './de/Writing'
@@ -42,6 +44,7 @@ import Folders from './de/folders'
 import Keys from './de/keys'
 import Links from './de/links'
 import Print from './de/print'
+import Tasks from './de/tasks'
 import Times from './de/times'
 
 /** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
@@ -79,6 +82,8 @@ export const TABLES: Record<string, Record<string, string>> = {
   Source: Source,
   Subscribe: Subscribe,
   Toolbar: Toolbar,
+  TaskLists: TaskLists,
+  TasksView: TasksView,
   Tour: Tour,
   When: When,
   Writing: Writing,
@@ -89,6 +94,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   keys: Keys,
   links: Links,
   print: Print,
+  tasks: Tasks,
   times: Times,
 }
 

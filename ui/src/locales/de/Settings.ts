@@ -99,4 +99,12 @@ export default {
   'System follows Windows as it changes between light and dark.': 'System folgt Windows, wenn es zwischen hell und dunkel wechselt.',
   'System follows your desktop as it changes between light and dark.':
     'System folgt deiner Arbeitsumgebung, wenn sie zwischen hell und dunkel wechselt.',
+  // Tasks.
+  'Tasks due today': 'Heute fällige Aufgaben',
+  'Never': 'Nie',
+  'Each morning at {time}': 'Jeden Morgen um {time}',
+  'One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.': 'Eine Mitteilung, was an dem Tag fällig und was überfällig ist. Aufgaben mit Erinnerung oder einer Uhrzeit erinnern dann, mit „Erledigt“ und „Morgen“.',
+  'Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.': 'Deine Aufgaben auf diesem Mac und die deiner Konten, in der Seitenleiste, der Befehlspalette und bei den E-Mails, aus denen sie stammen. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts; die Aufgaben auf diesem Mac bleiben.',
+  'Tasks in the calendar': 'Aufgaben im Kalender',
+  'Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.': 'Jede Aufgabe an ihrem Tag, über den Stunden, im Kalender und im Tag neben den E-Mails; heute auch die überfälligen.',
 } satisfies Record<string, string>

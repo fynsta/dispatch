@@ -379,7 +379,7 @@ export function ConversationAsk({ items, subject, onTasks, onClose }: { items: S
         <input ref={field} value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={onKeyDown} placeholder={t('Ask about this conversation…')} aria-label={t('Ask about this conversation')} />
         {onTasks && (
           <button type="button" className="ghost small" onClick={onTasks}>
-            <CircleCheck size={14} /> Suggest tasks
+            <CircleCheck size={14} /> {t('Suggest tasks')}
           </button>
         )}
         <span className="muted small">
@@ -441,18 +441,18 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
   }
 
   const when = (due: string) =>
-    new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(due.length > 10 && { hour: 'numeric', minute: '2-digit' }) }).format(new Date(due.length > 10 ? due : `${due}T00:00:00`))
+    new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...(due.length > 10 && { hour: 'numeric', minute: '2-digit' }) }).format(new Date(due.length > 10 ? due : `${due}T00:00:00`))
   return (
-    <section className="ai-panel ai-tasks" aria-label="Suggested tasks" tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
+    <section className="ai-panel ai-tasks" aria-label={t('Suggested tasks')} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
       <p className="ai-answer">
         <Sparkles size={14} />
-        {error ? <span className="error">{error}</span> : !suggestions ? <span className="muted">Looking for what this asks of you…</span> : suggestions.length ? 'What this conversation asks of you:' : 'Nothing here asks anything of you.'}
+        {error ? <span className="error">{error}</span> : !suggestions ? <span className="muted">{t('Looking for what this asks of you…')}</span> : suggestions.length ? t('What this conversation asks of you:') : t('Nothing here asks anything of you.')}
       </p>
       {suggestions && suggestions.length > 0 && (
-        <div className="suggested" role="listbox" aria-label="Tasks to make">
+        <div className="suggested" role="listbox" aria-label={t('Tasks to make')}>
           {suggestions.map((s, i) => (
             <div key={i} role="option" aria-selected={i === picked} className="suggested-task" data-selected={i === picked || undefined} data-made={made.has(i) || undefined} onMouseEnter={() => setPicked(i)} onClick={() => make(i)}>
-              {made.has(i) ? <Check size={14} className="made" aria-label="Made" /> : <CircleCheck size={14} />}
+              {made.has(i) ? <Check size={14} className="made" aria-label={t('Made')} /> : <CircleCheck size={14} />}
               <span className="suggested-title">{s.title}</span>
               {s.due && (
                 <span className="muted small">
@@ -465,7 +465,7 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
       )}
       <div className="write-bar">
         <span className="muted small">
-          <kbd>↵</kbd> makes it, linked to this conversation · <kbd>Tab</kbd> changes it first · <kbd>Esc</kbd> closes
+          {tx('{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes', { enter: <kbd key="e">↵</kbd>, tab: <kbd key="t">Tab</kbd>, esc: <kbd key="x">Esc</kbd> })}
         </span>
       </div>
     </section>

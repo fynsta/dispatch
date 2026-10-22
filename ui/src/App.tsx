@@ -131,7 +131,7 @@ import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
 import { TaskListSettings } from './TaskLists'
 import { TaskStrip, TasksView, useTaskActions, type TaskData, type TasksHandle } from './TasksView'
-import { dueCount, listColor, listName, taskMark, tasksByMail } from './tasks'
+import { dueCount, listColor, listName, TASK_MODES, taskMark, tasksByMail } from './tasks'
 
 type Overlay =
   | { name: 'palette'; text?: string; commands?: Command[]; placeholder?: string; typed?: (text: string) => Command | null }
@@ -1733,7 +1733,7 @@ export function App() {
     }
     if ('tasks' in target) {
       const asked = target.tasks
-      if (!tasksOn) return notify('Tasks are off: Settings → Views turns them on.', false, 6000)
+      if (!tasksOn) return notify(t('Tasks are off: Settings → Views turns them on.'), false, 6000)
       if (composing) return notify('Send or close this message first.', false, 6000)
       if (asked.action === 'tasks') {
         setOverlay(null)
@@ -1744,7 +1744,7 @@ export function App() {
       const lists = taskData?.lists ?? []
       const named = (l: TaskList) => [l.id, l.name, listName(l, accounts ?? [])].some((n) => n.toLowerCase() === asked.list.toLowerCase())
       const list = asked.list ? lists.find(named) : undefined
-      if (asked.list && !list) notify(`There is no list ${asked.list}; the task goes in the one shown.`, false, 6000)
+      if (asked.list && !list) notify(t('There is no list {list}; the task goes in the one shown.', { list: asked.list }), false, 6000)
       return taskActions.create({ text: asked.title, due: asked.due, notes: asked.notes, list: list?.id })
     }
     if ('compose' in target) return writeLink(target.compose.accountId, target.compose.from, target.compose.mail)
@@ -2612,20 +2612,20 @@ export function App() {
   function taskFrom(thread: Thread | undefined) {
     if (!tasksOn || !thread || isFeed(thread)) return false
     const mail = mailOf(thread)
-    if (!mail) return notify('That message has no Message-ID to link a task to.'), true
+    if (!mail) return notify(t('That message has no Message-ID to link a task to.')), true
     const subject = (thread.subject || '').replace(/^((re|fwd?|aw|wg|sv|vs)\s*:\s*)+/i, '').trim()
-    taskActions.create({ text: subject, mail, andDone: { label: 'and mark the conversation Done', run: () => markDone([thread]) } })
+    taskActions.create({ text: subject, mail, andDone: { label: t('and mark the conversation Done'), run: () => markDone([thread]) } })
     return true
   }
 
   /** V in Tasks: another list for a task, from the palette. */
   function chooseTaskList(task: Task) {
     const lists = (taskData?.lists ?? []).filter((l) => l.writable && !l.hidden && l.id !== task.list)
-    if (!lists.length) return notify('There is no other list to move it to.')
+    if (!lists.length) return notify(t('There is no other list to move it to.'))
     setOverlay({
       name: 'palette',
-      placeholder: `Move “${task.title}” to…`,
-      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, accounts ?? []), group: 'Lists', swatch: listColor(l, accounts ?? []), run: () => void taskActions.change(task, { list: l.id }).then((moved) => moved && notify(`Moved to ${listName(l, accounts ?? [])}`)) })),
+      placeholder: t('Move “{title}” to…', { title: task.title }),
+      commands: lists.map((l) => ({ id: `task-list ${l.id}`, label: listName(l, accounts ?? []), group: t('Lists'), swatch: listColor(l, accounts ?? []), run: () => void taskActions.change(task, { list: l.id }).then((moved) => moved && notify(t('Moved to {list}', { list: listName(l, accounts ?? []) }))) })),
     })
   }
 
@@ -3094,21 +3094,21 @@ export function App() {
 
   /** Tasks' commands, while they are on: what shows them, and what moves about them while they show. */
   const taskCommands = (): Command[] => [
-    { id: 'tasks', label: 'Tasks', group: 'Tasks', keys: k('tasks'), run: openTasks },
-    { id: 'new-task', label: 'New task', group: 'Tasks', keys: k('new-task'), run: () => taskActions.create() },
-    ...(!elsewhere && mailOnly && current ? [{ id: 'task', label: 'Task from this conversation', group: 'Tasks', keys: k('task'), run: () => void taskFrom(targets()[0]) }] : []),
-    ...(openThread && mailOnly && settings.ai?.ready ? [{ id: 'ai-tasks', label: 'Suggest tasks from this conversation', group: 'Tasks', run: () => void reader.current?.act('ai-tasks') }] : []),
+    { id: 'tasks', label: t('Tasks'), group: t('Tasks'), keys: k('tasks'), run: openTasks },
+    { id: 'new-task', label: t('New task'), group: t('Tasks'), keys: k('new-task'), run: () => taskActions.create() },
+    ...(!elsewhere && mailOnly && current ? [{ id: 'task', label: t('Task from this conversation'), group: t('Tasks'), keys: k('task'), run: () => void taskFrom(targets()[0]) }] : []),
+    ...(openThread && mailOnly && settings.ai?.ready ? [{ id: 'ai-tasks', label: t('Suggest tasks from this conversation'), group: t('Tasks'), run: () => void reader.current?.act('ai-tasks') }] : []),
     ...(tasksOpen
       ? (['today', 'upcoming', 'anytime', 'lists'] as const).map((mode) => ({
           id: `tasks-${mode}`,
-          label: `Tasks: ${mode[0].toUpperCase()}${mode.slice(1)}`,
-          group: 'Tasks',
+          label: t('Tasks: {view}', { view: t(TASK_MODES.find((m) => m.mode === mode)!.label) }),
+          group: t('Tasks'),
           keys: k(`tasks-${mode}`),
           run: () => tasksView.current?.setMode(mode),
         }))
       : []),
-    { id: 'task-lists', label: 'Manage task lists', group: 'Tasks', run: () => setOverlay({ name: 'task-lists' }) },
-    { id: 'tasks-refresh', label: 'Fetch tasks again', group: 'Tasks', run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
+    { id: 'task-lists', label: t('Manage task lists'), group: t('Tasks'), run: () => setOverlay({ name: 'task-lists' }) },
+    { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
   ]
 
   const commands: Command[] = [
@@ -3116,7 +3116,7 @@ export function App() {
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
     ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
-    ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: 'Turn on Tasks', group: 'Tasks', run: () => openSettings('views') }]),
+    ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
@@ -3471,7 +3471,7 @@ export function App() {
         <header className="top">
           {sidebar.hidden && <Action icon={<PanelLeftOpen size={18} />} label={t('Show sidebar')} keys={k('sidebar')} onClick={toggleSidebar} />}
           {/* Where this is: the sidebar and the search field show it, so it shows only without them, but screen readers always hear it. */}
-          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? 'Tasks' : title}</h1>
+          <h1 className={sidebar.hidden && !search ? 'where' : 'visually-hidden'}>{calendarOpen ? t('Calendar') : tasksOpen ? t('Tasks') : title}</h1>
           {sidebar.hidden && !search && subtitle && !elsewhere && <span className="where-in muted">{subtitle}</span>}
           {elsewhere ? null : openThread ? (
             <div className="actions">
@@ -3482,7 +3482,7 @@ export function App() {
               <Action icon={<Trash2 size={18} />} label={t('Delete')} keys={k('delete')} onClick={() => remove([openThread], t('Deleted'))} />
               {mailOnly && <Action icon={<Clock size={18} />} label={t('Snooze')} keys={k('snooze')} onClick={() => snooze([openThread])} />}
               <Action icon={<Star size={18} className={openThread.starred ? 'star' : undefined} />} label={t('Star')} keys={k('star')} onClick={() => star([openThread])} />
-              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label="Task" keys={k('task')} onClick={() => taskFrom(openThread)} />}
+              {mailOnly && tasksOn && <Action icon={<CircleCheck size={18} />} label={t('Task')} keys={k('task')} onClick={() => taskFrom(openThread)} />}
               <Action icon={<Mail size={18} />} label={t('Mark unread')} keys={k('read')} onClick={() => toggleRead([{ ...openThread, seen: true }])} />
               {mailOnly && (
                 <>
@@ -3748,18 +3748,18 @@ export function App() {
           </footer>
         ) : tasksOpen ? (
           <footer className="hints">
-            {hint('Done', 'task-done')}
-            {hint('Another day', 'task-due')}
-            {hint('Another list', 'task-list')}
+            {hint(t('Done'), 'task-done')}
+            {hint(t('Another day'), 'task-due')}
+            {hint(t('Another list'), 'task-list')}
             <span>
-              <kbd>↵</kbd> Edit
+              <kbd>↵</kbd> {t('Edit')}
             </span>
             <span>
-              <kbd>Tab</kbd> Make a step
+              <kbd>Tab</kbd> {t('Make a step')}
             </span>
-            {hint('Its conversation', 'task-mail')}
-            {hint('New task', 'task-new')}
-            {hint('Today, upcoming, anytime, lists', 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists')}
+            {hint(t('Its conversation'), 'task-mail')}
+            {hint(t('New task'), 'task-new')}
+            {hint(t('Today, upcoming, anytime, lists'), 'tasks-today', 'tasks-upcoming', 'tasks-anytime', 'tasks-lists')}
           </footer>
         ) : inContacts && !openThread ? (
           <footer className="hints">

@@ -1,5 +1,6 @@
 import { hueOf, shortName, type Account, type Task, type TaskList } from './api'
 import { addDays, dayKey, msOf, sameDay, startOfDay } from './calendar'
+import { locale, phrase, t } from './i18n'
 import { clock, type TaskLine } from './times'
 
 /*
@@ -10,10 +11,10 @@ import { clock, type TaskLine } from './times'
 /** The ways the Tasks view shows them, ⌘1 to ⌘4. */
 export type TaskMode = 'today' | 'upcoming' | 'anytime' | 'lists'
 export const TASK_MODES: { mode: TaskMode; label: string }[] = [
-  { mode: 'today', label: 'Today' },
-  { mode: 'upcoming', label: 'Upcoming' },
-  { mode: 'anytime', label: 'Anytime' },
-  { mode: 'lists', label: 'Lists' },
+  { mode: 'today', label: phrase('Today') },
+  { mode: 'upcoming', label: phrase('Upcoming') },
+  { mode: 'anytime', label: phrase('Anytime') },
+  { mode: 'lists', label: phrase('Lists') },
 ]
 
 /** A group of tasks under its heading: `late` for those overdue. Done tasks fold away under `done`. */
@@ -29,20 +30,21 @@ export function late(task: Pick<Task, 'due' | 'done'>, now = new Date()) {
   return timed(task) ? msOf(task.due) < now.getTime() : dueDay(task)! < startOfDay(now)
 }
 
-const short = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, options).format(date)
+const short = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(), options).format(date)
 
 /**
  * When a task is due, as a row says it: "10:00" today, "Today", "Tomorrow", "Fri" within the week, "Tue 20 Oct" otherwise,
- * with its time when it has one. `full` says "Today, 10:00" for one today too.
+ * with its time when it has one. `full` says "Today, 10:00" for one today too; `inSentence` "today" and "tomorrow", as
+ * they read inside one, in English and in German alike.
  */
-export function dueText(due: string, now = new Date(), { full = false } = {}) {
+export function dueText(due: string, now = new Date(), { full = false, inSentence = false } = {}) {
   const at = new Date(msOf(due))
   const days = Math.round((startOfDay(at).getTime() - startOfDay(now).getTime()) / 86_400_000)
   const time = due.length > 10 ? clock(at) : null
   if (days === 0 && time && !full) return time
-  const day =
-    days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : days > 1 && days < 7 ? short(at, { weekday: 'long' }) : short(at, { weekday: 'short', day: 'numeric', month: 'short', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
-  return time ? `${day}, ${time}` : day
+  const near = { 0: inSentence ? t('today') : t('Today'), 1: inSentence ? t('tomorrow') : t('Tomorrow'), [-1]: inSentence ? t('yesterday') : t('Yesterday') }[days]
+  const day = near ?? (days > 1 && days < 7 ? short(at, { weekday: 'long' }) : short(at, { weekday: 'short', day: 'numeric', month: 'short', ...(at.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }))
+  return time ? t('{day}, {time}', { day, time }) : day
 }
 
 /** A day or time as a task keeps it: a day as YYYY-MM-DD, a time as an instant. */
@@ -51,17 +53,18 @@ export const dueOf = (line: Pick<TaskLine, 'due' | 'timed'>) => (!line.due ? nul
 /** Where a list keeps its tasks, as a sentence about a task says it. */
 export function whereKept(list: TaskList | undefined, accounts: Account[]) {
   const account = accounts.find((a) => a.id === list?.source)
-  if (!list || list.kind === 'local') return 'Kept on this Mac, in Dispatch alone.'
-  const of = account ? ` of ${account.email}` : ''
-  if (list.kind === 'google') return `In ${list.name}${of}, in Google Tasks, where Gmail and your phone see it too.`
-  if (list.kind === 'microsoft') return `In ${list.name}${of}, in Microsoft To Do, where Outlook and your phone see it too.`
-  return `In ${list.name}${of}, on its server, where its other apps see it too.`
+  if (!list || list.kind === 'local') return t('Kept on this Mac, in Dispatch alone.')
+  const vars = { list: list.name, account: account?.email ?? '' }
+  if (list.kind === 'google') return t('In {list} of {account}, in Google Tasks, where Gmail and your phone see it too.', vars)
+  if (list.kind === 'microsoft') return t('In {list} of {account}, in Microsoft To Do, where Outlook and your phone see it too.', vars)
+  return t('In {list} of {account}, on its server, where its other apps see it too.', vars)
 }
 
 /** A list as the views name it: its account's short name and its own, or "On this Mac". */
 export function listName(list: TaskList | undefined, accounts: Account[]) {
-  if (!list) return 'No list'
-  if (list.source === 'local') return list.name
+  if (!list) return t('No list')
+  // The list on this Mac is named by Dispatch, in the language shown.
+  if (list.source === 'local') return t('On this Mac')
   const account = accounts.find((a) => a.id === list.source)
   return account ? `${shortName(account, accounts)} · ${list.name}` : list.name
 }
@@ -113,11 +116,11 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
     const due = open.filter((t) => !late(t, now) && t.due && sameDay(dueDay(t)!, today))
     const done = tasks.filter((t) => t.done && sameDay(new Date(t.done), now)).sort((a, b) => a.done!.localeCompare(b.done!))
     return [
-      ...(overdue.length ? [{ key: 'overdue', label: 'Overdue', late: true, tasks: overdue }] : []),
-      { key: 'today', label: 'Today', tasks: due, done },
+      ...(overdue.length ? [{ key: 'overdue', label: t('Overdue'), late: true, tasks: overdue }] : []),
+      { key: 'today', label: t('Today'), tasks: due, done },
     ]
   }
-  if (mode === 'anytime') return [{ key: 'anytime', label: 'No day', tasks: open.filter((t) => !t.due) }]
+  if (mode === 'anytime') return [{ key: 'anytime', label: t('No day'), tasks: open.filter((t) => !t.due) }]
   if (mode === 'upcoming') {
     const groups = new Map<string, TaskGroup>()
     for (const task of open.filter((t) => t.due && dueDay(t)! > today)) {
@@ -125,7 +128,7 @@ export function groupsOf(mode: TaskMode, all: Task[], lists: TaskList[], now = n
       const days = Math.round((day.getTime() - today.getTime()) / 86_400_000)
       const group: Omit<TaskGroup, 'tasks'> =
         days < 8
-          ? { key: dayKey(day), label: days === 1 ? 'Tomorrow' : short(day, { weekday: 'long' }), detail: short(day, { weekday: days === 1 ? 'short' : undefined, day: 'numeric', month: 'short' }) }
+          ? { key: dayKey(day), label: days === 1 ? t('Tomorrow') : short(day, { weekday: 'long' }), detail: short(day, { weekday: days === 1 ? 'short' : undefined, day: 'numeric', month: 'short' }) }
           : { key: `${day.getFullYear()}-${day.getMonth()}`, label: short(day, { month: 'long', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }) }
       if (!groups.has(group.key)) groups.set(group.key, { ...group, tasks: [] })
       groups.get(group.key)!.tasks.push(task)
@@ -151,17 +154,18 @@ export function tasksByMail(tasks: Task[]) {
   return found
 }
 
-const EVERY: Record<string, [string, string]> = { DAILY: ['day', 'days'], WEEKLY: ['week', 'weeks'], MONTHLY: ['month', 'months'], YEARLY: ['year', 'years'] }
-
 /** How a task repeats, as people say it: "Every week", "Every 2 days". */
 export function repeatText(rule: string) {
   const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/) ?? []
-  const [one, many] = EVERY[freq] ?? ['time', 'times']
-  return Number(interval) > 1 ? `Every ${interval} ${many}` : `Every ${one}`
+  const n = Number(interval)
+  if (freq === 'DAILY') return n > 1 ? t('Every {n} days', { n }) : t('Every day')
+  if (freq === 'WEEKLY') return n > 1 ? t('Every {n} weeks', { n }) : t('Every week')
+  if (freq === 'MONTHLY') return n > 1 ? t('Every {n} months', { n }) : t('Every month')
+  return n > 1 ? t('Every {n} years', { n }) : t('Every year')
 }
 
 /** What a conversation's task is, for its mark in the list. */
-export const taskMark = (task: Task) => `Task: ${task.title}${task.due ? `, due ${dueText(task.due, new Date(), { full: true }).toLowerCase()}` : ''}`
+export const taskMark = (task: Task) => (task.due ? t('Task: {title}, due {when}', { title: task.title, when: dueText(task.due, new Date(), { full: true, inSentence: true }) }) : t('Task: {title}', { title: task.title }))
 
 /**
  * The tasks a day shows in the calendar: those due that day, but steps, those due at a time first. Those overdue and not

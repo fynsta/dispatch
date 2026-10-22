@@ -347,3 +347,17 @@ describe('parseTask, repeating', () => {
     expect(task('Read every page')).toEqual({ title: 'Read every page', due: null, repeat: null })
   })
 })
+
+describe('parseTask, repeating, in German', () => {
+  const task = (text: string) => {
+    const t = parseTask(text, now)
+    return { title: t.title, due: t.due?.getTime() ?? null, repeat: t.repeat }
+  }
+
+  it('reads how a task repeats in German too', () => {
+    expect(task('Blumen gießen jede Woche')).toMatchObject({ title: 'Blumen gießen', repeat: 'FREQ=WEEKLY' })
+    expect(task('Backup täglich')).toMatchObject({ title: 'Backup', repeat: 'FREQ=DAILY' })
+    expect(task('Review alle 2 Wochen')).toMatchObject({ title: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
+    expect(task('Teamnotizen jeden Montag')).toEqual({ title: 'Teamnotizen', due: at(10, 26, 0).getTime(), repeat: 'FREQ=WEEKLY' })
+  })
+})

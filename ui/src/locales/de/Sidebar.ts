@@ -21,4 +21,6 @@ export default {
   'Manage feeds': 'Feeds verwalten',
   'Fold {folder}': '{folder} zuklappen',
   'Unfold {folder}': '{folder} aufklappen',
+  // Tasks.
+  'Due today or overdue': 'Heute fällig oder überfällig',
 } satisfies Record<string, string>

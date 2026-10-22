@@ -285,30 +285,35 @@ function timeIn(words: string[], now: Date): { at: Date; timed: boolean; rest: s
  */
 export type TaskLine = { title: string; due: Date | null; timed: boolean; important: boolean; repeat: string | null }
 
+// English and German: "weeks", "Wochen", "täglich".
 const FREQS: [RegExp, string][] = [
-  [/^(d|days?|daily)$/, 'DAILY'],
-  [/^(w|wks?|weeks?|weekly)$/, 'WEEKLY'],
-  [/^(months?|monthly)$/, 'MONTHLY'],
-  [/^(y|yrs?|years?|yearly|annually)$/, 'YEARLY'],
+  [/^(d|days?|daily|tage?n?|täglich)$/, 'DAILY'],
+  [/^(w|wks?|weeks?|weekly|wochen?|wöchentlich)$/, 'WEEKLY'],
+  [/^(months?|monthly|monate?n?|monatlich)$/, 'MONTHLY'],
+  [/^(y|yrs?|years?|yearly|annually|jahre?n?|jährlich)$/, 'YEARLY'],
 ]
+// What starts a repeat: "every", or in German "jeden", "jede", "jedes" and "alle" (alle 2 Wochen).
+const EVERY_WORD = /^(every|jede[nsr]?|alle)$/
+const OTHER = /^(other|zweite[nr]?)$/
 
 /**
  * How a line says a task repeats, and the words left without it: "daily", "weekly", "every day", "every 2 weeks", or
- * "every monday", which is weekly and leaves "monday" for the day it is first due.
+ * "every monday", which is weekly and leaves "monday" for the day it is first due; and in German, "täglich", "jede Woche",
+ * "alle 2 Tage", "jeden Montag".
  */
 function repeatIn(words: string[]): { repeat: string | null; rest: string[] } {
   for (let i = 0; i < words.length; i++) {
     const word = words[i].toLowerCase()
-    const alone = /^(daily|weekly|monthly|yearly|annually)$/.test(word) && FREQS.find(([p]) => p.test(word))
+    const alone = /^(daily|weekly|monthly|yearly|annually|täglich|wöchentlich|monatlich|jährlich)$/.test(word) && FREQS.find(([p]) => p.test(word))
     if (alone) return { repeat: `FREQ=${alone[1]}`, rest: words.filter((_, j) => j !== i) }
-    if (word !== 'every' || i + 1 >= words.length) continue
-    const count = /^\d+$/.test(words[i + 1]) ? Number(words[i + 1]) : /^other$/i.test(words[i + 1]) ? 2 : 1
-    const at = count > 1 || /^other$/i.test(words[i + 1]) ? i + 2 : i + 1
+    if (!EVERY_WORD.test(word) || i + 1 >= words.length) continue
+    const count = /^\d+$/.test(words[i + 1]) ? Number(words[i + 1]) : OTHER.test(words[i + 1].toLowerCase()) ? 2 : 1
+    const at = count > 1 || OTHER.test(words[i + 1].toLowerCase()) ? i + 2 : i + 1
     const unit = words[at]?.toLowerCase() ?? ''
     const freq = FREQS.find(([p]) => p.test(unit))?.[1]
     const rule = (f: string) => `FREQ=${f}${count > 1 ? `;INTERVAL=${count}` : ''}`
     if (freq) return { repeat: rule(freq), rest: [...words.slice(0, i), ...words.slice(at + 1)] }
-    if (DAYS.some((d) => unit.startsWith(d))) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
+    if (DAYS.some((d) => unit.startsWith(d)) || new RegExp(`^(${WOCHENTAGE})$`).test(unit)) return { repeat: rule('WEEKLY'), rest: [...words.slice(0, i), ...words.slice(at)] }
   }
   return { repeat: null, rest: words }
 }

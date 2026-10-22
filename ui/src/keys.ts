@@ -28,7 +28,7 @@ const anywhere = shortcut(phrase('Move around'), ANYWHERE)
 const act = shortcut(phrase('Act'), MAIL)
 const goTo = shortcut(phrase('Go to'), ANYWHERE)
 const calendar = shortcut(phrase('Calendar'), ['calendar'])
-const tasks = shortcut('Tasks', ['tasks'])
+const tasks = shortcut(phrase('Tasks'), ['tasks'])
 const more = shortcut(phrase('More'), MAIL)
 
 // Their labels and groups are in English; `t` gives them in the language shown, where they show.
@@ -76,8 +76,8 @@ export const SHORTCUTS: Shortcut[] = [
   // In the calendar, C makes an event instead.
   act('compose', phrase('Compose'), 'C'),
   shortcut(phrase('Act'), ANYWHERE)('new-event', phrase('New event'), 'B'),
-  shortcut(phrase('Act'), ANYWHERE)('new-task', 'New task', '⇧T'),
-  act('task', 'Task from this conversation', 'T'),
+  shortcut(phrase('Act'), ANYWHERE)('new-task', phrase('New task'), '⇧T'),
+  act('task', phrase('Task from this conversation'), 'T'),
   shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
   act('reply-all', phrase('Reply all'), 'A'),
@@ -86,7 +86,7 @@ export const SHORTCUTS: Shortcut[] = [
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),
 
   goTo('calendar', phrase('Calendar'), 'G C'),
-  goTo('tasks', 'Tasks', 'G K'),
+  goTo('tasks', phrase('Tasks'), 'G K'),
   goTo('inbox', phrase('Inbox'), 'G I'),
   goTo('contacts', phrase('People'), 'G P'),
   goTo('go-starred', phrase('Starred'), 'G S'),
@@ -116,21 +116,21 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-maybe', phrase('Going: Maybe'), 'M'),
   calendar('calendar-no', phrase('Going: No'), 'N'),
 
-  tasks('task-next', 'Next task', 'J'),
-  tasks('task-previous', 'Previous task', 'K'),
-  tasks('task-open', 'Edit a task', 'O'),
-  tasks('task-done', 'Done / not done', 'E'),
-  tasks('task-due', 'When it is due', 'H'),
-  tasks('task-list', 'Move to another list', 'V'),
-  tasks('task-important', 'Important', '!'),
-  tasks('task-delete', 'Delete a task', '#', '⌘⌫'),
-  tasks('task-mail', 'Open its conversation', '⇧O'),
-  tasks('task-new', 'New task here', 'C'),
-  tasks('task-find', 'Find tasks', '/'),
-  tasks('tasks-today', 'Today', '⌘1'),
-  tasks('tasks-upcoming', 'Upcoming', '⌘2'),
-  tasks('tasks-anytime', 'Anytime', '⌘3'),
-  tasks('tasks-lists', 'Lists', '⌘4'),
+  tasks('task-next', phrase('Next task'), 'J'),
+  tasks('task-previous', phrase('Previous task'), 'K'),
+  tasks('task-open', phrase('Edit a task'), 'O'),
+  tasks('task-done', phrase('Done / not done'), 'E'),
+  tasks('task-due', phrase('When it is due'), 'H'),
+  tasks('task-list', phrase('Move to another list'), 'V'),
+  tasks('task-important', phrase('Important'), '!'),
+  tasks('task-delete', phrase('Delete a task'), '#', '⌘⌫'),
+  tasks('task-mail', phrase('Open its conversation'), '⇧O'),
+  tasks('task-new', phrase('New task here'), 'C'),
+  tasks('task-find', phrase('Find tasks'), '/'),
+  tasks('tasks-today', phrase('Today'), '⌘1'),
+  tasks('tasks-upcoming', phrase('Upcoming'), '⌘2'),
+  tasks('tasks-anytime', phrase('Anytime'), '⌘3'),
+  tasks('tasks-lists', phrase('Lists'), '⌘4'),
 
   shortcut(phrase('More'), ANYWHERE)('refresh', phrase('Refresh'), '⌘R'),
   more('source', phrase('Show original'), '⌥⌘U'),

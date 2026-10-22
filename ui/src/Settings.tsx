@@ -263,12 +263,12 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           {settings.tasks !== false && (
             <>
               <Choice
-                label="Tasks due today"
+                label={t('Tasks due today')}
                 value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
-                options={[['off', 'Never'], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((t) => [t, `Each morning at ${t}`] as [string, string])]}
+                options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
                 onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
               />
-              <Hint>One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.</Hint>
+              <Hint>{t('One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.')}</Hint>
             </>
           )}
 
@@ -398,12 +398,12 @@ export function ViewSettings({
           </button>
         )}
       </Hint>
-      <Switch label="Tasks" checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.</Hint>
+      <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
+      <Hint>{t('Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.')}</Hint>
       {settings.tasks !== false && settings.calendar !== false && (
         <>
-          <Switch label="Tasks in the calendar" checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
-          <Hint>Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.</Hint>
+          <Switch label={t('Tasks in the calendar')} checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
+          <Hint>{t('Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.')}</Hint>
         </>
       )}
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />

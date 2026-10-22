@@ -47,4 +47,10 @@ export default {
   ' or ': ' oder ',
   'Change shortcuts': 'Kurzbefehle ändern',
   'Send password-protected / as it is': 'Mit Passwort geschützt / so senden, wie sie ist',
+  // Tasks.
+  'New task, anywhere': 'Neue Aufgabe, überall',
+  'Task from a conversation': 'Aufgabe aus einer Konversation',
+  'Next / previous task, also ↓ / ↑': 'Nächste / vorherige Aufgabe, auch ↓ / ↑',
+  'Make it a step of the task above': 'Zum Schritt der Aufgabe darüber machen',
+  'Today / upcoming / anytime / lists': 'Heute / demnächst / irgendwann / Listen',
 } satisfies Record<string, string>

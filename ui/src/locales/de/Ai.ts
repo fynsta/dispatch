@@ -69,4 +69,13 @@ export default {
     'Erstellt auf {link}. Verschlüsselt auf diesem Computer gesichert, mit einem Schlüssel, den Windows für dein Konto aufbewahrt.',
   'Made at {link}. Kept encrypted on this computer, with a key your keyring keeps.':
     'Erstellt auf {link}. Verschlüsselt auf diesem Computer gesichert, mit einem Schlüssel aus deinem Schlüsselbund.',
+  // Tasks the AI suggests from a conversation.
+  'Suggest tasks': 'Aufgaben vorschlagen',
+  'Suggested tasks': 'Vorgeschlagene Aufgaben',
+  'Looking for what this asks of you…': 'Ich suche, worum du hier gebeten wirst…',
+  'What this conversation asks of you:': 'Worum dich diese Konversation bittet:',
+  'Nothing here asks anything of you.': 'Hier wirst du um nichts gebeten.',
+  'Tasks to make': 'Aufgaben zum Anlegen',
+  'Made': 'Angelegt',
+  '{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes': '{enter} legt sie an, mit dieser Konversation verknüpft · {tab} ändert sie zuerst · {esc} schließt',
 } satisfies Record<string, string>

@@ -79,4 +79,17 @@ export default {
   'Open in the browser: a feed item’s page, or the page a message points to': 'Im Browser öffnen: die Seite eines Feed-Beitrags oder die Seite, auf die eine Nachricht verweist',
   'Save this search': 'Diese Suche sichern',
   '{key} is the system’s': '{key} ist für das System reserviert',
+  // Tasks.
+  'New task': 'Neue Aufgabe',
+  'Next task': 'Nächste Aufgabe',
+  'Previous task': 'Vorherige Aufgabe',
+  'Edit a task': 'Aufgabe bearbeiten',
+  'Done / not done': 'Erledigt / nicht erledigt',
+  'When it is due': 'Wann sie fällig ist',
+  'Move to another list': 'In eine andere Liste verschieben',
+  'Important': 'Wichtig',
+  'Delete a task': 'Aufgabe löschen',
+  'Open its conversation': 'Ihre Konversation öffnen',
+  'New task here': 'Neue Aufgabe hier',
+  'Find tasks': 'Aufgaben finden',
 } satisfies Record<string, string>
