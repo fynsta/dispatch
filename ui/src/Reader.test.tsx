@@ -103,7 +103,36 @@ describe('the conversation', () => {
     const first = mail({ seen: true, date: day(1) })
     const draft = mail({ draft: true, seen: true, from: self, date: day(2) })
     open([first], { conversation: [first, draft] })
-    expect(opened()[0].querySelector('.draft-tag')).toHaveTextContent('Draft')
+    expect(opened()[1].querySelector('.draft-tag')).toHaveTextContent('Draft')
+    expect(opened()[1]).toHaveClass('is-draft')
+  })
+
+  it('offers to edit or send a draft, and not for a message sent', () => {
+    const first = mail({ seen: true, date: day(1) })
+    const draft = mail({ draft: true, seen: true, from: self, date: day(2) })
+    const onDraft = vi.fn()
+    open([first], { conversation: [first, draft], onDraft })
+    expect(opened()[0].querySelector('.draft-actions')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onDraft.mock.calls.map(([m, send]) => [m.id, send])).toEqual([[draft.id, false], [draft.id, true]])
+  })
+
+  it('keeps the message it was opened from the one N and P are on, with an answer after it', () => {
+    const first = mail({ seen: true, date: day(1) })
+    const answer = mail({ seen: true, from: self, date: day(2) })
+    const c = { current: null as ReaderControl | null }
+    open([first], { conversation: [first, answer], control: c })
+    expect(c.current!.focused()).toBe(first)
+    expect(opened()).toHaveLength(2)
+  })
+
+  it('says nothing about images in a draft', async () => {
+    const first = mail({ seen: true, date: day(1) })
+    const draft = mail({ folder: 'Drafts', draft: true, seen: true, from: self, date: day(2), messageId: '<d@test>' })
+    open([first, draft], { conversation: [first, draft] }, { '<d@test>': { html: '<html><body><img src="https://images.example.com/a.png"></body></html>' } })
+    await waitFor(() => expect(opened()[1].querySelector('iframe')).not.toBeNull())
+    expect(screen.queryByText(/Images are off/)).toBeNull()
   })
 
   it('shows a folded draft as Draft', () => {
@@ -111,8 +140,8 @@ describe('the conversation', () => {
     const draft = mail({ draft: true, seen: true, from: self, date: day(2), snippet: 'half a thought' })
     const last = mail({ seen: true, date: day(3) })
     open([first], { conversation: [first, draft, last] })
-    expect(folded()[1]).toHaveTextContent('Draft')
-    expect(folded()[1]).not.toHaveTextContent('half a thought')
+    expect(folded()[0]).toHaveTextContent('Draft')
+    expect(folded()[0]).not.toHaveTextContent('half a thought')
   })
 
   it('says who a message went to', () => {

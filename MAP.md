@@ -37,6 +37,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Empty lists: a drawing over the line that says so | | `EmptyArt.tsx` (`Empty`, `emptyKindOf`), `MessageList.tsx` (`empty`), `Contacts.tsx`, `App.tsx` (`emptyKind`) |
 | Panel sizes dragged at their edges | `accounts.js` (`settings.sizes`) | `Sash.tsx` (`snap`), `App.tsx` (`SIZES`, `sash`, `panelFits`, `panelMax`, `SIDEBAR_RAIL`, the `…_HIDE` sizes), `Sidebar.tsx` (`rail`) |
 | Reading, images, dark mail, links, wide mail | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `fitWidth`, `imagesAllowed`), `dark.ts` |
+| Drafts in a conversation: boxed, Edit draft and Send; the conversation opens on the message it was clicked from | | `Reader.tsx` (`onDraft`, `start`, `is-draft`), `App.tsx` (`editDraft`) |
 | Quoted replies behind ••• | | `quotes.ts`, `Reader.tsx` (`MessageBody`) |
 | The page a message points to (schema.org ViewAction, ⇧O), in the reader and the list | `actions.js`, `sources.js`, `cache.js` (`action`, `fillActions`), `sync.js` | `Reader.tsx` (`MessageBody`), `MessageList.tsx` (`actionOf`), `App.tsx` (`openInBrowser`) |
 | Attachments: Quick Look, Save all into one folder | `/api/quicklook`, `/api/attachments/save`, `save-files.js` (numbering names), `main.js` (`chooseFolder`) | `Reader.tsx` (`MessageBody`), `App.tsx` (`saveAttachments`, `withFiles`) |

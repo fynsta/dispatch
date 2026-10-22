@@ -1192,6 +1192,31 @@ main {
   font-weight: 600;
 }
 
+/* A draft in a conversation: dashed and tinted, to read as unsent, with what to do with it below. */
+.message.is-draft {
+  margin: var(--s3) 0;
+  padding: var(--s4);
+  border: 1px dashed var(--danger);
+  border-radius: var(--radius, 8px);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.message.is-draft[data-focused]::before {
+  top: var(--s4);
+}
+
+.draft-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.draft-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
 .who .draft-tag {
   margin-left: var(--s2);
 }

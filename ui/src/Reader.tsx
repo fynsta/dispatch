@@ -1,4 +1,4 @@
-import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, Pencil, Send, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
@@ -49,6 +49,8 @@ type Props = {
   onLoaded: (summary: Summary, message: Message) => void
   onTrust: (address: string) => void
   onReply: (kind: ReplyKind) => void
+  /** A draft in the conversation: Edit opens it in the composer, Send sends it as it is. */
+  onDraft?: (draft: Summary, send: boolean) => void
   /** Shows an attachment in Quick Look, where the Mac app offers it. */
   onQuickLook?: (summary: Summary, index: number) => void
   /** Save all clicked under a message with more than one attachment, to save them all in one folder. */
@@ -69,15 +71,18 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
   const unread = useRef(new Set(thread.messages.filter((m) => !m.seen).map((m) => m.id)))
   const [toggled, setToggled] = useState(new Map<string, boolean>())
-  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m === list.at(-1))
+  const isOpen = (m: Summary) => toggled.get(m.id) ?? (unread.current.has(m.id) || m.id === start.current || m === list.at(-1))
   // N and P go from message to message, starting at the first unread one, or else the newest.
-  const [focusId, setFocusId] = useState(() => thread.messages.find((m) => !m.seen)?.id ?? null)
+  // Where the conversation is opened from, a message of the folder it was clicked in, stays the one they are on, even when
+  // an answer came after it.
+  const [focusId, setFocusId] = useState(() => (thread.messages.find((m) => !m.seen) ?? thread.latest).id)
+  const start = useRef(focusId)
   const found = list.findIndex((m) => m.id === focusId)
   const focused = found >= 0 ? found : list.length - 1
   const root = useRef<HTMLDivElement>(null)
@@ -131,6 +136,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     if (focusedMessage) onFocused?.(focusedMessage)
   }, [focusedMessage?.id])
 
+  // Once the whole conversation is there, with answers after the message it was opened from, it shows that one first.
+  useEffect(() => {
+    if (conversation && list.at(-1)?.id !== start.current) root.current?.querySelector(`[data-id="${CSS.escape(start.current)}"]`)?.scrollIntoView({ block: 'start' })
+  }, [conversation])
+
   useEffect(() => {
     const id = scrollTo.current
     if (!id) return
@@ -183,7 +193,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
             // The marker for N and P shows where there is more than one message to go between.
             const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined }
             return isOpen(m) ? (
-              <section key={m.id} className="message" {...marks}>
+              <section key={m.id} className={m.draft ? 'message is-draft' : 'message'} {...marks}>
                 <div
                   className="meta"
                   onClick={list.length > 1 ? () => toggle(m) : undefined}
@@ -226,6 +236,16 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
                   isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} />
+                {m.draft && onDraft && (
+                  <div className="draft-actions">
+                    <button className="primary" onClick={() => onDraft(m, false)}>
+                      <Pencil size={14} /> {t('Edit draft')}
+                    </button>
+                    <button onClick={() => onDraft(m, true)}>
+                      <Send size={14} /> {t('Send')}
+                    </button>
+                  </div>
+                )}
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -417,7 +437,7 @@ function MessageBody({
       )}
       {message.security && <SecurityNote security={message.security} />}
       {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} />}
-      {message.html && !trusted && hasRemoteContent(message.html) && (
+      {message.html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />
           <span>{t('Images are off to prevent tracking.')}</span>

@@ -942,9 +942,12 @@ export function App() {
     setReading(true)
   }
 
-  async function editDraft(m: Summary) {
+  /** Opens a draft in the composer, or with `now` sends it as it is. */
+  async function editDraft(m: Summary, now = false) {
     try {
-      showDraft({ draft: await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`) })
+      const draft = await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
+      if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
+      else showDraft({ draft })
     } catch (e) {
       notify((e as Error).message)
     }
@@ -4016,6 +4019,7 @@ export function App() {
               }}
               onTrust={trust}
               onReply={reply}
+              onDraft={editDraft}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
               onSaveAll={saveAttachments}
               onFocused={(m) => (setFocusedMessage(m), setPersonPicked(null))}
