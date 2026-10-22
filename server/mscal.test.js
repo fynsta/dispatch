@@ -20,6 +20,8 @@ let changes
 let gone
 let asked
 let base
+// Events Graph gives by their ID, as /me/events/<id>: series, and occurrences changed alone.
+let stored
 // Writes are kept in `written`, as { method, path, body }, and answered as Graph does.
 let written = []
 const server = createServer(async (req, res) => {
@@ -33,6 +35,8 @@ const server = createServer(async (req, res) => {
     return send(req.method === 'POST' ? 201 : 200, req.method === 'POST' ? { id: 'made' } : {})
   }
   asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
+  const byId = url.pathname.match(/^\/me\/events\/([^/]+)$/)
+  if (byId && stored[decodeURIComponent(byId[1])]) return send(200, stored[decodeURIComponent(byId[1])])
   if (url.pathname === '/me/events/standup-series')
     return send(200, { id: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon), numberOfOccurrences: 4 } } })
   if (url.pathname === '/me/calendars') return send(200, { value: list })
@@ -90,6 +94,7 @@ beforeEach(() => {
   gone = new Set()
   asked = []
   written = []
+  stored = {}
   oauth.accessToken.mockImplementation(async () => 'token')
   saveCalendarChoices({ subscriptions: [], names: {}, colors: {}, hidden: [] })
   calendars.open(mkdtempSync(join(tmpdir(), 'dispatch-mscal-')))
@@ -127,6 +132,27 @@ describe('Microsoft calendars', () => {
     expect(tripFound).toMatchObject({ allDay: true, start: day(soon + 2 * 24 * HOUR), end: day(soon + 4 * 24 * HOUR) })
     expect(calendars.event(standup.id)).toMatchObject({ meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { name: 'Anna', address: 'anna@northwind.test' } })
     expect(calendars.event(lunchFound.id)).toMatchObject({ description: 'See you there.' })
+  })
+
+  it('gives occurrences of a series, which the delta sends with no more than their times, the title and the rest of their series', async () => {
+    // As Graph sends them: an occurrence names its series and has its times; one changed alone is fetched itself.
+    const bare = (n, type = 'occurrence') => ({ id: `planning-${n}`, type, seriesMasterId: 'planning-series', start: graphTime(soon + n * 7 * 24 * HOUR), end: graphTime(soon + n * 7 * 24 * HOUR + HOUR) })
+    stored['planning-series'] = {
+      ...weekly(0, { id: 'planning-series', type: 'seriesMaster', iCalUId: 'planning@outlook', subject: 'Batch planning', location: { displayName: 'Room 2' }, body: { contentType: 'text', content: 'Agenda in the drive.' }, reminderMinutesBeforeStart: 10, isReminderOn: true }),
+      recurrence: { pattern: { type: 'weekly', interval: 1 } },
+    }
+    stored['planning-1'] = { ...stored['planning-series'], ...bare(1, 'exception'), iCalUId: 'planning@outlook', subject: 'Batch planning, with mentors', originalStart: new Date(soon + 7 * 24 * HOUR).toISOString() }
+    occurrences['AAMk-cal'] = [bare(0), bare(1, 'exception'), bare(2), { ...bare(3), seriesMasterId: 'gone-series' }]
+    await calendars.refreshNow()
+    expect(summaries()).toEqual(['Batch planning', 'Batch planning, with mentors', 'Batch planning', ''])
+    const [first, changed, third] = found()
+    expect(first).toMatchObject({ uid: 'planning@outlook', location: 'Room 2', repeats: true, answer: 'tentative', busy: true })
+    expect(third).toMatchObject({ uid: 'planning@outlook', start: new Date(soon + 14 * 24 * HOUR).toISOString() })
+    expect(changed.start).toBe(new Date(soon + 7 * 24 * HOUR).toISOString())
+    expect(calendars.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminder: 10, meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
+    // The series is asked for once a sync, and not again for occurrences with a title of their own.
+    expect(asked.filter((a) => a.path === '/me/events/planning-series')).toHaveLength(1)
+    expect(asked.filter((a) => a.path === '/me/events/planning-1')).toHaveLength(1)
   })
 
   it('reads all of an event’s notes, not the preview of them, as text from HTML too', async () => {

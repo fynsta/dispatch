@@ -1,0 +1,23 @@
+{
+  "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" },
+  "signature": "Mila",
+  "allowed": { "mila@fieldwork.test": ["calendars"] },
+  "calendars": {
+    "mila@fieldwork.test": [
+      {
+        "name": "Calendar",
+        "color": "#0078d4",
+        "events": [
+          { "summary": "Autumn Cohort office hours", "day": -7, "at": "10:00", "minutes": 60, "location": "Room 2.01", "weeks": 6 },
+          { "summary": "Team standup", "day": -6, "at": "09:00", "minutes": 15, "weeks": 6 },
+          { "summary": "Build Days check-in", "day": -4, "at": "16:00", "minutes": 30, "location": "Teams", "weeks": 6 },
+          { "summary": "Pitch Night rehearsal", "day": 2, "at": "14:00", "minutes": 90, "location": "Main hall" },
+          { "summary": "Coffee with Lena", "day": 1, "at": "12:30", "minutes": 45, "location": "Café Rosa" }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Pitch Night rehearsal", "text": "Hi Mila,\n\nsee you on Thursday for the rehearsal.\n\nLena", "minutesAgo": 90 }
+  ]
+}

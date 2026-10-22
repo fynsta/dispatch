@@ -128,8 +128,36 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     return answer({ error: { message: 'Not in the demo.' } }, 404)
   }
 
+  // A Microsoft account's calendars through Graph, as the seed gives them. An event with `weeks` repeats weekly that many
+  // times, and its occurrences come from the delta as Graph sends them: no more than their times and their series, which
+  // /me/events/<id> gives.
+  function outlookCalendar(path, url, email) {
+    const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
+    const mine = calendarsOf(email).map((c, i) => ({ ...c, id: `AAMk-cal${i}` }))
+    const series = new Map()
+    const viewOf = (calendar) =>
+      (calendar.events ?? []).flatMap((e, i) => {
+        const id = `${calendar.id}-e${i}`
+        const whole = { id, iCalUId: `${id}@outlook`, subject: e.summary, location: { displayName: e.location ?? '' }, showAs: 'busy', isReminderOn: false, organizer: { emailAddress: { name: byEmail.get(email).name, address: email } }, isOrganizer: true }
+        if (!e.weeks) return [{ ...whole, type: 'singleInstance', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)) }]
+        series.set(id, { ...whole, type: 'seriesMaster', start: graphTime(at(e.day, e.at)), end: graphTime(at(e.day, e.at, e.minutes)), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', numberOfOccurrences: e.weeks } } })
+        return Array.from({ length: e.weeks }, (_, n) => ({ id: `${id}-${n}`, type: 'occurrence', seriesMasterId: id, start: graphTime(at(e.day + 7 * n, e.at)), end: graphTime(at(e.day + 7 * n, e.at, e.minutes)) }))
+      })
+    const views = new Map(mine.map((c) => [c.id, viewOf(c)]))
+    if (path === 'me/calendars') return answer({ value: mine.map((c) => ({ id: c.id, name: c.name, hexColor: c.color, canEdit: true })) })
+    if (path === 'me/calendars/delta') return answer({ value: [], '@odata.deltaLink': url.href })
+    const view = path.match(/^me\/calendars\/([^/]+)\/calendarView\/delta$/)
+    if (view) return answer({ value: views.get(decodeURIComponent(view[1])) ?? [], '@odata.deltaLink': `https://graph.microsoft.com/v1.0/me/calendars/delta?calendar=${view[1]}` })
+    const event = path.match(/^me\/events\/([^/]+)$/)
+    if (event && series.has(decodeURIComponent(event[1]))) return answer(series.get(decodeURIComponent(event[1])))
+  }
+
   async function graph(url, init, email) {
     const path = url.pathname.replace('/v1.0/', '')
+    if (calendars[email] && byEmail.get(email)?.kind === 'microsoft') {
+      const fromCalendar = outlookCalendar(path, url, email)
+      if (fromCalendar) return fromCalendar
+    }
     if (path === 'me/contacts' && init?.method === 'POST') {
       if (!has(email, [GRAPH_WRITE_CONTACTS])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
       const body = JSON.parse(init.body)

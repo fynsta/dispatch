@@ -107,18 +107,37 @@ const parse = (cursor) => {
 async function sync(account, start, from, everything) {
   const changed = []
   const removed = []
+  const series = new Map()
   let deltaLink = null
   for (let url = start; url; ) {
     const page = await graph(account, url)
     for (const event of page.value ?? []) {
       if (event['@removed'] || event.isCancelled) removed.push(event.id)
-      else changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, event) })
+      else changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, await filledIn(account, event, series)) })
     }
     url = page['@odata.nextLink']
     deltaLink = page['@odata.deltaLink'] ?? deltaLink
   }
   const cursor = deltaLink && JSON.stringify({ deltaLink, from })
   return everything ? { cursor, all: changed } : { cursor, changed, removed }
+}
+
+// What an occurrence takes from its series: all of it but what is the series' alone, and what the occurrence has itself.
+const SERIES_ONLY = new Set(['id', 'type', 'start', 'end', 'recurrence', 'seriesMasterId', 'originalStart', 'originalStartTimeZone', 'originalEndTimeZone', '@odata.etag'])
+
+/**
+ * An event as the delta gives it, with what it leaves out of an occurrence of a series: no more than its ID, times, type
+ * and series, without a title. A plain occurrence takes the rest from its series, fetched once a sync (`series`); one
+ * changed alone, an exception, is fetched itself, as its title or place may be its own. A series gone since keeps it as it came.
+ */
+async function filledIn(account, event, series) {
+  if (!event.seriesMasterId || 'subject' in event) return event
+  const read = (id) => graph(account, `me/events/${encodeURIComponent(id)}`).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
+  if (event.type === 'exception') return { ...(await read(event.id)), ...event }
+  if (!series.has(event.seriesMasterId)) series.set(event.seriesMasterId, read(event.seriesMasterId))
+  const master = await series.get(event.seriesMasterId)
+  if (!master) return event
+  return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event }
 }
 
 const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')

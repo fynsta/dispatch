@@ -30,7 +30,7 @@ import { expand } from './recur.js'
  * and `stored(href)`, a resource's iCalendar as it is kept.
  */
 
-const VERSION = 3
+const VERSION = 4
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
