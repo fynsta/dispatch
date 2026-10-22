@@ -1,6 +1,6 @@
 // Settings → General shows Dispatch in German: the sidebar, Settings, the list, the reader, the composer and the
-// palette, and back in English. (Exchange's own folders follow it too, but the test server doesn't greet as Exchange.)
-async ({ sleep, $, say, press, keydown, click, row }) => {
+// palette, the calendar and an event typed in German, and back in English. (Exchange's own folders follow it too, but the test server doesn't greet as Exchange.)
+async ({ sleep, $, say, press, keydown, click, row, typeIn }) => {
   const seen = []
   const sidebar = () => [...document.querySelectorAll('.sidebar .item .name')].map((n) => n.textContent).join(' | ')
   const radio = (text) => [...document.querySelectorAll('[role=radio]')].find((r) => r.textContent === text)
@@ -42,6 +42,20 @@ async ({ sleep, $, say, press, keydown, click, row }) => {
   await sleep(1800)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await sleep(600)
+
+  await say('The calendar', 600)
+  await press('G C', () => (keydown(document.body, 'g'), keydown(document.body, 'c')))
+  await sleep(1200)
+  ;[...document.querySelectorAll('.event')].find((e) => e.textContent.includes('Quartalsplanung'))?.click()
+  await sleep(1400)
+  seen.push(`calendar: ${$('.calendar h1, .calendar-head h2, .calendar-title')?.textContent ?? ''}; ${buttons('.event-detail, .event-panel')}`)
+  await press('C', () => keydown(document.body, 'c'))
+  await sleep(600)
+  await typeIn(document.activeElement, 'Mittagessen mit Anna morgen 12:30 für 1 Std bei Café Rosa')
+  await sleep(1600)
+  seen.push(`quick event: ${$('.quick-event-what')?.textContent ?? ''} ${document.activeElement?.closest('.scrim, .palette')?.textContent?.slice(0, 160) ?? ''}`)
+  await press('Esc', () => keydown(document.activeElement ?? document.body, 'Escape'))
+  await sleep(800)
 
   await say('And back to English', 1000)
   await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
