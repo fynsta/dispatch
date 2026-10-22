@@ -2390,15 +2390,6 @@ a.file:hover {
   border-color: transparent;
 }
 
-.service-icon .tile {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
 /* Not `.top`: that is the header, and its height and drag region would cut the scrim short. */
 .scrim.high {
   align-items: start;

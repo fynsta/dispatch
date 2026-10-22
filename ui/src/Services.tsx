@@ -1,4 +1,10 @@
 import { Mail } from 'lucide-react'
+import aol from './logos/aol.svg'
+import fastmail from './logos/fastmail.svg'
+import gmx from './logos/gmx.svg'
+import icloud from './logos/icloud.svg'
+import webde from './logos/webde.svg'
+import yahoo from './logos/yahoo.svg'
 
 /** Who keeps an account's mail, as the next step after the address shows it: Google, Microsoft, a host Dispatch knows, or any other. */
 export type Service = 'google' | 'microsoft' | 'icloud' | 'yahoo' | 'aol' | 'fastmail' | 'gmx' | 'webde' | 'other'
@@ -15,18 +21,20 @@ export const SERVICE_NAMES: Record<Service, string> = {
   other: 'IMAP',
 }
 
-// Hosts with no mark drawn here show their name's letters on their color.
-const TILES: Partial<Record<Service, { text: string; bg: string; fg: string }>> = {
-  yahoo: { text: 'Y!', bg: '#6001d2', fg: '#ffffff' },
-  aol: { text: 'Aol.', bg: '#1f1f1f', fg: '#ffffff' },
-  fastmail: { text: 'F', bg: '#0067b9', fg: '#ffffff' },
-  gmx: { text: 'GMX', bg: '#1c449b', fg: '#ffffff' },
-  webde: { text: 'WEB', bg: '#ffd800', fg: '#333333' },
+// The other hosts' marks, from Simple Icons and Wikimedia Commons (each file names its source), and how much of the
+// tile each fills: a wordmark nearly its width, a sign less.
+const LOGOS: Partial<Record<Service, { src: string; fills: number }>> = {
+  icloud: { src: icloud, fills: 0.62 },
+  yahoo: { src: yahoo, fills: 0.8 },
+  aol: { src: aol, fills: 0.72 },
+  fastmail: { src: fastmail, fills: 0.62 },
+  gmx: { src: gmx, fills: 0.72 },
+  webde: { src: webde, fills: 0.62 },
 }
 
 /** The service's mark, on a tile `size` points square. */
 export function ServiceIcon({ service, size = 56 }: { service: Service; size?: number }) {
-  const tile = TILES[service]
+  const logo = LOGOS[service]
   return (
     <span className={`service-icon ${service}`} style={{ width: size, height: size }} aria-hidden="true">
       {service === 'google' ? (
@@ -43,20 +51,8 @@ export function ServiceIcon({ service, size = 56 }: { service: Service; size?: n
           <rect x="1" y="12" width="10" height="10" fill="#00a4ef" />
           <rect x="12" y="12" width="10" height="10" fill="#ffb900" />
         </svg>
-      ) : service === 'icloud' ? (
-        <svg viewBox="0 0 48 48" width={size * 0.66} height={size * 0.66}>
-          <defs>
-            <linearGradient id="icloud-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#5ab2ff" />
-              <stop offset="1" stopColor="#1f6fe5" />
-            </linearGradient>
-          </defs>
-          <path fill="url(#icloud-sky)" d="M14.5 36h20a8 8 0 0 0 1.6-15.84A11 11 0 0 0 15.4 18.3 9 9 0 0 0 14.5 36z" />
-        </svg>
-      ) : tile ? (
-        <span className="tile" style={{ background: tile.bg, color: tile.fg, fontSize: size * (tile.text.length > 2 ? 0.26 : 0.4) }}>
-          {tile.text}
-        </span>
+      ) : logo ? (
+        <img src={logo.src} alt="" width={size * logo.fills} />
       ) : (
         <Mail size={size * 0.46} />
       )}
