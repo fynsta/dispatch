@@ -296,6 +296,8 @@ export type Settings = {
   notifications?: Notifications
   /** Whether the composer underlines misspelled words, with suggestions on a right-click: Settings → Writing. On unless turned off. */
   spellcheck?: boolean
+  /** How many days the copy on this Mac keeps the text and HTML of mail, and the images in its parts: Settings → Advanced. 365 unless set; 0 is all of it. */
+  keepMail?: number
   /** How many seconds Z can take a message back after Send; 5 unless set. */
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */

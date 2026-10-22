@@ -1,4 +1,4 @@
-import { listAccounts } from './accounts.js'
+import { listAccounts, settings } from './accounts.js'
 import * as cache from './cache.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
@@ -20,9 +20,8 @@ const BODIES = 500 // plain texts per sync of a folder; a folder with more goes 
 const BODY = { uid: true, headers: ['content-type', 'content-transfer-encoding'], bodyParts: [{ key: 'TEXT', maxLength: 64 * 1024 }] }
 const FILES = 500 // messages per sync of a folder whose attachments' names are fetched, from their BODYSTRUCTURE
 const ZONES = 2000 // messages per sync of a folder whose Date header is fetched for the sender's offset from UTC, as for plain texts
-const RECENT = 365 * 24 * 3600_000 // how far back plain text is kept
+const KEPT_DAYS = 365 // how far back the text and HTML of mail are kept unless Settings → Advanced says otherwise
 const HTMLS = 200 // HTML parts per sync of a folder, as for plain texts
-const HTML_RECENT = 90 * 24 * 3600_000 // how far back HTML is kept, so that recent mail reads offline as it shows online
 const IMAGES = 100 // messages per sync of a folder whose images are fetched, as for HTML, since each takes a fetch of its own
 const IMAGES_TOTAL = 200 * 1024 * 1024 // the most all the images kept may come to; past it no more are fetched
 const ACTIONS = 500 // messages per sync of a folder whose kept HTML is read for the page it points to, on this Mac
@@ -107,9 +106,22 @@ export function soon(account, path) {
   return run
 }
 
+/**
+ * The moment from which on the text and HTML of mail, and the images it shows, are kept: Settings → Advanced's days (0 for
+ * all of it), else KEPT_DAYS.
+ */
+export function keptSince(now = Date.now()) {
+  const kept = Number(settings().keepMail ?? KEPT_DAYS)
+  const days = Number.isFinite(kept) && kept >= 0 ? kept : KEPT_DAYS
+  return new Date(days > 0 ? now - days * 24 * 3600_000 : 0).toISOString()
+}
+
+/** Lets go of the text, HTML and images kept of mail older than Settings → Advanced keeps, as when it was made shorter. */
+export const trimMail = () => cache.dropOld(keptSince())
+
 /** The day from which on plain text is kept, as search reads one: older mail's words are the server's to find. */
 export function textSince(now = new Date()) {
-  const since = new Date(now.getTime() - RECENT)
+  const since = new Date(keptSince(now.getTime()))
   return `${since.getFullYear()}/${since.getMonth() + 1}/${since.getDate()}`
 }
 
@@ -140,10 +152,10 @@ async function unchanged(account, syncer, client, path) {
   const seen = syncer.seen.get(path)
   if (!seen || !cache.folder(account.id, path)?.complete) return false
   if (!seen.status.modseq && seen.at < Date.now() - FLAGS_EVERY) return false
-  if (cache.wantingBodies(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
-  if (cache.wantingHtml(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
-  if (cache.imageBytes() < IMAGES_TOTAL && cache.wantingImages(account.id, path, new Date(Date.now() - HTML_RECENT).toISOString(), 1).length) return false
-  if (cache.wantingZones(account.id, path, new Date(Date.now() - RECENT).toISOString(), 1).length) return false
+  if (cache.wantingBodies(account.id, path, keptSince(), 1).length) return false
+  if (cache.wantingHtml(account.id, path, keptSince(), 1).length) return false
+  if (cache.imageBytes() < IMAGES_TOTAL && cache.wantingImages(account.id, path, keptSince(), 1).length) return false
+  if (cache.wantingZones(account.id, path, keptSince(), 1).length) return false
   if (!seen.status.modseq && allFlagsDue(cache.folder(account.id, path))) return false
   // Of the folder this connection has open, STATUS may say what the connection has heard, not what is there now.
   if (client.mailbox?.path === path) return false
@@ -280,7 +292,7 @@ async function changedFlags(account, client, path, state, modseq, uids) {
 
 /** Fetches the HTML of the newest messages that have none kept yet, up to HTMLS of them; returns how many. */
 async function recentHtml(account, client, path) {
-  const since = new Date(Date.now() - HTML_RECENT).toISOString()
+  const since = keptSince()
   let done = 0
   while (done < HTMLS) {
     const uids = cache.wantingHtml(account.id, path, since, Math.min(100, HTMLS - done))
@@ -293,10 +305,10 @@ async function recentHtml(account, client, path) {
 
 /**
  * Fetches the images the HTML of recent messages shows from their own parts, up to IMAGES messages; returns how many. They
- * come after the HTML in the same round, for the same 90 days, and stop once the images kept come to IMAGES_TOTAL.
+ * come after the HTML in the same round, for the same days, and stop once the images kept come to IMAGES_TOTAL.
  */
 async function recentImages(account, client, path) {
-  const since = new Date(Date.now() - HTML_RECENT).toISOString()
+  const since = keptSince()
   let done = 0
   while (done < IMAGES && cache.imageBytes() < IMAGES_TOTAL) {
     const wanting = cache.wantingImages(account.id, path, since, Math.min(50, IMAGES - done))
@@ -309,7 +321,7 @@ async function recentImages(account, client, path) {
 
 /** Fetches the plain text of recent messages that have none kept yet, up to BODIES of them; returns how many. */
 async function recentBodies(account, client, path) {
-  const since = new Date(Date.now() - RECENT).toISOString()
+  const since = keptSince()
   let done = 0
   while (done < BODIES) {
     const uids = cache.wantingBodies(account.id, path, since, Math.min(100, BODIES - done))
@@ -327,7 +339,7 @@ async function recentBodies(account, client, path) {
  * ZONES of them; returns how many. Mail fetched since has it from the start.
  */
 async function senderZones(account, client, path) {
-  const since = new Date(Date.now() - RECENT).toISOString()
+  const since = keptSince()
   let done = 0
   while (done < ZONES) {
     const uids = cache.wantingZones(account.id, path, since, Math.min(1000, ZONES - done))

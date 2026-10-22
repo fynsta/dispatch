@@ -166,6 +166,18 @@ describe('the copy of mail', () => {
     expect(cache.kept('a', 'Archive', 9).html).toBe(html)
   })
 
+  it('lets go of the text, HTML and images of older messages, which are not wanted again', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-01-01T00:00:00.000Z' })])
+    cache.putHtml('a', 'INBOX', new Map([[1, '<img src="cid:a">'], [2, '<img src="cid:a">']]))
+    cache.putImages('a', 'INBOX', new Map([[1, [{ cid: 'a', type: 'image/png', data: Buffer.from('x') }]], [2, [{ cid: 'a', type: 'image/png', data: Buffer.from('yy') }]]]))
+    cache.dropOld('2026-06-01T00:00:00.000Z')
+    expect(cache.kept('a', 'INBOX', 1).html).toContain('data:image/png')
+    expect(cache.kept('a', 'INBOX', 2).html).toBeNull()
+    expect(cache.kept('a', 'INBOX', 2).body).toBeNull()
+    expect(cache.imageBytes()).toBe(1)
+    expect(cache.wantingHtml('a', 'INBOX', '2026-06-01', 10)).toEqual([])
+  })
+
   it('keeps the images a message’s HTML shows from its own parts, shows them as data: URIs, and drops them with the message', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, date: '2026-10-01T00:00:00.000Z' }), record({ uid: 2, date: '2026-10-02T00:00:00.000Z' })])
     cache.putHtml('a', 'INBOX', new Map([[1, '<p>Hi <img src="cid:logo"> <img src="cid:Missing"></p>'], [2, '']]))

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { FakeHost, ImapFlow } from '../test/fake-imap.js'
-import { saveAccount, setSecret } from './accounts.js'
+import { saveAccount, setSecret, updateSettings } from './accounts.js'
 import * as cache from './cache.js'
 import * as mail from './mail.js'
 import * as sync from './sync.js'
@@ -86,6 +86,45 @@ describe('HTML', () => {
     expect(cache.kept(account.id, 'INBOX', 2).html).toBeNull()
     expect(cache.kept(account.id, 'INBOX', 3).html).toBeNull()
     expect(cache.wantingHtml(account.id, 'INBOX', new Date(Date.now() - 90 * DAY).toISOString(), 10)).toEqual([])
+  })
+})
+
+describe('how long mail is kept', () => {
+  const mails = () => [
+    { subject: 'Last week', date: new Date(Date.now() - 7 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Recent.</p>' },
+    { subject: 'Last spring', date: new Date(Date.now() - 200 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Spring.</p>' },
+    { subject: 'Years ago', date: new Date(Date.now() - 800 * DAY), contentType: 'text/html; charset=utf-8', body: '<p>Ancient.</p>' },
+  ]
+  const kept = (uid) => cache.kept(account.id, 'INBOX', uid)
+
+  it('keeps the text and the HTML for 12 months to begin with, and for as long as Settings → Advanced says, all of it for 0', async () => {
+    host.add('INBOX', mails())
+    await sync.soon(account, 'INBOX')
+    expect(kept(2).html).toContain('Spring.')
+    expect(kept(2).body).toContain('Spring.')
+    expect(kept(3).html).toBeNull()
+    expect(kept(3).body).toBeNull()
+    // Made longer, the next sync of a folder nothing changed in fetches what is wanted now.
+    updateSettings({ keepMail: 0 })
+    await sync.soon(account, 'INBOX')
+    expect(kept(3).html).toContain('Ancient.')
+    expect(kept(3).body).toContain('Ancient.')
+  })
+
+  it('lets go of what is older once it is made shorter, and takes 12 months for what makes no sense', async () => {
+    host.add('INBOX', mails())
+    await sync.soon(account, 'INBOX')
+    updateSettings({ keepMail: 90 })
+    sync.trimMail()
+    expect(kept(1).html).toContain('Recent.')
+    expect(kept(1).body).toContain('Recent.')
+    expect(kept(2).html).toBeNull()
+    expect(kept(2).body).toBeNull()
+    // Not fetched again.
+    await sync.soon(account, 'INBOX')
+    expect(kept(2).html).toBeNull()
+    updateSettings({ keepMail: 'soon' })
+    expect(Date.now() - Date.parse(sync.keptSince())).toBeCloseTo(365 * DAY, -4)
   })
 })
 

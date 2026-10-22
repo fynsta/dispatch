@@ -114,7 +114,7 @@ import { Confirm } from './Confirm'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
-import { AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
+import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu } from './ContextMenu'
@@ -4348,6 +4348,7 @@ export function App() {
               onSplitsShown={(shown) => saveSettings({ splitsShown: shown })}
             />
           )}
+          {overlay.section === 'advanced' && <AdvancedSettings settings={settings} onSave={saveSettings} />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
       )}

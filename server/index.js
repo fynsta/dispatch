@@ -1408,6 +1408,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (req.body.appearance) desktop?.theme?.(req.body.appearance.theme)
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('language' in req.body) desktop?.language?.(req.body.language)
+    // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
+    if ('keepMail' in req.body) (sync.trimMail(), listAccounts().forEach(sync.everything))
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
     if ('tasks' in req.body || 'reminders' in req.body) fetchTasks()

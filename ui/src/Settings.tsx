@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
@@ -6,7 +6,7 @@ import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'advanced'
 
 /** The sections, in groups under a heading each, the first group's with none. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -39,6 +39,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     sections: [
       { id: 'views', label: phrase('Views'), icon: LayoutGrid },
       { id: 'ai', label: phrase('AI'), icon: Sparkles },
+      { id: 'advanced', label: phrase('Advanced'), icon: Wrench },
     ],
   },
 ]
@@ -248,6 +249,28 @@ export function GeneralSettings({
         onChange={(undoSend) => onSave({ undoSend })}
       />
       <Hint>{tx('How long {key} can take a message back after you send it, also a reply from a notification.', { key: <kbd key="z">Z</kbd> })}</Hint>
+    </div>
+  )
+}
+
+/** How long the text and HTML of mail are kept in the copy on this Mac, in days; 0 is all of it. */
+const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6 months')], [365, phrase('12 months')], [730, phrase('2 years')], [0, phrase('All')]]
+
+/** Advanced: what the copy of mail on this Mac keeps, which costs disk space for reading and searching mail offline. */
+export function AdvancedSettings({ settings, onSave }: { settings: Settings; onSave: (changes: Partial<Settings>) => void }) {
+  return (
+    <div className="advanced">
+      <h2>{t('Advanced')}</h2>
+
+      <Choice
+        label={t('Keep the text and HTML of mail for')}
+        value={settings.keepMail ?? 365}
+        options={KEEP_MAIL.map(([days, text]) => [days, t(text)])}
+        onChange={(keepMail) => onSave({ keepMail })}
+      />
+      <Hint>
+        {t('Search and offline reading use what is kept: the text of every message, and its HTML with the images in its own parts. Older mail keeps its first lines, and search looks for it on the server. Longer takes more room on this Mac and more time to sync; shorter lets go of what is older at once.')}
+      </Hint>
     </div>
   )
 }

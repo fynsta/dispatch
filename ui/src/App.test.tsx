@@ -1778,7 +1778,7 @@ describe('settings', () => {
     expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Notifications' }), { key: 'ArrowUp' })
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
-    expect(screen.getByRole('heading', { name: 'AI' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Advanced' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Writing' }))
     fireEvent.change(screen.getByLabelText('me@work.org'), { target: { value: 'Me at work' } })
@@ -1863,6 +1863,17 @@ describe('settings', () => {
     server.settings = { appearance: { theme: 'light', textSize: 'small' } }
     await start(server)
     await waitFor(() => expect(root()).toMatchObject({ theme: 'light', text: 'small' }))
+  })
+
+  it('keeps the text and HTML of mail as long as Settings → Advanced says', async () => {
+    const server = await start()
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Advanced' }))
+    expect(screen.getByRole('radio', { name: '12 months' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: '2 years' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepMail: 730 })
+    fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ keepMail: 0 })
   })
 
   it('gives Undo as long for a send as set', async () => {

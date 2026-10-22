@@ -323,6 +323,18 @@ export function wantingHtml(accountId, path, since, limit) {
     .map((r) => r.uid)
 }
 
+/**
+ * Lets go of the text, the HTML and the images of messages older than `since`, which are then not wanted again. What the
+ * list shows, and the page a message points to, stay.
+ */
+export function dropOld(since) {
+  if (!db) return
+  inTransaction(() => {
+    db.prepare('DELETE FROM images WHERE message IN (SELECT rowid FROM messages WHERE date < ? AND images IS NOT NULL)').run(since)
+    db.prepare('UPDATE messages SET body = NULL, html = NULL, images = NULL WHERE date < ? AND (body IS NOT NULL OR html IS NOT NULL OR images IS NOT NULL)').run(since)
+  })
+}
+
 /** Keeps the HTML of messages, `html` mapping UIDs to it, and the page each points to; a message without any keeps ''. */
 export function putHtml(accountId, path, html) {
   if (!db || !html.size) return

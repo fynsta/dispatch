@@ -31,7 +31,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Conversations dragged onto a folder | | `MessageList.tsx` (`onDrag`), `Sidebar.tsx` (`conversations`, `takes`), `App.tsx` (`dragRows`, `takesThreads`, `dropThreads`) |
 | Files dropped on the composer or the window | | `Composer.tsx` (`dropping`, `carriesFiles`), `App.tsx` (`composeWith`, `dropping`) |
 | Local copy of mail, SQLite, search index | `cache.js`, `sync.js` (see [CACHE.md](CACHE.md)) | `bodies.ts` (bodies in memory) |
-| Images of recent HTML mail kept in the copy (`images` table), shown offline as `data:` URIs | `mail.js` (`imageParts`, `imagesOf`), `sync.js` (`recentImages`), `cache.js` (`wantingImages`, `putImages`, `withImages`, `kept`), `sources.js` (`fromCopy`) | `Reader.tsx` (`MailFrame`, unchanged: shows `data:` images) |
+| Images of recent HTML mail kept in the copy (`images` table), shown offline as `data:` URIs | `mail.js` (`imageParts`, `imagesOf`), `sync.js` (`recentImages`, `keptSince`, `trimMail`: how long text and HTML are kept, `settings.keepMail`), `cache.js` (`wantingImages`, `putImages`, `dropOld`, `withImages`, `kept`), `sources.js` (`fromCopy`) | `Reader.tsx` (`MailFrame`, unchanged: shows `data:` images), `Settings.tsx` (`AdvancedSettings`: Settings → Advanced) |
 | All accounts: every account's inbox, Drafts, Sent, Snoozed, Done, Spam and Trash together, clearing all their Trash, and whether the sidebar shows it | `index.js` `/api/messages` (`role`) | `Sidebar.tsx` (`TOGETHER`), `App.tsx` (`together`, `goTo`, `ClearTrash`), `Settings.tsx` (`AppearanceSettings`) |
 | Message list, conversations, mail opening to the list's right or below it | `index.js` `/api/messages`, `/api/conversation` | `MessageList.tsx`, `threads.ts`, `App.tsx` (`besideList`) |
 | Empty lists: a drawing over the line that says so | | `EmptyArt.tsx` (`Empty`, `emptyKindOf`), `MessageList.tsx` (`empty`), `Contacts.tsx`, `App.tsx` (`emptyKind`) |
@@ -120,7 +120,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 - Updating itself, on Windows and as an AppImage (not on a Mac yet, which wants a Developer ID): `server/updates.js` (electron-updater, set up in `main.js` `updating`, Help → Check for Updates…), `/api/desktop/updates`, 'update' events; `GeneralSettings` and `update-check` / `update-install` in `App.tsx`. Released by a `v*` tag in `.github/workflows/ci.yml`, to the GitHub release `build.publish` names.
 - Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
   lists).
-- Settings window: `Settings.tsx` (sections in `GROUPS`, under headings; General, Notifications, Appearance, Views, which holds
+- Settings window: `Settings.tsx` (sections in `GROUPS`, under headings; General, Notifications, Appearance, Advanced (`AdvancedSettings`), Views, which holds
   Feeds' `FeedSettings`; Calendars and Tasks are `CalendarSettings` and `TaskListSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
   (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.

@@ -321,7 +321,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views, Searches and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views, Searches, AI and Advanced down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -333,6 +333,7 @@ npm run package</code></pre>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Views</strong> turns Calendar, Tasks, People and Feeds each on or off; Calendar, Tasks and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars, tasks and feeds aren't fetched (the tasks on this Mac stay); the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
               <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one; the splits of the inbox first, in their order, with whether they notify and where they show: see <a href="#search">Search</a> and <a href="#split-inbox">Split inbox</a>.</li>
+              <li><strong>Advanced</strong> sets how long the copy of your mail on this Mac keeps the text of messages, their HTML and the pictures in their own parts, which search and reading offline use: 3, 6 or 12 months (at first), 2 years, or all of it. Longer takes more room and a longer first sync; shorter lets go of what is older at once, and search looks for that on the server.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
@@ -1392,8 +1393,8 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
           <div class="section-heading"><h2>Offline</h2></div>
           <div class="prose">
             <p>
-              Without a connection, or with a server that doesn't answer, the mail already on your Mac still lists, searches and opens: the last three months' as it
-              shows online, formatted, with the pictures it carries itself (not those it would load from the web, which stay blocked) but without its attachments; the rest of the last year's as text, and the first lines of older mail. The
+              Without a connection, or with a server that doesn't answer, the mail already on your Mac still lists, searches and opens: the last year's (or as long as Settings → Advanced keeps) as it
+              shows online, formatted, with the pictures it carries itself (not those it would load from the web, which stay blocked) but without its attachments, and the first lines of older mail. The
               unread counts come from your Mac too.
             </p>
             <p>
