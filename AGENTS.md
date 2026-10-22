@@ -49,12 +49,14 @@ To show your change:
 
 1. Write a driver in `scripts/demo/examples/<feature>.js`, after `forgotten-attachment.js`: one async function given
    the helpers in `scripts/demo/helpers.js` (`say` for captions, `press` to show a key while it is pressed, `typeIn`,
-   `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for). Return what you
+   `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `fileOf(path)` for a file of the checkout to drop or pick, `network(false)` and `network(true)` to take the mail servers away and back, `consent()` to allow what Dispatch asks Google or Microsoft for, `reminders()` for what Apple's Reminders hold and `reminders({ list, title, day })` to add one as the iPhone would). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
    `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail); otherwise `seed.mjs` seeds two.
    `feeds` turns feeds on and follows them, served on this Mac by `feeds.mjs` with a page per item (`feed-folders.seed.json`:
    each `{ title, folder, items: [{ title, text or html, author, minutesAgo, seen, starred }] }`; `feedFolders` adds empty folders).
+   `reminders` is what Apple's Reminders hold, `{ access, lists: [{ name, color, reminders: [{ title, day, at, repeat, important, done }] }] }`:
+   every demo answers Reminders from a stand-in (`test/fake-reminders.js`), never the user's own (`reminders.js`).
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and

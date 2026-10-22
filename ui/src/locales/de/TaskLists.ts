@@ -8,4 +8,12 @@ export default {
   'Show its tasks from {source}': 'Seine Aufgaben aus {source} zeigen',
   'Fetch all again': 'Alle neu laden',
   'Show {name}': '{name} einblenden',
+  'Apple’s Reminders': 'Apples Erinnerungen',
+  'Apple’s Reminders show only on a Mac.': 'Apples Erinnerungen gibt es nur auf einem Mac.',
+  'This copy of Dispatch was built without Reminders.': 'Diese Kopie von Dispatch wurde ohne Erinnerungen gebaut.',
+  'Stop showing Reminders': 'Erinnerungen nicht mehr zeigen',
+  'Your lists from the Reminders app, which iCloud keeps in step with your iPhone. macOS asks once whether Dispatch may see them.': 'Deine Listen aus der App Erinnerungen, die iCloud mit deinem iPhone abgleicht. macOS fragt einmal, ob Dispatch sie sehen darf.',
+  'Show your Reminders': 'Deine Erinnerungen zeigen',
+  'macOS doesn’t let Dispatch see your Reminders. Allow it under Reminders in Privacy & Security, then show them again.': 'macOS lässt Dispatch deine Erinnerungen nicht sehen. Erlaube es unter „Erinnerungen“ in „Datenschutz & Sicherheit“ und zeige sie dann erneut.',
+  'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
 } satisfies Record<string, string>

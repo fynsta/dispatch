@@ -5,6 +5,7 @@ import { basename, join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startAiStub } from '../test/ai-stub.js'
+import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
 import { getSecret, listAccounts, saveAccount, setSecret, settings } from './accounts.js'
 import * as calendars from './calendars.js'
@@ -1384,7 +1385,7 @@ describe('tasks', () => {
 
   it('lists the list on this Mac, and makes, changes, deletes and makes again a task from mail', async () => {
     const mail = { messageId: '<q4@acme.de>', accountId: 'a1', subject: 'Q4 roadmap review', from: 'Anna Weber', date: '2026-10-20T14:42:00.000Z' }
-    expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'On this Mac' })], tasks: [] })
+    expect((await api('tasks')).body).toEqual({ lists: [expect.objectContaining({ id: 'local', name: 'On this Mac' })], tasks: [], reminders: { here: expect.any(Boolean), shown: false } })
     const { body: made } = await api('tasks', { list: 'local', title: 'Check the cost estimate', due: '2026-10-23', mail })
     expect(made).toMatchObject({ title: 'Check the cost estimate', due: '2026-10-23', mail })
     const { body: done } = await api(`tasks/${made.id}`, { done: true }, 'PATCH')
@@ -1401,6 +1402,30 @@ describe('tasks', () => {
     expect((await api('tasks')).body.tasks[0]).toMatchObject({ due: '2026-10-24', remind: '2026-10-24T16:00:00.000Z' })
     await taskAction(made.id, 'done')
     expect((await api('tasks')).body.tasks[0].done).toEqual(expect.any(String))
+  })
+
+  it('shows Apple’s Reminders once macOS allows it, and opens System Settings where it refused', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dispatch-reminders-'))
+    const file = remindersFile(join(dir, 'reminders.json'), { access: 'notDetermined', grant: 'denied', lists: [{ remote: 'CAL', name: 'Home', reminders: [] }] })
+    vi.stubEnv('DISPATCH_REMINDERS_HELPER', join(import.meta.dirname, '..', 'test', 'fake-reminders.js'))
+    vi.stubEnv('DISPATCH_FAKE_REMINDERS', file)
+    try {
+      expect((await api('tasks')).body.reminders).toEqual({ here: true, shown: false })
+      expect(await api('tasks/reminders', {})).toEqual({ status: 403, body: { error: expect.stringContaining('System Settings'), privacy: true } })
+      expect(settings().reminders).toBeUndefined()
+      await api('tasks/reminders/privacy', {})
+      expect(caller.openExternal).toHaveBeenCalledWith('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
+
+      remindersFile(file, { access: 'full', lists: [{ remote: 'CAL', name: 'Home', reminders: [] }] })
+      const { body } = await api('tasks/reminders', {})
+      expect(body.lists).toContainEqual(expect.objectContaining({ kind: 'reminders', name: 'Home' }))
+      expect((await api('tasks')).body.reminders).toEqual({ here: true, shown: true })
+
+      expect((await api('tasks/reminders', undefined, 'DELETE')).body.lists).not.toContainEqual(expect.objectContaining({ kind: 'reminders' }))
+      expect(settings().reminders).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('says what is wrong with a task it cannot make or change', async () => {

@@ -25,4 +25,6 @@ export default {
   'In {list} of {account}, on its server, where its other apps see it too.': 'In {list} von {account}, auf seinem Server, wo seine anderen Apps sie auch sehen.',
   'Task: {title}': 'Aufgabe: {title}',
   'Task: {title}, due {when}': 'Aufgabe: {title}, fällig {when}',
+  'In {list}, in Apple’s Reminders, where your iPhone and your other Macs see it too.': 'In {list}, in Apples Erinnerungen, wo dein iPhone und deine anderen Macs sie auch sehen.',
+  'Reminders': 'Erinnerungen',
 } satisfies Record<string, string>

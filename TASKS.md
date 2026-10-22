@@ -2,7 +2,7 @@
 
 A design for tasks in Dispatch: the to-dos people keep in Google Tasks, Microsoft To Do and CalDAV servers, and a list
 on this Mac for accounts that have none, shown in a view of their own, in the calendar on their day, and beside the mail
-they came from. All four phases are built (see Phases): the list on this Mac, CalDAV's, Google Tasks and Microsoft To Do, tasks on their days in the calendar, reminders, links, repeating tasks and tasks the AI suggests from a conversation. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
+they came from. All five phases are built (see Phases): the list on this Mac, CalDAV's, Google Tasks, Microsoft To Do and Apple's Reminders on a Mac, tasks on their days in the calendar, reminders, links, repeating tasks and tasks the AI suggests from a conversation. It builds on the calendar (see [CALENDAR.md](CALENDAR.md)): the same kind of
 provider modules, a local copy kept in step in the background, the one-line entry read by [times.ts](ui/src/times.ts),
 and permissions asked for when they are first wanted, as Save to contacts asks.
 
@@ -42,6 +42,7 @@ deleted here, for every source; To Do makes a task a checklist item the same way
 | Google | Tasks API v1, a new `gtasks.js` | `updatedMin` with `showDeleted` and `showHidden`; there is no sync token | `https://www.googleapis.com/auth/tasks` (sensitive), asked for the first time Tasks is turned on for the account, not at sign-in |
 | Microsoft | Graph `/me/todo/lists/{id}/tasks/delta`, a new `mstodo.js` | delta link | `Tasks.ReadWrite`, a token of its own as calendars have, asked for when Tasks is turned on |
 | Password accounts (Fastmail, Nextcloud, Radicale…) | CalDAV: the collections [caldav.js](server/caldav.js) now skips for naming only `VTODO` | `sync-collection` REPORT, ctag and etags otherwise | The account's password |
+| Apple's Reminders, on a Mac | EventKit, through `native/reminders.swift` (built into the app as `dispatch-reminders`), run by `reminders.js` | none to ask for: every list whole, and again whenever EventKit says Reminders changed | macOS asks once; refused, only System Settings → Privacy & Security allows it |
 | On this Mac | none: Dispatch's own | none | none |
 
 What that means for the order of work:
@@ -49,8 +50,9 @@ What that means for the order of work:
 - Google's scope joins *Data Access* and the justification in [PLANS.md](PLANS.md) before verification is submitted.
 - `Tasks.ReadWrite` will need an organisation's admins, as calendars and mail do. So the Mac's list, CalDAV and
   Google come first; Microsoft once allowed.
-- iCloud's Reminders left CalDAV in iOS 13, so iCloud accounts get none of theirs this way (see the open question at
-  the end).
+- iCloud's Reminders left CalDAV in iOS 13, so iCloud accounts get none of theirs that way. On a Mac, EventKit reaches
+  them instead (phase 5): this Mac's copy, which Reminders keeps in step with iCloud and so with the phone. Windows and
+  Linux have no way to them that isn't iCloud's private API, so they go without, and say so.
 - Outlook's *Flagged email* list is left out: it is the account's flagged mail, which Dispatch already shows as Starred,
   and a task there can't be changed apart from its message.
 
@@ -161,14 +163,23 @@ fetched again, so the copy is always what the source made of it. Offline, change
    the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing
    it first. Demo driver `tasks-more.js`.
 
+5. **Apple's Reminders.** Built: `native/reminders.swift`, a command-line helper over EventKit, one command a run
+   (JSON in and out) and `watch`, which says when Reminders changes; `reminders.js`, a source of the shape above whose
+   lists are those of a stand-in account, `reminders`, shown from Manage task lists once macOS allows it. Reminders
+   keeps a day or a time, a priority (1–4 is important), an alarm as the reminder, a recurrence rule, and a URL, where
+   a task made from mail keeps `message://<Message-ID>`, as Apple's Mail makes it; both that and `mid:` open the
+   conversation here. EventKit gives no subtasks, so these lists keep no steps. `scripts/package.sh` builds the helper
+   into `Contents/Resources` and adds `NSRemindersFullAccessUsageDescription` (`assets/Info.plist`); the helper runs as
+   Dispatch's child, so macOS asks for Dispatch. Tests and demos run `test/fake-reminders.js` in its place
+   (`DISPATCH_REMINDERS_HELPER`), never the user's own Reminders; demo driver `reminders.js`.
+
 Each phase adds what it brings to the README, `site/reference.html` (a Tasks section, the shortcut tables, the
 palette list) and [MAP.md](MAP.md).
 
 ## Open questions
 
-- **Apple Reminders through EventKit.** Most Mac users keep their to-dos there, and iCloud no longer serves them over
-  CalDAV. The Swift helper CALENDAR.md weighs for Exchange calendars would read and write Reminders as well, which makes
-  it worth more than for calendars alone. It costs the same: a native binary to package, and macOS asking for access.
+- **The Reminders helper for calendars too.** `native/reminders.swift` could read and write the Mac's Calendar through
+  EventKit as well, the way CALENDAR.md weighs for Exchange calendars whose admins don't allow Graph.
 - **Google's links for tasks made here.** The API can't set `links`, so a task Dispatch makes from mail in Google Tasks
   is linked only on this Mac. Writing a `dispatch:` line into its notes would carry it to other Macs, but shows on the
   phone as clutter. Leaving it local is the start.

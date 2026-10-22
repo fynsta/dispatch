@@ -236,6 +236,32 @@ describe('managing task lists', () => {
     await screen.findByRole('button', { name: 'Sign in to Google again' })
   })
 
+  it('shows Apple’s Reminders once asked, and their lists, which keep no steps', async () => {
+    const server = withTasks()
+    server.appleReminders = { ...server.appleReminders, here: true, lists: ['Home'] }
+    server.tasks.push(task('r1', 'Water the plants', { list: 'reminders:Home', due: dayOf(0) }))
+    await openTasks(server)
+    fireEvent.click(screen.getByRole('button', { name: 'Manage task lists' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Show your Reminders/ }))
+    await screen.findByRole('button', { name: 'Stop showing Reminders' })
+    expect(screen.getByRole('checkbox', { name: 'Show Home' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: /^Close/ }))
+    fireEvent.click(await screen.findByText('Water the plants'))
+    await screen.findByText('In Home, in Apple’s Reminders, where your iPhone and your other Macs see it too.')
+    expect(screen.queryByRole('heading', { name: 'Steps' })).toBeNull()
+  })
+
+  it('opens Privacy & Security where macOS refused Reminders', async () => {
+    const server = withTasks()
+    server.appleReminders = { ...server.appleReminders, here: true, allowed: false }
+    await openTasks(server)
+    fireEvent.click(screen.getByRole('button', { name: 'Manage task lists' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Show your Reminders/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Privacy & Security' }))
+    await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === 'tasks/reminders/privacy')).toBe(true))
+    expect(screen.queryByRole('button', { name: 'Stop showing Reminders' })).toBeNull()
+  })
+
   it('hides a list from the views', async () => {
     const server = await openLists(false)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show On this Mac' }))

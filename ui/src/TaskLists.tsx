@@ -3,14 +3,16 @@ import { useEffect, useState } from 'react'
 import { AllowAccess } from './Access'
 import { accountName, api, type Account, type TaskList } from './api'
 import { t } from './i18n'
+import { mac } from './platform'
 import { listColor } from './tasks'
 
 const SOURCE = { google: 'Google Tasks', microsoft: 'Microsoft To Do' } as const
 
 /**
  * The task lists: the one on this Mac, an IMAP account's, which come with its calendars, and a Google or Microsoft
- * account's, once asked to show them, which asks Google or Microsoft first if they haven't allowed it. Each list to show
- * or hide in the views, and all of them to fetch again.
+ * account's, once asked to show them, which asks Google or Microsoft first if they haven't allowed it; and on a Mac, Apple's
+ * Reminders, once asked to show them, which macOS asks the user about the first time. Each list to show or hide in the
+ * views, and all of them to fetch again.
  */
 export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClose }: { accounts: Account[]; onChanged: () => void; onManageCalendars: () => void; onClose: () => void }) {
   const [lists, setLists] = useState<TaskList[] | null>(null)
@@ -19,10 +21,13 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
   // The Google or Microsoft account that has to sign in again before its tasks show.
   const [needsAccess, setNeedsAccess] = useState<string | null>(null)
   const [shown, setShown] = useState(accounts)
+  // Whether Reminders can be shown here, and are; and whether macOS refused them, which only System Settings undoes.
+  const [reminders, setReminders] = useState({ here: false, shown: false })
+  const [refused, setRefused] = useState(false)
 
   const reload = () =>
-    api<{ lists: TaskList[] }>('tasks')
-      .then((d) => setLists(d.lists))
+    api<{ lists: TaskList[]; reminders?: { here: boolean; shown: boolean } }>('tasks')
+      .then((d) => (setLists(d.lists), setReminders(d.reminders ?? { here: false, shown: false })))
       .catch((e) => setError(e.message))
   useEffect(() => {
     reload()
@@ -60,6 +65,18 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
       setShown((list) => list.map((a) => (a.id === account.id ? { ...a, tasks: false } : a)))
     })
 
+  const showReminders = () =>
+    run('reminders', async () => {
+      try {
+        await api('tasks/reminders', {})
+        setRefused(false)
+      } catch (e) {
+        if (!(e as { privacy?: boolean }).privacy) throw e
+        setRefused(true)
+      }
+    })
+  const stopReminders = () => run('reminders', () => api('tasks/reminders', undefined, 'DELETE'))
+
   // The list on this Mac is named by Dispatch, in the language shown.
   const nameOf = (list: TaskList) => (list.source === 'local' ? t('On this Mac') : list.name)
   const row = (list: TaskList) => (
@@ -83,6 +100,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
   )
 
   const local = lists?.filter((l) => l.source === 'local') ?? []
+  const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet feeds calendars" onMouseDown={(e) => e.stopPropagation()}>
@@ -131,6 +149,38 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars, onClo
             </section>
           )
         })}
+
+        <section className="calendar-group" aria-busy={busy === 'reminders' || undefined}>
+          <h3>{t('Apple’s Reminders')}</h3>
+          {!mac ? (
+            <p className="muted small">{t('Apple’s Reminders show only on a Mac.')}</p>
+          ) : !reminders.here ? (
+            lists && <p className="muted small">{t('This copy of Dispatch was built without Reminders.')}</p>
+          ) : reminders.shown ? (
+            <>
+              {fromReminders.map(row)}
+              {lists && !fromReminders.length && <p className="muted small">{t('No lists yet.')}</p>}
+              <button className="ghost small" disabled={busy !== null} onClick={stopReminders}>
+                {t('Stop showing Reminders')}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="muted small">{t('Your lists from the Reminders app, which iCloud keeps in step with your iPhone. macOS asks once whether Dispatch may see them.')}</p>
+              <button className="ghost" disabled={busy !== null} onClick={showReminders}>
+                <CircleCheck size={15} /> {t('Show your Reminders')}
+              </button>
+              {refused && (
+                <div className="allow-access">
+                  <p className="muted small">{t('macOS doesn’t let Dispatch see your Reminders. Allow it under Reminders in Privacy & Security, then show them again.')}</p>
+                  <button type="button" className="primary" onClick={() => api('tasks/reminders/privacy', {})}>
+                    {t('Open Privacy & Security')}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
 
         <section className="calendar-group">
           <h3>{t('On this Mac')}</h3>

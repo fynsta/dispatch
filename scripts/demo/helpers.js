@@ -313,6 +313,20 @@ window.demo = (() => {
   }
   const answered = (id, body) => (asked.get(id)?.(body), asked.delete(id))
 
+  // Apple's Reminders as the stand-in keeps them (reminders.mjs), which record.cjs reads and changes for the driver.
+  const remindersAsked = new Map()
+  let remindersAsks = 0
+  /**
+   * Reminders' lists as they are now, [{ name, reminders: [{ title, due, done, … }] }]; with `add`, { list, title, day },
+   * after adding a reminder to the list named, as the iPhone would through iCloud.
+   */
+  function reminders(add = null) {
+    const id = ++remindersAsks
+    console.log(`demo-reminders:${id} ${JSON.stringify(add)}`)
+    return new Promise((resolve) => remindersAsked.set(id, resolve))
+  }
+  const remindersRead = (id, lists) => (remindersAsked.get(id)?.(lists), remindersAsked.delete(id))
+
   /** A file of this checkout, by its path from the top, as a File named `name`, to drop or pick: an archive to import, say. */
   const reading = new Map()
   let reads = 0
@@ -387,7 +401,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, drag, showPage, showWindow, consent }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

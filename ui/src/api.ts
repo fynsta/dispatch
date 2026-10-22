@@ -60,13 +60,14 @@ export type CalendarInfo = { id: string; source: string; name: string; color: st
 export type { Occurrence } from './calendar'
 /**
  * A list of tasks (see TASKS.md): an account's, on its CalDAV server, in Google Tasks or in Microsoft To Do, whose `source`
- * is the account's ID, or the one on this Mac, whose `source` is 'local'. `color` is the server's, if it gives one.
+ * is the account's ID; one of Apple's Reminders, on a Mac, whose `source` is 'reminders'; or the one on this Mac, whose
+ * `source` is 'local'. `color` is the server's, or Reminders', if it gives one.
  */
 export type TaskList = {
   id: string
   source: string
   /** Where its tasks come from. */
-  kind: 'local' | 'caldav' | 'google' | 'microsoft'
+  kind: 'local' | 'caldav' | 'google' | 'microsoft' | 'reminders'
   name: string
   color: string | null
   writable: boolean
@@ -424,11 +425,13 @@ export async function api<T = unknown>(path: string, body?: unknown, method = bo
   })
   const data = await response.json().catch(() => ({}))
   // `access`: Google or Microsoft has not allowed what was asked yet; signing in again for `permission` may. `servers`: a
-  // server being added isn't there or doesn't answer, so its settings are what to check.
+  // server being added isn't there or doesn't answer, so its settings are what to check. `privacy`: macOS refused what
+  // was asked, which only System Settings → Privacy & Security allows now.
   if (!response.ok) throw Object.assign(new Error(data.error ?? `${response.status} ${response.statusText}`), {
       access: data.access as Account['kind'] | undefined,
       permission: data.permission as string | undefined,
       servers: data.servers as boolean | undefined,
+      privacy: data.privacy as boolean | undefined,
     })
   return data as T
 }

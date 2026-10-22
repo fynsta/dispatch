@@ -121,6 +121,20 @@ app.whenReady().then(async () => {
       const content = where.startsWith(process.cwd() + path.sep) ? fs.readFileSync(where).toString('base64') : null
       win.webContents.executeJavaScript(`window.demo.fileRead(${file[1]}, ${JSON.stringify(content)})`)
     }
+    // Apple's Reminders as the stand-in keeps them, read, and with a reminder added as the iPhone would.
+    const reminders = /^demo-reminders:(\d+) (.+)$/.exec(event.message ?? '')
+    if (reminders) {
+      const state = JSON.parse(fs.readFileSync(process.env.DEMO_REMINDERS, 'utf8'))
+      const add = JSON.parse(reminders[2])
+      if (add) {
+        const at = new Date()
+        at.setDate(at.getDate() + (add.day ?? 0))
+        const due = add.day == null ? null : at.toLocaleDateString('sv')
+        state.lists.find((l) => l.name === add.list)?.reminders.push({ remote: `PHONE-${Date.now()}`, title: add.title, notes: '', due, important: false, done: null, created: new Date().toISOString(), remind: null, repeat: null, url: null })
+        fs.writeFileSync(process.env.DEMO_REMINDERS, JSON.stringify(state, null, 2))
+      }
+      win.webContents.executeJavaScript(`window.demo.remindersRead(${reminders[1]}, ${JSON.stringify(state.lists)})`)
+    }
     const act = /^demo-acting:(\d+)$/.exec(event.message ?? '')
     if (act) acting = Number(act[1])
   })

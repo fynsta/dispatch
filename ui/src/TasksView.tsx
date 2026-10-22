@@ -652,7 +652,7 @@ function TaskPage({
         <textarea className="task-notes" aria-label={t('Notes')} placeholder={t('Notes')} rows={Math.max(2, notes.split('\n').length)} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} onKeyDown={(e) => leave(e, saveNotes)} />
       </section>
 
-      {!task.parent && (
+      {!task.parent && list?.keeps.steps !== false && (
         <section className="task-section">
           <h3>{t('Steps')}</h3>
           {steps.map((s) => (
@@ -762,8 +762,9 @@ export const TasksView = forwardRef<
   const move = (by: number) => rows.length && setSelected(rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + by))].id)
   const switchTo = (next: TaskMode) => (setMode(next), setFinding(null), (lastAt.current = 0), setSelected(null))
 
-  /** Tab: the task picked becomes a step of the task above it, in its list. */
+  /** Tab: the task picked becomes a step of the task above it, in its list, where the list keeps steps. */
   function makeStep(task: Task) {
+    if (lists.find((l) => l.id === task.list)?.keeps.steps === false) return
     const above = rows.slice(0, at).findLast((t) => !t.parent && t.list === task.list && t.id !== task.id)
     if (!above) return
     if (all.some((t) => t.parent === task.id)) return

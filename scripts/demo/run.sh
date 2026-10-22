@@ -66,6 +66,10 @@ fi
 echo "Building the UI…"
 npx vite build --logLevel error
 
+# Apple's Reminders as the stand-in keeps them (reminders.mjs), never the user's own.
+node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
+export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.js DISPATCH_FAKE_REMINDERS=$work/reminders.json
+
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"
@@ -88,7 +92,7 @@ feedsite=$!
 [[ $fake == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_AI=http://127.0.0.1:$aiport DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_DRIVER=$driver DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_DRIVER=$driver DEMO_REMINDERS="$work/reminders.json" DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"

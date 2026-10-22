@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 npm run build
+# Apple's Reminders come through EventKit, by native/reminders.swift, which goes into the app's Resources; Info.plist
+# says why Dispatch asks for them, which macOS shows when it asks.
+npm run helper
 # --icon also finds assets/Dispatch.icon beside the .icns, the Liquid Glass icon macOS 26 draws; the .icns stays
 # for older systems.
 # --protocol lists Dispatch as an app that opens mailto: links (CFBundleURLTypes); it becomes the default only from ⌘K.
@@ -12,7 +15,8 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --ignore='^/(ui|scripts|site|assets|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
+  --extra-resource=dist/helper/dispatch-reminders --extend-info=assets/Info.plist \
+  --ignore='^/(ui|scripts|site|assets|native|\.claude)($|/)' --ignore='^/vite\.config\.ts$'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
 # The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
 # an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,

@@ -157,6 +157,8 @@ export class FakeServer {
   tasks: Task[] = []
   /** The accounts Google or Microsoft allow their tasks. */
   taskAccess: string[] = []
+  /** Apple's Reminders: whether they can be shown here and are, whether macOS allows them, and their lists. */
+  appleReminders = { here: false, shown: false, allowed: true, lists: ['Reminders'] }
   private nextTask = 1
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
@@ -236,8 +238,9 @@ export class FakeServer {
       return answer(200, call.result)
     } catch (e) {
       // `access`, as the server answers when Google or Microsoft has not allowed what was asked yet.
-      const access = (e as { access?: string }).access
-      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message, ...(access && { access }) })
+      // `privacy`, when macOS has refused what was asked.
+      const { access, privacy } = e as { access?: string; privacy?: boolean }
+      return answer(e instanceof Refusal ? e.status : 500, { error: (e as Error).message, ...(access && { access }), ...(privacy && { privacy }) })
     }
   }
 
@@ -492,7 +495,22 @@ export class FakeServer {
         answer: (o.answer as CalendarEvent['answer']) ?? null,
       }
     },
-    'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks }),
+    'GET tasks': () => ({ lists: this.taskLists, tasks: this.tasks, reminders: { here: this.appleReminders.here, shown: this.appleReminders.shown } }),
+    // Showing Reminders: `appleReminders.allowed` says whether macOS does.
+    'POST tasks/reminders': () => {
+      if (!this.appleReminders.allowed) throw Object.assign(new Refusal('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', 403), { privacy: true })
+      this.appleReminders.shown = true
+      const keeps = { time: true, important: true, steps: false, reminder: true, repeat: true }
+      const lists = this.appleReminders.lists.map((name) => ({ id: `reminders:${name}`, source: 'reminders', kind: 'reminders' as const, name, color: '#ff9500', writable: true, hidden: false, keeps, error: null }))
+      this.taskLists = [...this.taskLists.filter((l) => l.source !== 'local'), ...lists, ...this.taskLists.filter((l) => l.source === 'local')]
+      return { lists: this.taskLists }
+    },
+    'DELETE tasks/reminders': () => {
+      this.appleReminders.shown = false
+      this.taskLists = this.taskLists.filter((l) => l.kind !== 'reminders')
+      return { lists: this.taskLists }
+    },
+    'POST tasks/reminders/privacy': () => ({}),
     'POST tasks': ({ body }) => {
       const { list, mail: from, ...fields } = body
       const parent = this.tasks.find((t) => t.id === fields.parent)

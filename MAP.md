@@ -90,6 +90,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Making, changing, answering events; reminders | `events.js` (iCalendar), `calendars.js` (Writing, Reminders), `/api/event`, `remind` in `main.js` | `Events.tsx` (line, editor, `useEventActions`), `parseEvent` in `times.ts` |
 | iCalendar, recurrence | `ical.js`, `recur.js` | |
 | Tasks (see [TASKS.md](TASKS.md)): the list on this Mac, CalDAV task lists, Google Tasks, To Do, steps, links to mail | `tasks.js` (store, sync, writing; `tasks.db`), `todos.js` (VTODO), `caldav.js` (`taskLists`), `gtasks.js`, `mstodo.js`, `/api/tasks`, `/api/accounts/:id/tasks`, `oauth.js` (`tasks` in `PERMISSIONS`) | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `TaskLists.tsx` (Manage task lists), `tasks.ts` (groups, days, lists), `parseTask` in `times.ts`, `App.tsx` (`openTasks`, `taskFrom`, `taskCommands`) |
+| Apple's Reminders, on a Mac | `reminders.js` (runs the helper; a source for `tasks.js`, `REMINDERS`, `showReminders`), `native/reminders.swift` (EventKit, built by `npm run helper` and `scripts/package.sh`), `assets/Info.plist`, `/api/tasks/reminders` | `TaskLists.tsx` (Apple's Reminders), `whereKept` and `listName` in `tasks.ts` |
 | Repeating tasks; tasks the AI suggests | `tasks.js` (`nextDue`, `nextOf`, in `change`), `todos.js` and `ical.js` (RRULE), `mstodo.js` (recurrence); `summary.js` (`suggestingTasks`, `tasksIn`), `/api/ai/tasks` | `parseTask` (`repeatIn`) in `times.ts`, `RepeatPicker` in `TasksView.tsx`, `repeatText` in `tasks.ts`; `SuggestedTasks` in `Ai.tsx`, `Reader.tsx` (`onSuggested`) |
 | Tasks on their days, reminders, links | `tasks.js` (`due`, `dueToday`, `morningDue`), `index.js` (the reminders loop, `taskAction`), `remindTask` and `tasksDue` in `main.js` | `DayTasks` in `TasksView.tsx`, `CalendarView.tsx`, `DayPanel.tsx`, `tasksOnDay` in `tasks.ts`, `links.ts`, `Settings.tsx` (`NotificationSettings`, `ViewSettings`) |
 | Opening mail by its Message-ID | `query.js` and `cache.js` (`rfc822msgid:`) | `App.tsx` (`openTaskMail`) |
@@ -126,7 +127,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   `.github/workflows/deploy-site.yml`.
 - Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
   `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
-- Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do),
+- Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do), `test/fake-reminders.js` (the Reminders helper),
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js`.
 - Packaging: `scripts/package.sh` for the Mac; for Windows and Linux, electron-builder with `build` in `package.json`
   (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

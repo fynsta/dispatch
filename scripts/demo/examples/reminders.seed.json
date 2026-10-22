@@ -1,0 +1,36 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "tasks": [
+    { "title": "Send the receipts to accounting", "day": 0 },
+    { "title": "Read Lea’s notes on the budget" }
+  ],
+  "reminders": {
+    "access": "notDetermined",
+    "lists": [
+      {
+        "name": "Reminders",
+        "color": "#FF9500",
+        "reminders": [
+          { "title": "Water the plants", "day": 0, "repeat": "FREQ=WEEKLY" },
+          { "title": "Pick up the dry cleaning", "day": -1 },
+          { "title": "Call the dentist", "day": 1, "at": "14:30", "important": true },
+          { "title": "Renew the passport", "day": 9 }
+        ]
+      },
+      {
+        "name": "Groceries",
+        "color": "#34C759",
+        "reminders": [{ "title": "Oat milk" }, { "title": "Coffee beans" }]
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Anna Weber <anna@test.local>",
+      "subject": "Contract renewal",
+      "text": "Hi Mila,\n\nlegal is happy with clause 4 now. Could you send me both signed copies by Friday?\n\nThanks,\nAnna",
+      "minutesAgo": 30
+    }
+  ]
+}

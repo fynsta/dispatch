@@ -9,6 +9,7 @@ import * as gtasks from './gtasks.js'
 import { calendarOf, readTodo } from './ical.js'
 import * as log from './log.js'
 import * as mstodo from './mstodo.js'
+import * as reminders from './reminders.js'
 import { changeTodo, newTodo } from './todos.js'
 
 /*
@@ -16,9 +17,9 @@ import { changeTodo, newTodo } from './todos.js'
  * else, so the file is kept, backed up and never made again; and a copy of the task lists of accounts, which comes back
  * from where it came from, kept in step as calendars are: those an IMAP account's host keeps on its CalDAV server (see
  * caldav.js), as iCalendar, and those of Google Tasks (gtasks.js) and Microsoft To Do (mstodo.js), as each task's
- * fields. A change goes to the server first, and the list is fetched again, so the copy is always what the server made of it.
+ * fields; and on a Mac, Apple's Reminders (reminders.js), once shown, whose lists are an account's of their own, 'reminders'. A change goes to the server first, and the list is fetched again, so the copy is always what the server made of it.
  *
- * Google's and Microsoft's are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
+ * Google's, Microsoft's and Reminders' are sources of one shape: lists(account), changes(account, list) → { cursor, all | changed,
  * removed }, each task { remote, parent, title, notes, due, important, done, created, messageId, subject, steps? }, and
  * create, update and remove, with KEEPS, what their lists keep beside a title, notes and a tick.
  *
@@ -58,6 +59,8 @@ const SCHEMA = `
   CREATE INDEX links_by_message ON links (message_id);
 `
 export const LOCAL = 'local'
+/** The source of Reminders' lists, which tasks.js takes as an account's. */
+export const REMINDERS = 'reminders'
 // An account's lists are fetched every five minutes; after failing, twice as long each time, up to a day.
 const EVERY = 5 * 60_000
 const LONGEST = 24 * 3600_000
@@ -104,8 +107,8 @@ function inTransaction(work) {
 
 const hash = (text) => createHash('sha1').update(text).digest('hex').slice(0, 16)
 const listIdFor = (source, remote) => `${source}:${hash(remote)}`
-// Google's and Microsoft's sources, by the kind of account.
-const SOURCES = { google: gtasks, microsoft: mstodo }
+// Google's, Microsoft's and Reminders' sources, by the kind of account.
+const SOURCES = { google: gtasks, microsoft: mstodo, reminders }
 // What a list keeps beside a title, notes and a tick: a time on its day, whether a task is important, steps, and a reminder.
 const ALL = { time: true, important: true, steps: true, reminder: true, repeat: true }
 /** A CalDAV task's ID: the same for as long as it is in its list. */
@@ -113,7 +116,10 @@ const taskIdFor = (list, uid) => `t${hash(`${list}\n${uid}`)}`
 
 // --- Lists and tasks
 
-/** Where a list's tasks come from: 'local', 'caldav', 'google' or 'microsoft'; null for an account that no longer shows them. */
+/**
+ * Where a list's tasks come from: 'local', 'caldav', 'google', 'microsoft' or 'reminders'; null for an account that no
+ * longer shows them.
+ */
 function kindOf(list) {
   if (list.source === LOCAL) return LOCAL
   const account = accountOf(list.source)
@@ -127,7 +133,8 @@ function kindOf(list) {
  */
 export function lists() {
   const accounts = listAccounts()
-  const order = (source) => (source === LOCAL ? accounts.length : accounts.findIndex((a) => a.id === source))
+  // Reminders' after the accounts', and the one on this Mac last.
+  const order = (source) => (source === LOCAL ? accounts.length + 1 : source === REMINDERS ? accounts.length : accounts.findIndex((a) => a.id === source))
   return data()
     .prepare('SELECT id, source, name, color, writable, hidden, error FROM lists')
     .all()
@@ -201,7 +208,10 @@ function drop(id) {
 
 // --- Keeping the accounts' lists in step
 
-const accountOf = (source) => listAccounts().find((a) => a.id === source) ?? null
+let remindersShown = false
+/** Reminders as an account, which shows its tasks while Settings says so. */
+const remindersAccount = () => ({ id: REMINDERS, kind: 'reminders', tasks: remindersShown })
+const accountOf = (source) => (source === REMINDERS ? remindersAccount() : (listAccounts().find((a) => a.id === source) ?? null))
 
 /** Keeps a row for each list an account has, and drops those it no longer has; returns whether any came or went. */
 function ensureRows(source, found) {
@@ -226,7 +236,7 @@ function ensureRows(source, found) {
  */
 async function discover(source) {
   let changed = false
-  for (const account of listAccounts().filter((a) => !source || a.id === source)) {
+  for (const account of [...listAccounts(), remindersAccount()].filter((a) => !source || a.id === source)) {
     const from = account.kind === 'password' ? (caldav.of(account) ? caldav.taskLists : null) : SOURCES[account.kind]?.of(account) ? SOURCES[account.kind].lists : null
     if (!from) {
       if (data().prepare('SELECT 1 FROM lists WHERE source = ?').get(account.id)) (forget(account.id), (changed = true))
@@ -367,9 +377,36 @@ export async function refreshNow(source) {
 }
 
 let timer = null
+let notify = null
+let unwatch = null
+
+/**
+ * Shows Reminders' lists or no longer: shown, they are fetched with the others, and again whenever Reminders says it
+ * changed; no longer, they are forgotten here, and stay in Reminders.
+ */
+export async function showReminders(shown) {
+  remindersShown = Boolean(shown)
+  watchReminders()
+  return refreshNow(REMINDERS)
+}
+
+/** Fetches Reminders' lists again whenever Reminders changes, while they are shown and the lists are fetched. */
+function watchReminders() {
+  unwatch?.()
+  unwatch = null
+  if (!remindersShown || !timer) return
+  let busy = null
+  unwatch = reminders.watch(() => {
+    busy ??= refreshNow(REMINDERS)
+      .then((changed) => changed && notify?.())
+      .catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+      .finally(() => (busy = null))
+  })
+}
 
 /** Fetches each list when it is due, one at a time, and calls `onChange` when any changed. */
 export function start(onChange) {
+  notify = onChange
   if (timer) return
   let busy = false
   let listed = 0
@@ -393,11 +430,14 @@ export function start(onChange) {
   round()
   timer = setInterval(round, 60_000)
   timer.unref?.()
+  watchReminders()
 }
 
 export function stop() {
   clearInterval(timer)
   timer = null
+  unwatch?.()
+  unwatch = null
 }
 
 // --- Writing

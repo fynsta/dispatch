@@ -45,6 +45,7 @@ import { readIdentity } from './smime.js'
 import { all as allSources, FEEDS, feedsOn, filesOf, inviteOf, sourceOf } from './sources.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
+import * as appleReminders from './reminders.js'
 import * as templates from './templates.js'
 import { unsubscribe } from './unsubscribe.js'
 import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from './summary.js'
@@ -119,9 +120,15 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       .then((changed) => changed && broadcast({ type: 'calendar' }))
       .catch((error) => log.warn('calendars: could not fetch', { account: accountId, error }))
 
-  // Tasks too, those of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views.
+  // Tasks too, those of accounts whose host keeps them on its CalDAV server, unless turned off in Settings → Views; and
+  // Apple's Reminders, on a Mac, once shown.
   const tasksOn = () => settings().tasks !== false
-  const fetchTasks = () => (tasksOn() ? tasks.start(() => broadcast({ type: 'tasks' })) : tasks.stop())
+  const remindersShown = () => settings().reminders === true && appleReminders.available()
+  const fetchTasks = () => {
+    if (tasksOn()) tasks.start(() => broadcast({ type: 'tasks' }))
+    else tasks.stop()
+    tasks.showReminders(tasksOn() && remindersShown()).catch((error) => log.warn('tasks: could not fetch Reminders', { error }))
+  }
   fetchTasks()
 
   // Events remind before they start, while the calendar is on and notifications are; what came due while Dispatch was
@@ -957,7 +964,34 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     }
     return task
   }
-  app.get('/api/tasks', (req, res) => res.json({ lists: tasks.lists(), tasks: tasks.all().map(withMail) }))
+  // `reminders`: whether Apple's Reminders can be shown here, on a Mac, and whether they are.
+  app.get('/api/tasks', (req, res) =>
+    res.json({ lists: tasks.lists(), tasks: tasks.all().map(withMail), reminders: { here: appleReminders.available(), shown: remindersShown() } }),
+  )
+
+  // Shows Apple's Reminders, once macOS has asked the user and they allowed it, and no longer. Refused, `privacy` says so:
+  // macOS asks only once, and after that only System Settings allows it, which /api/tasks/reminders/privacy opens.
+  app.post('/api/tasks/reminders', async (req, res) => {
+    if (!appleReminders.available()) return res.status(400).json({ error: 'Apple’s Reminders show only on a Mac.' })
+    if ((await appleReminders.ask()) !== 'full') {
+      return res.status(403).json({ error: 'Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', privacy: true })
+    }
+    updateSettings({ reminders: true })
+    log.info('tasks: Reminders shown')
+    await tasks.showReminders(tasksOn())
+    broadcast({ type: 'tasks' })
+    res.json({ lists: tasks.lists() })
+  })
+  app.delete('/api/tasks/reminders', async (req, res) => {
+    updateSettings({ reminders: false })
+    await tasks.showReminders(false)
+    broadcast({ type: 'tasks' })
+    res.json({ lists: tasks.lists() })
+  })
+  app.post('/api/tasks/reminders/privacy', (req, res) => {
+    openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
+    res.json({})
+  })
 
   app.post('/api/tasks', async (req, res) => {
     const { list, mail: from, ...fields } = req.body
@@ -1299,7 +1333,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if ('language' in req.body) desktop?.language?.(req.body.language)
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
-    if ('tasks' in req.body) fetchTasks()
+    if ('tasks' in req.body || 'reminders' in req.body) fetchTasks()
     if ('badge' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     res.json(shownSettings())
     if (!req.body.signatures) return
