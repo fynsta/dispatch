@@ -19,7 +19,7 @@ import * as whisper from './whisper.js'
  *   provider  a speech provider with the user's key (speech.js), phrase by phrase; the voice goes there, and only while
  *             dictating.
  * Settings → Writing keeps { on, languages: [two of 'en', 'de'], engine, model (Whisper's), provider, providerModel, url,
- * names, tidy: 'ask' | 'always', commands, usage: { 'YYYY-MM': seconds sent to a provider } } as `voice`. Audio is never
+ * tidy: 'ask' | 'always', commands, usage: { 'YYYY-MM': seconds sent to a provider } } as `voice`. Audio is never
  * written to disk, and the log names the engine, the language and how long it heard, never what was said. VOICE.md has the
  * design.
  */
@@ -124,7 +124,6 @@ export function state() {
     url: c.url ?? null,
     key: key ? key.slice(-4) : null,
     borrowed: c.provider ? speech.borrowed(c.provider) : false,
-    names: c.names !== false,
     tidy: c.tidy === 'always' ? 'always' : 'ask',
     commands: c.commands !== false,
     usage: c.usage?.[month()] ?? 0,
@@ -136,7 +135,7 @@ export function state() {
 /** Changes Settings → Writing → Dictation. `key` is kept for the provider picked, or, empty, removed. */
 export function change({ key, ...changes }) {
   const next = { ...config() }
-  for (const field of ['on', 'names', 'commands']) if (typeof changes[field] === 'boolean') next[field] = changes[field]
+  for (const field of ['on', 'commands']) if (typeof changes[field] === 'boolean') next[field] = changes[field]
   if (['apple', 'whisper', 'provider'].includes(changes.engine)) next.engine = changes.engine
   if (changes.model === 'turbo' || changes.model === 'small') next.model = changes.model
   if (changes.tidy === 'ask' || changes.tidy === 'always') next.tidy = changes.tidy
@@ -266,8 +265,8 @@ function phrased({ say, hear, partials }) {
 const sessions = new Map()
 
 /**
- * Starts dictating, in `language` (one of the two set), with `names` from the conversation as words to expect where
- * Settings allows, telling `say` each line for the page: the session's ID, its engine and language, and the session, to
+ * Starts dictating, in `language` (one of the two set), with `names` from the conversation as words to expect, telling
+ * `say` each line for the page: the session's ID, its engine and language, and the session, to
  * `write(pcm)` to, `end()` (what was said is still heard) or `abort()`; `ended` says why it ended. Throws, in words, where
  * something must happen first, with what in `needs`.
  */
@@ -281,7 +280,7 @@ export function listen({ language, names = [] }, say) {
   }
   const engine = engineOf(c)
   const spoken = LOCALES[language] ? language : languagesOf(c)[0]
-  const prompt = c.names !== false ? [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ') : ''
+  const prompt = [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ')
   const id = randomUUID()
   let bytes = 0
   let sent = 0

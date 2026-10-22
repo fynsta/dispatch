@@ -52,7 +52,6 @@ const voice: VoiceState = {
   url: null,
   key: null,
   borrowed: false,
-  names: true,
   tidy: 'ask',
   commands: true,
   usage: 0,
@@ -82,7 +81,7 @@ describe('dictating a message', () => {
     expect(body().placeholder).toBe('Write your message… ⌘D dictates.')
     dictate()
     await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
-    expect(ear.started).toEqual([{ language: 'en', names: ['Anna Weber'] }])
+    expect(ear.started).toEqual([{ language: 'en', names: ['Anna Weber', 'Me'] }])
     expect(screen.getByRole('button', { name: 'Stop dictating' })).toHaveAttribute('aria-pressed', 'true')
 
     await hear({ volatile: 'hi anna' })
@@ -96,6 +95,17 @@ describe('dictating a message', () => {
     dictate()
     expect(ear.stopped).toEqual(['stopped'])
     await waitFor(() => expect(strip()).toHaveTextContent('4 words dictated. ⌘Z takes them back.'))
+  })
+
+  it('spells the names of the people in the conversation as they are written, however they were heard', async () => {
+    open({ to: 'kathrin.schmidt@example.de', inReplyTo: '<1@x>', quote: '<p>On Mon, 20 Oct 2026, Grzegorz Nowak &lt;g@nowak.pl&gt; wrote:</p><p>Lunch?</p>' })
+    dictate()
+    await waitFor(() => expect(strip()).toHaveTextContent('Listening…'))
+    expect(ear.started[0].names).toEqual(['Kathrin Schmidt', 'Grzegorz Nowak', 'Me'])
+    await hear({ volatile: 'Hi Katrin, Grazeggers' })
+    expect(strip()).toHaveTextContent('Hi Kathrin, Grzegorz')
+    await hear({ final: 'Hi Katrin, Grazeggers says Thursday works.' })
+    expect(body().value.split('\n')[0]).toBe('Hi Kathrin, Grzegorz says Thursday works.')
   })
 
   it('takes all it wrote back with ⌘Z once stopped', async () => {

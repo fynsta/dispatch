@@ -43,8 +43,8 @@ export default {
   'macOS can’t hear it': 'macOS kann sie nicht hören',
   'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',
   'Recognise speech with': 'Sprache erkennen mit',
-  'Your voice goes to the provider you pick, with your key, and only while you dictate. Nothing else goes with it but the names below.':
-    'Deine Stimme geht an den Dienst, den du wählst, mit deinem Schlüssel und nur, solange du diktierst. Außer den Namen unten geht nichts mit.',
+  'Your voice goes to the provider you pick, with your key, and only while you dictate, with the names of the people in the conversation, so they come out right. Nothing of the mail goes with it.':
+    'Deine Stimme geht an den Dienst, den du wählst, mit deinem Schlüssel und nur, solange du diktierst, mit den Namen der Leute in der Unterhaltung, damit sie richtig ankommen. Nichts von der E-Mail geht mit.',
   'On this Mac: nothing you say leaves it, also offline.': 'Auf diesem Mac: Nichts, was du sagst, verlässt ihn, auch offline.',
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',
@@ -55,8 +55,6 @@ export default {
   'The key in Settings → AI': 'Der Schlüssel aus Einstellungen → KI',
   'Made at {link}.': 'Erstellt auf {link}.',
   'Its usual one': 'Sein übliches',
-  'Give it the names in the conversation': 'Die Namen aus der Unterhaltung mitgeben',
-  'So people and places come out right. Only the names go, never the mail.': 'Damit Personen und Orte richtig ankommen. Nur die Namen gehen mit, nie die E-Mail.',
   'Nothing heard yet.': 'Noch nichts gehört.',
   'Tidy up what I dictate with AI': 'Diktiertes mit KI aufräumen',
   'When I press {key}': 'Wenn ich {key} drücke',

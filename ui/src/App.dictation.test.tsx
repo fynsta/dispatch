@@ -16,7 +16,7 @@ vi.mock('./voice', async (original) => ({
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@example.com' }
-const voice = { on: true, languages: ['en', 'de'], engine: 'apple', engines: { apple: true, whisper: false }, needs: null, commands: true, names: true, tidy: 'ask' } as VoiceState
+const voice = { on: true, languages: ['en', 'de'], engine: 'apple', engines: { apple: true, whisper: false }, needs: null, commands: true, tidy: 'ask' } as VoiceState
 
 async function start(settings = { voice }) {
   const server = new FakeServer({ accounts: [me], mail: [mail({ subject: 'Lunch on Friday?', from: anna, date: day(11) })] })
@@ -44,7 +44,7 @@ describe('dictation from the window', () => {
     await waitFor(() => expect(document.querySelector('.reader')).toBeTruthy())
     press('d', { metaKey: true })
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
-    await waitFor(() => expect(started).toEqual([{ language: 'en', names: ['Anna Schmidt'] }]))
+    await waitFor(() => expect(started).toEqual([{ language: 'en', names: expect.arrayContaining(['Anna Schmidt', 'Me']) }]))
   })
 
   it('dictates a new message from the palette', async () => {

@@ -21,7 +21,7 @@
   "voice": {
     "languages": ["de", "en"],
     "phrases": [
-      { "text": "Hallo Anna,", "seconds": 1.4 },
+      { "text": "Hallo Ana,", "seconds": 1.4 },
       { "text": "Neuer Absatz.", "seconds": 1.2 },
       { "text": "Donnerstag passt mir, aber erst ab vier, ähm weil ich bis halb vier unterrichte.", "seconds": 4.2 },
       { "text": "Ich bringe die Folien mit.", "seconds": 1.8 },

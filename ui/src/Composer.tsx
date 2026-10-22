@@ -6,7 +6,7 @@ import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo, type VoiceState } from './api'
 import { Dictated, DictationStrip, useDictation } from './Dictation'
-import { commandEdit, fitted, languageOf, namesIn, type Command } from './spoken'
+import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
 import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { matchesIn, nearest, replaceAll, replaceOne } from './find'
@@ -212,7 +212,7 @@ export function Composer(props: Props) {
     setWriteError(null)
     try {
       const { accountId, from, to, cc, subject, quote, inReplyTo } = draft
-      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, tidy, text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
+      const asked = { accountId, from, to, cc, subject, quote, replying: Boolean(inReplyTo), instruction, tidy, ...(tidy && { names: peopleNamed() }), text: mode === 'rewrite' || mode === 'selection' ? own : '', selected: mode === 'selection' ? before.slice(start, end) : '' }
       await apiStream('ai/write', asked, stop.signal, (text) => {
         if (!text) return
         written += text
@@ -249,12 +249,18 @@ export function Composer(props: Props) {
   const dictated = useRef<{ before: string; start: number; end: number; words: number } | null>(null)
   const undictate = useRef<{ before: string; after: string } | null>(null)
   const [afterword, setAfterword] = useState<{ words: number; start: number; end: number } | null>(null)
-  const quoteText = (draft.quote ?? '').replace(/<[^>]+>/g, ' ').slice(0, 4000)
+  const quoteText = useMemo(() => textOfHtml(draft.quote ?? '').slice(0, 20_000), [draft.quote])
+  /** Everyone in the message and the conversation it answers, and the user: the names dictation and Tidy up spell right. */
+  function peopleNamed() {
+    const d = latest.current
+    const me = senders.find((s) => s.account.id === d.accountId && (!d.from || s.email === d.from))
+    return [...new Set([...namesIn(d.to, d.cc ?? '', d.bcc ?? ''), ...namesInQuote(`${quoteText}\n${d.text}`), me?.name ?? '', me?.account.name ?? ''].filter(Boolean))]
+  }
   const d = useDictation({
     voice,
     hint: languageOf(quoteText) ?? languageOf(draft.text),
     person: addressIn(draft.to.split(',')[0] ?? '') || undefined,
-    names: () => namesIn(latest.current.to, latest.current.cc ?? ''),
+    names: peopleNamed,
     onWords: hear,
     onCommand: obey,
     onStart() {

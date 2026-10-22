@@ -158,6 +158,18 @@ again about every second, and a `final` one when its voice-activity detection he
   which hears either, the language is only a hint, and mixed sentences come out right. (`⌘⇧D` rather than `⌥⌘D`, which
   is `Ctrl+Alt+D` off the Mac: on a German Windows keyboard, Ctrl+Alt is AltGr.)
 - **Punctuation** comes from the engine, which adds full stops, commas, question marks and capitals.
+- **Names** are what recognisers get wrong most, so Dispatch gathers those of everyone in the message and the
+  conversation it answers: the recipients (a bare address that reads as a name, `kathrin.schmidt@…`, counts), the
+  people in the quoted conversation's headers ("On …, Anna Weber <…> wrote:", "Am … schrieb …:", a forward's From, To
+  and Cc), and the user. They go to the engine as words to expect, and every phrase heard is then spelled with them:
+  a word that sounds like one of them (`soundOf` in `spoken.ts`, a rough key for English and German alike) becomes it,
+  so "Finn" is Fynn, "Catherine Smith" Kathrin Schmidt, "Meyer" Meier and "Grazeggers" or "Greg Eggers" Grzegorz.
+  Only capitalised words are looked at, never the commonest ones, and a sound two of the names share is left alone.
+  Tidy up gets the same names. This matters most on the Mac: tried with `say`, Apple's SpeechTranscriber ignores words
+  to expect however they are given (in the analysis context before or after preparing, or when the analyzer is made);
+  DictationTranscriber takes them, and a custom language model built from them in under a second reliably got
+  "Grzegorz", but it drops sentences' full stops and question marks, so the spelling is done in Dispatch instead. Names
+  spelled far from their sound, as Irish ones are ("Niamh" heard as "Need"), still come out wrong.
 - **Commands.** A pause, then one of these said alone, then a pause, does it instead of writing it; the same words in a
   sentence are written:
 
@@ -237,7 +249,7 @@ organisation's profile or policy, the strip says that instead, without the butto
 - The only download is Whisper's model, from Hugging Face, asked for first and saying so; it sends nothing of the user's.
 - Sending the voice to a speech provider is a choice in Settings or at the first `Ctrl+D`, never a fallback that happens
   on its own, and it says where the voice then goes. Only audio goes: neither the draft nor the conversation, beyond the
-  names given as a prompt, which Settings can turn off. `site/privacy.html` names it as one more place the user's data
+  names given as a prompt. `site/privacy.html` names it as one more place the user's data
   may go, at their request and with their key, under their own agreement with the provider.
 - The log names the engine, the model, the language, how many seconds were heard and why it stopped; never what was said.
 - Listening shows: the strip, the lit microphone, and the system's own sign where it has one (macOS's orange dot,
@@ -255,7 +267,8 @@ A part of its own in **Settings → Writing**, under Spelling, as dictation belo
    elsewhere *Whisper on this computer*; on all, *A speech provider*, with the line that says the voice goes there.
 4. **The speech provider**, where it is picked: Groq, Mistral, OpenAI, or *Other (OpenAI-compatible)* with its
    address; the model, with *Check* listing them; the key, or for OpenAI the one Settings → AI keeps, unless it has one
-   of its own; *Give it the names in the conversation*, on to begin with; and this month's minutes.
+   of its own; and this month's minutes. The names in the conversation always go with the voice: they were a switch,
+   and leaving it off made dictation worse at what people dictate most.
 5. **Whisper's model**, where Whisper is picked: *Accurate* (`turbo`, 574 MB) or *Fast* (`small`, 190 MB), with the size
    on disk and *Remove*.
 6. **Tidy up what I dictate with AI:** *When I press ⌘J* (the default) or *Every time I stop*. Shown only with AI on.

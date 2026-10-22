@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandEdit, commandOf, fitted, languageOf, namesIn } from './spoken'
+import { commandEdit, commandOf, fitted, languageOf, namesIn, namesInQuote, textOfHtml, withNames } from './spoken'
 
 describe('spoken commands', () => {
   it('are the words said alone, in English or German, whatever the engine made of their case and punctuation', () => {
@@ -55,7 +55,44 @@ describe('the language of a text', () => {
 })
 
 describe('the names to expect', () => {
-  it('are the recipients’ names, without addresses alone', () => {
-    expect(namesIn('Anna Weber <anna@example.org>, jonas@example.org', '"Café Rosa" <hi@rosa.de>; Anna Weber <a@b.c>')).toEqual(['Anna Weber', 'Café Rosa'])
+  it('are the recipients’ names, and an address read as one', () => {
+    expect(namesIn('Anna Weber <anna@example.org>, jonas@example.org', '"Café Rosa" <hi@rosa.de>; Anna Weber <a@b.c>')).toEqual(['Anna Weber', 'Jonas', 'Café Rosa'])
+  })
+})
+
+describe('names', () => {
+  const names = ['Siobhan Kelly', 'Grzegorz Nowak', 'Aoife', 'Jörg Meier', 'Fynn Starke', 'Kathrin Schmidt', 'Anna Weber']
+
+  it('are spelled as written where a word sounds like one, in English and German', () => {
+    expect(withNames('Hi Siobhan. Could you ask Grazeggers and Eva whether Thursday works?', names)).toBe('Hi Siobhan. Could you ask Grzegorz and Aoife whether Thursday works?')
+    expect(withNames('Could you ask Greg Eggers about it?', names)).toBe('Could you ask Grzegorz about it?')
+    expect(withNames('Hi Finn, Catherine Smith and Mayer will come.', names)).toBe('Hi Fynn, Kathrin Schmidt and Meier will come.')
+    expect(withNames('Hallo Katrin, Grüße an Herrn Meyer und Frau Schmitt.', names)).toBe('Hallo Kathrin, Grüße an Herrn Meier und Frau Schmidt.')
+    expect(withNames('That is Finn’s idea.', names)).toBe('That is Fynn’s idea.')
+  })
+
+  it('leave everything else alone: the commonest words, nouns, and a sound two names share', () => {
+    expect(withNames('Thursday works. Will you bring the Folien? Need is fine.', names)).toBe('Thursday works. Will you bring the Folien? Need is fine.')
+    expect(withNames('Hi Finn.', ['Fynn', 'Finn'])).toBe('Hi Finn.')
+    expect(withNames('Hi Fin.', ['Fynn Starke', 'Phin Doe'])).toBe('Hi Fin.')
+    expect(withNames('Hi Anna.', [])).toBe('Hi Anna.')
+  })
+
+  it('come from recipients by name, and from an address that reads as one', () => {
+    expect(namesIn('jonas.mueller@example.org, info@shop.de, a1b2@x.de, no-reply@x.de', '')).toEqual(['Jonas Mueller'])
+  })
+
+  it('come from the conversation quoted, in English and German, and from a forward’s headers', () => {
+    const quote = [
+      'On Oct 22, 2026, 4:31 PM, Anna Weber <anna@test.local> wrote:',
+      '> Am 21.10.2026 um 09:12 schrieb Grzegorz Nowak <g@nowak.pl>:',
+      '>> From: "Siobhan Kelly" <siobhan@example.ie>',
+      '>> To: Jörg Meier <joerg@example.de>, kathrin.schmidt@example.de',
+    ].join('\n')
+    expect(namesInQuote(quote)).toEqual(['Anna Weber', 'Grzegorz Nowak', 'Siobhan Kelly', 'Jörg Meier', 'Kathrin Schmidt'])
+  })
+
+  it('come out of a quoted message’s HTML line by line', () => {
+    expect(textOfHtml('<p>Hi</p><div>On Mon, Anna &lt;a@b.c&gt; wrote:<br>Lunch?</div>')).toBe('Hi\nOn Mon, Anna <a@b.c> wrote:\nLunch?\n')
   })
 })

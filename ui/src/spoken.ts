@@ -74,13 +74,137 @@ export function commandEdit(before: string, command: 'line' | 'paragraph' | 'bul
   return { remove, insert: `${atLineStart ? '' : '\n'}${command === 'bullet' ? '- ' : '> '}` }
 }
 
-/** The people a message is to, by name, as words a recogniser should expect: "Anna Weber <anna@example.org>, jonas@…" */
+// Addresses that are a role, not a person.
+const ROLES = new Set('info kontakt contact hello hallo hi mail office team support service help sales admin noreply no-reply donotreply newsletter news billing invoice invoices rechnung post buero büro jobs hr press presse'.split(' '))
+
+/**
+ * The people in recipients' lines, by name, as words a recogniser should expect: "Anna Weber <anna@example.org>" is Anna
+ * Weber, and an address alone, "jonas.mueller@…", Jonas Mueller, where it reads as a name.
+ */
 export function namesIn(...lists: string[]): string[] {
   const names: string[] = []
   for (const list of lists)
     for (const entry of list.split(/[,;]/)) {
       const name = entry.replace(/<[^>]*>/, '').replace(/["']/g, '').trim()
-      if (name && !name.includes('@')) names.push(name)
+      if (name && !name.includes('@') && /\p{L}/u.test(name) && !/\d/.test(name)) names.push(name)
+      else if (name.includes('@')) {
+        const local = name.split('@')[0].split('+')[0]
+        if (ROLES.has(local.toLowerCase())) continue
+        const parts = local.split(/[._-]/).filter((p) => /^\p{L}{2,}$/u.test(p))
+        if (parts.length && parts.length <= 3 && parts.length === local.split(/[._-]/).length) names.push(parts.map((p) => p[0].toUpperCase() + p.slice(1)).join(' '))
+      }
     }
   return [...new Set(names)]
+}
+
+/** The text of a quoted message's HTML, a line where it breaks one. */
+export function textOfHtml(html: string): string {
+  if (!html) return ''
+  const broken = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|tr|li|blockquote|h\d)>/gi, '\n')
+  return new DOMParser().parseFromString(broken, 'text/html').body.textContent ?? ''
+}
+
+/**
+ * The people a quoted conversation names in its headers: "On …, Anna Weber <anna@…> wrote:", "Am … schrieb Anna Weber:",
+ * and the From, To and Cc lines of a forwarded message.
+ */
+export function namesInQuote(text: string): string[] {
+  const lines = text.split('\n').map((l) => l.replace(/^[>\s]+/, ''))
+  const found: string[] = []
+  for (const line of lines) {
+    const wrote = /^On .+, (.+?) wrote:$/.exec(line) ?? /^Am .+? schrieb (.+?):$/.exec(line)
+    const header = /^(?:From|To|Cc|Von|An|Kopie):\s*(.+)$/i.exec(line)
+    if (wrote) found.push(...namesIn(wrote[1]))
+    if (header) found.push(...namesIn(header[1]))
+  }
+  return [...new Set(found)]
+}
+
+// Words the sound of a name may hide in, which are never taken for one.
+const COMMON = new Set([...GERMAN, ...ENGLISH, ...'hi hey dear thanks thank yes no okay ok see then there here this these those our your their his her its my me him them us oh ah'.split(' ')])
+
+/**
+ * How a word sounds, roughly, in English and German alike: what spelling hides, so Fynn and Finn, Meier and Meyer,
+ * Kathrin and Catherine, Schmidt and Smith come out the same. The first sound, then the consonants, each once.
+ */
+export function soundOf(word: string): string {
+  let w = word
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]/g, '')
+  for (const [from, to] of [
+    [/^kn/, 'n'],
+    [/^wr/, 'r'],
+    [/sch/g, 's'],
+    [/ch/g, 'k'],
+    [/ph/g, 'f'],
+    [/th/g, 't'],
+    [/ck/g, 'k'],
+    [/qu/g, 'kv'],
+    [/x/g, 'ks'],
+    [/c(?=[eiy])/g, 's'],
+    [/[cq]/g, 'k'],
+    [/z/g, 's'],
+    [/dt|d/g, 't'],
+    [/w/g, 'v'],
+    [/v/g, 'f'],
+    [/[jy]/g, 'i'],
+    [/gh/g, 'g'],
+    [/h/g, ''],
+  ] as [RegExp, string][])
+    w = w.replace(from, to)
+  const first = /^[aeiou]/.test(w) ? 'a' : ''
+  return (first + w.replace(/[aeiou]/g, '')).replace(/(.)\1+/g, '$1')
+}
+
+/** How many letters must change to make one into the other. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
+}
+
+/**
+ * `text` as heard, with the words that sound like one of `names` (or a part of one, a first or last name) spelled as that
+ * name: "Hi Finn" to Fynn, "ask Grazeggers" or "Greg Eggers" to Grzegorz. Only words with a capital are looked at, as
+ * recognisers give names one, and never the commonest words; a sound two names share is left alone.
+ */
+export function withNames(text: string, names: string[]): string {
+  const known = new Map<string, string | null>()
+  for (const name of names)
+    for (const part of name.split(/[\s-]+/)) {
+      if (!/^\p{Lu}/u.test(part) || part.length < 3) continue
+      const key = soundOf(part)
+      if (key.length < 2) continue
+      known.set(key, known.has(key) && known.get(key) !== part ? null : part)
+    }
+  if (!known.size) return text
+  const spelled = new Set([...known.values()].filter(Boolean).map((n) => n!.toLowerCase()))
+  const match = (word: string) => {
+    if (spelled.has(word.toLowerCase()) || COMMON.has(word.toLowerCase())) return undefined
+    const key = soundOf(word)
+    if (key.length < 2) return undefined
+    if (known.has(key)) return known.get(key) ?? undefined
+    if (key.length < 5) return undefined
+    const close = [...known.entries()].filter(([k, n]) => n && Math.abs(k.length - key.length) <= 1 && distance(k, key) <= 1)
+    return close.length === 1 ? close[0][1]! : undefined
+  }
+  // A name heard as two words, "Greg Eggers", first; then each word alone.
+  const paired = text.replace(/(\p{Lu}\p{Ll}+) (\p{Lu}\p{Ll}+)/gu, (both, a: string, b: string) => {
+    if (match(a) || match(b) || spelled.has(a.toLowerCase()) || spelled.has(b.toLowerCase())) return both
+    const name = match(a + b.toLowerCase())
+    return name ?? both
+  })
+  return paired.replace(/\p{Lu}[\p{L}’']*/gu, (word) => {
+    const possessive = /(['’]s)$/.exec(word)?.[1] ?? ''
+    const bare = possessive ? word.slice(0, -possessive.length) : word
+    const name = match(bare)
+    return name ? name + possessive : word
+  })
 }

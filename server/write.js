@@ -11,10 +11,10 @@ import { htmlToText } from './format.js'
 const QUOTE_LIMIT = 60_000
 
 /**
- * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject, tidy } from `me`:
+ * What to ask, as { system, prompt }, for `draft` = { instruction, text, selected, quote, replying, to, cc, subject, tidy, names } from `me`:
  * `quote` is the HTML of what a reply or, without `replying`, a forward quotes.
  */
-export function writing({ instruction = '', text = '', selected = '', quote = '', replying = false, to = '', cc = '', subject = '', tidy = false }, me, style = '') {
+export function writing({ instruction = '', text = '', selected = '', quote = '', replying = false, to = '', cc = '', subject = '', tidy = false, names = [] }, me, style = '') {
   const said = instruction.trim()
   const mail = quote ? htmlToText(quote).trim() : ''
   const original = mail && `<mail>\n${mail.length > QUOTE_LIMIT ? `${mail.slice(0, QUOTE_LIMIT)}\n[…the rest of the conversation is left out]` : mail}\n</mail>`
@@ -26,9 +26,10 @@ export function writing({ instruction = '', text = '', selected = '', quote = ''
     task = [
       'The part of the draft in <selection> was dictated, and comes as it was heard. Tidy it up: take out fillers such as “äh”, “ähm”, “um” and “uh”, words said twice and sentences started again; mend the punctuation, the capitals and the paragraphs; keep every word that means something, and the language it was said in. Write it as they write, where <style> says how.',
       'Answer with its replacement alone, so that it fits into the draft where it stands.',
+      names.length && `Recognisers mishear names; these are the people in the conversation, spelled right, which a word that sounds like one of them should be: ${names.map(String).slice(0, 40).join(', ')}.`,
       `<draft>\n${text}\n</draft>`,
       `<selection>\n${selected}\n</selection>`,
-    ]
+    ].filter(Boolean)
   else if (selected.trim())
     task = [
       `Rewrite only the part of the draft in <selection>, ${said ? 'as the instruction says' : 'fixing its spelling and grammar and keeping its meaning and tone'}.`,

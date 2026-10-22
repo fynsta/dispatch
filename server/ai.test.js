@@ -164,6 +164,7 @@ describe('what Write with AI asks', () => {
     expect(prompt).toContain('take out fillers such as “äh”, “ähm”')
     expect(prompt).toContain('<selection>\nähm Donnerstag passt passt.\n</selection>')
     expect(writing({ tidy: true, text: 'x', selected: '' }, me).prompt).not.toContain('was dictated')
+    expect(writing({ tidy: true, text: 'Hi Finn', selected: 'Hi Finn', names: ['Fynn Starke', 'Anna'] }, me).prompt).toContain('spelled right, which a word that sounds like one of them should be: Fynn Starke, Anna.')
   })
 
   it('writes as the user says they write', () => {

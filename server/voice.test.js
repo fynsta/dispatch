@@ -144,7 +144,7 @@ describe('speech providers', () => {
 
 describe('Settings → Writing → Dictation', () => {
   it('is on, in English and German, but needs an engine picked where Apple’s recognition isn’t', () => {
-    expect(voice.state()).toMatchObject({ on: true, languages: ['en', 'de'], engine: null, needs: 'choice', names: true, tidy: 'ask', commands: true, key: null })
+    expect(voice.state()).toMatchObject({ on: true, languages: ['en', 'de'], engine: null, needs: 'choice', tidy: 'ask', commands: true, key: null })
     expect(() => voice.listen({ language: 'en' }, () => {})).toThrow('Pick how Dispatch hears you first.')
   })
 
@@ -207,13 +207,10 @@ describe('dictating through a speech provider', () => {
     expect(transcriptions().map((r) => r.body)).toEqual(Array(3).fill(expect.objectContaining({ model: 'stub-whisper', language: 'de' })))
   })
 
-  it('gives it the names in the conversation as words to expect, unless Settings says not to', async () => {
+  it('gives it the names in the conversation as words to expect, always', async () => {
+    voice.change({ names: false })
     await dictate(joined(said(1), quiet(1)), { language: 'en', names: ['Anna Weber', ' Jonas ', 'Anna Weber', ''] })
     expect(transcriptions()[0].body.prompt).toBe('Anna Weber, Jonas')
-    voice.change({ names: false })
-    stub.requests = []
-    await dictate(joined(said(1), quiet(1)), { language: 'en', names: ['Anna Weber'] })
-    expect(transcriptions()[0].body.prompt).toBeUndefined()
   })
 
   it('counts the seconds sent this month', async () => {

@@ -1,7 +1,7 @@
 import { Download, MicOff, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { api, type AiState, type SpeechProvider, type VoiceEngine, type VoiceLanguage, type VoiceState } from './api'
-import { commandOf, fitted, type Command } from './spoken'
+import { commandOf, fitted, withNames, type Command } from './spoken'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, mac, system } from './platform'
@@ -48,7 +48,10 @@ type Options = {
   hint?: VoiceLanguage
   /** Whom it is for, whose language is remembered. */
   person?: string
-  /** The names a recogniser should expect, asked as dictation starts. */
+  /**
+   * The names a recogniser should expect, asked as dictation starts: they go to the engine, and what is heard that sounds
+   * like one of them is spelled as it is (`withNames`), as Apple's recogniser takes no words to expect.
+   */
   names?: () => string[]
   /** A phrase heard, to put in. */
   onWords: (text: string) => void
@@ -81,15 +84,18 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
   const usable = Boolean(voice?.on && voice.needs !== 'helper')
   const enter = (next: Phase) => setPhase((phaseNow.current = next))
 
+  // The names of this session, asked as it starts.
+  const known = useRef<string[]>([])
+
   function onLine(line: Heard) {
-    if (line.volatile !== undefined) setVolatile(line.volatile)
+    if (line.volatile !== undefined) setVolatile(withNames(line.volatile, known.current))
     if (line.final !== undefined) {
       lastSound.current = Date.now()
       setVolatile('')
       const command = latest.current.voice?.commands !== false ? commandOf(line.final) : undefined
       if (command === 'stop') stop()
       else if (command) latest.current.onCommand?.(command)
-      else latest.current.onWords(line.final)
+      else latest.current.onWords(withNames(line.final, known.current))
     }
     if (line.notice === 'slow') setNotice('slow')
     if (line.error) setProblem(line.code === 'download' ? { text: line.error, reason: 'apple-download' } : { text: line.error, reason: 'engine' })
@@ -107,10 +113,11 @@ export function useDictation({ voice, hint, person, names = () => [], onWords, o
     setVolatile('')
     setLanguage(spoken)
     enter('starting')
+    known.current = names()
     try {
       const listening = await listen({
         language: spoken,
-        names: names(),
+        names: known.current,
         onLine,
         onLevel: (level) => {
           dot.current?.style.setProperty('--level', level.toFixed(2))
@@ -446,7 +453,7 @@ const ENGINES: Record<VoiceEngine, string> = {
 
 /**
  * Settings → Writing → Dictation: on or off, the languages, how speech is heard (Apple's recognition, Whisper or a speech
- * provider with its key), Whisper's model, the names, Tidy up and the spoken commands. Saved as each changes, through
+ * provider with its key), Whisper's model, Tidy up and the spoken commands. Saved as each changes, through
  * PUT /api/voice; `onChange` hears the state the server then has.
  */
 export function DictationSettings({ state, ai, onChange }: { state: VoiceState; ai?: AiState; onChange: (state: VoiceState) => void }) {
@@ -569,7 +576,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
           <Choice label={t('Recognise speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />
           <Hint>
             {state.engine === 'provider'
-              ? t('Your voice goes to the provider you pick, with your key, and only while you dictate. Nothing else goes with it but the names below.')
+              ? t('Your voice goes to the provider you pick, with your key, and only while you dictate, with the names of the people in the conversation, so they come out right. Nothing of the mail goes with it.')
               : computer(t('On this Mac: nothing you say leaves it, also offline.'))}
           </Hint>
 
@@ -677,8 +684,6 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
                   {checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
                 </div>
               )}
-              <Switch label={t('Give it the names in the conversation')} checked={state.names} onChange={(names) => save({ names })} />
-              <Hint>{t('So people and places come out right. Only the names go, never the mail.')}</Hint>
               <div className="stacked">
                 <span>{t('This month')}</span>
                 <p className="setting-status">{state.usage ? tn(Math.ceil(state.usage / 60), '{n} minute heard', '{n} minutes heard') : t('Nothing heard yet.')}</p>

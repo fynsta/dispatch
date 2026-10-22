@@ -359,7 +359,7 @@ export type ModelStatus = 'installed' | 'downloadable' | 'downloading' | 'unsupp
 /**
  * Settings → Writing → Dictation, as server/voice.js says: on, the two languages, the engine used and those there are,
  * Apple's recognition as it stands, Whisper's model and which are downloaded, the speech provider with the end of its key
- * (or Settings → AI's, `borrowed`), whether the conversation's names go with it, Tidy up, spoken commands, the seconds sent
+ * (or Settings → AI's, `borrowed`), Tidy up, spoken commands, the seconds sent
  * to a provider this month, and what stands between the user and dictating, `needs`, with `why` in words.
  */
 export type VoiceState = {
@@ -375,7 +375,6 @@ export type VoiceState = {
   url: string | null
   key: string | null
   borrowed: boolean
-  names: boolean
   tidy: 'ask' | 'always'
   commands: boolean
   usage: number
