@@ -209,12 +209,20 @@ describe('writing to Microsoft calendars', () => {
     await mscal.update(account, calendar, occurrence(1), { summary: 'Once' }, { which: 'one' })
     expect(written[0]).toEqual({ method: 'PATCH', path: '/me/events/standup-1', body: { subject: 'Once' } })
     const later = (ms) => new Date(soon + 7 * 24 * HOUR + ms).toISOString()
-    await mscal.update(account, calendar, occurrence(1), { start: later(HOUR), end: later(2 * HOUR), allDay: false }, { which: 'all' })
-    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { start: { dateTime: new Date(soon + HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, end: { dateTime: new Date(soon + 2 * HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, recurrence: { range: { startDate: day(soon + HOUR) } } } })
+    // To half past eleven at night in UTC, which in Berlin is already the next day: the series starts on the day of its
+    // start's own clock.
+    const lateAt = Math.floor(soon / (24 * HOUR)) * 24 * HOUR + 2 * 24 * HOUR + 23.5 * HOUR
+    const by = lateAt - soon
+    await mscal.update(account, calendar, occurrence(1), { start: later(by), end: later(by + HOUR), allDay: false }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { start: { dateTime: new Date(lateAt).toISOString().slice(0, -1), timeZone: 'UTC' }, end: { dateTime: new Date(lateAt + HOUR).toISOString().slice(0, -1), timeZone: 'UTC' }, recurrence: { range: { startDate: new Date(lateAt).toISOString().slice(0, 10) } } } })
+    await mscal.update(account, calendar, occurrence(1), { start: later(by), end: later(by + HOUR), allDay: false, timeZone: 'Europe/Berlin' }, { which: 'all' })
+    expect(written[2].body.start.timeZone).toBe('Europe/Berlin')
+    expect(written[2].body.recurrence.range.startDate).toBe(day(lateAt))
+    expect(day(lateAt)).not.toBe(new Date(lateAt).toISOString().slice(0, 10))
     await mscal.remove(account, calendar, occurrence(2), { which: 'one' })
     await mscal.remove(account, calendar, occurrence(2), { which: 'all' })
     await mscal.respond(account, calendar, occurrence(2), 'tentative')
-    expect(written.slice(2)).toEqual([
+    expect(written.slice(3)).toEqual([
       { method: 'DELETE', path: '/me/events/standup-2', body: null },
       { method: 'DELETE', path: '/me/events/standup-series', body: null },
       { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },

@@ -243,8 +243,8 @@ export async function update(account, calendar, resource, draft, { which = 'all'
     const begins = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`) + by
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
-    // The series starts on the day its first occurrence now does.
-    if (master.recurrence?.range) body.recurrence = { ...master.recurrence, range: { ...master.recurrence.range, startDate: new Date(begins).toISOString().slice(0, 10) } }
+    // The series starts on the day its first occurrence now does, on the clock its start is given in.
+    if (master.recurrence?.range) body.recurrence = { ...master.recurrence, range: { ...master.recurrence.range, startDate: body.start.dateTime.slice(0, 10) } }
   }
   await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
 }
