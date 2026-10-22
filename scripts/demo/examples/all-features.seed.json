@@ -1,292 +1,775 @@
 {
-  "account": {
-    "kind": "google",
+ "welcome": true,
+ "account": {
+  "kind": "google",
+  "name": "Mila Krause",
+  "email": "mila@gmail.test"
+ },
+ "signature": "Mila Krause\nHead of Product",
+ "labels": [
+  {
+   "name": "Clients",
+   "color": "#16a766"
+  },
+  {
+   "name": "Receipts",
+   "color": "#a479e2"
+  },
+  {
+   "name": "Travel",
+   "color": "#f691b3"
+  }
+ ],
+ "others": [
+  {
+   "kind": "microsoft",
+   "name": "Mila Krause",
+   "email": "mila@fieldwork.test"
+  }
+ ],
+ "contacts": {
+  "mila@gmail.test": {
+   "saved": [
+    {
+     "name": "Anna Schmidt",
+     "email": "anna@northwind.test",
+     "photo": true,
+     "organization": "Northwind",
+     "title": "Head of Product"
+    },
+    {
+     "name": "Tom Becker",
+     "email": "tom@becker-legal.test",
+     "photo": true,
+     "organization": "Becker Legal",
+     "title": "Partner"
+    },
+    {
+     "name": "Sam Okafor",
+     "email": "sam@northwind.test",
+     "photo": true,
+     "organization": "Northwind",
+     "title": "Design Lead"
+    },
+    {
+     "name": "Markus Brandt",
+     "email": "markus@brandt-bau.test",
+     "photo": true,
+     "organization": "Brandt Bau",
+     "title": "Owner"
+    },
+    {
+     "name": "Mia Fischer",
+     "email": "mia@studio-mf.test",
+     "photo": true,
+     "organization": "Studio MF",
+     "title": "Illustrator"
+    },
+    {
+     "name": "Priya Nair",
+     "email": "priya@test.local",
+     "photo": true,
+     "organization": "Dispatch",
+     "title": "Engineering Manager"
+    },
+    {
+     "name": "Jonas Weber",
+     "email": "jonas@test.local",
+     "photo": true,
+     "organization": "Dispatch",
+     "title": "Head of Finance"
+    },
+    {
+     "name": "Dr. Elena Fuchs",
+     "email": "elena.fuchs@uni-frankfurt.test",
+     "photo": true,
+     "organization": "Goethe University Frankfurt",
+     "title": "Professor of Computer Science"
+    }
+   ],
+   "other": [
+    {
+     "name": "Lena Vogel",
+     "email": "lena@test.local",
+     "photo": true
+    }
+   ]
+  }
+ },
+ "calendars": {
+  "mila@gmail.test": [
+   {
     "name": "Mila Krause",
-    "email": "mila@gmail.test"
-  },
-  "signature": "Mila Krause",
-  "labels": [
-    {
-      "name": "Clients",
-      "color": "#16a766"
-    },
-    {
-      "name": "Receipts",
-      "color": "#a479e2"
-    },
-    {
-      "name": "Travel",
-      "color": "#f691b3"
-    }
-  ],
-  "contacts": {
-    "mila@gmail.test": {
-      "saved": [
-        {
-          "name": "Anna Schmidt",
-          "email": "anna@northwind.test",
-          "photo": true,
-          "organization": "Northwind",
-          "title": "Head of Product"
-        },
-        {
-          "name": "Tom Becker",
-          "email": "tom@becker-legal.test",
-          "photo": true,
-          "organization": "Becker Legal",
-          "title": "Partner"
-        }
-      ],
-      "other": [
-        {
-          "name": "Lena Vogel",
-          "email": "lena@test.local",
-          "photo": true
-        }
-      ]
-    }
-  },
-  "calendars": {
-    "mila@gmail.test": [
-      {
-        "name": "Mila Krause",
-        "color": "#4285f4",
-        "events": [
-          {
-            "summary": "Northwind kickoff",
-            "day": 0,
-            "at": "14:00",
-            "minutes": 60,
-            "location": "Room 4.12"
-          },
-          {
-            "summary": "1:1 with Lena",
-            "day": 1,
-            "at": "10:00",
-            "minutes": 30
-          },
-          {
-            "summary": "Contract review with Tom",
-            "day": 2,
-            "at": "11:00",
-            "minutes": 45,
-            "location": "Becker Legal"
-          },
-          {
-            "summary": "Team offsite planning",
-            "day": 3,
-            "at": "15:30",
-            "minutes": 60
-          }
-        ]
-      },
-      {
-        "name": "Product team",
-        "color": "#0b8043",
-        "events": [
-          {
-            "summary": "Sprint planning",
-            "day": 1,
-            "at": "09:30",
-            "minutes": 60
-          },
-          {
-            "summary": "Demo Friday",
-            "day": 4,
-            "at": "16:00",
-            "minutes": 45
-          }
-        ]
-      }
+    "color": "#4285f4",
+    "events": [
+     {
+      "summary": "Northwind kickoff",
+      "day": 0,
+      "at": "14:00",
+      "minutes": 60,
+      "location": "Room 4.12"
+     },
+     {
+      "summary": "1:1 with Lena",
+      "day": 1,
+      "at": "10:00",
+      "minutes": 30
+     },
+     {
+      "summary": "Contract review with Tom",
+      "day": 2,
+      "at": "11:00",
+      "minutes": 45,
+      "location": "Becker Legal"
+     },
+     {
+      "summary": "Product review",
+      "day": 3,
+      "at": "14:00",
+      "minutes": 60,
+      "location": "Room 4.12"
+     },
+     {
+      "summary": "Guest lecture, Goethe University",
+      "day": 3,
+      "at": "16:00",
+      "minutes": 90,
+      "location": "Campus Westend"
+     },
+     {
+      "summary": "Dentist",
+      "day": 4,
+      "at": "08:30",
+      "minutes": 45
+     },
+     {
+      "summary": "Team offsite",
+      "day": 14,
+      "at": "09:00",
+      "minutes": 480,
+      "location": "Taunus"
+     }
     ]
-  },
-  "taskLists": {
-    "mila@gmail.test": [
-      {
-        "title": "My Tasks",
-        "tasks": [
-          {
-            "title": "Send Tom the signed contract",
-            "day": 0,
-            "thread": "2002",
-            "subject": "Contract draft"
-          },
-          {
-            "title": "Prepare the Northwind brief",
-            "day": 1,
-            "steps": [
-              {
-                "title": "Collect the mockups",
-                "done": true
-              },
-              {
-                "title": "Write the summary"
-              }
-            ]
-          },
-          {
-            "title": "Book the flight to Lisbon",
-            "day": 6
-          }
-        ]
-      }
+   },
+   {
+    "name": "Product team",
+    "color": "#0b8043",
+    "events": [
+     {
+      "summary": "Sprint planning",
+      "day": 1,
+      "at": "09:30",
+      "minutes": 60
+     },
+     {
+      "summary": "Demo Friday",
+      "day": 4,
+      "at": "16:00",
+      "minutes": 45
+     },
+     {
+      "summary": "Retro",
+      "day": 8,
+      "at": "15:00",
+      "minutes": 60
+     }
     ]
-  },
-  "messages": [
-    {
-      "from": "Anna Schmidt <anna@northwind.test>",
-      "subject": "Northwind kickoff",
-      "text": "Hi Mila,\n\nlooking forward to our kickoff this afternoon. I'll bring the brief and the first mockups.\n\nAnna",
-      "minutesAgo": 35,
-      "thread": "2001",
-      "messageId": "<kickoff@northwind.test>"
-    },
-    {
-      "from": "Tom Becker <tom@becker-legal.test>",
-      "subject": "Contract draft",
-      "text": "Hi Mila,\n\nthe draft is attached below. Please tell me if anything needs to change before we sign.\n\nBest,\nTom",
-      "minutesAgo": 150,
+   },
+   {
+    "name": "Birthdays",
+    "color": "#d93025",
+    "events": [
+     {
+      "summary": "Lena’s birthday",
+      "day": 5,
+      "minutes": 60
+     }
+    ]
+   }
+  ]
+ },
+ "taskLists": {
+  "mila@gmail.test": [
+   {
+    "title": "My Tasks",
+    "tasks": [
+     {
+      "title": "Send Tom the signed contract",
+      "day": 0,
       "thread": "2002",
-      "messageId": "<contract@becker-legal.test>",
-      "labels": [
-        "Clients"
+      "subject": "Contract draft",
+      "notes": "Clause 4 is final."
+     },
+     {
+      "title": "Prepare the Northwind brief",
+      "day": 1,
+      "steps": [
+       {
+        "title": "Collect the mockups",
+        "done": true
+       },
+       {
+        "title": "Write the summary"
+       },
+       {
+        "title": "Share with Anna"
+       }
       ]
-    },
-    {
-      "from": "Lena Vogel <lena@test.local>",
-      "subject": "Team offsite in May",
-      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
-      "minutesAgo": 260,
-      "thread": "2003"
-    },
-    {
-      "from": "Mia Fischer <mia@studio-mf.test>",
-      "subject": "Invoice for October",
-      "text": "Hi Mila,\n\nattached is the invoice for October. Payment is due in 14 days.\n\nMia",
-      "minutesAgo": 600,
-      "thread": "2005"
-    },
-    {
-      "from": "Lufthansa <booking@lufthansa.test>",
-      "subject": "Your flight to Lisbon",
-      "text": "Booking LH1166, Frankfurt to Lisbon, 14 November, 09:40. Total paid: 312.40 EUR.",
-      "minutesAgo": 900,
-      "seen": true,
-      "thread": "2004",
-      "labels": [
-        "Travel"
-      ]
-    },
-    {
-      "from": "Markus Brandt <markus@brandt-bau.test>",
-      "subject": "Kitchen renovation",
-      "text": "Hi Mila,\n\nhere is my quote for the kitchen: €7,900 with the white tiles, or €8,400 with the grey 30×60 ones.\nCan you tell me which you prefer, and start on 3 or 10 November, by Friday?\n\nMarkus",
-      "minutesAgo": 420,
+     },
+     {
+      "title": "Reply to Markus about the tiles",
+      "day": 2,
       "thread": "2006",
-      "messageId": "<kitchen@brandt-bau.test>"
-    },
-    {
-      "from": "Shop News <news@shop.test>",
-      "subject": "Autumn sale: 20% off everything",
-      "text": "Hello,\n\nthe autumn sale is on until Sunday.\n\nShop News",
-      "minutesAgo": 1200,
-      "headers": [
-        "List-Unsubscribe: <mailto:leave@shop.test?subject=unsubscribe>",
-        "List-Id: Shop News <news.shop.test>"
+      "subject": "Kitchen renovation"
+     },
+     {
+      "title": "Book the flight to Lisbon",
+      "day": 6,
+      "done": true
+     },
+     {
+      "title": "Pay the October invoice",
+      "day": 3,
+      "thread": "2005",
+      "subject": "Invoice for October"
+     },
+     {
+      "title": "Prepare the guest lecture slides",
+      "day": 2,
+      "thread": "2012",
+      "subject": "Guest lecture on Thursday",
+      "steps": [
+       {
+        "title": "Outline"
+       },
+       {
+        "title": "Demo of the search index"
+       }
       ]
-    },
-    {
-      "from": "Stadtwerke Frankfurt <rechnung@stadtwerke.test>",
-      "subject": "Ihre Rechnung für Oktober",
-      "text": "Guten Tag,\n\nanbei Ihre Rechnung für Oktober über 64,20 €.\n\nIhre Stadtwerke",
-      "minutesAgo": 3000,
-      "seen": true,
-      "thread": "2007"
-    },
-    {
-      "from": "Hausverwaltung Main <info@hv-main.test>",
-      "subject": "Ihr Mietvertrag: Verlängerung",
-      "text": "Sehr geehrter Herr Krause,\n\nIhr Mietvertrag läuft bis zum 31. März 2027. Wenn Sie ihn verlängern möchten, geben Sie uns bitte bis zum 31. Dezember Bescheid.\n\nHausverwaltung Main",
-      "minutesAgo": 80000,
-      "seen": true,
-      "thread": "2008"
-    }
-  ],
-  "feeds": [
-    {
-      "title": "Daring Fireball",
-      "folder": "Tech",
-      "items": [
-        {
-          "title": "The Talk Show: Tariff Talk",
-          "author": "John Gruber",
-          "minutesAgo": 50,
-          "text": "A new episode is up, about the week's news and what it means for the products we use.\n\nWe talk about pricing, about supply chains, and about what Apple can and cannot move.\n\nBrought to you by our sponsors."
-        },
-        {
-          "title": "On Keyboard-First Apps",
-          "author": "John Gruber",
-          "minutesAgo": 300,
-          "seen": true,
-          "text": "There is a kind of Mac app that you never have to reach for the mouse to use.\n\nThese apps reward the time you put into them: every shortcut you learn pays back for years.\n\nMail clients have been slow to learn this."
-        }
-      ]
-    },
-    {
-      "title": "Six Colors",
-      "folder": "Tech",
-      "items": [
-        {
-          "title": "Hands on with the new iPad",
-          "author": "Jason Snell",
-          "minutesAgo": 120,
-          "text": "I spent a week with the new iPad, and it is the best one yet for writing.\n\nThe keyboard is better, the screen is brighter, and the battery lasts a full day of work.\n\nThe software still holds it back."
-        },
-        {
-          "title": "Podcast: Folders all the way down",
-          "author": "Jason Snell",
-          "minutesAgo": 900,
-          "text": "This week we talk about how we organize our files, our mail and our feeds.\n\nThe answer, it turns out, is folders."
-        }
-      ]
-    }
-  ],
-  "feedFolders": [],
-  "ai": {
-    "replies": [
-      {
-        "when": "exactly one search",
-        "text": "subject:rechnung"
-      },
-      {
-        "when": "one to three searches",
-        "text": "lease end\nMietvertrag"
-      },
-      {
-        "when": "You answer questions about the mail",
-        "text": "Your lease runs until 31 March 2027 [1]. To extend it, the property management wants to hear from you by 31 December [1]."
-      },
-      {
-        "when": "<question>.{0,20}tiles",
-        "text": "The grey 30×60 tiles from the revised quote, €8,400 in all."
-      },
-      {
-        "when": "Summarize the conversation in at most",
-        "text": "Markus is renovating the kitchen: €7,900 with white tiles or €8,400 with grey ones.\nHe asks which tiles you prefer.\nHe needs a start date, 3 or 10 November, by Friday."
-      }
+     }
     ]
+   },
+   {
+    "title": "Work",
+    "tasks": [
+     {
+      "title": "Review pull request 482",
+      "day": 0
+     },
+     {
+      "title": "Send Q3 numbers to the board",
+      "day": 5,
+      "thread": "2011",
+      "subject": "Q3 numbers"
+     },
+     {
+      "title": "Plan the offsite agenda",
+      "day": 9,
+      "steps": [
+       {
+        "title": "Venue"
+       },
+       {
+        "title": "Dinner"
+       }
+      ]
+     },
+     {
+      "title": "Renew the domain",
+      "day": 20
+     },
+     {
+      "title": "Quarterly planning",
+      "day": 30
+     }
+    ]
+   },
+   {
+    "title": "Personal",
+    "tasks": [
+     {
+      "title": "Extend the lease",
+      "day": 40,
+      "notes": "Reply to the Hausverwaltung before 31 December."
+     },
+     {
+      "title": "Call the dentist",
+      "day": -1
+     },
+     {
+      "title": "Renew the passport",
+      "day": 60
+     }
+    ]
+   }
+  ]
+ },
+ "messages": [
+  {
+   "subject": "Northwind kickoff",
+   "text": "Hi Mila,\n\nlooking forward to our kickoff on Thursday. Could you send me the agenda beforehand?\n\nAnna",
+   "minutesAgo": 2900,
+   "thread": "2001",
+   "messageId": "<k1@northwind.test>",
+   "seen": true,
+   "from": "Anna Schmidt <anna@northwind.test>"
   },
-  "others": [
+  {
+   "to": "Anna Schmidt <anna@northwind.test>",
+   "subject": "Re: Northwind kickoff",
+   "text": "Hi Anna,\n\nsure, the agenda is: 1) goals, 2) timeline, 3) budget. Anything to add?\n\nMila\n\nOn Mon, 19 Oct 2026 at 09:10, Anna Schmidt <anna@northwind.test> wrote:\n> Hi Mila,\n> \n> looking forward to our kickoff on Thursday. Could you send me the agenda beforehand?\n> \n> Anna",
+   "minutesAgo": 2700,
+   "thread": "2001",
+   "messageId": "<k2@gmail.test>",
+   "inReplyTo": "<k1@northwind.test>",
+   "sent": true,
+   "from": "Mila Krause <mila@gmail.test>"
+  },
+  {
+   "cc": "Sam Okafor <sam@northwind.test>",
+   "subject": "Re: Northwind kickoff",
+   "text": "Hi Mila,\n\nperfect. Let's add a quick round of introductions at the start. Sam from our design team joins too.\n\nAnna\n\nOn Mon, 19 Oct 2026 at 11:40, Mila Krause <mila@gmail.test> wrote:\n> Hi Anna,\n> \n> sure, the agenda is: 1) goals, 2) timeline, 3) budget. Anything to add?\n> \n> Mila",
+   "minutesAgo": 1500,
+   "thread": "2001",
+   "messageId": "<k3@northwind.test>",
+   "inReplyTo": "<k2@gmail.test>",
+   "seen": true,
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "cc": "Sam Okafor <sam@northwind.test>",
+   "subject": "Re: Northwind kickoff",
+   "text": "Hi Mila,\n\nlooking forward to our kickoff this afternoon. I'll bring the brief and the first mockups.\n\nAnna\n\nOn Tue, 20 Oct 2026 at 10:05, Anna Schmidt <anna@northwind.test> wrote:\n> Perfect. Let's add a quick round of introductions at the start.",
+   "minutesAgo": 35,
+   "thread": "2001",
+   "messageId": "<k4@northwind.test>",
+   "inReplyTo": "<k3@northwind.test>",
+   "starred": true,
+   "from": "Anna Schmidt <anna@northwind.test>"
+  },
+  {
+   "subject": "Contract draft",
+   "text": "Hi Mila,\n\nthe draft is attached. Please tell me if anything needs to change before we sign.\n\nBest,\nTom",
+   "minutesAgo": 1800,
+   "thread": "2002",
+   "messageId": "<c1@becker-legal.test>",
+   "labels": [
+    "Clients"
+   ],
+   "seen": true,
+   "attachments": [
     {
-      "kind": "microsoft",
-      "name": "Mila Krause",
-      "email": "mila@fieldwork.test"
+     "filename": "Contract-draft-v1.pdf",
+     "text": "Contract draft v1"
+    }
+   ],
+   "from": "Tom Becker <tom@becker-legal.test>"
+  },
+  {
+   "subject": "Re: Contract draft",
+   "text": "Hi Mila,\n\nI have updated clause 4 as discussed; the new version is attached.\n\nBest,\nTom\n\nOn Mon, 19 Oct 2026 at 16:00, Tom Becker <tom@becker-legal.test> wrote:\n> Hi Mila,\n> \n> the draft is attached. Please tell me if anything needs to change before we sign.\n> \n> Best,\n> Tom",
+   "minutesAgo": 150,
+   "thread": "2002",
+   "messageId": "<c2@becker-legal.test>",
+   "inReplyTo": "<c1@becker-legal.test>",
+   "labels": [
+    "Clients"
+   ],
+   "attachments": [
+    {
+     "filename": "Contract-draft-v2.pdf",
+     "text": "Contract draft v2"
+    }
+   ],
+   "from": "Tom Becker <tom@becker-legal.test>"
+  },
+  {
+   "to": "Tom Becker <tom@becker-legal.test>",
+   "subject": "Re: Contract draft",
+   "text": "Hi Tom,\n\nthanks, clause 4 looks good now. I will sign it this week and send it back.\n\nMila",
+   "minutesAgo": 20,
+   "thread": "2002",
+   "messageId": "<c3@gmail.test>",
+   "inReplyTo": "<c2@becker-legal.test>",
+   "labels": [
+    "Clients"
+   ],
+   "draft": true,
+   "from": "Mila Krause <mila@gmail.test>"
+  },
+  {
+   "to": "Mila Krause <mila@gmail.test>, Jonas Weber <jonas@test.local>, Priya Nair <priya@test.local>",
+   "subject": "Team offsite in May",
+   "text": "Hi all,\n\nthree options for the offsite are below. Which week works for you?\n\n1) 11-13 May\n2) 18-20 May\n3) 25-27 May\n\nLena",
+   "minutesAgo": 3000,
+   "thread": "2003",
+   "messageId": "<o1@test.local>",
+   "seen": true,
+   "from": "Lena Vogel <lena@test.local>"
+  },
+  {
+   "to": "Lena Vogel <lena@test.local>",
+   "cc": "Mila Krause <mila@gmail.test>",
+   "subject": "Re: Team offsite in May",
+   "text": "Option 2 works for me.\n\nJonas\n\nOn Sun, 18 Oct 2026 at 09:00, Lena Vogel <lena@test.local> wrote:\n> Hi all,\n> \n> three options for the offsite are below. Which week works for you?\n> \n> 1) 11-13 May\n> 2) 18-20 May\n> 3) 25-27 May\n> \n> Lena",
+   "minutesAgo": 2500,
+   "thread": "2003",
+   "messageId": "<o2@test.local>",
+   "inReplyTo": "<o1@test.local>",
+   "seen": true,
+   "from": "Jonas Weber <jonas@test.local>"
+  },
+  {
+   "to": "Lena Vogel <lena@test.local>",
+   "cc": "Mila Krause <mila@gmail.test>",
+   "subject": "Re: Team offsite in May",
+   "text": "Option 2 for me too, and I can book the venue.\n\nPriya",
+   "minutesAgo": 2000,
+   "thread": "2003",
+   "messageId": "<o3@test.local>",
+   "inReplyTo": "<o2@test.local>",
+   "seen": true,
+   "from": "Priya Nair <priya@test.local>"
+  },
+  {
+   "to": "Mila Krause <mila@gmail.test>",
+   "subject": "Re: Team offsite in May",
+   "text": "Mila, that makes two for option 2. Are you in as well?\n\nLena",
+   "minutesAgo": 260,
+   "thread": "2003",
+   "messageId": "<o4@test.local>",
+   "inReplyTo": "<o3@test.local>",
+   "from": "Lena Vogel <lena@test.local>"
+  },
+  {
+   "subject": "Kitchen renovation",
+   "text": "Hi Mila,\n\nhere is my quote for the kitchen: €7,900 with the white tiles, or €8,400 with the grey 30×60 ones.\n\nMarkus",
+   "minutesAgo": 1500,
+   "thread": "2006",
+   "messageId": "<kt1@brandt-bau.test>",
+   "seen": true,
+   "from": "Markus Brandt <markus@brandt-bau.test>"
+  },
+  {
+   "subject": "Re: Kitchen renovation",
+   "text": "Hi Mila,\n\ncan you tell me which tiles you prefer, and whether you want to start on 3 or 10 November? I need to know by Friday.\n\nMarkus\n\nOn Tue, 20 Oct 2026 at 08:00, Markus Brandt <markus@brandt-bau.test> wrote:\n> Hi Mila,\n> \n> here is my quote for the kitchen: €7,900 with the white tiles, or €8,400 with the grey 30×60 ones.\n> \n> Markus",
+   "minutesAgo": 420,
+   "thread": "2006",
+   "messageId": "<kt2@brandt-bau.test>",
+   "inReplyTo": "<kt1@brandt-bau.test>",
+   "from": "Markus Brandt <markus@brandt-bau.test>"
+  },
+  {
+   "subject": "Invoice for October",
+   "text": "Hi Mila,\n\nattached is the invoice for October. Payment is due in 14 days.\n\nMia",
+   "minutesAgo": 600,
+   "thread": "2005",
+   "attachments": [
+    {
+     "filename": "Invoice-2026-10.pdf",
+     "text": "Invoice"
     },
     {
-      "kind": "google",
-      "name": "Mila Krause",
-      "email": "mila.work@gmail.test"
+     "filename": "Timesheet.xlsx",
+     "type": "application/vnd.ms-excel",
+     "text": "Timesheet"
     }
-  ],
-  "welcome": true
+   ],
+   "from": "Mia Fischer <mia@studio-mf.test>"
+  },
+  {
+   "subject": "Invitation: Product review",
+   "text": "Sam Okafor invited you to Product review.\n\nWhen: Thursday 14:00-15:00\nWhere: Room 4.12",
+   "minutesAgo": 300,
+   "thread": "2010",
+   "ics": {
+    "summary": "Product review",
+    "day": 3,
+    "at": "14:00",
+    "minutes": 60,
+    "location": "Room 4.12",
+    "organizer": {
+     "name": "Sam Okafor",
+     "email": "sam@northwind.test"
+    }
+   },
+   "from": "Sam Okafor <sam@northwind.test>"
+  },
+  {
+   "subject": "Your flight to Lisbon",
+   "text": "Booking LH1166, Frankfurt to Lisbon, 14 November, 09:40. Total paid: 312.40 EUR.",
+   "html": "<div style='font-family:Arial'><h2 style='color:#05164d'>Your flight to Lisbon</h2><p>Booking <b>LH1166</b></p><table cellpadding=6 style='border:1px solid #ddd'><tr><td>Frankfurt (FRA)</td><td>&rarr;</td><td>Lisbon (LIS)</td></tr><tr><td colspan=3>14 November, 09:40</td></tr></table><p>Total paid: <b>312.40 EUR</b></p></div>",
+   "minutesAgo": 900,
+   "seen": true,
+   "thread": "2004",
+   "labels": [
+    "Travel"
+   ],
+   "from": "Lufthansa <booking@lufthansa.test>"
+  },
+  {
+   "subject": "Autumn sale: 20% off everything",
+   "text": "The autumn sale is on until Sunday.",
+   "html": "<div style='font-family:Georgia;max-width:520px;margin:auto'><div style='background:#c2410c;color:#fff;padding:24px;text-align:center'><h1>Autumn sale</h1><p>20% off everything, until Sunday</p></div><p style='padding:16px'>Our best sellers are back in stock. <a href='https://shop.test/sale'>Shop the sale</a></p></div>",
+   "minutesAgo": 1200,
+   "headers": [
+    "List-Unsubscribe: <mailto:leave@shop.test?subject=unsubscribe>",
+    "List-Id: Shop News <news.shop.test>"
+   ],
+   "from": "Shop News <news@shop.test>"
+  },
+  {
+   "subject": "Action required: confirm your account",
+   "text": "Your account will be closed. Confirm your password here: http://paypa1-secure.test/login",
+   "minutesAgo": 700,
+   "from": "PayPaI Security <security@paypa1-secure.test>"
+  },
+  {
+   "subject": "[dispatch] Pull request #482: Faster search index",
+   "text": "mia opened a pull request.\n\nFaster search index: builds the index in the background.\n\nReply to this email directly or view it on GitHub.",
+   "minutesAgo": 200,
+   "seen": true,
+   "labels": [],
+   "from": "GitHub <notifications@github.test>"
+  },
+  {
+   "subject": "Ihre Rechnung für Oktober",
+   "text": "Guten Tag,\n\nanbei Ihre Rechnung für Oktober über 64,20 €.\n\nIhre Stadtwerke",
+   "minutesAgo": 3000,
+   "seen": true,
+   "thread": "2007",
+   "attachments": [
+    {
+     "filename": "Rechnung-Oktober.pdf",
+     "text": "Rechnung"
+    }
+   ],
+   "labels": [
+    "Receipts"
+   ],
+   "from": "Stadtwerke Frankfurt <rechnung@stadtwerke.test>"
+  },
+  {
+   "subject": "Ihr Mietvertrag: Verlängerung",
+   "text": "Sehr geehrter Herr Krause,\n\nIhr Mietvertrag läuft bis zum 31. März 2027. Wenn Sie ihn verlängern möchten, geben Sie uns bitte bis zum 31. Dezember Bescheid.\n\nHausverwaltung Main",
+   "minutesAgo": 80000,
+   "seen": true,
+   "thread": "2008",
+   "from": "Hausverwaltung Main <info@hv-main.test>"
+  },
+  {
+   "subject": "Q3 numbers",
+   "text": "Hi Mila,\n\nhere are the Q3 numbers:\n\n- Revenue: €412k (+8%)\n- New customers: 31\n- Churn: 1.9%\n\nJonas",
+   "minutesAgo": 60,
+   "starred": true,
+   "thread": "2011",
+   "from": "Jonas Weber <jonas@test.local>"
+  },
+  {
+   "subject": "Guest lecture on Thursday",
+   "text": "Dear Mila,\n\nwould you give a 20 minute talk on how mail clients index mail in my seminar on Thursday? Thirty students.\n\nBest wishes,\nElena Fuchs",
+   "minutesAgo": 100,
+   "thread": "2012",
+   "from": "Dr. Elena Fuchs <elena.fuchs@uni-frankfurt.test>"
+  },
+  {
+   "to": "Mila Krause <mila@fieldwork.test>, Core Team <team@fieldwork.test>",
+   "subject": "Pitch Night: run of show",
+   "text": "Hi Mila,\n\nthe Pitch Night is on 12 December in Frankfurt. Twelve startups present; we need the run of show by next Friday.\n\nSarah",
+   "minutesAgo": 500,
+   "thread": "m1",
+   "messageId": "<d1@fieldwork.test>",
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "from": "Sarah Lindner <sarah.lindner@fieldwork.test>"
+  },
+  {
+   "to": "Sarah Lindner <sarah.lindner@fieldwork.test>",
+   "subject": "Re: Pitch Night: run of show",
+   "text": "Hi Sarah,\n\nI will draft it today: welcome, three blocks of four pitches, jury break, awards.\n\nMila\n\nOn Wed, 21 Oct 2026 at 09:00, Sarah Lindner <sarah.lindner@fieldwork.test> wrote:\n> Hi Mila,\n> \n> the Pitch Night is on 12 December in Frankfurt. Twelve startups present; we need the run of show by next Friday.\n> \n> Sarah",
+   "minutesAgo": 420,
+   "thread": "m1",
+   "messageId": "<d2@fieldwork.test>",
+   "inReplyTo": "<d1@fieldwork.test>",
+   "sent": true,
+   "account": "mila@fieldwork.test",
+   "from": "Mila Krause <mila@fieldwork.test>"
+  },
+  {
+   "to": "Mila Krause <mila@fieldwork.test>",
+   "subject": "Re: Pitch Night: run of show",
+   "text": "Sounds good. Please add a slot for the sponsors' words.\n\nSarah",
+   "minutesAgo": 90,
+   "thread": "m1",
+   "messageId": "<d3@fieldwork.test>",
+   "inReplyTo": "<d2@fieldwork.test>",
+   "account": "mila@fieldwork.test",
+   "from": "Sarah Lindner <sarah.lindner@fieldwork.test>"
+  },
+  {
+   "subject": "Autumn Cohort: Kick-Off agenda",
+   "text": "Hi Mila,\n\nthe Kick-Off for the Autumn Cohort is on 9 January. Draft agenda attached; please check the mentor slots.\n\nDaniel",
+   "minutesAgo": 1300,
+   "thread": "m2",
+   "attachments": [
+    {
+     "filename": "Kick-Off-agenda.pdf",
+     "text": "Agenda"
+    }
+   ],
+   "account": "mila@fieldwork.test",
+   "from": "Daniel Roth <daniel.roth@fieldwork.test>"
+  },
+  {
+   "subject": "Build Days: room booking confirmed",
+   "text": "Dear Mila,\n\nwe have confirmed the rooms for the Build Days of the Spring Cohort: Hall B and seminar rooms 2 to 5.\n\nBest regards,\nKatharina Weiss\nHochschule Nord",
+   "minutesAgo": 2600,
+   "seen": true,
+   "thread": "m3",
+   "account": "mila@fieldwork.test",
+   "from": "Dr. Katharina Weiss <k.weiss@hs-rheinmain.test>"
+  },
+  {
+   "to": "Core Team <team@fieldwork.test>",
+   "subject": "Mentor sign-ups for the Autumn Cohort",
+   "text": "Hi team,\n\n14 mentors have signed up so far. We still need two for fintech and one for hardware.\n\nJulia",
+   "minutesAgo": 240,
+   "thread": "m4",
+   "account": "mila@fieldwork.test",
+   "from": "Julia Brandt <julia.brandt@fieldwork.test>"
+  },
+  {
+   "subject": "Aylin Demir wants to connect",
+   "text": "Aylin Demir, Founder at Fieldnotes, wants to connect with you.",
+   "html": "<div style='font-family:Arial'><h3>Aylin Demir wants to connect</h3><p>Founder at Fieldnotes</p><a href='https://linkedin.test/in/aylin'>Accept</a></div>",
+   "minutesAgo": 2000,
+   "seen": true,
+   "account": "mila@fieldwork.test",
+   "from": "LinkedIn <invitations@linkedin.test>"
+  }
+ ],
+ "feeds": [
+  {
+   "title": "Daring Fireball",
+   "folder": "Tech",
+   "items": [
+    {
+     "title": "The Talk Show: Tariff Talk",
+     "author": "John Gruber",
+     "minutesAgo": 50,
+     "text": "A new episode is up, about the week's news and what it means for the products we use.\n\nWe talk about pricing, about supply chains, and about what Apple can and cannot move.\n\nBrought to you by our sponsors."
+    },
+    {
+     "title": "On Keyboard-First Apps",
+     "author": "John Gruber",
+     "minutesAgo": 300,
+     "seen": true,
+     "text": "There is a kind of Mac app that you never have to reach for the mouse to use.\n\nThese apps reward the time you put into them: every shortcut you learn pays back for years.\n\nMail clients have been slow to learn this."
+    }
+   ]
+  },
+  {
+   "title": "Six Colors",
+   "folder": "Tech",
+   "items": [
+    {
+     "title": "Hands on with the new iPad",
+     "author": "Jason Snell",
+     "minutesAgo": 120,
+     "text": "I spent a week with the new iPad, and it is the best one yet for writing.\n\nThe keyboard is better, the screen is brighter, and the battery lasts a full day of work.\n\nThe software still holds it back."
+    },
+    {
+     "title": "Podcast: Folders all the way down",
+     "author": "Jason Snell",
+     "minutesAgo": 900,
+     "text": "This week we talk about how we organize our files, our mail and our feeds.\n\nThe answer, it turns out, is folders."
+    }
+   ]
+  },
+  {
+   "title": "Startup Digest Nord",
+   "items": [
+    {
+     "title": "Pitch Night: twelve startups on stage",
+     "author": "Redaktion",
+     "minutesAgo": 200,
+     "text": "Twelve teams presented at the Pitch Night in Frankfurt on Thursday.\n\nThe winner builds tools for small labs to share equipment.\n\nApplications for the next batch open in January.",
+     "starred": true
+    },
+    {
+     "title": "Five questions for first-time founders",
+     "author": "Redaktion",
+     "minutesAgo": 1500,
+     "text": "Before you start, ask yourself five questions.\n\nWho is it for, what do they do today, why now, why you, and what would make you stop?"
+    }
+   ]
+  }
+ ],
+ "feedFolders": [],
+ "ai": {
+  "replies": [
+   {
+    "when": "exactly one search",
+    "text": "subject:rechnung"
+   },
+   {
+    "when": "one to three searches",
+    "text": "lease end\nMietvertrag"
+   },
+   {
+    "when": "You answer questions about the mail",
+    "text": "Your lease runs until 31 March 2027 [1]. To extend it, the property management wants to hear from you by 31 December [1]."
+   },
+   {
+    "when": "<question>.{0,20}tiles",
+    "text": "The grey 30×60 tiles from the revised quote, €8,400 in all."
+   },
+   {
+    "when": "Summarize the conversation in at most",
+    "text": "Markus is renovating the kitchen: €7,900 with white tiles or €8,400 with grey ones.\nHe asks which tiles you prefer.\nHe needs a start date, 3 or 10 November, by Friday."
+   }
+  ]
+ },
+ "reminders": {
+  "access": "authorized",
+  "lists": [
+   {
+    "name": "Reminders",
+    "color": "#FF9500",
+    "reminders": [
+     {
+      "title": "Water the plants",
+      "day": 0,
+      "repeat": "FREQ=WEEKLY"
+     },
+     {
+      "title": "Call the dentist",
+      "day": 1,
+      "at": "14:30",
+      "important": true
+     },
+     {
+      "title": "Renew the passport",
+      "day": 9
+     }
+    ]
+   },
+   {
+    "name": "Groceries",
+    "color": "#34C759",
+    "reminders": [
+     {
+      "title": "Oat milk"
+     },
+     {
+      "title": "Coffee beans"
+     },
+     {
+      "title": "Bread",
+      "day": 0
+     }
+    ]
+   }
+  ]
+ }
 }

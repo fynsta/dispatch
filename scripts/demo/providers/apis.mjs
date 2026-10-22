@@ -75,6 +75,7 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
   })
 
   // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
+  const outlook = new Map(accounts.filter((a) => a.kind === 'microsoft').map((a) => [a.email, { rules: [], reply: { status: 'disabled', externalAudience: 'all', internalReplyMessage: '', externalReplyMessage: '' } }]))
   const settings = new Map(accounts.map((a) => [a.email, { vacation: { enableAutoReply: false, ...vacation[a.email] }, filters: [], sendAs: [{ sendAsEmail: a.email, displayName: a.name, isPrimary: true, verificationStatus: 'accepted', signature: signatures[a.email] ? `<div>${signatures[a.email]}</div>` : '' }] }]))
   const at = (day, time, minutes = 0) => {
     const d = new Date()
@@ -140,6 +141,22 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     if (path === 'me/contacts') {
       if (!has(email, GRAPH_READ_CONTACTS)) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
       return answer({ value: book.get(email).saved.map((c) => ({ displayName: c.name, emailAddresses: [{ address: c.email, name: c.name }], companyName: c.organization || null })) })
+    }
+    // The mailbox's own folders, inbox rules and automatic replies, which Outlook's filters and auto-reply sheets read and write.
+    const own = outlook.get(email)
+    if (own) {
+      const folder = (id, displayName) => ({ id, displayName, childFolderCount: 0 })
+      if (path === 'me/mailFolders/inbox') return answer(folder('inbox-id', 'Inbox'))
+      if (path === 'me/mailFolders/archive') return answer(folder('archive-id', 'Archive'))
+      if (path === 'me/mailFolders') return answer({ value: [folder('inbox-id', 'Inbox'), folder('archive-id', 'Archive')] })
+      if (path === 'me/mailFolders/inbox/messageRules' && (init?.method ?? 'GET') === 'GET') return answer({ value: own.rules })
+      if (path === 'me/mailFolders/inbox/messageRules' && init?.method === 'POST') return answer((own.rules.push({ id: `rule${own.rules.length + 1}`, ...JSON.parse(init.body) }), own.rules.at(-1)), 201)
+      if (path.startsWith('me/mailFolders/inbox/messageRules/') && init?.method === 'DELETE') {
+        own.rules = own.rules.filter((r) => r.id !== decodeURIComponent(path.split('/').pop()))
+        return new Response(null, { status: 204 })
+      }
+      if (path === 'me/mailboxSettings/automaticRepliesSetting') return answer(own.reply)
+      if (path === 'me/mailboxSettings' && init?.method === 'PATCH') return answer(Object.assign(own, { reply: JSON.parse(init.body).automaticRepliesSetting ?? own.reply }))
     }
     // Pictures, colleagues and mail folders: none, as before an admin allows them.
     return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)

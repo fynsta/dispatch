@@ -48,22 +48,49 @@ const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vac
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 
-// The first account's mail; the others have none. Gmail's is in All Mail, and in the inbox and the folder of each label
-// it has, as Gmail shows it.
-const gmail = seed.account.kind !== 'microsoft'
-const host = new FakeHost(gmail ? 'imap.gmail.com' : 'outlook.office365.com', { folders: gmail ? [...GMAIL_FOLDERS, ...labels.map((l) => ({ path: l.name }))] : IMAP_FOLDERS })
-if (gmail && accounts.some((a) => a.kind === 'microsoft')) new FakeHost('outlook.office365.com')
-if (!gmail && accounts.some((a) => a.kind === 'google')) new FakeHost('imap.gmail.com', { folders: GMAIL_FOLDERS })
+// Each account's mail, on a host of its kind in memory: a message goes to the first account unless it names another by
+// `account` (its address). Gmail's is in All Mail, and in the inbox and the folder of each label it has, as Gmail shows
+// it. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
+// `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `ics` (an invitation: { summary, start,
+// minutes, location, organizer }), `draft` and `sent` (the account's own, in Drafts or Sent).
+const hostsOf = {
+  google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, ...labels.map((l) => ({ path: l.name }))] }),
+  microsoft: accounts.some((a) => a.kind === 'microsoft') ? new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS }) : null,
+}
+const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+function sourceOf(m, account, date) {
+  const own = `${account.name} <${account.email}>`
+  const common = { from: m.from ?? own, to: m.to ?? own, cc: m.cc, subject: m.subject, date, ...(m.messageId && { messageId: m.messageId }), inReplyTo: m.inReplyTo, references: m.references, headers: m.headers }
+  const parts = []
+  if (m.html) parts.push(['multipart/alternative; boundary="alt"', `--alt\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${m.text}\r\n--alt\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${m.html}\r\n--alt--`])
+  const text = parts[0] ?? ['text/plain; charset=utf-8', m.text]
+  let ics = null
+  if (m.ics) {
+    const at = new Date(Date.now() + (m.ics.day ?? 1) * 86_400_000)
+    const [h, min] = (m.ics.at ?? '10:00').split(':').map(Number)
+    at.setHours(h, min, 0, 0)
+    const end = new Date(at.getTime() + (m.ics.minutes ?? 60) * 60_000)
+    ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Demo//EN', 'METHOD:REQUEST', 'BEGIN:VEVENT', `UID:${m.ics.uid ?? 'demo-invite'}@demo.test`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(end)}`, `SUMMARY:${m.ics.summary}`, ...(m.ics.location ? [`LOCATION:${m.ics.location}`] : []), `ORGANIZER;CN=${m.ics.organizer.name}:mailto:${m.ics.organizer.email}`, `ATTENDEE;CN=${account.name};PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+  }
+  if (!m.attachments?.length && !ics) return rawMessage({ ...common, contentType: text[0], body: text[1] })
+  const body = [`--mix\r\nContent-Type: ${text[0]}\r\n\r\n${text[1]}`]
+  if (ics) body.push(`--mix\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8\r\n\r\n${ics}`)
+  for (const a of m.attachments ?? []) body.push(`--mix\r\nContent-Type: ${a.type ?? 'application/pdf'}; name="${a.filename}"\r\nContent-Disposition: attachment; filename="${a.filename}"\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(a.text ?? a.filename).toString('base64')}`)
+  return rawMessage({ ...common, contentType: 'multipart/mixed; boundary="mix"', body: `${body.join('\r\n')}\r\n--mix--` })
+}
 for (const m of seed.messages ?? []) {
+  const account = accounts.find((a) => a.email === (m.account ?? seed.account.email))
+  const host = hostsOf[account.kind]
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
-  const source = rawMessage({ from: m.from, to: `${seed.account.name} <${seed.account.email}>`, subject: m.subject, body: m.text, date, headers: m.headers, ...(m.messageId && { messageId: m.messageId }) })
-  const flags = m.seen ? ['\\Seen'] : []
-  if (!gmail) {
-    host.add('INBOX', { source, flags, internalDate: date })
+  const source = sourceOf(m, account, date)
+  const flags = [...(m.seen || m.draft || m.sent ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.draft ? ['\\Draft'] : [])]
+  if (account.kind === 'microsoft') {
+    host.add(m.draft ? 'Drafts' : m.sent ? 'Sent' : 'INBOX', { source, flags, internalDate: date })
     continue
   }
-  const all = host.add('[Gmail]/All Mail', { source, flags, labels: ['\\Inbox', ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
-  for (const path of ['INBOX', ...(m.labels ?? [])]) host.put(path, all)
+  const own = m.draft ? ['\\Draft'] : m.sent ? ['\\Sent'] : ['\\Inbox']
+  const all = host.add('[Gmail]/All Mail', { source, flags, labels: [...own, ...(m.labels ?? [])], threadId: m.thread ?? null, internalDate: date })
+  for (const path of [m.draft ? '[Gmail]/Drafts' : m.sent ? '[Gmail]/Sent Mail' : 'INBOX', ...(m.labels ?? [])]) host.put(path, all)
 }
 
 const { saveAccount, setSecret, updateSettings } = await import('../../../server/accounts.js')
