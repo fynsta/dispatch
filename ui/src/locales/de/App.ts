@@ -427,4 +427,10 @@ export default {
   'Calendar in a new window': 'Kalender in neuem Fenster',
   'Tasks in a new window': 'Aufgaben in neuem Fenster',
   'People in a new window': 'Personen in neuem Fenster',
+  'Import mail…': 'Mail importieren …',
+  'Export as mbox': 'Als mbox exportieren',
+  'Clear Trash…': 'Papierkorb leeren …',
+  Unstar: 'Markierung entfernen',
+  'Label…': 'Label …',
+  'Snooze…': 'Zurückstellen …',
 } satisfies Record<string, string>

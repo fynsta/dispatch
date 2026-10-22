@@ -3835,6 +3835,13 @@ summary {
   text-align: left;
 }
 
+.context-menu hr {
+  height: 1px;
+  margin: 4px var(--s2);
+  border: 0;
+  background: var(--line);
+}
+
 .context-menu button:focus {
   background: var(--selected);
   outline: 0;

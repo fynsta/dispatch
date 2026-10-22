@@ -739,10 +739,10 @@ describe('the toolbar', () => {
   it('acts on the selected conversation, or else on those picked', async () => {
     const server = await start()
     press('j')
-    fireEvent.click(header().getByRole('button', { name: 'Star' }))
+    fireEvent.click(header().getByRole('button', { name: /^Star/ }))
     expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<lunch-3@test>' })], flag: 'starred', value: true })
     press('a', { metaKey: true })
-    fireEvent.click(header().getByRole('button', { name: 'Delete' }))
+    fireEvent.click(header().getByRole('button', { name: /^Delete/ }))
     expect(server.requests('POST move')[0].body.to).toBe('trash')
     expect(server.requests('POST move')[0].body.items).toHaveLength(4)
     await toasted('3 deleted')
@@ -856,6 +856,37 @@ describe('triage', () => {
     expect(selected()).toBe('Quarterly numbers')
     expect(server.requests('POST restore')[0].body).toEqual({ moves: server.requests('POST move')[0].result.undo })
     await toasted('Moved back')
+  })
+
+  it('right-click on a conversation selects it and shows what the keys do, with their keys', async () => {
+    const server = await start()
+    fireEvent.contextMenu(rows()[2])
+    expect(selected()).toBe('Autumn sale')
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map((b) => b.firstChild?.textContent)).toEqual(['Open', 'Mark unread', 'Star', 'Done', 'Move to folder…', 'Snooze…', 'Mute', 'Task from this conversation', 'Unsubscribe', 'Mark as spam', 'Delete'])
+    expect(within(screen.getByRole('menuitem', { name: /^Star/ })).getByText('S').tagName).toBe('KBD')
+    expect(within(screen.getByRole('menuitem', { name: /^Delete/ })).getByText('#').tagName).toBe('KBD')
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Star/ }))
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(server.requests('POST flag')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], flag: 'starred', value: true })
+  })
+
+  it('right-click on one of the picked conversations acts on all of them, and on another, on it alone', async () => {
+    const server = await start()
+    press('x')
+    press('j', { shiftKey: true })
+    expect(picked()).toBe(2)
+    fireEvent.contextMenu(rows()[1])
+    expect(screen.queryByRole('menuitem', { name: /^Open/ })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
+    // Quarterly numbers and Lunch on Friday?, whose conversation has two messages in Inbox.
+    expect(server.requests('POST move')[0].body.items.map((i: { messageId: string }) => i.messageId)).toEqual(expect.arrayContaining(['<numbers@test>', '<lunch-1@test>']))
+    await toasted('Deleted')
+    expect(subjects()).toEqual(['Autumn sale'])
+    fireEvent.contextMenu(rows()[0])
+    expect(picked()).toBe(0)
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
+    expect(server.requests('POST move')[1].body.items).toHaveLength(1)
   })
 
   it('deletes the conversation under the pointer from its row, leaving the selected one, and Z undoes it', async () => {
@@ -1145,7 +1176,7 @@ describe('folders', () => {
     fireEvent.click(sidebarRow('Projects'))
     await waitFor(() => expect(subjects()).toEqual(['Plan']))
     fireEvent.contextMenu(sidebarRow('Projects'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Rename…', 'Move to…', 'Color…', 'Delete…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Rename…', 'Move to…', 'Color…', 'Delete…', 'Import mail…', 'Export as mbox'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Rename…' }))
     expect(screen.getByPlaceholderText('New name for Projects…')).toHaveValue('Projects')
     typeInPalette('New name for Projects…', 'Clients')
@@ -1156,12 +1187,13 @@ describe('folders', () => {
     await waitFor(() => expect(subjects()).toEqual(['Plan']))
   })
 
-  it('offers no menu but a new folder for the inbox, and none for Sent', async () => {
+  it('offers a new folder and mail out for the inbox, and only mail out for Sent, mail in only for the folder shown', async () => {
     await start()
     fireEvent.contextMenu(sidebarRow('Sent'))
-    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Export as mbox'])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     fireEvent.contextMenu(sidebarRow(/^Inbox/))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['New folder inside…', 'Export as mbox'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
   })

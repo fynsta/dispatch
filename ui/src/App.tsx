@@ -115,7 +115,8 @@ import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
 import { AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
-import { ContextMenu, Sidebar, TOGETHER, type View } from './Sidebar'
+import { ContextMenu } from './ContextMenu'
+import { Sidebar, TOGETHER, type View } from './Sidebar'
 import { Sash } from './Sash'
 import { Source } from './Source'
 import { Subscribe } from './Subscribe'
@@ -1387,6 +1388,20 @@ export function App() {
             { id: 'menu:delete', label: t('Delete…'), group: '', run: () => deleteFolder(account, folder) },
           ]
         : []),
+      ...(folder ? folderFileCommands(account, folder) : []),
+    ]
+  }
+
+  /** What a folder's menu offers besides making and changing folders: mail in and out of it, and Trash's Clear Trash. */
+  function folderFileCommands(account: Account, folder: Folder): Command[] {
+    const group = 'file'
+    const shownHere = importFolder()
+    return [
+      ...(shownHere?.account === account.id && shownHere.folder.path === folder.path
+        ? [{ id: 'menu:import', label: t('Import mail…'), group, keys: k('import-mail'), run: () => importInput.current?.click() }]
+        : []),
+      { id: 'menu:export', label: t('Export as mbox'), group, keys: shownHere?.account === account.id && shownHere.folder.path === folder.path ? k('export-folder') : undefined, run: () => download(mboxUrl({ account: account.id, folder: folder.path, name: folderName(folder) })) },
+      ...(folder.role === 'trash' ? [{ id: 'menu:clear', label: t('Clear Trash…'), group, danger: true, run: () => clearTrash([{ account, folder }]) }] : []),
     ]
   }
 
@@ -2130,6 +2145,53 @@ export function App() {
     } catch (e) {
       notify((e as Error).message)
     }
+  }
+
+  // ——— A conversation's right-click menu in the list, as Mail has it: what the keys do, for the one under the pointer. ———
+  const [rowMenu, setRowMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+
+  /**
+   * Right-clicking a conversation acts on it, or, if it is one of those picked, on all of those; any other is selected in
+   * place of the picked ones, as in the Finder.
+   */
+  function openRowMenu(i: number, x: number, y: number) {
+    const row = threads[i]
+    if (!row) return
+    const list = checked.has(row.id) ? threads.filter((t) => checked.has(t.id)) : [row]
+    if (!checked.has(row.id)) {
+      setChecked(new Set())
+      setSelectedId(row.latest.id)
+    }
+    setRowMenu({ x, y, items: rowCommands(i, list) })
+  }
+
+  function rowCommands(i: number, list: Thread[]): Command[] {
+    const one = list.length === 1
+    const mail = !list.some(isFeed)
+    const group = (name: string) => ({ group: name })
+    const unseen = list.some((t) => !t.seen)
+    const unstarred = list.some((t) => !t.starred)
+    const pages = list.some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action))
+    const doneLabel = mail ? t('Done') : t('Mark read')
+    return [
+      ...(one ? [{ id: 'row-open', label: t('Open'), ...group('open'), keys: k('open'), run: () => open(i) }] : []),
+      { id: 'row-read', label: unseen ? t('Mark read') : t('Mark unread'), ...group('mark'), keys: k('read'), run: () => toggleRead(list) },
+      { id: 'row-star', label: unstarred ? t('Star') : t('Unstar'), ...group('mark'), keys: k('star'), run: () => star(list) },
+      { id: 'row-done', label: doneLabel, ...group('mark'), keys: k('done'), run: () => markDone(list) },
+      ...(mail
+        ? [
+            { id: 'row-move', label: t('Move to folder…'), ...group('file'), keys: k('move'), run: () => chooseFolder(list) },
+            ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
+            { id: 'row-snooze', label: t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
+            { id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) },
+            ...(tasksOn && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => void taskFrom(list[0]) }] : []),
+          ]
+        : []),
+      ...(pages ? [{ id: 'row-browser', label: t('Open in the browser'), ...group('other'), keys: k('browser'), run: () => openInBrowser(list) }] : []),
+      ...(mail ? [{ id: 'row-unsubscribe', label: t('Unsubscribe'), ...group('other'), keys: k('unsubscribe'), run: () => unsubscribe(list) }] : []),
+      ...(mail ? [{ id: 'row-spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), ...group('bad'), keys: k('spam'), danger: true, run: () => spam(list) }] : []),
+      { id: 'row-trash', label: t('Delete'), ...group('bad'), keys: k('delete'), run: () => remove(list, t('Deleted')) },
+    ]
   }
 
   // ——— Folders of feeds, and the feeds, from the sidebar's right-click menu, as NetNewsWire has them. ———
@@ -3484,6 +3546,7 @@ export function App() {
         )
       }
       onOpen={open}
+      onMenu={openRowMenu}
       onHover={(t) => ((hovered.current = t), fetchAhead())}
       onCheck={onCheck}
       onDrag={dragRows}
@@ -4175,6 +4238,7 @@ export function App() {
           )}
         </div>
       )}
+      {rowMenu && <ContextMenu x={rowMenu.x} y={rowMenu.y} items={rowMenu.items} withKeys onClose={() => setRowMenu(null)} />}
       {personMenu && <ContextMenu x={personMenu.x} y={personMenu.y} items={personCommands(personMenu.person)} onClose={() => setPersonMenu(null)} />}
       <Tooltip />
     </div>

@@ -4,7 +4,7 @@ import { t } from './i18n'
 import { shown } from './keys'
 
 /** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
-export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; run: () => void }
+export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
 
 /**
  * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.

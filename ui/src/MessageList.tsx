@@ -36,6 +36,8 @@ type Props = {
   /** A line over the rows, such as Trash's Clear Trash. */
   banner?: ReactNode
   onOpen: (index: number) => void
+  /** A right-click on a conversation, at the pointer's place. */
+  onMenu?: (index: number, x: number, y: number) => void
   /** The pointer is on a conversation, which may be opened next. */
   onHover?: (thread: Thread) => void
   onCheck: (index: number, event: MouseEvent) => void
@@ -51,7 +53,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -91,6 +93,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
             // ⌘-click, Ctrl-click off the Mac, picks a conversation, ⇧-click every one from the last picked.
             onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
             onMouseEnter={() => onHover?.(thread)}
+            onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
             draggable={!!onDrag}
             onDragStart={onDrag && ((e) => onDrag(i, e))}
             onDragEnd={onDragEnd}

@@ -4,7 +4,9 @@ import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Messa
 import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
+import { ContextMenu } from './ContextMenu'
 import { darken } from './dark'
+import type { Command } from './Palette'
 import type { ReplyKind } from './drafts'
 import { InviteCard } from './Invite'
 import { Label, shortDate } from './MessageList'
@@ -318,6 +320,45 @@ function MessageBody({
   // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
   const [whole, setWhole] = useState(false)
   const trimmed = useMemo(() => message && (message.html ? trimQuote(message.html, message.subject) : trimTextQuote(message.text, message.subject)), [message])
+  // The right-click menu of a file or a link in the message, at the pointer.
+  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+
+  /** A file: Quick Look, Save…, and Save all where the message has more files. */
+  function fileMenu(a: Message['attachments'][number], x: number, y: number) {
+    const group = t('File')
+    const href = attachmentUrl(summary, a.index)
+    const save = () => {
+      const link = document.createElement('a')
+      link.href = href
+      link.download = a.filename
+      link.click()
+    }
+    setMenu({
+      x,
+      y,
+      items: [
+        ...(onQuickLook ? [{ id: 'file-look', label: t('Quick Look'), group, keys: 'Space', run: () => onQuickLook(summary, a.index) }] : []),
+        { id: 'file-save', label: t('Save…'), group, run: save },
+        ...(onSaveAll && (message?.attachments.length ?? 0) > 1
+          ? [{ id: 'file-save-all', label: t('Save all {n} attachments…', { n: message!.attachments.length }), group, keys: key('save-attachments'), run: () => onSaveAll(summary) }]
+          : []),
+      ],
+    })
+  }
+
+  /** A link: open it, or copy it, or the address of a mailto: link. */
+  function linkMenu(url: string, x: number, y: number) {
+    const group = t('Link')
+    const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
+    setMenu({
+      x,
+      y,
+      items: [
+        ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
+        { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
+      ],
+    })
+  }
 
   useEffect(() => {
     let current = true
@@ -395,7 +436,7 @@ function MessageBody({
       )}
       {message.html ? (
         <div className="mail-frame">
-          <MailFrame html={(!whole && trimmed) || message.html} remote={trusted} dark={dark && !original} />
+          <MailFrame html={(!whole && trimmed) || message.html} remote={trusted} dark={dark && !original} onLink={linkMenu} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -403,7 +444,15 @@ function MessageBody({
           )}
         </div>
       ) : (
-        <div className="plain">{linkify((!whole && trimmed) || message.text)}</div>
+        <div
+          className="plain"
+          onContextMenu={(e) => {
+            const link = (e.target as HTMLElement).closest('a[href]')
+            if (link) (e.preventDefault(), linkMenu((link as HTMLAnchorElement).href, e.clientX, e.clientY))
+          }}
+        >
+          {linkify((!whole && trimmed) || message.text)}
+        </div>
       )}
       {trimmed && (
         <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
@@ -413,7 +462,7 @@ function MessageBody({
       {message.attachments.length > 0 && (
         <div className="files">
           {message.attachments.map((a) => (
-            <span key={a.index} className="attachment">
+            <span key={a.index} className="attachment" onContextMenu={(e) => (e.preventDefault(), fileMenu(a, e.clientX, e.clientY))}>
               {/* Space on a file, as in the Finder, shows it in Quick Look. */}
               <a
                 className="file"
@@ -438,6 +487,7 @@ function MessageBody({
           )}
         </div>
       )}
+      {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
     </>
   )
 }
@@ -499,7 +549,7 @@ const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
 const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
 
-export function MailFrame({ html, remote, dark }: { html: string; remote: boolean; dark: boolean }) {
+export function MailFrame({ html, remote, dark, onLink }: { html: string; remote: boolean; dark: boolean; onLink?: (url: string, x: number, y: number) => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
   const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
@@ -540,6 +590,14 @@ export function MailFrame({ html, remote, dark }: { html: string; remote: boolea
     else measure()
     // Keys typed while the mail has focus still reach the app's shortcuts.
     doc.onkeydown = (e) => window.dispatchEvent(new KeyboardEvent('keydown', e))
+    // A right-click on a link in the mail shows its menu, at the pointer's place in the window; elsewhere it shows none.
+    doc.oncontextmenu = (e) => {
+      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!link || !onLink) return
+      e.preventDefault()
+      const at = frame.current!.getBoundingClientRect()
+      onLink(link.href, at.left + e.clientX, at.top + e.clientY)
+    }
   }
 
   return (

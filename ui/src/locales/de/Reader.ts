@@ -35,4 +35,9 @@ export default {
   'Open in the browser': 'Im Browser öffnen',
   'Password-protected: nothing has checked what is in it': 'Mit Passwort geschützt: Niemand hat geprüft, was darin ist',
   'Password-protected': 'Mit Passwort geschützt',
+  File: 'Datei',
+  'Save…': 'Sichern …',
+  'Save all {n} attachments…': 'Alle {n} Anhänge sichern …',
+  'Open link': 'Link öffnen',
+  'Copy link': 'Link kopieren',
 } satisfies Record<string, string>

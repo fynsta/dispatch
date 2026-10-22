@@ -5,7 +5,7 @@ import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, 
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
-import { ContextMenu } from './Sidebar'
+import { ContextMenu } from './ContextMenu'
 import { titled, useKey } from './keys'
 import { tasksOnDay } from './tasks'
 import { DayTasks, type TaskActions, type TaskData } from './TasksView'

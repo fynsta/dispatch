@@ -1,6 +1,7 @@
 import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
+import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
 import { useDarkScheme } from './appearance'
@@ -71,6 +72,8 @@ export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0 } = props
   const [draft, setDraft] = useState(initial)
+  // The right-click menu of an attached file, by its place in the draft's files.
+  const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
@@ -909,7 +912,7 @@ export function Composer(props: Props) {
               </span>
             ))}
             {draft.attachments.map((a, i) => !a.cid && (
-              <span key={i} className="file">
+              <span key={i} className="file" onContextMenu={(e) => (e.preventDefault(), setFileMenu({ x: e.clientX, y: e.clientY, at: i }))}>
                 <Paperclip size={14} /> {a.filename}
                 <button
                   className="icon small"
@@ -922,6 +925,14 @@ export function Composer(props: Props) {
               </span>
             ))}
           </div>
+        )}
+        {fileMenu && (
+          <ContextMenu
+            x={fileMenu.x}
+            y={fileMenu.y}
+            items={[{ id: 'file-remove', label: t('Remove attachment'), group: '', run: () => setDraft((d) => ({ ...d, attachments: d.attachments.filter((_, j) => j !== fileMenu.at) })) }]}
+            onClose={() => setFileMenu(null)}
+          />
         )}
         {(addressError || error) && <div className="error">{addressError || error}</div>}
         {encrypting && unencryptable && !addressError && (

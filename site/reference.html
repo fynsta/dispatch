@@ -177,7 +177,8 @@ npm run package</code></pre>
             <p>
               <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> make,
               rename, nest and delete your folders on the server, Gmail labels too. A right-click on a folder in the sidebar offers the same, and Color; on an
-              account it makes a new folder among the account's own, and on its inbox (not on Gmail) or a folder of yours, one inside it. Its name is typed in
+              account it makes a new folder among the account's own, and on its inbox (not on Gmail) or a folder of yours, one inside it. On any folder it also
+              exports it as mbox, on the folder shown imports mail into it, and on Trash clears it. Its name is typed in
               the palette. <strong>Move folder</strong> puts a folder into another, or takes it out of the one it is in.
             </p>
             <p>
@@ -398,6 +399,10 @@ npm run package</code></pre>
               file there at once. A file the folder has already is never written over: the new one is numbered, <em>report 2.pdf</em>, as the Finder numbers copies.
               On Windows and Linux, where <kbd>Ctrl+Shift+S</kbd> is the sidebar's, Save all has no key until Settings → Shortcuts gives it one.
             </p>
+            <p>
+              A right-click on an attachment offers Quick Look, Save… and, with more than one file, Save all. A right-click on a link in a message offers to open
+              it or copy it, or, for an email address, to copy the address. A file attached in the composer has Remove attachment in its right-click menu.
+            </p>
 
             <h3>Printing and PDFs</h3>
             <p>
@@ -511,6 +516,11 @@ npm run package</code></pre>
           <div class="section-heading"><h2>Triage</h2></div>
           <div class="prose">
             <p>Each key acts on the selected conversation, the open one, or all the picked ones.</p>
+            <p>
+              A right-click on a conversation in the list offers the same with the mouse, each item with its key beside it: open, mark read or unread, star, done,
+              move, label (on Gmail), snooze, mute, make a task, unsubscribe, mark as spam and delete. It selects the conversation first; on one of the picked
+              ones it acts on all of them. Only a conversation has this menu: a right-click on empty space shows none.
+            </p>
             <table>
               <tbody>
                 <tr><td><kbd>E</kbd></td><td><strong>Done.</strong> Archives it: out of the inbox, into Done (Archive, or Gmail's All Mail).</td></tr>

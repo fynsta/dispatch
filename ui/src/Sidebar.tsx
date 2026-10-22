@@ -1,6 +1,7 @@
 import { CalendarDays, Check, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Layers, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Tag, Trash2, Users, X, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, shownColor, type Account, type Folder } from './api'
+import { ContextMenu } from './ContextMenu'
 import { FeedIcon } from './Feeds'
 import { folderName, GMAIL_OWN, moved, roleName, sidebarFolders } from './folders'
 import { phrase, t } from './i18n'
@@ -433,59 +434,6 @@ function OfflineSign({ offline, onClick }: { offline: boolean; onClick: () => vo
     <button className={offline ? 'offline-sign' : 'offline-sign catching-up'} title={title} aria-label={title} onClick={onClick}>
       {offline ? <CloudOff size={13} /> : <RefreshCw size={12} />}
     </button>
-  )
-}
-
-/**
- * A menu at the pointer, as a right-click opens: ↑ and ↓ go through it, ↵ picks, esc or a click elsewhere closes it. With
- * `withKeys`, an item's key, where it has one, shows at its end, as a Mac's menus show them; else `keys` may be what the
- * palette shows beside it, such as a search.
- */
-export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: number; y: number; items: Command[]; withKeys?: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    ref.current?.querySelector('button')?.focus()
-    const away = (e: Event) => !ref.current?.contains(e.target as Node) && onClose()
-    document.addEventListener('mousedown', away)
-    window.addEventListener('blur', onClose)
-    return () => {
-      document.removeEventListener('mousedown', away)
-      window.removeEventListener('blur', onClose)
-    }
-  }, [onClose])
-  const step = (by: number) => {
-    const buttons = [...(ref.current?.querySelectorAll('button') ?? [])]
-    buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + by + buttons.length) % buttons.length]?.focus()
-  }
-  return (
-    <div
-      ref={ref}
-      className="context-menu"
-      role="menu"
-      style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - items.length * 32 - 12) }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose()
-        else if (e.key === 'ArrowDown') step(1)
-        else if (e.key === 'ArrowUp') step(-1)
-        // Other keys are the menu's, not the app's shortcuts; ↵ presses the focused item.
-        else return e.stopPropagation()
-        e.preventDefault()
-        e.stopPropagation()
-      }}
-    >
-      {items.map((item) => (
-        <button
-          key={item.id}
-          role="menuitem"
-          className={item.id.endsWith('delete') || item.id === 'person-block' ? 'danger' : undefined}
-          onMouseEnter={(e) => e.currentTarget.focus()}
-          onClick={() => (onClose(), item.run())}
-        >
-          {item.label}
-          {withKeys && item.keys && <kbd>{item.keys}</kbd>}
-        </button>
-      ))}
-    </div>
   )
 }
 

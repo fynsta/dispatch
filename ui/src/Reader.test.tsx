@@ -276,6 +276,43 @@ describe('a message', () => {
     expect(onSaveAll).toHaveBeenCalledWith(message)
   })
 
+  it('opens a menu on a right-click on an attachment, with Quick Look, Save and Save all, and none elsewhere', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const onQuickLook = vi.fn()
+    const onSaveAll = vi.fn()
+    open([message], { onQuickLook, onSaveAll }, {
+      '<files@test>': {
+        text: 'See attached.',
+        attachments: [
+          { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
+          { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 20_480 },
+        ],
+      },
+    })
+    const file = await screen.findByRole('link', { name: /report\.pdf/ })
+    fireEvent.contextMenu(screen.getByText('See attached.'))
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.contextMenu(file)
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Quick Look', 'Save…', 'Save all 2 attachments…'])
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Quick Look/ }))
+    expect(onQuickLook).toHaveBeenCalledWith(message, 1)
+    fireEvent.contextMenu(file)
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Save all 2 attachments/ }))
+    expect(onSaveAll).toHaveBeenCalledWith(message)
+  })
+
+  it('opens a menu on a right-click on a link in plain text, to open or copy it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { text: 'Read https://example.com/page.' } })
+    const link = await screen.findByRole('link', { name: 'https://example.com/page' })
+    fireEvent.contextMenu(link)
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Copy link'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith('https://example.com/page')
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
   it('offers no Save all under one attachment', async () => {
     open([mail({ messageId: '<files@test>' })], { onSaveAll: vi.fn() }, { '<files@test>': { attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
     await screen.findByRole('link', { name: /q3\.csv/ })

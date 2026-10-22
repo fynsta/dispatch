@@ -2,7 +2,7 @@ import { Bell, CalendarDays, Check, ChevronDown, ChevronRight, CirclePlus, Clock
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { api, type Account, type Task, type TaskFields, type TaskList, type TaskMail } from './api'
 import type { Command } from './Palette'
-import { ContextMenu } from './Sidebar'
+import { ContextMenu } from './ContextMenu'
 import { addDays, dayKey, startOfDay } from './calendar'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown, titled, useKey } from './keys'

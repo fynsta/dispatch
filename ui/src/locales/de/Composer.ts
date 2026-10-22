@@ -95,4 +95,5 @@ export default {
   'Replace all': 'Alle ersetzen',
   'Attach files': 'Dateien anhängen',
   'Discard the draft': 'Entwurf verwerfen',
+  'Remove attachment': 'Anhang entfernen',
 } satisfies Record<string, string>
