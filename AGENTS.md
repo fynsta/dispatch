@@ -68,6 +68,8 @@ To show your change:
    (`dictation.seed.json`); film it with `SPEED=1`, as the audio keeps real time.
    `"welcome": true` leaves the mail on the servers but no account in Dispatch, to film a first run; the driver adds it
    with the test servers' ports from `servers` (`first-run.js`).
+   `"server": true` runs a Dispatch server beside the backend (`server/standalone.js`, as the Docker image does), whose
+   address and token the driver finds in `servers.dispatch` to link to; what it holds is printed (`dispatch-server.js`).
    For Google or Microsoft accounts, run with `PROVIDERS=1`: in place of Docker, IMAP hosts in memory and Google's and
    Microsoft's sign-in and APIs answered on this Mac (`scripts/demo/providers/`). The seed gives each account a `kind`,
    `contacts` and `allowed` (permissions granted beyond signing in's) by address; signing in again shows a consent screen

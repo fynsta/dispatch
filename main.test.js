@@ -206,7 +206,8 @@ describe('starting', () => {
     expect(fake.options).toMatchObject({ port: 4517, token: undefined, onNewMail: undefined, onAlert: undefined })
     expect(fake.windows).toEqual([])
     expect(fake.app.dock.hide).toHaveBeenCalled()
-    expect(console.log).toHaveBeenCalledWith('Dispatch backend ready: http://127.0.0.1:5555/?token=t')
+    // Without its token, which nothing prints.
+    expect(console.log).toHaveBeenCalledWith('Dispatch backend ready: http://127.0.0.1:5555/')
   })
 
   it('opens a window again when the Dock icon is clicked with none open', async () => {

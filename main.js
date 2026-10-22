@@ -693,7 +693,8 @@ app.whenReady().then(async () => {
   origin = server.url
   hearOnlyHere()
   if (headless) {
-    console.log(`Dispatch backend ready: ${server.url}`)
+    // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
+    console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
     return
   }
   setMenu()

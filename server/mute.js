@@ -14,6 +14,9 @@ const matches = (entry, { threadId, ids = [] }) => Boolean((threadId && entry.th
 /** The muted conversation a message belongs to, by its thread ID or the Message-IDs it has and answers. */
 const entryFor = (list, accountId, m) => list.find((e) => e.accountId === accountId && matches(e, { threadId: m.threadId, ids: [m.messageId, ...(m.parents ?? [])].filter(Boolean) }))
 
+/** Whether a message belongs to a muted conversation, as muffle would take it out of the inbox. */
+export const isMuted = (account, m) => Boolean(entryFor(muted(), account.id, m))
+
 /** For the UI: which conversations are muted, by their thread IDs and Message-IDs. */
 export const list = () => muted().map(({ accountId, threadId, ids }) => ({ accountId, threadId, ids }))
 

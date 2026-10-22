@@ -236,8 +236,10 @@ app.whenReady().then(async () => {
     const helpers = fs.readFileSync(path.join(__dirname, 'helpers.js'), 'utf8')
     const driver = fs.readFileSync(DEMO_DRIVER, 'utf8')
     // `servers`: the ports of the Dovecot and Mailpit in Docker, for a driver that adds the account itself, and the addresses
-    // of Radicale and OpenLDAP, for one that adds address books, and of the seed's feeds (feeds.mjs), for one that follows one.
-    const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null, dav: process.env.DEMO_DAV || null, ldap: process.env.DEMO_LDAP || null, feeds: process.env.DEMO_FEEDS || null })
+    // of Radicale and OpenLDAP, for one that adds address books, and of the seed's feeds (feeds.mjs), for one that follows one;
+    // `dispatch`, the address and token of the Dispatch server a seed with `server` runs, for one that links to it.
+    const dispatch = process.env.DEMO_SERVER ? { url: process.env.DEMO_SERVER, token: process.env.DEMO_SERVER_TOKEN } : null
+    const servers = JSON.stringify({ imap: Number(process.env.DEMO_IMAP) || null, smtp: Number(process.env.DEMO_SMTP) || null, dav: process.env.DEMO_DAV || null, ldap: process.env.DEMO_LDAP || null, feeds: process.env.DEMO_FEEDS || null, dispatch })
     // `demoProviders`: whether Google's and Microsoft's stand-ins are there, with PROVIDERS=1, for consent().
     const result = await win.webContents.executeJavaScript(`window.demoProviders = ${Boolean(process.env.DEMO_PROVIDERS)}\n;${helpers}\n;(${driver.trim().replace(/;$/, '')})({ ...window.demo, servers: ${servers} }).then(JSON.stringify)`)
     console.log('Driver returned:', result)

@@ -146,6 +146,11 @@ isn't a fit for serverless: IDLE needs a connection that stays open, though send
   mute and filters running with every device asleep, and the settings kept in step between devices. Self-hosting the
   same service from a Docker image stays possible for people who want it for nothing and run it themselves; it keeps
   the paid plan honest, and answers anyone who won't hand over their passwords.
+- *Done, self-hosted:* the image (`Dockerfile`, `compose.yaml`, `server/standalone.js`, 57 MB) runs the whole server,
+  and a Mac links to it in Settings → Dispatch server (`server/link.js`): it hands over the accounts with their
+  secrets, Google's and Microsoft's included, the filters, muted conversations and jobs, which the server then runs; the
+  Mac keeps its own copy for reading and search. Left: settings and the rest of the table above kept in step, the
+  woken order (`woken.json`) shown on the Mac, push to the phone, and the hosted, paid service on the same code.
 - *What it needs besides:* a way to take payment and tell which accounts have paid, which is more to build and to run
   (tax, refunds, a privacy policy that names the processor); and a decision whether the Google sign-in verification
   and CASA are paid for from those fees.

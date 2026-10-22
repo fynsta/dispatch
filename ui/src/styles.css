@@ -3358,6 +3358,13 @@ a.file:hover {
   border-top: 1px solid var(--line);
 }
 
+/* Settings → Dispatch server: Link, or Unlink and Unlink anyway, in a row. */
+.server-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
 .ghost.danger {
   color: var(--danger);
 }

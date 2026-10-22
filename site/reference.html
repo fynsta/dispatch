@@ -51,6 +51,7 @@
               <li><a href="#keys">Keyboard shortcuts</a></li>
               <li><a href="#links">Mail links and dispatch: links</a></li>
               <li><a href="#offline">Offline</a></li>
+              <li><a href="#server">A server of your own</a></li>
               <li><a href="#data">Your data</a></li>
             </ol>
           </div>
@@ -321,7 +322,7 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: a search field above General, Notifications, Appearance, Shortcuts, Accounts, Writing, Send-as addresses, Views, Searches, AI and Advanced down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: a search field above General, Notifications, Appearance, Shortcuts, Accounts, Calendars, Tasks, Writing, Send-as addresses, Searches, Views, AI, Dispatch server and Advanced down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
@@ -333,6 +334,7 @@ npm run package</code></pre>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
               <li><strong>Views</strong> turns Calendar, Tasks, People and Feeds each on or off; Calendar, Tasks and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars, tasks and feeds aren't fetched (the tasks on this Mac stay); the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
               <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one; the splits of the inbox first, in their order, with whether they notify and where they show: see <a href="#search">Search</a> and <a href="#split-inbox">Split inbox</a>.</li>
+              <li><strong>Dispatch server</strong> links your Mac to a Dispatch server of your own, which does what you snooze or send later while the Mac sleeps: see <a href="#server">A server of your own</a>.</li>
               <li><strong>Advanced</strong> sets how long the copy of your mail on this Mac keeps the text of messages, their HTML and the pictures in their own parts, which search and reading offline use: 3, 6 or 12 months (at first), 2 years, or all of it. Longer takes more room and a longer first sync; shorter lets go of what is older at once, and search looks for that on the server.</li>
               <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
@@ -1410,12 +1412,34 @@ open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:
           </div>
         </section>
 
+        <section id="server">
+          <div class="section-heading"><h2>A server of your own</h2></div>
+          <div class="prose">
+            <p>
+              Snooze, send later and <strong>Remind me if no reply</strong> happen on time while Dispatch runs, so with your Mac asleep they wait until it wakes.
+              A Dispatch server of your own stays awake for them: it runs in Docker, on a home server or a small machine you rent, and your Mac links to it in
+              Settings → <strong>Dispatch server</strong>, with its address and the token it keeps.
+            </p>
+            <p>
+              Once linked, your Mac hands it your accounts, with their passwords and sign-ins, your muted conversations and Dispatch's own filters. What you
+              snooze, send later or want back if nobody answers goes to the server, which does it on time, and it moves muted and filtered mail as it arrives.
+              Your Mac keeps its own copy of your mail, so lists, search and reading stay as fast as before and work offline. While the server can't be reached,
+              what you snooze or send later waits on your Mac and goes once it answers; Settings says so, and how many wait. A message you sign or encrypt is sent
+              from your Mac, as your keys never leave it. When your Mac is awake, it shows what the server did: a message sent, or one nobody answered.
+            </p>
+            <p>
+              The address must be <code>https://</code>, as your passwords go to it, unless the server is on your Mac or reached over Tailscale. Unlinking brings what
+              the server holds back to your Mac and takes your accounts off it. The README on GitHub says how to set the server up.
+            </p>
+          </div>
+        </section>
+
         <section id="data">
           <div class="section-heading"><h2>Your data</h2></div>
           <div class="prose">
             <p>
               Dispatch connects from your Mac straight to your mail provider. There is no Dispatch server, so your mail, your contacts and your sign-in never pass
-              through anyone else; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked, and dictation your voice
+              through anyone else, unless you run one of your own and link to it, which then holds your accounts too; only Write with AI, once you turn it on, sends what you ask it about to the AI provider you picked, and dictation your voice
               to a speech provider, only if you pick one. The microphone is used only while you dictate. Your passwords, and the private keys of your certificate and PGP key, are kept safe with a key in the macOS Keychain, or one Windows or your Linux keyring keeps, and mail loads nothing from the web until you show its images, so senders
               can't see when you read it. The <a href="privacy.html">privacy policy</a> has the details.
             </p>

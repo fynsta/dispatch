@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
@@ -6,7 +6,7 @@ import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'advanced'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'server' | 'advanced'
 
 /** The sections, in groups under a heading each, the first group's with none. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -39,6 +39,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     sections: [
       { id: 'views', label: phrase('Views'), icon: LayoutGrid },
       { id: 'ai', label: phrase('AI'), icon: Sparkles },
+      { id: 'server', label: phrase('Dispatch server'), icon: Server },
       { id: 'advanced', label: phrase('Advanced'), icon: Wrench },
     ],
   },
@@ -87,6 +88,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Feeds'), section: 'views', also: 'rss atom' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
   { label: phrase('Write with AI'), section: 'ai', also: 'anthropic openai google ollama key model' },
+  { label: phrase('Dispatch server'), section: 'server', also: 'docker self-hosted own server sleep snooze send later link token' },
 ]
 
 type Entry = (typeof INDEX)[number]

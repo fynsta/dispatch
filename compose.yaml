@@ -1,0 +1,27 @@
+# Dispatch on a server of your own: `docker compose up -d`, then open http://<server>:4517/?token=<token>, with the
+# token it keeps (`docker compose exec dispatch cat /data/token`). First make the key that seals the passwords,
+# kept apart from the data:
+#   openssl rand -base64 32 > dispatch.key && chmod 600 dispatch.key
+# It listens on this machine alone; reach it through an SSH tunnel or Tailscale, or put a proxy with HTTPS in front
+# (Caddy, Traefik) before opening the port to the internet: the token goes with every request.
+services:
+  dispatch:
+    build: .
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:4517:4517
+    environment:
+      DISPATCH_KEY_FILE: /run/secrets/dispatch_key
+      # Snooze, send later and the mornings' tasks keep this time zone.
+      TZ: Europe/Berlin
+    secrets:
+      - dispatch_key
+    volumes:
+      - dispatch-data:/data
+
+secrets:
+  dispatch_key:
+    file: ./dispatch.key
+
+volumes:
+  dispatch-data:

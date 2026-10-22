@@ -111,6 +111,18 @@ On Windows, `npm run package:windows` makes an installer, and on Linux `npm run 
 
 To release, raise `version` in `package.json`, commit, and push a tag `v<version>`, as `v0.3.0`: CI makes a GitHub release of the installers with the `latest*.yml` files that installed apps update from (`server/updates.js`). The repository has to be public for them to find it. A Mac build can't update itself until it is signed with a Developer ID and notarized.
 
+## On a server of your own
+
+A Dispatch server of your own, in Docker, stays awake when the Mac sleeps. Link the Mac to it in Settings → Dispatch server, with its address and token: the Mac hands it your accounts, with their passwords and sign-ins, Dispatch's own filters and your muted conversations, and from then on what you snooze, send later or want back if nobody answers goes to the server, which does it on time with the Mac asleep, and runs mute and the filters on new mail. The Mac keeps reading, syncing and searching its own copy, so lists and search stay as fast and work offline. What you do while the server can't be reached waits on the Mac and goes once it answers; a message to sign or encrypt stays and is sent from the Mac, as the keys never leave it. The server's news, a message sent or not, a reminder that nobody answered, shows on the Mac when it is awake. Unlinking brings what the server holds back to the Mac and takes your accounts off it.
+
+```bash
+openssl rand -base64 32 > dispatch.key && chmod 600 dispatch.key
+docker compose up -d
+docker compose exec dispatch cat /data/token   # the token to link with
+```
+
+`compose.yaml` keeps the data in a volume and the key apart from it, as a Docker secret: passwords are sealed with that key, so a copy of the data alone doesn't open the accounts. Set `TZ` to your time zone, for snooze and send later. It listens on that machine alone: reach it over Tailscale, or put a proxy with HTTPS in front (Caddy, Traefik) before you open the port. As passwords go to it, the Mac links only over HTTPS, or HTTP on the Mac itself or over Tailscale. The image is the server bundled with only the code it runs, on Alpine with Node alone, 57 MB to download. Its page works in a browser too, with the same window; accounts added there sign in with a password, since Google's and Microsoft's sign-in come back to the machine that asked.
+
 ## Accounts
 
 The first run asks for nothing but your address, under a drawing of Dispatch's stamp landing on a letter. Type it: Dispatch signs in to Gmail and Google Workspace with Google, to Microsoft 365 and Outlook.com with Microsoft, and asks other hosts for a password, with their servers looked up in Thunderbird's provider database. The next step shows whose the address is by the service's mark: Google, Microsoft, iCloud, Yahoo, AOL, Fastmail, GMX, WEB.DE, or IMAP for any other. Hosts that take something else from mail apps say so under the password field before you type it: iCloud, Yahoo, AOL and Fastmail an app password, with a link to where to make one, GMX and WEB.DE IMAP turned on first. When a server won't let Dispatch in, it says why in words: the password it refused, a server that isn't there or doesn't answer on that port, or one that speaks no TLS on it, and opens the server settings when they are what to check. Every remote connection uses TLS; plain text is allowed only to `localhost`.
@@ -148,8 +160,8 @@ That names folders, addresses and search terms, but still leaves out passwords, 
 ## Development
 
 ```bash
-npm run backend   # the server alone, no window: prints the URL with its token
-npm run dev       # the UI with hot reload on http://localhost:5173/?token=…
+DISPATCH_TOKEN=$(openssl rand -hex 16) npm run backend   # the server alone, no window, opened with that token
+npm run dev       # the UI with hot reload on http://localhost:5173/?token=<the token>
 ```
 
 ### Tests

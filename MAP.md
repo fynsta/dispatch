@@ -15,6 +15,9 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 - `server/index.js`: the local HTTP server, `startServer`. Every `/api/…` route, the `/api/events` stream the UI
   listens to, and what starts with it: sync, IDLE watching, filters, mute sweep, outbox, feeds, calendars, tasks. Find a
   feature's route with `grep -n "'/api/<name>" server/index.js`.
+- `server/standalone.js`: the same server on a server of its own, in plain Node, as `Dockerfile` and `compose.yaml` run
+  it, bundled by `server/rolldown.config.js`; `server/no-electron.js` stands in for Electron there (the data folder, and
+  secrets sealed with `DISPATCH_KEY`).
 - `ui/src/App.tsx`: the whole screen's state and every action, keyboard dispatch (`runShortcut`), palette
   commands (`runCommand`, `…Commands`), and the layout (`return (` near the end). `ui/src/api.ts` has the types
   shared with the server and one function per route. `ui/src/styles.css` styles everything.
@@ -61,6 +64,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `App.tsx` (`callOff`, `tryAgain`) |
 | Unread counts, Dock badge | `/api/unread` | `App.tsx` (`refreshUnread`), `main.js` |
 | Logging | `log.js` | |
+| A Dispatch server of one's own: linking, handing it accounts, filters, muted conversations and jobs, its news | `link.js` (on the Mac: `link`, `handOver`, `listen`), `index.js` (`/api/server` for Settings, `/api/link/…` on the server, `announce`), `schedule.js` (`take`, `give`, `leave`), `mute.js` (`isMuted`), `rules.js` (`movesOut`), `standalone.js` | `ServerSettings.tsx`, `Settings.tsx` (`server`) |
 
 ## Writing
 

@@ -340,6 +340,13 @@ export type SavedSearch = { id: string; name: string; query: string; account?: s
 export type Notifications = { on?: boolean; sound?: boolean; from?: 'everyone' | 'people'; left?: string[]; tasksAt?: string | null }
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
 export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
+/**
+ * The Dispatch server this Mac is linked to (see server/link.js): its address, whether it answered when last asked and
+ * when, why not, how many accounts and jobs it holds, and how many jobs wait here to be handed to it.
+ */
+export type ServerState =
+  | { linked: false }
+  | { linked: true; url: string; reachable: boolean | null; error: string | null; at: string | null; accounts: number; jobs: number; waiting: number }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
 /**
  * Settings → AI: the provider and model, `url` for another server, `style` (how the user writes), the account IDs `left` out,

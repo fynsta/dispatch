@@ -22,6 +22,9 @@
 # contacts saved there are printed at the end.
 # A seed with `ai` turns on Settings → AI, with a stand-in for Anthropic that answers with its `replies` (ai-stub.mjs).
 # A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
+# A seed with `"server": true` runs a Dispatch server of its own beside the backend (server/standalone.js, as the Docker image
+# does), with a data folder of its own, for a driver to link to with the address and token in `servers.dispatch`; what it
+# holds at the end is printed.
 # A seed with `voice` dictates through Whisper, which the same stand-in is, saying its `phrases`; speak() in a driver
 # sounds a tone made in the page, which dictation hears in place of a microphone (record.cjs). Film it with SPEED=1.
 set -euo pipefail
@@ -35,16 +38,18 @@ out=${out:A}
 work=$(mktemp -d "${TMPDIR:-/tmp}/dispatch-demo.XXXXXX")
 name=dispatch-demo-$$
 free() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})" }
-imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free)
+imap=$(free) smtp=$(free) web=$(free) dav=$(free) ldap=$(free) port=$(free) aiport=$(free) providers=$(free) feedport=$(free) serverport=$(free)
 [[ ${GMAIL:-} == 1 ]] && PROVIDERS=1
 fake=${PROVIDERS:-}
 token=demo-$RANDOM$RANDOM
-backend= stub= feedsite=
+backend= stub= feedsite= dispatch=
+servertoken=server-$RANDOM$RANDOM
 
 cleanup() {
   [[ -n $backend ]] && kill $backend 2>/dev/null || true
   [[ -n $stub ]] && kill $stub 2>/dev/null || true
   [[ -n $feedsite ]] && kill $feedsite 2>/dev/null || true
+  [[ -n $dispatch ]] && kill $dispatch 2>/dev/null || true
   docker rm -f $name-dovecot $name-mailpit $name-radicale $name-ldap >/dev/null 2>&1 || true
   [[ ${KEEP:-} == 1 ]] && echo "Work folder kept: $work" || rm -rf "$work"
 }
@@ -72,6 +77,15 @@ npx vite build --logLevel error
 node scripts/demo/reminders.mjs "$seed" "$work/reminders.json"
 export DISPATCH_REMINDERS_HELPER=$PWD/test/fake-reminders.js DISPATCH_FAKE_REMINDERS=$work/reminders.json
 
+if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
+  echo "Starting a Dispatch server on $serverport…"
+  mkdir -p "$work/server"
+  DISPATCH_DATA="$work/server" DISPATCH_KEY=$(openssl rand -base64 32) DISPATCH_TOKEN=$servertoken DISPATCH_HOST=127.0.0.1 DISPATCH_PORT=$serverport \
+    node server/standalone.js >"$work/server.log" 2>&1 &
+  dispatch=$!
+  for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$serverport/" && break; sleep 0.5; done
+fi
+
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"
@@ -96,7 +110,7 @@ feedsite=$!
 [[ $fake == 1 ]] || DEMO_PORT=$port DEMO_TOKEN=$token DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_CALDAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_AI=http://127.0.0.1:$aiport DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_SEED=$seed node scripts/demo/seed.mjs
 
 echo "Recording ${driver:t}…"
-DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_DRIVER=$driver DEMO_REMINDERS="$work/reminders.json" DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
+DEMO_URL="http://127.0.0.1:$port/?token=$token" DEMO_PROVIDERS=${fake:+$providers} DEMO_DOCKER=$name DEMO_IMAP=$imap DEMO_SMTP=$smtp DEMO_DAV=http://localhost:$dav/ DEMO_LDAP=ldap://localhost:$ldap DEMO_FEEDS=http://127.0.0.1:$feedport DEMO_SERVER=${dispatch:+http://127.0.0.1:$serverport} DEMO_SERVER_TOKEN=${dispatch:+$servertoken} DEMO_DRIVER=$driver DEMO_REMINDERS="$work/reminders.json" DEMO_FRAMES="$work/frames" DEMO_SAVES="$work/saved" DEMO_SHOTS=${SHOTS:+${SHOTS:A}} DEMO_THEME=${THEME:-} DEMO_SYSTEM=${SYSTEM:-} DEMO_SCALE=${SCALE:-} DEMO_WIDTH=${WIDTH:-} DEMO_HEIGHT=${HEIGHT:-} DEMO_SPEED=${SPEED:-} DEMO_CUTS=${CUTS:-} \
   npx electron scripts/demo/record.cjs 2>&1 | grep -v deprecated
 
 scripts/demo/encode.sh "$work/frames" "$out"
@@ -115,6 +129,9 @@ curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
     for (const m of JSON.parse(s).messages.reverse())
       console.log(`  to ${m.To.map((t) => t.Address).join(", ")}: "${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
   })'; }
+[[ -n $dispatch ]] && { echo "What the Dispatch server holds:"
+curl -s -H "x-dispatch-token: $servertoken" "http://127.0.0.1:$serverport/api/accounts" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(`  accounts: ${JSON.parse(s).map((a) => a.email).join(", ") || "none"}`))'
+curl -s -H "x-dispatch-token: $servertoken" "http://127.0.0.1:$serverport/api/link/jobs" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(`  jobs: ${JSON.parse(s).map((j) => `${j.kind} at ${j.at}`).join(", ") || "none"}`))'; }
 [[ -d "$work/saved/Downloads" ]] && { echo "Files saved in Downloads:"; ls -1 "$work/saved/Downloads" | while read -r f; do echo "  $f"; done; }
 echo "Video: $out"
 echo "Stills: ${out:r}-sheet.jpg"

@@ -3,7 +3,7 @@ import { simpleParser } from 'mailparser'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { basename } from 'node:path'
-import { getAccount, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, jobs, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
@@ -23,6 +23,7 @@ import * as kept from './kept.js'
 import { draftOf } from './events.js'
 import { ANSWER_WORDS, inviteText, readInvite, replyTo } from './invite.js'
 import { encryptionTo, lookUpKeys } from './keys.js'
+import * as link from './link.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
@@ -55,7 +56,7 @@ import * as whisper from './whisper.js'
 import { writing } from './write.js'
 
 /**
- * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
+ * Serves the UI and its API on 127.0.0.1, or on `host` where a server of its own says (standalone.js); every API call carries the token handed to the window that opens the UI.
  * New mail is announced to the UI, through `broadcast`, which the caller may use too, or `tell`, which holds what it says
  * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say; what the Dock
  * shows of unread mail, as Settings → General says, to `onBadge(text)`; `move(items, to)` moves messages as /api/move does;
@@ -78,7 +79,7 @@ import { writing } from './write.js'
  * `windows.view(id, link)` opens another main window, known by `id`, which the server then tells to go to the dispatch:
  * link `link`; with one, the window shows that alone, and its size suits it.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ host = '127.0.0.1', anyHost = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -211,19 +212,19 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       if (!synced.has(account.id)) (synced.add(account.id), sync.everything(account))
       const changed = (account) => sync.soon(account, 'INBOX')
       mail.watch(account, async (account, arrived, { uidvalidity } = {}) => {
+        // Linked to a Dispatch server, the server moves what is muted or filtered; here it only goes unannounced, and the
+        // filters count as having run on it, so that unlinking doesn't run them again on what was put back in the inbox.
+        if (link.linked()) {
+          if (uidvalidity) rules.ran(account, uidvalidity, arrived)
+          return announce(account, arrived.filter((m) => !mute.isMuted(account, m) && !rules.movesOut(account, m)))
+        }
         const unmuted = await mute.muffle(account, arrived).catch((error) => (log.warn('mute: could not move muted mail to Done', { account: account.id, error }), arrived))
         // Filters Dispatch runs itself, for hosts that keep none, before anything notifies.
         const messages = await rules.apply(account, unmuted).catch((error) => (log.warn('rules: could not run filters on new mail', { account: account.id, error }), unmuted))
         if (uidvalidity) rules.ran(account, uidvalidity, arrived)
-        unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
-        if (!messages.length) return
-        broadcast({ type: 'mail', accountId: account.id })
-        calendarNews(account.id)
-        const notified = toNotify(settings(), account, messages, writtenTo)
-        if (notified.messages.length) onNewMail?.(account, notified.messages, { sound: notified.sound })
-        schedule.answered(account, messages)
+        announce(account, messages)
       }, changed)
-      if (swept.has(account.id)) return
+      if (swept.has(account.id) || link.linked()) return
       swept.add(account.id)
       mute
         .sweep(account)
@@ -234,6 +235,17 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         .then((count) => count && (broadcast({ type: 'mail', accountId: account.id }), unreadCounts()))
         .catch((error) => log.warn('rules: could not run filters on mail that came while Dispatch was closed', { account: account.id, error }))
     })
+
+  // New mail in an inbox, once muted and filtered mail has left it: the window hears of it, and notifications tell it.
+  function announce(account, messages) {
+    unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+    if (!messages.length) return
+    broadcast({ type: 'mail', accountId: account.id })
+    calendarNews(account.id)
+    const notified = toNotify(settings(), account, messages, writtenTo)
+    if (notified.messages.length) onNewMail?.(account, notified.messages, { sound: notified.sound })
+    schedule.answered(account, messages)
+  }
   watchAll()
 
   // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
@@ -244,9 +256,19 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     tell({ type: 'notice', text: saved.quit ? `${name}, still open when Dispatch quit, is in Drafts, not sent.` : `${name} is in Drafts now.` })
   })
 
-  schedule.start((event) => {
+  // Linked to a Dispatch server, what it can run waits here until it is handed over (link.js).
+  schedule.start(
+    (event) => {
+      broadcast(event)
+      if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+      if (event.alert) onAlert?.(event.text)
+      if (event.type === 'scheduled') link.soon()
+    },
+    { leave: (job) => link.linked() && link.handable(job) },
+  )
+  // What the server says, mail it sent or couldn't, is told here as if this Mac had done it.
+  link.start((event) => {
     broadcast(event)
-    if (event.type === 'mail') unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     if (event.alert) onAlert?.(event.text)
   })
 
@@ -267,7 +289,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   reach.onChange((accountId, up) => up && schedule.resume(accountId))
 
   // Requests must name this machine as host, so a web page elsewhere cannot reach the API through DNS rebinding.
-  app.use((req, res, next) => (/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
+  // A server of its own (standalone.js) answers to its own name, behind the token.
+  app.use((req, res, next) => (anyHost || /^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '') ? next() : res.status(403).end()))
 
   app.get('/oauth/callback', async (req, res) => {
     try {
@@ -298,6 +321,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && req.query.key === filesKey
   app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) ? next() : res.status(401).json({ error: 'Not authorised.' })))
   app.use(express.json({ limit: '50mb' }))
+  // Linked to a Dispatch server, whatever changes here may change what it was handed: it goes once the change is made.
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'GET' && !req.path.startsWith('/link') && !req.path.startsWith('/server')) res.on('finish', link.soon)
+    next()
+  })
 
   app.get('/api/events', (req, res) => {
     res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).flushHeaders()
@@ -411,21 +439,25 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
-  app.delete('/api/accounts/:id', async (req, res) => {
-    await mail.forget(req.params.id)
-    await sync.stop(req.params.id)
-    synced.delete(req.params.id)
+  async function forgetAccount(id) {
+    await mail.forget(id)
+    await sync.stop(id)
+    synced.delete(id)
+    swept.delete(id)
     // Its mail goes from this Mac with it.
-    cache.forget(req.params.id)
-    pictures.forget(req.params.id)
-    identities.forget(req.params.id)
-    mailbox.forget(req.params.id)
-    calendars.forget(req.params.id)
-    tasks.forget(req.params.id)
-    outbox.forget(req.params.id)
-    addressBooks.removeFor(req.params.id)
-    removeAccount(req.params.id)
-    log.info('accounts: removed', { account: req.params.id })
+    cache.forget(id)
+    pictures.forget(id)
+    identities.forget(id)
+    mailbox.forget(id)
+    calendars.forget(id)
+    tasks.forget(id)
+    outbox.forget(id)
+    addressBooks.removeFor(id)
+    removeAccount(id)
+    log.info('accounts: removed', { account: id })
+  }
+  app.delete('/api/accounts/:id', async (req, res) => {
+    await forgetAccount(req.params.id)
     res.json({})
   })
 
@@ -800,6 +832,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     const moves = await byFolder(items, async (source, folder, items) => {
       const moved = await source.move(folder, items, to)
       schedule.forget(source.id, folder, items)
+      link.forget(source.id, folder, items)
       return moved
     })
     if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(items)
@@ -828,9 +861,11 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({})
   })
 
-  app.get('/api/scheduled', (req, res) => res.json(schedule.list()))
+  // This Mac's jobs, and those of the Dispatch server it is linked to.
+  const allJobs = () => [...link.remoteJobs(), ...jobs()]
+  app.get('/api/scheduled', (req, res) => res.json(schedule.list(allJobs())))
 
-  app.get('/api/reminders', (req, res) => res.json(schedule.reminders()))
+  app.get('/api/reminders', (req, res) => res.json(schedule.reminders(allJobs())))
 
   // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
   app.post('/api/snooze', async (req, res) => {
@@ -851,8 +886,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   })
 
   // Takes a message off the schedule and returns it as a draft to write on.
-  app.post('/api/unschedule', (req, res) => {
-    const draft = schedule.unschedule(req.body.id)
+  app.post('/api/unschedule', async (req, res) => {
+    const draft = schedule.unschedule(req.body.id) ?? (await link.take(req.body.id))?.draft
     if (!draft) return res.status(404).json({ error: 'That message has been sent already.' })
     res.json(draft)
   })
@@ -863,6 +898,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     for (const move of req.body.moves) {
       const messages = await sourceOf(move.accountId).restore(move)
       schedule.forget(move.accountId, move.from, move.messages)
+      link.forget(move.accountId, move.from, move.messages)
       restored.push(...messages.map((m) => ({ accountId: move.accountId, folder: move.to, ...m })))
     }
     res.json({ restored })
@@ -915,8 +951,74 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.json({ offline: accounts.filter((a, i) => results[i].status === 'rejected').map((a) => a.id) })
   })
 
-  app.post('/api/unremind', (req, res) => {
-    if (!schedule.unremind(req.body.id)) return res.status(404).json({ error: 'That reminder has gone already.' })
+  app.post('/api/unremind', async (req, res) => {
+    if (!schedule.unremind(req.body.id) && !(await link.take(req.body.id))) return res.status(404).json({ error: 'That reminder has gone already.' })
+    res.json({})
+  })
+
+  // The Dispatch server this Mac is linked to, for Settings: linking with its address and token, and unlinking, which
+  // brings its jobs back here; with `anyway`, without it answering. See link.js.
+  app.get('/api/server', (req, res) => res.json(link.status()))
+  app.post('/api/server', async (req, res) => {
+    try {
+      res.json(await link.link(req.body.url, req.body.token))
+    } catch (error) {
+      res.status(400).json({ error: error.message })
+    }
+  })
+  app.delete('/api/server', async (req, res) => {
+    try {
+      await link.unlink({ anyway: req.query.anyway === '1' })
+      res.json(link.status())
+    } catch (error) {
+      res.status(502).json({ error: error.message })
+    }
+  })
+
+  // What a Mac linked to this server hands it, as link.js there does: its accounts with their passwords or sign-ins, the
+  // sign-in clients, muted conversations, Dispatch's own filters and jobs, which this server then runs as its own.
+  app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
+  app.put('/api/link/accounts/:id', async (req, res) => {
+    const { account, secret } = req.body
+    if (!account?.email || !account.kind || typeof secret !== 'string') return res.status(400).json({ error: 'An account comes with its address, kind and secret.' })
+    const known = listAccounts().find((a) => a.id === req.params.id)
+    if (known && known.email !== account.email) await forgetAccount(known.id)
+    const saved = saveAccount({ ...account, id: req.params.id })
+    setSecret(saved.id, secret)
+    // Signed in anew, its connections start again with what it was given.
+    await mail.forget(saved.id)
+    await sync.stop(saved.id)
+    synced.delete(saved.id)
+    mailbox.forget(saved.id)
+    watchAll()
+    log.info('link: took an account', servers(saved))
+    res.json({})
+  })
+  app.delete('/api/link/accounts/:id', async (req, res) => {
+    if (listAccounts().some((a) => a.id === req.params.id)) await forgetAccount(req.params.id)
+    res.json({})
+  })
+  app.put('/api/link/oauth', (req, res) => {
+    saveOauthClients(req.body.clients ?? {})
+    res.json({})
+  })
+  app.put('/api/link/muted', (req, res) => {
+    saveMuted(Array.isArray(req.body.muted) ? req.body.muted : [])
+    res.json({})
+  })
+  app.put('/api/link/rules', (req, res) => {
+    saveLocalRules(req.body.rules ?? {})
+    res.json({})
+  })
+  app.get('/api/link/jobs', (req, res) => res.json(jobs()))
+  app.post('/api/link/jobs', (req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
+  app.delete('/api/link/jobs/:id', (req, res) => {
+    const job = schedule.give(req.params.id)
+    if (!job) return res.status(404).json({ error: 'That has gone already, or is being sent.' })
+    res.json({ job })
+  })
+  app.post('/api/link/forget', (req, res) => {
+    schedule.forget(req.body.accountId, req.body.folder, req.body.items ?? [])
     res.json({})
   })
 
@@ -1657,7 +1759,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     res.status(error.access ? 403 : 500).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
   })
 
-  const listener = app.listen(port, '127.0.0.1')
+  const listener = app.listen(port, host)
   await once(listener, 'listening')
   listeningPort = listener.address().port
   /** What a task's notification does: 'done' marks it done, 'tomorrow' moves it, and its reminder, a day on. */

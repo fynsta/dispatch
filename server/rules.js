@@ -24,6 +24,9 @@ export function matches({ when }, m) {
   )
 }
 
+/** Whether one of the account's filters takes a message out of the inbox, as `apply` would. */
+export const movesOut = (account, m) => (localRules()[account.id] ?? []).some((r) => matches(r, m) && (r.then.folder || r.then.archive || r.then.trash))
+
 /**
  * Runs the account's filters on `messages`, new in its inbox, and returns those left there. Each message is marked as every
  * filter for it says, and moves where the first that moves it says.

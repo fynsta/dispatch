@@ -79,4 +79,4 @@ if (seed.signature) updateSettings({ signatures: { [saved[0].id]: seed.signature
 
 const { startServer } = await import('../../../server/index.js')
 const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal })
-console.log(`Dispatch backend ready: ${server.url}`)
+console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)

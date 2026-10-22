@@ -1,0 +1,22 @@
+export default {
+  'Dispatch server': 'Dispatch-Server',
+  'A server of your own, in Docker, that stays awake when this Mac sleeps: it wakes what you snooze, sends what waits to be sent later, brings back mail nobody answered, and runs mute and Dispatch’s own filters on new mail. This Mac hands it your accounts, with their passwords and sign-ins, and keeps reading and searching its own copy of your mail.':
+    'Ein eigener Server, in Docker, der wach bleibt, wenn dieser Mac schläft: Er weckt, was du zurückstellst, sendet, was später gesendet werden soll, holt unbeantwortete E-Mails zurück und wendet Stummschalten und Dispatchs eigene Filter auf neue E-Mails an. Dieser Mac gibt ihm deine Konten mit ihren Passwörtern und Anmeldungen und liest und durchsucht weiter seine eigene Kopie deiner E-Mails.',
+  Address: 'Adresse',
+  Token: 'Token',
+  'The server keeps its token in /data/token: docker compose exec dispatch cat /data/token': 'Der Server bewahrt sein Token in /data/token auf: docker compose exec dispatch cat /data/token',
+  'Linking…': 'Wird verbunden …',
+  'Link this Mac': 'Diesen Mac verbinden',
+  'Linked to {host}.': 'Verbunden mit {host}.',
+  'It can’t be reached: {error} What you snooze or send later waits on this Mac until it answers.': 'Er ist nicht erreichbar: {error} Was du zurückstellst oder später sendest, wartet auf diesem Mac, bis er antwortet.',
+  'It holds {n} account': 'Er hat {n} Konto',
+  'It holds {n} accounts': 'Er hat {n} Konten',
+  '{n} snooze, reminder or message to send': '{n} Zurückgestelltes, Erinnerung oder zu sendende E-Mail',
+  '{n} snoozes, reminders and messages to send': '{n} Zurückgestellte, Erinnerungen und zu sendende E-Mails',
+  '{n} waits on this Mac to be handed over.': '{n} wartet auf diesem Mac auf die Übergabe.',
+  '{n} wait on this Mac to be handed over.': '{n} warten auf diesem Mac auf die Übergabe.',
+  Unlink: 'Trennen',
+  'Unlink anyway': 'Trotzdem trennen',
+  'Unlinking anyway leaves what the server runs, and your accounts, on it until you link again.': 'Trotzdem trennen lässt, was der Server erledigt, und deine Konten auf ihm, bis du wieder verbindest.',
+  'Unlinking brings what the server runs back to this Mac, and takes your accounts off it.': 'Trennen holt, was der Server erledigt, auf diesen Mac zurück und nimmt deine Konten von ihm.',
+}

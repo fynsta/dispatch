@@ -562,3 +562,37 @@ describe('waking', () => {
     expect(mail.restore).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('handed over', () => {
+  it('leaves what another runs, and runs the rest', async () => {
+    saveJobs([sendJob({ id: 'theirs' }), sendJob({ id: 'ours' }, { sign: true })])
+    schedule.start((event) => events.push(event), { leave: (job) => !job.draft.sign })
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(jobs().map((j) => j.id)).toEqual(['theirs'])
+  })
+
+  it('takes jobs whole, each once, and runs them', async () => {
+    await begin()
+    expect(schedule.take([sendJob({ id: 'a' }), { id: 'b', kind: 'nonsense' }, null])).toBe(1)
+    expect(schedule.take([sendJob({ id: 'a' })])).toBe(0)
+    await settle()
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+    expect(scheduledEvents().length).toBeGreaterThan(0)
+  })
+
+  it('gives a job back whole, but not one being sent', async () => {
+    await begin([snoozeJob(), sendJob({ id: 'busy', at: iso(MINUTE), sending: iso(0) })])
+    expect(schedule.give('snooze-1')).toMatchObject({ kind: 'snooze', messages: [{ uid: 11 }, { uid: 12 }] })
+    expect(schedule.give('snooze-1')).toBeNull()
+    expect(schedule.give('busy')).toBeNull()
+    expect(jobs().map((j) => j.id)).toEqual(['busy'])
+  })
+
+  it('lists and reminds from the jobs it is given', async () => {
+    await begin()
+    const all = [snoozeJob(), { id: 'r', kind: 'remind', at: iso(MINUTE), accountId: account.id, messageId: '<m@x>', subject: 'Hi', to: 'anna@example.com' }]
+    expect(schedule.list(all).snoozed.map((s) => s.id)).toEqual(['snooze-1'])
+    expect(schedule.reminders(all).map((r) => r.id)).toEqual(['r'])
+  })
+})

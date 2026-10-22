@@ -1,0 +1,10 @@
+# The image takes package.json, the UI's source and server/ alone; nothing else goes to the build.
+*
+!package.json
+!package-lock.json
+!vite.config.ts
+!ui/
+!server/
+**/*.test.js
+**/*.test.ts
+**/*.test.tsx

@@ -121,6 +121,7 @@ export default {
   'System follows Windows as it changes between light and dark.': 'System folgt Windows, wenn es zwischen hell und dunkel wechselt.',
   'System follows your desktop as it changes between light and dark.':
     'System folgt deiner Arbeitsumgebung, wenn sie zwischen hell und dunkel wechselt.',
+  'Dispatch server': 'Dispatch-Server',
   // Tasks.
   'Tasks due today': 'Heute fällige Aufgaben',
   'Never': 'Nie',

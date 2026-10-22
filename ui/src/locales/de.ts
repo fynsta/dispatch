@@ -50,6 +50,7 @@ import Print from './de/print'
 import Tasks from './de/tasks'
 import Times from './de/times'
 import Searches from './de/searches'
+import ServerSettings from './de/ServerSettings'
 import Voice from './de/voice'
 
 /** Each table by the file it translates; a text two of them have has the same German in both (see i18n.test.ts). */
@@ -82,6 +83,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   SaveContact: SaveContact,
   SearchField: SearchField,
   SearchSettings: SearchSettings,
+  ServerSettings: ServerSettings,
   Sash: Sash,
   Settings: Settings,
   Shortcuts: Shortcuts,

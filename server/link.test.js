@@ -1,0 +1,169 @@
+import express from 'express'
+import { once } from 'node:events'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetData } from '../test/electron.js'
+import { jobs, removeAccount, saveAccount, saveJobs, saveLocalRules, saveMuted, setSecret, settings } from './accounts.js'
+import * as link from './link.js'
+
+// A Dispatch server as link.js sees it: what it was handed, and what it answers.
+let server
+let url
+const held = { accounts: {}, oauth: null, muted: null, rules: null, jobs: [], forgot: [] }
+let down = false
+
+beforeAll(async () => {
+  const app = express()
+  app.use(express.json())
+  app.use((req, res, next) => (down ? res.status(503).json({ error: 'Down for a moment.' }) : req.get('x-dispatch-token') === 'tok' ? next() : res.status(401).end()))
+  app.get('/api/link', (req, res) => res.json({ dispatch: true }))
+  app.put('/api/link/accounts/:id', (req, res) => ((held.accounts[req.params.id] = req.body), res.json({})))
+  app.delete('/api/link/accounts/:id', (req, res) => (delete held.accounts[req.params.id], res.json({})))
+  app.put('/api/link/oauth', (req, res) => ((held.oauth = req.body.clients), res.json({})))
+  app.put('/api/link/muted', (req, res) => ((held.muted = req.body.muted), res.json({})))
+  app.put('/api/link/rules', (req, res) => ((held.rules = req.body.rules), res.json({})))
+  app.get('/api/link/jobs', (req, res) => res.json(held.jobs))
+  app.post('/api/link/jobs', (req, res) => ((held.jobs = [...held.jobs, ...req.body.jobs]), res.json({ taken: req.body.jobs.length })))
+  app.delete('/api/link/jobs/:id', (req, res) => {
+    const job = held.jobs.find((j) => j.id === req.params.id)
+    held.jobs = held.jobs.filter((j) => j !== job)
+    return job ? res.json({ job }) : res.status(404).json({ error: 'Gone.' })
+  })
+  app.post('/api/link/forget', (req, res) => (held.forgot.push(req.body), res.json({})))
+  app.get('/api/events', (req, res) => res.set('content-type', 'text/event-stream').flushHeaders())
+  server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  url = `http://127.0.0.1:${server.address().port}`
+})
+afterAll(() => server.close())
+
+let account
+beforeEach(() => {
+  resetData()
+  Object.assign(held, { accounts: {}, oauth: null, muted: null, rules: null, jobs: [], forgot: [] })
+  down = false
+  account = saveAccount({ kind: 'password', name: 'Me', email: 'me@example.com', username: 'me@example.com', imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 } })
+  setSecret(account.id, 'hunter2')
+})
+afterEach(async () => {
+  await link.unlink({ anyway: true })
+})
+
+// soon() hands over half a second on; this waits until a hand-over has ended, however long it took.
+let ticks = 0
+link.start((event) => event.type === 'server' && ticks++)
+async function handedOver() {
+  const was = ticks
+  link.soon()
+  await vi.waitFor(() => expect(ticks).toBeGreaterThan(was), { timeout: 10_000, interval: 50 })
+}
+
+const send = (fields = {}) => ({ id: 'send-1', kind: 'send', at: '2026-10-21T10:00:00Z', draft: { accountId: account.id, to: 'you@example.com', subject: 'Hi' }, ...fields })
+const snooze = (uid, fields = {}) => ({ id: `snooze-${uid}`, kind: 'snooze', at: '2026-10-21T10:00:00Z', accountId: account.id, from: 'Snoozed', to: 'INBOX', messages: [{ was: 1, uid, messageId: '<1@x>' }], ids: [], threadId: null, ...fields })
+
+describe('where passwords may go', () => {
+  it('takes HTTPS, and HTTP only on this machine or over Tailscale', () => {
+    expect(link.safe('https://dispatch.example.com')).toBe(true)
+    expect(link.safe('http://localhost:4517')).toBe(true)
+    expect(link.safe('http://127.0.0.1:4517')).toBe(true)
+    expect(link.safe('http://box.tail1234.ts.net:4517')).toBe(true)
+    expect(link.safe('http://100.101.102.103:4517')).toBe(true)
+    expect(link.safe('http://dispatch.example.com')).toBe(false)
+    expect(link.safe('http://192.168.1.20:4517')).toBe(false)
+    expect(link.safe('http://100.200.1.1')).toBe(false)
+    expect(link.safe('ftp://example.com')).toBe(false)
+  })
+
+  it('refuses to link to an address that would carry passwords in the clear, or a token the server refuses', async () => {
+    await expect(link.link('http://dispatch.example.com', 'tok')).rejects.toThrow(/https/)
+    await expect(link.link(url, 'wrong')).rejects.toThrow(/token/)
+    expect(link.linked()).toBe(false)
+  })
+})
+
+describe('what the server can run', () => {
+  it('leaves a message to sign or encrypt, one being sent, and a snooze moved offline to this Mac', () => {
+    expect(link.handable(send())).toBe(true)
+    expect(link.handable(send({ draft: { sign: true } }))).toBe(false)
+    expect(link.handable(send({ draft: { encrypt: true } }))).toBe(false)
+    expect(link.handable(send({ sending: '2026-10-21T10:00:00Z' }))).toBe(false)
+    expect(link.handable(snooze(11))).toBe(true)
+    expect(link.handable(snooze(-5))).toBe(false)
+    expect(link.handable({ id: 'r', kind: 'remind' })).toBe(true)
+  })
+})
+
+describe('linked', () => {
+  it('hands over the accounts with their secrets, muted conversations, filters and the jobs it can run, which leave this Mac', async () => {
+    saveMuted([{ id: 'm', accountId: account.id, threadId: null, ids: ['<a@x>'], subject: 'Lunch' }])
+    saveLocalRules({ [account.id]: [{ id: 'r', when: { from: 'news' }, then: { archive: true } }] })
+    saveJobs([send(), snooze(-5), snooze(12)])
+    const status = await link.link(url, ' tok ')
+    expect(held.accounts[account.id]).toMatchObject({ account: { email: 'me@example.com' }, secret: 'hunter2' })
+    expect(held.muted).toHaveLength(1)
+    expect(held.rules[account.id]).toHaveLength(1)
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-1', 'snooze-12'])
+    expect(jobs().map((j) => j.id)).toEqual(['snooze--5'])
+    expect(status).toMatchObject({ linked: true, url, reachable: true, accounts: 1, jobs: 2, waiting: 0 })
+    expect(settings().server).toEqual({ url })
+    expect(JSON.stringify(settings())).not.toContain('tok')
+  })
+
+  it('hands over again only what changed, and takes a removed account off the server', async () => {
+    await link.link(url, 'tok')
+    held.accounts[account.id].secret = 'seen'
+    saveJobs([send({ id: 'send-2' })])
+    await handedOver()
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-2'])
+    expect(held.accounts[account.id].secret).toBe('seen')
+
+    setSecret(account.id, 'new password')
+    await handedOver()
+    expect(held.accounts[account.id].secret).toBe('new password')
+
+    removeAccount(account.id)
+    await handedOver()
+    expect(held.accounts).toEqual({})
+  })
+
+  it('keeps jobs here while the server can’t be reached, and says why', async () => {
+    await link.link(url, 'tok')
+    down = true
+    saveJobs([send({ id: 'send-3' })])
+    await handedOver()
+    expect(jobs().map((j) => j.id)).toEqual(['send-3'])
+    expect(link.status()).toMatchObject({ reachable: false, error: 'Down for a moment.', waiting: 1 })
+    down = false
+    await handedOver()
+    expect(jobs()).toEqual([])
+    expect(held.jobs.map((j) => j.id)).toEqual(['send-3'])
+  })
+
+  it('takes a job back from the server to write on, and tells it of snoozed mail moved here', async () => {
+    saveJobs([send(), snooze(12)])
+    await link.link(url, 'tok')
+    expect((await link.take('send-1')).draft.subject).toBe('Hi')
+    expect(await link.take('send-1')).toBeNull()
+    link.forget(account.id, 'Snoozed', [{ uid: 12, messageId: '<1@x>', subject: 'not sent' }])
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(held.forgot).toEqual([{ accountId: account.id, folder: 'Snoozed', items: [{ uid: 12, messageId: '<1@x>' }] }])
+  })
+
+  it('brings the jobs back on unlinking, and takes the accounts, muted conversations and filters off the server', async () => {
+    saveJobs([send(), snooze(12)])
+    await link.link(url, 'tok')
+    await link.unlink()
+    expect(jobs().map((j) => j.id).sort()).toEqual(['send-1', 'snooze-12'])
+    expect(held).toMatchObject({ accounts: {}, muted: [], rules: {}, jobs: [] })
+    expect(link.linked()).toBe(false)
+    expect(settings().server).toBeUndefined()
+  })
+
+  it('unlinks anyway without the server, or not at all', async () => {
+    await link.link(url, 'tok')
+    down = true
+    await expect(link.unlink()).rejects.toThrow(/can’t be reached/)
+    expect(link.linked()).toBe(true)
+    await link.unlink({ anyway: true })
+    expect(link.linked()).toBe(false)
+  })
+})

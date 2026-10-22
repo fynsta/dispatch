@@ -208,6 +208,7 @@ export const savePeopleKeys = (keys) => write('keys.json', keys)
 
 // OAuth client registrations, one-time per installation: { google: { clientId, clientSecret }, microsoft: { clientId } }.
 export const oauthClients = () => read('oauth.json', {})
+export const saveOauthClients = (clients) => write('oauth.json', clients)
 
 // Preferences: { imagesFrom: [addresses, and @domains, whose mail shows remote images without asking],
 // signatures: { [account id]: text }, snippets: [{ name, text }],
@@ -254,6 +255,11 @@ export const saveRulesRun = (marks) => write('rules-run.json', marks)
 // Muted conversations, as mute.js keeps them.
 export const muted = () => read('muted.json', [])
 export const saveMuted = (list) => write('muted.json', list)
+
+// What this Mac last handed the Dispatch server it is linked to, as link.js keeps it: { accounts: { [id]: hash }, oauth,
+// muted, rules: hashes }, so that only what changed goes again.
+export const handedOver = () => read('link.json', {})
+export const saveHandedOver = (state) => write('link.json', state)
 
 // What the user did to mail while its server could not be reached, as outbox.js keeps it until it is done.
 export const outbox = () => read('outbox.json', [])

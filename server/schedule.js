@@ -24,6 +24,8 @@ import * as smtp from './send.js'
 
 const RETRY = 60_000
 let emit = () => {}
+// Jobs left for another to run, as for the Dispatch server this Mac is linked to (link.js), which hands them over.
+let elsewhere = () => false
 
 const changed = () => emit({ type: 'scheduled' })
 const update = (change) => saveJobs(change(jobs()))
@@ -31,17 +33,20 @@ const update = (change) => saveJobs(change(jobs()))
 const reason = (e) => e.message || e.errors?.[0]?.message || e.code || 'unknown error'
 const matches = (items) => (m) => items.some((i) => (i.uid != null && i.uid === m.uid) || (i.messageId && i.messageId === m.messageId))
 
-/** Starts doing what is due; `onEvent` hears of every change, of mail woken in a folder, and of mail sent or not. */
-export function start(onEvent) {
+/**
+ * Starts doing what is due; `onEvent` hears of every change, of mail woken in a folder, and of mail sent or not. Jobs
+ * `leave(job)` says another runs wait here until they are handed over.
+ */
+export function start(onEvent, { leave } = {}) {
   emit = onEvent
+  elsewhere = leave ?? (() => false)
   outbox.onSettled(settled)
   setInterval(run, 20_000)
   run()
 }
 
-/** For the UI: when each snoozed conversation wakes, and what waits to be sent, without its body. */
-export function list() {
-  const all = jobs()
+/** For the UI: when each snoozed conversation wakes, and what waits to be sent, without its body; of `all`, or this Mac's. */
+export function list(all = jobs()) {
   return {
     snoozed: all
       .filter((j) => j.kind === 'snooze')
@@ -53,8 +58,8 @@ export function list() {
 }
 
 /** For the UI: the messages that come back if nobody answers them, and when. */
-export const reminders = () =>
-  jobs()
+export const reminders = (all = jobs()) =>
+  all
     .filter((j) => j.kind === 'remind')
     .map(({ id, at, accountId, to, subject }) => ({ id, at, accountId, to, subject }))
 
@@ -174,6 +179,27 @@ export function unschedule(id) {
   return job.draft
 }
 
+/** Takes jobs handed over whole, as by a Mac linked to this server, and runs them as its own; one known already stays as it is. */
+export function take(handed) {
+  const known = new Set(jobs().map((j) => j.id))
+  const fresh = handed.filter((j) => j?.id && ['snooze', 'send', 'remind'].includes(j.kind) && !known.has(j.id))
+  if (!fresh.length) return 0
+  update((list) => [...list, ...fresh])
+  log.info('schedule: took jobs handed over', { jobs: fresh.length })
+  changed()
+  run()
+  return fresh.length
+}
+
+/** Gives a job back whole and drops it here, as to a Mac that takes it back; null if there is none, or it is being sent. */
+export function give(id) {
+  const job = jobs().find((j) => j.id === id)
+  if (!job || job.sending || job.id === sendingNow) return null
+  update((list) => list.filter((j) => j.id !== id))
+  changed()
+  return job
+}
+
 let running = false
 let sendingNow = null // the ID of the message being sent now
 
@@ -192,7 +218,7 @@ async function run() {
     for (;;) {
       const now = Date.now()
       // What waits for an offline account goes once it answers, which runs this again.
-      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)))
+      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)) && !elsewhere(j))
       if (!job) break
       await (job.sending ? unsure(job) : { send, snooze: wake, remind: followUp }[job.kind](job))
     }
