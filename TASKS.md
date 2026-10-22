@@ -139,15 +139,14 @@ fetched again, so the copy is always what the source made of it. Offline, change
 - Stand-ins for Google Tasks and Graph's To Do in `test/fake-tasks.js`, which `tasks.providers.test.js` and the demo's
   `scripts/demo/providers/apis.mjs` share; demo driver `tasks-providers.js` (`PROVIDERS=1`).
 - Radicale, already in `test/servers.sh`, has task collections, which `tasks.servers.test.js` makes and changes.
-- Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; and, still to do, a
-  `site-screens.js` still for the reference.
+- Demo driver `tasks.js`, whose seed puts a task list on Radicale and tasks on this Mac; `site-screens.js` takes the
+  reference's still of Tasks, and `tasks-german.js` stills of each screen in German.
 
 ## Phases
 
 1. **This Mac and CalDAV.** Built: `tasks.db`, `tasks.js`, VTODO, the view, the keys, `T` from mail with the mark and the
    strip, and `⇧T`. Usable by everyone at once, with no consent to wait for. Left for later: `has:task`, changes made
-   offline waiting in the outbox (now they fail and say so), reordering, more lists on this Mac than one, and a
-   screenshot on the website.
+   offline waiting in the outbox (now they fail and say so), reordering, and more lists on this Mac than one.
 2. **Google, then Microsoft.** Built: `gtasks.js` with the Gmail-made links, `mstodo.js` with checklists as steps and the
    mail linked in To Do, the permission each asks for, Manage task lists, and lists that say what they keep (a time,
    importance, steps), which the editor follows. Microsoft's needs an organisation's admins before it works there.

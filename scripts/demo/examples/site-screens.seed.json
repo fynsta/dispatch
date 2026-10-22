@@ -34,7 +34,21 @@
         { "summary": "Mum’s birthday", "day": 4 },
         { "summary": "Climbing", "day": 1, "at": "18:30", "minutes": 120, "transparent": true }
       ]
+    },
+    {
+      "name": "Reminders",
+      "color": "#FF9500",
+      "tasks": [
+        { "summary": "Book the venue for the offsite", "day": 1 },
+        { "summary": "Renew the domain", "day": 9 }
+      ]
     }
+  ],
+  "tasks": [
+    { "title": "Send the signed contract to Lena", "day": 0, "important": true },
+    { "title": "Review the Q4 roadmap", "day": -1 },
+    { "title": "Prepare the board deck", "day": 2 },
+    { "title": "Read the notes on keyboard-first everything" }
   ],
   "messages": [
     { "from": "Mila Krause <mila@test.local>", "to": "Anna Schmidt <anna@northwind.test>", "folder": "Sent", "subject": "Slides for the pitch", "text": "Hi Anna,\n\nhere is the latest version of the slides.\n\nMila", "minutesAgo": 4300 },

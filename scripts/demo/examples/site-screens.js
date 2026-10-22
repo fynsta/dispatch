@@ -85,6 +85,11 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
   await shot('calendar')
   key('g')
+  key('k')
+  await sleep(1500)
+  seen.push(`tasks: ${[...document.querySelectorAll('.tasks-list .task-title')].map((t) => t.textContent).join(' | ')}`)
+  await shot('tasks')
+  key('g')
   key('i')
   await sleep(800)
 
