@@ -68,9 +68,8 @@ Sources: [Restricted scope verification](https://developers.google.com/identity/
 
 ## Booking time, through a Dispatch server
 
-**When:** after the server has been used for a while; not started. The design is in [AVAILABILITY.md](AVAILABILITY.md):
-a booking link of your own and links for one message, served by the Dispatch server, live against your calendars, and
-only there.
+**Built** (the first version, phases 1 and 2 of [AVAILABILITY.md](AVAILABILITY.md)). Later: a page for the guest to move
+a booking, several kinds of meeting on one link, and questions the booker answers.
 
 ## Dispatch on the phone
 

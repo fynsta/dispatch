@@ -164,6 +164,6 @@ export function Availability({ to, onInsert, onClose }: { to: string[]; onInsert
 /** A meeting's time as the message says it: Tue 28 Oct, 10:00–11:00. */
 function timeRange(start: string, end: string) {
   const day = new Date(start).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
   return `${day}, ${time(start)}–${time(end)}`
 }

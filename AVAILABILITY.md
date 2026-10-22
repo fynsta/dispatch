@@ -1,7 +1,8 @@
 # Availability
 
 A design for letting people book time with you: a page that shows when you are free, live against your calendars, where
-someone picks a time and the event is made, with them as a guest and the invitation sent from your account. Not built.
+someone picks a time and the event is made, with them as a guest and the invitation sent from your account. Phases 1
+and 2 are built; where the build went another way than planned, *As built* below says so.
 
 It is there only with a Dispatch server of your own (see the README's *On a server of your own* and
 [server/link.js](server/link.js)), never from the Mac alone: the page has to answer while the Mac sleeps, and from
@@ -207,6 +208,21 @@ on the Mac. Unlinking deletes the file there and keeps the settings here.
 
 Each phase adds what it brings to the README, `site/reference.html` (a Booking section, the composer's table, the
 palette list), `site/privacy.html` and [MAP.md](MAP.md).
+
+## As built
+
+- **The booker's note** goes to the Mac alone, in the news of the booking, not into the event's notes: Google and
+  Microsoft send an event's notes to its guests in their own invitations, so notes kept from the mail can't be kept in
+  the event either.
+- **The invitation** goes as the event editor's do (`mailGuests` in `index.js`), straight from the account rather than
+  through the outbox; one that can't be sent leaves the booking made, and the Mac is told.
+- **`booking.json`** keeps the booker's name beside each booking's token, time and uid, for the news of a cancelling.
+- **Bookings count as busy** themselves, besides the calendars, so a time just booked isn't offered again before the
+  calendar shows it.
+- **The page** has one script of the server's own, `/book/zone.js`, which puts the browser's time zone into the address
+  of a link's page opened without one; everything else is links and forms.
+- **Demos** (`scripts/demo/run.sh` with `"server": true`) let the server's address on the Mac stand for a public one
+  (`DISPATCH_LOCAL_BOOKING`), and `guest()` opens the page as someone booking would (`examples/booking.js`).
 
 ## Open questions
 

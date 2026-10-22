@@ -300,9 +300,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       for (const id of counting) await calendars.fetchNow(id)
       return counting.every(calendars.fetched)
     },
+    // The event is made whatever becomes of its invitation, which the Mac hears of if it couldn't go.
     create: async (calendar, draft) => {
       const { mail, uid } = await calendars.create(calendar, draftOf(draft))
-      await mailGuests(ownerOfCalendar(calendar), mail)
+      try {
+        await mailGuests(ownerOfCalendar(calendar), mail)
+      } catch (error) {
+        log.warn('booking: could not send the invitation', { error })
+        broadcast({ type: 'notice', text: `The invitation to “${draft.summary}” could not be sent: ${error.message}`, alert: true })
+      }
       broadcast({ type: 'calendar' })
       return { uid }
     },
@@ -387,7 +393,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const tz = zoneOr(String(asked.tz ?? ''), about.zone)
       const times = booking.times(id, length)
       const day = String(req.query.day ?? '')
-      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, form: given }))
+      res.status(status).send(linkPage({ lang: lang(req), id, about, tz, length, day, askZone: !asked.tz, start: start ?? (req.query.start ? String(req.query.start) : null), times, error, form: given }))
     }
     app.get('/book/:link', (req, res) => showLink(req, res))
     app.post('/book/:link', form, async (req, res) => {

@@ -78,6 +78,28 @@ function fakeVoice() {
   window.dispatchSpeaking = (on) => gain && gain.gain.setTargetAtTime(on ? 0.4 : 0, gain.context.currentTime, 0.02)
 }
 
+/**
+ * Someone else's browser, offscreen: `go` opens an address, `fill` puts values in fields by their selector, `click`
+ * clicks what a selector finds and waits for the page it leads to. Returns the address, the text and a picture of it.
+ */
+let guestWin = null
+async function asGuest({ go, fill, click }) {
+  if (!guestWin) guestWin = new BrowserWindow({ width: 860, height: 1000, show: false, webPreferences: { offscreen: true } })
+  const page = guestWin.webContents
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 900))
+  if (go) await guestWin.loadURL(go).catch(() => {})
+  if (fill) await page.executeJavaScript(`for (const [s, v] of Object.entries(${JSON.stringify(fill)})) document.querySelector(s).value = v`)
+  if (click) {
+    const loaded = new Promise((resolve) => page.once('did-finish-load', resolve))
+    await page.executeJavaScript(`document.querySelector(${JSON.stringify(click)}).click()`)
+    await loaded
+  }
+  // A page that asks for the browser's zone loads again with it.
+  await settled()
+  const image = await page.capturePage()
+  return { url: page.getURL(), text: await page.executeJavaScript('document.body.innerText'), image: image.toDataURL() }
+}
+
 /** A hidden window that makes the JPEG of each frame it is sent, and says when it has. */
 async function encoder() {
   const win = new BrowserWindow({ show: false, webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false } })
@@ -163,6 +185,13 @@ app.whenReady().then(async () => {
       }
       win.webContents.executeJavaScript(`window.demo.remindersRead(${reminders[1]}, ${JSON.stringify(state.lists)})`)
     }
+    // A page as someone else's browser shows it, such as a booking page, in a window of its own: what the driver did
+    // there, and its picture to show over the app.
+    const guest = /^demo-guest:(\d+) (.+)$/.exec(event.message ?? '')
+    if (guest)
+      asGuest(JSON.parse(guest[2]))
+        .catch((e) => ({ error: e.message }))
+        .then((saw) => win.webContents.executeJavaScript(`window.demo.guestSaw(${guest[1]}, ${JSON.stringify(saw)})`))
     // A real mouse move, so that what shows on hover shows: the drawn pointer alone moves none.
     const mouse = /^demo-mouse:([\d.]+) ([\d.]+)$/.exec(event.message ?? '')
     if (mouse) debug.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Number(mouse[1]), y: Number(mouse[2]) })

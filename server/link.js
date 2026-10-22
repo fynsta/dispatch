@@ -79,6 +79,8 @@ export function publicProblem(url) {
   } catch {
     return 'That isn’t an address.'
   }
+  // A demo's server, on this Mac (scripts/demo/run.sh), is reached as people outside would reach a real one.
+  if (process.env.DISPATCH_LOCAL_BOOKING === '1' && /^(127\.0\.0\.1|localhost)$/.test(parsed.hostname)) return null
   if (parsed.protocol !== 'https:') return 'People book through it from anywhere, so it needs an https:// address.'
   const host = parsed.hostname.replace(/^\[|\]$/g, '')
   if (['localhost', '::1'].includes(host) || /^127\./.test(host) || host.endsWith('.localhost')) return 'That address is this machine’s own, which nobody else reaches.'

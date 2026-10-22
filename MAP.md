@@ -106,6 +106,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Tasks on their days, reminders, links | `tasks.js` (`due`, `dueToday`, `morningDue`), `index.js` (the reminders loop, `taskAction`), `remindTask` and `tasksDue` in `main.js` | `DayTasks` in `TasksView.tsx`, `CalendarView.tsx`, `DayPanel.tsx`, `tasksOnDay` in `tasks.ts`, `links.ts`, `Settings.tsx` (`NotificationSettings`, `ViewSettings`) |
 | Files on tasks | `tasks.js` (`attach`, `detach`, `file`, `setFiles`, the `files` table), `todos.js` and `ical.js` (ATTACH, `fileId`), `mstodo.js` (`files`, `attach`, `download`), `/api/tasks/:id/files`, `/api/tasks/files/:file` | `Files` in `TasksView.tsx` (`useTaskActions`: `attach`, `detach`), `taskFileUrl` in `api.ts` |
 | Opening mail by its Message-ID; `has:task` | `query.js` and `cache.js` (`rfc822msgid:`), `withTasks` in `query.js` with `mailWithTasks` in `tasks.js`, `withTaskMail` in `index.js` | `App.tsx` (`openTaskMail`), `searches.ts` (`OPERATORS`) |
+| Booking time through a Dispatch server (see [AVAILABILITY.md](AVAILABILITY.md)): free times, links, booking, cancelling, the page | `availability.js` (`freeTimes`, `isFree`, pure), `booking.js` (`booking.json`, `makeLink`, `book`, `cancel`, `allowed`), `bookpage.js` (the page, English and German), `index.js` (`/book` routes when `booking`, which `standalone.js` passes; `/api/booking…` on the Mac, `/api/link/booking…` and `/api/link/calendars` on the server), `link.js` (`publicAddress`, `setPublic`, `bookingDefaults`, handing over in `handOver`), `calendars.js` (`create`'s `uid`, `occurrenceOf`, `fetched`) | `BookingSettings.tsx`, `ServerSettings.tsx` (the public address), `Availability.tsx` (Share availability), `Composer.tsx` (`bookingLink`, `shareIn`), `App.tsx` (`booking`, `copyBookingLink`, `showBookingLinks`) |
 | Invitations, RSVP, clashes | `invite.js`, `/api/rsvp`, `/api/clashes` | `Invite.tsx` |
 | AI providers, keys, usage (see [AI.md](AI.md)) | `ai.js` | `Ai.tsx` (`AiSettings`) |
 | Write / rewrite with AI | `write.js`, `/api/ai/write` | `Ai.tsx` (`WriteBar`) |
@@ -138,9 +139,9 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 
 - Website: `site/` (`index.html`, `reference.html`, `privacy.html`, `terms.html`, `images/`), deployed by
   `.github/workflows/deploy-site.yml`.
-- Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs`, `seed.mjs`, drivers in
-  `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
+- Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs` with `asGuest`, the browser of
+  someone booking, `seed.mjs`, drivers in `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.
 - Tests' doubles: `test/fake-backend.ts` (the server as the UI tests see it), `test/fake-imap.js`, `test/fake-tasks.js` (Google Tasks and To Do), `test/fake-reminders.js` (the Reminders helper),
   `test/mail-servers.js` and `test/servers.sh` (Docker Dovecot, Mailpit, Radicale, OpenLDAP from `test/ldap/`), `test/ai-stub.js` (AI providers, and speech: OpenAI's transcription API and whisper.cpp's server).
 - Packaging: `scripts/package.sh` for the Mac (`--share` puts `oauth.json` in its Resources, read by `oauthClients` in `server/accounts.js`, and leaves it in `dist/app`; `scripts/share-mac.sh` zips that with `assets/share/` to send), which has `scripts/harden-mac.sh` flip Electron's fuses and sign with the hardened runtime by `assets/Dispatch.entitlements` and `assets/Helper.entitlements`; for Windows and Linux, electron-builder with `build` in `package.json`
-  (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md); booking time through a Dispatch server: [AVAILABILITY.md](AVAILABILITY.md). Design mockups: `design/`.
+  (`npm run package:windows`, `package:linux`), which `.github/workflows/ci.yml` runs after the tests on both. Plans for later: [PLANS.md](PLANS.md). Design mockups: `design/`.

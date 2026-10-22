@@ -134,20 +134,23 @@ button.quiet { background: var(--chip); color: var(--fg); }
 footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 `
 
-/** Puts the browser's time zone into the address when it has none, and changes the zone as soon as another is picked. */
+/**
+ * Puts the browser's time zone into the address of a link's page that asked for none, and changes the zone as soon as
+ * another is picked. Only a page opened without a zone asks, never one a form was sent to.
+ */
 export const ZONE_SCRIPT = `(() => {
   const here = new URL(location.href)
-  if (!here.searchParams.get('tz')) {
+  if (document.querySelector('main[data-zone="ask"]') && !here.searchParams.get('tz')) {
     try { here.searchParams.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone); location.replace(here.href) } catch {}
   }
   for (const select of document.querySelectorAll('select[data-submit]')) select.addEventListener('change', () => select.form.submit())
 })()
 `
 
-const shell = (lang, title, body, { small = false } = {}) =>
+const shell = (lang, title, body, { small = false, zone = null } = {}) =>
   `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
-  `<meta name="robots" content="noindex"><title>${escape(title)}</title><style>${STYLE}</style><script src="/book/zone.js" defer></script>` +
-  `<body><main class="${small ? 'small' : ''}">${body}</main></body></html>`
+  `<meta name="robots" content="noindex"><title>${escape(title)}</title><style>${STYLE}</style>${zone ? '<script src="/book/zone.js" defer></script>' : ''}` +
+  `<body><main class="${small ? 'small' : ''}"${zone === 'ask' ? ' data-zone="ask"' : ''}>${body}</main></body></html>`
 
 const head = (title, line) => `<header><div class="stamp">${STAMP}</div><div><h1>${escape(title)}</h1>${line ? `<p>${escape(line)}</p>` : ''}</div></header>`
 
@@ -164,7 +167,7 @@ export const whenText = (lang, zone, start, end) =>
  * The page of an open link: the lengths, the days with free times, the times of the day picked, and, once a time is picked,
  * the form to book it. `error` says why the last booking was refused: 'taken', 'later' or 'form'.
  */
-export function linkPage({ lang, id, about, tz, length, day, start, times, error, form = {} }) {
+export function linkPage({ lang, id, about, tz, length, day, start, times, error, form = {}, askZone = false }) {
   const t = words(lang)
   const title = about.name ? t('Book time with {name}', { name: about.name }) : t('Book time')
   const here = (fields) => `/book/${encodeURIComponent(id)}${query({ tz, length, ...fields })}`
@@ -188,7 +191,7 @@ export function linkPage({ lang, id, about, tz, length, day, start, times, error
       `<label>${t('A note (optional)')}<textarea name="note" maxlength="1000">${escape(form.note)}</textarea></label>` +
       `<button type="submit">${t('Book')}</button></form>` +
       `<p><a href="${escape(here({ day: dayOf(chosen.start, tz) }))}">${t('Back')}</a></p>`
-    return shell(lang, title, body)
+    return shell(lang, title, body, { zone: askZone ? 'ask' : 'pick' })
   }
 
   if (about.lengths.length > 1)
@@ -218,7 +221,7 @@ export function linkPage({ lang, id, about, tz, length, day, start, times, error
     ZONES.map((z) => `<option${z === tz ? ' selected' : ''}>${escape(z)}</option>`).join('') +
     `</select><noscript><button class="quiet" type="submit">${t('Change')}</button></noscript></form>`
   body += `<footer>${t('Booking by Dispatch')}</footer>`
-  return shell(lang, title, body)
+  return shell(lang, title, body, { zone: askZone ? 'ask' : 'pick' })
 }
 
 /** A booking made. */

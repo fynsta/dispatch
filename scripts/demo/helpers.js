@@ -446,11 +446,25 @@ window.demo = (() => {
     await sleep(after * 1000)
   }
 
+  // Someone else's browser, as record.cjs keeps it offscreen, for pages people outside see, such as booking pages.
+  const guestAsked = new Map()
+  let guestAsks = 0
+  /**
+   * Does in that browser what `action` says, { go: address }, { fill: { selector: value } } or { click: selector }, and
+   * returns { url, text, image } of the page then, whose picture showPage(saw) shows over the app.
+   */
+  function guest(action) {
+    const id = ++guestAsks
+    console.log(`demo-guest:${id} ${JSON.stringify(action)}`)
+    return new Promise((resolve) => guestAsked.set(id, resolve))
+  }
+  const guestSaw = (id, saw) => (guestAsked.get(id)?.(saw), guestAsked.delete(id))
+
   /** The contacts saved at the providers' stand-ins so far: { account, provider, name, email, organization } each. */
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

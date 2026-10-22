@@ -24,7 +24,8 @@
 # A seed with `feeds` turns feeds on and follows them, served on this Mac as sites with RSS would be (feeds.mjs).
 # A seed with `"server": true` runs a Dispatch server of its own beside the backend (server/standalone.js, as the Docker image
 # does), with a data folder of its own, for a driver to link to with the address and token in `servers.dispatch`; what it
-# holds at the end is printed.
+# holds at the end is printed. guest(…) in a driver opens its booking pages as someone booking would, in a window of their
+# own, offscreen, whose picture showPage() shows over the app (record.cjs).
 # A seed with `voice` dictates through Whisper, which the same stand-in is, saying its `phrases`; speak() in a driver
 # sounds a tone made in the page, which dictation hears in place of a microphone (record.cjs). Film it with SPEED=1.
 set -euo pipefail
@@ -84,6 +85,8 @@ if [[ -n $seed ]] && grep -q '"server": *true' "$seed"; then
     node server/standalone.js >"$work/server.log" 2>&1 &
   dispatch=$!
   for _ in {1..60}; do curl -s -o /dev/null "http://127.0.0.1:$serverport/" && break; sleep 0.5; done
+  # Its booking pages, at its address on this Mac, stand for those people outside reach (link.js `publicProblem`).
+  export DISPATCH_LOCAL_BOOKING=1
 fi
 
 # The Keychain's identities as the stand-in keeps them (keychain.mjs), never the user's own.

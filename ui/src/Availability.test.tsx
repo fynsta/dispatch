@@ -49,7 +49,7 @@ describe('Share availability', () => {
     await settle()
     expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'] }])
     const [text] = onInsert.mock.calls[0]
-    expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*09:00.*–09:30/), expect.stringMatching(/^- Tue.*27/)])
+    expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*9:00.*–9:30/), expect.stringMatching(/^- Tue.*27/)])
   })
 
   it('asks the server again for another length', async () => {
