@@ -207,7 +207,7 @@ async function clientOf(address) {
 }
 // A message may also give `zone`, the sender's offset from UTC its Date header says ("-0400"; else this Mac's), `account` (the address of one of the `others`, whose mail it is), `folder` (Sent, say), `to`, `cc`, more `headers`, `html` and `calendar` (an iCalendar text) or
 // `invite` (an event as the calendars above have them, sent as an invitation) as parts beside its text, `attachments`
-// (each a `filename` and its `text`), `draft` (flagged as one), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
+// (each a `filename` and its `text`), `messageId` (its own, for a later message to name, as a bounce does), `draft` (flagged as one), `images` (each a `cid`, its `type` and its `base64` or `text`: parts of the HTML's own), `seen` and `starred`, and an `id` that a later message's `replyTo` names to join
 // its conversation; or in place of its text, `mime`: its content as it goes, headers that say what it is and its body, as
 // for mail signed or encrypted.
 /** A Date header for `date` as a clock at `zone` ("-0400") gives it, by default this Mac's. */
@@ -223,7 +223,7 @@ const made = new Set()
 for (const m of seed.messages ?? []) {
   const sent = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
   const date = dateHeader(sent, m.zone)
-  const id = `<${crypto.randomUUID()}@test.local>`
+  const id = m.messageId ?? `<${crypto.randomUUID()}@test.local>`
   const thread = m.replyTo ? ids[m.replyTo] : []
   if (m.id) ids[m.id] = [...thread, id]
   const to = m.account ? seed.others.find((o) => o.email === m.account) : { name, email }

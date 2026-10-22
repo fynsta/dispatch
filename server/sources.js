@@ -4,6 +4,8 @@ import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
+import { bounceOf, isOriginal, isReport } from './bounce.js'
+import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
 import { hintsOf } from './phishing.js'
@@ -70,6 +72,7 @@ function mailSource(account) {
       }
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)
+      const bounce = await bounceOf(parsed)
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
       const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       return {
@@ -87,6 +90,8 @@ function mailSource(account) {
         // mailparser gathers the List-* headers under 'list'.
         unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
         ...(invite && { invite }),
+        // Mail that came back: to whom it couldn't go, why, and the message it was; see bounce.js.
+        ...(bounce && { bounce }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
         ...(hints.length && { hints }),
         // The page it points to, as Gmail's buttons do; never beside reasons to distrust it. See actions.js.
@@ -94,7 +99,7 @@ function mailSource(account) {
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.
-        attachments: filesOf(parsed, invite).map(({ index, filename, contentType, size, content }) => ({
+        attachments: filesOf(parsed, invite, bounce).map(({ index, filename, contentType, size, content }) => ({
           index,
           filename,
           contentType,
@@ -206,11 +211,12 @@ export function inviteOf(account, parsed) {
 
 /**
  * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
- * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file.
+ * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file. A delivery
+ * report's own part shows as the bounce, and the message that came back is a file named after its subject.
  */
-export function filesOf(parsed, invite) {
+export function filesOf(parsed, invite, bounce) {
   return parsed.attachments
     .map((a, index) => ({ ...a, index }))
-    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)))
-    .map((a) => ({ ...a, filename: a.filename ?? `attachment-${a.index + 1}` }))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a))
+    .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : `attachment-${a.index + 1}`) }))
 }

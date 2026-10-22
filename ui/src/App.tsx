@@ -4276,6 +4276,7 @@ export function App() {
               onShowInvite={calendarOn ? showInvite : undefined}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
+              onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
               onSuggested={
                 tasksOn && settings.ai?.ready && !isFeed(openThread)
                   ? {

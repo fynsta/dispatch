@@ -1,0 +1,33 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240,
+      "seen": true
+    },
+    {
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Anne Keller <anne@exmaple.com>",
+      "folder": "Sent",
+      "subject": "Lunch on Friday?",
+      "messageId": "<lunch-friday@test.local>",
+      "text": "Hi Anne,\n\nhow about lunch on Friday at Café Rosa, 12:30?\n\nMila",
+      "minutesAgo": 12
+    },
+    {
+      "from": "Mail Delivery Subsystem <mailer-daemon@test.local>",
+      "subject": "Delivery Status Notification (Failure)",
+      "headers": [
+        "Auto-Submitted: auto-replied"
+      ],
+      "mime": "Content-Type: multipart/report; boundary=\"report\"; report-type=delivery-status\n\n--report\nContent-Type: text/html; charset=utf-8\n\n<h2 style=\"font-family:sans-serif\">Address not found</h2><p style=\"font-family:sans-serif\">Your message wasn't delivered to <b>anne@exmaple.com</b> because the domain exmaple.com couldn't be found. Check for typos or unnecessary spaces and try again.</p>\n\n--report\nContent-Type: message/delivery-status\n\nReporting-MTA: dns; mail.test.local\nX-Original-Message-ID: <lunch-friday@test.local>\n\nFinal-Recipient: rfc822; anne@exmaple.com\nAction: failed\nStatus: 5.1.2\nDiagnostic-Code: smtp; DNS Error: DNS type 'mx' lookup of exmaple.com responded with code NXDOMAIN\n Domain name not found: exmaple.com\n\n--report\nContent-Type: message/rfc822\n\nFrom: Mila Krause <mila@test.local>\nTo: Anne Keller <anne@exmaple.com>\nSubject: Lunch on Friday?\nDate: Thu, 22 Oct 2026 22:30:00 +0200\nMessage-ID: <lunch-friday@test.local>\nContent-Type: text/plain; charset=utf-8\n\nHi Anne,\n\nhow about lunch on Friday at Café Rosa, 12:30?\n\nMila\n\n--report--\n",
+      "minutesAgo": 11
+    }
+  ]
+}

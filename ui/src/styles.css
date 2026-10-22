@@ -4542,6 +4542,62 @@ summary {
   font-weight: 600;
 }
 
+/* Mail that came back, above the report that says so. */
+.bounce {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  padding: var(--s4) var(--s5);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+}
+
+.bounce-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.bounce.delayed {
+  border-color: var(--line);
+  background: none;
+}
+
+.bounce.delayed .bounce-icon {
+  color: var(--muted);
+}
+
+.bounce-what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bounce-address {
+  font-weight: 600;
+}
+
+.bounce-said summary {
+  cursor: default;
+  color: var(--muted);
+}
+
+.bounce-said p {
+  margin: var(--s1) 0 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  white-space: pre-wrap;
+}
+
+.bounce > .ghost {
+  flex: none;
+}
+
 /* The mailbox's auto-reply and filters. */
 .mailbox fieldset {
   border: 0;

@@ -177,6 +177,8 @@ export type Message = {
   unsubscribe: boolean
   /** The calendar invitation it carries, or an answer to one. */
   invite?: Invite | null
+  /** For mail that came back, to whom it couldn't go and why. */
+  bounce?: Bounce | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
   /** For mail signed or encrypted with S/MIME or PGP, what that says. */
@@ -187,6 +189,22 @@ export type Message = {
   action?: { name: string; url: string } | null
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
+}
+/** A delivery report: the addresses a message couldn't go to, or not yet, and the message it was. */
+export type Bounce = {
+  /** Whether every address is still being tried. */
+  delayed: boolean
+  recipients: {
+    address: string
+    action: 'failed' | 'delayed'
+    /** The code, as 5.1.1. */
+    status: string
+    /** Why, as Bounce.tsx says it in words; null when the code doesn't say. */
+    reason: 'address' | 'domain' | 'moved' | 'off' | 'full' | 'large' | 'silent' | 'late' | 'refused' | 'unproven' | null
+    /** What their server said, in its own words; '' for nothing. */
+    said: string
+  }[]
+  original: { subject: string; date: string | null; messageId: string | null; to: Person[] } | null
 }
 export type Invite = {
   /** REQUEST for an invitation, CANCEL when it is called off, REPLY for a guest's answer, PUBLISH for an event to note. */

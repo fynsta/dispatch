@@ -799,10 +799,13 @@ export async function bodyText(m) {
   // The content-type headers tell the parser how the truncated body is encoded and split into parts.
   // Some servers leave out the blank line that ends them, without which the body would read as more headers.
   const headers = (m.headers?.toString() ?? '').trimEnd()
-  const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text])).catch(() => null)
+  const parsed = await simpleParser(Buffer.concat([Buffer.from(`${headers}\r\n\r\n`), text]), PARSING).catch(() => null)
   // HTML mail's text names its images and links in brackets, which say nothing; a mailto link's is the bare address.
   return (parsed?.text ?? '').replace(/\[(?:(?:https?|mailto|cid):[^\]]*|[^\s[\]@]+@[^\s[\]]+)\]/g, '')
 }
+
+// A delivery report's part stays an attachment, for bounce.js, rather than showing as text at the end of the message.
+const PARSING = { keepDeliveryStatus: true }
 
 /**
  * The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
@@ -821,14 +824,14 @@ export function message(account, path, uid, { peek = false } = {}) {
     const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
     // A signature that holds brings the certificate to encrypt mail to its signer with.
     if (opened.signer) learn(opened.signer)
-    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source), { security: opened.security }))
+    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security }))
     const own = pgpIdentities()
     const { source, security, autocrypt, gossip } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
     // So does an Autocrypt header, for PGP.
     if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
     // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
     for (const { address, key } of gossip) await learnGossip(address, key)
-    return withKeys(Object.assign(await simpleParser(source), { security }))
+    return withKeys(Object.assign(await simpleParser(source, PARSING), { security }))
   })
 }
 
