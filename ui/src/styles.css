@@ -3035,8 +3035,8 @@ a.file:hover {
 
 /* Settings: its sections down the side, the one picked beside them, the window the same size whichever it is. */
 .sheet.settings {
-  width: min(860px, 94vw);
-  height: min(640px, 88vh);
+  width: min(920px, 94vw);
+  height: min(720px, 88vh);
   padding: 0;
   display: grid;
   grid-template-columns: 210px 1fr;
@@ -3046,14 +3046,27 @@ a.file:hover {
 }
 
 .settings-nav {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  padding: var(--s6) var(--s3) 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+/* The sections, or what the search found, scrolling under the title and the field when the window is short, fading out
+ * at the foot so that it shows there are more. */
+.settings-sections {
   display: flex;
   flex-direction: column;
   overflow: auto;
   scrollbar-width: none;
-  gap: 2px;
-  padding: var(--s6) var(--s3);
-  background: var(--sidebar);
-  border-right: 1px solid var(--line);
+  padding-bottom: var(--s6);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
+}
+
+/* × in the window's corner, over the section's title as it scrolls. */
+.sheet.settings > .close {
+  z-index: 3;
 }
 
 .settings-title {
@@ -3174,7 +3187,7 @@ a.file:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px var(--s2);
+  padding: 6px var(--s2);
   border-radius: var(--radius-sm);
   color: var(--muted);
   text-align: left;
@@ -3197,12 +3210,35 @@ a.file:hover {
 .settings-body {
   position: relative;
   overflow: auto;
+  /* The same width whether it scrolls or not, so nothing moves as a section grows. */
+  scrollbar-gutter: stable;
   padding: var(--s8) var(--s8) var(--s7);
+}
+
+/* A section's title stays at the top as it scrolls, a line under it once something has gone beneath. */
+.settings-body > * > h2:first-child {
+  position: sticky;
+  /* From the window's edge, above the padding a sticky box keeps clear of. */
+  top: calc(-1 * var(--s8));
+  z-index: 2;
+  margin: calc(-1 * var(--s8)) calc(-1 * var(--s8)) var(--s1);
+  padding: var(--s8) calc(var(--s8) + 32px) var(--s3) var(--s8);
+  background: var(--raised);
+  border-bottom: 1px solid transparent;
+  animation: settings-stuck linear both;
+  animation-timeline: scroll();
+  animation-range: 0 var(--s4);
+}
+
+@keyframes settings-stuck {
+  to {
+    border-bottom-color: var(--line);
+  }
 }
 
 /* The sections in groups, each under a small heading. */
 .settings-group + .settings-group {
-  margin-top: var(--s4);
+  margin-top: var(--s3);
 }
 
 .settings-heading {
@@ -5985,6 +6021,11 @@ button.tag.label:hover {
   margin: 0 0 var(--s2);
 }
 
+/* An account's calendars or task lists, at the top of its card. */
+.settings-body .calendar-group h3 {
+  margin-top: var(--s1);
+}
+
 .settings-body div.stacked > span,
 .settings-body label.stacked > span,
 .settings-body .switch > span {
@@ -6003,9 +6044,23 @@ button.tag.label:hover {
   margin-top: var(--s6);
 }
 
-.settings-body h2 + .stacked,
-.settings-body h2 + .switch {
+/* The section's own settings a line apart, each with what it does below it; not the first under a title, nor the fields
+ * of a form such as the Dispatch server's. */
+.settings-body > * > div.stacked,
+.settings-body > * > .switch {
   margin-top: var(--s5);
+  padding-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+
+.settings-body h2 + .stacked,
+.settings-body h2 + .switch,
+.settings-body h3 + .stacked,
+.settings-body h3 + .switch,
+.settings-body > * > .setting-warning + .stacked {
+  margin-top: var(--s5);
+  padding-top: 0;
+  border-top: 0;
 }
 
 .settings-body .hint {

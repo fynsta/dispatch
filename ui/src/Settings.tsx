@@ -106,8 +106,8 @@ export function findSettings(query: string): Entry[] {
 }
 
 /**
- * Settings, a window of sections: the sections down the side, ↑ and ↓ going through them, and the one picked, `children`,
- * beside them. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
+ * Settings, a window of sections: the sections down the side, under the search field, ↑ and ↓ going through them, and
+ * the one picked, `children`, beside them, with × in the window's corner however far it scrolls. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
  */
 export function SettingsWindow({ section, onSection, onClose, children }: { section: Section; onSection: (section: Section) => void; onClose: () => void; children: ReactNode }) {
   const tabs = useRef<HTMLDivElement>(null)
@@ -176,52 +176,54 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
               </button>
             )}
           </div>
-          {query.trim() ? (
-            <div className="settings-results" role="presentation">
-              {found.length ? (
-                found.map((entry) => {
-                  const Icon = SECTIONS.find((s) => s.id === entry.section)!.icon
-                  return (
-                    <button key={entry.label} onClick={() => open(entry)}>
-                      <Icon size={15} />
-                      <span>
-                        {t(entry.label)}
-                        <small>{sectionLabel(entry)}</small>
-                      </span>
+          <div className="settings-sections" role="presentation">
+            {query.trim() ? (
+              <div className="settings-results" role="presentation">
+                {found.length ? (
+                  found.map((entry) => {
+                    const Icon = SECTIONS.find((s) => s.id === entry.section)!.icon
+                    return (
+                      <button key={entry.label} onClick={() => open(entry)}>
+                        <Icon size={15} />
+                        <span>
+                          {t(entry.label)}
+                          <small>{sectionLabel(entry)}</small>
+                        </span>
+                      </button>
+                    )
+                  })
+                ) : (
+                  <p className="muted small">{t('No setting found.')}</p>
+                )}
+              </div>
+            ) : (
+              GROUPS.map(({ heading, sections }) => (
+                <div key={heading ?? ''} role="presentation" className="settings-group">
+                  {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
+                  {sections.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      id={`settings-${id}`}
+                      role="tab"
+                      aria-selected={id === section}
+                      aria-controls="settings-panel"
+                      tabIndex={id === section ? 0 : -1}
+                      onClick={() => onSection(id)}
+                    >
+                      <Icon size={15} /> {t(label)}
                     </button>
-                  )
-                })
-              ) : (
-                <p className="muted small">{t('No setting found.')}</p>
-              )}
-            </div>
-          ) : (
-            GROUPS.map(({ heading, sections }) => (
-            <div key={heading ?? ''} role="presentation" className="settings-group">
-              {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
-              {sections.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  id={`settings-${id}`}
-                  role="tab"
-                  aria-selected={id === section}
-                  aria-controls="settings-panel"
-                  tabIndex={id === section ? 0 : -1}
-                  onClick={() => onSection(id)}
-                >
-                  <Icon size={15} /> {t(label)}
-                </button>
-              ))}
-            </div>
-          ))
-          )}
+                  ))}
+                </div>
+              ))
+            )}
+          </div>
         </div>
         <div className="settings-body" id="settings-panel" ref={panel} role="tabpanel" aria-labelledby={`settings-${section}`}>
-          <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
-            <X size={16} />
-          </button>
           {children}
         </div>
+        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
+          <X size={16} />
+        </button>
       </div>
     </div>
   )
