@@ -60,6 +60,11 @@
                 their events (scope <code>https://www.googleapis.com/auth/calendar.events</code>), once you ask Dispatch to show them, to show your calendars,
                 their events and what an invitation clashes with. Dispatch does not change your events.
               </li>
+              <li>
+                read-only access to the details of your Google Drive files (scope <code>https://www.googleapis.com/auth/drive.metadata.readonly</code>), of which
+                Dispatch reads only the name of a Google Docs, Sheets, Slides or Drive file whose link you paste on its own into a message you are writing, to show
+                that name in the link's place. It never reads what is in your files, lists them or changes them.
+              </li>
             </ul>
           </div>
         </section>
@@ -69,7 +74,8 @@
           <div class="prose">
             <p>
               Dispatch uses this access only to show you your mail and to do what you ask: open, search, mark, star, move, archive and delete messages, and send the
-              mail you write, and change the Gmail settings you change in it: your auto-reply, your filters, your signatures and your labels' colors. It does nothing
+              mail you write, and change the Gmail settings you change in it: your auto-reply, your filters, your signatures and your labels' colors; and name a Drive file whose link
+              you paste into a message. It does nothing
               with your mail in the background beyond checking for new messages, and with your calendars beyond checking for changed events. It never changes your
               events, and changes your contacts only to add someone you ask it to save.
             </p>
@@ -83,7 +89,7 @@
               <li>
                 Dispatch connects from your Mac directly to Google (<code>imap.gmail.com</code>, <code>smtp.gmail.com</code>, <code>gmail.googleapis.com</code>
                 for your Gmail settings, <code>people.googleapis.com</code> for contacts, <code>googleusercontent.com</code> for their pictures, <code>www.googleapis.com</code>
-                for your calendars, and Google's sign-in servers). There is no Dispatch server.
+                for your calendars and the names of Drive files you link to, and Google's sign-in servers). There is no Dispatch server.
               </li>
               <li>
                 If you run a Dispatch server of your own and link your Mac to it in Settings → Dispatch server, your Mac hands that server your accounts, with
@@ -128,7 +134,7 @@
               <code>~/Library/Application Support/Dispatch/cache</code>: the sender, recipients, subject, date and flags of each message, the names of its attachments,
               the text of the last year's mail and the formatted version of the last three months', but not the attachments themselves; and, once you show your calendars, a copy of their events. It is not sent anywhere else, and it is left out of Time Machine backups. Messages themselves are fetched when you open them.
               Also in <code>~/Library/Application Support/Dispatch</code>, Dispatch keeps your name, your address, your mail servers and the sign-in token Google issues.
-              The token is encrypted with a key macOS keeps in your Keychain. Your contacts' names, addresses, pictures and organisations are kept in memory while Dispatch runs, and
+              The token is encrypted with a key macOS keeps in your Keychain. Your contacts' names, addresses, pictures and organisations, and for ten minutes the name of a Drive file you linked to, are kept in memory while Dispatch runs, and
               the pictures it has shown in its cache.
             </p>
           </div>
@@ -169,7 +175,7 @@
         </section>
       </main>
       <footer>
-        <p>Last updated 22 October 2026</p>
+        <p>Last updated 23 October 2026</p>
         <div class="footer-links">
           <a href="./">Dispatch</a>
           <a href="terms.html">Terms of service</a>
