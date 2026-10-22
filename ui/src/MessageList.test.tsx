@@ -42,7 +42,7 @@ const conversation = (...from: Person[]) => {
 type Props = Parameters<typeof MessageList>[0]
 
 function setup(threads: Thread[], props: Partial<Props> = {}) {
-  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onDone: vi.fn(), onStar: vi.fn() }
+  const handlers = { onOpen: vi.fn(), onCheck: vi.fn(), onMore: vi.fn(), onDone: vi.fn(), onStar: vi.fn(), onDelete: vi.fn() }
   const view = render(
     <MessageList
       threads={threads}
@@ -165,13 +165,15 @@ describe('MessageList', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
-  it('stars and marks done from the row without opening it', async () => {
+  it('stars, marks done and deletes from the row without opening it', async () => {
     const threads = threadsOf([message(), message()])
-    const { rows, onOpen, onStar, onDone, user } = setup(threads)
+    const { rows, onOpen, onStar, onDone, onDelete, user } = setup(threads)
     await user.click(within(rows()[0]).getByTitle('Star S'))
     await user.click(within(rows()[1]).getByTitle('Done E'))
+    await user.click(within(rows()[1]).getByTitle('Delete #'))
     expect(onStar).toHaveBeenCalledWith(threads[0])
     expect(onDone).toHaveBeenCalledWith(threads[1])
+    expect(onDelete).toHaveBeenCalledWith(threads[1])
     expect(onOpen).not.toHaveBeenCalled()
   })
 
@@ -193,6 +195,7 @@ describe('MessageList', () => {
         onMore={() => {}}
         onDone={() => {}}
         onStar={() => {}}
+        onDelete={() => {}}
       />,
     )
     expect(screen.queryByText('All done. Inbox is empty.')).toBeNull()

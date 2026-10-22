@@ -633,6 +633,19 @@ describe('triage', () => {
     await toasted('Moved back')
   })
 
+  it('deletes the conversation under the pointer from its row, leaving the selected one, and Z undoes it', async () => {
+    const server = await start()
+    const remove = within(rows()[2]).getByRole('button', { name: 'Delete' })
+    expect(remove).toHaveAttribute('title', 'Delete  #')
+    fireEvent.click(remove)
+    expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?'])
+    expect(selected()).toBe('Quarterly numbers')
+    expect(server.requests('POST move')[0].body).toEqual({ items: [expect.objectContaining({ messageId: '<sale@test>' })], to: 'trash' })
+    await toasted('Deleted')
+    press('z')
+    await waitFor(() => expect(subjects()).toEqual(['Quarterly numbers', 'Lunch on Friday?', 'Autumn sale']))
+  })
+
   it('runs the keys Settings → Shortcuts gave, and the hints say them', async () => {
     const server = inbox()
     server.settings = { keys: { done: ['Y'] } }

@@ -1,4 +1,4 @@
-import { AlarmClock, Check, MailOpen, Star } from 'lucide-react'
+import { AlarmClock, Check, MailOpen, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, FEEDS, type Person } from './api'
 import type { Thread } from './threads'
@@ -30,9 +30,10 @@ type Props = {
   onMore: () => void
   onDone: (thread: Thread) => void
   onStar: (thread: Thread) => void
+  onDelete: (thread: Thread) => void
 }
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, loading, hasMore, empty, onOpen, onHover, onCheck, onMore, onDone, onStar, onDelete }: Props) {
   const key = useKey()
   const list = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -115,6 +116,9 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
                   </button>
                 )
               )}
+              <button title={titled('Delete', key('delete'))} aria-label="Delete" onClick={() => onDelete(t)}>
+                <Trash2 size={15} />
+              </button>
             </span>
           </div>
         )

@@ -2495,6 +2495,7 @@ export function App() {
               onMore={loadMore}
               onDone={(t) => markDone([t])}
               onStar={(t) => star([t])}
+              onDelete={(t) => move([t], 'trash', 'Deleted')}
             />
           )}
         </main>
