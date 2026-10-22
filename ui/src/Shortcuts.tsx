@@ -66,6 +66,8 @@ const GROUPS: [string, Line[]][] = [
       ['⌘⇧9', phrase('Quote')],
       [phrase('Paste an image'), phrase('In the text')],
       [';', phrase('Snippet or template')],
+      ['⌘F / ⌘⌥F', phrase('Find / find and replace')],
+      ['⌘G / ⌘⇧G', phrase('Next / previous match')],
     ],
   ],
   [

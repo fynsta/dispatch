@@ -21,6 +21,8 @@ export default {
   'Open the draft in its own window, in the app': 'Entwurf im eigenen Fenster öffnen, in der App',
   Write: 'Schreiben',
   'Bold / italic': 'Fett / kursiv',
+  'Find / find and replace': 'Finden / finden und ersetzen',
+  'Next / previous match': 'Nächster / vorheriger Treffer',
   '⌘K, in a message': '⌘K, in einer Nachricht',
   Link: 'Link',
   'Bullets / numbers': 'Aufzählung / Nummerierung',

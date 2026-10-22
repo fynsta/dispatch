@@ -1,10 +1,11 @@
-import { BellRing, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, LayoutTemplate, Lock, LockOpen, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { AddressInput } from './AddressInput'
 import { WriteBar, type WriteMode } from './Ai'
 import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo } from './api'
 import { useDarkScheme } from './appearance'
 import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { matchesIn, nearest, replaceAll, replaceOne } from './find'
 import { mentionsAttachment } from './forgotten'
 import { locale, t, tn, tx } from './i18n'
 import { continueList, link, toggleLines, wrap, type Edit } from './markdown'
@@ -477,6 +478,106 @@ export function Composer(props: Props) {
     if (!document.execCommand?.('insertText', false, insert)) setDraft((d) => ({ ...d, text: d.text.slice(0, from) + insert + d.text.slice(to) }))
   }
 
+  // Find and replace in the text: ⌘F finds, ⌘⌥F replaces too. What was looked for stays for the next time it opens.
+  const [findBar, setFindBar] = useState<'find' | 'replace' | null>(null)
+  const [finding, setFinding] = useState({ query: '', replacement: '', matchCase: false })
+  const [current, setCurrent] = useState(0)
+  const [replaced, setReplaced] = useState<number | null>(null)
+  const findField = useRef<HTMLInputElement>(null)
+  const replaceField = useRef<HTMLInputElement>(null)
+  const marks = useRef<HTMLDivElement>(null)
+  // Where the caret was as the bar opened: what is typed finds from there.
+  const findFrom = useRef(0)
+  const focusing = useRef<'find' | 'replace' | null>(null)
+  const matches = useMemo(() => (findBar ? matchesIn(draft.text, finding.query, finding.matchCase) : []), [findBar, draft.text, finding.query, finding.matchCase])
+  const match = matches.length ? Math.min(current, matches.length - 1) : -1
+
+  /** Opens the bar, or goes to it, with what is selected in the text, if on one line, to look for. */
+  function openFind(bar: 'find' | 'replace') {
+    const area = body.current
+    const { selectionStart = 0, selectionEnd = 0 } = area ?? {}
+    const selected = draft.text.slice(selectionStart, selectionEnd)
+    const query = selected && !selected.includes('\n') && document.activeElement === area ? selected : finding.query
+    if (!findBar) findFrom.current = selectionStart
+    setFinding((f) => ({ ...f, query }))
+    // Open already, it stays on the match it shows.
+    if (!findBar || query !== finding.query) setCurrent(nearest(matchesIn(draft.text, query, finding.matchCase), findFrom.current))
+    setReplaced(null)
+    setFindBar((open) => (open === 'replace' ? open : bar))
+    focusing.current = bar
+  }
+
+  useLayoutEffect(() => {
+    const field = focusing.current === 'replace' ? replaceField.current : focusing.current === 'find' ? findField.current : null
+    if (!field) return
+    focusing.current = null
+    field.focus()
+    field.select()
+  })
+
+  function look(change: Partial<typeof finding>) {
+    const next = { ...finding, ...change }
+    setFinding(next)
+    setReplaced(null)
+    if ('query' in change || 'matchCase' in change) setCurrent(nearest(matchesIn(draft.text, next.query, next.matchCase), findFrom.current))
+  }
+
+  /** ⌘G and ↵ go to the next match, ⌘⇧G and ⇧↵ to the one before, round again at the ends. */
+  function go(step: 1 | -1) {
+    if (!matches.length) return
+    setCurrent((match + step + matches.length) % matches.length)
+  }
+
+  // The match gone to is selected in the text and scrolled to, while the bar has the keys.
+  useEffect(() => {
+    const area = body.current
+    if (!area || match < 0 || document.activeElement === area) return
+    area.setSelectionRange(...matches[match])
+    const mark = marks.current?.querySelector<HTMLElement>('mark[data-current]')
+    if (mark && (mark.offsetTop < area.scrollTop || mark.offsetTop + mark.offsetHeight > area.scrollTop + area.clientHeight))
+      area.scrollTop = mark.offsetTop - area.clientHeight / 3
+    if (marks.current) marks.current.scrollTop = area.scrollTop
+  }, [matches, match])
+
+  /** Puts the replacement in place of the match shown, as typing would, and goes on to the next. */
+  function replace() {
+    if (match < 0 || running) return
+    const edit = replaceOne(matches, match, finding.replacement)
+    const text = draft.text.slice(0, edit.from) + edit.insert + draft.text.slice(edit.to)
+    apply(edit)
+    setCurrent(nearest(matchesIn(text, finding.query, finding.matchCase), edit.select[0]))
+    replaceField.current?.focus()
+  }
+
+  /** ⌥↵: every match at once, which one ⌘Z takes back. */
+  function replaceEvery() {
+    const edit = !running && replaceAll(draft.text, matches, finding.replacement)
+    if (!edit) return
+    apply(edit)
+    setReplaced(matches.length)
+    replaceField.current?.focus()
+  }
+
+  /** Esc: back to writing, with the match shown selected. */
+  function closeFind() {
+    const at = matches[match]
+    setFindBar(null)
+    setReplaced(null)
+    body.current?.focus()
+    if (at) body.current?.setSelectionRange(...at)
+  }
+
+  function onFindKey(e: KeyboardEvent<HTMLInputElement>) {
+    const command = e.metaKey || e.ctrlKey
+    if (e.key === 'Enter' && !command && e.currentTarget === replaceField.current) (e.altKey ? replaceEvery : replace)()
+    else if (e.key === 'Enter' && !command) go(e.shiftKey ? -1 : 1)
+    else if (e.key === 'Escape') closeFind()
+    // ⌘↵, ⌘G and the composer's other keys still work from here.
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
   /** The formatting shortcuts, which write Markdown: ⌘B, ⌘I, ⌘K, and ⌘⇧7, 8 and 9 for lists and quotes, as in Gmail. */
   function format(e: KeyboardEvent<HTMLTextAreaElement>) {
     const { value, selectionStart: start, selectionEnd: end } = e.currentTarget
@@ -564,6 +665,9 @@ export function Composer(props: Props) {
     if (asking && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) anyway()
     else if (asking && e.key === 'Escape') backTo('body')
     else if (naming !== null && e.key === 'Escape') (setNaming(null), body.current?.focus())
+    else if (e.code === 'KeyF' && (e.metaKey || e.ctrlKey) && !e.shiftKey) openFind(e.altKey ? 'replace' : 'find')
+    else if (e.code === 'KeyG' && (e.metaKey || e.ctrlKey) && !e.altKey) findBar ? go(e.shiftKey ? -1 : 1) : openFind('find')
+    else if (findBar && e.key === 'Escape') closeFind()
     else if (e.key.toLowerCase() === 'o' && (e.metaKey || e.ctrlKey) && e.shiftKey && onPopOut) popOut()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey) later()
     else if (e.key.toLowerCase() === 'h' && (e.metaKey || e.ctrlKey) && e.shiftKey) setPicking('remind')
@@ -657,46 +761,103 @@ export function Composer(props: Props) {
           <input ref={subject} value={draft.subject} onChange={set('subject')} spellCheck={spellcheck} />
         </label>
         {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={write} onClose={closeWriting} />}
-        <textarea
-          ref={body}
-          value={draft.text}
-          spellCheck={spellcheck}
-          readOnly={running}
-          onChange={(e) => (set('text')(e), notice(e.target))}
-          onSelect={(e) => notice(e.currentTarget)}
-          onKeyDown={onBodyKey}
-          onPaste={(e) => {
-            if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return
-            e.preventDefault()
-            putIn(e.clipboardData.files, e.currentTarget)
-          }}
-          onDrop={(e) => {
-            if (!e.dataTransfer.files.length) return
-            e.preventDefault()
-            e.stopPropagation()
-            setFilesOver(false)
-            putIn(e.dataTransfer.files, e.currentTarget)
-          }}
-          onBlur={() => setTyping(null)}
-          onMouseDown={(e) => {
-            if (placed.current) return
-            // The first click lands above the signature too, wherever in the body it was.
-            e.preventDefault()
-            e.currentTarget.focus()
-          }}
-          onFocus={(e) => {
-            if (placed.current) return
-            placed.current = true
-            e.currentTarget.setSelectionRange(0, 0)
-          }}
-          placeholder={[
-            t('Write your message…'),
-            (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
-            ai && shown(t('⌘J writes it with AI.')),
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        />
+        {findBar && (
+          <div className="find-bar" role="search" aria-label={findBar === 'replace' ? t('Find and replace') : t('Find')}>
+            <TextSearch size={15} />
+            <input ref={findField} value={finding.query} onChange={(e) => look({ query: e.target.value })} onKeyDown={onFindKey} placeholder={t('Find')} aria-label={t('Find')} spellCheck={false} />
+            <span className="muted small nowrap" aria-live="polite">
+              {replaced !== null
+                ? tn(replaced, 'Replaced one', 'Replaced {n}', { n: replaced })
+                : finding.query && (matches.length ? t('{n} of {count}', { n: match + 1, count: matches.length }) : t('Not found'))}
+            </span>
+            <span className="find-actions">
+              <button className="icon small" aria-pressed={finding.matchCase} aria-label={t('Match case')} title={t('Match case')} onMouseDown={(e) => e.preventDefault()} onClick={() => look({ matchCase: !finding.matchCase })}>
+                <CaseSensitive size={15} />
+              </button>
+              <button className="icon small" aria-label={t('Previous match')} title={`${t('Previous match')}  ${shown('⌘⇧G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(-1)}>
+                <ChevronUp size={15} />
+              </button>
+              <button className="icon small" aria-label={t('Next match')} title={`${t('Next match')}  ${shown('⌘G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => go(1)}>
+                <ChevronDown size={15} />
+              </button>
+              {findBar === 'find' && (
+                <button className="ghost small" onClick={() => openFind('replace')} title={shown('⌘⌥F')}>
+                  {t('Replace')}
+                </button>
+              )}
+              <button className="icon small" aria-label={t('Close')} title={`${t('Close')}  Esc`} onClick={closeFind}>
+                <X size={14} />
+              </button>
+            </span>
+            {findBar === 'replace' && (
+              <div className="find-replace">
+                <input ref={replaceField} value={finding.replacement} onChange={(e) => look({ replacement: e.target.value })} onKeyDown={onFindKey} placeholder={t('Replace with')} aria-label={t('Replace with')} spellCheck={spellcheck} />
+                <button className="ghost small" disabled={match < 0 || running} onClick={replace}>
+                  {t('Replace')} <kbd>↵</kbd>
+                </button>
+                <button className="ghost small" disabled={!matches.length || running} onClick={replaceEvery}>
+                  {t('Replace all')} <kbd>{shown('⌥↵')}</kbd>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="composer-text">
+          {findBar && matches.length > 0 && (
+            // The matches, marked behind the text where they are in it.
+            <div ref={marks} className="find-marks" aria-hidden>
+              {matches.map(([start, end], i) => (
+                <span key={start}>
+                  {draft.text.slice(i ? matches[i - 1][1] : 0, start)}
+                  <mark data-current={i === match || undefined}>{draft.text.slice(start, end)}</mark>
+                </span>
+              ))}
+              {draft.text.slice(matches[matches.length - 1][1])}
+              {'\u200b'}
+            </div>
+          )}
+          <textarea
+            ref={body}
+            value={draft.text}
+            spellCheck={spellcheck}
+            readOnly={running}
+            onChange={(e) => (set('text')(e), notice(e.target))}
+            onSelect={(e) => notice(e.currentTarget)}
+            onKeyDown={onBodyKey}
+            onScroll={(e) => marks.current && (marks.current.scrollTop = e.currentTarget.scrollTop)}
+            onPaste={(e) => {
+              if (![...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return
+              e.preventDefault()
+              putIn(e.clipboardData.files, e.currentTarget)
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.files.length) return
+              e.preventDefault()
+              e.stopPropagation()
+              setFilesOver(false)
+              putIn(e.dataTransfer.files, e.currentTarget)
+            }}
+            onBlur={() => setTyping(null)}
+            onMouseDown={(e) => {
+              if (placed.current) return
+              // The first click lands above the signature too, wherever in the body it was.
+              e.preventDefault()
+              e.currentTarget.focus()
+            }}
+            onFocus={(e) => {
+              if (placed.current) return
+              placed.current = true
+              e.currentTarget.setSelectionRange(0, 0)
+            }}
+            placeholder={[
+              t('Write your message…'),
+              (snippets.length || templates.length) && (templates.length ? t('Type ; for a snippet or template.') : t('Type ; for a snippet.')),
+              ai && shown(t('⌘J writes it with AI.')),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          />
+        </div>
         {draft.quote && (
           <div className="quoted">
             <button className="ghost small" onClick={() => setShowQuote((shown) => !shown)} aria-expanded={showQuote}>

@@ -62,6 +62,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Feature | Server | UI |
 | --- | --- | --- |
 | Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `Composer.tsx`, `forgotten.ts` |
+| Find and replace in the composer: the bar, the matches marked behind the text | | `find.ts` (`matchesIn`, `replaceAll`), `Composer.tsx` (`openFind`, `replace`, `find-marks`) |
 | Spelling: on or off, suggestions on a right-click | `main.js` (`offerSpelling`) | `Writing.tsx` (the switch), `Composer.tsx` (`spellcheck`) |
 | Drafts kept on this Mac while written, and until Drafts takes them | `kept.js`, `/api/kept`, `saveToDrafts` in `index.js` | `Composer.tsx` (`keep`, `close`), `App.tsx` (`showDraft`, `keepAside`, `openKept`) |
 | Markdown → HTML mail, quotes | `format.js` | `markdown.ts` (editing shortcuts) |

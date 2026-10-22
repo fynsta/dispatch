@@ -745,6 +745,80 @@ describe('attachments', () => {
   })
 })
 
+describe('find and replace', () => {
+  const finder = () => screen.getByRole('textbox', { name: 'Find' }) as HTMLInputElement
+  const replacer = () => screen.getByRole('textbox', { name: 'Replace with' }) as HTMLInputElement
+  const count = () => document.querySelector('.find-bar [aria-live]')?.textContent
+  const marked = () => [...document.querySelectorAll('.find-marks mark')].map((m) => (m.hasAttribute('data-current') ? `[${m.textContent}]` : m.textContent))
+
+  it('finds with ⌘F, marking each match and going through them with ↵, ⇧↵ and ⌘G', () => {
+    open({ text: 'Lunch on Friday? Friday works, or friday next week.' })
+    fireEvent.keyDown(body(), { key: 'f', code: 'KeyF', metaKey: true })
+    expect(document.activeElement).toBe(finder())
+    type(finder(), 'friday')
+    expect(count()).toBe('1 of 3')
+    expect(marked()).toEqual(['[Friday]', 'Friday', 'friday'])
+    expect([body().selectionStart, body().selectionEnd]).toEqual([9, 15])
+    fireEvent.keyDown(finder(), { key: 'Enter' })
+    expect(count()).toBe('2 of 3')
+    fireEvent.keyDown(finder(), { key: 'g', code: 'KeyG', metaKey: true })
+    expect(count()).toBe('3 of 3')
+    fireEvent.keyDown(finder(), { key: 'Enter' })
+    expect(count()).toBe('1 of 3')
+    fireEvent.keyDown(finder(), { key: 'Enter', shiftKey: true })
+    expect(count()).toBe('3 of 3')
+    fireEvent.click(screen.getByRole('button', { name: 'Match case' }))
+    expect(marked()).toEqual(['[friday]'])
+    type(finder(), 'Monday')
+    expect(count()).toBe('Not found')
+  })
+
+  it('looks for what is selected, and Esc goes back to the text with the match selected, the composer still open', () => {
+    const { onClose } = open({ text: 'see the plan and the plan' })
+    body().focus()
+    body().setSelectionRange(8, 12)
+    fireEvent.keyDown(body(), { key: 'f', code: 'KeyF', metaKey: true })
+    expect(finder().value).toBe('plan')
+    expect(count()).toBe('1 of 2')
+    fireEvent.keyDown(finder(), { key: 'Enter' })
+    fireEvent.keyDown(finder(), { key: 'Escape' })
+    expect(screen.queryByRole('search')).toBeNull()
+    expect(document.activeElement).toBe(body())
+    expect([body().selectionStart, body().selectionEnd]).toEqual([21, 25])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('replaces one at a time with ↵, going on to the next, and all with ⌥↵', () => {
+    open({ text: 'Hi Sam, Sam here. Sam' })
+    fireEvent.keyDown(body(), { key: 'f', code: 'KeyF', metaKey: true })
+    type(finder(), 'sam')
+    fireEvent.keyDown(finder(), { key: 'Enter' })
+    fireEvent.keyDown(finder(), { key: 'ƒ', code: 'KeyF', metaKey: true, altKey: true })
+    expect(document.activeElement).toBe(replacer())
+    expect(count()).toBe('2 of 3')
+    type(replacer(), 'Kim')
+    fireEvent.keyDown(replacer(), { key: 'Enter' })
+    expect(body().value).toBe('Hi Sam, Kim here. Sam')
+    expect(count()).toBe('2 of 2')
+    fireEvent.keyDown(replacer(), { key: 'Enter', altKey: true })
+    expect(body().value).toBe('Hi Kim, Kim here. Kim')
+    expect(count()).toBe('Replaced 2')
+  })
+
+  it('opens replacing from the bar, and still sends with ⌘↵ from it', async () => {
+    const { onSend } = open({ to: 'anna@example.com', subject: 'Hi', text: 'teh plan' })
+    fireEvent.keyDown(body(), { key: 'f', code: 'KeyF', metaKey: true })
+    type(finder(), 'teh')
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
+    expect(document.activeElement).toBe(replacer())
+    type(replacer(), 'the')
+    fireEvent.click(screen.getByRole('button', { name: /^Replace all/ }))
+    expect(body().value).toBe('the plan')
+    fireEvent.keyDown(replacer(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ text: 'the plan' })))
+  })
+})
+
 describe('formatting', () => {
   const select = (start: number, end = start) => body().setSelectionRange(start, end)
 
