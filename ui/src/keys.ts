@@ -137,6 +137,8 @@ export const SHORTCUTS: Shortcut[] = [
   more('save-search', phrase('Save this search'), '⌘S'),
   shortcut(phrase('More'), ['reading'])('save-pdf', phrase('Save as PDF')),
   shortcut(phrase('More'), ['reading'])('save-eml', phrase('Save as .eml')),
+  // ⇧⌘S is the sidebar's on Windows and Linux, so Save all has no key there unless one is given it.
+  shortcut(phrase('More'), ['reading'])('save-attachments', phrase('Save all attachments'), ...(mac ? ['⇧⌘S'] : [])),
   more('save-mbox', phrase('Save conversations as mbox')),
   more('import-mail', phrase('Import mail into this folder')),
   more('export-folder', phrase('Export this folder as mbox')),

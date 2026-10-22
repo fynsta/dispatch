@@ -29,6 +29,8 @@ export default {
   'Original colors': 'Originalfarben',
   'Quick Look': 'Übersicht',
   'Quick Look {file}': 'Übersicht: {file}',
+  'Save all': 'Alle sichern',
+  'Save all {n} attachments in one folder': 'Alle {n} Anhänge in einem Ordner sichern',
   Message: 'Nachricht',
   'Open in the browser': 'Im Browser öffnen',
   'Password-protected: nothing has checked what is in it': 'Mit Passwort geschützt: Niemand hat geprüft, was darin ist',

@@ -381,6 +381,12 @@ npm run package</code></pre>
           <div class="prose">
             <h3>Attachments</h3>
             <p>On a Mac, the eye beside an attachment, or <kbd>Space</kbd> on it, shows it in Quick Look without saving it anywhere you'd have to clean up.</p>
+            <p>
+              A message with more than one file has <strong>Save all</strong> after them, and <kbd>⇧⌘S</kbd>, ⌘K → Save all attachments or File → Save All
+              Attachments… do the same for the message <kbd>N</kbd> and <kbd>P</kbd> are on. Dispatch asks for a folder, Downloads to begin with, and saves every
+              file there at once. A file the folder has already is never written over: the new one is numbered, <em>report 2.pdf</em>, as the Finder numbers copies.
+              On Windows and Linux, where <kbd>Ctrl+Shift+S</kbd> is the sidebar's, Save all has no key until Settings → Shortcuts gives it one.
+            </p>
 
             <h3>Printing and PDFs</h3>
             <p>
@@ -974,6 +980,7 @@ npm run package</code></pre>
                   <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
                   <li>Save as PDF, and Save this message as PDF, reading</li>
                   <li>Save as .eml, or Save this message as .eml, reading</li>
+                  <li>Save all attachments <kbd>⇧⌘S</kbd>, reading a message with files</li>
                   <li>Save conversation as mbox, or the conversations picked</li>
                   <li>Mark as spam / Not spam <kbd>!</kbd></li>
                   <li>Refresh <kbd>⌘R</kbd></li>
@@ -1140,6 +1147,7 @@ npm run package</code></pre>
                     <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
                     <tr><td><kbd>⇧O</kbd></td><td>Open in the browser: a feed item's page, or the page a message points to</td></tr>
                     <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
+                    <tr><td><kbd>⇧⌘S</kbd></td><td>Save all attachments, reading, on a Mac</td></tr>
                     <tr><td><kbd>⌘J</kbd></td><td>Summarize, reading, or ask your mail, once AI is on</td></tr>
                     <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
                     <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
@@ -1208,7 +1216,7 @@ npm run package</code></pre>
               </div>
             </div>
             <p>
-              Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
+              Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Save all attachments, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit and Window menus. Their keys stay
               the window's: <kbd>C</kbd> typed in the composer stays a letter.
             </p>
             <h3>Changing them</h3>

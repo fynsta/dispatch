@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, Server } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { simpleParser } from 'mailparser'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startAiStub } from '../test/ai-stub.js'
@@ -1429,12 +1429,13 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, filesKey: expect.any(String), keyring: true })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, saveAll: false, filesKey: expect.any(String), keyring: true })
     expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the app opens pages behind it.' } })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the app can open mail links.' } })
     expect((await api('quicklook', { account: 'a', folder: 'INBOX', uid: 1, index: 0 })).status).toBe(404)
+    expect((await api('attachments/save', { account: 'a', folder: 'INBOX', uid: 1 })).status).toBe(404)
     expect(await api('windows', { draft: { to: '' } })).toEqual({ status: 404, body: { error: 'Drafts open in windows of their own only in the app.' } })
   })
 
@@ -1457,6 +1458,7 @@ describe('the Mac app', () => {
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn() },
       open: vi.fn(),
+      chooseFolder: vi.fn(),
     }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
@@ -1486,7 +1488,7 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, filesKey: expect.any(String), keyring: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, saveAll: true, filesKey: expect.any(String), keyring: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
@@ -1543,6 +1545,31 @@ describe('the Mac app', () => {
       expect(desktop.windows.main).not.toHaveBeenCalled()
       main.close()
       own.close()
+    })
+
+    it('saves all of a message’s attachments into the folder picked, numbering names it has, and nothing if none is', async () => {
+      const one = account('one@example.com')
+      const folder = mkdtempSync(join(tmpdir(), 'save-all-'))
+      try {
+        writeFileSync(join(folder, 'q3.pdf'), 'mine')
+        const attachments = [
+          { filename: 'q3.pdf', contentType: 'application/pdf', content: Buffer.from('pdf') },
+          { filename: 'q3.csv', contentType: 'text/csv', content: Buffer.from('csv') },
+        ]
+        mail.message.mockResolvedValue({ attachments })
+        desktop.chooseFolder.mockResolvedValueOnce(folder)
+        expect((await call('attachments/save', { account: one.id, folder: 'INBOX', uid: 7 })).body).toEqual({ folder: basename(folder), files: ['q3 2.pdf', 'q3.csv'] })
+        expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', 7)
+        expect(readFileSync(join(folder, 'q3.pdf'), 'utf8')).toBe('mine')
+        desktop.chooseFolder.mockResolvedValueOnce(undefined)
+        expect((await call('attachments/save', { account: one.id, folder: 'INBOX', uid: 7 })).body).toEqual({ files: [] })
+        mail.message.mockResolvedValue({ attachments: [] })
+        desktop.chooseFolder.mockClear()
+        expect((await call('attachments/save', { account: one.id, folder: 'INBOX', uid: 7 })).status).toBe(404)
+        expect(desktop.chooseFolder).not.toHaveBeenCalled()
+      } finally {
+        rmSync(folder, { recursive: true, force: true })
+      }
     })
 
     it('opens web pages in the browser, behind the app when asked, and nothing else', async () => {

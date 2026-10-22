@@ -261,6 +261,27 @@ describe('a message', () => {
     expect(onQuickLook).toHaveBeenCalledTimes(2)
   })
 
+  it('offers Save all under more than one attachment', async () => {
+    const message = mail({ messageId: '<files@test>' })
+    const onSaveAll = vi.fn()
+    open([message], { onSaveAll }, {
+      '<files@test>': {
+        attachments: [
+          { index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 },
+          { index: 1, filename: 'report.pdf', contentType: 'application/pdf', size: 20_480 },
+        ],
+      },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save all' }))
+    expect(onSaveAll).toHaveBeenCalledWith(message)
+  })
+
+  it('offers no Save all under one attachment', async () => {
+    open([mail({ messageId: '<files@test>' })], { onSaveAll: vi.fn() }, { '<files@test>': { attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
+    await screen.findByRole('link', { name: /q3\.csv/ })
+    expect(screen.queryByRole('button', { name: 'Save all' })).toBeNull()
+  })
+
   it('offers no Quick Look in a browser', async () => {
     open([mail({ messageId: '<files@test>' })], {}, { '<files@test>': { attachments: [{ index: 0, filename: 'q3.csv', contentType: 'text/csv', size: 512 }] } })
     await screen.findByRole('link', { name: /q3\.csv/ })

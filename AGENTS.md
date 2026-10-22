@@ -79,6 +79,8 @@ Things that trip drivers up:
 - Printing and Save as PDF open no dialog in a demo: the backend writes what ⌘P would print as a PDF, and downloads
   save without asking, both into the work folder's `saved/`. `nextPdf()` waits for the next one, and `showPage(pdf)`
   shows its first page over the app (`showPage(null)` hides it).
+- Save all asks for no folder in a demo either: it saves a message's attachments into `saved/Downloads`, which `run.sh`
+  lists at the end.
 - Sending waits five seconds for Undo: wait about 6.5 s at the end, or the last message never goes.
 - The driver's waits pass at the page's speed, but the mail servers and the backend keep real time: wait for what the
   backend does by its result (`nextPdf`, a row that shows) rather than for a fixed time, or try `SPEED=1` if it misses.

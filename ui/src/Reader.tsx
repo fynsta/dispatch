@@ -1,4 +1,4 @@
-import { ArrowUpRight, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
+import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, ShieldAlert, ShieldCheck, Sun } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Message, type Person, type Security, type Summary } from './api'
 import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
@@ -47,6 +47,8 @@ type Props = {
   onReply: (kind: ReplyKind) => void
   /** Shows an attachment in Quick Look, where the Mac app offers it. */
   onQuickLook?: (summary: Summary, index: number) => void
+  /** Save all clicked under a message with more than one attachment, to save them all in one folder. */
+  onSaveAll?: (summary: Summary) => void
   /** Hears which message N and P are on, whose people the person panel shows. */
   onFocused?: (summary: Summary) => void
   /** Someone's picture clicked, to show them in the person panel. */
@@ -63,7 +65,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, control, onLoaded, onTrust, onReply, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -218,7 +220,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onOpenLink={onOpenLink} />
+                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} />
               </section>
             ) : (
               <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
@@ -292,6 +294,7 @@ function MessageBody({
   onLoaded,
   onTrust,
   onQuickLook,
+  onSaveAll,
   onOpenLink,
 }: {
   summary: Summary
@@ -303,6 +306,7 @@ function MessageBody({
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
   onQuickLook: Props['onQuickLook']
+  onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
 }) {
   const key = useKey()
@@ -427,6 +431,11 @@ function MessageBody({
               )}
             </span>
           ))}
+          {onSaveAll && message.attachments.length > 1 && (
+            <button className="save-all" title={titled(t('Save all {n} attachments in one folder', { n: message.attachments.length }), key('save-attachments'))} onClick={() => onSaveAll(summary)}>
+              <Download size={14} /> {t('Save all')}
+            </button>
+          )}
         </div>
       )}
     </>

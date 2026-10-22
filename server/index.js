@@ -2,6 +2,7 @@ import express from 'express'
 import { simpleParser } from 'mailparser'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { basename } from 'node:path'
 import { getAccount, listAccounts, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
@@ -36,6 +37,7 @@ import * as pictures from './pictures.js'
 import * as reach from './reach.js'
 import * as rules from './rules.js'
 import { saveContact } from './save-contact.js'
+import { saveFiles } from './save-files.js'
 import * as schedule from './schedule.js'
 import * as smtp from './send.js'
 import * as pgp from './pgp.js'
@@ -66,7 +68,8 @@ import { writing } from './write.js'
  * bar the keys Settings → Shortcuts gave its commands, and `language(language)` its words in the language Settings →
  * General picks. `print(html, allowed, title)` shows
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
- * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
+ * the addresses in `allowed`. `chooseFolder()` asks for a folder to save files into, and resolves to its path, or
+ * to nothing if the user cancels. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
  */
 export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
@@ -1225,6 +1228,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
       pdf: Boolean(desktop?.pdf),
       windows: Boolean(desktop?.windows),
       open: Boolean(desktop?.open),
+      saveAll: Boolean(desktop?.chooseFolder),
       filesKey,
       keyring: desktop?.keyring !== false,
     }),
@@ -1258,6 +1262,18 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
     await desktop.quickLook(attachment.filename ?? `attachment-${Number(index) + 1}`, attachment.content)
     res.json({})
+  })
+
+  // Save all: every attachment of a message, written into the folder the Mac app asks the user for, with names that
+  // clash numbered rather than written over. Cancelled, nothing is saved and `files` is empty.
+  app.post('/api/attachments/save', async (req, res) => {
+    if (!desktop?.chooseFolder) return res.status(404).json({ error: 'Saving all attachments at once is only in the app.' })
+    const { account, folder, uid } = req.body
+    const { attachments } = await mail.message(getAccount(account), folder, uid)
+    if (!attachments.length) return res.status(404).json({ error: 'This message has no attachments.' })
+    const into = await desktop.chooseFolder()
+    if (!into) return res.json({ files: [] })
+    res.json({ folder: basename(into), files: await saveFiles(into, attachments) })
   })
 
   // A page to print, or to save as a PDF, as print.ts in the UI makes it.

@@ -591,6 +591,7 @@ describe('the menu bar', () => {
       'Save as PDF…': undefined,
       'Save as .eml…': undefined,
       'Save Conversation as mbox…': undefined,
+      'Save All Attachments…': 'Shift+Cmd+S',
       'Print…': 'CmdOrCtrl+P',
       'Import Mail into This Folder…': undefined,
       'Export This Folder as mbox…': undefined,

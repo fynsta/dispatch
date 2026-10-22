@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, Tray } from 'electron'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -318,6 +318,8 @@ function setMenu() {
     command(t('Save as PDF…'), 'save-pdf'),
     command(t('Save as .eml…'), 'save-eml'),
     command(t('Save Conversation as mbox…'), 'save-mbox'),
+    // ⇧⌘S is the sidebar's on Windows and Linux, so there Save all has no key unless Settings → Shortcuts gives it one.
+    command(t('Save All Attachments…'), 'save-attachments', mac ? 'Shift+Cmd+S' : undefined),
     command(t('Print…'), 'print', 'CmdOrCtrl+P'),
     separator,
     command(t('Import Mail into This Folder…'), 'import-mail'),
@@ -532,6 +534,29 @@ async function printToFolder(html, allowed, title) {
   writeFileSync(name(n), await pdf(html, allowed))
 }
 
+/**
+ * Asks where Save all saves a message's attachments, as Apple Mail's Save All… does: a folder, Downloads to begin with,
+ * where a new one can be made. Resolves to its path, or to nothing if the user cancels.
+ */
+async function chooseFolder() {
+  const options = {
+    title: t('Save All Attachments'),
+    buttonLabel: t('Save'),
+    defaultPath: app.getPath('downloads'),
+    properties: ['openDirectory', 'createDirectory'],
+  }
+  const window = BrowserWindow.getFocusedWindow() ?? mainWindows()[0]
+  const { canceled, filePaths } = await (window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options))
+  return canceled ? undefined : filePaths[0]
+}
+
+/** For demos, where no dialog may show: Save all saves into a Downloads in DISPATCH_PRINT_TO, without asking. */
+function folderToSaveIn() {
+  const folder = join(process.env.DISPATCH_PRINT_TO, 'Downloads')
+  mkdirSync(folder, { recursive: true })
+  return folder
+}
+
 /** For demos, where no window may show: a draft's window opens and closes in the page filmed, which the server tells. */
 const windowsInPage = {
   open: (id) => server.broadcast({ type: 'demo-window', id, open: true }),
@@ -558,10 +583,15 @@ app.whenReady().then(async () => {
     onAlert: headless ? undefined : alert,
     // Making the default mail app and opening at login need the app's own bundle: run from the repository it would be Electron's.
     // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.
-    // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so; a
-    // draft's window opens in the page filmed where DISPATCH_WINDOWS says so.
+    // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so, as Save
+    // all saves attachments there; a draft's window opens in the page filmed where DISPATCH_WINDOWS says so.
     desktop: headless
-      ? { pdf, print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined, windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined }
+      ? {
+          pdf,
+          print: process.env.DISPATCH_PRINT_TO ? printToFolder : undefined,
+          chooseFolder: process.env.DISPATCH_PRINT_TO ? folderToSaveIn : undefined,
+          windows: process.env.DISPATCH_WINDOWS === 'page' ? windowsInPage : undefined,
+        }
       : {
           quickLook: mac ? quickLook : undefined,
           // Without a keyring, Linux encrypts secrets with a key that is the same for everyone, which Settings says.
@@ -574,6 +604,7 @@ app.whenReady().then(async () => {
           language: (chosen) => (setLanguage(chosen, app.getPreferredSystemLanguages()), setMenu()),
           print,
           pdf,
+          chooseFolder,
           // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
           open: (url, { behind }) => shell.openExternal(url, { activate: !behind }),
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow() },

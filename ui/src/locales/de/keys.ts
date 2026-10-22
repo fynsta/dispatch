@@ -66,6 +66,7 @@ export default {
   'Show original': 'Original anzeigen',
   'Save as PDF': 'Als PDF sichern',
   'Save as .eml': 'Als .eml sichern',
+  'Save all attachments': 'Alle Anhänge sichern',
   'Save conversations as mbox': 'Konversationen als mbox sichern',
   'Import mail into this folder': 'E-Mails in diesen Ordner importieren',
   'Export this folder as mbox': 'Diesen Ordner als mbox exportieren',

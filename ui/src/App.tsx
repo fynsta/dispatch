@@ -42,6 +42,7 @@ import {
   accountName,
   api,
   apiFile,
+  attachmentUrl,
   CONTACTS,
   emlUrl,
   importMail,
@@ -207,7 +208,7 @@ const NOT_YET = {
 type FolderSize = { folders: number; messages: number }
 /** An account's Trash, to clear, with how much is in it once counted. */
 type Trash = { account: Account; folder: Folder; size?: FolderSize }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -1860,6 +1861,41 @@ export function App() {
     download(mboxUrl({ messages, name: list.length === 1 ? list[0].subject || t('(no subject)') : t('{n} conversations', { n: list.length }) }))
   }
 
+  /**
+   * The message whose attachments Save all saves: the one N and P are on, or else the latest of the conversation that
+   * has any, as far as the bodies fetched show.
+   */
+  function withFiles() {
+    const focused = reader.current?.focused()
+    const has = (m?: Summary) => Boolean(m && m.accountId !== FEEDS && bodies.ready(m)?.attachments.length)
+    return has(focused) ? focused : reader.current?.printable().messages.findLast(has)
+  }
+
+  /**
+   * Save all: every attachment of a message into one folder, as Apple Mail's Save All… does. The app asks which,
+   * Downloads to begin with, and gives a file the folder has already a number rather than writing over it. A browser
+   * downloads each one, as clicking it would.
+   */
+  async function saveAttachments(summary = withFiles()) {
+    if (!summary) return
+    try {
+      const message = await bodies.get(summary)
+      if (!desktop.saveAll) {
+        for (const a of message.attachments) {
+          const link = document.createElement('a')
+          link.href = attachmentUrl(summary, a.index)
+          link.download = a.filename
+          link.click()
+        }
+        return
+      }
+      const saved = await api<{ folder?: string; files: string[] }>('attachments/save', { account: summary.accountId, folder: summary.folder, uid: summary.uid })
+      if (saved.folder) notify(tn(saved.files.length, 'Saved {n} file to {folder}', 'Saved {n} files to {folder}', { folder: saved.folder }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   /** The folder shown, where mail is imported to: one account's, not All accounts' or a feed's. */
   function importFolder() {
     if (!view.account || view.account === FEEDS || (!view.folder && view.role && view.role !== 'inbox')) return undefined
@@ -3161,6 +3197,17 @@ export function App() {
     ...(mailOnly && openThread
       ? [{ id: 'save-eml', label: openConversationLength > 1 ? t('Save this message as .eml') : t('Save as .eml'), group: t('Actions'), keys: k('save-eml'), run: saveEml }]
       : []),
+    ...(mailOnly && openThread && withFiles()
+      ? [
+          {
+            id: 'save-attachments',
+            label: tn(bodies.ready(withFiles()!)?.attachments.length ?? 0, 'Save the attachment', 'Save all {n} attachments'),
+            group: t('Actions'),
+            keys: k('save-attachments'),
+            run: () => saveAttachments(),
+          },
+        ]
+      : []),
     ...(mailOnly && targets().length
       ? [
           {
@@ -3649,6 +3696,7 @@ export function App() {
               onTrust={trust}
               onReply={reply}
               onQuickLook={desktop.quickLook ? quickLook : undefined}
+              onSaveAll={saveAttachments}
               onFocused={(m) => (setFocusedMessage(m), setPersonPicked(null))}
               onPerson={(p) => {
                 if (p.address && !isMe(p)) setPersonPicked(p.address.toLowerCase())

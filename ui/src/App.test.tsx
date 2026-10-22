@@ -2897,6 +2897,45 @@ describe('from the Mac app', () => {
     fireEvent.keyDown(screen.getByRole('link', { name: /q3\.pdf/ }), { key: ' ' })
     await waitFor(() => expect(server.requests('POST quicklook')).toHaveLength(2))
   })
+
+  it('saves all of a message’s attachments in one folder, from its button, the palette or ⇧⌘S', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, saveAll: true }
+    const numbers = server.mail.find((m) => m.messageId === '<numbers@test>')!
+    server.bodies.set('<numbers@test>', {
+      attachments: [
+        { index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 },
+        { index: 1, filename: 'q3.csv', contentType: 'text/csv', size: 300 },
+      ],
+    })
+    server.on('POST attachments/save', () => ({ folder: 'Downloads', files: ['q3.pdf', 'q3 2.csv'] }))
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('Enter')
+    fireEvent.click(await screen.findByRole('button', { name: 'Save all' }))
+    await toasted('Saved 2 files to Downloads')
+    expect(server.requests('POST attachments/save')[0].body).toEqual({ account: 'a1', folder: 'INBOX', uid: numbers.uid })
+    press('k', { metaKey: true })
+    fireEvent.click(palette().getByText('Save all 2 attachments'))
+    await waitFor(() => expect(server.requests('POST attachments/save')).toHaveLength(2))
+    press('S', { metaKey: true, shiftKey: true })
+    await waitFor(() => expect(server.requests('POST attachments/save')).toHaveLength(3))
+  })
+
+  it('says nothing when the folder is not picked, and offers no Save all for one attachment', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, saveAll: true }
+    server.bodies.set('<numbers@test>', { attachments: [{ index: 0, filename: 'q3.pdf', contentType: 'application/pdf', size: 900 }] })
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press('Enter')
+    await screen.findByRole('link', { name: /q3\.pdf/ })
+    expect(screen.queryByRole('button', { name: 'Save all' })).toBeNull()
+    press('k', { metaKey: true })
+    fireEvent.click(palette().getByText('Save the attachment'))
+    await waitFor(() => expect(server.requests('POST attachments/save')).toHaveLength(1))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })
 
 describe('printing', () => {

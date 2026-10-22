@@ -119,7 +119,7 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean } = {
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean; saveAll?: boolean } = {
     quickLook: false,
     mailApp: null,
     login: null,
@@ -339,6 +339,7 @@ export class FakeServer {
     'POST open': () => ({}),
     'POST desktop/login': ({ body }) => ({ login: (this.desktop.login = body.on === true) }),
     'POST quicklook': () => ({}),
+    'POST attachments/save': () => ({ files: [] }),
     'POST print': () => ({}),
     'POST pdf': () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }),
     'GET identities': () =>

@@ -1,0 +1,34 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Miriam Koch <miriam@test.local>",
+      "subject": "Flat on Ahornstraße: the papers",
+      "text": "Hi Mila,\n\nhere is everything for the flat: the lease to sign, the floor plan, the handover notes and the photos of the kitchen.\n\nBest,\nMiriam",
+      "minutesAgo": 50,
+      "attachments": [
+        { "filename": "Lease Ahornstrasse.pdf", "text": "Lease agreement" },
+        { "filename": "Floor plan.pdf", "text": "Floor plan" },
+        { "filename": "Handover notes.txt", "text": "Keys: 3. Meter reading: 10423." },
+        { "filename": "Kitchen.jpg", "text": "kitchen photo" }
+      ]
+    },
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe Q3 numbers, as a spreadsheet and as slides.\n\nJonas",
+      "minutesAgo": 20,
+      "attachments": [
+        { "filename": "Q3 numbers.csv", "text": "month,revenue\nJul,120\nAug,135\nSep,150" },
+        { "filename": "Q3 slides.pdf", "text": "Q3 slides" }
+      ]
+    }
+  ]
+}

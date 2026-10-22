@@ -37,6 +37,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Reading, images, dark mail, links, wide mail | `index.js` `/api/message`, `sources.js` | `Reader.tsx` (`MailFrame`, `fitWidth`, `imagesAllowed`), `dark.ts` |
 | Quoted replies behind ••• | | `quotes.ts`, `Reader.tsx` (`MessageBody`) |
 | The page a message points to (schema.org ViewAction, ⇧O), in the reader and the list | `actions.js`, `sources.js`, `cache.js` (`action`, `fillActions`), `sync.js` | `Reader.tsx` (`MessageBody`), `MessageList.tsx` (`actionOf`), `App.tsx` (`openInBrowser`) |
+| Attachments: Quick Look, Save all into one folder | `/api/quicklook`, `/api/attachments/save`, `save-files.js` (numbering names), `main.js` (`chooseFolder`) | `Reader.tsx` (`MessageBody`), `App.tsx` (`saveAttachments`, `withFiles`) |
 | Show original | `/api/source` | `Source.tsx` |
 | Phishing / lookalike warnings | `phishing.js` | `Reader.tsx` (`SecurityNote`) |
 | S/MIME and PGP: signing, encrypting, opening; people's certificates (from signed mail and the Keychain) and PGP keys (Autocrypt, Web Key Directory, keys.openpgp.org) | `smime.js`, `pgp.js`, `mime.js` (taking messages apart), `accounts.js` (`saveSmime`, `savePgp`), `keys.js` (`learn`, `learnKey`, `encryptionTo`, `lookUpKeys`), `send.js` (`encryptingTo`, `signingWith`), `mail.js` (`message`), `/api/encryption`, `/api/keys/lookup` | `Certificate.tsx`, `PgpKey.tsx`, `Composer.tsx` (`certified`, `unencryptable`, `lookForKeys`) |

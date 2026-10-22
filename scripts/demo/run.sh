@@ -13,6 +13,7 @@
 # Filming takes a third of the video's length (SPEED=1 films in real time), and waits where nothing moves are cut
 # (CUTS=0 keeps them): see record.cjs.
 # Printing and Save as PDF write PDFs to the work folder's saved/, with no print or save dialog, and the driver sees them.
+# Save all saves attachments into saved/Downloads without asking, and what it saved is listed at the end.
 # A draft opened in a window of its own shows over the app, in the page filmed (DISPATCH_WINDOWS=page; see helpers.js).
 # network(false) in a driver stops the Dovecot and Mailpit containers, as a lost connection would, and network(true) starts them.
 # PROVIDERS=1 (or GMAIL=1) films Google and Microsoft accounts instead, which Dovecot can't be: the backend runs with IMAP
@@ -106,5 +107,6 @@ curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
     for (const m of JSON.parse(s).messages.reverse())
       console.log(`  to ${m.To.map((t) => t.Address).join(", ")}: "${m.Subject}", ${m.Attachments} attachment(s): ${m.Snippet.slice(0, 70)}`)
   })'; }
+[[ -d "$work/saved/Downloads" ]] && { echo "Files saved in Downloads:"; ls -1 "$work/saved/Downloads" | while read -r f; do echo "  $f"; done; }
 echo "Video: $out"
 echo "Stills: ${out:r}-sheet.jpg"
