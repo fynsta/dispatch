@@ -312,6 +312,10 @@ describe('sidebar', () => {
     expect(named('me@work.org', 'Sent')).not.toHaveClass('drop-before')
     dragTo('dragover', named('me@example.com', 'Snoozed'), 1)
     expect(named('me@example.com', 'Snoozed')).toHaveClass('drop-after')
+    // On to where it doesn't go, the line goes rather than stay where it last went.
+    dragTo('dragover', named('me@work.org', 'Sent'), 0)
+    expect(named('me@example.com', 'Snoozed')).not.toHaveClass('drop-after')
+    dragTo('dragover', named('me@example.com', 'Snoozed'), 1)
     dragTo('drop', named('me@example.com', 'Snoozed'), 1)
     expect(folderItems('me@example.com').map((item) => item.querySelector('.name')!.textContent)).toEqual(['Inbox', 'Snoozed', 'Projects', 'Drafts', 'Sent', 'Done', 'Spam', 'Trash'])
     expect(folderItems('me@work.org')[1]).toHaveTextContent('Snoozed')

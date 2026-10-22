@@ -167,6 +167,19 @@ export function Sidebar({
       end()
     },
   })
+  // Over what it doesn't go among, or out of the sidebar, the line goes and the pointer says no, so a drop there isn't
+  // taken for one that moves it.
+  const nowhere = {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!dragging.current) return
+      e.preventDefault()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
+      setDrop(null)
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrop(null)
+    },
+  }
   const marked = (at: Drag, base: string) =>
     [base, drop && same(drop, at) && (drop.after ? 'drop-after' : 'drop-before'), drag && same(drag, at) && 'dragged'].filter(Boolean).join(' ')
 
@@ -201,7 +214,7 @@ export function Sidebar({
   }
 
   return (
-    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label="Accounts">
+    <nav className={rail ? 'sidebar rail' : 'sidebar'} aria-label="Accounts" {...nowhere}>
       <div className="sidebar-top">
         <button className="icon" title={titled('Hide sidebar', key('sidebar'))} aria-label="Hide sidebar" onClick={onHide}>
           <PanelLeftClose size={16} />
