@@ -89,7 +89,7 @@ import { MessageList } from './MessageList'
 import { Palette, type Command } from './Palette'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, imagesAllowed, type ReaderControl } from './Reader'
-import { AppearanceSettings, GeneralSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
+import { AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu, Sidebar, type View } from './Sidebar'
@@ -145,7 +145,7 @@ type ServerEvent =
 /** What the Mac app offers beyond the browser; see /api/desktop. */
 /** What deleting a folder takes with it: it and the folders in it, and their messages. */
 type FolderSize = { folders: number; messages: number }
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; print: boolean; pdf: boolean; windows: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; print: boolean; pdf: boolean; windows: boolean }
 type Unsubscribed = { thread: Thread; sender: string; how: 'one-click' | 'mail' | 'page' | 'none' | 'failed'; url?: string; error?: string }
 
 // The folders the Go to shortcuts go to, by their role.
@@ -239,7 +239,7 @@ export function App() {
   // The sidebar dragged down to its icons.
   const rail = sizeOf('sidebar') <= SIDEBAR_RAIL
   const accounts = useMemo(() => unordered && inOrder(unordered, (a) => a.id, accountOrder), [unordered, accountOrder])
-  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
+  const [desktop, setDesktop] = useState<Desktop>({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false })
   const [templates, setTemplates] = useState<TemplateInfo[]>([])
   const [scheduled, setScheduled] = useState<Scheduled>({ snoozed: [], sends: [] })
   const [outbox, setOutbox] = useState<Outbox>({ offline: [], waiting: [] })
@@ -315,6 +315,15 @@ export function App() {
   const latestView = useRef(viewKey)
   latestView.current = viewKey
   const accountsOf = (ids: string[]) => (accounts ?? []).filter((a) => ids.includes(a.id))
+  // Mail marked read once it has been open three seconds, as Settings → General may say: leaving it sooner leaves it unread.
+  const readLater = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(
+    () => () => {
+      readLater.current.forEach(clearTimeout)
+      readLater.current = []
+    },
+    [openThread?.id],
+  )
   const nameOf = (id?: string) => {
     const account = accounts?.find((a) => a.id === id)
     return account ? accountName(account) : ''
@@ -1358,6 +1367,21 @@ export function App() {
     commandsRef.current.find((c) => c.id === id)?.run()
   }
 
+  function readOnOpen(summary: Summary) {
+    const when = settings.markRead ?? 'open'
+    if (when === 'open') flag([summary], 'seen', true)
+    else if (when === 'later') readLater.current.push(setTimeout(() => flag([summary], 'seen', true), 3000))
+  }
+
+  async function openAtLogin(on: boolean) {
+    try {
+      const { login } = await api<{ login: boolean }>('desktop/login', { on })
+      setDesktop((d) => ({ ...d, login }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
   async function makeDefaultMailApp() {
     try {
       const { mailApp } = await api<{ mailApp: Desktop['mailApp'] }>('desktop/mail-app', {})
@@ -2242,9 +2266,9 @@ export function App() {
     ...(settings.feeds
       ? [
           { id: 'subscribe', label: 'Subscribe to a feed', group: 'Feeds', run: () => setOverlay({ name: 'subscribe' }) },
-          { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('feeds') },
+          { id: 'manage-feeds', label: 'Manage feeds', group: 'Feeds', run: () => openSettings('views') },
         ]
-      : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('feeds') }]),
+      : [{ id: 'feeds-on', label: 'Turn on feeds', group: 'Feeds', run: () => openSettings('views') }]),
     // Off, AI's commands give way to the one that turns it on.
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
@@ -2408,7 +2432,7 @@ export function App() {
           folderMenu={folderMenu}
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onManageFeeds={() => openSettings('feeds')}
+          onManageFeeds={() => openSettings('views')}
           calendar={calendarOn}
           people={peopleOn}
           calendarOpen={calendarOpen}
@@ -2562,7 +2586,7 @@ export function App() {
               onLabel={(path) => showLabel(openThread.accountId, path)}
               ai={settings.ai?.ready === true && !isFeed(openThread)}
               control={reader}
-              // Fetched without being marked read, a message is marked read as it shows.
+              // Fetched without being marked read, a message is marked read as it shows, later or not at all as Settings → General say.
               onLoaded={(summary, message) => {
                 if (message.cc.length) setCopiedTo((known) => ({ ...known, [summary.id]: message.cc }))
                 if (message.unsubscribe) setListMail((ids) => new Set(ids).add(summary.id))
@@ -2571,7 +2595,7 @@ export function App() {
                   setInvited({ threadId: openThread.id, start: invite.start, end: invite.end, summary: invite.summary })
                   if (dayShown) setDayShown(startOfDay(new Date(invite.start)))
                 }
-                if (!summary.seen) flag([summary], 'seen', true)
+                if (!summary.seen) readOnOpen(summary)
               }}
               onTrust={trust}
               onReply={reply}
@@ -2740,7 +2764,10 @@ export function App() {
       {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} />}
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
-          {overlay.section === 'general' && <GeneralSettings settings={settings} mailApp={desktop.mailApp} onMakeDefault={makeDefaultMailApp} onSave={saveSettings} />}
+          {overlay.section === 'general' && (
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onSave={saveSettings} />
+          )}
+          {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} onChange={(appearance) => saveSettings({ appearance })} />}
           {overlay.section === 'shortcuts' && <ShortcutSettings keys={settings.keys} onSave={(keys) => saveSettings({ keys })} />}
           {overlay.section === 'accounts' && (
@@ -2760,17 +2787,22 @@ export function App() {
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
-            <ViewSettings settings={settings} onSave={saveSettings} onManageCalendars={() => setOverlay({ name: 'calendars' })} onUnblock={(address) => unblockPerson(address)} />
-          )}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
-          {overlay.section === 'feeds' && (
-            <FeedSettings
-              on={settings.feeds === true}
-              onTurn={turnFeeds}
-              onSubscribe={() => setOverlay({ name: 'subscribe' })}
-              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
+            <ViewSettings
+              settings={settings}
+              feeds={
+                <FeedSettings
+                  on={settings.feeds === true}
+                  onTurn={turnFeeds}
+                  onSubscribe={() => setOverlay({ name: 'subscribe' })}
+                  onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
+                />
+              }
+              onSave={saveSettings}
+              onManageCalendars={() => setOverlay({ name: 'calendars' })}
+              onUnblock={(address) => unblockPerson(address)}
             />
           )}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
       )}
       {composing && (

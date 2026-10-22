@@ -201,7 +201,7 @@ describe('turning Calendar and People off', () => {
     expect(screen.getByText('Turn on the calendar')).toBeTruthy()
 
     fireEvent.click(screen.getByText('Turn on People'))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Calendar and People' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Calendar, People and Feeds' })).toBeTruthy())
     fireEvent.click(screen.getByRole('switch', { name: 'People' }))
     await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ people: true }))
     await waitFor(() => expect(sidebar()).toContain('People'))

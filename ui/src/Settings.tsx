@@ -1,19 +1,19 @@
-import { AtSign, Keyboard, LayoutGrid, Palette, PenLine, Rss, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, Keyboard, LayoutGrid, Palette, PenLine, Send, SlidersHorizontal, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import type { Settings } from './api'
+import type { Account, Notifications, Settings } from './api'
 import type { Appearance } from './appearance'
 
-export type Section = 'general' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'feeds' | 'ai'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'writing' | 'identities' | 'views' | 'ai'
 
 const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard },
   { id: 'accounts', label: 'Accounts', icon: AtSign },
   { id: 'writing', label: 'Signatures, snippets and templates', icon: PenLine },
   { id: 'identities', label: 'Send-as addresses', icon: Send },
-  { id: 'views', label: 'Calendar and People', icon: LayoutGrid },
-  { id: 'feeds', label: 'Feeds', icon: Rss },
+  { id: 'views', label: 'Calendar, People and Feeds', icon: LayoutGrid },
   { id: 'ai', label: 'AI', icon: Sparkles },
 ]
 
@@ -98,17 +98,25 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
-/** How Dispatch works for every account: mail links and how long Undo has for a send. Saved as each changes. */
+/**
+ * How Dispatch works for every account: mail links, opening at login, the Dock's badge, when mail is marked read and how
+ * long Undo has for a send. Saved as each changes.
+ */
 export function GeneralSettings({
   settings,
   mailApp,
+  login,
   onMakeDefault,
+  onLogin,
   onSave,
 }: {
   settings: Settings
   /** Whether Dispatch opens mail links on this Mac; null where it cannot, outside the Mac app. */
   mailApp: 'default' | 'other' | null
+  /** Whether Dispatch opens as you log in to this Mac; null where it cannot, outside the Mac app. */
+  login: boolean | null
   onMakeDefault: () => void
+  onLogin: (on: boolean) => void
   onSave: (changes: Partial<Settings>) => void
 }) {
   return (
@@ -128,6 +136,37 @@ export function GeneralSettings({
         </div>
       )}
 
+      {login !== null && (
+        <>
+          <Switch label="Open Dispatch when you log in" checked={login} onChange={onLogin} />
+          <Hint>So mail and notifications are there from the start. macOS lists it under Login Items too.</Hint>
+        </>
+      )}
+
+      <Choice
+        label="Dock"
+        value={settings.badge ?? 'count'}
+        options={[
+          ['count', 'Number unread'],
+          ['dot', 'A dot'],
+          ['none', 'Nothing'],
+        ]}
+        onChange={(badge) => onSave({ badge })}
+      />
+      <Hint>What Dispatch’s icon shows while there is unread mail in your inboxes. Feeds never count.</Hint>
+
+      <Choice
+        label="Mark mail read"
+        value={settings.markRead ?? 'open'}
+        options={[
+          ['open', 'When it opens'],
+          ['later', 'After 3 seconds'],
+          ['never', 'Only with ⇧U'],
+        ]}
+        onChange={(markRead) => onSave({ markRead })}
+      />
+      <Hint>After 3 seconds, a message you open and leave at once stays unread.</Hint>
+
       <Choice
         label="Undo send"
         value={settings.undoSend ?? 5}
@@ -137,8 +176,55 @@ export function GeneralSettings({
       <Hint>
         How long <kbd>Z</kbd> can take a message back after you send it, also a reply from a notification.
       </Hint>
+    </div>
+  )
+}
 
-          </div>
+/**
+ * Which new mail notifies while Dispatch is in the background: on or off, with a sound or without, from everyone or only
+ * people you’ve written to, and in which accounts. How they look is macOS’s. Saved as each changes.
+ */
+export function NotificationSettings({ settings, accounts, onSave }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void }) {
+  const notifications = settings.notifications ?? {}
+  const left = notifications.left ?? []
+  const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
+  const on = notifications.on !== false
+  return (
+    <div className="notifications">
+      <h2>Notifications</h2>
+      <Switch label="Notify of new mail" checked={on} onChange={(on) => set({ on })} />
+      <Hint>While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify.</Hint>
+
+      {on && (
+        <>
+          <Choice
+            label="Mail from"
+            value={notifications.from ?? 'everyone'}
+            options={[
+              ['everyone', 'Everyone'],
+              ['people', 'People you’ve written to'],
+            ]}
+            onChange={(from) => set({ from })}
+          />
+          <Hint>People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.</Hint>
+
+          <Switch label="Play a sound" checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
+
+          {accounts.length > 1 && (
+            <div className="stacked">
+              <span>Accounts</span>
+              {accounts.map((a) => (
+                <label key={a.id} className="check">
+                  <input type="checkbox" checked={!left.includes(a.id)} onChange={(e) => set({ left: e.target.checked ? left.filter((id) => id !== a.id) : [...left, a.id] })} />
+                  {a.email}
+                </label>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <Hint>Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.</Hint>
+    </div>
   )
 }
 
@@ -206,16 +292,18 @@ export function AppearanceSettings({ appearance, onChange }: { appearance: Appea
 }
 
 /**
- * Calendar and People, which can be turned off as feeds can: off, they leave the sidebar, the palette and their keys, and
- * calendars are not fetched. Under People, who is blocked, to unblock.
+ * Calendar, People and Feeds, each of which can be turned off: off, they leave the sidebar, the palette and their keys, and
+ * calendars and feeds are not fetched. Under People, who is blocked, to unblock; `feeds`, the feeds' own part, goes last.
  */
 export function ViewSettings({
   settings,
+  feeds,
   onSave,
   onManageCalendars,
   onUnblock,
 }: {
   settings: Settings
+  feeds: ReactNode
   onSave: (changes: Partial<Settings>) => void
   onManageCalendars: () => void
   onUnblock: (address: string) => void
@@ -223,7 +311,7 @@ export function ViewSettings({
   const blocked = Object.keys(settings.blocked ?? {}).sort()
   return (
     <div className="views">
-      <h2>Calendar and People</h2>
+      <h2>Calendar, People and Feeds</h2>
       <Switch label="Calendar" checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
       <Hint>
         Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.{' '}
@@ -251,6 +339,7 @@ export function ViewSettings({
           <Hint>Their mail goes to Trash, by a filter in each account, which Filters list too.</Hint>
         </div>
       )}
+      {feeds}
     </div>
   )
 }

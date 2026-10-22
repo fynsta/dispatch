@@ -65,7 +65,7 @@ const mocks = vi.hoisted(() => {
     pictures: { pictureOf: fn(async () => undefined), forget: fn() },
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn() },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
-    caller: { openExternal: fn(), onUnread: fn(), onNewMail: fn(), onAlert: fn() },
+    caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onAlert: fn() },
   }
 })
 
@@ -970,7 +970,7 @@ describe('counts, people and settings', () => {
     })
     // The feeds count apart, once on, and not in the Dock.
     expect((await api('unread')).body).toEqual({ total: 7, accounts: { [one.id]: 3, [two.id]: 4, [three.id]: 0 }, feeds: {} })
-    expect(caller.onUnread).toHaveBeenCalledWith(7)
+    expect(caller.onBadge).toHaveBeenCalledWith('7')
   })
 
   it('suggests people from every account, the most written to first', async () => {
@@ -1064,9 +1064,28 @@ describe('events', () => {
     const messages = [{ id: `${one.id}:INBOX:5`, parents: [] }]
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, messages)
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, messages, { sound: true })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
-    await vi.waitFor(() => expect(caller.onUnread).toHaveBeenCalledWith(2))
+    await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('2'))
+    stream.close()
+  })
+
+  it('tells the caller of new mail only as Settings → Notifications say, and shows the Dock’s badge as General says', async () => {
+    const one = account('one@example.com')
+    mail.unread.mockResolvedValue(3)
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const messages = [{ id: `${one.id}:INBOX:5`, from: { address: 'anna@example.com' }, parents: [] }]
+    await api('settings', { notifications: { left: [one.id] }, badge: 'dot' })
+    await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('•'))
+    const stream = await events()
+    onNew(watched, messages)
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
+    await api('settings', { notifications: { sound: false } })
+    onNew(watched, messages)
+    expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
+    expect(caller.onNewMail).toHaveBeenCalledTimes(1)
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, messages, { sound: false })
     stream.close()
   })
 
@@ -1080,10 +1099,10 @@ describe('events', () => {
     scheduleEvents({ type: 'notice', text: '“Hi” was not sent', alert: true })
     expect(await stream.next()).toEqual({ type: 'notice', text: '“Hi” was not sent', alert: true })
     expect(caller.onAlert).toHaveBeenCalledWith('“Hi” was not sent')
-    expect(caller.onUnread).not.toHaveBeenCalled()
+    expect(caller.onBadge).not.toHaveBeenCalled()
     scheduleEvents({ type: 'mail', accountId: 'a1' })
     expect(await stream.next()).toEqual({ type: 'mail', accountId: 'a1' })
-    await vi.waitFor(() => expect(caller.onUnread).toHaveBeenCalledWith(1))
+    await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('1'))
     stream.close()
   })
 
@@ -1280,7 +1299,7 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, print: false, pdf: false, windows: false })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the Mac app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
     expect(await api('desktop/mail-app', {})).toEqual({ status: 404, body: { error: 'Only the Mac app can open mail links.' } })
@@ -1301,6 +1320,7 @@ describe('the Mac app', () => {
     const desktop = {
       quickLook: vi.fn(async () => {}),
       mailApp: { isDefault: vi.fn(() => false), makeDefault: vi.fn() },
+      login: { on: vi.fn(() => false), set: vi.fn() },
       theme: vi.fn(),
       print: vi.fn(async () => {}),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.4 page')),
@@ -1334,10 +1354,17 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', print: true, pdf: true, windows: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('opens at login, or not, as asked', async () => {
+      desktop.login.set.mockImplementation((on) => desktop.login.on.mockReturnValue(on))
+      expect((await call('desktop/login', { on: true })).body).toEqual({ login: true })
+      expect(desktop.login.set).toHaveBeenCalledWith(true)
+      expect((await call('desktop/login', { on: false })).body).toEqual({ login: false })
     })
 
     /** The app's event stream, of the main window or, with `window`, of a draft's own. */

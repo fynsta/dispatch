@@ -549,6 +549,34 @@ describe('moving around', () => {
     expect(fetched.filter((m) => left.includes(m))).toEqual([])
   })
 
+  it('marks what it opens as read three seconds later, or never, as General says', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = inbox()
+    server.settings = { markRead: 'later' }
+    await start(server)
+    press('Enter')
+    await screen.findByText('Text of Quarterly numbers')
+    expect(server.requests('POST flag')).toHaveLength(0)
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+    expect(server.requests('POST flag')[0].body).toMatchObject({ flag: 'seen', value: true })
+
+    // Left before three seconds, it stays unread.
+    press('j')
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    press('Escape')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST flag')).toHaveLength(1)
+
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('radio', { name: 'Only with ⇧U' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ markRead: 'never' })
+    press('Escape')
+    press('j')
+    press('Enter')
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(server.requests('POST flag')).toHaveLength(1)
+  })
+
   it('marks what it opens as read', async () => {
     const server = await start()
     press('Enter')
@@ -1420,8 +1448,8 @@ describe('settings', () => {
     const server = await start(twoAccounts())
     press(',', { metaKey: true })
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowDown' })
-    expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Appearance' }), { key: 'ArrowUp' })
+    expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Notifications' }), { key: 'ArrowUp' })
     fireEvent.keyDown(screen.getByRole('tab', { name: 'General' }), { key: 'ArrowUp' })
     expect(screen.getByRole('heading', { name: 'AI' })).toBeInTheDocument()
 
@@ -1431,6 +1459,19 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Accounts' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ signatures: { a2: 'Me at work' }, snippets: [] })
     expect(within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('button', { name: /me@work\.org/ })).toBeInTheDocument()
+  })
+
+  it('says which mail notifies, from whom, with a sound or not, and in which accounts', async () => {
+    const server = await start(twoAccounts())
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'People you’ve written to' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Play a sound' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'me@work.org' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'] } })
+    fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
+    expect(screen.queryByRole('switch', { name: 'Play a sound' })).toBeNull()
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
   })
 
   it('closes on a click beside it, not in it', async () => {
@@ -1447,7 +1488,7 @@ describe('settings', () => {
     server.settings.feeds = true
     await start(server)
     fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Manage feeds' }))
-    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Calendar, People and Feeds' })).toHaveAttribute('aria-selected', 'true')
     press('Escape')
     emit({ type: 'command', id: 'appearance' })
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument())
@@ -1715,15 +1756,15 @@ describe('feeds', () => {
     await userEvent.type(palette, 'feed')
     expect(screen.queryByText('Subscribe to a feed')).toBeNull()
     await userEvent.type(palette, '{Enter}')
-    expect(screen.getByRole('tab', { name: 'Feeds' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Calendar, People and Feeds' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('button', { name: /Import OPML/ })).toBeNull()
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     expect(server.requests('POST settings').at(-1)?.body).toEqual({ feeds: true })
     await waitFor(() => expect(accountHeads()).toEqual(['me@example.com', 'Feeds']))
     expect(screen.getByRole('button', { name: /Import OPML/ })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(accountHeads()).toEqual(['me@example.com']))
   })
 
@@ -1734,8 +1775,8 @@ describe('feeds', () => {
     openFolder('Feeds', 'A Blog')
     await waitFor(() => expect(title()).toBe('A Blog'))
     press(',', { metaKey: true })
-    fireEvent.click(screen.getByRole('tab', { name: 'Feeds' }))
-    fireEvent.click(screen.getByRole('switch', { name: 'Follow RSS, Atom and JSON feeds' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Calendar, People and Feeds' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Feeds' }))
     await waitFor(() => expect(title()).toBe('Inbox'))
     expect(accountHeads()).toEqual(['me@example.com'])
   })
@@ -2291,6 +2332,20 @@ describe('from the Mac app', () => {
     fireEvent.change(field('Subject')!, { target: { value: 'Plans' } })
     emit({ type: 'command', id: 'compose' })
     expect(field('Subject')).toHaveValue('Plans')
+  })
+
+  it('opens at login and sets the Dock’s badge from General', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', login: false }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('switch', { name: 'Open Dispatch when you log in' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Open Dispatch when you log in' })).toBeChecked())
+    expect(server.requests('POST desktop/login')[0].body).toEqual({ on: true })
+    expect(screen.getByRole('radio', { name: 'Number unread' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('radio', { name: 'A dot' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ badge: 'dot' })
   })
 
   it('offers to make Dispatch the default mail app where it is not', async () => {

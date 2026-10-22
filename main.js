@@ -108,9 +108,9 @@ function closeDraft(id) {
 /**
  * A notification per new message while Dispatch is in the background; one for all of them when many come at once.
  * A message's has Done, and Reply, which writes the reply into a reply in the window and sends it as the composer
- * does, after the delay in which Z takes it back.
+ * does, after the delay in which Z takes it back. Without `sound` it comes quietly, as Settings → Notifications may say.
  */
-function notify(account, messages) {
+function notify(account, messages, { sound = true } = {}) {
   if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
   const shown =
     messages.length > 3
@@ -120,7 +120,7 @@ function notify(account, messages) {
     const notification = new Notification({
       title,
       body,
-      silent: false,
+      silent: !sound,
       ...(message && { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }),
     })
     const item = message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId }
@@ -341,11 +341,11 @@ app.whenReady().then(async () => {
     token: process.env.DISPATCH_TOKEN,
     staticDir: fileURLToPath(new URL('./dist/ui', import.meta.url)),
     openExternal: (url) => shell.openExternal(url),
-    onUnread: (count) => app.dock?.setBadge(count ? String(count) : ''),
+    onBadge: (text) => app.dock?.setBadge(text),
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
     onAlert: headless ? undefined : alert,
-    // Making the default needs the app's own bundle: run from the repository it would be Electron's.
+    // Making the default mail app and opening at login need the app's own bundle: run from the repository it would be Electron's.
     // The theme set in Dispatch, which the window's frame, its mail and macOS's own menus follow, and the keys the menu shows.
     // Without a window, a PDF can still be made, and printing writes one to DISPATCH_PRINT_TO where a demo says so; a
     // draft's window opens in the page filmed where DISPATCH_WINDOWS says so.
@@ -354,6 +354,7 @@ app.whenReady().then(async () => {
       : {
           quickLook,
           mailApp: app.isPackaged ? mailApp : undefined,
+          login: app.isPackaged ? login : undefined,
           theme: (theme) => (nativeTheme.themeSource = theme ?? 'system'),
           keys: (changed) => ((keys = changed ?? {}), setMenu()),
           print,
@@ -373,6 +374,12 @@ app.whenReady().then(async () => {
   launchedBy = null
   app.on('activate', () => mainWindows().length || openWindow())
 })
+
+// Opening at login, as Settings → General asks; macOS keeps it, and lists it in its Login Items too.
+const login = {
+  on: () => app.getLoginItemSettings().openAtLogin,
+  set: (on) => app.setLoginItemSettings({ openAtLogin: on }),
+}
 
 const mailApp = {
   isDefault: () => app.isDefaultProtocolClient('mailto'),

@@ -115,7 +115,11 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; print?: boolean; pdf?: boolean; windows?: boolean } = { quickLook: false, mailApp: null }
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; print?: boolean; pdf?: boolean; windows?: boolean } = {
+    quickLook: false,
+    mailApp: null,
+    login: null,
+  }
   /** Templates, with what their files hold; GET templates lists them without it. */
   templates: Template[] = []
   /** Drafts opened in windows of their own, by the window's ID, and what each was closed with. */
@@ -306,6 +310,7 @@ export class FakeServer {
     'GET settings': () => ({ ...this.settings, feeds: this.feedsOn() }),
     'GET desktop': () => this.desktop,
     'POST desktop/mail-app': () => ({ mailApp: (this.desktop.mailApp = 'default') }),
+    'POST desktop/login': ({ body }) => ({ login: (this.desktop.login = body.on === true) }),
     'POST quicklook': () => ({}),
     'POST print': () => ({}),
     'POST pdf': () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }),

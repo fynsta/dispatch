@@ -1,4 +1,4 @@
-// Settings is one window of sections: General and Appearance, then Accounts, Signatures, snippets and templates, Send-as and Feeds.
+// Settings is one window of sections: General and Appearance, then Accounts, Signatures, snippets and templates, Send-as and Feeds with Calendar and People.
 // A driver is one async function given window.demo (scripts/demo/helpers.js); what it returns is printed, so it
 // returns what it saw at each step, to check the video showed what it says.
 async ({ sleep, $, say, press, keydown, keyHere, click }) => {
@@ -19,7 +19,8 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   seen.push(`undo send: ${$('[role=radio][aria-checked=true]').textContent}`)
   await sleep(800)
 
-  await say('↓ goes to the next section')
+  await say('↓ goes through the sections')
+  await press('↓', () => keyHere('ArrowDown'))
   await press('↓', () => keyHere('ArrowDown'))
   seen.push(`after ↓: ${section()}`)
   await say('Appearance: the theme, light…', 1000)
@@ -56,7 +57,7 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
   await click(tab('writing'))
   seen.push(`then: ${section()}`)
   await sleep(1400)
-  await click(tab('feeds'))
+  await click(tab('views'))
   seen.push(`then: ${section()}`)
   await sleep(1400)
 

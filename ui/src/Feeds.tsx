@@ -18,9 +18,8 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 export function FeedSettings({ on, onTurn, onSubscribe, onChanged }: { on: boolean; onTurn: (on: boolean) => void; onSubscribe: () => void; onChanged: () => void }) {
   return (
     <div className="feeds">
-      <h2>Feeds</h2>
-      <Switch label="Follow RSS, Atom and JSON feeds" checked={on} onChange={onTurn} />
-      <Hint>Below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</Hint>
+      <Switch label="Feeds" checked={on} onChange={onTurn} />
+      <Hint>RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.</Hint>
       {on && <FeedList onSubscribe={onSubscribe} onChanged={onChanged} />}
     </div>
   )

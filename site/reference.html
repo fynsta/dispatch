@@ -197,7 +197,7 @@ npm run package</code></pre>
             <p>
               <strong>Block</strong> puts a filter in each account that sends their mail to Trash, where the account keeps its filters (Gmail, Outlook or
               Sieve, else Dispatch's own), so it works with Dispatch closed; what is in the inbox from them goes to Trash at once, and <kbd>Z</kbd> takes both
-              back. The menu then offers <strong>Unblock</strong>, and Settings → Calendar and People lists everyone blocked. The filters show in Filters too.
+              back. The menu then offers <strong>Unblock</strong>, and Settings → Calendar, People and Feeds lists everyone blocked. The filters show in Filters too.
             </p>
             <p>
               People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
@@ -216,17 +216,18 @@ npm run package</code></pre>
             </p>
           </div>
           <figure>
-            <img src="images/settings.webp" alt="Settings over the inbox: General, Appearance, Shortcuts, Accounts, Signatures, snippets and templates, Send-as addresses, Calendar and People, Feeds and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <img src="images/settings.webp" alt="Settings over the inbox: General, Notifications, Appearance, Shortcuts, Accounts, Signatures, snippets and templates, Send-as addresses, Calendar, People and Feeds, and AI down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
           <div class="prose">
             <ul>
-              <li><strong>General</strong> makes Dispatch the default mail app and sets how long Undo has for a send, from 5 to 30 seconds.</li>
+              <li><strong>General</strong> makes Dispatch the default mail app; opens it as you log in to the Mac; picks what the Dock icon shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
+              <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
               <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; and whether mail opens in place of the list, to its right or below it.</li>
               <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="#keys">Keyboard shortcuts</a>.</li>
               <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
-              <li><strong>Calendar and People</strong> turns each of them on or off; both are on at first. Off, it leaves the sidebar, the palette and its keys, and calendars aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock.</li>
-              <li><strong>Signatures, snippets and templates</strong>, <strong>Send-as addresses</strong>, <strong>Feeds</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
+              <li><strong>Calendar, People and Feeds</strong> turns each of them on or off; Calendar and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars and feeds aren't fetched; the person panel beside a conversation stays. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="#feeds">Feeds</a>.</li>
+              <li><strong>Signatures, snippets and templates</strong>, <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
             </ul>
           </div>
         </section>
@@ -252,7 +253,7 @@ npm run package</code></pre>
             </ul>
             <p>
               What you are likely to open next loads ahead, so it shows at once: the conversation selected or under the pointer, those beside it and the top of the
-              list. Loading it ahead doesn't mark it read; opening it does.
+              list. Loading it ahead doesn't mark it read; opening it does, or, as Settings → General may say, three seconds open, or only <kbd>⇧U</kbd>.
             </p>
 
             <h3>HTML mail and dark mode</h3>
@@ -577,7 +578,7 @@ npm run package</code></pre>
           <div class="section-heading"><h2>Feeds</h2></div>
           <div class="prose">
             <p>
-              Dispatch also follows RSS, Atom and JSON feeds, once Settings → Feeds, or <kbd>⌘K</kbd> → <strong>Turn on feeds</strong>, turns them on. Then the <strong>+</strong> beside
+              Dispatch also follows RSS, Atom and JSON feeds, once Settings → Calendar, People and Feeds, or <kbd>⌘K</kbd> → <strong>Turn on feeds</strong>, turns them on. Then the <strong>+</strong> beside
               Feeds in the sidebar, or <kbd>⌘K</kbd> → <strong>Subscribe to a feed</strong>, follows one by its address or its site's.
             </p>
             <ul>
@@ -589,11 +590,11 @@ npm run package</code></pre>
               <li>Opening an item fetches the whole article from the page it links to, without the site's menus and footer, when the feed sent only part of it. A page that is about something else, as the pages of a news gatherer such as Techmeme are, leaves the item as the feed sent it. Its images show without asking.</li>
               <li>They are fetched every five minutes while Dispatch runs, and as you open one, or All feeds, as a mail folder syncs as it opens. They are kept on this Mac, the only copy there is; read items go after a month, unless starred.</li>
               <li>
-                Settings → Feeds, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
+                Settings → Calendar, People and Feeds, which the gear beside Feeds or <kbd>⌘K</kbd> → <strong>Manage feeds</strong> opens, renames feeds, fetches one now, says why one could not be fetched, unsubscribes, and imports or exports
                 OPML to move feeds from or to another reader.
               </li>
               <li><kbd>⌘U</kbd>, or <kbd>⌘K</kbd> on a feed, unsubscribes from it.</li>
-              <li>Turned off in Settings → Feeds, feeds leave the sidebar and the palette and are not fetched; what they brought is kept for when they are on again.</li>
+              <li>Turned off in Settings, feeds leave the sidebar and the palette and are not fetched; what they brought is kept for when they are on again.</li>
             </ul>
           </div>
         </section>
@@ -913,6 +914,11 @@ open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'</code></pr
               Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The
               notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same seconds in which
               <kbd>Z</kbd> in the window takes it back.
+            </p>
+            <p>
+              Settings → Notifications turns them off, or keeps them to mail from people you've written to, so newsletters and strangers come in quietly; it
+              also leaves out the sound, or, with several accounts, some of them. Muted conversations and feeds never notify. The Dock icon shows how many
+              messages in the inboxes are unread, or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
             </p>
           </div>
         </section>

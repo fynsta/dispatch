@@ -13,6 +13,8 @@ const fake = vi.hoisted(() => {
     isPackaged: true,
     isDefaultProtocolClient: vi.fn(() => false),
     setAsDefaultProtocolClient: vi.fn(() => true),
+    getLoginItemSettings: vi.fn(() => ({ openAtLogin: false })),
+    setLoginItemSettings: vi.fn(),
     getLocaleCountryCode: () => 'DE',
   }
   // The session pages to print render in: what its scheme serves, and which requests it lets through.
@@ -185,11 +187,11 @@ describe('starting', () => {
     }
   })
 
-  it('shows the unread count on the Dock icon, and nothing for none', async () => {
+  it('shows on the Dock icon what the server says of unread mail', async () => {
     await launch()
-    fake.options.onUnread(3)
+    fake.options.onBadge('3')
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('3')
-    fake.options.onUnread(0)
+    fake.options.onBadge('')
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('')
   })
 
@@ -236,6 +238,12 @@ describe('new mail notifications', () => {
       { title: 'me@example.com', body: 'Hi', silent: false, ...buttons },
     ])
     expect(fake.notifications.every((n) => n.shown)).toBe(true)
+  })
+
+  it('comes quietly without a sound', async () => {
+    await launch()
+    fake.options.onNewMail(account, [message()], { sound: false })
+    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: 'Anna', body: 'Lunch?', silent: true, ...buttons }])
   })
 
   it('shows one for all of them when more than three come at once', async () => {
@@ -379,6 +387,14 @@ describe('mail links', () => {
     expect(fake.app.setAsDefaultProtocolClient).toHaveBeenCalledWith('mailto')
   })
 
+  it('opens at login only when asked', async () => {
+    await launch()
+    const { login } = fake.options.desktop
+    expect(login.on()).toBe(false)
+    login.set(true)
+    expect(fake.app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true })
+  })
+
   it('shows the window in the theme Dispatch is set to, or as the system is', async () => {
     await launch()
     fake.options.desktop.theme('dark')
@@ -391,6 +407,7 @@ describe('mail links', () => {
     fake.app.isPackaged = false
     await launch()
     expect(fake.options.desktop.mailApp).toBeUndefined()
+    expect(fake.options.desktop.login).toBeUndefined()
     expect(fake.options.desktop.quickLook).toBeTypeOf('function')
   })
 

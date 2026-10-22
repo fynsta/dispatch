@@ -170,6 +170,12 @@ export type Settings = {
   sizes?: Sizes
   /** Whether the person panel is hidden where there is room for it. */
   person?: { hidden?: boolean }
+  /** When an opened message is marked read: as it opens, unless 'later', once it has been open three seconds, or 'never'. */
+  markRead?: 'open' | 'later' | 'never'
+  /** What the Dock shows of unread mail in the inboxes: the count, unless 'dot' or 'none'. */
+  badge?: 'count' | 'dot' | 'none'
+  /** Settings → Notifications; see server/notifications.js. */
+  notifications?: Notifications
   /** How many seconds Z can take a message back after Send; 5 unless set. */
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */
@@ -185,6 +191,11 @@ export type Settings = {
   /** Settings → AI, as the server shows it; it changes through PUT /api/ai, not with the rest. */
   ai?: AiState
 }
+/**
+ * Which new mail notifies: on, with a sound, from everyone, in every account but those `left` out, unless set otherwise;
+ * with `from` 'people', only mail from someone the user has written to.
+ */
+export type Notifications = { on?: boolean; sound?: boolean; from?: 'everyone' | 'people'; left?: string[] }
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
 export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'

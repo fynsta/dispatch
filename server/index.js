@@ -19,6 +19,7 @@ import * as log from './log.js'
 import * as mail from './mail.js'
 import * as mailbox from './mailbox.js'
 import * as mute from './mute.js'
+import { badgeOf, toNotify } from './notifications.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
 import { contactsOf, personOf } from './person.js'
@@ -37,20 +38,22 @@ import { writing } from './write.js'
 
 /**
  * Serves the UI and its API on 127.0.0.1; every API call carries the token handed to the window that opens the UI.
- * New mail is announced to `onNewMail` and to the UI, through `broadcast`, which the caller may use too, or `tell`, which
- * holds what it says until a window listens; `move(items, to)` moves messages as /api/move does;
+ * New mail is announced to the UI, through `broadcast`, which the caller may use too, or `tell`, which holds what it says
+ * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say; what the Dock
+ * shows of unread mail, as Settings → General says, to `onBadge(text)`; `move(items, to)` moves messages as /api/move does;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`.
  * With `keepLog` it writes what it does to the log in the app data folder (see log.js), and with `keepCache` it keeps a copy
  * of mail there, which lists, conversations and search read first (see CACHE.md); most tests leave both off.
  * The Mac app passes `desktop`, what only it can do: `quickLook(filename, content)` shows a file in Quick Look, and
- * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, and `theme(theme)`
+ * `mailApp.isDefault()` and `mailApp.makeDefault()` ask and make it the app that opens mail links, `login.on()` and
+ * `login.set(on)` whether it opens as the user logs in, and `theme(theme)`
  * shows the window light, dark or as the system is, as Settings → Appearance says, and `keys(changed)` shows in the menu
  * bar the keys Settings → Shortcuts gave its commands. `print(html, allowed, title)` shows
  * the print dialog for a page the UI made, and `pdf(html, allowed)` makes a PDF of one; either loads from the web only
  * the addresses in `allowed`. `windows.open(id)` opens a draft in a window of its own, which reads it from
  * /api/windows/:id, and `windows.close(id)` closes that window; `windows.main()` opens the main window if none is.
  */
-export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onUnread, onNewMail, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -74,7 +77,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   async function unreadCounts() {
     const counts = await perAccount('unread', listAccounts(), async (account) => ({ accountId: account.id, unread: await mail.unread(account) }))
     const total = counts.reduce((sum, c) => sum + (c.unread ?? 0), 0)
-    onUnread?.(total)
+    onBadge?.(badgeOf(settings(), total))
     // The feeds count apart, in all of them and in each: the Dock's count is mail's.
     return { total, accounts: Object.fromEntries(counts.map((c) => [c.accountId, c.unread ?? 0])), feeds: feedsOn() ? feeds.unread() : {} }
   }
@@ -122,7 +125,8 @@ export async function startServer({ port, token = randomBytes(24).toString('base
         if (!messages.length) return
         broadcast({ type: 'mail', accountId: account.id })
         calendarNews(account.id)
-        onNewMail?.(account, messages)
+        const notified = toNotify(settings(), account, messages, writtenTo)
+        if (notified.messages.length) onNewMail?.(account, notified.messages, { sound: notified.sound })
         schedule.answered(account, messages)
       }, changed)
       if (swept.has(account.id)) return
@@ -791,16 +795,22 @@ export async function startServer({ port, token = randomBytes(24).toString('base
   app.get('/api/settings', (req, res) => res.json(shownSettings()))
 
   // What the Mac app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
-  // cannot (null), printing, PDFs and drafts in windows of their own.
+  // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
-    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf), windows: Boolean(desktop?.windows) }),
+    res.json({ quickLook: Boolean(desktop?.quickLook), mailApp: mailApp(), login: desktop?.login ? desktop.login.on() : null, print: Boolean(desktop?.print), pdf: Boolean(desktop?.pdf), windows: Boolean(desktop?.windows) }),
   )
 
   app.post('/api/desktop/mail-app', (req, res) => {
     if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the Mac app can open mail links.' })
     desktop.mailApp.makeDefault()
     res.json({ mailApp: mailApp() })
+  })
+
+  app.post('/api/desktop/login', (req, res) => {
+    if (!desktop?.login) return res.status(404).json({ error: 'Only the Mac app can open at login.' })
+    desktop.login.set(req.body.on === true)
+    res.json({ login: desktop.login.on() })
   })
 
   app.post('/api/quicklook', async (req, res) => {
@@ -834,6 +844,7 @@ export async function startServer({ port, token = randomBytes(24).toString('base
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
+    if ('badge' in req.body) unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
     res.json(shownSettings())
     if (!req.body.signatures) return
     for (const account of listAccounts().filter((a) => a.kind === 'google')) {

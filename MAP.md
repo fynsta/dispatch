@@ -81,8 +81,10 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   listed in `Shortcuts.tsx` (the ? sheet), rebound in `KeySettings.tsx`.
 - Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
   lists).
-- Settings window: `Settings.tsx` (sections in `Section`; General, Appearance, Views), with each section's own file
-  above. Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
+- Settings window: `Settings.tsx` (sections in `Section`; General, Notifications, Appearance, Views, which holds
+  Feeds' `FeedSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
+  (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `onBadge`); opening at login: `main.js` (`login`).
+  Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Appearance and theme: `appearance.ts`; splash: `splash.ts` and `ui/index.html`; tooltips: `Tooltip.tsx`;
   toolbar buttons: `Toolbar.tsx`.
 
