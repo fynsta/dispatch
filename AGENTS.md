@@ -52,7 +52,7 @@ To show your change:
    `click` with a visible pointer, `drag` to drag something by it, `field`, `top`, `row`, `pickFiles` in place of the file picker, `network(false)` and `network(true)` to take the mail servers away and back). Return what you
    saw at each step (`seen.push(…)`), so the printed result proves the state the video shows.
 2. If it needs particular mail, put `<feature>.seed.json` beside it (same shape as
-   `forgotten-attachment.seed.json`: the account, its signature, inbox messages); otherwise `seed.mjs` seeds two.
+   `forgotten-attachment.seed.json`: the account, its signature, inbox messages, and `others`, more accounts without mail); otherwise `seed.mjs` seeds two.
 3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
    look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or
    captions out of step. Fix and run again until it is right.

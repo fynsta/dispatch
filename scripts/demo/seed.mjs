@@ -41,6 +41,9 @@ for (let tries = 0; !account; tries++) {
 }
 if (seed.signature) await api('settings', { signatures: { [account.id]: seed.signature } })
 
+// `others`: more accounts ({ name, email }) on the same servers, without mail of their own.
+for (const other of seed.others ?? []) await api('accounts', { ...other, username: other.email, password: 'pass', ...servers })
+
 // `ai`: Settings → AI on, with Anthropic as the provider, which ai-stub.mjs stands in for, a made-up key and `style`.
 if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, key: 'sk-ant-demo-4f2a', style: seed.ai.style ?? '' }, 'PUT')
 

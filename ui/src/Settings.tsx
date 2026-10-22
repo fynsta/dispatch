@@ -193,7 +193,10 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
     <div className="notifications">
       <h2>Notifications</h2>
       <Switch label="Notify of new mail" checked={on} onChange={(on) => set({ on })} />
-      <Hint>While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify.</Hint>
+      <Hint>
+        While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are
+        macOS’s, in System Settings → Notifications → Dispatch.
+      </Hint>
 
       {on && (
         <>
@@ -223,7 +226,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           )}
         </>
       )}
-      <Hint>Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.</Hint>
     </div>
   )
 }
