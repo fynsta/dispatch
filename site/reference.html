@@ -477,7 +477,7 @@ npm run package</code></pre>
               expired, or nobody vouches for it.
             </p>
             <p>
-              Add your certificate in the account's settings: on a Mac, pick one of those already in your Keychain, where Mail finds them too, and its key stays
+              Add your certificate in the account's settings, under Advanced: on a Mac, pick one of those already in your Keychain, where Mail finds them too, and its key stays
               there, so macOS decides whether Dispatch may use it and asks you once (choose Always Allow to be asked no more); or take the <code>.p12</code>
               file your school or company gives you, or Keychain Access exports, with its password. Mail encrypted to you then opens as any other, and what you send from its address goes signed. The composer's Signed button, or
               <kbd>⌘⇧S</kbd>, sends a message unsigned; turning off <em>Sign new mail with it</em> in the account's settings makes that the default. Decrypted
@@ -492,7 +492,7 @@ npm run package</code></pre>
             </p>
             <h3>PGP</h3>
             <p>
-              In the account's settings, <em>Make a key</em> makes a PGP key for its address, and <em>Add key…</em> takes the secret key another app exports,
+              In the account's settings, under Advanced, <em>Make a key</em> makes a PGP key for its address, and <em>Add key…</em> takes the secret key another app exports,
               with its passphrase. Mail from that address then carries your public key in an Autocrypt header, so the apps of people who get it can encrypt
               their answers; <em>Copy public key</em> gives it to anyone else. Mail encrypted to your key opens as any other, whether it is PGP/MIME or the
               armoured blocks older apps put in the text, and a signature says who signed it, or that it was signed with a key Dispatch doesn't have for the

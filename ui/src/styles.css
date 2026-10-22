@@ -1839,6 +1839,21 @@ main {
   margin: var(--s2) 0;
 }
 
+/* Rarely needed settings, folded away. */
+.account-settings .advanced > summary {
+  cursor: pointer;
+  margin-top: var(--s4);
+  font-weight: 600;
+}
+
+.account-settings .advanced > h3 {
+  margin-top: var(--s3);
+}
+
+.account-settings .muted.block {
+  display: block;
+}
+
 /* The identities in the Keychain, one to use. */
 .keychain-identities {
   display: flex;

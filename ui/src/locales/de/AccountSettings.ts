@@ -8,6 +8,7 @@ export default {
   Signature: 'Signatur',
   'No signature': 'Keine Signatur',
   'Added below new messages, replies and forwards from this account.': 'Wird unter neue E-Mails, Antworten und Weiterleitungen aus diesem Konto gesetzt.',
+  Advanced: 'Erweitert',
   'With the mail on the server': 'Bei den E-Mails auf dem Server',
   'Auto-reply…': 'Automatische Antwort …',
   'Filters…': 'Filter …',

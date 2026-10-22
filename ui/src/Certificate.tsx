@@ -106,8 +106,10 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
             <input type="checkbox" checked={certificate.sign} disabled={busy} onChange={(e) => setSigning(e.target.checked)} />
             <span>{t('Sign new mail with it')}</span>
           </label>
-          <p className="muted small hint">{shown(t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.'))}</p>
-          {certificate.keychain && <p className="muted small hint">{t('Its key stays in your Keychain, so macOS decides whether Dispatch may use it, and asks you once. Choose Always Allow to be asked no more.')}</p>}
+          <p className="muted small hint">
+            {shown(t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.'))}
+            {certificate.keychain && ` ${t('Its key stays in your Keychain: macOS asks you once whether Dispatch may use it, and Always Allow stops it.')}`}
+          </p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
             {t('Remove certificate')}
           </button>
@@ -138,14 +140,16 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
           </p>
           {identities.length > 0 && (
             <>
-              <p className="muted small hint">{t('These are in your Keychain, where Mail finds them too. Dispatch signs and opens mail with the key where it is.')}</p>
+              <p className="muted small hint">{t('Or use one from your Keychain, where Mail finds them too:')}</p>
               <ul className="keychain-identities">
                 {identities.map((identity) => (
                   <li key={identity.id}>
                     <ShieldCheck size={15} />
                     <span>
-                      {identity.name ?? identity.addresses[0]} · {identity.addresses.join(', ')}
-                      <span className="muted small"> {identity.issuer ? t('from {issuer}, until {date}', { issuer: identity.issuer, date: day(identity.expires) }) : t('until {date}', { date: day(identity.expires) })}</span>
+                      {identity.name ?? identity.addresses[0]}
+                      <span className="muted small block">
+                        {identity.addresses.join(', ')} · {identity.issuer ? t('from {issuer}, until {date}', { issuer: identity.issuer, date: day(identity.expires) }) : t('until {date}', { date: day(identity.expires) })}
+                      </span>
                     </span>
                     <button type="button" className="ghost" disabled={busy} onClick={() => useFromKeychain(identity.id)}>
                       {t('Use')}

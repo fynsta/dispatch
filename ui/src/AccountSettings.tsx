@@ -132,16 +132,19 @@ export function AccountSettings({
         </>
       )}
 
-      <h3>{t('Signing and encryption')}</h3>
-      <div className="stacked">
-        <span>{t('Certificate (S/MIME)')}</span>
-        <CertificateSettings account={account} onChanged={onCertificate} />
-      </div>
+      <details className="advanced">
+        <summary>{t('Advanced')}</summary>
+        <h3>{t('Signing and encryption')}</h3>
+        <div className="stacked">
+          <span>{t('Certificate (S/MIME)')}</span>
+          <CertificateSettings account={account} onChanged={onCertificate} />
+        </div>
 
-      <div className="stacked">
-        <span>{t('PGP key')}</span>
-        <PgpSettings account={account} onChanged={onCertificate} />
-      </div>
+        <div className="stacked">
+          <span>{t('PGP key')}</span>
+          <PgpSettings account={account} onChanged={onCertificate} />
+        </div>
+      </details>
 
       {account.kind !== 'password' && (
         <>
