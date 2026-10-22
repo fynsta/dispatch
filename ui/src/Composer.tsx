@@ -25,6 +25,8 @@ type Props = {
   snippets: Snippet[]
   /** Whether Write with AI can be asked, on ⌘J: Settings → AI has it on and ready. */
   ai?: boolean
+  /** Whether misspelled words in the subject and the body are underlined: Settings → Writing. */
+  spellcheck?: boolean
   /** Offered with the snippets for `;`; Save as template adds to them, with `onSaveTemplate`. */
   templates?: TemplateInfo[]
   onSaveTemplate?: (name: string, draft: Draft) => Promise<void>
@@ -60,7 +62,7 @@ const nameOf = (offer: Offer) => ('snippet' in offer ? offer.snippet.name : offe
 const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
 export function Composer(props: Props) {
-  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
+  const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
   const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0 } = props
   const [draft, setDraft] = useState(initial)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
@@ -578,12 +580,13 @@ export function Composer(props: Props) {
         )}
         <label className="field">
           <span>{t('Subject')}</span>
-          <input ref={subject} value={draft.subject} onChange={set('subject')} />
+          <input ref={subject} value={draft.subject} onChange={set('subject')} spellCheck={spellcheck} />
         </label>
         {writing && <WriteBar mode={writing.mode} running={running} error={writeError} onAsk={write} onClose={closeWriting} />}
         <textarea
           ref={body}
           value={draft.text}
+          spellCheck={spellcheck}
           readOnly={running}
           onChange={(e) => (set('text')(e), notice(e.target))}
           onSelect={(e) => notice(e.currentTarget)}

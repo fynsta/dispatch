@@ -1,5 +1,8 @@
 export default {
   Writing: 'Schreiben',
+  'Check spelling as you type': 'Rechtschreibung beim Tippen prüfen',
+  'Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are macOS’s.':
+    'Unterstreicht falsch geschriebene Wörter im Betreff und in der Nachricht. Ein Rechtsklick darauf zeigt Vorschläge oder lernt das Wort. Die Sprachen sind die von macOS.',
   Signatures: 'Signaturen',
   'Added below new messages, replies and forwards from the account.': 'Wird unter neue Nachrichten, Antworten und Weiterleitungen von diesem Konto gesetzt.',
   'No signature': 'Keine Signatur',

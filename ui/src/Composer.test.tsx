@@ -87,6 +87,18 @@ describe('saving', () => {
   })
 })
 
+describe('spelling', () => {
+  it('checks the subject and the body, unless Settings → Writing has it off', () => {
+    open()
+    expect(field('Subject')).toHaveAttribute('spellcheck', 'true')
+    expect(document.querySelector('.composer textarea')).toHaveAttribute('spellcheck', 'true')
+    cleanup()
+    open({}, { spellcheck: false })
+    expect(field('Subject')).toHaveAttribute('spellcheck', 'false')
+    expect(document.querySelector('.composer textarea')).toHaveAttribute('spellcheck', 'false')
+  })
+})
+
 describe('sending', () => {
   it('sends with ⌘↵, saved first so the app can remove the draft', async () => {
     const { server, onSend } = open({ to: 'anna@example.com' })

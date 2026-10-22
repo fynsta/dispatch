@@ -2,6 +2,7 @@ import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type Account, type Settings, type Snippet, type TemplateInfo } from './api'
 import { t, tx } from './i18n'
+import { Hint, Switch } from './Settings'
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
 
@@ -18,15 +19,17 @@ type Props = {
   settings: Settings
   templates: TemplateInfo[]
   onSave: (changes: Writing) => void
+  /** Spelling is turned on or off at once, not as the section closes. */
+  onSpellcheck: (on: boolean) => void
   /** The templates as they are after one is renamed or removed, which happens at once. */
   onTemplates: (templates: TemplateInfo[]) => void
 }
 
 /**
- * Each account's signature and the snippets to type with `;`, in Settings; saved as the section closes, however it
- * closes. And the templates saved from the composer, to rename or remove.
+ * Whether the composer checks spelling, saved at once. Each account's signature and the snippets to type with `;`, in
+ * Settings; saved as the section closes, however it closes. And the templates saved from the composer, to rename or remove.
  */
-export function WritingSettings({ accounts, settings, templates, onSave, onTemplates }: Props) {
+export function WritingSettings({ accounts, settings, templates, onSave, onSpellcheck, onTemplates }: Props) {
   const [signatures, setSignatures] = useState(settings.signatures ?? {})
   const [snippets, setSnippets] = useState<Snippet[]>(settings.snippets ?? [])
   const latest = useRef<Writing>({ signatures, snippets })
@@ -45,6 +48,9 @@ export function WritingSettings({ accounts, settings, templates, onSave, onTempl
   return (
     <div className="writing">
       <h2>{t('Writing')}</h2>
+
+      <Switch label={t('Check spelling as you type')} checked={settings.spellcheck !== false} onChange={onSpellcheck} />
+      <Hint>{t('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are macOS’s.')}</Hint>
 
       <h3>{t('Signatures')}</h3>
       <p className="muted small">{t('Added below new messages, replies and forwards from the account.')}</p>

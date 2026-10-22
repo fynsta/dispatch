@@ -226,6 +226,39 @@ describe('links', () => {
   })
 })
 
+describe('spelling', () => {
+  /** Right-clicks in the window, and the menu that opens, if any. */
+  function rightClick(window, params) {
+    fake.Menu.buildFromTemplate.mockClear()
+    window.handlers['context-menu']({}, { misspelledWord: '', dictionarySuggestions: [], ...params })
+    return fake.Menu.buildFromTemplate.mock.results[0]?.value
+  }
+  const popup = vi.fn()
+  beforeEach(() => fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template, popup })))
+  afterEach(() => fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template })))
+
+  it('offers the suggestions for a misspelled word, and to learn it', async () => {
+    await launch()
+    const window = fake.windows[0]
+    window.webContents.replaceMisspelling = vi.fn()
+    window.webContents.session = { addWordToSpellCheckerDictionary: vi.fn() }
+    const menu = rightClick(window, { misspelledWord: 'recieve', dictionarySuggestions: ['receive', 'relieve'] })
+    expect(menu.template.map((i) => i.label ?? i.type)).toEqual(['receive', 'relieve', 'separator', 'Learn Spelling'])
+    expect(popup).toHaveBeenCalledWith({ window })
+    menu.template[0].click()
+    expect(window.webContents.replaceMisspelling).toHaveBeenCalledWith('receive')
+    menu.template[3].click()
+    expect(window.webContents.session.addWordToSpellCheckerDictionary).toHaveBeenCalledWith('recieve')
+  })
+
+  it('says when macOS has no guesses, and leaves other right-clicks to the page', async () => {
+    await launch()
+    const menu = rightClick(fake.windows[0], { misspelledWord: 'qzxv' })
+    expect(menu.template[0]).toEqual({ label: 'No Guesses Found', enabled: false })
+    expect(rightClick(fake.windows[0], {})).toBeUndefined()
+  })
+})
+
 describe('new mail notifications', () => {
   it('shows one per message, by the sender’s name, address or the account', async () => {
     await launch()

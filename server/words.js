@@ -13,6 +13,9 @@ export const GERMAN = {
   Done: 'Erledigt',
   Reply: 'Antworten',
   '“{subject}” could not be marked done: {error}': '„{subject}“ konnte nicht als erledigt markiert werden: {error}',
+  // main.js: spelling, on a right-click.
+  'No Guesses Found': 'Keine Vorschläge',
+  'Learn Spelling': 'Schreibweise lernen',
   // main.js: reminders of events.
   Today: 'Heute',
   'Now, {time}': 'Jetzt, {time}',

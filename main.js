@@ -53,6 +53,7 @@ function openWindow() {
     webPreferences: { sandbox: true, contextIsolation: true },
   })
   keepLinksOut(window)
+  offerSpelling(window)
   window.loadURL(origin)
   return window
 }
@@ -67,6 +68,23 @@ function keepLinksOut(window) {
     if (new URL(url).origin === new URL(origin).origin) return
     event.preventDefault()
     shell.openExternal(url)
+  })
+}
+
+/**
+ * A right-click on a misspelled word, underlined where Settings → Writing has spelling on, offers macOS's suggestions for
+ * it and to learn it; anywhere else, the right-click is the page's.
+ */
+function offerSpelling(window) {
+  window.webContents.on('context-menu', (event, { misspelledWord, dictionarySuggestions }) => {
+    if (!misspelledWord) return
+    const contents = window.webContents
+    Menu.buildFromTemplate([
+      ...dictionarySuggestions.map((word) => ({ label: word, click: () => contents.replaceMisspelling(word) })),
+      ...(dictionarySuggestions.length ? [] : [{ label: t('No Guesses Found'), enabled: false }]),
+      { type: 'separator' },
+      { label: t('Learn Spelling'), click: () => contents.session.addWordToSpellCheckerDictionary(misspelledWord) },
+    ]).popup({ window })
   })
 }
 
@@ -89,6 +107,7 @@ function openDraft(id) {
     webPreferences: { sandbox: true, contextIsolation: true },
   })
   keepLinksOut(window)
+  offerSpelling(window)
   window.on('close', (event) => {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()

@@ -65,6 +65,7 @@ export function ComposeWindow({ id }: { id: string }) {
       signatures={settings.signatures ?? {}}
       snippets={settings.snippets ?? []}
       ai={settings.ai?.ready === true}
+      spellcheck={settings.spellcheck !== false}
       templates={templates}
       onSaveTemplate={saveTemplate}
       onSend={(draft) => done({ draft })}

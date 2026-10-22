@@ -3174,7 +3174,7 @@ export function App() {
             />
           )}
           {overlay.section === 'writing' && (
-            <WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={saveWriting} onTemplates={setTemplates} />
+            <WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={saveWriting} onSpellcheck={(spellcheck) => saveSettings({ spellcheck })} onTemplates={setTemplates} />
           )}
           {overlay.section === 'identities' && <IdentitySettings accounts={accounts} identities={identities} settings={settings} onSave={saveIdentities} />}
           {overlay.section === 'views' && (
@@ -3212,6 +3212,7 @@ export function App() {
           signatures={settings.signatures ?? {}}
           snippets={settings.snippets ?? []}
           ai={settings.ai?.ready === true}
+          spellcheck={settings.spellcheck !== false}
           templates={templates}
           onSaveTemplate={saveTemplate}
           onSend={(draft) => (setComposing(null), send(draft))}

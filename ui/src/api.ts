@@ -215,6 +215,8 @@ export type Settings = {
   badge?: 'count' | 'dot' | 'none'
   /** Settings → Notifications; see server/notifications.js. */
   notifications?: Notifications
+  /** Whether the composer underlines misspelled words, with suggestions on a right-click: Settings → Writing. On unless turned off. */
+  spellcheck?: boolean
   /** How many seconds Z can take a message back after Send; 5 unless set. */
   undoSend?: number
   /** Whether feeds show, in the sidebar and the palette, and are fetched: Settings → Feeds. The server says, set or not. */

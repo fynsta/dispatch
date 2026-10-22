@@ -56,6 +56,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Feature | Server | UI |
 | --- | --- | --- |
 | Composer, attachments, forgotten-attachment check | `/api/drafts`, `/api/attachments` | `Composer.tsx`, `forgotten.ts` |
+| Spelling: on or off, suggestions on a right-click | `main.js` (`offerSpelling`) | `Writing.tsx` (the switch), `Composer.tsx` (`spellcheck`) |
 | Markdown → HTML mail, quotes | `format.js` | `markdown.ts` (editing shortcuts) |
 | Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
 | Sending, Undo | `send.js`, `/api/send` | `App.tsx` (`send`) |

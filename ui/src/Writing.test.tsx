@@ -14,8 +14,9 @@ const accounts: Account[] = [
 function setup(settings: Settings = {}, templates: TemplateInfo[] = []) {
   const onSave = vi.fn()
   const onTemplates = vi.fn()
-  const view = render(<WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={onSave} onTemplates={onTemplates} />)
-  return { onSave, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
+  const onSpellcheck = vi.fn()
+  const view = render(<WritingSettings accounts={accounts} settings={settings} templates={templates} onSave={onSave} onSpellcheck={onSpellcheck} onTemplates={onTemplates} />)
+  return { onSave, onSpellcheck, onTemplates, view, close: () => view.unmount(), user: userEvent.setup() }
 }
 
 describe('WritingSettings', () => {
@@ -97,5 +98,19 @@ describe('WritingSettings', () => {
       expect(server.requests('DELETE templates/t1')).toHaveLength(1)
       expect(onTemplates).toHaveBeenLastCalledWith([])
     })
+  })
+
+  it('turns spelling off and on at once, on unless set off', async () => {
+    const { onSpellcheck, onSave, user } = setup()
+    const spelling = screen.getByRole('switch', { name: 'Check spelling as you type' })
+    expect(spelling).toBeChecked()
+    await user.click(spelling)
+    expect(onSpellcheck).toHaveBeenCalledWith(false)
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('shows spelling off where it was turned off', () => {
+    setup({ spellcheck: false })
+    expect(screen.getByRole('switch', { name: 'Check spelling as you type' })).not.toBeChecked()
   })
 })
