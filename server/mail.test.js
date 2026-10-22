@@ -221,12 +221,13 @@ describe('Outlook’s folders', () => {
     ...IMAP_FOLDERS,
     { path: 'INBOX/Newsletters' },
     { path: 'Verlauf der Unterhaltung' },
+    { path: 'Postausgang' },
     { path: 'Kalender' },
     { path: 'Kalender/Geburtstage' },
     { path: 'Kontakte' },
     { path: 'Notizen' },
   ]
-  const MAIL = { 'me/mailFolders': [{ id: 'in', displayName: 'Posteingang', childFolderCount: 1 }, { id: 'v', displayName: 'Verlauf der Unterhaltung' }], 'me/mailFolders/in/childFolders': [{ id: 'n', displayName: 'Newsletters' }] }
+  const MAIL = { 'me/mailFolders': [{ id: 'in', displayName: 'Posteingang', childFolderCount: 1 }, { id: 'v', displayName: 'Verlauf der Unterhaltung' }, { id: 'o', displayName: 'Postausgang' }], 'me/mailFolders/in/childFolders': [{ id: 'n', displayName: 'Newsletters' }] }
   let graphFolders
   let refuse
   const asked = vi.fn()
@@ -246,8 +247,9 @@ describe('Outlook’s folders', () => {
       const path = new URL(url).pathname.replace('/v1.0/', '')
       asked(path)
       if (refuse) return new Response(JSON.stringify({ error: { message: 'Access is denied.' } }), { status: 403 })
-      if (path === 'me/mailFolders/inbox') return Response.json({ id: 'in' })
-      if (path === 'me/mailFolders/archive') return Response.json({ id: 'ar' })
+      const builtIn = { inbox: 'in', conversationhistory: 'v', outbox: 'o' }[path.replace('me/mailFolders/', '')]
+      if (builtIn) return Response.json({ id: builtIn })
+      if (/^me\/mailFolders\/[a-z]+$/.test(path)) return new Response(JSON.stringify({ error: { message: 'Not found.' } }), { status: 404 })
       return Response.json({ value: graphFolders[path] ?? [] })
     })
   })
@@ -256,6 +258,20 @@ describe('Outlook’s folders', () => {
 
   it('shows only the folders Graph lists as mail, and those with a role', async () => {
     expect((await mail.folders(outlookAccount())).map((f) => f.path)).toEqual(['INBOX', 'Sent', 'Drafts', 'Archive', 'Junk', 'Trash', 'INBOX/Newsletters', 'Verlauf der Unterhaltung'])
+  })
+
+  it('gives Outlook’s own folders a role, which keeps them from being changed, and leaves out its Outbox', async () => {
+    const account = outlookAccount()
+    const folders = await mail.folders(account)
+    expect(folders.find((f) => f.path === 'Verlauf der Unterhaltung').role).toBe('history')
+    expect(folders.find((f) => f.path === 'INBOX/Newsletters').role).toBeNull()
+    await expect(mail.deleteFolder(account, 'Verlauf der Unterhaltung')).rejects.toThrow('stays as it is')
+  })
+
+  it('says why the server won’t delete a folder with folders it doesn’t show', async () => {
+    const account = outlookAccount()
+    host.refuseDelete = 'The mailbox has inferiors.'
+    await expect(mail.deleteFolder(account, 'INBOX/Newsletters')).rejects.toThrow('me@northwind.test’s server won’t delete INBOX/Newsletters: it holds folders the server doesn’t show.')
   })
 
   it('shows them all while Graph refuses, and asks again only later', async () => {

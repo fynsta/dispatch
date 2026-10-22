@@ -54,10 +54,14 @@ export async function graph(account, path, { method = 'GET', body } = {}) {
 }
 
 const FOLDERS_TTL = 10 * 60_000
+// Graph's names for the folders Exchange makes in every mailbox, which no one can delete or rename, and that IMAP lists
+// under the names they got in the mailbox's language.
+const BUILT_IN = ['inbox', 'drafts', 'sentitems', 'deleteditems', 'junkemail', 'archive', 'outbox', 'conversationhistory', 'syncissues', 'conflicts', 'localfailures', 'serverfailures']
 const graphFolderCache = new Map() // account id → { byPath, byId, at }
 
 /**
- * Graph's folder IDs by the folder paths IMAP gives the folders, and the other way round. Graph lists only mail folders,
+ * Graph's folder IDs by the folder paths IMAP gives the folders, and the other way round, and which are Outlook's own
+ * (`builtIn`, ID → Graph's name for it). Graph lists only mail folders,
  * where Outlook's IMAP also lists the mailbox's calendars, contacts, tasks and notes. `fresh` asks again rather than
  * answering from the last ten minutes.
  */
@@ -82,8 +86,16 @@ export async function graphFolders(account, { fresh = false } = {}) {
     }
   }
   await walk('me/mailFolders', [''])
-  const archive = await graph(account, 'me/mailFolders/archive?$select=id').catch(() => null)
-  const found = { byPath, byId, archive: archive?.id ?? null, at: Date.now() }
+  // Outlook's own folders, by their IDs; a mailbox may not have each.
+  const builtIn = new Map()
+  await Promise.all(
+    BUILT_IN.map(async (name) => {
+      const folder = await graph(account, `me/mailFolders/${name}?$select=id`).catch(() => null)
+      if (folder) builtIn.set(folder.id, name)
+    }),
+  )
+  const archive = [...builtIn].find(([, name]) => name === 'archive')?.[0] ?? null
+  const found = { byPath, byId, builtIn, archive, at: Date.now() }
   graphFolderCache.set(account.id, found)
   return found
 }

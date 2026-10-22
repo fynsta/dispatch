@@ -25,6 +25,11 @@ describe('sidebarFolders', () => {
     expect(listed(list)).toEqual(['Inbox', 'Projects', '  Budget', '  Pitch Night', '    Venue', 'projects 9', 'projects 10', 'Projects-Old'])
   })
 
+  it('names Outlook’s Conversation History in English, among the user’s own folders by that name', () => {
+    const list = [folder('INBOX', 'inbox'), folder('Verlauf der Unterhaltung', 'history'), folder('Clients'), folder('Receipts')]
+    expect(listed(list)).toEqual(['Inbox', 'Clients', 'Conversation History', 'Receipts'])
+  })
+
   it('starts a tree with a folder in one that is not listed, or that has a role', () => {
     const list = [folder('INBOX', 'inbox'), folder('INBOX.Receipts', null, 'INBOX'), folder('[Gmail]/Important', null, '[Gmail]')]
     expect(listed(list)).toEqual(['Inbox', 'Important', 'Receipts'])

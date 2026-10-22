@@ -115,6 +115,8 @@ export class FakeHost {
     this.connections = [] // every client made, connected or not
     this.calls = [] // { client, name, path, args }
     this.refuseCreate = new Set()
+    // What the host answers every DELETE with, refusing it, if set.
+    this.refuseDelete = null
     this.refuseMove = false
     this.failConnect = 0
     this.down = false
@@ -411,6 +413,7 @@ export class FakeImapFlow extends EventEmitter {
   async mailboxDelete(path) {
     this.record('mailboxDelete', path)
     this.host.box(path)
+    if (this.host.refuseDelete) throw Object.assign(new Error('Command failed'), { responseText: this.host.refuseDelete })
     if ([...this.host.mailboxes.keys()].some((p) => p.startsWith(`${path}/`))) throw new Error(`Mailbox has children, delete them first: ${path}`)
     this.host.mailboxes.delete(path)
     return { path }

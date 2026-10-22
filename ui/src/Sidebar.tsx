@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Check, ChevronRight, CircleAlert, CircleDot, Clock, CloudOff, FileText, Folder as FolderIcon, Inbox, Mails, MessagesSquare, PanelLeftClose, Plus, RefreshCw, Rss, Send, Settings2, ShieldAlert, Star, Trash2, Users, type LucideIcon } from 'lucide-react'
 import { isValidElement, useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactElement } from 'react'
 import { accountName, CONTACTS, FEEDS, hueOf, type Account, type Folder } from './api'
 import { FeedIcon } from './Feeds'
@@ -19,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   all: Mails,
   spam: ShieldAlert,
   trash: Trash2,
+  history: MessagesSquare,
 }
 // Until an account's folders are listed, its inbox is there to go to.
 const INBOX_ONLY: Folder[] = [{ path: 'INBOX', name: 'INBOX', role: 'inbox' }]

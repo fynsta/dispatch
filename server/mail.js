@@ -178,23 +178,47 @@ export async function folders(account) {
 const graphMissing = new Map() // account id → when Graph last couldn't list its folders
 const notMail = new Map() // account id → the paths of folders Graph didn't list, when it was last asked
 
+// Outlook's own folders, which Exchange keeps from being deleted or renamed, by Graph's names for them: the role each has,
+// for those IMAP may not mark, and null for those Outlook shows only in its list of every folder, which Dispatch leaves out
+// too. Exchange's Outbox holds only what Outlook itself has yet to send.
+const OUTLOOK_ROLES = {
+  inbox: 'inbox',
+  drafts: 'drafts',
+  sentitems: 'sent',
+  deleteditems: 'trash',
+  junkemail: 'spam',
+  archive: 'archive',
+  conversationhistory: 'history',
+  outbox: null,
+  syncissues: null,
+  conflicts: null,
+  localfailures: null,
+  serverfailures: null,
+}
+
 /**
  * Outlook's IMAP lists every folder of the mailbox, its calendars, contacts, tasks, notes and journal too, with nothing
- * to tell them from mail; Microsoft Graph lists only the mail folders, so those are the ones Dispatch shows. Folders with
- * a role stay whatever Graph says. A folder Graph hasn't seen yet, such as one just made, has it asked again. Until
- * Graph answers (the account's admin may not have allowed it), all of them.
+ * to tell them from mail; Microsoft Graph lists only the mail folders, so those are the ones Dispatch shows, with a role
+ * for Outlook's own. Folders with a role stay whatever Graph says. A folder Graph hasn't seen yet, such as one just made,
+ * has it asked again. Until Graph answers (the account's admin may not have allowed it), all of them.
  */
 async function mailFoldersOnly(account, folders) {
   if (account.kind !== 'microsoft' || graphMissing.get(account.id) > Date.now() - 10 * 60_000) return folders
   try {
     const known = notMail.get(account.id)
-    let { byPath } = await graphFolders(account, { fresh: !known })
-    const unlisted = () => folders.filter((f) => !f.role && !byPath.has(f.path.toLowerCase()))
-    if (known && unlisted().some((f) => !known.has(f.path))) ({ byPath } = await graphFolders(account, { fresh: true }))
+    let graphed = await graphFolders(account, { fresh: !known })
+    const unlisted = () => folders.filter((f) => !f.role && !graphed.byPath.has(f.path.toLowerCase()))
+    if (known && unlisted().some((f) => !known.has(f.path))) graphed = await graphFolders(account, { fresh: true })
     graphMissing.delete(account.id)
     const hidden = new Set(unlisted().map((f) => f.path))
     notMail.set(account.id, hidden)
-    return folders.filter((f) => !hidden.has(f.path))
+    return folders.flatMap((f) => {
+      if (hidden.has(f.path)) return []
+      const name = graphed.builtIn.get(graphed.byPath.get(f.path.toLowerCase()))
+      if (!name) return [f]
+      const role = OUTLOOK_ROLES[name]
+      return role === null ? [] : [{ ...f, role: f.role ?? role }]
+    })
   } catch (error) {
     graphMissing.set(account.id, Date.now())
     log.warn('graph: could not list the mail folders', { ...about(account), error })
@@ -390,7 +414,11 @@ export async function deleteFolder(account, path) {
 export async function deleteFoldersOnServer(account, paths, gone = () => {}) {
   await inMailbox(account, 'INBOX', async (client) => {
     for (const p of paths) {
-      await client.mailboxDelete(p)
+      await client.mailboxDelete(p).catch((error) => {
+        // Exchange answers so for a folder with others in it that it doesn't list, such as Teams' in its own folders.
+        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(`${account.email}’s server won’t delete ${p}: it holds folders the server doesn’t show.`)
+        throw error
+      })
       gone(p)
     }
   })

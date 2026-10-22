@@ -10,11 +10,13 @@ export const ROLE_NAMES: Record<string, string> = {
   all: 'All mail',
   spam: 'Spam',
   trash: 'Trash',
+  // Outlook's, where Teams keeps its chats; it goes among the user's own folders, as in Outlook, but no one can change it.
+  history: 'Conversation History',
 }
 // The order the sidebar lists them in, as Gmail and Outlook do.
 const ROLE_ORDER = ['inbox', 'starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'spam', 'trash']
 
-export const folderName = (f: Folder) => (f.role ? ROLE_NAMES[f.role] : f.name)
+export const folderName = (f: Folder) => (f.role && ROLE_NAMES[f.role]) || f.name
 
 /** The items in the order saved, those not in it after them in the order they came in. */
 export function inOrder<T>(items: T[], key: (item: T) => string, order: string[] = []): T[] {
@@ -43,7 +45,7 @@ export function sidebarFolders(list: Folder[], order?: string[]): { folder: Fold
   const roles = ROLE_ORDER.flatMap((role) => list.filter((f) => f.role === role))
   const own = list.filter((f) => !hasRole(f))
   const paths = new Set(own.map((f) => f.path))
-  const byName = (a: Folder, b: Folder) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+  const byName = (a: Folder, b: Folder) => folderName(a).localeCompare(folderName(b), undefined, { numeric: true, sensitivity: 'base' })
   const children = (parent: string | null) => own.filter((f) => (parent === null ? !f.parent || !paths.has(f.parent) : f.parent === parent)).sort(byName)
   const tree = (siblings: Folder[], depth: number, parent: string | null): { folder: Folder; depth: number; parent: string | null }[] =>
     inOrder(siblings, (f) => f.path, order).flatMap((folder) => [
