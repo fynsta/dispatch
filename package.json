@@ -16,7 +16,7 @@
     "helper": "mkdir -p dist/helper && swiftc -O -target \"$(uname -m)-apple-macos12\" native/reminders.swift -o dist/helper/dispatch-reminders",
     "package:windows": "vite build && electron-builder --win --publish never",
     "package:linux": "vite build && electron-builder --linux --publish never",
-    "test": "vitest run --project server --project ui",
+    "test": "node scripts/test.mjs",
     "test:watch": "vitest --project server --project ui",
     "test:servers": "test/servers.sh",
     "speech": "scripts/build-speech.sh"

@@ -6,6 +6,8 @@ process.env.TZ = 'Europe/Berlin'
 
 export default defineConfig({
   test: {
+    // Beside other agents' runs on one Mac, a worker for every core starves them all; each file still gets a worker of its own.
+    maxWorkers: 4,
     projects: [
       {
         test: {
