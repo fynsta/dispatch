@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
@@ -8,7 +8,7 @@ import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'server' | 'advanced'
 
 /** The sections, in groups under a heading each, the first group's with none. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -25,6 +25,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     sections: [
       { id: 'accounts', label: phrase('Accounts'), icon: AtSign },
       { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
+      { id: 'booking', label: phrase('Booking'), icon: CalendarClock },
       { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck },
     ],
   },
@@ -74,6 +75,9 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Accounts'), section: 'accounts', also: 'add account email server password color name' },
   { label: phrase('Signing and encryption'), section: 'advanced', also: 'pgp s/mime certificate key' },
   { label: phrase('Calendars'), section: 'calendars', also: 'subscriptions ics' },
+  { label: phrase('Your booking link'), section: 'booking', also: 'availability appointment schedule calendly book time free' },
+  { label: phrase('Days off'), section: 'booking', also: 'holidays vacation availability' },
+  { label: phrase('Public address'), section: 'server', also: 'booking domain reverse proxy https' },
   { label: phrase('Tasks'), section: 'tasks', also: 'reminders lists' },
   { label: phrase('Check spelling as you type'), section: 'writing', also: 'spellcheck' },
   { label: phrase('Signatures'), section: 'writing' },
@@ -108,12 +112,27 @@ export function findSettings(query: string): Entry[] {
 /**
  * Settings, a window of sections: the sections down the side, under the search field, ↑ and ↓ going through them, and
  * the one picked, `children`, beside them, with × in the window's corner however far it scrolls. A section saves as it closes or as it changes, so going to another one or closing loses nothing.
+ * Those `hidden` don't show, as Booking without a server people can reach.
  */
-export function SettingsWindow({ section, onSection, onClose, children }: { section: Section; onSection: (section: Section) => void; onClose: () => void; children: ReactNode }) {
+export function SettingsWindow({
+  section,
+  hidden = [],
+  onSection,
+  onClose,
+  children,
+}: {
+  section: Section
+  hidden?: Section[]
+  onSection: (section: Section) => void
+  onClose: () => void
+  children: ReactNode
+}) {
   const tabs = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
-  const found = findSettings(query)
+  const found = findSettings(query).filter((e) => !hidden.includes(e.section))
+  const sections = SECTIONS.filter((s) => !hidden.includes(s.id))
+  const groups = GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !hidden.includes(s.id)) }))
 
   /** Opens the section a result is in and shows its setting there. */
   function open(entry: Entry) {
@@ -139,8 +158,8 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const here = SECTIONS.findIndex((s) => s.id === section)
-    const next = SECTIONS[(here + step + SECTIONS.length) % SECTIONS.length].id
+    const here = sections.findIndex((s) => s.id === section)
+    const next = sections[(here + step + sections.length) % sections.length].id
     onSection(next)
     requestAnimationFrame(() => tabs.current?.querySelector<HTMLElement>(`#settings-${next}`)?.focus())
   }
@@ -197,7 +216,7 @@ export function SettingsWindow({ section, onSection, onClose, children }: { sect
                 )}
               </div>
             ) : (
-              GROUPS.map(({ heading, sections }) => (
+              groups.map(({ heading, sections }) => (
                 <div key={heading ?? ''} role="presentation" className="settings-group">
                   {heading && <div className="settings-heading" aria-hidden>{t(heading)}</div>}
                   {sections.map(({ id, label, icon: Icon }) => (

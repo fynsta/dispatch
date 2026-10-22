@@ -19,4 +19,8 @@ export default {
   'Unlink anyway': 'Trotzdem trennen',
   'Unlinking anyway leaves what the server runs, and your accounts, on it until you link again.': 'Trotzdem trennen lässt, was der Server erledigt, und deine Konten auf ihm, bis du wieder verbindest.',
   'Unlinking brings what the server runs back to this Mac, and takes your accounts off it.': 'Trennen holt, was der Server erledigt, auf diesen Mac zurück und nimmt deine Konten von ihm.',
+  'The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.': 'Die https://-Adresse, unter der andere den Server erreichen, um Zeit mit dir zu buchen. Sie kann sich von der unterscheiden, mit der dieser Mac verbunden ist, etwa eine Domain hinter einem Reverse Proxy. Ohne sie gibt es keine Buchungen.',
+  'A Dispatch server answers there.': 'Dort antwortet ein Dispatch-Server.',
+  'No Dispatch server answered there. People can’t book until it does.': 'Dort hat kein Dispatch-Server geantwortet. Buchen geht erst, wenn er antwortet.',
+  'Taking it away closes every booking link at once.': 'Sie zu entfernen schließt alle Buchungslinks auf einmal.',
 }

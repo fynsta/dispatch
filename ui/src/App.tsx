@@ -91,6 +91,8 @@ import {
   type Summary,
   type Template,
   type TemplateInfo,
+  type BookingLink,
+  type BookingState,
   focusedWindow,
 } from './api'
 import { Composer, carriesFiles, read, type Attaching } from './Composer'
@@ -116,6 +118,7 @@ import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
 import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
 import { ServerSettings } from './ServerSettings'
+import { BookingSettings } from './BookingSettings'
 import { ShortcutSettings } from './KeySettings'
 import { Shortcuts } from './Shortcuts'
 import { ContextMenu } from './ContextMenu'
@@ -187,6 +190,8 @@ type ServerEvent =
   | { type: 'scheduled' }
   | { type: 'outbox' }
   | { type: 'notice'; text: string }
+  // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
+  | { type: 'server' }
   | { type: 'update'; update: Updates }
   | { type: 'calendar' }
   | { type: 'tasks' }
@@ -797,6 +802,8 @@ export function App() {
       refreshOutbox()
     } else if (event.type === 'notice') {
       notify(event.text, false, 6000)
+    } else if (event.type === 'server') {
+      refreshBooking()
     }
   }
   const refreshCalendars = () =>
@@ -806,6 +813,51 @@ export function App() {
   useEffect(() => {
     refreshCalendars()
   }, [])
+
+  // Booking time, once Dispatch has a server people book through (see AVAILABILITY.md); nothing of it shows before.
+  const [booking, setBooking] = useState<BookingState | null>(null)
+  const [shareRequest, setShareRequest] = useState(0)
+  const refreshBooking = () =>
+    api<BookingState>('booking')
+      .then((state) => setBooking((was) => (JSON.stringify(was) === JSON.stringify(state) ? was : state)))
+      .catch(() => {})
+  useEffect(() => {
+    refreshBooking()
+  }, [])
+  const bookable = booking?.available ? booking : null
+
+  function copyBookingLink(url = bookable?.url) {
+    if (!url) return
+    navigator.clipboard
+      .writeText(url)
+      .then(() => notify(t('Copied your booking link')))
+      .catch((e) => notify(e.message))
+  }
+
+  /** ⌘K → Booking links: the open links made from messages, whom they went to and until when, each to close. */
+  async function showBookingLinks() {
+    let links: BookingLink[]
+    try {
+      links = await api<BookingLink[]>('booking/links')
+    } catch (e) {
+      return notify((e as Error).message)
+    }
+    if (!links.length) return notify(t('No booking links made from messages are open.'))
+    const until = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+    setOverlay({
+      name: 'palette',
+      placeholder: t('Close a booking link…'),
+      commands: links.map((link) => ({
+        id: `booking-link ${link.id}`,
+        label: t('Close the link to {who}, open until {until}', { who: link.to.join(', ') || link.id, until: until(link.until) }),
+        group: t('Booking links'),
+        run: () =>
+          api(`booking/links/${encodeURIComponent(link.id)}`, undefined, 'DELETE')
+            .then(() => notify(t('Closed the booking link')))
+            .catch((e) => notify(e.message)),
+      })),
+    })
+  }
   // Another view, picked anywhere, takes the calendar's place, and Tasks'.
   useEffect(() => (setCalendarOpen(false), setTasksOpen(false)), [viewKey])
 
@@ -3549,6 +3601,14 @@ export function App() {
     ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
+    ...(bookable
+      ? [
+          { id: 'copy-booking-link', label: t('Copy booking link'), group: t('Booking'), run: () => copyBookingLink() },
+          { id: 'booking-links', label: t('Booking links'), group: t('Booking'), run: showBookingLinks },
+          { id: 'booking-settings', label: t('Booking settings'), group: t('Settings'), run: () => openSettings('booking') },
+          ...(composing && bookable.personal.open ? [{ id: 'share-availability', label: t('Share availability'), group: t('Booking'), run: () => setShareRequest((n) => n + 1) }] : []),
+        ]
+      : []),
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
@@ -4418,7 +4478,7 @@ export function App() {
       )}
       {overlay?.name === 'ask' && <AskMail onOpen={openFound} onClose={() => setOverlay(null)} voice={settings.voice} />}
       {overlay?.name === 'settings' && (
-        <SettingsWindow section={overlay.section} onSection={(section) => openSettings(section)} onClose={() => setOverlay(null)}>
+        <SettingsWindow section={overlay.section} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), refreshBooking())}>
           {overlay.section === 'general' && (
             <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
@@ -4490,6 +4550,7 @@ export function App() {
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
             />
           )}
+          {overlay.section === 'booking' && <BookingSettings onCopy={copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
           {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
         </SettingsWindow>
@@ -4533,6 +4594,8 @@ export function App() {
           onSendLater={(draft, at) => (setComposing((composingNow.current = null)), sendLater(draft, at))}
           onClose={closeComposer}
           onPopOut={desktop.windows ? (draft) => (setComposing((composingNow.current = null)), openWindow(draft)) : undefined}
+          bookingLink={bookable?.personal.open ? bookable.url : null}
+          shareRequest={shareRequest}
         />
       )}
       {toast && (

@@ -1,6 +1,7 @@
-import { BellRing, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
+import { Availability } from './Availability'
 import { Confirm } from './Confirm'
 import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
@@ -61,6 +62,13 @@ type Props = {
   windowed?: boolean
   /** Changes when the window it is in is asked to close: it closes as Esc would, keeping the draft. */
   closeRequest?: number
+  /**
+   * The user's booking link, once Dispatch has a server people book through (see AVAILABILITY.md): {booking_link} in what
+   * is written becomes it, and Share availability shows.
+   */
+  bookingLink?: string | null
+  /** Changes to open Share availability, as ⌘K asks. */
+  shareRequest?: number
 }
 
 /** What was asked for while a forward's files were on their way, to do once they are in. */
@@ -81,13 +89,16 @@ const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
 export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendLater, onClose } = props
-  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings } = props
+  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0 } = props
   const [draft, setDraft] = useState(initial)
   // The right-click menu of an attached file, by its place in the draft's files.
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
   const [arriving, setArriving] = useState(attaching?.names ?? [])
   const [queued, setQueued] = useState<Queued | null>(null)
   const [discarding, setDiscarding] = useState(false)
+  // Share availability, while it shows; the links for one message it put in, closed if the message is discarded.
+  const [sharing, setSharing] = useState(false)
+  const shared = useRef<string[]>([])
   const [copies, setCopies] = useState(Boolean(initial.cc || initial.bcc))
   const [error, setError] = useState(initialError)
   // What is wrong with the recipients, as sending found; gone as they change.
@@ -166,6 +177,15 @@ export function Composer(props: Props) {
   useEffect(() => {
     if (closeRequest) close()
   }, [closeRequest])
+
+  useEffect(() => {
+    if (shareRequest && bookingLink) setSharing(true)
+  }, [shareRequest])
+
+  // {booking_link}, as a signature, snippet or template puts it in, is the user's booking link.
+  useEffect(() => {
+    if (bookingLink && draft.text.includes('{booking_link}')) setDraft((d) => ({ ...d, text: d.text.replaceAll('{booking_link}', bookingLink) }))
+  }, [draft.text, bookingLink])
 
   useEffect(() => {
     if (windowed) document.title = draft.subject || t('New message')
@@ -764,6 +784,18 @@ export function Composer(props: Props) {
     else onClose(saved.current, true)
   }
 
+  /** Puts what Share availability made where the caret is, on a line of its own. */
+  function shareIn(text: string, id: string) {
+    shared.current.push(id)
+    setSharing(false)
+    const area = body.current
+    const from = area?.selectionStart ?? draft.text.length
+    const to = area?.selectionEnd ?? from
+    const before = draft.text.slice(0, from)
+    const insert = `${before && !before.endsWith('\n') ? '\n' : ''}${text}\n`
+    apply({ from, to, insert, select: [from + insert.length, from + insert.length] })
+  }
+
   function discard() {
     if (isEmpty(draft)) return discarded()
     setDiscarding(true)
@@ -773,6 +805,7 @@ export function Composer(props: Props) {
     done.current = true
     await saving.current
     if (saved.current) api('drafts/discard', saved.current).catch(() => {})
+    for (const id of shared.current) api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE').catch(() => {})
     unkeep()
     onClose()
   }
@@ -1162,6 +1195,9 @@ export function Composer(props: Props) {
           )}
           <Action icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
+          {bookingLink && (
+            <Action icon={<CalendarClock size={15} />} label={t('Share availability')} tip={t('Share availability: a link to book a time with you')} onMouseDown={(e) => e.preventDefault()} onClick={() => setSharing(true)} />
+          )}
           {keyHere && (
             <Action
               icon={<KeyRound size={15} />}
@@ -1224,6 +1260,13 @@ export function Composer(props: Props) {
           choices={picking === 'later' ? sendChoices() : remindChoices()}
           onPick={picking === 'later' ? sendLater : (at) => setDraft((d) => ({ ...d, remind: at.toISOString() }))}
           onClose={() => (setPicking(null), body.current?.focus())}
+        />
+      )}
+      {sharing && (
+        <Availability
+          to={recipients(`${draft.to}, ${draft.cc ?? ''}`).map((r) => (r.match(/<([^>]*)>\s*$/)?.[1] ?? r).trim().toLowerCase()).filter(isAddress)}
+          onInsert={(text, link) => shareIn(text, link.id)}
+          onClose={() => (setSharing(false), body.current?.focus())}
         />
       )}
       {discarding && (

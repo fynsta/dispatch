@@ -37,4 +37,13 @@ describe('Settings search', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(onSection).toHaveBeenCalledWith('appearance')
   })
+
+  it('leaves out a section hidden, as Booking is without a server people reach, and what it holds from the results', () => {
+    const { rerender } = render(<SettingsWindow section="general" hidden={['booking']} onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    expect(screen.queryByRole('tab', { name: 'Booking' })).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'booking link' } })
+    expect(screen.getByText('No setting found.')).toBeTruthy()
+    rerender(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
+    expect(screen.getByRole('button', { name: /Your booking link/ })).toBeTruthy()
+  })
 })

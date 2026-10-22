@@ -15,6 +15,9 @@ export function ServerSettings() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [stuck, setStuck] = useState(false) // unlinking found no server to take back what it runs
+  // The public address as typed, and whether a Dispatch server answered at the one saved.
+  const [address, setAddress] = useState<string | null>(null)
+  const [answers, setAnswers] = useState<boolean | null>(null)
 
   // What it says changes as the Mac hands over and the server answers, so it is asked again while it shows.
   useEffect(() => {
@@ -48,6 +51,22 @@ export function ServerSettings() {
     } catch (e) {
       setError((e as Error).message)
       setStuck(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Saves the address people outside reach the server by, or takes it away with ''. */
+  async function savePublic(value: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      const saved = await api<{ public: string | null; answers: boolean | null }>('server/public', { address: value }, 'PUT')
+      setState((s) => (s?.linked ? { ...s, public: saved.public } : s))
+      setAnswers(saved.answers)
+      setAddress(null)
+    } catch (e) {
+      setError((e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -113,6 +132,33 @@ export function ServerSettings() {
                 : t('Unlinking brings what the server runs back to this Mac, and takes your accounts off it.'),
             )}
           </Hint>
+          <h3>{t('Public address')}</h3>
+          <Hint>{t('The https:// address people outside reach the server by, for booking time with you. It may differ from the one this Mac links to, such as a domain behind a reverse proxy. Without one, booking doesn’t show.')}</Hint>
+          <div className="server-public">
+            <input
+              aria-label={t('Public address')}
+              value={address ?? state.public ?? ''}
+              placeholder="https://book.example.com"
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(e) => setAddress(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && address !== null && (e.preventDefault(), savePublic(address))}
+            />
+            {address !== null && address.trim() !== (state.public ?? '') ? (
+              <button className="primary" disabled={busy} onClick={() => savePublic(address)}>
+                {t('Save')}
+              </button>
+            ) : (
+              state.public && (
+                <button className="ghost" disabled={busy} onClick={() => savePublic('')}>
+                  {t('Remove')}
+                </button>
+              )
+            )}
+          </div>
+          {state.public && answers === true && <p className="setting-status">{t('A Dispatch server answers there.')}</p>}
+          {state.public && answers === false && <p className="setting-warning">{t('No Dispatch server answered there. People can’t book until it does.')}</p>}
+          {state.public && <Hint>{t('Taking it away closes every booking link at once.')}</Hint>}
         </>
       )}
 

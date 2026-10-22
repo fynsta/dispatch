@@ -472,4 +472,11 @@ export default {
   'Delete {list}': '{list} löschen',
   'Its {n} task goes too. This can’t be undone.': 'Ihre {n} Aufgabe wird mitgelöscht. Das lässt sich nicht rückgängig machen.',
   'Its {n} tasks go too. This can’t be undone.': 'Ihre {n} Aufgaben werden mitgelöscht. Das lässt sich nicht rückgängig machen.',
+  'Copied your booking link': 'Buchungslink kopiert',
+  'No booking links made from messages are open.': 'Es sind keine Buchungslinks aus E-Mails offen.',
+  'Close a booking link…': 'Einen Buchungslink schließen …',
+  'Close the link to {who}, open until {until}': 'Den Link an {who} schließen, offen bis {until}',
+  'Booking links': 'Buchungslinks',
+  'Closed the booking link': 'Buchungslink geschlossen',
+  'Booking settings': 'Buchungseinstellungen',
 } satisfies Record<string, string>

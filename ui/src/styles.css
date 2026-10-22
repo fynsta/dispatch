@@ -3439,6 +3439,20 @@ a.file:hover {
   margin-top: var(--s4);
 }
 
+/* Its public address, for booking: the field and Save or Remove beside it. */
+.server-settings h3 {
+  margin-top: var(--s6);
+}
+
+.server-public {
+  display: flex;
+  gap: var(--s2);
+}
+
+.server-public input {
+  flex: 1;
+}
+
 .ghost.danger {
   color: var(--danger);
 }
@@ -7290,4 +7304,178 @@ button.tag.label:hover {
 
 .suggested-task .muted svg {
   vertical-align: -2px;
+}
+
+/* Settings → Booking: the link and its buttons, the week's hours a row a day, and the numbers side by side. */
+.booking-settings h3 {
+  margin: var(--s6) 0 var(--s2);
+}
+
+.booking-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.booking-link code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px var(--s3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+}
+
+.booking-link code.closed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.booking-week {
+  display: grid;
+  gap: var(--s1);
+}
+
+.booking-day {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  min-height: 34px;
+}
+
+.booking-day-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.booking-ranges,
+.booking-range,
+.booking-day-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.booking-ranges {
+  gap: var(--s3);
+}
+
+.booking-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+
+.booking-days-off {
+  list-style: none;
+  margin: 0 0 var(--s2);
+  padding: 0;
+}
+
+.booking-days-off li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s1) 0;
+}
+
+.booking-calendars {
+  display: grid;
+  gap: var(--s1);
+}
+
+.booking-calendars label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.choice [role='checkbox'] {
+  padding: 5px var(--s3);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.choice [role='checkbox'][aria-checked='true'] {
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(25, 33, 39, 0.12);
+}
+
+/* Share availability: two weeks a day to a row, busy times dark over the free ones, light, within the hours. */
+.sheet.availability {
+  width: min(620px, 94vw);
+}
+
+.sheet.availability h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.availability-days {
+  display: grid;
+  gap: 3px;
+  margin-top: var(--s4);
+}
+
+.availability-day {
+  display: grid;
+  grid-template-columns: 110px 1fr 28px;
+  align-items: center;
+  gap: var(--s3);
+  padding: 3px var(--s2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.availability-day:hover:not(:disabled) {
+  background: var(--chip);
+}
+
+.availability-day.out .availability-date {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.availability-day.out .availability-bar,
+.availability-day.none .availability-bar {
+  opacity: 0.35;
+}
+
+.availability-day.none {
+  color: var(--muted);
+}
+
+.availability-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.availability-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.availability-bar .free {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.availability-bar .busy {
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
+.availability-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

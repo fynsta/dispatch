@@ -1,0 +1,63 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Availability } from './Availability'
+
+// Wednesday 21 October 2026, 10:00 in Berlin; free from Thursday to Friday next week, Saturdays and Sundays not.
+const NOW = new Date('2026-10-21T08:00:00Z')
+const free = ['2026-10-22', '2026-10-23', '2026-10-26', '2026-10-27'].flatMap((day) => [
+  { start: `${day}T08:00:00.000Z`, end: `${day}T08:30:00.000Z` },
+  { start: `${day}T12:00:00.000Z`, end: `${day}T12:30:00.000Z` },
+])
+const settings = { lengths: [30, 60] }
+
+let posted: unknown[]
+beforeEach(() => {
+  vi.setSystemTime(NOW)
+  posted = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url).replace(/^\/api\//, '')
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+      if (path === 'booking') return json({ available: true, settings, personal: { id: 'fynn-abc234', open: true }, url: 'https://book.example.com/book/fynn-abc234' })
+      if (path.startsWith('booking/free')) return json({ free, busy: [{ start: '2026-10-22T09:00:00.000Z', end: '2026-10-22T10:00:00.000Z', allDay: false }], hours: { 1: [['09:00', '17:00']] }, zone: 'Europe/Berlin' })
+      if (path === 'booking/links') {
+        posted.push(JSON.parse(String(init?.body)))
+        return json({ id: 'o-7hq2mw', url: 'https://book.example.com/book/o-7hq2mw', made: '', until: '', length: 30, days: [], to: [] })
+      }
+      return new Response('{}', { status: 404 })
+    }),
+  )
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const settle = () => act(async () => {})
+
+describe('Share availability', () => {
+  it('shows two weeks, offers the days with free times, and puts in a link for the days left', async () => {
+    const onInsert = vi.fn()
+    render(<Availability to={['anna@example.com']} onInsert={onInsert} onClose={() => {}} />)
+    await settle()
+    await settle()
+    const days = screen.getAllByRole('button', { name: /Oct|Nov/ })
+    expect(days).toHaveLength(14)
+    expect(days.filter((d) => !(d as HTMLButtonElement).disabled)).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: /23/ }))
+    expect(screen.getByRole('button', { name: /23/ }).getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(screen.getByRole('switch', { name: 'Also as text' }))
+    fireEvent.click(screen.getByRole('button', { name: /Put in/ }))
+    await settle()
+    expect(posted).toEqual([{ length: 30, days: ['2026-10-22', '2026-10-26', '2026-10-27'], to: ['anna@example.com'] }])
+    const [text] = onInsert.mock.calls[0]
+    expect(text.split('\n')).toEqual(['Pick a time that suits you: https://book.example.com/book/o-7hq2mw', '', expect.stringMatching(/^- Thu.*22.*10:00.*–10:30/), expect.stringMatching(/^- Mon.*26.*09:00.*–09:30/), expect.stringMatching(/^- Tue.*27/)])
+  })
+
+  it('asks the server again for another length', async () => {
+    render(<Availability to={[]} onInsert={() => {}} onClose={() => {}} />)
+    await settle()
+    await settle()
+    fireEvent.click(screen.getByRole('radio', { name: '1 h' }))
+    await settle()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain('/api/booking/free?length=60')
+  })
+})

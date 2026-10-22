@@ -351,7 +351,34 @@ export type Sizes = { sidebar?: number; list?: number; listHeight?: number; pers
  */
 export type ServerState =
   | { linked: false }
-  | { linked: true; url: string; reachable: boolean | null; error: string | null; at: string | null; accounts: number; jobs: number; waiting: number }
+  | { linked: true; url: string; public: string | null; reachable: boolean | null; error: string | null; at: string | null; accounts: number; jobs: number; waiting: number }
+/**
+ * Settings → Booking (see AVAILABILITY.md): `hours` by weekday, 0 Sunday, wall times; `daysOff` days, YYYY-MM-DD; `notice`,
+ * `lengths` and `gap` in minutes, `ahead` in days; `busyIn` the calendars that count, null for all shown; `bookedIn` the one
+ * a booking goes into; `title` with {name} for the booker's; `place` 'meeting' for a Meet or Teams link, else where.
+ */
+export type BookingSettings = {
+  hours: Record<number, [string, string][]>
+  daysOff: { from: string; to: string }[]
+  notice: number
+  ahead: number
+  perDay: number | null
+  lengths: number[]
+  gap: number
+  busyIn: string[] | null
+  bookedIn: string | null
+  title: string
+  place: string
+  notes: string
+  name: string
+  line: string
+}
+/** Booking, once there is a server with a public address: the settings, and the user's own link. */
+export type BookingState = { available: false } | { available: true; settings: BookingSettings; personal: { id: string; open: boolean }; url: string }
+/** A link for one message, open until `until`, for meetings of `length` minutes on `days` (all, when none), sent `to`. */
+export type BookingLink = { id: string; url: string; made: string; until: string; length: number; days: string[]; to: string[] }
+/** What the picker shows: the free times, what is busy, the hours by weekday and the zone they are in. */
+export type FreeTimes = { free: { start: string; end: string }[]; busy: { start: string; end: string; allDay: boolean }[]; hours: Record<number, [string, string][]>; zone: string }
 export type AiProvider = 'anthropic' | 'openai' | 'gemini' | 'other'
 /**
  * Settings → AI: the provider and model, `url` for another server, `style` (how the user writes), the account IDs `left` out,

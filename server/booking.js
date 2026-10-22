@@ -157,12 +157,21 @@ export function times(id, length, now = Date.now()) {
   return freeTimes(s, { busy: busyFor(data, now), booked: booked(data), now, length: Number(length), days: link.days })
 }
 
-/** The free times for the Mac's picker, for a length and the days it shows. */
+/**
+ * For the Mac's picker: the free times for a meeting of `length` minutes, what is busy (times only), the hours of each
+ * weekday and the zone they are in.
+ */
 export function free(length, now = Date.now()) {
   const data = load(now)
-  if (!data.settings) return []
+  if (!data.settings) return { free: [], busy: [], hours: {}, zone: 'UTC' }
   const s = settingsOf(data)
-  return freeTimes(s, { busy: busyFor(data, now), booked: booked(data), now, length: Number(length) })
+  const busy = busyFor(data, now)
+  return {
+    free: freeTimes(s, { busy, booked: booked(data), now, length: Number(length) }),
+    busy: busy.map(({ start, end, allDay }) => ({ start, end, allDay: Boolean(allDay) })),
+    hours: s.hours,
+    zone: s.zone || 'UTC',
+  }
 }
 
 /** Why a booking was refused, as the page says it: 'closed', 'taken', 'later' or 'form'. */
