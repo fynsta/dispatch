@@ -26,6 +26,13 @@ const field = (name: string) =>
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 const type = (element: Element, value: string) => fireEvent.change(element, { target: { value } })
 const status = () => document.querySelector('.composer-foot .muted')?.textContent
+// Saving to Drafts says so only by a faint mark, named for screen readers.
+// What became of the draft the composer closed, which it hands over as it closes.
+const stored = (onClose: { mock: { calls: unknown[][] } }) => {
+  expect(onClose.mock.calls).toHaveLength(1)
+  return onClose.mock.calls[0][0] as Promise<unknown>
+}
+const mark = () => document.querySelector('.composer-foot .draft-mark')?.getAttribute('aria-label')
 const offered = () => screen.queryAllByRole('option').map((o) => o.querySelector('strong')!.textContent)
 const chosen = () => screen.queryAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')?.querySelector('strong')?.textContent
 
@@ -44,7 +51,7 @@ describe('saving', () => {
     await act(() => vi.advanceTimersByTimeAsync(500))
     expect(server.requests('POST drafts')).toHaveLength(1)
     expect(server.requests('POST drafts')[0].body).toEqual({ ...blank, subject: 'Hello' })
-    await waitFor(() => expect(status()).toBe('Saved'))
+    await waitFor(() => expect(mark()).toBe('Saved'))
 
     type(field('Subject')!, 'Hello again')
     await act(() => vi.advanceTimersByTimeAsync(2000))
@@ -62,16 +69,18 @@ describe('saving', () => {
     expect(server.requests('POST drafts').map((c) => c.body.subject)).toEqual(['Hello'])
   })
 
-  it('says it is saving, and when saving failed', async () => {
+  it('marks that it is saving, and says when saving failed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server } = open()
     let fail = () => {}
     server.on('POST drafts', () => new Promise((_, reject) => (fail = () => reject(new Refusal('me@example.com has no Drafts folder.')))))
     type(field('Subject')!, 'Hello')
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(status()).toBe('Saving…')
+    expect(mark()).toBe('Saving…')
+    expect(status()).toBeUndefined()
     await act(async () => fail())
     await waitFor(() => expect(status()).toBe('Not saved: me@example.com has no Drafts folder.'))
+    expect(mark()).toBeUndefined()
   })
 
   it('saves nothing while there is nothing but the signature', async () => {
@@ -81,7 +90,7 @@ describe('saving', () => {
     type(body(), `  ${signature}  `)
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST drafts')).toHaveLength(0)
-    expect(status()).toBeUndefined()
+    expect(mark()).toBeUndefined()
   })
 
   it('deletes the copy in Drafts once all that was written is taken out again, rather than save it empty', async () => {
@@ -95,7 +104,7 @@ describe('saving', () => {
     expect(server.requests('POST drafts')).toHaveLength(1)
     expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(await stored(onClose)).toEqual({ saved: undefined })
     expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
@@ -108,7 +117,7 @@ describe('saving', () => {
     type(body(), '')
     fireEvent.change(field('From')!, { target: { value: 'a2' } })
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(await stored(onClose)).toEqual({ saved: undefined })
     expect(server.requests('POST drafts').map((r) => r.body.accountId)).toEqual(['a1'])
     expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
   })
@@ -128,9 +137,9 @@ describe('saving', () => {
     ])
   })
 
-  it('says a draft it carries on with is saved', () => {
+  it('marks a draft it carries on with as saved', () => {
     open({ subject: 'Packing list', saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } })
-    expect(status()).toBe('Saved')
+    expect(mark()).toBe('Saved')
   })
 })
 
@@ -147,14 +156,31 @@ describe('spelling', () => {
 })
 
 describe('sending', () => {
-  it('sends with ⌘↵, saved first so the app can remove the draft', async () => {
+  it('sends with ⌘↵ at once, without saving to Drafts first', async () => {
     const { server, onSend } = open({ to: 'anna@example.com' })
     type(field('Subject')!, 'Plans')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
-    const saved = server.requests('POST drafts')[0].result
-    expect(saved).toEqual({ accountId: 'a1', folder: 'Drafts', uid: expect.any(Number) })
-    expect(onSend).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', subject: 'Plans', saved })
+    expect(onSend).toHaveBeenCalledWith({ ...blank, to: 'anna@example.com', subject: 'Plans' }, expect.any(Promise))
+    expect(server.requests('POST drafts')).toHaveLength(0)
+    expect(mark()).toBeUndefined()
+  })
+
+  it('hands over the copy in Drafts that a save under way makes, for the app to remove once sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onSend } = open({ to: 'anna@example.com' })
+    let finish = () => {}
+    server.on('POST drafts', () => new Promise((resolve) => (finish = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 9 }))))
+    type(field('Subject')!, 'Plans')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(mark()).toBe('Saving…')
+    type(field('Subject')!, 'Plans for Friday')
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(onSend).toHaveBeenCalledTimes(1)
+    const [draft, saved] = onSend.mock.calls[0]
+    expect(draft).toEqual({ ...blank, to: 'anna@example.com', subject: 'Plans for Friday' })
+    finish()
+    await expect(saved).resolves.toEqual({ accountId: 'a1', folder: 'Drafts', uid: 9 })
+    expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
   it('sends with the button, and with Ctrl+Enter', async () => {
@@ -213,14 +239,14 @@ describe('signing', () => {
     fireEvent.keyDown(body(), { key: 'S', metaKey: true, shiftKey: true })
     expect(sign()).toHaveAccessibleName('Unsigned')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: false })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: false }), expect.any(Promise)))
   })
 
   it('starts unsigned where the account’s settings say so, and offers nothing without a certificate for the address', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Plans' }, { accounts: [{ ...signer, smime: { addresses: ['me@example.com'], sign: false } }] })
     await userEvent.setup().click(sign()!)
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: true })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ sign: true }), expect.any(Promise)))
     cleanup()
     open({}, { accounts: [{ ...signer, smime: { addresses: ['other@example.com'], sign: true } }] })
     expect(sign()).not.toBeInTheDocument()
@@ -238,9 +264,9 @@ describe('encrypting', () => {
     expect(lock()).toHaveAccessibleName('Encrypted')
     expect(lock()).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(server.requests('GET encryption')[0]?.params.get('addresses')).toBe('anna@example.com'))
+    await waitFor(() => expect(server.requests('POST drafts')[0]?.body).toMatchObject({ encrypt: true }), { timeout: 3000 })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: true })))
-    expect(server.requests('POST drafts')[0].body).toMatchObject({ encrypt: true })
+    expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: true }), expect.any(Promise))
   })
 
   it('names the recipients it can’t be encrypted to, and doesn’t send until they go or it goes unencrypted', async () => {
@@ -253,7 +279,7 @@ describe('encrypting', () => {
     expect(onSend).not.toHaveBeenCalled()
     await userEvent.setup().click(lock()!)
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ to: 'Anna <anna@example.com>, ben@example.com' })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ to: 'Anna <anna@example.com>, ben@example.com' }), expect.any(Promise)))
     expect(onSend.mock.calls[0][0].encrypt).toBeUndefined()
   })
 
@@ -271,7 +297,7 @@ describe('encrypting', () => {
     await waitFor(() => expect(screen.queryByText(/no PGP key/)).not.toBeInTheDocument())
     await waitFor(() => expect(server.requests('GET encryption').length).toBeGreaterThan(1))
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: false })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ encrypt: true, sign: false }), expect.any(Promise)))
   })
 
   it('attaches the account’s public key as a file, and takes it off again, only with a PGP key for the address it is from', async () => {
@@ -319,7 +345,7 @@ describe('protecting with a password', () => {
     await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1), { timeout: 4000 })
     expect(server.requests('POST drafts')[0].body.protect).toBeUndefined()
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: { password } })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: { password } }), expect.any(Promise)))
   })
 
   it('takes the place of encryption that can’t reach everyone, and the other way round', async () => {
@@ -333,7 +359,7 @@ describe('protecting with a password', () => {
     expect(protect()).toHaveAttribute('aria-pressed', 'false')
     fireEvent.keyDown(body(), { key: 'L', metaKey: true, shiftKey: true })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: expect.anything() })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ protect: expect.anything() }), expect.any(Promise)))
     expect(onSend.mock.calls[0][0].encrypt).toBeUndefined()
   })
 })
@@ -353,18 +379,18 @@ describe('asking for a read receipt', () => {
     expect(receipt()).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(receipt())
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ receipt: true })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ receipt: true }), expect.any(Promise)))
   })
 })
 
 describe('sending later', () => {
-  it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
-    const { server, onSendLater, onSend } = open({ subject: 'Hi' })
+  it('opens the picker with ⌘⇧↵, and picking passes the draft and the time at once', async () => {
+    const { onSendLater, onSend } = open({ subject: 'Hi' })
     type(field('To')!, 'anna@example.com')
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true, shiftKey: true })
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     await waitFor(() => expect(onSendLater).toHaveBeenCalledTimes(1))
-    expect(onSendLater).toHaveBeenCalledWith({ ...blank, subject: 'Hi', to: 'anna@example.com', saved: server.requests('POST drafts')[0].result }, parse('tomorrow 9am'))
+    expect(onSendLater).toHaveBeenCalledWith({ ...blank, subject: 'Hi', to: 'anna@example.com' }, parse('tomorrow 9am'), expect.any(Promise))
     expect(onSend).not.toHaveBeenCalled()
   })
 
@@ -436,7 +462,7 @@ describe('kept on this Mac', () => {
     })
     type(body(), 'Written offline')
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined, true))
+    await expect(stored(onClose)).resolves.toEqual({ kept: true })
     expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'Written offline' }), open: false })
   })
 
@@ -444,7 +470,7 @@ describe('kept on this Mac', () => {
     const { server, onClose } = open({ kept: 'k1' })
     type(body(), 'Some thoughts')
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result))
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
     expect(server.requests('DELETE kept/k1')).toHaveLength(1)
   })
 
@@ -461,35 +487,60 @@ describe('kept on this Mac', () => {
 })
 
 describe('closing', () => {
+  it('closes with Escape at once, and saves to Drafts after', async () => {
+    const { server, onClose } = open()
+    let finish = () => {}
+    server.on('POST drafts', () => new Promise((resolve) => (finish = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 9 }))))
+    type(field('Subject')!, 'Hello')
+    fireEvent.keyDown(field('Subject')!, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1))
+    finish()
+    await expect(onClose.mock.calls[0][0]).resolves.toEqual({ saved: { accountId: 'a1', folder: 'Drafts', uid: 9 } })
+  })
+
+  it('discards at once, removing from Drafts the copy a save under way makes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onClose } = open()
+    let finish = () => {}
+    server.on('POST drafts', () => new Promise((resolve) => (finish = () => resolve({ accountId: 'a1', folder: 'Drafts', uid: 9 }))))
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(mark()).toBe('Saving…')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
+    expect(onClose).toHaveBeenCalledWith()
+    finish()
+    await waitFor(() => expect(server.requests('POST drafts/discard')[0]?.body).toEqual({ accountId: 'a1', folder: 'Drafts', uid: 9 }))
+  })
+
   it('keeps the draft when Escape closes', async () => {
     const { server, onClose } = open()
     type(field('Subject')!, 'Hello')
     fireEvent.keyDown(field('Subject')!, { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
-    expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result)
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
   })
 
   it('keeps the draft when ✕ closes', async () => {
     const { server, onClose } = open()
     type(body(), 'Some thoughts')
     fireEvent.click(screen.getByTitle(/^Close and keep the draft/))
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
     expect(server.requests('POST drafts')[0].body.text).toBe('Some thoughts')
-    expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0].result)
   })
 
   it('closes a draft that has not changed without saving it again', async () => {
     const saved = { accountId: 'a1', folder: 'Drafts', uid: 7 }
     const { server, onClose } = open({ subject: 'Packing list', saved })
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(saved))
+    await expect(stored(onClose)).resolves.toEqual({ saved })
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
   it('closes an empty message without keeping anything', async () => {
     const { server, onClose } = open()
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
@@ -518,7 +569,7 @@ describe('closing', () => {
     fireEvent.change(field('From')!, { target: { value: 'a2' } })
     await act(() => vi.advanceTimersByTimeAsync(5000))
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
@@ -567,7 +618,7 @@ describe('fields', () => {
     expect(body()).toHaveValue('Hi\n\n-- \nMe')
     fireEvent.change(field('From')!, { target: { value: 'a1 help@example.com' } })
     fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
-    return waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'a1', from: 'help@example.com' })))
+    return waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'a1', from: 'help@example.com' }), expect.any(Promise)))
   })
 
   it('keeps the address a draft was written from', () => {
@@ -825,7 +876,8 @@ describe('a window of its own', () => {
     type(body(), 'See you at noon')
     expect(onClose).not.toHaveBeenCalled()
     rerender(composer(1))
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(server.requests('POST drafts')[0]?.result))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    expect(await stored(onClose)).toEqual({ saved: server.requests('POST drafts')[0].result })
     expect(server.requests('POST drafts')[0].body).toEqual({ ...blank, text: 'See you at noon' })
   })
 })
@@ -950,7 +1002,7 @@ describe('find and replace', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Replace all/ }))
     expect(body().value).toBe('the plan')
     fireEvent.keyDown(replacer(), { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ text: 'the plan' })))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ text: 'the plan' }), expect.any(Promise)))
   })
 })
 
@@ -1151,9 +1203,10 @@ describe('a forward’s attachments, on their way', () => {
     expect(onClose).not.toHaveBeenCalled()
     await way.arrive([q3])
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    const result = await stored(onClose)
     const [save] = server.requests('POST drafts')
     expect(save.body.attachments).toEqual([q3])
-    expect(onClose).toHaveBeenCalledWith(save.result)
+    expect(result).toEqual({ saved: save.result })
   })
 
   it('sends later once they are in', async () => {
@@ -1191,7 +1244,7 @@ describe('a forward’s attachments, on their way', () => {
     expect(document.querySelector('.file:not(.arriving)')).toHaveTextContent('q3.pdf')
     await act(() => vi.advanceTimersByTimeAsync(2500))
     fireEvent.keyDown(body(), { key: 'Escape' })
-    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 

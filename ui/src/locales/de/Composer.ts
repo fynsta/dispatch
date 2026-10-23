@@ -3,6 +3,8 @@ export default {
   'The attachments could not be added: {error}': 'Die Anhänge konnten nicht hinzugefügt werden: {error}',
   'New message': 'Neue E-Mail',
   'Saving…': 'Sichern …',
+  'Saving to Drafts…': 'In „Entwürfe“ sichern …',
+  'Saved to Drafts': 'In „Entwürfe“ gesichert',
   'Not saved: {error}': 'Nicht gesichert: {error}',
   'Add at least one recipient.': 'Füge mindestens einen Empfänger hinzu.',
   '“{address}”': '„{address}“',

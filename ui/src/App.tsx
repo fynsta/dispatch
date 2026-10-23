@@ -2398,8 +2398,8 @@ export function App() {
           spellcheck={settings.spellcheck !== false}
           templates={templates}
           onSaveTemplate={saveTemplate}
-          onSend={(draft) => (closed(), send(draft))}
-          onSendLater={(draft, at) => (closed(), sendLater(draft, at))}
+          onSend={(draft, saved) => (closed(), send(draft, undefined, saved))}
+          onSendLater={(draft, at, saved) => (closed(), sendLater(draft, at, undefined, saved))}
           onClose={closeComposer}
           onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}
           bookingLink={bookable?.personal.open ? bookable.url : null}

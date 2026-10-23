@@ -73,9 +73,11 @@ export function ComposeWindow({ id }: { id: string }) {
         spellcheck={settings.spellcheck !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}
-        onSend={(draft) => done({ draft })}
-        onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
-        onClose={() => done({})}
+        // The draft goes to the main window, which sends it, once a save under way has its copy in Drafts to remove.
+        onSend={(draft, saving) => saving.then((saved) => done({ draft: { ...draft, saved } }))}
+        onSendLater={(draft, at, saving) => saving.then((saved) => done({ draft: { ...draft, saved }, at: at.toISOString() }))}
+        // Its window stays until the draft is stored, which it would cut short.
+        onClose={(stored) => stored ? stored.then(() => done({})) : done({})}
       />
       <Tooltip />
     </>

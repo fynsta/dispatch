@@ -511,7 +511,7 @@ describe('sending', () => {
 
     await act(async () => arrive())
     await toasted('Sending…')
-    expect(server.requests('POST drafts')[0].body.attachments).toEqual(contents)
+    expect(server.requests('POST drafts')).toHaveLength(0)
     await act(() => vi.advanceTimersByTimeAsync(5000))
     expect(server.requests('POST send')[0].body).toMatchObject({ to: 'carla@example.com', attachments: contents })
   })
@@ -525,8 +525,7 @@ describe('sending', () => {
     await userEvent.type(screen.getByPlaceholderText(/^Send later…/), 'tomorrow 9am{Enter}')
     const at = parse('tomorrow 9am')!
     await waitFor(() => expect(server.requests('POST schedule')).toHaveLength(1))
-    const saved = server.requests('POST schedule')[0].body.draft.saved
-    expect(saved).toEqual({ accountId: 'a1', folder: 'Drafts', uid: expect.any(Number) })
+    expect(server.requests('POST drafts')).toHaveLength(0)
     expect(server.requests('POST schedule')[0].body).toMatchObject({ draft: { accountId: 'a1', to: 'ben@example.com', subject: 'Plans' }, at: at.toISOString() })
     await toasted(`Scheduled for ${inSentence(at)}`)
     expect(screen.queryByText('Plans')).toBeNull()

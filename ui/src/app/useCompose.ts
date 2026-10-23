@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
 import type { Bodies } from '../bodies'
-import { read, type Attaching } from '../Composer'
+import { read, type Attaching, type Stored } from '../Composer'
 import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from '../drafts'
 import { t } from '../i18n'
 import { parseMailto, type MailLink } from '../mailto'
@@ -235,9 +235,10 @@ export function useCompose({
 
   /**
    * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
-   * `back`, as to the window of its own it was sent from; one that was not sent goes back there too.
+   * `back`, as to the window of its own it was sent from; one that was not sent goes back there too. `saving` is the
+   * copy in Drafts the composer was still saving as it closed, for the send to remove.
    */
-  function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
+  function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
     const delay = (settings.undoSend ?? 5) * 1000
     // The conversation the draft is in shows it on its way, and once sent as sent: the copy it was saved as, or the one of
     // the open conversation that answers what it answers, as Gmail's All Mail has it while Drafts has another.
@@ -248,19 +249,21 @@ export function useCompose({
     const update = (change: Partial<Outgoing> | null) =>
       setOutgoing((list) => (change ? list.map((o) => (o.key === going.key ? { ...o, ...change } : o)) : list.filter((o) => o.key !== going.key)))
     setOutgoing((list) => [...list, going])
+    const settled = saving ? saving.then((saved) => ({ ...draft, saved })) : Promise.resolve(draft)
     const undo: Undo = {
       run: () => {
         clearTimeout(timer)
         update(null)
-        back(draft)
+        settled.then((draft) => back(draft))
         notify(t('Sending undone'))
       },
     }
     const timer = setTimeout(async () => {
       forget(undo)
+      const sending = await settled
       try {
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
-        const { warning, queued, messageId } = await api<{ warning?: string; queued?: boolean; messageId?: string }>('send', draft)
+        const { warning, queued, messageId } = await api<{ warning?: string; queued?: boolean; messageId?: string }>('send', sending)
         if (queued) update({ state: 'waiting' })
         else {
           update({ state: 'sent', messageId, at: new Date().toISOString() })
@@ -285,7 +288,7 @@ export function useCompose({
         if (draft.saved) refreshUnread()
       } catch (e) {
         update(null)
-        back(draft, (e as Error).message)
+        back(sending, (e as Error).message)
       }
     }, delay)
     remember(undo)
@@ -293,7 +296,8 @@ export function useCompose({
   }
 
   /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
-  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
+  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
+    if (saving) draft = { ...draft, saved: await saving }
     try {
       const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
       remember({ run: () => editScheduled(id) })
@@ -323,8 +327,10 @@ export function useCompose({
     }
   }
 
-  function closeComposer(saved?: Saved, kept?: boolean) {
+  /** Closes at once; what became of the draft says so once it is stored. */
+  async function closeComposer(stored?: Promise<Stored>) {
     setComposing((composingNow.current = null))
+    const { saved, kept } = (await stored) ?? {}
     if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
     else if (saved) notify(t('Saved to Drafts'))
     if (viewRole === 'drafts') load()

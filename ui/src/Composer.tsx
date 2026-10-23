@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { Availability } from './Availability'
@@ -24,6 +24,8 @@ import { computer } from './platform'
 
 /** A forward's files, named at once and on their way: sending, sending later and closing wait for them. */
 export type Attaching = { names: string[]; files: Promise<Attachment[] | Error> }
+/** What became of a draft closed: saved in Drafts, or kept on this Mac until Drafts can take it. */
+export type Stored = { saved?: Saved; kept?: boolean }
 
 type Props = {
   draft: Draft
@@ -49,15 +51,18 @@ type Props = {
   templates?: TemplateInfo[]
   onSaveTemplate?: (name: string, draft: Draft) => Promise<void>
   error?: string
-  /** Sending is the app's: it waits a few seconds, in which it can be undone. */
-  onSend: (draft: Draft) => void
-  /** Sending later is the app's too. */
-  onSendLater: (draft: Draft, at: Date) => void
   /**
-   * Closed with the draft saved where `saved` says, or discarded with nothing saved; `kept` when Drafts could not take it
-   * as it was last written, and it is kept on this Mac until it can.
+   * Sending is the app's: it waits a few seconds, in which it can be undone. The composer closes at once, without saving
+   * what was written since; `saved` is the copy in Drafts once a save already under way is done, for the app to remove.
    */
-  onClose: (saved?: Saved, kept?: boolean) => void
+  onSend: (draft: Draft, saved: Promise<Saved | undefined>) => void
+  /** Sending later is the app's too. */
+  onSendLater: (draft: Draft, at: Date, saved: Promise<Saved | undefined>) => void
+  /**
+   * Closed at once, with `stored` what becomes of the draft as it is saved after: in Drafts where `saved` says, or `kept`
+   * on this Mac when Drafts could not take it as it was last written, until it can; none when it was discarded.
+   */
+  onClose: (stored?: Promise<Stored>) => void
   /** Where drafts can have windows of their own: closed here, saved, to go on in one. */
   onPopOut?: (draft: Draft) => void
   /** In a window of its own, it is all the window shows, and the window's title is its subject. */
@@ -105,7 +110,9 @@ export function Composer(props: Props) {
   const [error, setError] = useState(initialError)
   // What is wrong with the recipients, as sending found; gone as they change.
   const [addressError, setAddressError] = useState('')
-  const [status, setStatus] = useState(initial.saved ? t('Saved') : '')
+  const [status, setStatus] = useState('')
+  // Saving to Drafts shows as a faint mark, not in words: turning while it saves, a check once it has.
+  const [inDrafts, setInDrafts] = useState<'saving' | 'saved' | null>(initial.saved ? 'saved' : null)
   // Which time is being picked: when to send, or when the message comes back if nobody answers.
   const [picking, setPicking] = useState<'later' | 'remind' | null>(null)
   const [typing, setTyping] = useState<Typing | null>(null)
@@ -415,28 +422,33 @@ export function Composer(props: Props) {
   async function unsave() {
     if (!saved.current) return
     try {
-      await api('drafts/discard', saved.current)
+      // With the ID it is kept by, for the server to forget the copies it saved of it.
+      await api('drafts/discard', { ...saved.current, ...(kept && { kept }) })
       saved.current = undefined
       lastSaved.current = ''
+      setInDrafts(null)
       setStatus('')
     } catch {}
   }
 
-  function save(d: Draft) {
+  /** Saves to Drafts, once what is being saved has been; `last` as the composer closes, after which nothing else is. */
+  function save(d: Draft, last = false) {
     saving.current = saving.current.then(async () => {
-      if (done.current) return
+      if (done.current && !last) return
       if (isEmpty(d)) return unsave()
       const content = contentOf(d)
       if (content === lastSaved.current) return
-      setStatus(t('Saving…'))
+      setInDrafts('saving')
       try {
         // Encrypted only where the account has a certificate for the address it is from, as sending would be.
         // Its password is never saved: a draft is kept as it was written.
         saved.current = await api<Saved>('drafts', { ...d, ...(!certified(d) && { encrypt: undefined }), protect: undefined, saved: saved.current })
         lastSaved.current = content
-        setStatus(t('Saved'))
+        setInDrafts('saved')
+        setStatus('')
       } catch (e) {
         const error = (e as Error).message
+        setInDrafts(null)
         setStatus(kept ? computer(t('Kept on this Mac, not in Drafts: {error}', { error })) : t('Not saved: {error}', { error }))
       }
     })
@@ -575,23 +587,29 @@ export function Composer(props: Props) {
     if (where === 'files') files.current?.click()
   }
 
-  async function send() {
+  function send() {
     if (!addressed()) return
     const about = concern()
     if (about) return setAsking({ about, then: 'send' })
     if (arriving.length) return setQueued({ then: 'send' })
-    await save(draft)
-    done.current = true
-    if (kept) await keep(draft)
-    onSend(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current }))
+    onSend(...going())
   }
 
-  async function sendLater(at: Date) {
+  function sendLater(at: Date) {
     if (arriving.length) return setQueued({ then: 'later', at })
-    await save(draft)
+    const [d, saved] = going()
+    onSendLater(d, at, saved)
+  }
+
+  /**
+   * The draft as it goes, at once: nothing more is saved to Drafts, which sending empties, while this Mac keeps it until
+   * it has gone; and the copy in Drafts a save already under way makes, once it is made.
+   */
+  function going(): [Draft, Promise<Saved | undefined>] {
     done.current = true
-    if (kept) await keep(draft)
-    onSendLater(named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current }), at)
+    if (kept) keep(draft)
+    const d = named({ ...draft, ...(canSign && { sign: signing }), encrypt: encrypting || undefined, protect: protecting ? draft.protect : undefined, saved: saved.current })
+    return [d, saving.current.then(() => saved.current)]
   }
 
   /** Saved, and on in a window of its own. */
@@ -806,17 +824,18 @@ export function Composer(props: Props) {
    * Closing keeps the draft in Drafts. One Drafts cannot take now, as offline, is kept on this Mac, and goes to Drafts
    * once it can.
    */
-  async function close() {
+  function close() {
     if (arriving.length) return setQueued({ then: 'close' })
     const d = latest.current
-    await save(d)
     done.current = true
-    // An empty one is no draft, and nothing of it is kept on this Mac.
-    const inDrafts = contentOf(d) === lastSaved.current || isEmpty(d)
-    if (inDrafts) unkeep()
-    else if (kept) await keep(d, false)
-    if (inDrafts || !kept) onClose(saved.current)
-    else onClose(saved.current, true)
+    const stored = save(d, true).then(async (): Promise<Stored> => {
+      // An empty one is no draft, and nothing of it is kept on this Mac.
+      const inDrafts = contentOf(d) === lastSaved.current || isEmpty(d)
+      if (inDrafts) unkeep()
+      else if (kept) await keep(d, false)
+      return inDrafts || !kept ? { saved: saved.current } : { saved: saved.current, kept: true }
+    })
+    onClose(stored)
   }
 
   /** Puts what Share availability made where the caret is, on a line of its own. */
@@ -836,10 +855,10 @@ export function Composer(props: Props) {
     setDiscarding(true)
   }
 
-  async function discarded() {
+  /** Closes at once; the copy in Drafts goes once a save under way has made it. */
+  function discarded() {
     done.current = true
-    await saving.current
-    if (saved.current) api('drafts/discard', saved.current).catch(() => {})
+    saving.current.then(() => saved.current && api('drafts/discard', saved.current).catch(() => {}))
     for (const id of shared.current) api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE').catch(() => {})
     unkeep()
     onClose()
@@ -1308,6 +1327,11 @@ export function Composer(props: Props) {
           )}
           <span className="spacer" />
           {(queued || status) && <span className="muted small">{queued ? t('Waiting for the attachments…') : status}</span>}
+          {inDrafts && !queued && !status && (
+            <span className="draft-mark" role="img" aria-label={inDrafts === 'saving' ? t('Saving…') : t('Saved')} title={inDrafts === 'saving' ? t('Saving to Drafts…') : t('Saved to Drafts')}>
+              {inDrafts === 'saving' ? <span className="spinner" /> : <Check size={13} />}
+            </span>
+          )}
           <Action icon={<Trash2 size={15} />} label={t('Discard')} tip={t('Discard the draft')} onClick={discard} />
         </div>
       </div>
