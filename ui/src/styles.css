@@ -4784,13 +4784,54 @@ summary {
   color: var(--accent);
 }
 
-.invite.cancelled .invite-icon,
-.invite.cancelled strong {
-  color: var(--muted);
+/* A meeting called off: a tile, what it was struck through, and what can still be done at the right. */
+.invite.cancelled {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--s4);
+}
+
+.invite-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+  color: var(--danger);
+}
+
+.invite.cancelled .invite-what {
+  min-width: 14em;
+  gap: 1px;
+  font-size: var(--text);
+  line-height: 1.4;
+}
+
+.invite-state {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--danger);
 }
 
 .invite.cancelled strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--fg);
   text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+
+.invite-when,
+.invite-gone {
+  color: var(--muted);
+}
+
+.invite-gone {
+  flex: none;
+  font-size: var(--text-sm);
 }
 
 .invite-what {
@@ -4824,10 +4865,7 @@ summary {
 }
 
 .invite-remove {
-  margin-top: var(--s2);
-}
-
-.invite-remove button {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--s1);

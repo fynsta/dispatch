@@ -1,4 +1,4 @@
-import { CalendarDays, Trash2 } from 'lucide-react'
+import { CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, displayName, itemOf, query, type Invite, type Message, type Occurrence, type Person, type Summary } from './api'
 import { locale, phrase, t, tn } from './i18n'
@@ -133,6 +133,7 @@ export function InviteCard({
     }
   }
 
+  if (invite.cancelled) return <CancelledCard invite={invite} onShow={onShow} onRemove={onRemove} gone={gone} />
   return (
     <div className={invite.cancelled ? 'invite cancelled' : 'invite'}>
       <CalendarDays size={18} className="invite-icon" />
@@ -176,18 +177,6 @@ export function InviteCard({
               .join(' · ')}
           </div>
         )}
-        {gone ? (
-          <div className="muted small">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</div>
-        ) : (
-          invite.event &&
-          onRemove && (
-            <div className="invite-remove">
-              <button className="ghost" onClick={() => onRemove(invite)}>
-                <Trash2 size={14} /> {t('Remove from calendar')}
-              </button>
-            </div>
-          )
-        )}
         {error && <div className="error">{error}</div>}
       </div>
       {askable && (
@@ -198,6 +187,42 @@ export function InviteCard({
             </button>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A meeting called off: what it was and when, struck through, and at the right what can still be done, Remove from
+ * calendar while it is there, or that it is not there or was removed.
+ */
+function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onShow?: (invite: Invite) => void; onRemove?: (invite: Invite) => void; gone?: 'removed' | 'absent' }) {
+  const title = <strong>{invite.summary || t('Untitled event')}</strong>
+  return (
+    <div className="invite cancelled">
+      <span className="invite-badge" aria-hidden="true">
+        <CalendarX2 size={18} />
+      </span>
+      <div className="invite-what">
+        <span className="invite-state">{t('Cancelled')}</span>
+        {onShow ? (
+          <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
+            {title}
+          </button>
+        ) : (
+          title
+        )}
+        <span className="invite-when">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+      </div>
+      {gone ? (
+        <span className="invite-gone">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</span>
+      ) : (
+        invite.event &&
+        onRemove && (
+          <button className="ghost invite-remove" onClick={() => onRemove(invite)}>
+            <Trash2 size={14} /> {t('Remove from calendar')}
+          </button>
+        )
       )}
     </div>
   )
