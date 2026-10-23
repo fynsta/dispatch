@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Done, snooze, many at once, filters and an auto-reply." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Triage, filters and auto-reply · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Triage, filters and auto-reply<span>.</span></h1>
+          <p class="bio">Done, snooze, many at once, filters and an auto-reply.</p>
+        </section>
+
+
+        <section id="triage">
+          <div class="section-heading"><h2>Triage</h2></div>
+          <div class="prose">
+            <p>Each key acts on the selected conversation, the open one, or all the picked ones.</p>
+            <p>
+              A right-click on a conversation in the list offers the same with the mouse, each item with its key beside it: open, mark read or unread, star, done,
+              move, label (on Gmail), snooze, mute, make a task, unsubscribe, mark as spam and delete. It selects the conversation first; on one of the picked
+              ones it acts on all of them. Only a conversation has this menu: a right-click on empty space shows none. Like every menu in Dispatch, it
+              grows out of the pointer and fades once you pick something; with macOS set to reduce motion, it simply appears.
+            </p>
+            <table>
+              <tbody>
+                <tr><td><kbd>E</kbd></td><td><strong>Done.</strong> Archives it: out of the inbox, into Done (Archive, or Gmail's All Mail). Greyed out in Sent, All mail, Done, Spam and Trash, where there is nothing to mark done.</td></tr>
+                <tr><td><kbd>H</kbd></td><td><strong>Snooze</strong> until later. See below.</td></tr>
+                <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td><strong>Delete</strong>, to Trash. What is in Trash already goes for good, so there it asks first, and can't be undone.</td></tr>
+                <tr><td><kbd>S</kbd></td><td><strong>Star</strong> or unstar.</td></tr>
+                <tr><td><kbd>⇧U</kbd></td><td><strong>Mark read or unread.</strong></td></tr>
+                <tr><td><kbd>V</kbd></td><td><strong>Move to folder</strong>, picked by typing its name; a name no folder has makes that folder.</td></tr>
+                <tr><td><kbd>L</kbd></td><td><strong>Label</strong>, on Gmail: puts labels on it and takes them off, without moving it. See Gmail labels.</td></tr>
+                <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
+                <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.</td></tr>
+                <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done. A message that came through a list also says <strong>Unsubscribe</strong> beside its sender’s address, which does the same.</td></tr>
+                <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, label, star or read change, and a send for five seconds after it, or as long as Settings → General says. <kbd>⌘Z</kbd> does the same.</td></tr>
+              </tbody>
+            </table>
+            <p>
+              Held down, these keys act once, not on one conversation after another. The selection stays on its conversation as new mail comes in above it; if the
+              conversation leaves the list, as when another device moves it, the selection goes to the one in its place, and for a moment the keys do nothing, so
+              they don't act on mail you haven't seen.
+            </p>
+
+            <h3 id="many-at-once">Many at once</h3>
+            <p>
+              <kbd>X</kbd> picks a conversation, <kbd>⇧J</kbd> and <kbd>⇧K</kbd> extend the pick down and up, <kbd>⌘A</kbd> picks all. <kbd>E</kbd>, <kbd>#</kbd>,
+              <kbd>S</kbd>, <kbd>⇧U</kbd>, <kbd>V</kbd>, <kbd>L</kbd> and <kbd>!</kbd> then act on all of them.
+            </p>
+            <p>
+              Drag conversations from the list onto a folder of their account in the sidebar to move them there, as with <kbd>V</kbd>; dragging one of those picked
+              takes them all. The folder lights up where it takes them, and <kbd>Z</kbd> puts them back.
+            </p>
+
+            <figure>
+              <img src="../images/selection.webp" alt="Three conversations ticked in the inbox, with the toolbar showing 3 selected and Done, Delete, Snooze and the rest." width="2000" height="1250" loading="lazy" />
+              <figcaption>Press <kbd>X</kbd> to pick conversations; the toolbar then acts on all of them.</figcaption>
+            </figure>
+
+            <h3 id="snooze">Snooze</h3>
+            <p>
+              <kbd>H</kbd> puts a conversation away until later today, tomorrow, the weekend, next week or a time you type ("fri 3pm", "in 2 hours", "3.11."). It waits
+              in a Snoozed folder on the server and comes back to the top of the inbox, unread, at that time, or as soon as someone replies. <kbd>G</kbd> <kbd>H</kbd>
+              shows what is snoozed and when it comes back.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/snooze.webp" alt="The snooze picker over the inbox: Tomorrow, This weekend, Next week and Next month, each with its time, and a field to type one." width="2000" height="1250" loading="lazy" />
+            <figcaption>Snooze, with a field that reads times as you'd say them.</figcaption>
+          </figure>
+        </section>
+
+        <section id="mailbox">
+          <div class="section-heading"><h2>Filters and auto-reply</h2></div>
+          <div class="prose">
+            <p>
+              Filters and the auto-reply are kept where your mail is: in Gmail, in Outlook, or on hosts that filter mail with Sieve (Dovecot's do: mailbox.org,
+              Posteo, Uberspace and many more) in a Sieve script. So they work with Dispatch closed and show in your other mail apps. Signing in to Google or
+              Microsoft allows Dispatch to change them; where an account may not, they offer to sign in again.
+            </p>
+            <h3 id="filters">Filters</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Filters</strong> lists every account's filters, to change or delete, those made in Gmail or Outlook too.
+              <kbd>⌘K</kbd> → <strong>New filter</strong> asks for one account or all of them, then which mail it is for (from, to or Cc, subject, words,
+              attachments) and what to do with it: move it to a folder, archive, mark read, star or delete. With several accounts it offers what all of them can do.
+              It can start from a saved search, or from the search shown: see <a href="search.html#search">Search</a>.
+            </p>
+            <p>
+              A host without Sieve keeps no filters, so Dispatch keeps them and runs them itself: on new mail while it is open, and on what came while it was
+              closed when it next starts. A Sieve script that was active before goes on running, included in Dispatch's.
+            </p>
+            <h3 id="auto-reply">Auto-reply</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Auto-reply</strong> asks for one account or all of them, then turns the reply to mail that comes while you are away on or off,
+              with its subject, message, the days it runs and who gets it. Each sender gets it once in a few days. A host without Sieve takes no auto-reply from
+              apps, and the sheet says so.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="reading.html">← Reading mail</a><a href="writing.html">Writing mail →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

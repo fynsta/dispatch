@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Events and invitations, calendar accounts, the day beside your mail, and booking links." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Calendar and booking · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Calendar and booking<span>.</span></h1>
+          <p class="bio">Events and invitations, calendar accounts, the day beside your mail, and booking links.</p>
+        </section>
+
+
+        <section id="calendar">
+          <div class="prose">
+            <p>
+              <strong>Calendar</strong> in the sidebar, <kbd>G</kbd> <kbd>C</kbd> or <kbd>⌘K</kbd> → <strong>Calendar</strong> shows your calendars in place of the list: the
+              week, a day, or an agenda of the next two weeks.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/calendar.webp" alt="The week in the calendar: a daily standup, a design review, planning and a 1:1 in blue for work, the dentist and climbing in green for personal, and the week’s tasks on their days above the hours." width="2000" height="1250" loading="lazy" />
+            <figcaption>The week, each calendar in its color, and tasks on their days.</figcaption>
+          </figure>
+          <div class="prose">
+            <ul>
+              <li><kbd>D</kbd>, <kbd>W</kbd> and <kbd>A</kbd>, or <kbd>⌘1</kbd>, <kbd>⌘2</kbd> and <kbd>⌘3</kbd>, switch between the day, the week and the agenda; <kbd>←</kbd> and <kbd>→</kbd> go back and ahead, and <kbd>T</kbd> to today.</li>
+              <li>
+                <kbd>J</kbd> and <kbd>K</kbd> go from event to event, and <kbd>↵</kbd> opens one: where it is, who comes and how they answered, what it says, and <strong>Join</strong>
+                for its Zoom, Meet or Teams link. <kbd>Esc</kbd> closes it.
+              </li>
+              <li>Each calendar has its color; events you said no to are struck through, and those you said maybe to are striped.</li>
+            </ul>
+            <h3 id="making-and-changing-events">Making and changing events</h3>
+            <p>
+              <kbd>B</kbd>, anywhere, or <kbd>C</kbd> in the calendar, makes an event from one line, read as you type it: “Lunch with Anna tomorrow 12:30 for 1h at
+              Café Rosa” is lunch tomorrow from half past twelve for an hour, at Café Rosa. A range (“10–11:30”) gives the end; a day alone is all day, and “for
+              3 days” lasts three. <kbd>↵</kbd> makes it, in the calendar you last made one in; <kbd>Tab</kbd> opens the whole editor with it.
+            </p>
+            <ul>
+              <li>The editor, also double-clicking an empty hour or day, or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, picks the calendar, the times and the time zone they are in, where, the guests, a meeting link, the reminder and notes. Any Zoom, Teams, Meet or other link pasted there is kept as a “Join:” line atop the notes, which other calendars show too, and <strong>Join</strong> opens it; for a Google or Microsoft account, the editor can have them make a Meet or Teams link instead. <kbd>⌘↵</kbd> makes or saves it.</li>
+              <li>Dragging over empty time makes an event for that span: its time shows as you drag, and letting go opens the editor with it.</li>
+              <li><kbd>E</kbd> edits the event picked, if it is your own; dragging it moves it to another time, or another day of the week, and dragging its bottom edge changes how long it is, the new time showing as you go. Held with <kbd>⌥</kbd>, the drag copies it there instead. <kbd>Esc</kbd> calls a drag off.</li>
+              <li>An invitation is its organizer's to change, as in Google and Outlook: it doesn't move, <kbd>E</kbd> says who can change it, and <kbd>#</kbd> declines it after asking, telling them, rather than deleting it; one they called off can be deleted. <kbd>⌥</kbd>-drag or <kbd>⌘D</kbd> copies it into an event of your own.</li>
+              <li><kbd>⌘D</kbd> duplicates the event picked into the editor, and a right-click on an event offers to open, join, edit, duplicate, answer or delete it.</li>
+              <li><kbd>#</kbd> deletes it, after asking. A repeating event asks whether to change or delete this one (<kbd>T</kbd>) or all of them (<kbd>A</kbd>).</li>
+              <li><kbd>Y</kbd>, <kbd>M</kbd> and <kbd>N</kbd>, or the buttons in the event, answer an invitation in the calendar: Google, Microsoft or the CalDAV server tell the organizer, or else Dispatch mails them the answer. Yes, Maybe and No on an invitation in the inbox answer the same way, once its account's calendar is shown, so the calendar shows the answer too.</li>
+              <li>Guests are invited by Google and Microsoft themselves; for a CalDAV calendar whose server does not invite them, Dispatch mails the invitation from the account, and tells them when the event moves or is called off.</li>
+              <li>A notification comes before each event: as long before as the event says, or ten minutes before one that says nothing, with <strong>Join</strong> for its Zoom, Meet or Teams link. Clicking it shows the event in the calendar. It comes, and with a sound, as Settings → Notifications says for mail.</li>
+              <li>Subscriptions are read only.</li>
+            </ul>
+            <figure>
+              <img src="../images/calendar-event.webp" alt="A design review on Saturday 24 October, 2:30 PM, opened over the week." width="2000" height="1250" loading="lazy" />
+              <figcaption>An event, opened: when, where, who is invited.</figcaption>
+            </figure>
+
+            <h3 id="setting-calendars-up">Setting calendars up</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, opens Settings → Calendars, which sets them up: <strong>Show its calendars</strong> shows a Google or Microsoft
+              account's calendars from Google or Microsoft, and an IMAP account's from its host's CalDAV server, as iCloud, Fastmail, Nextcloud and most others keep them, which Dispatch finds
+              where the host usually keeps it, or at an address you give. A Google account added before Dispatch asked for everything at once offers to sign in again first, and so
+              does a Microsoft account, whose sign-in for mail never asks for them, so that what organisations approve for mail stays the same; at work or school, the
+              organisation's admin may have to approve calendars first.
+              Any calendar with an <code>.ics</code> or <code>webcal://</code> address, such as one of holidays or a team's, can be subscribed to there, or with
+              <kbd>⌘K</kbd> → <strong>Subscribe to a calendar</strong>.
+            </p>
+            <ul>
+              <li>Accounts' calendars are fetched every five minutes while Dispatch runs, and again as mail comes in, so an invitation shows in the calendar as soon as in the inbox. Subscriptions are fetched every hour.</li>
+              <li>Manage calendars names, colors and hides each one, fetches one now, says why one could not be fetched, and unsubscribes. A calendar deleted in Google, Microsoft or at the host goes from Dispatch once fetched.</li>
+            </ul>
+            <figure>
+              <img src="../images/settings-calendars.webp" alt="Settings, Calendars: the calendars of each account, with their colours." width="2000" height="1250" loading="lazy" />
+              <figcaption>Settings → Calendars lists the calendars of every account.</figcaption>
+            </figure>
+
+            <h3 id="the-day-beside-the-mail">The day beside the mail</h3>
+            <p>
+              <kbd>D</kbd> shows the day at the right, where the person panel is: today, or, reading an invitation, the invitation's day, with the time it asks for drawn
+              over what is already there. An invitation also says above the message what it clashes with.
+            </p>
+            <h3 id="booking">Booking time</h3>
+            <p>
+              With a <a href="server.html">Dispatch server of your own</a> that people can reach, people book time with you on a page it shows, live against your
+              calendars: they pick a free time, give their name and address and up to two guests, and the meeting is made in your calendar with them as guests,
+              the invitation sent by your calendar. Google and Microsoft send it themselves, and Google keeps no copy in Sent; for another calendar it goes from
+              your account, with a copy in Sent. An address no mail can reach, such as at a domain that does not exist, they are asked to check,
+              so no invitation bounces back to you. Without such a server, none of it shows.
+            </p>
+            <ul>
+              <li>Settings → <strong>Booking</strong>, under Calendars, has your own booking link, which always works, to copy, make anew (the old one stops working) or close; your hours for each day of the week; how much notice, how far ahead and at most how many a day; days off, such as holidays; the lengths offered and a gap kept before and after each.</li>
+              <li><strong>Busy in</strong> picks the calendars that count: every one shown, to begin with, and any added later too, unless you untick it. Events marked busy count, all-day ones too, such as a conference; those marked free, as birthdays are, cancelled or declined don't. <strong>Booked in</strong> picks the calendar a booking goes into, its title, with <code>{name}</code> for the booker's, where (a place, or a Meet or Teams link Google or Microsoft makes) and a line of notes; then what the page says, your name and a sentence.</li>
+              <li><code>{booking_link}</code> in a signature, snippet or template puts your link in, and <kbd>⌘K</kbd> → <strong>Copy booking link</strong> copies it.</li>
+              <li>In the calendar, the clock icon beside <strong>+</strong>, or <kbd>⌘K</kbd> → <strong>Get a booking link</strong>, shows the same two weeks as Share availability, below, and copies a link for one booking, for anyone to use, or your own link instead.</li>
+              <li>In the composer, the calendar icon beside Send, or <kbd>⌘K</kbd> → <strong>Share availability</strong>, shows the next two weeks, a day to a row, with what is busy drawn in and the free times light. Pick the length, and the calendar a booking goes into: the main one of the account the message goes from, to begin with, or any other you can write to; a click leaves a day out; <strong>Also as text</strong> adds the next free times beneath the link, for people who'd rather answer. <kbd>↵</kbd> puts in a link for this message alone: for that length and those days, booked once and then closed, and gone after two weeks if nobody books. Discarding the message closes it.</li>
+              <li><kbd>⌘K</kbd> → <strong>Booking links</strong> lists the links made from messages that are still open, whom they went to and until when, to close.</li>
+              <li>When someone books, Dispatch says so, with their note, which goes to you alone, never into the invitation, and the meeting is in your calendar at once. Your account also mails you what was booked, by whom, with the note and the link to cancel, so it reaches your phone; answering that mail answers them. A cancelling mails you too.</li>
+              <li>The invitation carries a link to cancel. Opening it only asks, as the scanners in Outlook, Gmail and Apple Mail open every link in a mail; cancelling deletes the meeting, tells the guests and tells you. A link for one message is open again then.</li>
+            </ul>
+            <p>
+              The page shows when you are free in the weeks it offers, never what fills the rest, in English or German as the browser asks and in the booker's
+              time zone, which they can change: a month with the free days marked, and the times of the day picked beside it, or under it on a phone. A closed link says so, and not whose it was. Every booking is checked against your calendars, fetched again at that
+              moment, and your rules; if a calendar can't be fetched, nothing is booked.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="search.html">← Search and saved views</a><a href="tasks.html">Tasks →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

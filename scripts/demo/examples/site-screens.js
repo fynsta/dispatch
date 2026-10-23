@@ -1,4 +1,4 @@
-// Takes the screenshots of the reference on the website (site/reference.html), into SHOTS:
+// Takes the screenshots of the reference on the website (site/reference.html and its pages in site/reference/), into SHOTS:
 //
 //   THEME=light SHOTS=site/images SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
 //   THEME=dark SHOTS=site/images/dark SCALE=2 scripts/demo/run.sh scripts/demo/examples/site-screens.js
@@ -7,6 +7,9 @@
 //
 //   for f in site/images/**/*.png; do cwebp -quiet -q 80 -resize 2000 0 $f -o ${f%.png}.webp && rm $f; done
 async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => {
+  const until = async (done, ms = 20000) => {
+    for (const end = Date.now() + ms; !done() && Date.now() < end; ) await sleep(100)
+  }
   const seen = []
   const key = (k, modifiers) => keydown(document.body, k, modifiers)
   const open = async (re) => {
@@ -84,6 +87,12 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   await sleep(1500)
   seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
   await shot('calendar')
+  const planning = [...document.querySelectorAll('.week .event')].find((e) => /Design review/.test(e.textContent))
+  await click(planning)
+  await sleep(900)
+  seen.push(`event: ${$('.event-detail')?.textContent.slice(0, 40) ?? 'none'}`)
+  await shot('calendar-event')
+  await back()
   key('g')
   key('k')
   await sleep(1500)
@@ -92,6 +101,59 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   key('g')
   key('i')
   await sleep(800)
+
+  // Several conversations picked at once, and the list of shortcuts.
+  for (const k of ['x', 'j', 'x', 'j', 'x']) {
+    key(k)
+    await sleep(300)
+  }
+  seen.push(`selected: ${document.querySelector('.toolbar, header')?.textContent.match(/\d+ selected/)?.[0] ?? 'none'}`)
+  await shot('selection')
+  key('Escape')
+  await sleep(500)
+  key('?')
+  await sleep(700)
+  await shot('shortcuts')
+  await back()
+
+  // AI in a conversation.
+  await open(/Team offsite/)
+  keydown(document.body, 'j', { metaKey: true })
+  await until(() => $('.ai-exchange') && !$('.ai-exchange[aria-busy]'))
+  await shot('ai-summary')
+  await typeIn($('.ai-panel input'), 'which week works?', 10)
+  keyHere('Enter')
+  await until(() => document.querySelectorAll('.ai-exchange').length === 2 && !$('.ai-exchange[aria-busy]'))
+  await sleep(500)
+  seen.push(`ai: ${[...document.querySelectorAll('.ai-answer')].map((a) => a.textContent.trim().slice(0, 30)).join(' | ')}`)
+  await shot('ai-ask')
+  keyHere('Escape')
+  await back()
+  await back()
+
+  // Feeds.
+  const feed = [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === 'Six Colors')
+  await click(feed)
+  await sleep(1500)
+  seen.push(`feed rows: ${document.querySelectorAll('.row').length}`)
+  await shot('feeds')
+  await open(/iPad/)
+  await shot('feed-item')
+  await back()
+  key('g')
+  key('i')
+  await sleep(800)
+
+  // Settings pages.
+  for (const id of ['server', 'calendars', 'ai']) {
+    key(',', { metaKey: true })
+    await sleep(600)
+    $(`#settings-${id}`).click()
+    await sleep(600)
+    seen.push(`settings: ${$('[role=tab][aria-selected=true]')?.textContent.trim()}`)
+    await shot(`settings-${id}`)
+    await back()
+  }
 
   key('c')
   await sleep(600)

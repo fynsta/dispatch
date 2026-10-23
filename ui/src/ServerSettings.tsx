@@ -81,7 +81,7 @@ export function ServerSettings() {
       <h2>{t('Dispatch server')}</h2>
       <Hint>
         {computer(t('Keeps snooze, send later, filters and booking links working while this Mac sleeps.'))}{' '}
-        <a href="https://dispatch.fynnstarke.com/reference.html#server" target="_blank" rel="noreferrer">
+        <a href="https://dispatch.fynnstarke.com/reference/server.html" target="_blank" rel="noreferrer">
           {t('How to set one up')}
         </a>
       </Hint>

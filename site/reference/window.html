@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="The sidebar, folders, labels, toolbar, the person panel, People and address books, and every setting." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>The window and settings · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>The window and settings<span>.</span></h1>
+          <p class="bio">The sidebar, folders, labels, toolbar, the person panel, People and address books, and every setting.</p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#sidebar">Sidebar</a></li><li><a href="#folders-of-your-own">Folders of your own</a></li><li><a href="#gmail-labels">Gmail labels</a></li><li><a href="#toolbar">Toolbar</a></li><li><a href="#more-windows">More windows</a></li><li><a href="#the-person-panel">The person panel</a></li><li><a href="#people">People</a></li><li><a href="#address-books">Address books</a></li></ol></div>
+        </section>
+
+        <section id="window">
+          <div class="section-heading"><h2>The window</h2></div>
+          <div class="prose">
+            <p>
+              The sidebar on the left, the list of conversations in the middle and, when a conversation is open, the person you're writing with on the right. Along
+              the bottom, a line of the keys worth knowing.
+              A list with nothing in it, an empty folder or a search that finds nothing, shows a small drawing over a line that says so; only the inbox says all is done, once you have cleared it.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/inbox.webp" alt="The inbox: the sidebar with the account's folders, a toolbar, a list of conversations, one of them starred, and the person panel beside it showing Anna Schmidt, who sent the selected one." width="2000" height="1250" loading="lazy" />
+            <figcaption>The inbox, with the toolbar above the list and the keys worth knowing along the bottom.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3 id="sidebar">Sidebar</h3>
+            <p>
+              The sidebar starts with All accounts: their inboxes together, and their drafts, sent mail, snoozed and done mail, spam and trash, each in one list tagged by account.
+              Then come each account with its folders, your own nested as they are on the server, and the feeds; Drafts has the number of drafts waiting in it, in All accounts those of every account. Calendar, Tasks and People stay at its foot, in view
+              however far the folders scroll. From All accounts, the <kbd>G</kbd> keys go to the folders of all of them, and from an account to its own. With one
+              account there is no All accounts, and Settings → Appearance can leave it out with more, when Dispatch opens on the first account's inbox. A Microsoft
+              account shows its mail folders, as Outlook does, without the calendars, contacts, tasks and notes its mailbox keeps beside them, and Outlook's own folders, Sent Items, Deleted Items, Conversation History and the rest, in the language Dispatch shows, whatever language the mailbox is in. <kbd>Tab</kbd> and
+              <kbd>⇧Tab</kbd> go from the inbox of all accounts to each account's and back. <kbd>⌃⌘S</kbd> hides it.
+            </p>
+            <p>
+              Each account has a name in Dispatch and a color, which tag its mail in All accounts, besides the name recipients see and its signature. They're set
+              in Settings → Accounts, which the gear beside the account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, which asks which account next, opens on it.
+            </p>
+            <p>
+              Settings groups its sections: Accounts, Calendars and Tasks sit together under Your accounts, and each account in the list says what Dispatch uses it for. A Google or
+              Microsoft account's settings also list what the provider allows Dispatch besides your mail: sending, changing the auto-reply, filters and
+              signatures, showing people's pictures and who they are, saving people to your contacts, your calendars and tasks, and the names of the Drive, OneDrive
+              and SharePoint files you link to. Google is asked for all of them at once when you add the
+              account, on one consent page, and shows the calendars and tasks it allowed at once. You may have unticked one there, or your organisation's admin may not
+              have approved it. Hovering one names its exact scopes. <strong>Ask</strong> beside one signs in for it, and <strong>Allow everything</strong> for everything missing. The account works without them: what isn't allowed
+              says so when you try it, as when a mail server lacks a feature.
+            </p>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon. A Gmail label's color is Gmail's, so it is the same there; other hosts' folders have
+              none, so Dispatch keeps it. The list shows each color as a dot.
+            </p>
+
+            <h3 id="folders-of-your-own">Folders of your own</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> make,
+              rename, nest and delete your folders on the server, Gmail labels too. A right-click on a folder in the sidebar offers the same, and Color; on an
+              account it makes a new folder among the account's own, and on its inbox (not on Gmail) or a folder of yours, one inside it. On any folder it also
+              exports it as mbox, on the folder shown imports mail into it, and on Trash clears it. Its name is typed in
+              the palette. <strong>Move folder</strong> puts a folder into another, or takes it out of the one it is in.
+            </p>
+            <p>
+              A folder renamed or moved takes the folders in it along, and keeps its color, its place in the sidebar and the filters that file mail into it.
+              Deleting one asks first, in a small dialog, with how many messages go with it: on Gmail they stay in All mail, elsewhere they are deleted. <kbd>↵</kbd> deletes it and <kbd>Esc</kbd> keeps it. Inbox, Sent, Drafts, Done, Spam, Trash, Snoozed and Outlook's Conversation History stay as they are.
+            </p>
+            <p>
+              <kbd>V</kbd> makes a folder too: type a name no folder has, and <kbd>↵</kbd> on <strong>New folder</strong> makes it and moves the conversation there.
+            </p>
+            <p>
+              Over an account's Trash, <strong>Clear Trash</strong> deletes everything in it for good. It asks first, with how many messages go:
+              <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them. Over the Trash of All accounts, <strong>Clear Trash of all accounts</strong> empties
+              every account's at once. It asks first in red, with how many messages go from each: <kbd>↵</kbd> deletes them, <kbd>Esc</kbd> keeps them. <kbd>↵</kbd> waits
+              until they are counted. While something you did offline still waits for an account, such as a message moved out of Trash, its Trash is cleared only
+              once that is done.
+            </p>
+
+            <h3 id="gmail-labels">Gmail labels</h3>
+            <p>
+              A Gmail conversation can have several labels at once, as in Gmail. They show beside its subject in the list, in their colors, but for the label you
+              are looking at, and above the conversation as you read it. Click one to see the label's list, as the sidebar shows it. In the sidebar the
+              account's labels are listed under Labels, below its folders, each a tag in its color. Which account a conversation is in, in All accounts, shows
+              as a dot in the account's color before its name, so it is never taken for a label.
+            </p>
+            <p>
+              <kbd>L</kbd>, <kbd>⌘K</kbd> → <strong>Label</strong>, or Label in the toolbar lists the account's labels, with a check by those the conversation has
+              (a dash where only some of the picked ones have it). Picking one puts it on every message of the conversation, or takes it off if it has it, and the
+              conversation stays where it is; the list stays open for the next label, and <kbd>Esc</kbd> closes it. Type a name no label has, and <kbd>↵</kbd> on
+              <strong>New label</strong> makes it and puts it on. Taking off the label you are looking at takes the conversation out of it. <kbd>Z</kbd> puts each
+              conversation's labels back as they were. <kbd>V</kbd> still moves, as Gmail's Move to does: out of the label it is in, into the other.
+            </p>
+
+            <h3 id="toolbar">Toolbar</h3>
+            <p>
+              Above the list, a box picks all and the buttons act on what is picked, or else on the selected conversation. Reading, they act on the conversation,
+              with Reply, "2 of 30" and the way up and down the list beside them. Each button's tooltip names its key. Under the pointer, a conversation's row
+              has its own <strong>Star</strong>, <strong>Done</strong> and <strong>Delete</strong>, which act on it alone.
+            </p>
+            <p>
+              Where the toolbar has no room for every button, as in a narrow window or with the search field open beside it, it leaves some out in turn:
+              first Reply, Reply all and Forward, which are below the conversation too; then "2 of 30", the way up and down, Commands and Compose's word;
+              then Move, Label, Mute and Spam. Their keys and ⌘K still do them, and they come back as the room does.
+            </p>
+
+            <h3 id="more-windows">More windows</h3>
+            <p>
+              <kbd>⌘N</kbd> opens another whole Dispatch window, with its own sidebar, list and reader, beside the one in front. <kbd>⇧⌘O</kbd>, or the window
+              button in the toolbar while reading, opens the conversation you are reading, or the one selected in the list, in a window of its own, the size of
+              a page, with only the conversation and its buttons: <kbd>Esc</kbd> closes it, and so does marking it done, deleting or moving it. In the calendar,
+              Tasks or People, it opens them alone in a window, without the sidebar, so the calendar can stay open beside your mail. Right-click Calendar,
+              Tasks, People or a folder in the sidebar for <strong>Open in a new window</strong>, or <kbd>⌘</kbd>-click it. Mail links, notifications and
+              <code>dispatch:</code> links open in a whole window, and what you do in one window, the others show.
+              The palette has them under Windows, and the menu bar has <strong>New Window</strong> in File and the rest in Window.
+            </p>
+
+            <h3 id="the-person-panel">The person panel</h3>
+            <p>
+              Beside a conversation, a panel shows the person you'd answer: their picture, name and organisation, how much mail you've exchanged and when each of you
+              last wrote, your last conversations and the files you've sent each other, all from the copy on this Mac. When their last message came from another
+              time zone, it says what time it is for them: “16:40 for them”. In the list, with the reading pane off, it shows the people of the selected conversation
+              while the window has room for both, and goes with <kbd>J</kbd> and <kbd>K</kbd>.
+            </p>
+            <ul>
+              <li><kbd>I</kbd> hides or shows it; in a narrow window it opens over the conversation or the list.</li>
+              <li><kbd>[</kbd> and <kbd>]</kbd> go through the others in the conversation.</li>
+              <li><kbd>⇧I</kbd> goes into it, where <kbd>J</kbd>/<kbd>K</kbd>, <kbd>Enter</kbd>, <kbd>C</kbd> and <kbd>/</kbd> open, write and search. <kbd>⇧I</kbd> again comes back out.</li>
+              <li>Write and All mail start a message to them, or search for everything with them.</li>
+              <li>A click on their picture or name, the <strong>…</strong> at its top right, or <kbd>.</kbd> shows everything that can be done with them, as below.</li>
+            </ul>
+
+            <h3 id="people">People</h3>
+          </div>
+          <figure>
+            <img src="../images/people.webp" alt="People, headed by its title, the field that finds someone and All or Saved: Anna Schmidt, Mara Köhler, Jonas Weber, Lena Vogel and Tom Becker, one line each, with Anna picked and shown in the person panel beside." width="2000" height="1250" loading="lazy" />
+            <figcaption>People, with the one picked in the person panel.</figcaption>
+          </figure>
+          <div class="prose">
+            <p>
+              <strong>People</strong> at the foot of the sidebar, or <kbd>G</kbd> <kbd>P</kbd>, lists everyone you have written to, in any account, the one you last
+              had mail with first, and the contacts saved in your Google accounts, in Outlook and in your address books. Each line has their name, address and organisation, how many messages you've
+              exchanged and when the last one went. The one picked shows in the person panel beside the list, whatever the window's width.
+              Outlook's are read from every contact folder, and a contact saved in Google or Outlook shows here within a quarter of an hour.
+            </p>
+            <ul>
+              <li><kbd>J</kbd>/<kbd>K</kbd> go through them; <kbd>/</kbd> finds someone by name, address or organisation as you type, and in a company directory too, whose people follow, marked Directory.</li>
+              <li><kbd>Enter</kbd> or a double click shows all mail with them, and <kbd>C</kbd> writes to them.</li>
+              <li><strong>All</strong> and <strong>Saved</strong>, at the top, show everyone or only your saved contacts; the button beside them opens the address books.</li>
+              <li><kbd>.</kbd>, a right-click or the <strong>…</strong> at the end of the line shows what can be done with them.</li>
+            </ul>
+            <p>
+              What can be done with someone is the same wherever you ask: on a contact, on their picture or name in the person panel, or with a right-click on
+              someone's picture or name in a conversation. <strong>Write to</strong> them, <strong>All mail with</strong> them, <strong>Files with</strong> them
+              (<code>with:</code> and <code>has:attachment</code>), <strong>Copy</strong> their address, <strong>Always show images</strong> from them, <strong>Save to contacts</strong>, and <strong>Block</strong> them. <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>↵</kbd> pick, <kbd>Esc</kbd> closes.
+              The list comes from the copy of your mail on this Mac, your Google and Outlook contacts and your address books; only Save to contacts adds to them. A Microsoft account's contacts need its permission to read them, which its settings ask for.
+            </p>
+            <p>
+              <strong>Save to contacts</strong> shows for someone who isn't among your saved contacts yet, while you have a Google or Microsoft account or a CardDAV
+              address book. It adds them as a new contact, with their name, their address and, where Dispatch knows it, their organisation, to the account's Google
+              contacts or Outlook, or to the address book, so your phone has them too; with several it asks which. The first time, the account asks Google or Microsoft for the permission to add
+              contacts, which signing in leaves out. Nothing else is changed: Dispatch never edits or deletes a contact.
+            </p>
+            <p>
+              <strong>Block</strong> puts a filter in each account that sends mail from their address to Trash (that address only, not others with it in them), where the account keeps its filters (Gmail, Outlook or
+              Sieve, else Dispatch's own), so it works with Dispatch closed; what is in the inbox from them goes to Trash at once, and <kbd>Z</kbd> takes both
+              back. The menu then offers <strong>Unblock</strong>, and Settings → Views lists everyone blocked. The filters show in Filters too.
+            </p>
+            <p>
+              People show with their picture, as in Gmail and Outlook. Google accounts know yours, your contacts' and those of the people you've mailed with;
+              Microsoft work accounts know yours and your colleagues', once the organisation's admin allows it; address books and directories know those they keep. A
+              picture one account knows shows in every account's mail; everyone else keeps their initials.
+            </p>
+
+            <h3 id="address-books">Address books</h3>
+            <p>
+              Contacts kept on a CardDAV server, as iCloud, Fastmail, Nextcloud, mailbox.org and Posteo keep them, and a company's LDAP directory, OpenLDAP's or
+              Active Directory's, join what Dispatch knows of people. <kbd>⌘K</kbd> → <strong>Address books</strong>, or Settings → Views → Address books, adds
+              them. It lists first the contacts your Google and Outlook accounts come with, each with how many addresses it has, or
+              <strong>Allow</strong> where the account hasn't allowed Dispatch its contacts, which signs in to Google or Microsoft again for them. Then:
+            </p>
+            <ul>
+              <li><strong>Read the contacts of</strong> an IMAP account signs in with the account's own username and password, and finds the server where its host usually keeps contacts, or asks for its address.</li>
+              <li><strong>CardDAV address book</strong> signs in with a username and password of its own, such as an app password for iCloud, and finds the server from the username, or at the address you give.</li>
+              <li><strong>LDAP directory</strong> takes the server (<code>ldaps://ldap.example.com</code>), and where it needs them the search base and a bind DN, or <code>you@example.com</code> for Active Directory, with its password; without a sign-in it reads anonymously.</li>
+            </ul>
+            <p>
+              A CardDAV book's people count as saved contacts: they show in People, the person panel and the suggestions as you write, with their organisation,
+              title and picture, and Save to contacts can add to it. Dispatch reads it whole and again every six hours. A directory is never read whole: it is
+              searched as you type a recipient or filter People, and asked who someone is for the person panel, with their title, department and picture. Each
+              address book says how many addresses it has or what went wrong; <strong>Read again</strong> reads it now, and <strong>Remove</strong> forgets one you
+              added and its password; Google's and Outlook's go only with their account. Removing an account removes the address book that signs in with it.
+            </p>
+          </div>
+        </section>
+
+        <section id="settings">
+          <div class="section-heading"><h2>Settings</h2></div>
+          <div class="prose">
+            <p>
+              <kbd>⌘,</kbd>, <strong>Settings</strong> at the foot of the sidebar, or <strong>Settings…</strong> in the Dispatch menu, opens Settings, with its sections down the side; <kbd>↑</kbd> and <kbd>↓</kbd> go
+              through them. The search field above them lists the settings that match what you type, by what they are called or what they do, such as <em>dark</em>, <em>pgp</em> or <em>undo</em>; <kbd>↵</kbd> or a click opens the section one is in and flashes it, and <kbd>Esc</kbd> clears the field. A change is kept as it is made, or as you leave its section. <kbd>⌘,</kbd> again, or <kbd>Esc</kbd>, closes them.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/settings.webp" alt="Settings over the inbox: a search field above General, Notifications, Appearance, Shortcuts, Accounts, Calendars, Tasks, Writing, Send-as addresses, Searches, Views, AI, Dispatch server and Advanced down the side, and Appearance open, with Theme, dark HTML mail, Text size and Rows in the list." width="2000" height="1250" loading="lazy" />
+            <figcaption>Settings, on Appearance.</figcaption>
+          </figure>
+          <div class="prose">
+            <ul>
+              <li><strong>General</strong> picks the language Dispatch shows in, English or German, or the Mac's, which its menus, notifications and the headers of replies and forwards follow too; makes Dispatch the default mail app; opens it as you log in to the Mac; on Windows and the Linux AppImage, updates Dispatch by itself or not, and checks for an update now; picks what the Dock icon (the taskbar's or launcher's on Windows and Linux) shows while mail in the inboxes is unread, how many, a dot or nothing; marks mail read as it opens, once it has been open three seconds, or only with <kbd>⇧U</kbd>; and sets how long Undo has for a send, from 5 to 30 seconds.</li>
+              <li><strong>Notifications</strong> turns notifications of new mail on or off, keeps them to mail from people you've written to, plays a sound or not, and, with several accounts, picks which notify. Banners, previews and Focus are macOS's, in its System Settings.</li>
+              <li><strong>Appearance</strong> picks a light or dark theme, or the system's; whether HTML mail turns dark with it; the size of text, in the lists, the sidebar and mail; comfortable rows in the list, with the sender's picture and name over the subject and the start of the message, or compact ones, a line each and about twice as many; whether mail opens in place of the list, to its right or below it; and whether the sidebar has All accounts, which with one account it can't.</li>
+              <li><strong>Shortcuts</strong> lists every shortcut with its keys, to give it others: see <a href="keys.html#keys">Keyboard shortcuts</a>.</li>
+              <li><strong>Accounts</strong> lists the accounts, adds one, and has each one's settings, from where its auto-reply and filters open too.</li>
+              <li><strong>Views</strong> turns Calendar, Tasks, People and Feeds each on or off; Calendar, Tasks and People are on at first, feeds off. Off, one leaves the sidebar, the palette and its keys, and calendars, tasks and feeds aren't fetched (the tasks on this Mac stay); the person panel beside a conversation stays. Under People, <strong>Address books</strong> adds CardDAV address books and LDAP directories: see <a href="#people">People</a>. It also lists who is blocked, to unblock, and the feeds you follow: see <a href="feeds.html#feeds">Feeds</a>.</li>
+              <li><strong>Searches</strong> lists the saved searches, to rename, change, remove or make a filter from, and adds one; the splits of the inbox first, in their order, with whether they notify and where they show: see <a href="search.html#search">Search</a> and <a href="search.html#split-inbox">Split inbox</a>.</li>
+              <li><strong>Dispatch server</strong> links your Mac to a Dispatch server of your own, which does what you snooze or send later while the Mac sleeps, and takes the public address people book time with you through: see <a href="server.html">A server of your own</a>.</li>
+              <li><strong>Booking</strong>, once that server has a public address, sets when and how people book time with you: see <a href="calendar.html#booking">Booking time</a>.</li>
+              <li><strong>Advanced</strong> sets how long the copy of your mail on this Mac keeps the text of messages, their HTML and the pictures in their own parts, which search and reading offline use: 3, 6 or 12 months (at first), 2 years, or all of it. Longer takes more room and a longer first sync; shorter lets go of what is older at once, and search looks for that on the server.</li>
+              <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are as the sections below on them describe.</li>
+            </ul>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="server.html">← Set up your own server</a><a href="reading.html">Reading mail →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

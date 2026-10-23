@@ -143,7 +143,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 
 ## Around the app
 
-- Website: `site/` (`index.html`, `reference.html`, `privacy.html`, `terms.html`, `images/`), deployed by
+- Website: `site/` (`index.html`, `reference.html` (the overview) with a page for each part in `reference/`, `privacy.html`, `terms.html`, `images/`), deployed by
   `.github/workflows/deploy-site.yml`.
 - Demo videos and screenshots: `scripts/demo/` (`run.sh`, `helpers.js`, `record.cjs` with `asGuest`, the browser of
   someone booking, `seed.mjs`, drivers in `examples/`; Google's and Microsoft's stand-ins for `PROVIDERS=1` in `providers/`, their APIs in `apis.mjs`); see AGENTS.md.

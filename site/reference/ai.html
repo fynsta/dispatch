@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Write with AI, summaries, questions about your mail and search as you would say it." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>AI · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>AI<span>.</span></h1>
+          <p class="bio">Write with AI, summaries, questions about your mail and search as you would say it.</p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#write-with-ai">Write with AI</a></li><li><a href="#summaries-and-questions-about-a-conversation">Summaries and questions about a conversation</a></li><li><a href="#ask-your-mail">Ask your mail</a></li><li><a href="#search-as-you-d-say-it">Search as you'd say it</a></li><li><a href="#settings-ai">Settings → AI</a></li></ol></div>
+        </section>
+
+        <section id="ai">
+          <div class="prose">
+            <p>
+              With a key of your own, Dispatch writes and rewrites mail with a language model, summarizes conversations and answers questions about your mail:
+              Anthropic's model, OpenAI's or Google's, or one on your Mac through Ollama or LM Studio. It is off until Settings → AI, or <kbd>⌘K</kbd> →
+              <strong>Turn on AI</strong>, turns it on. <kbd>⌘J</kbd> asks it, wherever you are.
+            </p>
+            <h3 id="write-with-ai">Write with AI</h3>
+            <ul>
+              <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong> below it, opens a line above the text. What it does depends on the draft:</li>
+              <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it, in the language of what you typed.</li>
+              <li>In an empty reply, the conversation goes with it, so “yes, but only after 4” is enough, and <kbd>↵</kbd> alone drafts a reply. A decision only you can make is left to you.</li>
+              <li>With text written, it rewrites it as you say; with some of it selected, only that. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
+              <li>The text comes in as it is written, above your signature. <kbd>Esc</kbd> stops it and keeps what came; <kbd>⌘Z</kbd> puts back what was there. Nothing is sent: you read it and send it as always.</li>
+            </ul>
+            <h3 id="summaries-and-questions-about-a-conversation">Summaries and questions about a conversation</h3>
+            <ul>
+              <li><kbd>⌘J</kbd> while reading, or <kbd>⌘K</kbd> → <strong>Summarize this conversation</strong>, puts at its top what it is about, where it stands, and what is asked of you and by when.</li>
+              <li>Below it, a line takes questions about the conversation, such as “what did they say the budget was?”. Each answer stays above the next, and goes with the next question.</li>
+              <li>A summary is kept on this Mac: <kbd>⌘J</kbd> again shows it at once, until another message comes. <kbd>Esc</kbd> stops an answer, or closes the summary.</li>
+              <li><strong>Suggest tasks</strong> beside the line, or <kbd>⌘K</kbd> → <strong>Suggest tasks from this conversation</strong>, lists what the conversation asks of you and you haven't done, each with its day when it says one. <kbd>↵</kbd> makes the one picked, linked to the conversation, in its account's own list; <kbd>Tab</kbd> opens it in the line that makes a task, to change it first; <kbd>Esc</kbd> closes. Nothing is made you don't make.</li>
+            </ul>
+            <div class="pair"><figure><img src="../images/ai-summary.webp" alt="A conversation with Lena Vogel with a summary above it: three lines about the offsite, and a field to ask about the conversation." width="2000" height="1250" loading="lazy" /><figcaption>⌘J summarizes the conversation you are reading.</figcaption></figure><figure><img src="../images/ai-ask.webp" alt="The same conversation after a question, “which week works?”, with the answer from the conversation beneath it." width="2000" height="1250" loading="lazy" /><figcaption>Questions are answered from that conversation.</figcaption></figure></div>
+
+            <h3 id="ask-your-mail">Ask your mail</h3>
+            <ul>
+              <li><kbd>⌘J</kbd> from the list, or <kbd>⌘K</kbd> → <strong>Ask your mail</strong>, asks all your mail, such as “when does my lease end?” or “what did Lukas send me about the tax return?”.</li>
+              <li>The question becomes up to three searches of the mail on this Mac, which it shows; mail may be in English or German, so a search may try the other. The answer comes from what they found alone.</li>
+              <li>Each fact names the message it comes from, by a number that opens it; the messages read are listed below, and <kbd>↑</kbd>, <kbd>↓</kbd> and <kbd>↵</kbd> go through them. Opened, <kbd>U</kbd> goes back to the search that found it.</li>
+              <li>It only reads: it never sends, moves or deletes anything. Accounts left out in Settings → AI aren't searched.</li>
+            </ul>
+            <h3 id="search-as-you-d-say-it">Search as you'd say it</h3>
+            <p>
+              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become one search in Dispatch's words, such as
+              <code>subject:rechnung has:attachment</code>, which the field then shows, to change. Only the words typed go.
+            </p>
+            <figure>
+              <img src="../images/settings-ai.webp" alt="Settings, AI: the provider, key and what the AI features may do." width="2000" height="1250" loading="lazy" />
+              <figcaption>Settings → AI.</figcaption>
+            </figure>
+
+            <h3 id="settings-ai">Settings → AI</h3>
+            <ul>
+              <li><strong>Provider</strong> and its <strong>key</strong>, which shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
+              <li><strong>Model</strong>, which <strong>Check</strong> lists the choices for, showing that the key works, and a <strong>quick model</strong>, a cheaper one for summaries and searches; left empty, the model does them.</li>
+              <li><strong>How you write</strong>: a few lines of your own, such as “short, first names, German to Germans”, which go with everything it writes.</li>
+              <li><strong>Mail it may send</strong>: an account left out is never sent, such as one whose organisation doesn't allow it.</li>
+              <li><strong>This month</strong>: the tokens sent and written, which is what providers charge by.</li>
+            </ul>
+            <p>
+              Only what you ask about goes, when you ask: to write, the instruction, the draft's recipients, subject and text, and the message you answer or forward; to
+              summarize, the conversation's messages, without what they quote; to ask your mail, the question, then the messages its searches found. Nothing is sent
+              in the background. A Gemini key without billing lets Google use what is sent to improve its models; Settings says so beside it.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="feeds.html">← Feeds</a><a href="keys.html">Keys, commands and links →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

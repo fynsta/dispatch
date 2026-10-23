@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Build or install Dispatch, add Gmail, Microsoft 365 or any IMAP account, take the tour, make it your mail app." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Install and first account · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Install and first account<span>.</span></h1>
+          <p class="bio">Build or install Dispatch, add Gmail, Microsoft 365 or any IMAP account, take the tour, make it your mail app.</p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#install">Install</a></li><li><a href="#add-an-account">Add an account</a></li><li><a href="#your-first-inbox">Your first inbox</a></li><li><a href="#make-it-your-mail-app">Make it your mail app</a></li><li><a href="#on-windows-and-linux">On Windows and Linux</a></li></ol></div>
+        </section>
+
+        <section id="start">
+          <div class="prose">
+            <h3 id="install">Install</h3>
+            <p>Dispatch is built from its source on your Mac. With Node.js installed:</p>
+            <pre><code>npm install
+npm run package</code></pre>
+            <p>This installs Dispatch in <code>~/Applications</code>, ready to open.</p>
+            <p>
+              On Windows, <code>npm run package:windows</code> makes <code>Dispatch Setup.exe</code> in <code>dist/installers</code>, which installs it for you alone, with
+              a shortcut in the Start menu. On Linux, <code>npm run package:linux</code> makes an AppImage, which runs as it is, and a <code>.deb</code> for Debian and
+              Ubuntu. Each push to GitHub builds all three too. Neither is signed yet, so Windows warns before the first run: <strong>More info</strong> →
+              <strong>Run anyway</strong>.
+            </p>
+
+            <h3 id="add-an-account">Add an account</h3>
+            <p>
+              The first run asks for your address alone. Type it and Dispatch works out the rest, showing whose it is by the service's mark: Google, Microsoft, iCloud,
+              Yahoo, AOL, Fastmail, GMX, WEB.DE, or IMAP for any other host.
+            </p>
+            <ul>
+              <li><strong>Gmail and Google Workspace</strong> sign in with Google.</li>
+              <li>
+                <strong>Microsoft 365 and Outlook.com</strong> sign in with Microsoft. Many organisations let users approve only the mail apps Microsoft lists, so their admin
+                approves Dispatch once. Where the admin approved reading mail but not everything else, Dispatch signs in for mail alone and gets what else was approved.
+              </li>
+              <li>
+                <strong>Any other host</strong> asks for a password, with its servers looked up in Thunderbird's provider database. iCloud, Yahoo, AOL and Fastmail take an
+                app password from every mail app, Outlook and Thunderbird too, rather than your usual one: before the password, Dispatch says so and why, with a link to
+                where to make one, and for iCloud the steps in your Apple Account; the field is named for it, and a password that hasn't the shape of iCloud's
+                (four groups of four letters) is pointed out before iCloud refuses it. GMX and WEB.DE want IMAP turned on first, which Dispatch says under the field.
+              </li>
+            </ul>
+            <p>
+              When a server won't let Dispatch in, it says why: the password it refused, a server that isn't there or doesn't answer on that port, or one that speaks no
+              TLS on it. Where the server settings are what to check, they open.
+            </p>
+            <p>
+              Every connection uses TLS. More accounts are added with the <strong>+</strong> beside All accounts at the top of the sidebar (with one account, <strong>Add account</strong> there, until its × hides it), or <kbd>⌘K</kbd> → <strong>Add account</strong>; <kbd>⌘,</kbd> →
+              <strong>Accounts</strong> lists them.
+            </p>
+
+            <h3 id="your-first-inbox">Your first inbox</h3>
+            <p>
+              The first account's inbox starts a tour of the window. The rest of it dims around one thing at a time, a pointer moves onto it, and a card says what it
+              does: <kbd>J</kbd> and <kbd>K</kbd> down and up the list, <kbd>O</kbd> to open a conversation and <kbd>U</kbd> back, <kbd>E</kbd> for Done, <kbd>C</kbd> to
+              write, <kbd>⌘K</kbd> for anything else by its name, and the hints along the bottom, where <kbd>?</kbd> lists every shortcut. The first three go on once you've
+              pressed the key; the others with <strong>Continue</strong>. Keys you've changed show as you set them. <strong>Skip tour</strong> ends it, and <kbd>⌘K</kbd> →
+              <strong>Take the tour</strong> starts it again.
+            </p>
+
+            <h3 id="make-it-your-mail-app">Make it your mail app</h3>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Make Dispatch the default mail app</strong>, the button in Settings → General, or <strong>Open mail links in Dispatch</strong> in
+              the tour's last step makes it the app macOS opens <code>mailto:</code> links in. Windows has you pick it yourself: the same command opens its Default apps,
+              where Dispatch goes under MAILTO. On Linux it becomes your desktop's mail app at once.
+            </p>
+
+            <h3 id="on-windows-and-linux">On Windows and Linux</h3>
+            <p>
+              Dispatch works the same, with the keys of a PC: <kbd>⌘</kbd> is Ctrl, <kbd>⌥</kbd> Alt and <kbd>⇧</kbd> Shift, and the app writes them so,
+              <kbd>Ctrl+K</kbd> for <kbd>⌘K</kbd>. The one key that differs is the sidebar's, <kbd>Ctrl+Shift+S</kbd>. Where this reference says the Mac, read your computer.
+            </p>
+            <ul>
+              <li>The window has the system's frame, and the menu bar shows while you hold Alt; the settings and Quit are in its File menu.</li>
+              <li>
+                An icon in the tray keeps Dispatch running with its window closed, so mail and reminders still notify; a click opens the window, and its menu writes a
+                message or quits. Unread mail shows as a dot on the taskbar's icon on Windows, and as a count on the launcher's on Linux desktops that have one.
+              </li>
+              <li>Settings → General opens Dispatch as you log in: through Startup apps on Windows, and your desktop's autostart on Linux.</li>
+              <li>
+                Dispatch updates itself, on Windows and as an AppImage on Linux: it looks for a new version a little after it opens and every six hours, downloads it in the
+                background and installs it when you quit, never restarting by itself. Settings → General turns that off and has <em>Check for updates</em>, as do <kbd>⌘K</kbd> and
+                Help → <em>Check for Updates…</em>; once one is downloaded, <kbd>⌘K</kbd> → <em>Restart to update Dispatch</em> installs it now. A <code>.deb</code> is updated by downloading the new one.
+              </li>
+              <li>
+                Passwords are encrypted with a key Windows keeps for your account, or your Linux keyring. Without a keyring running, Settings → General says so, as the
+                key is then the same for everyone: install GNOME Keyring or KWallet.
+              </li>
+              <li>Signed mail is checked against the authorities the system trusts. Attachments open in their own app, as there is no Quick Look.</li>
+            </ul>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><span></span><a href="server.html">Set up your own server →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

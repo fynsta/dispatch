@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="The command palette, every keyboard shortcut, mailto: and dispatch: links, notifications." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Keys, commands and links · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Keys, commands and links<span>.</span></h1>
+          <p class="bio">The command palette, every keyboard shortcut, mailto: and dispatch: links, notifications.</p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#actions">Actions</a></li><li><a href="#windows">Windows</a></li><li><a href="window.html#people">People</a></li><li><a href="calendar.html#calendar">Calendar</a></li><li><a href="tasks.html#tasks">Tasks</a></li><li><a href="feeds.html#feeds">Feeds</a></li><li><a href="window.html#settings">Settings</a></li><li><a href="#help">Help</a></li><li><a href="#folders">Folders</a></li><li><a href="#move-around">Move around</a></li><li><a href="#go-to">Go to</a></li><li><a href="#act">Act</a></li><li><a href="#in-the-calendar">In the calendar</a></li><li><a href="#in-tasks">In Tasks</a></li><li><a href="#in-the-composer">In the composer</a></li><li><a href="#changing-them">Changing them</a></li><li><a href="#mailto">mailto:</a></li><li><a href="#dispatch">dispatch:</a></li><li><a href="#notifications">Notifications</a></li></ol></div>
+        </section>
+
+        <section id="palette">
+          <div class="section-heading"><h2>The command palette</h2></div>
+          <div class="prose">
+            <p>
+              <kbd>⌘K</kbd> opens every action and folder by name: type a few letters, <kbd>↵</kbd> runs it. Each command shows its key, where it has one, so the
+              palette also teaches the shortcuts, as they are: a key changed in Settings → Shortcuts shows there too.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/palette.webp" alt="The command palette over the inbox, listing Compose, Compose in its own window, the calendar's commands, Search, Undo, Select all and Move to folder, each with its key." width="2000" height="1250" loading="lazy" />
+            <figcaption>The command palette.</figcaption>
+          </figure>
+          <div class="prose wide">
+            <div class="columns">
+              <div>
+                <h3 id="actions">Actions</h3>
+                <ul class="plain">
+                  <li>Compose <kbd>C</kbd></li>
+                  <li>Compose in its own window <kbd>⇧C</kbd></li>
+                  <li>Dictate a message; reading, Dictate a reply <kbd>⌘D</kbd></li>
+                  <li>New message from ;<em>template</em></li>
+                  <li>Search <kbd>/</kbd></li>
+                  <li>Save this search <kbd>⌘S</kbd>, while searching</li>
+                  <li><em>Saved search</em>, each by its name</li>
+                  <li>Make a filter from this search, while searching</li>
+                  <li>Split the inbox by this search, while searching in an inbox</li>
+                  <li>Split off a search, in an inbox</li>
+                  <li>Done with all of <em>split</em>, in a split</li>
+                  <li>Show splits in the sidebar / above the list</li>
+                  <li>Clear recent searches</li>
+                  <li>Saved searches, in Settings</li>
+                  <li>Undo <kbd>Z</kbd></li>
+                  <li>Select all <kbd>⌘A</kbd></li>
+                  <li>Move to folder <kbd>V</kbd></li>
+                  <li>Label <kbd>L</kbd>, on Gmail</li>
+                  <li>Snooze, or Snooze until another time <kbd>H</kbd></li>
+                  <li>Unsnooze, in Snoozed</li>
+                  <li>Unsubscribe <kbd>⌘U</kbd></li>
+                  <li>Open in the browser <kbd>⇧O</kbd>, on a feed item or a message that points to a page</li>
+                  <li>Mute / Unmute <kbd>⇧M</kbd></li>
+                  <li>Show original <kbd>⌥⌘U</kbd></li>
+                  <li>Print <kbd>⌘P</kbd>, and Print this message, reading</li>
+                  <li>Save as PDF, and Save this message as PDF, reading</li>
+                  <li>Save as .eml, or Save this message as .eml, reading</li>
+                  <li>Save all attachments <kbd>⇧⌘S</kbd>, reading a message with files</li>
+                  <li>Save conversation as mbox, or the conversations picked</li>
+                  <li>Mark as spam / Not spam <kbd>!</kbd></li>
+                  <li>Refresh <kbd>⌘R</kbd></li>
+                  <li>Show / Hide sidebar <kbd>⌃⌘S</kbd></li>
+                  <li>Show the sidebar as icons / in full</li>
+                  <li>Show / Hide person panel <kbd>I</kbd></li>
+                  <li>Show / Hide the day <kbd>D</kbd></li>
+                  <li>Edit a message waiting to be sent later, or for a connection</li>
+                  <li>Open a draft kept on this Mac that Drafts hasn't taken yet</li>
+                  <li>Call off a change waiting for a connection</li>
+                  <li>Try again now, offline</li>
+                  <li>Stop waiting for a reply to a message</li>
+                </ul>
+              </div>
+              <div>
+                <h3 id="windows">Windows</h3>
+                <ul class="plain">
+                  <li>New window <kbd>⌘N</kbd></li>
+                  <li>Open the conversation in a new window <kbd>⇧⌘O</kbd>, or Open in a new window, in the calendar, Tasks or People</li>
+                  <li>Calendar, Tasks, People in a new window</li>
+                </ul>
+                <h3 id="people">People</h3>
+                <p>For the person in the panel, reading, in the list or in People:</p>
+                <ul class="plain">
+                  <li>Write to <em>person</em> <kbd>C</kbd></li>
+                  <li>All mail with <em>person</em> <code>with:</code></li>
+                  <li>Files with <em>person</em></li>
+                  <li>Copy <em>address</em></li>
+                  <li>Always show images from <em>person</em></li>
+                  <li>Save <em>person</em> to contacts, while they aren't saved</li>
+                  <li>Block / Unblock <em>person</em></li>
+                  <li>Turn on People, while it is off</li>
+                  <li>Address books</li>
+                </ul>
+                <h3 id="calendar">Calendar</h3>
+                <ul class="plain">
+                  <li>Calendar <kbd>G</kbd> <kbd>C</kbd></li>
+                  <li>Turn on the calendar, while it is off</li>
+                  <li>Today <kbd>T</kbd>, Day <kbd>D</kbd>, Week <kbd>W</kbd>, Agenda <kbd>A</kbd>, in the calendar</li>
+                  <li>New event <kbd>B</kbd>, and New event in the editor</li>
+                  <li>Show / Hide the day <kbd>D</kbd></li>
+                  <li>Subscribe to a calendar</li>
+                  <li>Manage calendars</li>
+                  <li>Copy booking link, Get a booking link, Booking links and Booking settings, with a server people book through</li>
+                  <li>Share availability, in the composer, with a server people book through</li>
+                </ul>
+                <h3 id="tasks">Tasks</h3>
+                <ul class="plain">
+                  <li>Tasks <kbd>G</kbd> <kbd>K</kbd></li>
+                  <li>Turn on Tasks, while they are off</li>
+                  <li>New task <kbd>⇧T</kbd></li>
+                  <li>Task from this conversation <kbd>T</kbd></li>
+                  <li>Tasks: Today, Upcoming, Anytime, Lists <kbd>⌘1</kbd>–<kbd>⌘4</kbd>, in Tasks</li>
+                  <li>Suggest tasks from this conversation, reading, once AI is on</li>
+                  <li>Manage task lists</li>
+                  <li>New task list, Rename task list, Task list color, Delete task list</li>
+                  <li>Fetch tasks again</li>
+                </ul>
+                <h3 id="feeds">Feeds</h3>
+                <ul class="plain">
+                  <li>Turn on feeds, while they are off</li>
+                  <li>Subscribe to a feed</li>
+                  <li>New folder of feeds</li>
+                  <li>Manage feeds</li>
+                  <li>Unsubscribe from <em>feed</em></li>
+                </ul>
+                <h3 id="settings">Settings</h3>
+                <ul class="plain">
+                  <li>Settings <kbd>⌘,</kbd></li>
+                  <li>Appearance</li>
+                  <li>Open mail to the right of the list / below the list / in place of the list</li>
+                  <li>Change keyboard shortcuts</li>
+                  <li>Accounts</li>
+                  <li>Add account</li>
+                  <li>Account settings</li>
+                  <li>Signatures, snippets and templates</li>
+                  <li>Dictation settings</li>
+                  <li>Send-as addresses</li>
+                  <li>Auto-reply</li>
+                  <li>Filters</li>
+                  <li>New filter</li>
+                  <li>Folder color</li>
+                  <li>Make Dispatch the default mail app</li>
+                  <li>Check for updates, or once one is downloaded, Restart to update Dispatch (Windows and the Linux AppImage)</li>
+                  <li>Turn on AI, while it is off; AI settings, once on</li>
+                  <li>Ask your mail, or reading, Summarize this conversation <kbd>⌘J</kbd></li>
+                </ul>
+                <h3 id="help">Help</h3>
+                <ul class="plain">
+                  <li>Keyboard shortcuts <kbd>?</kbd></li>
+                  <li>Take the tour</li>
+                </ul>
+                <h3 id="folders">Folders</h3>
+                <ul class="plain">
+                  <li>New folder</li>
+                  <li>Rename folder</li>
+                  <li>Move folder</li>
+                  <li>Delete folder</li>
+                  <li>Import mail into <em>folder</em>, the one shown</li>
+                  <li>Export <em>folder</em> as mbox</li>
+                  <li>Inbox of all accounts <kbd>G</kbd> <kbd>I</kbd></li>
+                  <li>Drafts, Sent, Snoozed, Done, Spam and Trash of all accounts</li>
+                  <li>People <kbd>G</kbd> <kbd>P</kbd></li>
+                  <li>Every folder of every account, by name</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="keys">
+          <div class="section-heading"><h2>Keyboard shortcuts</h2></div>
+          <div class="prose wide">
+            <p>
+              <kbd>?</kbd> shows these in the app. Single letters work in the list and the reader; in the composer they stay letters. These are the keys Dispatch
+              comes with: Settings → Shortcuts, or <strong>Change shortcuts</strong> on the sheet <kbd>?</kbd> shows, gives any of them other keys. On Windows and
+              Linux, <kbd>⌘</kbd> is Ctrl, <kbd>⌥</kbd> Alt and <kbd>⇧</kbd> Shift, and <kbd>⌃⌘S</kbd> is <kbd>Ctrl+Shift+S</kbd>.
+            </p>
+            <div class="columns">
+              <div>
+                <figure>
+              <img src="../images/shortcuts.webp" alt="The list of keyboard shortcuts over the inbox: move around, act and write, in three columns." width="2000" height="1250" loading="lazy" />
+              <figcaption><kbd>?</kbd> lists every shortcut, in the keys you have set.</figcaption>
+            </figure>
+
+            <h3 id="move-around">Move around</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous conversation</td></tr>
+                    <tr><td><kbd>Enter</kbd></td><td>Open</td></tr>
+                    <tr><td><kbd>U</kbd> <kbd>Esc</kbd></td><td>Back to the list</td></tr>
+                    <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Next / previous inbox</td></tr>
+                    <tr><td><kbd>⌘1</kbd> … <kbd>⌘9</kbd></td><td>Tabs of a split inbox: Inbox, then each split</td></tr>
+                    <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Next / previous message, reading</td></tr>
+                    <tr><td><kbd>Space</kbd> <kbd>⇧Space</kbd></td><td>Page down / up, reading</td></tr>
+                    <tr><td><kbd>O</kbd></td><td>Open or fold all, reading</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Search</td></tr>
+                    <tr><td><kbd>⌘S</kbd></td><td>Save this search, while searching</td></tr>
+                    <tr><td><kbd>⌘K</kbd></td><td>Commands and folders</td></tr>
+                    <tr><td><kbd>⌃⌘S</kbd></td><td>Show / hide the sidebar</td></tr>
+                    <tr><td><kbd>I</kbd></td><td>Show / hide the person panel</td></tr>
+                    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Previous / next person</td></tr>
+                    <tr><td><kbd>⇧I</kbd></td><td>Into the person panel, and out</td></tr>
+                    <tr><td><kbd>D</kbd></td><td>Show / hide the day</td></tr>
+                    <tr><td><kbd>.</kbd></td><td>What to do with the person shown, reading, in the list or in People</td></tr>
+                    <tr><td><kbd>⌘,</kbd></td><td>Settings, and closes them</td></tr>
+                    <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
+                    <tr><td><kbd>⇧⌘O</kbd></td><td>Open the conversation, the calendar, Tasks or People in a new window</td></tr>
+                    <tr><td><kbd>?</kbd></td><td>Keyboard shortcuts</td></tr>
+                  </tbody>
+                </table>
+                <h3 id="go-to">Go to</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>G</kbd> <kbd>C</kbd></td><td>Calendar</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>K</kbd></td><td>Tasks</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>I</kbd></td><td>Inbox</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Starred</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>T</kbd></td><td>Sent</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>D</kbd></td><td>Drafts</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>H</kbd></td><td>Snoozed</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>E</kbd></td><td>Done</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>A</kbd></td><td>All mail</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>!</kbd></td><td>Spam</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>#</kbd></td><td>Trash</td></tr>
+                    <tr><td><kbd>G</kbd> <kbd>P</kbd></td><td>People</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <h3 id="act">Act</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>E</kbd></td><td>Done (archive)</td></tr>
+                    <tr><td><kbd>H</kbd></td><td>Snooze</td></tr>
+                    <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete</td></tr>
+                    <tr><td><kbd>S</kbd></td><td>Star</td></tr>
+                    <tr><td><kbd>⇧U</kbd></td><td>Mark read / unread</td></tr>
+                    <tr><td><kbd>V</kbd></td><td>Move to folder</td></tr>
+                    <tr><td><kbd>L</kbd></td><td>Label (Gmail)</td></tr>
+                    <tr><td><kbd>!</kbd></td><td>Spam / not spam</td></tr>
+                    <tr><td><kbd>⇧M</kbd></td><td>Mute / unmute</td></tr>
+                    <tr><td><kbd>⌘U</kbd></td><td>Unsubscribe</td></tr>
+                    <tr><td><kbd>⇧O</kbd></td><td>Open in the browser: a feed item's page, or the page a message points to</td></tr>
+                    <tr><td><kbd>⌘P</kbd></td><td>Print, reading</td></tr>
+                    <tr><td><kbd>⇧⌘S</kbd></td><td>Save all attachments, reading, on a Mac</td></tr>
+                    <tr><td><kbd>⌘J</kbd></td><td>Summarize, reading, or ask your mail, once AI is on</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Reply by voice, reading</td></tr>
+                    <tr><td><kbd>Z</kbd> <kbd>⌘Z</kbd></td><td>Undo</td></tr>
+                    <tr><td><kbd>X</kbd></td><td>Pick</td></tr>
+                    <tr><td><kbd>⇧J</kbd> <kbd>⇧K</kbd></td><td>Pick the next / previous too</td></tr>
+                    <tr><td><kbd>⌘A</kbd></td><td>Pick all</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>Compose, but in the calendar</td></tr>
+                    <tr><td><kbd>B</kbd></td><td>New event, anywhere</td></tr>
+                    <tr><td><kbd>⇧T</kbd></td><td>New task, anywhere</td></tr>
+                    <tr><td><kbd>T</kbd></td><td>Task from the conversation</td></tr>
+                    <tr><td><kbd>⇧C</kbd></td><td>Compose in its own window</td></tr>
+                    <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reply / reply all / forward</td></tr>
+                    <tr><td><kbd>⌥⌘U</kbd></td><td>Show original</td></tr>
+                    <tr><td><kbd>⌘R</kbd></td><td>Refresh</td></tr>
+                  </tbody>
+                </table>
+                <h3 id="in-the-calendar">In the calendar</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / ahead</td></tr>
+                    <tr><td><kbd>T</kbd></td><td>Today</td></tr>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous event</td></tr>
+                    <tr><td><kbd>Enter</kbd> <kbd>Esc</kbd></td><td>Open / close an event</td></tr>
+                    <tr><td><kbd>D</kbd> <kbd>W</kbd> <kbd>A</kbd></td><td>Day / week / agenda, also <kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd></td></tr>
+                    <tr><td><kbd>C</kbd></td><td>New event</td></tr>
+                    <tr><td><kbd>E</kbd></td><td>Edit an event</td></tr>
+                    <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete an event</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Duplicate an event</td></tr>
+                    <tr><td><kbd>Y</kbd> <kbd>M</kbd> <kbd>N</kbd></td><td>Going: yes / maybe / no</td></tr>
+                  </tbody>
+                </table>
+                <h3 id="in-tasks">In Tasks</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Next / previous task</td></tr>
+                    <tr><td><kbd>E</kbd></td><td>Done / not done</td></tr>
+                    <tr><td><kbd>H</kbd></td><td>When it is due</td></tr>
+                    <tr><td><kbd>V</kbd></td><td>Move to another list</td></tr>
+                    <tr><td><kbd>!</kbd></td><td>Important</td></tr>
+                    <tr><td><kbd>#</kbd> <kbd>⌘⌫</kbd></td><td>Delete a task</td></tr>
+                    <tr><td><kbd>Enter</kbd> <kbd>O</kbd></td><td>Edit a task</td></tr>
+                    <tr><td><kbd>Tab</kbd></td><td>Make it a step of the task above</td></tr>
+                    <tr><td><kbd>⇧O</kbd></td><td>Open its conversation</td></tr>
+                    <tr><td><kbd>.</kbd></td><td>What to do with a task</td></tr>
+                    <tr><td><kbd>C</kbd></td><td>New task</td></tr>
+                    <tr><td><kbd>⌥↑</kbd> <kbd>⌥↓</kbd></td><td>Move a task up / down</td></tr>
+                    <tr><td><kbd>/</kbd></td><td>Find tasks</td></tr>
+                    <tr><td><kbd>⌘1</kbd> <kbd>⌘2</kbd> <kbd>⌘3</kbd> <kbd>⌘4</kbd></td><td>Today / upcoming / anytime / lists</td></tr>
+                  </tbody>
+                </table>
+                <h3 id="in-the-composer">In the composer</h3>
+                <table class="keys">
+                  <tbody>
+                    <tr><td><kbd>⌘↵</kbd></td><td>Send</td></tr>
+                    <tr><td><kbd>⌘⇧↵</kbd></td><td>Send later</td></tr>
+                    <tr><td><kbd>⌘⇧H</kbd></td><td>Remind me if nobody answers</td></tr>
+                    <tr><td><kbd>⌘⇧S</kbd></td><td>Send signed / unsigned</td></tr>
+                    <tr><td><kbd>⌘⇧E</kbd></td><td>Send encrypted / unencrypted</td></tr>
+                    <tr><td><kbd>⌘⇧L</kbd></td><td>Send password-protected / as it is</td></tr>
+                    <tr><td><kbd>⌘⇧O</kbd></td><td>Open the draft in its own window</td></tr>
+                    <tr><td><kbd>⌘B</kbd> <kbd>⌘I</kbd></td><td>Bold / italic</td></tr>
+                    <tr><td><kbd>⌘K</kbd></td><td>Link</td></tr>
+                    <tr><td><kbd>⌘⇧X</kbd> <kbd>⌘E</kbd></td><td>Struck through / code</td></tr>
+                    <tr><td><kbd>⌘⇧8</kbd> <kbd>⌘⇧7</kbd></td><td>Bullets / numbers</td></tr>
+                    <tr><td><kbd>⌘⇧9</kbd></td><td>Quote</td></tr>
+                    <tr><td><kbd>;</kbd></td><td>Snippet or template</td></tr>
+                    <tr><td><kbd>⌘F</kbd> <kbd>⌘⌥F</kbd></td><td>Find / find and replace</td></tr>
+                    <tr><td><kbd>⌘G</kbd> <kbd>⌘⇧G</kbd></td><td>Next / previous match</td></tr>
+                    <tr><td><kbd>⌘J</kbd></td><td>Write with AI, once on; just after dictating, tidy up</td></tr>
+                    <tr><td><kbd>⌘D</kbd></td><td>Dictate: tap to start and stop, or hold</td></tr>
+                    <tr><td><kbd>⌘⇧D</kbd></td><td>Dictate in the other language</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p>
+              New Window, Compose, Search, Save Search, Print, Save as PDF, Save as .eml, Save all attachments, Import mail, the command palette, the sidebar and the shortcuts are in the menu bar too, beside the standard Edit menu, and the Window menu opens what shows, the calendar, Tasks or People in a new window. Their keys stay
+              the window's: <kbd>C</kbd> typed in the composer stays a letter.
+            </p>
+            <h3 id="changing-them">Changing them</h3>
+            <p>
+              Settings → Shortcuts lists every shortcut with its keys. Click a key and press another in its place, or <strong>+</strong> to add one; two keys pressed one after
+              the other, such as <kbd>G</kbd> <kbd>I</kbd>, make a sequence. A key another shortcut had moves over, and Settings says from which; the arrow beside a
+              changed shortcut gives it its own keys back, and <strong>Reset all</strong> all of them. Commands without a key, such as Save as PDF, Filters or New folder,
+              can be given one there. The new keys show everywhere the old ones did: in tooltips, the palette, the menu bar and the sheet <kbd>?</kbd> shows.
+              <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>↵</kbd>, <kbd>Esc</kbd> and <kbd>Tab</kbd> always do what they do, and the composer's keys are the system's own.
+            </p>
+          </div>
+        </section>
+
+        <section id="links">
+          <div class="section-heading"><h2>Mail links and dispatch: links</h2></div>
+          <div class="prose">
+            <h3 id="mailto">mailto:</h3>
+            <p>
+              Dispatch opens <code>mailto:</code> links in the composer, with To, Cc, Bcc, Subject and the body filled in, also when the link starts it. <kbd>⌘K</kbd> → <strong>Make
+              Dispatch the default mail app</strong> makes it the app macOS opens them in, or, on Windows, opens Default apps to pick it under MAILTO.
+            </p>
+
+            <h3 id="dispatch">dispatch:</h3>
+            <p>
+              <code>dispatch:</code> links open the composer, a search, a folder, a conversation, People, the calendar, a new event, Tasks or a new task, so Shortcuts' Open URLs, Raycast, Alfred or <code>open</code> in a script can start
+              them. A link only ever opens something; what to send stays yours to send.
+            </p>
+            <table>
+              <thead>
+                <tr><th>Link</th><th>Opens</th><th>Takes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>dispatch://compose</code></td><td>The composer</td><td><code>to</code>, <code>cc</code>, <code>bcc</code>, <code>subject</code>, <code>body</code>, <code>from</code></td></tr>
+                <tr><td><code>dispatch://search</code></td><td>A search</td><td><code>q</code>, <code>account</code></td></tr>
+                <tr><td><code>dispatch://open</code></td><td>A folder, or without one the inbox</td><td><code>account</code>, <code>folder</code></td></tr>
+                <tr><td><code>dispatch://message</code></td><td>The conversation of the message with that Message-ID</td><td><code>id</code>, with or without its angle brackets, <code>account</code></td></tr>
+                <tr><td><code>dispatch://people</code></td><td>People</td><td></td></tr>
+                <tr><td><code>dispatch://calendar</code></td><td>The calendar, at a day, or today</td><td><code>date</code>, <code>view</code> (<code>day</code>, <code>week</code> or <code>agenda</code>)</td></tr>
+                <tr><td><code>dispatch://event</code></td><td>The editor, with a new event filled in, to make or not</td><td><code>title</code>, <code>start</code>, <code>end</code>, <code>location</code>, <code>notes</code></td></tr>
+                <tr><td><code>dispatch://tasks</code></td><td>Tasks, in a way to show them, or Today</td><td><code>view</code> (<code>today</code>, <code>upcoming</code>, <code>anytime</code> or <code>lists</code>)</td></tr>
+                <tr><td><code>dispatch://task</code></td><td>The line that makes a task, filled in, to make or not</td><td><code>title</code>, <code>due</code> (a day or a time), <code>notes</code>, <code>list</code> (a list's name)</td></tr>
+              </tbody>
+            </table>
+            <p>
+              <code>account</code> and <code>from</code> take an address, or an account's name in Dispatch; <code>folder</code> takes a folder's name, path or role,
+              such as <code>sent</code> or <code>done</code>. Without <code>account</code>, <code>open</code> shows the inbox of all accounts. <code>date</code>,
+              <code>start</code> and <code>end</code> take a day (<code>2026-11-03</code>), which makes the event all day, or a time with its zone
+              (<code>2026-11-03T12:30:00+01:00</code>); without an end it lasts an hour. For example:
+            </p>
+            <pre><code>open 'dispatch://compose?to=anna@example.com&amp;subject=Lunch%3F&amp;from=me@work.com'
+open 'dispatch://search?q=from%3Aanna+has%3Aattachment&amp;account=me@work.com'
+open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'
+open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:00&amp;location=Caf%C3%A9+Rosa'</code></pre>
+            <p>On Windows <code>start "" "dispatch://…"</code> opens them, and on Linux <code>xdg-open 'dispatch://…'</code>.</p>
+
+            <h3 id="notifications">Notifications</h3>
+            <p>
+              Each inbox is watched with IMAP IDLE, so mail shows up as it arrives, with a notification while Dispatch is in the background. The
+              notification's Done marks the message done; its Reply sends what you type there as a reply, quoting the message, after the same seconds in which
+              <kbd>Z</kbd> in the window takes it back.
+            </p>
+            <p>
+              Settings → Notifications turns them off, or keeps them to mail from people you've written to, so newsletters and strangers come in quietly; it
+              also leaves out the sound, or, with several accounts, some of them. Muted conversations and feeds never notify. The Dock icon shows how many
+              messages in the inboxes are unread (on Windows, the taskbar's a dot), or, as Settings → General says, a dot or nothing. Settings → General also opens Dispatch as you log in.
+              Events remind with a notification of their own: see <a href="calendar.html#calendar">Calendar</a>.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="ai.html">← AI</a><a href="offline-and-data.html">Offline and your data →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

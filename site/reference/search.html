@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Operators, saved searches, the split inbox and filters made from a search." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Search and saved views · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Search and saved views<span>.</span></h1>
+          <p class="bio">Operators, saved searches, the split inbox and filters made from a search.</p>
+        </section>
+
+
+        <section id="search">
+          <div class="prose">
+            <p>
+              <kbd>/</kbd> searches every folder but Spam and Trash in every account. It reads the copy on this Mac, and asks the servers for words in mail older than
+              a year. Gmail's operators work on every host, and can be combined.
+            </p>
+            <p>
+              The × in the field, or <kbd>Esc</kbd>, ends the search. While you read a conversation it found, that conversation stays open, and going back
+              from it shows the folder you searched from, not the search.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/search.webp" alt="A search for with:anna, listing three conversations with Anna, one of them marked Sent, with Anna in the person panel beside." width="2000" height="1250" loading="lazy" />
+            <figcaption><code>with:anna</code> finds mail from, to or copied to Anna, your own included.</figcaption>
+          </figure>
+          <div class="prose">
+            <table>
+              <thead>
+                <tr><th>Type</th><th>To find</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>from:anna</code></td><td>Mail from Anna. Also <code>to:</code>, <code>cc:</code> and <code>subject:</code>.</td></tr>
+                <tr><td><code>with:anna</code></td><td>Mail from, to or copied to Anna.</td></tr>
+                <tr><td><code>"two words"</code></td><td>Exactly that phrase.</td></tr>
+                <tr><td><code>has:attachment</code></td><td>Mail with files.</td></tr>
+                <tr><td><code>has:task</code></td><td>Mail you made a task from that isn't done yet.</td></tr>
+                <tr><td><code>is:unread</code></td><td>Unread mail. Also <code>is:read</code> and <code>is:starred</code>.</td></tr>
+                <tr><td><code>is:bulk</code></td><td>Mail sent to many: newsletters, mailing lists and what machines send, such as notifications.</td></tr>
+                <tr><td><code>before:2026-10-01</code></td><td>Mail from before a date. Also <code>after:</code>, and dates like <code>1.10.2026</code>.</td></tr>
+                <tr><td><code>older_than:2w</code></td><td>Mail older than two weeks. Also <code>newer_than:</code>, with <code>3d</code>, <code>6m</code>, <code>1y</code>.</td></tr>
+                <tr><td><code>in:sent</code></td><td>Only that folder. <code>in:anywhere</code> includes Spam and Trash.</td></tr>
+                <tr><td><code>-from:anna</code></td><td>Leaves those out. A <code>-</code> works before any term.</td></tr>
+                <tr><td><code>from:anna OR from:ben</code></td><td>Mail with either. <code>OR</code>, in capitals, goes between any two terms or words.</td></tr>
+              </tbody>
+            </table>
+            <h3 id="completing-as-you-type">Completing as you type</h3>
+            <ul>
+              <li>The term you are typing completes below the field: <code>ha</code> to <code>has:attachment</code>, <code>is:u</code> to <code>is:unread</code>, each with what it finds.</li>
+              <li>After <code>from:</code>, <code>to:</code>, <code>cc:</code> or <code>with:</code>, the people you have exchanged mail with complete it by their address, those you write to most first.</li>
+              <li><kbd>Tab</kbd> takes the first, or the one <kbd>↓</kbd> and <kbd>↑</kbd> picked; <kbd>↵</kbd> on one takes it too. Neither searches yet, so you can type on.</li>
+              <li>Below the saved searches, under Recent, are the searches you typed lately, newest first; one picked searches again. They are kept on this Mac, and ⌘K → Clear recent searches forgets them.</li>
+            </ul>
+            <h3 id="saved-searches">Saved searches</h3>
+            <p>
+              A search you come back to can be kept by a name. While searching, <kbd>⌘S</kbd>, the bookmark in the search field, ⌘K → Save this search or
+              File → Save Search asks for its name, the words searched for to begin with. It is kept with the list it searched in, an account's, a folder or all
+              accounts'.
+            </p>
+            <ul>
+              <li>Below the search field, as you type, show the saved searches whose name or words have what you typed; in an empty field, all of them. <kbd>↓</kbd> and <kbd>↑</kbd> go through them, <kbd>↵</kbd> or a click opens one, searching again for what has come since. <kbd>↵</kbd> with none picked searches for what you typed.</li>
+              <li>⌘K has each by its name.</li>
+              <li>Settings → Searches lists them, each with its name, its words and where it searches, to change or remove, and adds one.</li>
+            </ul>
+            <h3 id="split-inbox">Split inbox</h3>
+            <p>
+              A saved search can split the inbox. The mail it finds there leaves Inbox for a tab of its own above the list: Team for
+              <code>from:@northwind.com</code>, Newsletters for <code>is:bulk</code>, Updates for <code>from:github.com OR from:linear.app</code>. Each tab
+              shows what is unread in it. A message goes to the first split that finds it, in the order Settings → Searches has them; what none finds stays
+              in Inbox.
+            </p>
+            <ul>
+              <li>While searching in an inbox, the split button in the search field or ⌘K → Split the inbox by this search splits it off; <kbd>+</kbd> after the tabs, or ⌘K → Split off a search, starts from nothing. Before it does, it shows how many conversations of the inbox it would take, and the newest of them.</li>
+              <li><kbd>⌘1</kbd> is Inbox, <kbd>⌘2</kbd> to <kbd>⌘9</kbd> the splits after it. ⌘K opens a split by its name too.</li>
+              <li>Over a split's list is what it searches for, <strong>Done with all</strong>, which marks every conversation of it done and <kbd>Z</kbd> takes back, and <strong>Edit</strong>, which opens Settings → Searches.</li>
+              <li>A split keeps quiet: its mail neither notifies nor counts in the Dock, unless its bell in Settings → Searches is on, or you asked for it when splitting it off.</li>
+              <li>Settings → Searches lists the splits first. Drag one by its handle, or press <kbd>⌥↑</kbd> and <kbd>⌥↓</kbd> on it, to change the order they take mail in. The box under any search saved in an inbox makes it a split, or a search again.</li>
+              <li><strong>Show splits</strong> in Settings → Searches puts them above the list, or under Inbox in the sidebar, each with its count; ⌘K → Show splits in the sidebar does too.</li>
+              <li>A split saved in all accounts' inbox splits every account's inbox; one saved in an account's inbox splits that one. All accounts' inbox shows every split.</li>
+            </ul>
+            <h3 id="filters-from-a-search">Filters from a search</h3>
+            <p>
+              ⌘K → Make a filter from this search, while searching, or the filter button by a saved search in Settings → Searches, opens a new filter for the
+              accounts it searches, filled in with what of it a filter can be for: <code>from:</code>, <code>to:</code>, <code>subject:</code>,
+              <code>has:attachment</code> and words. It says what it leaves out, such as <code>is:unread</code>, <code>-</code> or <code>OR</code>. A new filter
+              can also start from a saved search picked at its top.
+            </p>
+          </div>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="writing.html">← Writing mail</a><a href="calendar.html">Calendar and booking →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

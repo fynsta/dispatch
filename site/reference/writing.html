@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="The composer: formatting, drafts, templates, send later, remind me, dictation and checks before you send." />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Writing mail · Dispatch Reference</title>
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css?v=5" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="page">
+      <header>
+        <a class="brand" href=".././"><img src="../logo.svg" alt="" width="36" height="36" />Dispatch</a>
+        <nav aria-label="Main navigation">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy</a>
+          <a href="../terms.html">Terms</a>
+          <a href="mailto:fynn.j.starke@gmail.com">Contact ↗</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section class="intro">
+          <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
+          <h1>Writing mail<span>.</span></h1>
+          <p class="bio">The composer: formatting, drafts, templates, send later, remind me, dictation and checks before you send.</p>
+        </section>
+
+        <section>
+          <div class="section-heading"><h2>On this page</h2></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#formatting">Formatting</a></li><li><a href="#find-and-replace">Find and replace</a></li><li><a href="#recipients-and-drafts">Recipients and drafts</a></li><li><a href="#drafts-in-windows-of-their-own">Drafts in windows of their own</a></li><li><a href="#signatures-and-snippets">Signatures and snippets</a></li><li><a href="#templates">Templates</a></li><li><a href="#send-as-addresses">Send-as addresses</a></li><li><a href="#send-later">Send later</a></li><li><a href="#remind-me">Remind me</a></li><li><a href="#forgotten-attachments-and-subjects">Forgotten attachments and subjects</a></li><li><a href="#spelling">Spelling</a></li><li><a href="#dictation">Dictation</a></li></ol></div>
+        </section>
+
+        <section id="writing">
+          <div class="prose">
+            <p>
+              <kbd>C</kbd> writes a new message; <kbd>R</kbd>, <kbd>A</kbd> and <kbd>F</kbd> reply, reply to all and forward. <kbd>⌘↵</kbd> sends, after five seconds in
+              which <kbd>Z</kbd> takes it back, or as many as Settings → General gives it. The buttons beside Send are icons: resting the pointer on one says what
+              it does, and its key.
+            </p>
+          </div>
+          <figure>
+            <img src="../images/composer.webp" alt="The composer, with To, Subject, the formatting buttons, a message with bold, italics and a list, the signature, Send, then the icons for Later, Remind, Attach, Template, Dictate and Password, Discard at the far right, and beside the close button the one that opens it in a window of its own." width="2000" height="1250" loading="lazy" />
+            <figcaption>The composer. It formats as you write, and goes out as formatted HTML beside plain text.</figcaption>
+          </figure>
+          <div class="prose">
+            <h3 id="formatting">Formatting</h3>
+            <p>
+              The composer formats as you write: bold shows bold and a list as a list, with no marks to see. The buttons above the text, or the keys below, format
+              what is selected, and Markdown typed formats as you type it: <code>**so**</code>, <code>*so*</code>, <code>`so`</code>, <code>~~so~~</code>, and at the
+              start of a line <code>- </code>, <code>1. </code>, <code>&gt; </code> and <code># </code>; <kbd>⌫</kbd> right after takes it back. A message is still
+              kept and sent as Markdown: a formatted one goes out as HTML beside plain text; one without formatting, as plain text alone. A reply or forward of
+              formatted mail quotes it with its formatting.
+            </p>
+            <table>
+              <tbody>
+                <tr><td><kbd>⌘B</kbd></td><td>Bold</td></tr>
+                <tr><td><kbd>⌘I</kbd></td><td>Italic</td></tr>
+                <tr><td><kbd>⌘⇧X</kbd></td><td>Struck through</td></tr>
+                <tr><td><kbd>⌘E</kbd></td><td>Code</td></tr>
+                <tr><td><kbd>⌘K</kbd></td><td>A link: it asks for the address, and an empty one takes the link off. What is selected that is an address links to itself.</td></tr>
+                <tr><td><kbd>⌘⇧8</kbd></td><td>A bulleted list</td></tr>
+                <tr><td><kbd>⌘⇧7</kbd></td><td>A numbered list</td></tr>
+                <tr><td><kbd>⌘⇧9</kbd></td><td>A quote</td></tr>
+                <tr><td><kbd>Tab</kbd> <kbd>⇧Tab</kbd></td><td>Indent a list item more, or less</td></tr>
+                <tr><td><kbd>⌘Z</kbd> <kbd>⌘⇧Z</kbd></td><td>Undo, redo</td></tr>
+                <tr><td>Paste</td><td>Formatted text keeps its formatting, from a web page, Word or Google Docs. Markdown shows what it formats, also as text from a code editor. <kbd>⌘⇧V</kbd> pastes it plain.</td></tr>
+                <tr><td>Paste an address</td><td>Over words, it links them. Alone, a Google Docs, Sheets, Slides or Drive link, or a OneDrive or SharePoint one, shows the document's name in its place, as the account it's from, or another, sees it; <kbd>⌘Z</kbd> puts the link back.</td></tr>
+                <tr><td>Paste or drop an image</td><td>It goes in where the caret is.</td></tr>
+                <tr><td>Drop other files</td><td>On the message or beside it: they are attached. On the window with no message open: a new one starts with them.</td></tr>
+              </tbody>
+            </table>
+
+            <h3 id="find-and-replace">Find and replace</h3>
+            <p>
+              <kbd>⌘F</kbd> in the composer finds in what you are writing. Every place it is shows marked, and the first after the caret is selected, or what you had
+              selected is looked for. <kbd>↵</kbd> and <kbd>⇧↵</kbd>, or <kbd>⌘G</kbd> and <kbd>⌘⇧G</kbd>, go from one to the next, round again at the ends, and
+              <strong>Aa</strong> matches case. <kbd>⌘⌥F</kbd>, or <strong>Replace</strong> in the bar, puts something in their place: <kbd>↵</kbd> replaces the one
+              selected and goes on to the next, <kbd>⌥↵</kbd> replaces them all, and <kbd>⌘Z</kbd> takes either back. <kbd>Esc</kbd> goes back to writing, with the
+              place found selected.
+            </p>
+
+            <h3 id="recipients-and-drafts">Recipients and drafts</h3>
+            <p>
+              To, Cc and Bcc suggest the people you write to and hear from, from all your mail on this Mac, and your saved contacts; those you write to most come
+              first, then the colleagues a company directory has whose name or address starts as you type, and <kbd>↵</kbd> takes the suggestion. What you write is saved to the account's Drafts folder
+              as you go, and opening a draft carries on with it.
+            </p>
+            <p>
+              It is kept on this Mac too, a moment after each change, so nothing typed is lost to a quit, a crash or a server out of reach. A draft closed while
+              Drafts can't take it, as offline, stays on this Mac and goes to Drafts once its account answers; until then <kbd>⌘K</kbd> lists it, to open. One still
+              open as Dispatch quit goes to Drafts when it next starts, and Dispatch says so. A message whose send fails while you are writing another opens in a
+              window of its own, or goes to Drafts, rather than taking that one's place.
+            </p>
+            <p>
+              A conversation with a reply waiting in Drafts says <strong>Draft</strong> in red after who is in it, in the inbox and every other list. A draft
+              deleted, in Drafts or in its conversation, goes for good rather than to Trash, and <kbd>Z</kbd> puts it back in Drafts as it was. <strong>Done</strong> is greyed out in Drafts
+              and on a draft, and <kbd>E</kbd> doesn't mark drafts done, which would only lose them from sight. A new message where nothing but From was picked is no
+              draft, and closing it keeps nothing.
+            </p>
+
+            <h3 id="drafts-in-windows-of-their-own">Drafts in windows of their own</h3>
+            <p>
+              <kbd>⌘⇧O</kbd>, or the arrow beside the composer's ✕, moves the message you are writing to a window of its own, and <kbd>⇧C</kbd> (<kbd>⌘K</kbd> →
+              <strong>Compose in its own window</strong>) writes a new one in one. The main window stays free to read in, and several drafts sit side by side, each a
+              little below the one before. A window's title is its subject. <kbd>⌘↵</kbd> sends it from the main window, after the same seconds in which <kbd>Z</kbd>
+              takes it back, to a window of its own again; closing it, with <kbd>Esc</kbd> or <kbd>⌘W</kbd>, keeps the draft in Drafts. A mail link that comes while
+              you are writing opens in a window of its own too.
+            </p>
+
+            <h3 id="signatures-and-snippets">Signatures and snippets</h3>
+            <p>
+              Each account's signature goes below new messages, replies and forwards, and changes with the From line. A snippet goes in when you type <kbd>;</kbd> and
+              its name, with <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Writing (<kbd>⌘K</kbd> →
+              <strong>Signatures, snippets and templates</strong>); a signature also in its account's settings.
+            </p>
+            <p>
+              Gmail's signatures and Dispatch's stay the same: one changed in Gmail comes to Dispatch, and one changed in Dispatch goes to Gmail. Outlook keeps its
+              signatures where apps can't reach them, and other hosts have none, so theirs are Dispatch's alone.
+            </p>
+
+            <h3 id="templates">Templates</h3>
+            <p>
+              A template is a whole message to start others from. <strong>Template</strong> in the composer saves what you have written as one, by a name, with its
+              recipients, subject, text and files, and the address it goes from, but not your signature. Type <kbd>;</kbd> and its name in a message, where the snippets
+              are offered too, and its text goes in there, its files are added, and its recipients and subject fill in where the message has none yet.
+              <kbd>⌘K</kbd> → <strong>New message from ;<em>name</em></strong> starts a new message from it. <code>{first_name}</code> is filled in from the first
+              recipient as soon as there is one.
+            </p>
+            <p>
+              Saving one under a name a template has replaces it. Settings → Writing lists them, to rename or remove.
+            </p>
+
+            <h3 id="send-as-addresses">Send-as addresses</h3>
+            <p>
+              An account can send from more than its own address. Gmail's <em>Send mail as</em> addresses show up by themselves; others, such as a Microsoft shared
+              mailbox or an alias on an IMAP host, are added in Settings → Send-as addresses (<kbd>⌘K</kbd> → <strong>Send-as addresses</strong>), each with a signature of its own if you like. Pick one in the From line; a
+              reply goes from the address the message was sent to. A Microsoft mailbox needs Send As or Send on Behalf rights to the other address, which an Exchange
+              admin grants.
+            </p>
+
+            <h3 id="send-later">Send later</h3>
+            <p>
+              <kbd>⌘⇧↵</kbd>, or Later, sends at a time you pick. Until then the message waits on this Mac, so it goes while Dispatch is running, or as soon as it next
+              starts; <kbd>⌘K</kbd> lists it, to edit or send another time. If it cannot be sent, it goes back to Drafts.
+            </p>
+
+            <h3 id="remind-me">Remind me</h3>
+            <p>
+              <kbd>⌘⇧H</kbd>, or Remind, picks when a message comes back if nobody has answered it by then. A reply from someone ends the reminder; otherwise the
+              message returns from Sent to the top of the inbox, unread, with a notification. <kbd>⌘K</kbd> lists what waits for a reply, and stops waiting for one.
+            </p>
+
+            <h3 id="forgotten-attachments-and-subjects">Forgotten attachments and subjects</h3>
+            <p>
+              If what you wrote says something is attached ("see attached", "anbei", "im Anhang" and the like) but nothing is, sending asks first, above the Send
+              button: <kbd>↵</kbd> sends anyway, Add attachment opens the file picker, <kbd>Esc</kbd> goes back to writing. The quoted message and your signature don't
+              count, and neither do images in the text. A message without a subject is asked about the same way.
+            </p>
+
+            <h3 id="spelling">Spelling</h3>
+            <p>
+              Misspelled words in the subject and the message are underlined as you type, in the languages macOS checks. Right-click one for macOS's suggestions,
+              to put one in its place, or <strong>Learn Spelling</strong>, so it is never underlined again. Settings → Writing turns it off and on.
+            </p>
+
+            <h3 id="dictation">Dictation</h3>
+            <p>
+              <kbd>⌘D</kbd> in a message listens, and writes what you say where the caret is, in German or English. Tapped, it listens until you press it again
+              or <kbd>Esc</kbd>; held, until you let go. Reading a conversation, <kbd>⌘D</kbd> opens a reply that is already listening. The microphone among
+              the icons beside Send does the same by pointer, and Dispatch asks for the microphone the first time you use it.
+            </p>
+            <ul>
+              <li>Words show grey in a strip at the foot until they're sure, and only then go into the message, so your draft never holds words that may still change.</li>
+              <li>It listens in the conversation's language, then in the one you last used with that person; <kbd>⌘⇧D</kbd> switches between the two set in Settings → Writing.</li>
+              <li>Said alone, between pauses, "new line", "new paragraph", "bullet", "quote", "delete that" and "stop listening" do what they say, and so do "neue Zeile", "neuer Absatz", "Aufzählung", "Zitat", "lösch das" and "Diktat beenden".</li>
+              <li>Once it stops, <kbd>⌘Z</kbd> takes back all it wrote. With AI on, <kbd>⌘J</kbd> right after tidies it up: the "ähm"s and words said twice go, and it reads as you write. Settings can make that happen every time.</li>
+              <li>In the <kbd>⌘J</kbd> lines, <kbd>⌘D</kbd> says what Write with AI should write, or what to ask; held, letting go asks at once.</li>
+              <li>
+                On a Mac, macOS recognises the speech, on this Mac, also offline; a language's model is downloaded once. On Windows and Linux, and on a Mac for German
+                and English in one sentence, Whisper does it on your computer, after its model is downloaded once (574 MB, or 190 MB for slower machines). Or a speech
+                provider does, with your own key: Groq, Mistral, OpenAI, or any server that speaks OpenAI's transcription API. Then your voice goes there while you
+                dictate, with the names in the conversation, and nothing else.
+              </li>
+              <li>Names come out as the conversation spells them: those of the recipients, of everyone in the quoted conversation, and yours. A word heard that sounds like one of them, "Finn" for Fynn or "Meyer" for Meier, is written as that name.</li>
+            </ul>
+          </div>
+          <figure>
+            <img src="../images/attachment-check.webp" alt="Above the Send button: The message mentions an attachment, but nothing is attached. With Add attachment and Send anyway." width="2000" height="1250" loading="lazy" />
+            <figcaption>The text says the deck is attached, but nothing is.</figcaption>
+          </figure>
+        </section>
+
+        <nav class="pagenav" aria-label="Pages"><a href="triage.html">← Triage, filters and auto-reply</a><a href="search.html">Search and saved views →</a></nav>
+      </main>
+      <footer>
+        <p>Made by <a href="https://fynnstarke.com/">Fynn Jonathan Starke</a></p>
+        <div class="footer-links">
+          <a href="../reference.html">Reference</a>
+          <a href="../privacy.html">Privacy policy</a>
+          <a href="../terms.html">Terms of service</a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>
