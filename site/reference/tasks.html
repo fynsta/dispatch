@@ -36,59 +36,54 @@
         <section id="tasks">
           <div class="prose">
             <p>
-              <strong>Tasks</strong> at the foot of the sidebar, with how many are due today or overdue, <kbd>G</kbd> <kbd>K</kbd> or <kbd>⌘K</kbd> → <strong>Tasks</strong>
-              shows your tasks in place of the list: the tasks on the left, the one picked on the right with its notes, its steps and the conversation it came from.
-              <kbd>⌘1</kbd> to <kbd>⌘4</kbd> switch between <strong>Today</strong> (what is overdue, then what is due today, with those done today folded away), <strong>Upcoming</strong>
-              (by day for a week, then by month), <strong>Anytime</strong> (those without a day) and <strong>Lists</strong> (each list in your order, with those done at its foot), and <kbd>/</kbd> finds tasks by their words.
+              <strong>Tasks</strong> at the foot of the sidebar, <kbd>G</kbd> <kbd>K</kbd> or <kbd>⌘K</kbd> → <strong>Tasks</strong> shows your tasks in place of the list,
+              the one picked on the right with its notes, steps and the conversation it came from.
+              <kbd>⌘1</kbd> to <kbd>⌘4</kbd> switch between <strong>Today</strong>, <strong>Upcoming</strong>, <strong>Anytime</strong> and <strong>Lists</strong>, and <kbd>/</kbd> finds tasks by their words.
             </p>
           </div>
           <figure>
             <img src="../images/tasks.webp" alt="Tasks' Today: an overdue task in red above an important one due today, both on this Mac, and the one picked on its page with its day, list, repeat, reminder and steps." width="2000" height="1250" loading="lazy" />
-            <figcaption>Today: what is overdue, then what is due today, with the task picked on its page.</figcaption>
+            <figcaption>Today, with the task picked on its page.</figcaption>
           </figure>
           <div class="prose">
             <ul>
-              <li>Tasks come from lists on this Mac, which Dispatch keeps itself; from the task lists an IMAP account's CalDAV server keeps beside its calendars, as Fastmail, Nextcloud and the like do, once its calendars are shown; and from Google Tasks and Microsoft To Do. Those are fetched every five minutes, and what you change goes where they are kept, so Gmail, Outlook and your phone see it too.</li>
-              <li><kbd>⌘K</kbd> → <strong>Manage task lists</strong>, or the gear in Tasks' head, opens Settings → Tasks, which shows a Google or Microsoft account's tasks with <strong>Show its tasks</strong>. An account that hasn't allowed Dispatch its tasks offers to sign in again first; at work or school, the organisation's admin may have to approve To Do first. It also shows and hides each list, and fetches them all again. Outlook's Flagged email list stays out: it is your flagged mail.</li>
-              <li>On a Mac, <strong>Manage task lists</strong> → <strong>Show your Reminders</strong> shows the lists of Apple's Reminders app, after macOS asks once whether Dispatch may see them. If it was refused, <strong>Open Privacy &amp; Security</strong> goes to where System Settings allows it. They are your Mac's copy, which iCloud keeps in step with your iPhone, so what you change in Dispatch reaches the phone, and what you add on the phone shows at once. Reminders keep a day or a time, a reminder, a repeat and whether one is important, but no steps or files; a task made from mail opens it in Dispatch, and in Mail on the phone. Windows and Linux have no Reminders.</li>
-              <li>A task Gmail's Add to Tasks made opens its message with <kbd>⇧O</kbd>. To Do's checklists are a task's steps. Google keeps only a task's day, not a time or whether it is important; To Do keeps its day and whether it is important.</li>
-              <li><kbd>J</kbd> and <kbd>K</kbd> go from task to task. <kbd>E</kbd> marks one done, as it does mail, and again not done; <kbd>H</kbd> gives it another day, from a list or typed (“fri”, “3.11. 10:00”); <kbd>V</kbd> moves it to another list; <kbd>!</kbd> marks it important; <kbd>#</kbd> deletes it; <kbd>Z</kbd> takes any of these back.</li>
-              <li>A task's page has <strong>Files</strong>: <strong>Add a file</strong>, or drop files on it, keeps them with the task, a paperclip on its row says it has some, a click opens or saves one and × takes it away. They stay with a task you delete and then bring back with <kbd>Z</kbd>, and go with it to another list. The list on this Mac keeps files up to 25 MB, a CalDAV list as the task's own attachments, and To Do up to 3 MB each. Google Tasks and Apple's Reminders keep no files, and their pages say so.</li>
-              <li><kbd>⌥↑</kbd> and <kbd>⌥↓</kbd>, or dragging a task onto another, put it in another order. In a list and in Anytime it goes anywhere; Today and Upcoming go by when tasks are due, so there a task moves only among those of its own day. <kbd>Z</kbd> puts it back. The order is kept on this Mac.</li>
-              <li><kbd>↵</kbd> edits the title, and its page its notes; <strong>Add a step</strong> adds steps to tick off, and <kbd>Tab</kbd> makes the task picked a step of the one above it.</li>
-              <li><kbd>⇧O</kbd>, or the conversation on its page, opens the mail a task came from, wherever it is now.</li>
-              <li>A right-click on a task, in Tasks, the calendar, the day beside the mail or the strip above its conversation, lists what can be done with it, each with its key: done, another day, a reminder, a repeat, important, another list, its conversation and Delete. <kbd>.</kbd> opens the same for the task picked, and a task's page has <strong>Delete</strong> at its foot.</li>
+              <li>Tasks come from lists on this Mac, from an IMAP account's CalDAV task lists, and from Google Tasks and Microsoft To Do; what you change goes back to them.</li>
+              <li><kbd>⌘K</kbd> → <strong>Manage task lists</strong>, or the gear in Tasks' head, opens Settings → Tasks to show an account's tasks and each list.</li>
+              <li><strong>Manage task lists</strong> → <strong>Show your Reminders</strong> shows Apple's Reminders on a Mac, in step with your iPhone. Windows and Linux have none.</li>
+              <li><kbd>J</kbd> and <kbd>K</kbd> go from task to task. <kbd>E</kbd> marks one done, and again not done; <kbd>H</kbd> gives it another day, from a list or typed (“fri”, “3.11. 10:00”); <kbd>V</kbd> moves it to another list; <kbd>!</kbd> marks it important; <kbd>#</kbd> deletes it; <kbd>Z</kbd> takes any of these back.</li>
+              <li>A task's page has <strong>Files</strong>: add one or drop files on it. Google Tasks and Reminders keep none.</li>
+              <li><kbd>⌥↑</kbd> and <kbd>⌥↓</kbd>, or dragging a task onto another, reorder them.</li>
+              <li><kbd>↵</kbd> edits the title; <strong>Add a step</strong> adds steps to tick off, and <kbd>Tab</kbd> makes a task a step of the one above.</li>
+              <li><kbd>⇧O</kbd>, or the conversation on its page, opens the mail a task came from.</li>
+              <li>A right-click on a task, or <kbd>.</kbd>, lists what can be done with it, each with its key.</li>
             </ul>
             <h3 id="lists-on-this-mac">Lists on this Mac</h3>
-            <ul>
-              <li>Tasks start with one list on this Mac, kept in Dispatch alone, for tasks that belong to no account. They are handled as folders are: right-click a list's heading in Lists for <strong>New task in it…</strong>, <strong>New list…</strong>, <strong>Rename…</strong>, <strong>Color…</strong> and <strong>Delete…</strong>.</li>
-              <li><kbd>⌘K</kbd> has <strong>New task list</strong>, <strong>Rename task list</strong>, <strong>Task list color</strong> and <strong>Delete task list</strong>, each asking which list when there are several; <strong>New list</strong> at the foot of Lists makes one too. Delete asks first, saying how many tasks go with it. The last list on this Mac stays.</li>
-            </ul>
+            <p>
+              Tasks start with one list kept in Dispatch alone. Right-click a list's heading, use <strong>New list</strong> at the foot of Lists, or ⌘K →
+              <strong>New task list</strong>, <strong>Rename task list</strong>, <strong>Task list color</strong> and <strong>Delete task list</strong>.
+            </p>
             <h3 id="changes-while-offline">Changes while offline</h3>
-            <ul>
-              <li>What you change in an account's tasks while its server can't be reached, making, ticking off, changing or deleting them, shows at once and waits on this Mac; the list says <strong>changes waiting</strong>. Once the server answers, Dispatch makes the changes there in the order you made them, and says so.</li>
-              <li>What the server refuses, such as a change to a task your phone deleted meanwhile, is told of and dropped, and the list shows what the server has. Files wait for the server: adding or taking one away says so.</li>
-            </ul>
+            <p>
+              Changes to an account's tasks while its server can't be reached show at once, wait on this Mac, and are made there in order when it answers.
+            </p>
             <h3 id="tasks-on-their-days-and-reminders">Tasks on their days, and reminders</h3>
             <ul>
-              <li>The calendar's week, day and agenda, and the day beside the mail (<kbd>D</kbd>), show each task on its day above the hours, in its list's color, and on today those overdue too, in red. The ring ticks one off there; a click shows it in Tasks. Settings → Views → <strong>Tasks in the calendar</strong> leaves them out.</li>
-              <li>A task's page sets when to remind of it: when it is due, that morning, this evening, tomorrow morning, or a time you type. A notification comes then, or at the time a task is due at, with <strong>Done</strong> and <strong>Tomorrow</strong>, which mark it done or move it and its reminder a day on, without the window; clicking it shows the task. Google Tasks keep no reminder; To Do's and a CalDAV list's are theirs, so the phone reminds too.</li>
-              <li>Each morning, at nine unless Settings → Notifications → <strong>Tasks due today</strong> says another time or never, one notification says what is due today and what is overdue; clicking it shows Today. Reminders follow the notification settings, as mail's do.</li>
+              <li>The calendar's views and the day beside the mail (<kbd>D</kbd>) show each task on its day, in its list's color; the ring ticks one off. Settings → Views → <strong>Tasks in the calendar</strong> leaves them out.</li>
+              <li>A task's page sets when to remind of it. The notification has <strong>Done</strong> and <strong>Tomorrow</strong>, so you needn't open the window.</li>
+              <li>Each morning, at nine unless Settings → Notifications → <strong>Tasks due today</strong> says otherwise, one notification says what is due and overdue.</li>
             </ul>
             <h3 id="repeating-tasks">Repeating tasks</h3>
-            <ul>
-              <li>“every week”, “daily”, “every 2 days” or “every monday” in the line that makes a task repeats it; a task's page sets how one repeats: every day, week, two weeks, month or year, or as you type it.</li>
-              <li>Ticked off, the next one is made, due as far on as it repeats but not before today, with its steps undone and its reminder moved as far; <kbd>Z</kbd> takes both back. To Do makes its next one itself, and Google Tasks keep no repeats.</li>
-            </ul>
+            <p>
+              “every week”, “daily” or “every monday” in the line that makes a task repeats it; a task's page sets it too. Ticked off, the next one is made; <kbd>Z</kbd> takes both back.
+            </p>
             <h3 id="making-tasks">Making tasks</h3>
             <p>
-              <kbd>⇧T</kbd>, anywhere, makes a task from one line, read as you type it: “Send Anna the contract friday 10:00 !” is due on Friday at ten, and the
-              <kbd>!</kbd> makes it important; a day alone is a day. <kbd>↵</kbd> makes it, in the list you last used; <kbd>Tab</kbd> makes it and shows it in Tasks.
-              <kbd>C</kbd> in Tasks makes one too.
+              <kbd>⇧T</kbd>, anywhere, makes a task from one line: “Send Anna the contract friday 10:00 !” is due Friday at ten, and the
+              <kbd>!</kbd> makes it important. <kbd>↵</kbd> makes it; <kbd>Tab</kbd> makes it and shows it in Tasks. <kbd>C</kbd> in Tasks makes one too.
             </p>
             <ul>
-              <li><kbd>T</kbd>, on a conversation in the list or reading it, makes a task from it, starting with its subject and linked to it, in its account's own list where it has one. <kbd>⌘↵</kbd> makes it and marks the conversation Done, for an empty inbox.</li>
-              <li>A conversation with an open task has a check beside its date in the list, and the task shows above it as you read it, with a ring to tick it off and <strong>Open in Tasks</strong>. Marking the task done leaves the mail where it is, and marking the mail done leaves the task.</li>
+              <li><kbd>T</kbd> on a conversation makes a task from it, linked to it. <kbd>⌘↵</kbd> makes it and marks the conversation Done.</li>
+              <li>A conversation with an open task has a check in the list, and the task shows above it as you read, with a ring to tick it off.</li>
             </ul>
           </div>
         </section>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Keep snooze, send later and booking pages running while your Mac sleeps: Docker or plain Node, HTTPS, linking, updating." />
+    <meta name="description" content="Keep snooze and send later running while your Mac sleeps." />
     <meta name="theme-color" content="#ffffff" />
     <title>Set up your own server · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,7 +25,7 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Set up your own server<span>.</span></h1>
-          <p class="bio">Keep snooze, send later and booking pages running while your Mac sleeps: Docker or plain Node, HTTPS, linking, updating.</p>
+          <p class="bio">Keep snooze and send later running while your Mac sleeps.</p>
         </section>
 
         <section>
@@ -37,132 +37,100 @@
         <section id="server">
           <div class="prose">
             <p>
-              Snooze, send later and <strong>Remind me if no reply</strong> happen on time while Dispatch runs, so with your Mac asleep they wait until it wakes.
-              A Dispatch server of your own stays awake for them: a small program on a home server, a Raspberry Pi or a cheap rented machine that does only
-              that, while your Mac keeps reading and searching its own copy of your mail. It is optional, and about fifteen minutes of work.
+              Snooze, send later and <strong>Remind me if no reply</strong> wait while your Mac sleeps. A Dispatch server of your own, on a home server, a Raspberry Pi
+              or a cheap rented machine, stays awake for them. It is optional, and about fifteen minutes of work.
             </p>
 
             <h3 id="what">What it does</h3>
             <ul>
-              <li>Snoozed mail comes back, scheduled messages go out and <em>Remind me if no reply</em> fires on time, with your Mac asleep or shut.</li>
-              <li>It moves muted conversations and runs Dispatch's filters on mail as it arrives.</li>
-              <li>It shows the <a href="calendar.html#booking">booking pages</a> people book time with you on, live against your calendars.</li>
+              <li>Snoozed mail comes back, scheduled messages go out and <em>Remind me if no reply</em> fires on time.</li>
+              <li>It moves muted conversations and runs filters on mail as it arrives.</li>
+              <li>It shows the <a href="calendar.html#booking">booking pages</a> people book time with you on.</li>
               <li>Optionally, with <code>DISPATCH_UI=1</code>, the whole app in a browser.</li>
             </ul>
-            <p>
-              Your Mac stays the place you read and write: lists, search and reading work from its own copy, as fast as before and offline. A message you sign or
-              encrypt is sent from your Mac, as your keys never leave it.
-            </p>
+            <p>Your Mac stays the place you read and write.</p>
 
             <h3 id="need">What you need</h3>
             <ul>
-              <li>A machine that is always on and runs Linux (any small VPS, a home server or a Pi), with either Docker or Node.js 22.15 or later.</li>
-              <li>A way for your Mac to reach it over <code>https://</code>: a domain name pointing at it, or Tailscale (which needs no domain).</li>
-              <li>Dispatch's source on the machine for Docker (<code>git clone</code>), or on your Mac for the plain-Node way.</li>
+              <li>An always-on Linux machine with Docker or Node.js 22.15 or later.</li>
+              <li>A way for your Mac to reach it over <code>https://</code>: a domain name, or Tailscale.</li>
             </ul>
 
             <h3 id="docker">Option 1: Docker</h3>
-            <p>The simplest way. On the server, in a copy of Dispatch's repository:</p>
+            <p>On the server, in a copy of Dispatch's repository:</p>
             <pre><code>git clone https://github.com/fynsta/dispatch.git
 cd dispatch
 openssl rand -base64 32 &gt; dispatch.key &amp;&amp; chmod 600 dispatch.key
 docker compose up -d
 docker compose exec dispatch cat /data/token</code></pre>
             <ol>
-              <li>
-                <strong>The key</strong> (<code>dispatch.key</code>) seals your passwords. It is kept apart from the data, as a Docker secret, so a copy of the data
-                alone opens no account. Back it up somewhere safe: without it, accounts on the server have to be added again.
-              </li>
-              <li>
-                <strong>Your time zone.</strong> Open <code>compose.yaml</code> and set <code>TZ</code> (it says <code>Europe/Berlin</code>), so snooze and send later
-                keep your hours. Then <code>docker compose up -d</code> again.
-              </li>
-              <li>
-                <strong>The token</strong> the last command prints is what your Mac links with. Keep it as you would a password: it goes with every request.
-              </li>
+              <li><strong>The key</strong> (<code>dispatch.key</code>) seals your passwords. Back it up: without it, accounts have to be added again.</li>
+              <li><strong>Your time zone.</strong> Set <code>TZ</code> in <code>compose.yaml</code>, then <code>docker compose up -d</code> again.</li>
+              <li><strong>The token</strong> the last command prints is what your Mac links with. Keep it like a password.</li>
             </ol>
-            <p>
-              The server listens on that machine alone, port 4517. The next step is how your Mac reaches it. The image is the server bundled with only the code it
-              runs, Node on Alpine, about 57 MB to download.
-            </p>
 
             <h3 id="node">Option 2: Node and systemd, without Docker</h3>
             <p>
-              Needs less memory than Docker. On a Linux server with Node 22.15 or later, nginx and certbot, once, as root:
+              On a Linux server with Node 22.15 or later, nginx and certbot, once, as root:
             </p>
             <pre><code>useradd --system --home /var/lib/dispatch --shell /usr/sbin/nologin dispatch
 install -d -o dispatch -g dispatch -m 700 /var/lib/dispatch
 install -d -o root -g dispatch -m 750 /etc/dispatch
 (umask 027; openssl rand -base64 32 &gt; /etc/dispatch/dispatch.key) &amp;&amp; chgrp dispatch /etc/dispatch/dispatch.key</code></pre>
             <p>
-              Copy <code>deploy/dispatch-server.service</code> from the repository to <code>/etc/systemd/system/</code> (set <code>TZ</code> in it) and
-              <code>deploy/nginx.conf</code> to <code>/etc/nginx/sites-available/dispatch-server</code> (set <code>server_name</code> to your address), link it into
+              Copy <code>deploy/dispatch-server.service</code> to <code>/etc/systemd/system/</code> (set <code>TZ</code>) and
+              <code>deploy/nginx.conf</code> to <code>/etc/nginx/sites-available/dispatch-server</code> (set <code>server_name</code>), link it into
               <code>sites-enabled</code>, then:
             </p>
             <pre><code>nginx -t &amp;&amp; systemctl reload nginx
 certbot --nginx -d &lt;its address&gt; --redirect
 systemctl enable dispatch-server</code></pre>
-            <p>From your Mac, in Dispatch's repository, this bundles the server, copies it to <code>/opt/dispatch-server</code> and starts it:</p>
+            <p>From your Mac, in Dispatch's repository, this copies the server over and starts it:</p>
             <pre><code>scripts/deploy-server.sh &lt;ssh host&gt;</code></pre>
-            <p>The token is in <code>/var/lib/dispatch/token</code>: <code>cat /var/lib/dispatch/token</code>.</p>
+            <p>The token is in <code>/var/lib/dispatch/token</code>.</p>
 
             <h3 id="reach">Reaching it from your Mac</h3>
-            <p>
-              Your passwords go to the server, so the address must be <code>https://</code>, unless the server is on your Mac or reached over Tailscale. Pick one:
-            </p>
+            <p>Your passwords go to the server, so the address must be <code>https://</code> unless it is reached over Tailscale. Pick one:</p>
             <ul>
-              <li>
-                <strong>A domain with a proxy.</strong> Point a name at the machine and put a proxy with HTTPS in front: nginx and certbot as in option 2 (the
-                <code>deploy/nginx.conf</code> works for Docker too), or Caddy or Traefik. The proxy needs to pass on only <code>/api/link</code>,
-                <code>/api/events</code> and <code>/book</code>; the rest stays on the machine.
-              </li>
-              <li><strong>Tailscale.</strong> Put Tailscale on the server and your Mac and link to the server's Tailscale address. No domain or certificate needed, but people outside can't book through it.</li>
-              <li><strong>An SSH tunnel</strong>, for a try-out: <code>ssh -L 4517:127.0.0.1:4517 your-server</code> and link to <code>http://127.0.0.1:4517</code>.</li>
+              <li><strong>A domain with a proxy.</strong> nginx and certbot as in option 2, or Caddy or Traefik; pass on only <code>/api/link</code>, <code>/api/events</code> and <code>/book</code>.</li>
+              <li><strong>Tailscale.</strong> Link to the server's Tailscale address; no domain needed, but people outside can't book.</li>
+              <li><strong>An SSH tunnel</strong>, for a try-out: <code>ssh -L 4517:127.0.0.1:4517 your-server</code>, then link to <code>http://127.0.0.1:4517</code>.</li>
             </ul>
 
             <h3 id="link">Link your Mac</h3>
             <ol>
               <li>Open <kbd>⌘,</kbd> → <strong>Dispatch server</strong>.</li>
               <li>Type the server's address and the token, and press <strong>Link</strong>.</li>
-              <li>
-                Your Mac hands the server your accounts, with their passwords and sign-ins, your muted conversations and Dispatch's own filters. From then on,
-                what you snooze, send later or want back if nobody answers goes to the server.
-              </li>
             </ol>
             <p>
-              While the server can't be reached, what you snooze or send later waits on your Mac and goes once it answers; Settings says so, and how many wait. When your
-              Mac is awake, it shows what the server did: a message sent, or one nobody answered. <strong>Unlinking</strong> brings what the server holds back to your Mac and takes your accounts off it.
+              Your Mac hands the server your accounts, muted conversations and filters; snoozes and scheduled sends go there from then on. <strong>Unlinking</strong> brings it all back to your Mac.
             </p>
 
             <figure>
               <img src="../images/settings-server.webp" alt="Settings, Dispatch server: the address and token fields, with a hint where to find the token on the server, and the Link this Mac button." width="2000" height="1250" loading="lazy" />
-              <figcaption>Settings → Dispatch server, before a server is linked: the address, the token, and Link this Mac.</figcaption>
+              <figcaption>Settings → Dispatch server, before linking.</figcaption>
             </figure>
 
             <h3 id="booking-pages">Booking pages</h3>
             <p>
-              People <a href="calendar.html#booking">book time</a> with you at the address your Mac links to, once the server's booking pages answer there; the settings say
-              <em>People book at …</em>. Where your Mac reaches the server over Tailscale or its own network, <strong>Change</strong> sets the
-              <code>https://</code> address people outside reach it by instead. The booking pages, under <code>/book</code>, are the only ones it answers without
-              the token. <strong>Turn off</strong>, or unlinking, closes every booking link at once.
+              People <a href="calendar.html#booking">book time</a> with you at the address your Mac links to; <strong>Change</strong> sets another <code>https://</code> address for them.
+              <strong>Turn off</strong>, or unlinking, closes every booking link.
             </p>
 
             <h3 id="browser">Using it in a browser</h3>
             <p>
-              Set <code>DISPATCH_UI=1</code> (in <code>compose.yaml</code>'s <code>environment</code>, or the service file) and the server also serves the app at
-              <code>http://&lt;server&gt;:4517/?token=&lt;token&gt;</code>, with the same window. Accounts added there sign in with a password, as Google's and Microsoft's
-              sign-in come back to the machine that asked: those come from a linked Mac. Keep this page off the internet: the proxy above passes on nothing but what a Mac needs.
+              With <code>DISPATCH_UI=1</code> set, the server also serves the app at <code>http://&lt;server&gt;:4517/?token=&lt;token&gt;</code>. Keep that page off the internet.
             </p>
 
             <h3 id="update">Updating</h3>
-            <p>With Docker, in the repository: <code>git pull &amp;&amp; docker compose up -d --build</code>. Without it, run <code>scripts/deploy-server.sh &lt;ssh host&gt;</code> again. Your data and key stay.</p>
+            <p>With Docker, in the repository: <code>git pull &amp;&amp; docker compose up -d --build</code>. Without it, run <code>scripts/deploy-server.sh &lt;ssh host&gt;</code> again.</p>
 
             <h3 id="problems">If it doesn't link</h3>
             <ul>
-              <li><strong>“It can't be reached”:</strong> check the address from the Mac in a browser; <code>/book</code> should answer, and <code>docker compose logs dispatch</code> or <code>journalctl -u dispatch-server</code> shows the server's side.</li>
-              <li><strong>It won't start:</strong> without the key nothing can be added or read, so the server says so at once; check <code>dispatch.key</code> exists and is mounted.</li>
-              <li><strong>Mail comes back at the wrong hour:</strong> <code>TZ</code> isn't set to yours.</li>
-              <li><strong>Large attachments fail:</strong> your proxy limits the body; nginx needs <code>client_max_body_size 60m</code>, as <code>deploy/nginx.conf</code> has.</li>
+              <li><strong>“It can't be reached”:</strong> open the address in a browser; <code>/book</code> should answer.</li>
+              <li><strong>It won't start:</strong> check <code>dispatch.key</code> exists and is mounted.</li>
+              <li><strong>Mail comes back at the wrong hour:</strong> <code>TZ</code> isn't yours.</li>
+              <li><strong>Large attachments fail:</strong> nginx needs <code>client_max_body_size 60m</code>.</li>
             </ul>
             <p>The <a href="https://github.com/fynsta/dispatch#on-a-server-of-your-own">README</a> has the same steps in short.</p>
           </div>

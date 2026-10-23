@@ -36,42 +36,32 @@
         <section id="ai">
           <div class="prose">
             <p>
-              With a key of your own, Dispatch writes and rewrites mail with a language model, summarizes conversations and answers questions about your mail:
-              Anthropic's model, OpenAI's or Google's, or one on your Mac through Ollama or LM Studio. It is off until <strong>Enable AI features</strong>, at the
-              top of Settings → AI (or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>), turns it on. <kbd>⌘J</kbd> asks it, wherever you are.
-            </p>
-            <p>
-              <kbd>⌘K</kbd> → <strong>Tour: AI</strong> shows where each part of it is, a step at a time, as the tour of the window does: set up, a step
-              that asks for <kbd>⌘J</kbd> goes on once you press it; before, it says what each would do and offers to set it up.
+              With a key of your own, Dispatch writes mail, summarizes conversations and answers questions about your mail, with Anthropic's model, OpenAI's, Google's, or one on your Mac through Ollama or LM Studio. It is off until <strong>Enable AI features</strong> in Settings → AI (or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>) turns it on. <kbd>⌘J</kbd> asks it, wherever you are; <kbd>⌘K</kbd> → <strong>Tour: AI</strong> shows where each part is.
             </p>
             <h3 id="write-with-ai">Write with AI</h3>
             <ul>
-              <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong> below it, opens a line above the text. What it does depends on the draft:</li>
-              <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it, in the language of what you typed.</li>
-              <li>In an empty reply, the conversation goes with it, so “yes, but only after 4” is enough, and <kbd>↵</kbd> alone drafts a reply. A decision only you can make is left to you.</li>
-              <li>With text written, it rewrites it as you say; with some of it selected, only that. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
-              <li>The text comes in as it is written, above your signature. <kbd>Esc</kbd> stops it and keeps what came; <kbd>⌘Z</kbd> puts back what was there. Nothing is sent: you read it and send it as always.</li>
+              <li><kbd>⌘J</kbd> in the composer, or <strong>Write with AI</strong>, opens a line above the text.</li>
+              <li>In an empty message, type what it should say, such as “ask Anna if Thursday still works”, and <kbd>↵</kbd> writes it.</li>
+              <li>In an empty reply, “yes, but only after 4” is enough, and <kbd>↵</kbd> alone drafts a reply.</li>
+              <li>With text written, it rewrites it as you say, or only the selection. <kbd>↵</kbd> alone fixes the spelling, and <strong>Shorter</strong>, <strong>Longer</strong>, <strong>Friendlier</strong> and <strong>More formal</strong> are on <kbd>⌘1</kbd> to <kbd>⌘4</kbd>.</li>
+              <li><kbd>Esc</kbd> stops it, <kbd>⌘Z</kbd> puts back what was there. Nothing is sent for you.</li>
             </ul>
             <h3 id="summaries-and-questions-about-a-conversation">Summaries and questions about a conversation</h3>
             <ul>
-              <li><kbd>⌘J</kbd> while reading, or <kbd>⌘K</kbd> → <strong>Summarize this conversation</strong>, puts at its top what it is about, where it stands, and what is asked of you and by when.</li>
-              <li>Below it, a line takes questions about the conversation, such as “what did they say the budget was?”. Each answer stays above the next, and goes with the next question.</li>
-              <li>A summary is kept on this Mac: <kbd>⌘J</kbd> again shows it at once, until another message comes. <kbd>Esc</kbd> stops an answer, or closes the summary.</li>
-              <li><strong>Suggest tasks</strong> beside the line, or <kbd>⌘K</kbd> → <strong>Suggest tasks from this conversation</strong>, lists what the conversation asks of you and you haven't done, each with its day when it says one. <kbd>↵</kbd> makes the one picked, linked to the conversation, in its account's own list; <kbd>Tab</kbd> opens it in the line that makes a task, to change it first; <kbd>Esc</kbd> closes. Nothing is made you don't make.</li>
+              <li><kbd>⌘J</kbd> while reading, or <kbd>⌘K</kbd> → <strong>Summarize this conversation</strong>, puts at its top what it is about, where it stands and what is asked of you.</li>
+              <li>A line below it takes questions about the conversation, such as “what did they say the budget was?”.</li>
+              <li><strong>Suggest tasks</strong>, or <kbd>⌘K</kbd> → <strong>Suggest tasks from this conversation</strong>, lists what you haven't done; <kbd>↵</kbd> makes the one picked, <kbd>Tab</kbd> opens it to change first.</li>
             </ul>
-            <div class="pair"><figure><img src="../images/ai-summary.webp" alt="A conversation with Lena Vogel with a summary above it: three lines about the offsite, and a field to ask about the conversation." width="2000" height="1250" loading="lazy" /><figcaption>⌘J summarizes the conversation you are reading.</figcaption></figure><figure><img src="../images/ai-ask.webp" alt="The same conversation after a question, “which week works?”, with the answer from the conversation beneath it." width="2000" height="1250" loading="lazy" /><figcaption>Questions are answered from that conversation.</figcaption></figure></div>
+            <div class="pair"><figure><img src="../images/ai-summary.webp" alt="A conversation with Lena Vogel with a summary above it: three lines about the offsite, and a field to ask about the conversation." width="2000" height="1250" loading="lazy" /><figcaption>⌘J summarizes the conversation.</figcaption></figure><figure><img src="../images/ai-ask.webp" alt="The same conversation after a question, “which week works?”, with the answer from the conversation beneath it." width="2000" height="1250" loading="lazy" /><figcaption>Questions are answered from it.</figcaption></figure></div>
 
             <h3 id="ask-your-mail">Ask your mail</h3>
             <ul>
-              <li><kbd>⌘J</kbd> from the list, or <kbd>⌘K</kbd> → <strong>Ask your mail</strong>, asks all your mail, such as “when does my lease end?” or “what did Lukas send me about the tax return?”.</li>
-              <li>The question becomes up to three searches of the mail on this Mac, which it shows; mail may be in English or German, so a search may try the other. The answer comes from what they found alone.</li>
-              <li>Each fact names the message it comes from, by a number that opens it; the messages read are listed below, and <kbd>↑</kbd>, <kbd>↓</kbd> and <kbd>↵</kbd> go through them. Opened, <kbd>U</kbd> goes back to the search that found it.</li>
-              <li>It only reads: it never sends, moves or deletes anything. Accounts left out in Settings → AI aren't searched.</li>
+              <li><kbd>⌘J</kbd> from the list, or <kbd>⌘K</kbd> → <strong>Ask your mail</strong>, asks all your mail, such as “when does my lease end?”.</li>
+              <li>It searches the mail on this Mac and answers from what it found; each fact names its message, and <kbd>↑</kbd>, <kbd>↓</kbd> and <kbd>↵</kbd> go through them. It only reads.</li>
             </ul>
             <h3 id="search-as-you-d-say-it">Search as you'd say it</h3>
             <p>
-              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become one search in Dispatch's words, such as
-              <code>subject:rechnung has:attachment</code>, which the field then shows, to change. Only the words typed go.
+              In search, <kbd>?</kbd> and words, such as “? the power company's invoice with the PDF”, become a search like <code>subject:rechnung has:attachment</code>, shown to change.
             </p>
             <figure>
               <img src="../images/settings-ai.webp" alt="Settings, AI: Enable AI features at the top, then the providers as tabs over the key and the models, Opus and Haiku, each with the model it stands for now." width="2000" height="1250" loading="lazy" />
@@ -80,17 +70,15 @@
 
             <h3 id="settings-ai">Settings → AI</h3>
             <ul>
-              <li><strong>Enable AI features</strong>, at the top, turns all of it on or off; off, nothing of it shows.</li>
-              <li><strong>Provider</strong>: Anthropic, OpenAI, Google Gemini or Other, as tabs, each with its own key and models below it. The <strong>key</strong> shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
-              <li><strong>Model</strong> and a <strong>quick model</strong>, a cheaper one for summaries and searches; left empty, the model does them. Either takes a family as you'd say it, such as <strong>Opus</strong> or <strong>Haiku</strong>, which stands for the newest of it the provider has, so a new version is used as it comes, or a model's exact name. As you type, what the provider lists is suggested below the field, families first with the model each is now, and <strong>▾</strong> lists all of it; <strong>Check</strong> lists them again and shows that the key works. Anthropic's start as Opus and Haiku.</li>
-              <li><strong>How you write</strong>: a few lines of your own, such as “short, first names, German to Germans”, which go with everything it writes.</li>
-              <li><strong>Mail it may send</strong>: an account left out is never sent, such as one whose organisation doesn't allow it.</li>
-              <li><strong>This month</strong>: what it has come to, at list prices, and the tokens sent and written, in all and for each model. Dispatch knows Anthropic's prices, and a model on your Mac costs nothing; another provider's use shows in tokens, which is what it charges by. It is an estimate: your bill may differ.</li>
+              <li><strong>Enable AI features</strong> turns all of it on or off.</li>
+              <li><strong>Provider</strong>: Anthropic, OpenAI, Google Gemini or Other, each with its own key, kept encrypted. <strong>Other</strong> takes any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>.</li>
+              <li><strong>Model</strong> and a cheaper <strong>quick model</strong>, by family such as <strong>Opus</strong> or <strong>Haiku</strong> or by exact name; <strong>Check</strong> tests the key.</li>
+              <li><strong>How you write</strong>: a few lines of your own, such as “short, first names”, that go with everything it writes.</li>
+              <li><strong>Mail it may send</strong>: accounts left out are never sent.</li>
+              <li><strong>This month</strong>: an estimate of what it has cost and the tokens used.</li>
             </ul>
             <p>
-              Only what you ask about goes, when you ask: to write, the instruction, the draft's recipients, subject and text, and the message you answer or forward; to
-              summarize, the conversation's messages, without what they quote; to ask your mail, the question, then the messages its searches found. Nothing is sent
-              in the background. A Gemini key without billing lets Google use what is sent to improve its models; Settings says so beside it.
+              Only what you ask about goes, when you ask; nothing is sent in the background.
             </p>
           </div>
         </section>
