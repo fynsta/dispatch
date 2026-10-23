@@ -10,6 +10,10 @@ feature, shortcut, palette command and link for people using Dispatch. A change 
 commit: a new section or line in the same voice on the page it belongs to, the shortcut tables, the palette list. A change that shows in a
 screenshot there retakes it with `scripts/demo/examples/site-screens.js`. Pushing `site/` to `main` deploys it.
 
+Both say what a user can do and would not guess, never how Dispatch does it or what goes without saying. A bug fix, an
+edge case put right (an emptied draft not being saved), how often something is fetched, what happens in the background,
+which API or protocol carries it, how a save shows while it runs: none of it goes on the website or in the README.
+
 ## Commands
 
 A command's label that names something, in ⌘K or a right-click menu (a list, a feed, a folder, a person, a subject, a
