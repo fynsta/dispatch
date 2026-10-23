@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, FakeEvents, FakeServer } from '../../test/fake-backend'
@@ -58,6 +58,48 @@ describe('ComposeWindow', () => {
     expect(server.closed.size).toBe(0)
     emit({ type: 'close' })
     await waitFor(() => expect(server.closed.get('w1')).toEqual({}))
+  })
+
+  // A save under way when the window closes goes on in the server, which knows the draft by the ID it is kept by.
+  const savingForever = (server: FakeServer) => server.on('POST drafts', () => new Promise(() => {}))
+  const kept = { ...draft, kept: 'k1' }
+
+  it('closes at once on Esc, handing the draft to be kept on this Mac, which saves it to Drafts', async () => {
+    const server = open({ draft: kept })
+    savingForever(server)
+    await waitFor(() => expect(body()).toHaveValue('Friday?'))
+    fireEvent.change(body(), { target: { value: 'Friday at one?' } })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(server.closed.get('w1')).toEqual({}))
+    expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'Friday at one?', saved: draft.saved }), open: false })
+    expect(server.requests('POST drafts')).toHaveLength(0)
+  })
+
+  it('closes at once on Send while a save is under way, handing the message on', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = open({ draft: kept })
+    savingForever(server)
+    await waitFor(() => expect(body()).toHaveValue('Friday?'))
+    fireEvent.change(body(), { target: { value: 'Friday at one?' } })
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')).toHaveLength(1)
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.closed.get('w1')).toEqual({ draft: expect.objectContaining({ text: 'Friday at one?', kept: 'k1' }) }))
+    vi.useRealTimers()
+  })
+
+  it('closes at once on Discard while a save is under way, leaving the copy in Drafts to the server', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const server = open({ draft: kept })
+    savingForever(server)
+    await waitFor(() => expect(body()).toHaveValue('Friday?'))
+    fireEvent.change(body(), { target: { value: 'Friday at one?' } })
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /Discard/ }))
+    await waitFor(() => expect(server.closed.get('w1')).toEqual({}))
+    expect(server.requests('POST drafts/discard')[0].body).toEqual({ ...draft.saved, kept: 'k1' })
+    vi.useRealTimers()
   })
 
   it('says so when the draft is no longer open here', async () => {

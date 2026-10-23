@@ -824,10 +824,16 @@ export function Composer(props: Props) {
    * Closing keeps the draft in Drafts. One Drafts cannot take now, as offline, is kept on this Mac, and goes to Drafts
    * once it can.
    */
-  function close() {
+  async function close() {
     if (arriving.length) return setQueued({ then: 'close' })
     const d = latest.current
     done.current = true
+    // A window of its own closes as soon as it has handed the draft to be kept on this Mac, which saves it to Drafts.
+    if (windowed && kept) {
+      const inDrafts = contentOf(d) === lastSaved.current || (isEmpty(d) && !saved.current)
+      await (inDrafts ? unkeep() : keep(d, false))
+      return onClose()
+    }
     const stored = save(d, true).then(async (): Promise<Stored> => {
       // An empty one is no draft, and nothing of it is kept on this Mac.
       const inDrafts = contentOf(d) === lastSaved.current || isEmpty(d)
@@ -855,12 +861,14 @@ export function Composer(props: Props) {
     setDiscarding(true)
   }
 
-  /** Closes at once; the copy in Drafts goes once a save under way has made it. */
-  function discarded() {
+  /** Closes at once; the server lets the copy in Drafts go, once a save of it under way has made the newest. */
+  async function discarded() {
     done.current = true
-    saving.current.then(() => saved.current && api('drafts/discard', saved.current).catch(() => {}))
-    for (const id of shared.current) api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE').catch(() => {})
-    unkeep()
+    const copy = kept ? api('drafts/discard', { ...saved.current, kept }) : saving.current.then(() => saved.current && api('drafts/discard', saved.current))
+    const links = shared.current.map((id) => api(`booking/links/${encodeURIComponent(id)}`, undefined, 'DELETE'))
+    // In a window of its own, which closes with it, once the server has them.
+    const asked = Promise.all([copy, ...links, unkeep()]).catch(() => {})
+    if (windowed) await asked
     onClose()
   }
 

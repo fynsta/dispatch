@@ -73,11 +73,13 @@ export function ComposeWindow({ id }: { id: string }) {
         spellcheck={settings.spellcheck !== false}
         templates={templates}
         onSaveTemplate={saveTemplate}
-        // The draft goes to the main window, which sends it, once a save under way has its copy in Drafts to remove.
-        onSend={(draft, saving) => saving.then((saved) => done({ draft: { ...draft, saved } }))}
-        onSendLater={(draft, at, saving) => saving.then((saved) => done({ draft: { ...draft, saved }, at: at.toISOString() }))}
-        // Its window stays until the draft is stored, which it would cut short.
-        onClose={(stored) => stored ? stored.then(() => done({})) : done({})}
+        // The window closes as it hands the draft to the main window to send; the server lets the copy in Drafts go, the
+        // newest, which a save under way here may still make, by the ID the draft is kept by.
+        onSend={(draft) => done({ draft })}
+        onSendLater={(draft, at) => done({ draft, at: at.toISOString() })}
+        // The composer has handed over what was left to do, as it does with a draft kept by an ID, which the server gives
+        // every window's; one without waits for its save, which closing would cut short.
+        onClose={(stored) => (stored ? stored.then(() => done({})) : done({}))}
       />
       <Tooltip />
     </>

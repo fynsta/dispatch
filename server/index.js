@@ -281,7 +281,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   watchAll()
 
   // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
-  kept.start(saveToDrafts, (saved) => {
+  kept.start(saveDraft, (saved) => {
     broadcast({ type: 'kept' })
     const name = saved.draft.subject ? `“${saved.draft.subject}”` : 'A message without a subject'
     // Left open as Dispatch quit, it may have been on its way out, in the seconds Undo has: it was not sent.
@@ -897,7 +897,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
 
   // Saves a draft in its account's Drafts folder, replacing the version saved before, and says where it is now.
-  app.post('/api/drafts', async (req, res) => res.json(await saveToDrafts(req.body)))
+  app.post('/api/drafts', async (req, res) => res.json(await saveDraft(req.body)))
 
   // Drafts kept on this Mac while they are written, and until Drafts takes them; see kept.js.
   app.get('/api/kept', (req, res) =>
@@ -924,8 +924,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
   app.delete('/api/kept/:id', (req, res) => (kept.forget(req.params.id), res.json({})))
 
-  app.post('/api/drafts/discard', async (req, res) => {
-    await outbox.discard(getAccount(req.body.accountId), req.body)
+  // At once, as the composer closes; the copy goes once a save of it under way has made the newest.
+  app.post('/api/drafts/discard', (req, res) => {
+    const { kept: id, ...saved } = req.body
+    newestCopy(id, saved.accountId ? saved : null)
+      .then((copy) => copy && outbox.discard(getAccount(copy.accountId), copy))
+      .catch((error) => log.warn('drafts: could not discard a draft', { error }))
     res.json({})
   })
 
@@ -976,7 +980,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/windows', (req, res) => {
     if (!desktop?.windows) return res.status(404).json({ error: 'Drafts open in windows of their own only in the app.' })
     const id = randomUUID()
-    windows.set(id, { draft: req.body.draft, error: req.body.error })
+    // With the ID it is kept by, by which what it leaves to do as it closes is done here.
+    windows.set(id, { draft: { ...req.body.draft, kept: req.body.draft?.kept ?? randomUUID() }, error: req.body.error })
     desktop.windows.open(id)
     res.json({ id })
   })
@@ -1144,7 +1149,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
     kept.forget(keptAs)
-    if (saved) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+    const copy = await newestCopy(keptAs, saved)
+    if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
     res.json({ id })
   })
 
@@ -1175,7 +1181,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     // what this Mac kept of it.
     const discard = async () => {
       kept.forget(keptAs)
-      if (saved) await outbox.discard(getAccount(saved.accountId), saved).catch(couldNotDiscard(saved))
+      const copy = await newestCopy(keptAs, saved)
+      if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
     }
     // Without its server, it waits with what is sent later, and goes as soon as the server answers.
     const later = async () => {
@@ -2288,6 +2295,30 @@ async function saveToDrafts({ saved, kept: _, ...draft }) {
   // The copy of Drafts takes it, which tells the list the conversation it answers has a draft now.
   sync.soon(account, location.folder)
   return { accountId: account.id, ...location }
+}
+
+// The saves of each draft, by the ID it is kept by, one after another: each goes in place of the copy the one before made,
+// though the composer that asked for it, or the window it was in, may have closed before hearing where that copy is.
+const drafting = new Map() // kept ID → the newest save, resolving to where its copy is, or to nothing when it failed
+
+/** Saves `draft` to Drafts once the saves of it before have gone, in place of the newest copy they made. */
+function saveDraft(draft) {
+  const id = draft.kept
+  if (!id) return saveToDrafts(draft)
+  const before = drafting.get(id)
+  const save = (before ?? Promise.resolve(null)).then((newest) => saveToDrafts({ ...draft, saved: newest ?? draft.saved }))
+  drafting.set(
+    id,
+    save.catch(() => before ?? null),
+  )
+  return save
+}
+
+/** Where the newest copy of a draft is, once the saves of it under way have gone: `saved`, unless one made another. */
+async function newestCopy(id, saved) {
+  const newest = id && (await drafting.get(id))
+  if (id) drafting.delete(id)
+  return newest ?? saved ?? null
 }
 
 /** Logs a saved draft that could not be deleted, which leaves a stale copy in Drafts. */

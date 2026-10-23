@@ -968,7 +968,63 @@ describe('drafts', () => {
   it('discards a draft', async () => {
     const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
     expect((await api('drafts/discard', saved)).body).toEqual({})
-    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved))
+  })
+
+  // A draft's window closes at once, and leaves what it was saving to finish here: each save of a draft, known by the ID
+  // it is kept by, goes in place of the copy the one before made, and what is done with it last takes the newest copy.
+  const saving = () => {
+    let finish = () => {}
+    mail.saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    return (uid) => finish({ folder: 'Drafts', uid })
+  }
+
+  it('saves a draft in place of the copy the save before it is still making', async () => {
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    const draft = { accountId: one.id, kept: 'k1', to: '', text: 'Hello', attachments: [] }
+    const finish = saving()
+    const first = api('drafts', { ...draft, saved })
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
+    mail.saveDraft.mockResolvedValueOnce({ folder: 'Drafts', uid: 14 })
+    const second = api('drafts', { ...draft, text: 'Hello again', saved })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(mail.saveDraft).toHaveBeenCalledTimes(1)
+    finish(13)
+    expect((await first).body).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
+    expect((await second).body).toEqual({ accountId: one.id, folder: 'Drafts', uid: 14 })
+    expect(mail.saveDraft.mock.calls[1][2]).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
+  })
+
+  it('discards the copy a save under way makes', async () => {
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    const finish = saving()
+    api('drafts', { accountId: one.id, kept: 'k2', to: '', text: 'Hello', attachments: [], saved })
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
+    expect((await api('drafts/discard', { ...saved, kept: 'k2' })).body).toEqual({})
+    expect(mail.discardDraft).not.toHaveBeenCalled()
+    finish(13)
+    await vi.waitFor(() => expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 13 }))
+  })
+
+  it('saves a draft handed over to keep in place of the copy a save under way makes', async () => {
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 12 }
+    const draft = { accountId: one.id, kept: 'k3', to: '', text: 'Hello', attachments: [] }
+    const finish = saving()
+    api('drafts', { ...draft, saved })
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
+    mail.saveDraft.mockResolvedValueOnce({ folder: 'Drafts', uid: 14 })
+    await api('kept', { id: 'k3', draft: { ...draft, text: 'Hello again', saved }, open: false })
+    finish(13)
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(2))
+    expect(mail.saveDraft.mock.calls[1][2]).toEqual({ accountId: one.id, folder: 'Drafts', uid: 13 })
+    // Gone from this Mac once in Drafts, which the main window is told.
+    const stream = await events()
+    let event
+    do event = await stream.next()
+    while (event.type !== 'notice')
+    expect(event).toEqual({ type: 'notice', text: 'A message without a subject is in Drafts now.' })
+    stream.close()
+    expect((await api('kept')).body).toEqual([])
   })
 })
 
@@ -985,6 +1041,36 @@ describe('sending', () => {
     expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: '<chosen@example.com>' })
     expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
     expect(smtp.send.mock.invocationCallOrder[0]).toBeLessThan(mail.discardDraft.mock.invocationCallOrder[0])
+  })
+
+  it('discards the copy a save under way makes, once it has gone', async () => {
+    let finish = () => {}
+    mail.saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    const draft = { accountId: one.id, kept: 'k4', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    api('drafts', { ...draft, saved })
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
+    const sending = api('send', { ...draft, saved })
+    await vi.waitFor(() => expect(smtp.send).toHaveBeenCalled())
+    finish({ folder: 'Drafts', uid: 5 })
+    expect((await sending).status).toBe(200)
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 5 })
+    expect(mail.discardDraft).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards the copy a save under way makes of a message to send later', async () => {
+    let finish = () => {}
+    mail.saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    const draft = { accountId: one.id, kept: 'k5', to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    api('drafts', { ...draft, saved })
+    await vi.waitFor(() => expect(mail.saveDraft).toHaveBeenCalledTimes(1))
+    const scheduling = api('schedule', { draft: { ...draft, saved }, at: '2026-10-25T08:00:00.000Z' })
+    await new Promise((r) => setTimeout(r, 50))
+    finish({ folder: 'Drafts', uid: 5 })
+    expect((await scheduling).status).toBe(200)
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { accountId: one.id, folder: 'Drafts', uid: 5 })
+    expect(mail.discardDraft).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the draft when sending fails', async () => {
@@ -1863,7 +1949,10 @@ describe('the Mac app', () => {
       const draft = { accountId: 'a1', to: 'anna@example.com', cc: '', bcc: '', subject: 'Hi', text: 'Hello', attachments: [] }
       const { id } = (await call('windows', { draft })).body
       expect(desktop.windows.open).toHaveBeenCalledWith(id)
-      expect((await call(`windows/${id}`)).body).toEqual({ draft })
+      // With an ID to be kept by, which a draft that has one keeps.
+      expect((await call(`windows/${id}`)).body).toEqual({ draft: { ...draft, kept: expect.any(String) } })
+      const other = (await call('windows', { draft: { ...draft, kept: 'k9' } })).body.id
+      expect((await call(`windows/${other}`)).body.draft.kept).toBe('k9')
       const main = await stream()
       const own = await stream(id)
       await call(`windows/${id}/close`, { draft: { ...draft, text: 'Hello again' }, at: '2026-10-23T08:00:00.000Z' })
@@ -1895,7 +1984,7 @@ describe('the Mac app', () => {
 
     it('tells a draft’s window, and only it, when it is to close; closed with the draft kept, the main window hears so', async () => {
       const { id } = (await call('windows', { draft: { to: '' }, error: 'Not sent' })).body
-      expect((await call(`windows/${id}`)).body).toEqual({ draft: { to: '' }, error: 'Not sent' })
+      expect((await call(`windows/${id}`)).body).toEqual({ draft: { to: '', kept: expect.any(String) }, error: 'Not sent' })
       const main = await stream()
       const own = await stream(id)
       app.toWindow(id, { type: 'close' })
