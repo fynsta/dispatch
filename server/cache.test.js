@@ -74,6 +74,19 @@ describe('the copy of mail', () => {
     expect(cache.page('b', 'INBOX', 0, 50)).toEqual([])
   })
 
+  it('pages a folder after the last message listed, newest or oldest first, with how many come after', () => {
+    cache.put('a', 'INBOX', [1, 2, 3, 4, 5].map((uid) => record({ uid, subject: `M${uid}`, date: `2026-10-0${uid}T10:00:00.000Z` })))
+    const first = cache.pageAfter('a', 'INBOX', null, 2)
+    expect(first.messages.map((m) => m.uid)).toEqual([5, 4])
+    expect(first.left).toBe(3)
+    // One of those listed moved away meanwhile: the next page is still the two after them.
+    cache.remove('a', 'INBOX', [5])
+    expect(cache.pageAfter('a', 'INBOX', first.messages[1], 2).messages.map((m) => m.uid)).toEqual([3, 2])
+    const oldest = cache.pageAfter('a', 'INBOX', null, 2, undefined, true)
+    expect(oldest.messages.map((m) => m.uid)).toEqual([1, 2])
+    expect(cache.pageAfter('a', 'INBOX', oldest.messages[1], 2, undefined, true)).toMatchObject({ messages: [{ uid: 3 }, { uid: 4 }], left: 0 })
+  })
+
   it('brings a message up to date and keeps its plain text', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, body: 'the quarterly numbers' })])
     cache.put('a', 'INBOX', [record({ uid: 1, subject: 'Changed', seen: false })])

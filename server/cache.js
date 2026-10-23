@@ -681,6 +681,25 @@ export function page(accountId, path, offset, limit, split) {
 }
 
 /**
+ * The messages of a folder newest first, or with `oldest` oldest first, `limit` of them after the message `after`
+ * ({ date, uid }) or from the first, as the list shows them, and how many come after them; with `split`, only those in
+ * the splits of the inbox it names (see `homeIn`). The list's pages go by the last message rather than by how many came
+ * before, as mail moved out of the folder since would make a count skip as many.
+ */
+export function pageAfter(accountId, path, after, limit, split, oldest = false) {
+  if (!db) return { messages: [], left: 0 }
+  const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
+  const beyond = (at) => (at ? { sql: `(date, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [at.date, at.uid] } : { sql: '1', params: [] })
+  const from = beyond(after)
+  const rows = db
+    .prepare(`SELECT * FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${from.sql} ORDER BY ${oldest ? 'date ASC, uid ASC' : 'date DESC, uid DESC'} LIMIT ?`)
+    .all(accountId, path, ...params, ...from.params, limit)
+  const rest = rows.length === limit ? beyond(rows.at(-1)) : null
+  const left = rest ? db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${rest.sql}`).get(accountId, path, ...params, ...rest.params).n : 0
+  return { messages: withWoke(accountId, rows.map(summary)), left }
+}
+
+/**
  * The messages of a split inbox (see splits.js) whose split is one of `homes`, as SQL: the inbox's splits find what
  * `queries` do, in this order, and a message is in the first that finds it; a home is the index of a query, or -1 for
  * the inbox's own list, what none of them finds.

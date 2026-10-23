@@ -473,7 +473,7 @@ describe('folders of the user’s own', () => {
 
 describe('page', () => {
   it('is empty for an empty folder', async () => {
-    expect(await mail.page(imapAccount(), 'INBOX')).toEqual({ messages: [], next: null })
+    expect(await mail.page(imapAccount(), 'INBOX')).toEqual({ messages: [], next: null, left: 0 })
   })
 
   it('fetches the newest 50 and says where the next page ends', async () => {

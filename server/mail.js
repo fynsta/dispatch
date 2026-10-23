@@ -526,17 +526,31 @@ async function roleOf(account, path) {
   return list.find((f) => f.path === path)?.role ?? null
 }
 
-/** The newest messages up to sequence number `end`, and where the next older page ends. */
-export function page(account, path, end) {
+/**
+ * The newest messages up to sequence number `end`, and where the next older page ends; or with `oldest` the oldest after
+ * the UID `end` ("after:uid"), as mail moved away from the start of the folder moves the sequence numbers after it, and
+ * the cursor of the next page. With how many come after the page.
+ */
+export function page(account, path, end, oldest = false) {
   return inMailbox(account, path, async (client) => {
-    // A mailbox that stayed open may have grown since; NOOP brings its count up to date before the newest page.
+    // A mailbox that stayed open may have grown since; NOOP brings its count up to date before the first page.
     if (end == null) await client.noop()
     const exists = client.mailbox.exists
+    if (oldest) {
+      if (exists < 1) return { messages: [], next: null, left: 0 }
+      const from = end == null ? 1 : Number(String(end).slice('after:'.length)) + 1
+      const uids = ((await client.search({ uid: `${from}:*` }, { uid: true })) || []).filter((uid) => uid >= from).sort((a, b) => a - b)
+      const these = uids.slice(0, PAGE)
+      if (!these.length) return { messages: [], next: null, left: 0 }
+      const fetched = await client.fetchAll(these.join(','), SUMMARY, { uid: true })
+      const left = uids.length - these.length
+      return { messages: await summaries(account, path, fetched), next: left ? `after:${these.at(-1)}` : null, left }
+    }
     const last = Math.min(end ?? exists, exists)
-    if (last < 1) return { messages: [], next: null }
+    if (last < 1) return { messages: [], next: null, left: 0 }
     const first = Math.max(1, last - PAGE + 1)
     const fetched = await client.fetchAll(`${first}:${last}`, SUMMARY)
-    return { messages: await summaries(account, path, fetched), next: first > 1 ? first - 1 : null }
+    return { messages: await summaries(account, path, fetched), next: first > 1 ? first - 1 : null, left: first - 1 }
   })
 }
 

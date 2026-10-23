@@ -61,6 +61,15 @@ describe('mail against Dovecot', () => {
     expect(older.next).toBeNull()
   })
 
+  it('pages through the inbox oldest first, after the last message listed, with how many are left', async () => {
+    const first = await mail.page(account, 'INBOX', null, true)
+    expect(subjects(first.messages.slice(0, 2))).toEqual(['Update 1', 'Update 2'])
+    expect(first.left).toBe(5)
+    const newer = await mail.page(account, 'INBOX', first.next, true)
+    expect(subjects(newer.messages)).toEqual(['Update 51', 'Update 52', 'Update 53', 'Update 54', 'Update 55'])
+    expect(newer).toMatchObject({ next: null, left: 0 })
+  })
+
   it('sees mail that arrived since the inbox was last open', async () => {
     const before = await mail.page(account, 'INBOX')
     await put('INBOX', { subject: 'Just in' })

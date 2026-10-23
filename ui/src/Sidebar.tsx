@@ -565,7 +565,7 @@ function FeedsSection({
         <button className="icon small" title={t('Subscribe to a feed')} aria-label={t('Subscribe to a feed')} onClick={onSubscribe}>
           <Plus size={13} />
         </button>
-        <button className="icon small" title={t('Manage feeds')} aria-label={t('Manage feeds')} onClick={onManage}>
+        <button className="icon small" title={t('Feed settings')} aria-label={t('Feed settings')} onClick={onManage}>
           <Settings2 size={13} />
         </button>
       </div>

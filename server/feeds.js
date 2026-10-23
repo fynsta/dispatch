@@ -577,12 +577,27 @@ function inFolder(path) {
 
 const SELECT = 'SELECT items.*, feeds.title AS feed_title, feeds.url AS feed_url FROM items JOIN feeds ON feeds.id = items.feed'
 
-/** A page of a folder, newest first, from `at` items in; and where the next page starts. */
-export function page(path, at) {
-  const offset = Number(at) || 0
+/**
+ * A page of a folder, newest first or `oldest` first, after the item `at` ("date uid"); where the next page starts, and
+ * how many items come after this page. Pages go by the last item rather than by how many came before: in Unread, the
+ * items read since the last page leave it, and a count of them would skip as many of those left.
+ */
+export function page(path, at, oldest = false) {
   const where = inFolder(path)
-  const rows = data().prepare(`${SELECT} WHERE ${where.sql} ORDER BY date DESC, uid DESC LIMIT ? OFFSET ?`).all(...where.params, PAGE, offset)
-  return { messages: rows.map((row) => summary(row, path)), next: rows.length === PAGE ? offset + PAGE : null }
+  const [date, uid] = at ? [String(at).slice(0, String(at).lastIndexOf(' ')), Number(String(at).slice(String(at).lastIndexOf(' ') + 1))] : []
+  const after = at ? { sql: `(date, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [date, uid] } : { sql: '1', params: [] }
+  const order = oldest ? 'date ASC, uid ASC' : 'date DESC, uid DESC'
+  const rows = data()
+    .prepare(`${SELECT} WHERE ${where.sql} AND ${after.sql} ORDER BY ${order} LIMIT ?`)
+    .all(...where.params, ...after.params, PAGE)
+  const last = rows.at(-1)
+  const next = rows.length === PAGE ? `${last.date} ${last.uid}` : null
+  const left = next
+    ? data()
+        .prepare(`SELECT count(*) AS n FROM items JOIN feeds ON feeds.id = items.feed WHERE ${where.sql} AND (date, uid) ${oldest ? '>' : '<'} (?, ?)`)
+        .get(...where.params, last.date, last.uid).n
+    : 0
+  return { messages: rows.map((row) => summary(row, path)), next: left ? next : null, left }
 }
 
 /**

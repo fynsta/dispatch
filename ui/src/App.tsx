@@ -76,6 +76,7 @@ import {
   type Moved,
   type Muted,
   type Outbox,
+  type ListOrder,
   type Page,
   type DraftReply,
   type Reminder,
@@ -244,6 +245,8 @@ const GO_TO: Record<string, string> = {
   'go-spam': 'spam',
   'go-trash': 'trash',
 }
+/** How many conversations from the end of what has loaded stepping down loads the next page. */
+const AHEAD = 10
 const newestFirst = (a: Summary, b: Summary) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
 // A conversation reads in the order it was written, whenever part of it came back from snoozing.
 const oldestFirst = (a: Summary, b: Summary) => a.date.localeCompare(b.date) || a.uid - b.uid
@@ -362,6 +365,8 @@ export function App() {
   const [leavingSearch, setLeavingSearch] = useState(false)
   const [messages, setMessages] = useState<Summary[]>([])
   const [hasMore, setHasMore] = useState(false)
+  // How many of the list's messages are still to load, as far as the server could say: the position counts them in.
+  const [unloaded, setUnloaded] = useState(0)
   const [loading, setLoading] = useState(false)
   // The selected conversation is the one holding this message, so it stays selected as the conversation grows.
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -433,7 +438,10 @@ export function App() {
   // What can be done with someone, as a click on their profile or a right-click on them opens it.
   const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person } | null>(null)
 
-  const threads = useMemo(() => threadsOf(messages), [messages])
+  // Oldest first, as Settings or ⌘K have it for mail or for feeds, the list starts at the oldest and loads forward in time.
+  const oldestOnTop = (view.account === FEEDS ? settings.feedOrder : settings.listOrder) === 'oldest'
+  const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
+  const threads = useMemo(() => (oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)), [messages, oldestOnTop])
 
   // How many messages each conversation listed has, its answers in Sent and the like too (see /api/sizes), by sizeKey;
   // asked again as the list changes, or once a reply has gone.
@@ -638,6 +646,7 @@ export function App() {
             role: view.role,
             split: view.split,
             q: search || undefined,
+            order: oldestOnTop ? 'oldest' : undefined,
             cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
           })}`,
         )
@@ -650,13 +659,14 @@ export function App() {
         }
         setMessages((list) => {
           if (mode === 'replace') return page.messages
-          if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(newestFirst)
-          const oldest = page.messages.at(-1)
-          return [...page.messages, ...list.filter((m) => oldest && newestFirst(oldest, m) < 0 && !page.messages.some((p) => p.id === m.id))]
+          if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(byOrder)
+          const last = page.messages.at(-1)
+          return [...page.messages, ...list.filter((m) => last && byOrder(last, m) < 0 && !page.messages.some((p) => p.id === m.id))]
         })
         if (mode !== 'merge') {
           cursor.current = page.cursor
           setHasMore(Boolean(page.cursor))
+          setUnloaded(page.cursor ? (page.left ?? 0) : 0)
         }
         page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
         // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
@@ -675,7 +685,7 @@ export function App() {
       }
     },
     // The splits change what the server lists for an inbox.
-    [view, search, notify, splitsKey],
+    [view, search, notify, splitsKey, oldestOnTop],
   )
   const latestLoad = useRef(load)
   latestLoad.current = load
@@ -1060,6 +1070,15 @@ export function App() {
     setReading(true)
   }
 
+  /** A click on a row: opens it, or a feed's item's page where Settings → Feeds has a click do that, which reads it. */
+  function clickRow(i: number) {
+    const thread = threads[i]
+    if (!thread || !isFeed(thread) || settings.feedClick !== 'page' || !thread.latest.link) return open(i)
+    setSelectedId(thread.latest.id)
+    openInBrowser([thread])
+    if (!thread.seen) flag([thread.latest], 'seen', true)
+  }
+
   /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is. */
   async function editDraft(m: Summary, now = false, listen = false) {
     try {
@@ -1074,7 +1093,20 @@ export function App() {
   function step(delta: number) {
     const next = threads[index + delta]
     if (next) setSelectedId(next.latest.id)
+    // Going down, the next page loads before the end of what has loaded: the list's foot, which loads it as it scrolls
+    // into sight, may be out of sight while reading. At the end, the step waits for it.
+    if (delta > 0 && hasMore && index + delta >= threads.length - AHEAD) {
+      if (!next) stepWhenLoaded.current = true
+      loadMore()
+    }
   }
+  const stepWhenLoaded = useRef(false)
+  useEffect(() => {
+    if (!stepWhenLoaded.current || loading) return
+    stepWhenLoaded.current = false
+    const next = threads[index + 1]
+    if (next) setSelectedId(next.latest.id)
+  }, [threads, loading])
 
   function check(i: number, range = false) {
     const thread = threads[i]
@@ -2445,7 +2477,7 @@ export function App() {
       return [
         { id: 'menu:new', label: t('New folder…'), group: '', run: newFeedFolder },
         { id: 'menu:subscribe', label: t('Subscribe to a feed…'), group: '', run: () => setOverlay({ name: 'subscribe' }) },
-        { id: 'menu:manage', label: t('Manage feeds…'), group: '', run: () => openSettings('views') },
+        { id: 'menu:manage', label: t('Feed settings…'), group: '', run: () => openSettings('feeds') },
       ]
     if (item.role === 'folder')
       return [
@@ -3846,14 +3878,27 @@ export function App() {
       : []),
     ...(targets().some((thread) => thread.latest.link || thread.messages.some((m) => m.action ?? bodies.ready(m)?.action)) ? [{ id: 'browser', label: t('Open in the browser'), group: t('Actions'), keys: k('browser'), run: () => openInBrowser(targets()) }] : []),
     { id: 'refresh', label: t('Refresh'), group: t('Actions'), run: refresh },
+    ...(inContacts
+      ? []
+      : [
+          {
+            id: 'list-order',
+            label: inFeeds ? (oldestOnTop ? t('Show feeds newest first') : t('Show feeds oldest first')) : oldestOnTop ? t('Show mail newest first') : t('Show mail oldest first'),
+            group: t('Actions'),
+            run: () => {
+              const order: ListOrder = oldestOnTop ? 'newest' : 'oldest'
+              saveSettings(inFeeds ? { feedOrder: order } : { listOrder: order })
+            },
+          },
+        ]),
     // Off, the feeds' commands give way to the one that turns them on.
     ...(settings.feeds
       ? [
           { id: 'subscribe', label: t('Subscribe to a feed'), group: t('Feeds'), run: () => setOverlay({ name: 'subscribe' }) },
           { id: 'new-feed-folder', label: t('New folder of feeds'), group: t('Feeds'), run: newFeedFolder },
-          { id: 'manage-feeds', label: t('Manage feeds'), group: t('Feeds'), run: () => openSettings('views') },
+          { id: 'manage-feeds', label: t('Feed settings'), group: t('Feeds'), run: () => openSettings('feeds') },
         ]
-      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('views') }]),
+      : [{ id: 'feeds-on', label: t('Turn on feeds'), group: t('Feeds'), run: () => openSettings('feeds') }]),
     // Off, AI's commands give way to the one that turns it on.
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
@@ -4039,7 +4084,7 @@ export function App() {
           )}
         </>
       }
-      onOpen={open}
+      onOpen={clickRow}
       onMenu={openRowMenu}
       onHover={(t) => ((hovered.current = t), fetchAhead())}
       onCheck={onCheck}
@@ -4228,7 +4273,7 @@ export function App() {
           }
           onAdd={() => openSettings('accounts', { name: 'email' })}
           onSubscribe={() => setOverlay({ name: 'subscribe' })}
-          onManageFeeds={() => openSettings('views')}
+          onManageFeeds={() => openSettings('feeds')}
           onMoveFeed={moveFeed}
           calendar={calendarOn}
           people={peopleOn}
@@ -4337,10 +4382,10 @@ export function App() {
               {!lone && (
                 <>
                   <span className="position">
-                    {t('{n} of {total}', { n: index + 1, total: threads.length })}
+                    {t('{n} of {total}', { n: index + 1, total: threads.length + unloaded })}
                   </span>
                   <Action icon={<ChevronUp size={18} />} label={t('Previous')} keys={k('previous')} disabled={index === 0} onClick={() => step(-1)} />
-                  <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1} onClick={() => step(1)} />
+                  <Action icon={<ChevronDown size={18} />} label={t('Next')} keys={k('next')} disabled={index === threads.length - 1 && !hasMore} onClick={() => step(1)} />
                 </>
               )}
               <Action icon={<PanelRight size={18} />} label={personVisible ? t('Hide person') : t('Show person')} keys={k('person-panel')} onClick={togglePerson} />
@@ -4777,21 +4822,25 @@ export function App() {
           {overlay.section === 'views' && (
             <ViewSettings
               settings={settings}
-              feeds={
-                <FeedSettings
-                  on={settings.feeds === true}
-                  onTurn={turnFeeds}
-                  behind={settings.feedsBehind === true}
-                  // Only macOS opens a page without bringing the browser forward.
-                  onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
-                  onSubscribe={() => setOverlay({ name: 'subscribe' })}
-                  onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
-                />
-              }
               onSave={saveSettings}
               onManageCalendars={() => openSettings('calendars')}
               onManageAddressBooks={() => setOverlay({ name: 'address-books' })}
               onUnblock={(address) => unblockPerson(address)}
+            />
+          )}
+          {overlay.section === 'feeds' && (
+            <FeedSettings
+              on={settings.feeds === true}
+              onTurn={turnFeeds}
+              behind={settings.feedsBehind === true}
+              order={settings.feedOrder ?? 'newest'}
+              onOrder={(feedOrder) => saveSettings({ feedOrder })}
+              click={settings.feedClick ?? 'read'}
+              onClick={(feedClick) => saveSettings({ feedClick })}
+              // Only macOS opens a page without bringing the browser forward.
+              onBehind={desktop.open && mac ? (feedsBehind) => saveSettings({ feedsBehind }) : undefined}
+              onSubscribe={() => setOverlay({ name: 'subscribe' })}
+              onChanged={() => (refreshFolders().catch(() => {}), refreshUnread(), inFeeds && load('merge'))}
             />
           )}
           {overlay.section === 'searches' && (

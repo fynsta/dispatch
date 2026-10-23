@@ -309,6 +309,9 @@ export type Snippet = { name: string; text: string }
  */
 export type Template = Pick<Draft, 'from' | 'to' | 'cc' | 'bcc' | 'subject' | 'text' | 'attachments'> & { id: string; name: string; accountId?: string }
 export type TemplateInfo = Omit<Template, 'attachments'> & { attachments: Omit<Attachment, 'content'>[] }
+export type ListOrder = 'newest' | 'oldest'
+/** What a click on a feed's item does: reads it in Dispatch, or opens the page it is about. */
+export type FeedClick = 'read' | 'page'
 export type Settings = {
   imagesFrom?: string[]
   /** By account ID, or by account ID and an identity's address, as `${accountId} ${email}`, for one that differs. */
@@ -345,6 +348,12 @@ export type Settings = {
   feeds?: boolean
   /** Whether a feed's item's page opens in the browser behind Dispatch, without bringing the browser forward. */
   feedsBehind?: boolean
+  /** The order mail lists in, newest first unless 'oldest': Settings → General, and ⌘K. */
+  listOrder?: ListOrder
+  /** The order feeds list in, newest first unless 'oldest': Settings → Views → Feeds, and ⌘K. */
+  feedOrder?: ListOrder
+  /** What a click on a feed's item does, 'read' it here unless 'page': Settings → Feeds. */
+  feedClick?: FeedClick
   /** Whether Calendar and People show, in the sidebar and the palette: Settings → Views. On unless turned off. */
   calendar?: boolean
   /** Whether tasks show in the calendar and the day beside the mail, on their day. On unless turned off. */
@@ -544,7 +553,8 @@ export type DraftReply = { threadId: string | null; ids: string[] }
 /** Where each account's next page starts: a message number on the server, or `cache:` and how many loaded from the copy. */
 export type Cursor = Record<string, number | string>
 /** `deeper` when the server may find more for a search than the copy on this Mac did, which `deep` asks it for. */
-export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[]; deeper?: boolean }
+/** A page of a list; `left`, how many come after it, where the server can say. */
+export type Page = { messages: Summary[]; cursor: Cursor | null; errors: { email: string; error: string }[]; deeper?: boolean; left?: number }
 
 // The window that opens the UI passes the server's token once in the URL; it is kept for the session and dropped from the address.
 const token = new URLSearchParams(location.search).get('token') ?? sessionStorage.getItem('token') ?? ''

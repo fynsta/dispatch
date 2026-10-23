@@ -141,6 +141,8 @@ export class FakeServer {
   autoReplies: Record<string, AutoReply> = {}
   /** Accounts that fail to list their messages. */
   errors: { email: string; error: string }[] = []
+  /** How many messages a page of a list has, as the server's 50; all of them unless set. */
+  pageSize = Infinity
   /** How unsubscribing from the list a message came through goes. */
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
   /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
@@ -684,8 +686,14 @@ export class FakeServer {
           if (id) return (!account || m.accountId === account) && m.messageId?.toLowerCase() === `<${id}>`
           return (!account || m.accountId === account) && inView(m) && (!q || `${m.subject} ${m.snippet}`.toLowerCase().includes(q)) && (!inbox || this.splitOf(m) === split)
         })
-        .sort(newestFirst)
-      return { messages, cursor: null, errors: this.errors }
+        .sort(params.get('order') === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst)
+      if (this.pageSize === Infinity) return { messages, cursor: null, errors: this.errors }
+      // Paged as the server pages, after the message the cursor names, with how many come after the page.
+      const after = Object.values(JSON.parse(params.get('cursor') ?? '{}'))[0]
+      const from = after ? messages.findIndex((m) => m.id === after) + 1 : 0
+      const page = messages.slice(from, from + this.pageSize)
+      const left = messages.length - from - page.length
+      return { messages: page, cursor: left ? { [account ?? 'all']: page.at(-1)!.id } : null, errors: this.errors, left }
     },
     'GET message': ({ params }) => {
       const m = this.find(params)

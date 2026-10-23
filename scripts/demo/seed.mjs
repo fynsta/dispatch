@@ -54,13 +54,15 @@ if (seed.ai) await api('ai', { on: true, provider: 'anthropic', url: DEMO_AI, ke
 if (seed.voice) await api('voice', { on: true, engine: 'whisper', languages: seed.voice.languages ?? ['en', 'de'] }, 'PUT')
 
 // `feeds`: feeds on, and each of these followed, as feeds.mjs serves them: { title, folder, items: [{ title, text or html,
-// author, minutesAgo, seen, starred }] }; `feedFolders`, folders of feeds with nothing in them yet.
+// author, minutesAgo, seen, starred, later }] }, those `later` fetched as new after following it; `feedFolders`, folders
+// of feeds with nothing in them yet.
 if (seed.feeds?.length || seed.feedFolders?.length) {
   await api('settings', { feeds: true })
   for (const name of seed.feedFolders ?? []) await api('feeds/folders', { name })
   for (const [n, feed] of (seed.feeds ?? []).entries()) {
     const { id } = await api('feeds', { url: `${DEMO_FEEDS}/${n}/feed.xml` })
     if (feed.folder) await api(`feeds/${id}`, { folder: feed.folder }, 'PATCH')
+    if (feed.items.some((i) => i.later)) await api('feeds/refresh', { id })
     const { messages } = await api(`messages?account=feeds&folder=${id}`, undefined, 'GET')
     for (const flag of ['seen', 'starred']) {
       const items = messages.filter((m) => feed.items.find((i) => i.title === m.subject)?.[flag]).map((m) => ({ accountId: 'feeds', folder: id, uid: m.uid }))

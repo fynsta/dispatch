@@ -717,6 +717,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // account without one is left out.
   app.get('/api/messages', async (req, res) => {
     const { account, folder, role, q, deep } = req.query
+    // Oldest first, the list starts at a folder's oldest and pages forward in time.
+    const oldest = req.query.order === 'oldest'
     const cursor = req.query.cursor ? JSON.parse(req.query.cursor) : null
     // An inbox, one account's or all of them, lists what its splits leave, or with `split` that split's mail (splits.js).
     const inbox = !folder && (!role || role === 'inbox') && !q && account !== FEEDS
@@ -729,12 +731,16 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const results = await perAccount(q ? 'search' : 'messages', sources, async (source) => {
       const path = folder ?? pathOf(source) ?? 'INBOX'
       if (q) return { accountId: source.id, ...(await source.search(path, withTaskMail(q), Boolean(deep))), next: null }
-      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id], splitOf(source))) }
+      return { accountId: source.id, ...(await source.page(path, cursor?.[source.id], splitOf(source), oldest)) }
     })
     const next = Object.fromEntries(results.filter((r) => r.next).map((r) => [r.accountId, r.next]))
+    const newest = (a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid
+    // How many come after this page, where every account could say.
+    const lefts = results.map((r) => r.left ?? (r.next ? undefined : 0))
     res.json({
-      messages: results.flatMap((r) => r.messages ?? []).sort((a, b) => (b.woke ?? b.date).localeCompare(a.woke ?? a.date) || b.uid - a.uid),
+      messages: results.flatMap((r) => r.messages ?? []).sort(oldest ? (a, b) => newest(b, a) : newest),
       cursor: Object.keys(next).length ? next : null,
+      ...(!q && lefts.every((n) => typeof n === 'number') && { left: lefts.reduce((a, b) => a + b, 0) }),
       errors: results.filter((r) => r.error),
       ...(results.some((r) => r.deeper) && { deeper: true }),
     })

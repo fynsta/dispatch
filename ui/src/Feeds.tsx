@@ -1,11 +1,10 @@
-import { CircleAlert, Download, Plus, RotateCw, Rss, Trash2, Upload } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { api, feedIconUrl, opmlUrl, type Feed, type Imported } from './api'
+import { Download, Plus, Rss, Upload } from 'lucide-react'
+import { useRef, useState, type ChangeEvent } from 'react'
+import { api, feedIconUrl, opmlUrl, type FeedClick, type Imported, type ListOrder } from './api'
 import { t, tn } from './i18n'
 import { shown } from './keys'
-import { shortDate } from './MessageList'
 import { computer } from './platform'
-import { Hint, Switch } from './Settings'
+import { Choice, Hint, Switch } from './Settings'
 
 /** A feed's site's icon, or the feeds' own where it has none. */
 export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | null; size?: number }) {
@@ -15,14 +14,20 @@ export function FeedIcon({ id, icon, size = 15 }: { id: string; icon?: string | 
 }
 
 /**
- * Settings → Feeds: whether there are feeds at all, off until turned on; and once on, the feeds followed. Off, they leave
- * the sidebar and the palette and are not fetched, but what they brought is kept for when they are on again.
+ * Settings → Feeds: whether there are feeds at all, off until turned on; and once on, the order items list in, what a
+ * click on one does, where their pages open, and following feeds, or bringing them from another reader's OPML file and
+ * taking them to one. Each feed is renamed, moved, fetched or unsubscribed from with a right-click in the sidebar. Off,
+ * they leave the sidebar and the palette and are not fetched, but what they brought is kept for when they are on again.
  */
 export function FeedSettings({
   on,
   onTurn,
   behind,
   onBehind,
+  order,
+  onOrder,
+  click,
+  onClick,
   onSubscribe,
   onChanged,
 }: {
@@ -31,118 +36,89 @@ export function FeedSettings({
   /** Whether items' pages open behind Dispatch; without `onBehind`, as outside the Mac app, there is no choosing. */
   behind: boolean
   onBehind?: (behind: boolean) => void
+  /** The order items list in. */
+  order: ListOrder
+  onOrder: (order: ListOrder) => void
+  /** What a click on an item in the list does: read it here, or open its page. */
+  click: FeedClick
+  onClick: (click: FeedClick) => void
   onSubscribe: () => void
   onChanged: () => void
 }) {
   return (
     <div className="feeds">
+      <h2>{t('Feeds')}</h2>
       <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
       <Hint>
         {computer(t('RSS, Atom and JSON feeds, below the accounts. Fetched every five minutes, kept on this Mac; read items go after a month unless starred.'))}
       </Hint>
+      {on && (
+        <>
+          <Choice
+            label={t('List items')}
+            value={order}
+            options={[
+              ['newest', t('Newest first')],
+              ['oldest', t('Oldest first')],
+            ]}
+            onChange={onOrder}
+          />
+          <Hint>{t('Oldest first, you read a feed in the order it was written, and new items come at the end.')}</Hint>
+          <Choice
+            label={t('Clicking an item')}
+            value={click}
+            options={[
+              ['read', t('Reads it here')],
+              ['page', t('Opens its page')],
+            ]}
+            onChange={onClick}
+          />
+          <Hint>{shown(t('Opening its page marks it read. Either way, ↵ reads it here and ⇧O opens its page.'))}</Hint>
+        </>
+      )}
       {on && onBehind && (
         <>
           <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
-          <Hint>{shown(t('An item’s page, opened with ⇧O or its link, waits in the browser while you go on through the list.'))}</Hint>
+          <Hint>{shown(t('An item’s page, opened with ⇧O, a click or its link, waits in the browser while you go on through the list.'))}</Hint>
         </>
       )}
-      {on && <FeedList onSubscribe={onSubscribe} onChanged={onChanged} />}
+      {on && <Following onSubscribe={onSubscribe} onChanged={onChanged} />}
     </div>
   )
 }
 
 /**
- * The feeds followed: each to rename, fetch again or unsubscribe from, with when it was last fetched or why it could not be;
- * and to bring others from another reader's OPML file, or take these to one. `onChanged` hears of every change.
+ * Following feeds: one by its address, or those of another reader's OPML file; and taking those followed to one.
+ * `onChanged` hears of feeds brought.
  */
-function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
-  const [feeds, setFeeds] = useState<Feed[] | null>(null)
+function Following({ onSubscribe, onChanged }: { onSubscribe: () => void; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  // Unsubscribing forgets everything a feed brought, so it asks once more.
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const [imported, setImported] = useState<Imported | null>(null)
   const file = useRef<HTMLInputElement>(null)
-
-  const reload = () =>
-    api<Feed[]>('feeds')
-      .then(setFeeds)
-      .catch((e) => setError(e.message))
-  useEffect(() => {
-    reload()
-  }, [])
-
-  async function run(id: string, work: () => Promise<unknown>) {
-    setBusy(id)
-    setError(null)
-    try {
-      await work()
-      await reload()
-      onChanged()
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  function rename(feed: Feed, title: string) {
-    if (!title.trim() || title.trim() === feed.title) return
-    run(feed.id, () => api(`feeds/${feed.id}`, { title }, 'PATCH'))
-  }
 
   async function importFile(e: ChangeEvent<HTMLInputElement>) {
     const chosen = e.target.files?.[0]
     e.target.value = ''
     if (!chosen) return
     setImported(null)
-    run('import', async () => setImported(await api<Imported>('feeds/opml', { text: await chosen.text() })))
+    setError(null)
+    setBusy(true)
+    try {
+      setImported(await api<Imported>('feeds/opml', { text: await chosen.text() }))
+      onChanged()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <>
-
-      {feeds === null && !error && <span className="spinner" />}
-      {feeds?.length === 0 && <p className="muted">{t('You follow no feeds yet.')}</p>}
-      {feeds?.map((feed) => (
-        <div key={feed.id} className="feed-row" aria-busy={busy === feed.id || undefined}>
-          <FeedIcon id={feed.id} icon={feed.icon} size={18} />
-          <div className="feed-about">
-            <input
-              key={feed.title}
-              defaultValue={feed.title}
-              aria-label={t('Name of {feed}', { feed: feed.title })}
-              onBlur={(e) => rename(feed, e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            />
-            <span className="muted small feed-url" title={feed.url}>
-              {feed.url}
-            </span>
-            {feed.error ? (
-              <span className="small feed-error">
-                <CircleAlert size={12} /> {feed.error}
-              </span>
-            ) : (
-              feed.checked && <span className="muted small">{t('Fetched {date}', { date: shortDate(feed.checked) })}</span>
-            )}
-          </div>
-          <button className="icon" title={t('Fetch now')} aria-label={t('Fetch {feed} now', { feed: feed.title })} disabled={busy !== null} onClick={() => run(feed.id, () => api('feeds/refresh', { id: feed.id }))}>
-            <RotateCw size={15} />
-          </button>
-          {confirming === feed.id ? (
-            <button className="ghost danger" onClick={() => (setConfirming(null), run(feed.id, () => api(`feeds/${feed.id}`, undefined, 'DELETE')))}>
-              {t('Unsubscribe and forget its items')}
-            </button>
-          ) : (
-            <button className="icon" title={t('Unsubscribe')} aria-label={t('Unsubscribe from {feed}', { feed: feed.title })} disabled={busy !== null} onClick={() => setConfirming(feed.id)}>
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
-      ))}
-
+      <Hint>{t('Right-click a feed in the sidebar to rename it, move it to a folder, fetch it now or unsubscribe from it.')}</Hint>
       {error && <div className="error">{error}</div>}
-      {busy === 'import' && (
+      {busy && (
         <p className="muted small">
           <span className="spinner inline" /> {t('Following the feeds in the file…')}
         </p>
@@ -170,15 +146,13 @@ function FeedList({ onSubscribe, onChanged }: { onSubscribe: () => void; onChang
         <button className="ghost" onClick={onSubscribe}>
           <Plus size={15} /> {t('Subscribe')}
         </button>
-        <button className="ghost" disabled={busy !== null} onClick={() => file.current?.click()}>
+        <button className="ghost" disabled={busy} onClick={() => file.current?.click()}>
           <Upload size={15} /> {t('Import OPML')}
         </button>
         <input ref={file} type="file" accept=".opml,.xml,text/x-opml,text/xml,application/xml" hidden aria-label={t('OPML file')} onChange={importFile} />
-        {Boolean(feeds?.length) && (
-          <a className="ghost" href={opmlUrl()} download={t('Dispatch feeds.opml')}>
-            <Download size={15} /> {t('Export OPML')}
-          </a>
-        )}
+        <a className="ghost" href={opmlUrl()} download={t('Dispatch feeds.opml')}>
+          <Download size={15} /> {t('Export OPML')}
+        </a>
       </div>
     </>
   )

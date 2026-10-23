@@ -22,6 +22,7 @@ const fake = vi.hoisted(() => {
     getLocaleCountryCode: () => 'DE',
     getVersion: () => '0.2.0',
     getPreferredSystemLanguages: vi.fn(() => ['en-US']),
+    focus: vi.fn(),
     name: 'Dispatch',
   }
   // The session pages to print render in: what its scheme serves, and which requests it lets through.
@@ -75,6 +76,7 @@ vi.mock('electron', () => {
       // Its own events, such as close, with a way to stop them as Electron's do.
       this.events = {}
       this.on = (event, handler) => (this.events[event] = handler)
+      this.removeListener = (event, handler) => this.events[event] === handler && delete this.events[event]
       this.emit = (event) => {
         const e = { prevented: false, preventDefault: () => (e.prevented = true) }
         this.events[event]?.(e)
@@ -233,6 +235,24 @@ describe('starting', () => {
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('3')
     fake.options.onBadge('')
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('')
+  })
+
+  it('opens a page behind Dispatch, taking the focus back from a browser that comes forward by itself, for a moment', async () => {
+    await launch()
+    vi.useFakeTimers()
+    const [window] = fake.windows
+    fake.focused = window
+    fake.options.desktop.open('https://blog.example/post', { behind: true })
+    expect(fake.shell.openExternal).toHaveBeenCalledWith('https://blog.example/post', { activate: false })
+    window.emit('blur')
+    expect(fake.app.focus).toHaveBeenCalledWith({ steal: true })
+    expect(window.focus).toHaveBeenCalled()
+    vi.advanceTimersByTime(2000)
+    expect(window.events.blur).toBeUndefined()
+    vi.useRealTimers()
+
+    fake.options.desktop.open('https://blog.example/other', { behind: false })
+    expect(fake.shell.openExternal).toHaveBeenLastCalledWith('https://blog.example/other')
   })
 
   it('opens sign-in pages in the browser', async () => {

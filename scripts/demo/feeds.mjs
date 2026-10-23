@@ -5,12 +5,16 @@
 //
 // A feed is at /<n>/feed.xml (n from 0, in the seed's order), its site at /<n>/ and its items' pages at /<n>/<i>.
 // Items are dated `minutesAgo` before the server started; one with `html` gives its article as HTML, else `text`.
+// One `later` is left out of its feed the first time it is fetched, so that it arrives as new, as many items can: a feed
+// followed anew shows only its newest few.
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
 const started = Date.now()
+// The feeds fetched before, which list their `later` items now.
+const fetched = new Set()
 const base = `http://127.0.0.1:${port}`
 
 const escape = (text = '') => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -25,6 +29,7 @@ function rss(feed, n) {
   <link>${base}/${n}/</link>
   <description>${escape(feed.description ?? feed.title)}</description>
 ${feed.items
+  .filter((item) => !item.later || fetched.has(n))
   .map(
     (item) => `  <item>
     <title>${escape(item.title)}</title>
@@ -53,7 +58,11 @@ createServer((req, res) => {
   const feed = feeds[Number(n)]
   const send = (type, body) => (res.writeHead(200, { 'content-type': `${type}; charset=utf-8` }), res.end(body))
   if (!feed) return res.writeHead(404).end()
-  if (rest === 'feed.xml') return send('application/rss+xml', rss(feed, n))
+  if (rest === 'feed.xml') {
+    const body = rss(feed, n)
+    fetched.add(n)
+    return send('application/rss+xml', body)
+  }
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
   const item = feed.items[Number(rest)]
   if (!item) return res.writeHead(404).end()

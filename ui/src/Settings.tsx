@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Account, Notifications, Settings, Updates } from './api'
 import type { Appearance } from './appearance'
@@ -9,7 +9,7 @@ import { shown } from './keys'
 import { rank } from './meaning'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
 /** The sections, in groups under a heading each, the first group's with none. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -42,6 +42,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
     heading: phrase('More'),
     sections: [
       { id: 'views', label: phrase('Views'), icon: LayoutGrid },
+      { id: 'feeds', label: phrase('Feeds'), icon: Rss },
       { id: 'ai', label: phrase('AI'), icon: Sparkles },
       { id: 'server', label: phrase('Dispatch server'), icon: Server },
       { id: 'advanced', label: phrase('Advanced'), icon: Wrench },
@@ -61,6 +62,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Update Dispatch automatically'), section: 'general', also: 'version check for updates' },
   { label: phrase('Number unread'), section: 'general', also: 'badge dock taskbar launcher icon dot' },
   { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
+  { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
   { label: phrase('Mail from'), section: 'notifications', also: 'people everyone' },
@@ -92,7 +94,11 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('People'), section: 'views', also: 'contacts' },
   { label: phrase('Blocked'), section: 'views', also: 'unblock' },
   { label: phrase('Address books'), section: 'views', also: 'carddav ldap contacts' },
-  { label: phrase('Feeds'), section: 'views', also: 'rss atom' },
+  { label: phrase('Feeds'), section: 'feeds', also: 'rss atom' },
+  { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse' },
+  { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read' },
+  { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
+  { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
@@ -387,6 +393,17 @@ export function GeneralSettings({
       <Hint>{t('After 3 seconds, a message you open and leave at once stays unread.')}</Hint>
 
       <Choice
+        label={t('List mail')}
+        value={settings.listOrder ?? 'newest'}
+        options={[
+          ['newest', t('Newest first')],
+          ['oldest', t('Oldest first')],
+        ]}
+        onChange={(listOrder) => onSave({ listOrder })}
+      />
+      <Hint>{t('Oldest first, a folder starts at its oldest mail, and new mail comes at the end. Feeds have an order of their own, in Feeds.')}</Hint>
+
+      <Choice
         label={t('Undo send')}
         value={settings.undoSend ?? 5}
         options={[5, 10, 20, 30].map((s) => [s, tn(s, '{n} second', '{n} seconds')])}
@@ -615,20 +632,18 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
 }
 
 /**
- * Calendar, Tasks, People and Feeds, each of which can be turned off: off, they leave the sidebar, the palette and their
- * keys, and calendars, tasks and feeds are not fetched. Under People, the address books, and who is blocked, to unblock;
- * `feeds`, the feeds' own part, goes last.
+ * Calendar, Tasks and People, each of which can be turned off: off, they leave the sidebar, the palette and their
+ * keys, and calendars and tasks are not fetched. Under People, the address books, and who is blocked, to unblock.
+ * Feeds have a section of their own, Feeds.tsx's `FeedSettings`.
  */
 export function ViewSettings({
   settings,
-  feeds,
   onSave,
   onManageCalendars,
   onManageAddressBooks,
   onUnblock,
 }: {
   settings: Settings
-  feeds: ReactNode
   onSave: (changes: Partial<Settings>) => void
   onManageCalendars: () => void
   onManageAddressBooks: () => void
@@ -678,7 +693,6 @@ export function ViewSettings({
           <Hint>{t('Their mail goes to Trash, by a filter in each account, which Filters list too.')}</Hint>
         </div>
       )}
-      {feeds}
     </div>
   )
 }

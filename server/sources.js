@@ -48,15 +48,15 @@ function mailSource(account) {
     kind: 'mail',
     account,
     folders: () => mail.folders(account),
-    // A folder whose copy is complete answers from it, and syncs; its cursor is then `cache:` and how many have loaded.
+    // A folder whose copy is complete answers from it, and syncs; its cursor is then `cache:` and the last message loaded.
     // With `split`, the inbox's mail is that of the splits it names (splits.js), which the copy knows; until the inbox is
     // all there, a split is its search on the server, and the inbox's own list all of the inbox.
-    async page(path, at, split) {
+    async page(path, at, split, oldest = false) {
       if (at == null) sync.soon(account, path)
       if (split && !split.homes.length) return { messages: [], next: null }
-      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split)
+      if (cache.folder(account.id, path)?.complete && (at == null || String(at).startsWith('cache:'))) return kept(account, path, at, split, oldest)
       if (split && !split.homes.includes(-1)) return { messages: at == null ? await mail.search(account, path, `${split.queries[split.homes[0]]} in:inbox`) : [], next: null }
-      return mail.page(account, path, at)
+      return mail.page(account, path, at, oldest)
     },
     search: (path, q, deep) => find(account, path, q, deep),
     // `writtenTo()` gives whom the user has written to, which tells mail that may not be from whom it says.
@@ -133,9 +133,9 @@ const feedSource = {
   kind: 'feeds',
   folders: async () => feeds.folders(),
   // The first page of a folder fetches its feeds, as a mail folder syncs; see feeds.soon.
-  page: async (path, at) => {
+  page: async (path, at, split, oldest) => {
     if (at == null) feeds.soon(path).catch(() => {})
-    return feeds.page(path, at)
+    return feeds.page(path, at, oldest)
   },
   search: async (path, q) => ({ messages: feeds.search(path, q) }),
   message: async (path, uid, { peek } = {}) => feeds.message(uid, { peek }),
@@ -175,11 +175,16 @@ function fromCopy(account, path, uid, peek) {
   }
 }
 
-/** A page of a folder's copy, from the newest on or from the cursor `at`, and the cursor of the next. */
-function kept(account, path, at, split) {
-  const offset = at ? Number(String(at).slice('cache:'.length)) : 0
-  const messages = cache.page(account.id, path, offset, PAGE, split)
-  return { messages, next: messages.length === PAGE ? `cache:${offset + PAGE}` : null }
+/**
+ * A page of a folder's copy, from the newest (or `oldest`) on or after the cursor `at`, "cache:date uid", the cursor of
+ * the next, and how many come after it.
+ */
+function kept(account, path, at, split, oldest) {
+  const key = at ? String(at).slice('cache:'.length) : null
+  const after = key ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) } : null
+  const { messages, left } = cache.pageAfter(account.id, path, after, PAGE, split, oldest)
+  const last = messages.at(-1)
+  return { messages, next: left ? `cache:${last.date} ${last.uid}` : null, left }
 }
 
 /**

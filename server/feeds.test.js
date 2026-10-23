@@ -114,6 +114,26 @@ describe('following feeds', () => {
     expect(subjects(feeds.page(id).messages)).toEqual(['Post 4', 'Post 3', 'Post 2', 'Post 1'])
   })
 
+  it('pages after the last item listed, so items read meanwhile skip none in Unread, newest or oldest first', async () => {
+    // A feed followed anew shows only its newest items; those it brings later all show.
+    pages['/long.xml'] = { body: rss(10) }
+    const { id } = await feeds.subscribe(`${base}/long.xml`)
+    pages['/long.xml'] = { body: rss(60) }
+    await feeds.refresh(id)
+    const first = feeds.page('unread')
+    expect(first.messages).toHaveLength(50)
+    expect(first.left).toBe(10)
+    // Reading the first forty takes them out of Unread; the next page is still the ten after the fifty.
+    feeds.setFlag(first.messages.slice(0, 40).map((m) => m.uid), 'seen', true)
+    const second = feeds.page('unread', first.next)
+    expect(subjects(second.messages)).toEqual(['Post 10', 'Post 9', 'Post 8', 'Post 7', 'Post 6', 'Post 5', 'Post 4', 'Post 3', 'Post 2', 'Post 1'])
+    expect(second).toMatchObject({ next: null, left: 0 })
+
+    const oldest = feeds.page(id, null, true)
+    expect(subjects(oldest.messages.slice(0, 2))).toEqual(['Post 1', 'Post 2'])
+    expect(subjects(feeds.page(id, oldest.next, true).messages)).toEqual(['Post 51', 'Post 52', 'Post 53', 'Post 54', 'Post 55', 'Post 56', 'Post 57', 'Post 58', 'Post 59', 'Post 60'])
+  })
+
   it('fetches the feeds a folder shows as it is opened, unless they were fetched a moment ago, and tells what they brought', async () => {
     pages['/a.xml'] = { body: rss(2, 1, 'A') }
     pages['/b.xml'] = { body: rss(2, 1, 'B') }
