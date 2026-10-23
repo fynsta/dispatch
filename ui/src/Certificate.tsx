@@ -4,6 +4,7 @@ import { api, type Account, type Certificate, type KeychainIdentity } from './ap
 import { language, locale, phrase, t } from './i18n'
 import { shown } from './keys'
 import { mac } from './platform'
+import { Switch } from './Settings'
 
 // In English as the British write it, 3 November 2026; otherwise as the language shown does.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -102,10 +103,7 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
               {t('It isn’t for {email}, so only mail from {addresses} can be signed with it.', { email: account.email, addresses: either(certificate.addresses) })}
             </p>
           )}
-          <label className="check">
-            <input type="checkbox" checked={certificate.sign} disabled={busy} onChange={(e) => setSigning(e.target.checked)} />
-            <span>{t('Sign new mail with it')}</span>
-          </label>
+          <Switch label={t('Sign new mail with it')} checked={certificate.sign} disabled={busy} onChange={setSigning} />
           <p className="muted small hint">
             {shown(t('Sign each message or not with ⌘⇧S in the composer. Encrypted mail opens in Dispatch.'))}
             {certificate.keychain && ` ${t('Its key stays in your Keychain; macOS asks once whether Dispatch may use it.')}`}

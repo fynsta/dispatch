@@ -771,7 +771,7 @@ describe('settings', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
     fireEvent.click(screen.getByRole('radio', { name: 'People you’ve written to' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Play a sound' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'me@work.org' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'me@work.org' }))
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'] } })
     fireEvent.click(screen.getByRole('switch', { name: 'Notify of new mail' }))
     expect(screen.queryByRole('switch', { name: 'Play a sound' })).toBeNull()

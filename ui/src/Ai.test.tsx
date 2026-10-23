@@ -129,10 +129,10 @@ describe('Settings → AI', () => {
   it('leaves accounts out, and warns about Gemini’s free keys', async () => {
     const { server } = open({ on: true, provider: 'gemini' })
     expect(screen.getByText(/Free Gemini keys/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'me@work.org' }))
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'me@work.org' })).not.toBeChecked())
+    fireEvent.click(screen.getByRole('switch', { name: 'me@work.org' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'me@work.org' })).not.toBeChecked())
     expect(server.requests('PUT ai').at(-1)!.body).toEqual({ left: ['a2'] })
-    expect(screen.getByRole('checkbox', { name: 'me@example.com' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'me@example.com' })).toBeChecked()
   })
 })
 

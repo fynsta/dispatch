@@ -39,7 +39,7 @@ describe('Busy in', () => {
     render(<BookingSettings onCopy={() => {}} />)
     await settle()
     await settle()
-    const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
+    const box = (name: string) => screen.getByRole('switch', { name }) as HTMLInputElement
     expect([box('Work').checked, box('Side project').checked, box('Holidays').checked]).toEqual([true, true, false])
     fireEvent.click(box('Side project'))
     await settle()

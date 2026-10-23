@@ -562,26 +562,26 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
             {(['en', 'de'] as VoiceLanguage[]).map((language) => {
               const status = state.engine === 'apple' ? state.apple?.locales[language === 'en' ? 'en-US' : 'de-DE'] : undefined
               return (
-                <div key={language} className="check-row">
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={state.languages.includes(language)}
-                      disabled={state.languages.length === 1 && state.languages.includes(language)}
-                      onChange={(e) => save({ languages: e.target.checked ? [...state.languages, language] : state.languages.filter((l) => l !== language) })}
-                    />
-                    {OWN_NAMES[language]}
-                  </label>
-                  {status === 'installed' && <span className="muted small">{t('On this Mac')}</span>}
-                  {status === 'downloadable' &&
-                    (downloading(language) || (
-                      <button className="link" onClick={() => fetchModel(language, { language })}>
-                        {t('Download')}
-                      </button>
-                    ))}
-                  {status === 'settings' && <span className="muted small">{t('Download it in System Settings → Keyboard → Dictation.')}</span>}
-                  {status === 'unsupported' && <span className="muted small">{t('macOS can’t hear it')}</span>}
-                </div>
+                <Switch
+                  key={language}
+                  label={OWN_NAMES[language]}
+                  note={
+                    status === 'installed'
+                      ? t('On this Mac')
+                      : status === 'downloadable'
+                        ? downloading(language) || (
+                            <button className="link" onClick={() => fetchModel(language, { language })}>
+                              {t('Download')}
+                            </button>
+                          )
+                        : status === 'settings'
+                          ? t('Download it in System Settings → Keyboard → Dictation.')
+                          : status === 'unsupported' && t('macOS can’t hear it')
+                  }
+                  checked={state.languages.includes(language)}
+                  disabled={state.languages.length === 1 && state.languages.includes(language)}
+                  onChange={(on) => save({ languages: on ? [...state.languages, language] : state.languages.filter((l) => l !== language) })}
+                />
               )
             })}
             <Hint>{tx('The conversation’s to begin with; {key} switches.', { key: <kbd key="key">{shown('⌘⇧D')}</kbd> })}</Hint>

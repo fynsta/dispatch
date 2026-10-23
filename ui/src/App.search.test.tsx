@@ -376,7 +376,7 @@ describe('a split inbox', () => {
     const server = await start(splitInbox())
     runCommand('Saved searches')
     const lunch = await screen.findByDisplayValue('Lunch')
-    fireEvent.click(within(lunch.closest('.saved-search-edit') as HTMLElement).getByRole('checkbox'))
+    fireEvent.click(within(lunch.closest('.saved-search-edit') as HTMLElement).getByRole('switch'))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Shopping' }), { key: 'ArrowUp', altKey: true })
     fireEvent.click(screen.getByRole('button', { name: 'Notify of new mail in Ben' }))
     press('Escape')

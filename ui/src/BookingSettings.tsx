@@ -198,14 +198,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
       <Hint>{t('Events marked busy count, all-day ones too; those marked free, cancelled or declined don’t.')}</Hint>
       <div className="settings-card">
         {calendars.map((c) => (
-          <label key={c.id} className="check">
-            <input
-              type="checkbox"
-              checked={counts(c)}
-              onChange={(e) => setCounts(c, e.target.checked)}
-            />
-            <span>{c.name}</span>
-          </label>
+          <Switch key={c.id} label={c.name} checked={counts(c)} onChange={(on) => setCounts(c, on)} />
         ))}
         {!calendars.length && <p className="settings-card-empty">{t('No calendars shown yet.')}</p>}
       </div>

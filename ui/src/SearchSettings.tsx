@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SavedSearch, Settings } from './api'
 import { t, tx } from './i18n'
 import { savedOf, splittable, viewOf } from './searches'
-import { Choice } from './Settings'
+import { Choice, Switch } from './Settings'
 
 type Props = {
   searches: SavedSearch[]
@@ -108,10 +108,11 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
       <div className="saved-where">
         <span className="muted small">{t('In {place}', { place: whereOf(s) })}</span>
         {splittable(viewOf(s)) && (
-          <label className="check small">
-            <input type="checkbox" checked={Boolean(s.split)} onChange={(e) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split: e.target.checked } : o))))} />
-            {t('Split the inbox: its mail leaves Inbox for a tab of its own')}
-          </label>
+          <Switch
+            label={t('Split the inbox: its mail leaves Inbox for a tab of its own')}
+            checked={Boolean(s.split)}
+            onChange={(split) => setList((all) => ordered(all.map((o) => (o.id === s.id ? { ...o, split } : o))))}
+          />
         )}
       </div>
     </div>

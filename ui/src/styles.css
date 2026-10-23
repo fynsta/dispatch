@@ -1974,8 +1974,8 @@ main {
   color: var(--accent);
 }
 
-.certificate .check {
-  margin: var(--s2) 0;
+.certificate .switch {
+  margin: var(--s3) 0 0;
 }
 
 /* An account's certificate and PGP key, in Advanced, one account at a time. */
@@ -3444,6 +3444,40 @@ a.file:hover {
   margin-top: var(--s5);
 }
 
+/* Something to switch on or off for each of several, such as accounts or languages: a row each under the setting's
+ * name, a line apart, as in a card. */
+.settings-body .stacked > .switch,
+.settings-body .settings-card > .switch {
+  margin-top: 0;
+  padding: var(--s2) 0;
+}
+
+.settings-body .stacked > span + .switch {
+  margin-top: var(--s1);
+}
+
+.settings-body .stacked > .switch + .switch {
+  border-top: 1px solid var(--line);
+}
+
+.settings-body .stacked > .switch > span:first-child,
+.settings-body .settings-card > .switch > span:first-child {
+  font-weight: 400;
+}
+
+.settings-body .settings-card > .switch {
+  padding: var(--s3) var(--s4);
+}
+
+/* What a switch's note says, just before it. */
+.settings-body .switch > .switch-note {
+  margin-left: auto;
+  text-align: right;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+
 /* A switch that can't be changed as things are, such as All accounts with one account. */
 .switch.disabled {
   color: var(--muted);
@@ -4358,8 +4392,16 @@ summary {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
-.saved-search-edit .saved-where .check {
+/* Split the inbox, small and muted below the search, its switch at the right. */
+.settings-body .saved-search-edit .saved-where .switch {
+  flex: 1;
+  margin-top: 0;
+}
+
+.settings-body .saved-search-edit .saved-where .switch > span {
   color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 .snippet-edit .name {
@@ -6344,20 +6386,6 @@ button.tag.label:hover {
   white-space: nowrap;
 }
 
-/* Accounts to tick, one to a line: those AI may send, and those that notify. */
-.ai-settings label.check,
-.notifications label.check {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s1) 0;
-}
-
-.ai-settings label.check input,
-.notifications label.check input {
-  width: auto;
-  accent-color: var(--accent);
-}
 
 /* Write with AI: the line above the composer's text, tinted as what asks before sending is. */
 .write-bar {
@@ -6500,25 +6528,6 @@ button.tag.label:hover {
 }
 
 
-/* Settings → Writing → Dictation. */
-.dictation-settings .check-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
-
-.dictation-settings label.check {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 12em;
-}
-
-.dictation-settings label.check input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--accent);
-}
 
 @keyframes pulse {
   50% {
@@ -6690,6 +6699,25 @@ button.tag.label:hover {
   margin-top: var(--s5);
   padding-top: 0;
   border-top: 0;
+}
+
+/* A choice beside its name, at the right as a switch is; a menu as wide as what it says. */
+.settings-body div.stacked.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.settings-body div.stacked.inline > span {
+  margin-bottom: 0;
+}
+
+.settings-body div.stacked.inline > :is(select, .choice) {
+  width: auto;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .settings-body .hint {

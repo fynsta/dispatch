@@ -2,6 +2,7 @@ import { KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type Account, type PgpKey } from './api'
 import { language, locale, t } from './i18n'
+import { Switch } from './Settings'
 
 // In English as the British write it, 3 November 2026; otherwise as the language shown does.
 const day = (iso: string) => new Date(iso).toLocaleDateString(language() === 'en' ? 'en-GB' : locale(), { day: 'numeric', month: 'long', year: 'numeric' })
@@ -86,10 +87,7 @@ export function PgpSettings({ account, onChanged }: { account: Account; onChange
               {t('It isn’t for {email}, so only mail from {addresses} can be signed with it.', { email: account.email, addresses: either(key.addresses) })}
             </p>
           )}
-          <label className="check">
-            <input type="checkbox" checked={key.sign} disabled={busy} onChange={(e) => setSigning(e.target.checked)} />
-            <span>{t('Sign new mail with it')}</span>
-          </label>
+          <Switch label={t('Sign new mail with it')} checked={key.sign} disabled={busy} onChange={setSigning} />
           <p className="muted small hint">
             {t('Mail from this account carries the public key, so others can encrypt their answers. Mail encrypted to it opens in Dispatch.')}
           </p>

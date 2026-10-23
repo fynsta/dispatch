@@ -5,7 +5,7 @@ import { DictationStrip, useSpokenLine } from './Dictation'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
 import { computer } from './platform'
-import { Hint } from './Settings'
+import { Hint, Switch } from './Settings'
 
 /** Each provider, as Settings → AI names it, where its keys are made, and what its keys look like. */
 const PROVIDERS: Record<AiProvider, { name: string; keys?: string; looks?: string }> = {
@@ -254,14 +254,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
             <div className="stacked">
               <span>{t('Mail it may send')}</span>
               {accounts.map((a) => (
-                <label key={a.id} className="check">
-                  <input
-                    type="checkbox"
-                    checked={!state.left.includes(a.id)}
-                    onChange={(e) => save({ left: e.target.checked ? state.left.filter((id) => id !== a.id) : [...state.left, a.id] })}
-                  />
-                  {a.email}
-                </label>
+                <Switch key={a.id} label={a.email} checked={!state.left.includes(a.id)} onChange={(on) => save({ left: on ? state.left.filter((id) => id !== a.id) : [...state.left, a.id] })} />
               ))}
               <Hint>{t('Mail from an unticked account is never sent.')}</Hint>
             </div>
