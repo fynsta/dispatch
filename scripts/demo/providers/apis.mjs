@@ -31,10 +31,11 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name }]) are the documents its Drive or OneDrive has, which their links are named by.
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
- * API sends as Gmail would.
+ * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
+ * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -198,6 +199,29 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     if (calendars[email] && byEmail.get(email)?.kind === 'microsoft') {
       const fromCalendar = outlookCalendar(path, url, email, init)
       if (fromCalendar) return fromCalendar
+    }
+    // Exchange's meeting messages, found by their Message-ID, as Mail.ReadBasic reads them; a message not about a meeting is
+    // a plain one.
+    if (path === 'me/messages' && url.searchParams.get('$filter')) {
+      if (!has(email, ['https://graph.microsoft.com/Mail.ReadBasic'])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }, 403)
+      const id = url.searchParams.get('$filter').match(/^internetMessageId eq '(.*)'$/)?.[1]?.replace(/''/g, "'")
+      return answer({ value: id ? [{ id: `msg-${Buffer.from(id).toString('base64url')}` }] : [] })
+    }
+    const read = path.match(/^me\/messages\/msg-([^/]+)$/)
+    if (read) {
+      const meeting = meetings[Buffer.from(decodeURIComponent(read[1]), 'base64url').toString()]
+      if (!meeting) return answer({ '@odata.type': '#microsoft.graph.message', id: read[1], subject: '' })
+      const graphTime = (iso) => ({ dateTime: iso.replace('Z', '0000'), timeZone: 'UTC' })
+      return answer({
+        '@odata.type': '#microsoft.graph.eventMessage',
+        id: read[1],
+        subject: meeting.subject,
+        meetingMessageType: meeting.type,
+        isAllDay: false,
+        startDateTime: graphTime(at(meeting.day, meeting.at)),
+        endDateTime: graphTime(at(meeting.day, meeting.at, meeting.minutes)),
+        location: { displayName: meeting.location ?? '' },
+      })
     }
     if (path === 'me/contacts' && init?.method === 'POST') {
       if (!has(email, [GRAPH_WRITE_CONTACTS])) return answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)

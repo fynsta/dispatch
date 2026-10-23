@@ -26,4 +26,5 @@ export default {
   'Show in the calendar': 'Im Kalender zeigen',
   'Remove from calendar': 'Aus dem Kalender entfernen',
   'Removed from your calendar': 'Aus deinem Kalender entfernt',
+  'Not in your calendar': 'Nicht in deinem Kalender',
 }

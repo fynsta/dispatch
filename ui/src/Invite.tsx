@@ -36,19 +36,28 @@ function useClashes(invite: Invite) {
   return asks ? clashes : []
 }
 
+type CalledOff = { invite: Invite | null; calendars: boolean; removed: boolean }
+
 /**
- * The meeting a message says was called off, as the account's calendar holds it marked so, asked again as the calendars
- * change (`version`); `removed` once it was there and no longer is.
+ * The meeting a message says was called off, from Exchange or the account's calendar, asked again as the calendars
+ * change (`version`): `calendars`, whether the account's are shown, and `removed` once its event was there and no longer
+ * is; the meeting stays as it was last found.
  */
 function useCalledOff(message: Message, accountId: string, version: number) {
-  const [found, setFound] = useState<{ invite: Invite | null; removed: boolean }>({ invite: null, removed: false })
+  const [found, setFound] = useState<CalledOff>({ invite: null, calendars: false, removed: false })
   const ask = message.calledOff
   const asked = JSON.stringify(ask ?? null)
   useEffect(() => {
     if (!ask) return
     let current = true
-    api<{ invite: Invite | null }>(`called-off?${query({ account: accountId, ...ask })}`)
-      .then(({ invite }) => current && setFound((was) => (invite ? { invite, removed: false } : { invite: was.invite, removed: Boolean(was.invite) })))
+    api<{ invite: Invite | null; calendars: boolean }>(`called-off?${query({ account: accountId, ...ask })}`)
+      .then(({ invite, calendars }) => {
+        if (!current) return
+        setFound((was) => {
+          const removed = was.removed || (Boolean(was.invite?.event) && !invite?.event)
+          return { invite: invite ?? was.invite, calendars, removed }
+        })
+      })
       .catch(() => {})
     return () => {
       current = false
@@ -59,8 +68,8 @@ function useCalledOff(message: Message, accountId: string, version: number) {
 }
 
 /**
- * A message's invitation, or the meeting it says was called off once the calendar holds it so, which Outlook mails its
- * own accounts without an invitation; called off and still in the calendar, `onRemove` removes it from there.
+ * A message's invitation, or the meeting it says was called off, which Outlook mails its own accounts without an
+ * invitation and Exchange tells of; called off and still in the calendar, `onRemove` removes it from there.
  */
 export function MessageInvite({
   message,
@@ -77,16 +86,17 @@ export function MessageInvite({
   onRemove?: (invite: Invite) => void
   version?: number
 }) {
-  const { invite: found, removed } = useCalledOff(message, summary.accountId, version)
-  const invite = message.invite ? { ...message.invite, ...(found && { event: found.event }) } : found
+  const { invite: found, calendars, removed } = useCalledOff(message, summary.accountId, version)
+  const invite = message.invite ? { ...message.invite, ...(found?.event && { event: found.event }) } : found
   if (!invite) return null
-  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} removed={removed} />
+  const gone = removed ? 'removed' : invite.cancelled && !invite.event && calendars && message.calledOff ? 'absent' : undefined
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} gone={gone} />
 }
 
 /**
  * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
  * answer the organizer. With `onShow`, its title shows its day in the calendar; called off and still in the calendar
- * (`event`), `onRemove` removes it from there, and once it is `removed` the card says so.
+ * (`event`), `onRemove` removes it from there; `gone` says it was `removed` from there, or is `absent`, not there.
  */
 export function InviteCard({
   invite,
@@ -94,14 +104,14 @@ export function InviteCard({
   isOwn,
   onShow,
   onRemove,
-  removed = false,
+  gone,
 }: {
   invite: Invite
   summary: Summary
   isOwn: (p: Person) => boolean
   onShow?: (invite: Invite) => void
   onRemove?: (invite: Invite) => void
-  removed?: boolean
+  gone?: 'removed' | 'absent'
 }) {
   const [answer, setAnswer] = useState(invite.answer)
   const [sending, setSending] = useState<string | null>(null)
@@ -166,15 +176,16 @@ export function InviteCard({
               .join(' · ')}
           </div>
         )}
-        {invite.event && onRemove && (
-          !removed ? (
+        {gone ? (
+          <div className="muted small">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</div>
+        ) : (
+          invite.event &&
+          onRemove && (
             <div className="invite-remove">
               <button className="ghost" onClick={() => onRemove(invite)}>
                 <Trash2 size={14} /> {t('Remove from calendar')}
               </button>
             </div>
-          ) : (
-            <div className="muted small">{t('Removed from your calendar')}</div>
           )
         )}
         {error && <div className="error">{error}</div>}

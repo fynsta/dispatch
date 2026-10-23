@@ -1597,12 +1597,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(event)
   })
 
-  // The meeting a mail says was called off, still in the account's calendar marked so: { invite } or { invite: null }.
-  app.get('/api/called-off', (req, res) => {
-    const { account, uid, start, subject, topic, organizer } = req.query
+  // The meeting a mail says was called off (see calledOff): { invite, calendars }, `calendars` whether the account's
+  // calendars are shown, so that one not in them can say so.
+  app.get('/api/called-off', async (req, res) => {
+    const { account, uid, start, subject, topic, organizer, name, messageId } = req.query
     const known = listAccounts().find((a) => a.id === account)
-    if (!known) return res.json({ invite: null })
-    res.json({ invite: calledOff(known, { uid, start, subject, topic, organizer }) })
+    if (!known) return res.json({ invite: null, calendars: false })
+    const invite = await calledOff(known, { uid, start, subject, topic, organizer, name, messageId })
+    res.json({ invite, calendars: calendars.list().some((c) => c.source === known.id) })
   })
 
   app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))

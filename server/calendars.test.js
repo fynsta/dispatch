@@ -2,10 +2,14 @@ import { mkdtempSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices, setSecret, updateSettings } from './accounts.js'
 import * as calendars from './calendars.js'
 import { calledOff, calledOffAsk, invitationOf, inviteOf } from './sources.js'
+
+// What Exchange says of a message, by its Message-ID (meetingmail.js); null where it can't say.
+const exchange = vi.hoisted(() => ({ meetings: {} }))
+vi.mock('./meetingmail.js', () => ({ meetingOf: async (account, id) => exchange.meetings[id] ?? null }))
 
 // A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -298,11 +302,11 @@ describe('accounts’ calendars', () => {
       attachments: [],
     })
 
-    const found = (m, of = account) => {
+    const found = async (m, of = account) => {
       const ask = calledOffAsk(m, inviteOf(of, m))
-      return ask && calledOff(of, ask)
+      return ask && (await calledOff(of, ask))
     }
-    expect(found(mail())).toMatchObject({
+    expect(await found(mail())).toMatchObject({
       method: 'CANCEL',
       uid: 'mentoring',
       summary: 'Mentoring | Mila x Tomas',
@@ -311,14 +315,53 @@ describe('accounts’ calendars', () => {
       event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id,
     })
     // Not from its organizer, not about an event marked called off, not Outlook's mail about a meeting, or another account's.
-    expect(found(mail({ from: 'mallory@example.com' }))).toBeNull()
-    expect(found(mail({ subject: 'Mentoring | Mila x Tomas', topic: '' }))).toBeNull()
-    expect(found(mail({ text: 'See https://outlook.office365.com/owa/ for the slides.' }))).toBeNull()
-    expect(found(mail(), { ...account, id: 'elsewhere' })).toBeNull()
+    expect(await found(mail({ from: 'mallory@example.com' }))).toBeNull()
+    expect(await found(mail({ subject: 'Mentoring | Mila x Tomas', topic: '' }))).toBeNull()
+    expect(await found(mail({ text: 'See https://outlook.office365.com/owa/ for the slides.' }))).toBeNull()
+    expect(await found(mail(), { ...account, id: 'elsewhere' })).toBeNull()
     // Two called off that fit, and it stands for neither.
     events = [...events, meeting('again', 'Abgesagt: Mentoring | Mila x Tomas', 8)]
     await calendars.refreshNow()
-    expect(found(mail())).toBeNull()
+    expect(await found(mail())).toBeNull()
+  })
+
+  it('takes a Microsoft account’s cancelling from Exchange, there or not in the calendar, and the calendar only for its event', async () => {
+    const outlook = { ...account, kind: 'microsoft' }
+    saveAccount(outlook)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const meeting = (uid, h, cancelled = true) => [`UID:${uid}`, `DTSTART:${stamp(soon + h * HOUR)}`, `DTEND:${stamp(soon + (h + 1) * HOUR)}`, 'SUMMARY:Abgesagt: Mentoring | Mila x Tomas', 'ORGANIZER:mailto:hassan@northwind.test', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com', ...(cancelled ? ['STATUS:CANCELLED'] : [])]
+    // Called off twice, on two days: only the time Exchange gives tells which this mail is about.
+    let events = [meeting('mentoring', 2), meeting('earlier', -20)]
+    changes = () => ({ cursor: String(events.length), all: events.map((e, i) => ({ href: `/e${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    const mail = {
+      subject: 'Abgesagt: Mentoring | Mila x Tomas',
+      messageId: '<cancel@outlook.com>',
+      text: 'Microsoft Outlook Web Access: https://outlook.office365.com/owa/northwind.test/?itemid=AAMk&path=/calendar/item',
+      from: { value: [{ name: 'Tomas Lindqvist', address: 'hassan@northwind.test' }] },
+      headers: new Map([['thread-topic', 'Mentoring | Mila x Tomas']]),
+      attachments: [],
+    }
+    const ask = calledOffAsk(mail, null)
+    expect(ask).toEqual({ subject: mail.subject, topic: 'Mentoring | Mila x Tomas', organizer: 'hassan@northwind.test', name: 'Tomas Lindqvist', messageId: '<cancel@outlook.com>' })
+    exchange.meetings['<cancel@outlook.com>'] = { type: 'meetingCancelled', subject: mail.subject, start: new Date(soon + 2 * HOUR).toISOString(), end: new Date(soon + 3 * HOUR).toISOString(), allDay: false, location: 'Teams' }
+    const id = calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id
+    expect(await calledOff(outlook, ask)).toMatchObject({ method: 'CANCEL', summary: 'Mentoring | Mila x Tomas', location: 'Teams', start: new Date(soon + 2 * HOUR).toISOString(), organizer: { name: 'Tomas Lindqvist', address: 'hassan@northwind.test' }, event: id })
+
+    // Removed from the calendar, in Outlook or here: Exchange still says what was called off, without an event.
+    events = [meeting('earlier', -20)]
+    await calendars.refreshNow()
+    const left = await calledOff(outlook, ask)
+    expect(left).toMatchObject({ cancelled: true, start: new Date(soon + 2 * HOUR).toISOString() })
+    expect(left).not.toHaveProperty('event')
+
+    // Exchange says it calls nothing off, and there is none; it can't say, and the calendar alone is asked.
+    exchange.meetings['<cancel@outlook.com>'] = { type: 'meetingRequest', start: new Date(soon + 2 * HOUR).toISOString() }
+    expect(await calledOff(outlook, ask)).toBeNull()
+    delete exchange.meetings['<cancel@outlook.com>']
+    events = [meeting('mentoring', 2)]
+    await calendars.refreshNow()
+    expect(await calledOff(outlook, ask)).toMatchObject({ event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id })
   })
 
   it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {
@@ -330,10 +373,10 @@ describe('accounts’ calendars', () => {
     await calendars.refreshNow()
     const ask = calledOffAsk(message, inviteOf(account, message))
     expect(ask).toEqual({ uid: 'lunch', start: expect.any(String) })
-    expect(calledOff(account, ask)).toBeNull()
+    expect(await calledOff(account, ask)).toBeNull()
     changes = () => ({ cursor: '2', all: [{ href: '/lunch.ics', ics: ics([called('CANCELLED')], []) }] })
     await calendars.refreshNow()
-    expect(calledOff(account, ask)).toMatchObject({ cancelled: true, event: calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id })
+    expect(await calledOff(account, ask)).toMatchObject({ cancelled: true, event: calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id })
   })
 
   it('drops a calendar deleted at the account’s host when it is fetched, by itself or with the rest', async () => {

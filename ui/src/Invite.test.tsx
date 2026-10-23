@@ -81,6 +81,37 @@ describe('InviteCard', () => {
     expect(screen.queryByRole('button', { name: 'Remove from calendar' })).toBeNull()
   })
 
+  it('shows a cancelling Exchange tells of though the meeting is not in the calendar, and one removed as removed', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    const called = invite({ method: 'CANCEL', uid: '', summary: 'Mentoring', cancelled: true, attendees: [] })
+    let answer: { invite: Invite | null; calendars: boolean } = { invite: called, calendars: true }
+    server.on('GET called-off', () => answer)
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    const message = { calledOff: { subject: 'Abgesagt: Mentoring', messageId: '<cancel@outlook.com>', organizer: 'anna@example.com' } } as Message
+    const shown = (version: number) => <MessageInvite message={message} summary={summary} isOwn={isOwn} onRemove={vi.fn()} version={version} />
+    const { rerender } = render(shown(1))
+    await screen.findByText('Not in your calendar')
+    screen.getByText('Cancelled')
+    expect(Object.fromEntries(server.requests('GET called-off')[0].params)).toMatchObject({ messageId: '<cancel@outlook.com>' })
+
+    // Then the calendar has it, and it is removed: Exchange still tells of the cancelling.
+    answer = { invite: { ...called, event: 'cal-1 /mentoring' }, calendars: true }
+    rerender(shown(2))
+    await screen.findByRole('button', { name: 'Remove from calendar' })
+    answer = { invite: called, calendars: true }
+    rerender(shown(3))
+    await screen.findByText('Removed from your calendar')
+  })
+
+  it('says nothing of the calendar for an account whose calendars are not shown', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    server.on('GET called-off', () => ({ invite: invite({ method: 'CANCEL', cancelled: true }), calendars: false }))
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    render(<MessageInvite message={{ calledOff: { messageId: '<cancel@outlook.com>' } } as Message} summary={summary} isOwn={isOwn} />)
+    await screen.findByText('Cancelled')
+    expect(screen.queryByText('Not in your calendar')).toBeNull()
+  })
+
   it('offers no removing for a called-off invitation whose event is not in the calendar', async () => {
     const server = new FakeServer({ accounts: [me] }).install()
     server.on('GET called-off', () => ({ invite: null }))

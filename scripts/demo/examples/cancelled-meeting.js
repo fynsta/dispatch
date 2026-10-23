@@ -1,5 +1,6 @@
 // A meeting called off in Outlook: it stays in the calendar, hollow and struck through, and Outlook's mail about it,
-// which carries only a link, shows the meeting it calls off, with Remove from calendar. Run with PROVIDERS=1, against
+// which carries only a link, shows the meeting it calls off as Exchange tells of it, with Remove from calendar while it
+// is still there, and when it never was. Run with PROVIDERS=1, against
 // the Microsoft stand-ins in scripts/demo/providers/.
 async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   const seen = []
@@ -42,7 +43,7 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await until('the card', () => $('.invite.cancelled'))
   await sleep(600)
   seen.push(`card: ${$('.invite').textContent.replace(/\s+/g, ' ').trim()}`)
-  await say('Outlook’s mail carries no invitation, only a link. Dispatch finds the one meeting Outlook marked called off, by its title and organizer', 4400)
+  await say('Outlook’s mail carries no invitation, only a link. Exchange tells Dispatch what it calls off, and the calendar has it, to remove', 4400)
   await press('D', () => key('d'))
   await until('the day', () => [...document.querySelectorAll('.day-panel .event, aside .event')].some((e) => /Tomas/.test(e.textContent)))
   await sleep(600)
@@ -64,6 +65,22 @@ async ({ sleep, $, say, press, keydown, click, pointAt, row }) => {
   await sleep(1200)
   seen.push(`week after: ${events('.week .event').join(', ')}`)
   await say('Lena’s, from someone else, is left as it is', 2400)
+
+  await press('G I', () => (key('g'), key('i')))
+  await until('the inbox', () => row(/Mila x Jonas/))
+  await click(row(/Mila x Jonas/))
+  await until('Jonas’s card', () => /Not in your calendar/.test($('.invite')?.textContent ?? ''))
+  await sleep(600)
+  seen.push(`jonas: ${$('.invite').textContent.replace(/\s+/g, ' ').trim()}`)
+  await say('Jonas’s 1:1 was removed in Outlook and never in Dispatch’s calendar: Exchange still says when it was', 4000)
+
+  await press('G I', () => (key('g'), key('i')))
+  await until('the inbox', () => row(/Mila x Tomas/))
+  await click(row(/Mila x Tomas/))
+  await until('Tomas’s card again', () => /Tomas/.test($('.reader')?.textContent ?? '') && /Not in your calendar/.test($('.invite')?.textContent ?? ''))
+  await sleep(600)
+  seen.push(`hassan again: ${$('.invite').textContent.replace(/\s+/g, ' ').trim()}`)
+  await say('Coming back to Tomas’s mail, its card is still there', 2800)
   await say('')
   return seen
 }

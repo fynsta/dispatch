@@ -44,7 +44,7 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, files: seed.files, welcome: seed.welcome === true, gmailMail: {
+const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, files: seed.files, meetings: Object.fromEntries((seed.messages ?? []).filter((m) => m.meeting && m.messageId).map((m) => [m.messageId, { subject: m.subject, ...m.meeting }])), welcome: seed.welcome === true, gmailMail: {
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
@@ -56,7 +56,8 @@ if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 // `account` (its address). Gmail's is in All Mail, and in the inbox and the folder of each label it has, as Gmail shows
 // it. A message has `from`, `subject`, `text` (and `html`), `minutesAgo`, `seen`, `starred`, `thread`, `messageId`,
 // `inReplyTo`, `labels`, `headers`, `attachments` ({ filename, type, text }), `ics` (an invitation: { summary, start,
-// minutes, location, organizer }), `draft` and `sent` (the account's own, in Drafts or Sent).
+// minutes, location, organizer }), `meeting` (what Exchange says of it, with its `messageId`: see `meetings` in apis.mjs),
+// `draft` and `sent` (the account's own, in Drafts or Sent).
 const hostsOf = {
   google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, ...labels.map((l) => ({ path: l.name }))] }),
   microsoft: accounts.some((a) => a.kind === 'microsoft') ? new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS }) : null,

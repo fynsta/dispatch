@@ -66,17 +66,17 @@ export async function sendGmail(account, raw, { inReplyTo } = {}) {
 }
 
 /**
- * Asks Microsoft Graph for `path`, with a token for MAILBOX_SCOPES; `body` goes as JSON. Until the account has consented
+ * Asks Microsoft Graph for `path`, with a token for MAILBOX_SCOPES; `body` goes as JSON, with more `headers`. Until the account has consented
  * to those scopes, or its admin has, it fails with `access` set.
  */
-export async function graph(account, path, { method = 'GET', body } = {}) {
+export async function graph(account, path, { method = 'GET', body, headers } = {}) {
   const token = await accessToken(account, MAILBOX_SCOPES).catch((error) => {
     // AADSTS65001: nobody has consented to the scopes yet; others, such as AADSTS90094, that only an admin may.
     throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_MAILBOX_SETTINGS) : error
   })
   const response = await fetch(`${GRAPH}${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }) },
+    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }), ...headers },
     body: body && JSON.stringify(body),
   })
   if (response.status === 204) return null

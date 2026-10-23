@@ -4,6 +4,7 @@ import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
 import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
+import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
 import { publicAddress } from './link.js'
 import { fileName } from './mailfiles.js'
@@ -224,25 +225,58 @@ export function inviteOf(account, parsed) {
 const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\S*path=\/calendar\/item/i
 
 /**
- * What to ask the calendars for the meeting a mail says was called off, as `calledOff` takes it: an invitation that
- * cancels names its event, and an Outlook mail without one, which Outlook sends its own accounts with a link in its place,
- * names it by its title, in its subject or Thread-Topic, and its organizer, who sent it. Null for other mail. The answer
- * is asked for apart from the message, as the calendar may only learn of it after the mail has come.
+ * What to ask about the meeting a mail says was called off, as `calledOff` takes it: an invitation that cancels names its
+ * event; an Outlook mail without one, which Outlook sends its own accounts with a link in its place, is asked of Exchange
+ * by its `messageId`, and names the meeting by its title, in its subject or Thread-Topic, and its organizer, who sent it.
+ * Null for other mail. It is asked apart from the message, as the calendar may only learn of it after the mail has come.
  */
 export function calledOffAsk(parsed, invite) {
   if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
   if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
-  const organizer = [parsed.from].flat().filter(Boolean).flatMap((a) => a.value)[0]?.address
-  if (!organizer) return null
-  return { subject: parsed.subject ?? '', topic: String(parsed.headers.get('thread-topic') ?? '').trim(), organizer }
+  const from = [parsed.from].flat().filter(Boolean).flatMap((a) => a.value)[0]
+  if (!from?.address) return null
+  return {
+    subject: parsed.subject ?? '',
+    topic: String(parsed.headers.get('thread-topic') ?? '').trim(),
+    organizer: from.address,
+    name: from.name ?? '',
+    ...(parsed.messageId && { messageId: parsed.messageId }),
+  }
 }
 
 /**
- * The meeting called off that a mail stands for while the account's calendar holds it marked so (see `cancelledIn`), as
- * an invitation that cancels it, with `event`, its occurrence there; null unless exactly one fits.
+ * The meeting a mail says was called off, as an invitation that cancels it, with `event`, its occurrence in the account's
+ * calendar while that holds it marked called off (see `cancelledIn`), to remove from there; null when it says none.
+ * For a Microsoft account, Exchange says whether the mail calls a meeting off and when that was, kept with the message
+ * whether or not the meeting is still anywhere (meetingmail.js), and the calendar is asked only for the occurrence then;
+ * where Exchange can't say, only a meeting the calendar holds called off is found.
  */
-export function calledOff(account, { uid, start, subject, topic, organizer } = {}) {
-  const found = calendars.cancelledIn(account.id, uid ? { uid, start } : { titles: [subject, topic], organizer })
+export async function calledOff(account, { uid, start, subject, topic, organizer, name, messageId } = {}) {
+  if (uid) return fromCalendar(calendars.cancelledIn(account.id, { uid, start }), topic)
+  const meeting = account.kind === 'microsoft' && messageId ? await meetingOf(account, messageId) : null
+  if (!meeting) return fromCalendar(calendars.cancelledIn(account.id, { titles: [subject, topic], organizer }), topic)
+  if (meeting.type !== 'meetingCancelled' || !meeting.start) return null
+  const found = calendars.cancelledIn(account.id, { titles: [subject, topic, meeting.subject], organizer, start: meeting.start })
+  return {
+    method: 'CANCEL',
+    uid: found?.uid ?? '',
+    summary: topic || meeting.subject || subject,
+    location: meeting.location,
+    description: '',
+    start: meeting.start,
+    end: meeting.end,
+    allDay: meeting.allDay,
+    repeats: false,
+    cancelled: true,
+    organizer: { name, address: organizer },
+    attendees: [],
+    answer: null,
+    ...(found && { event: found.id }),
+  }
+}
+
+/** A meeting called off in the calendar as an invitation that cancels it, with `event`, its occurrence there. */
+function fromCalendar(found, topic) {
   const read = found && calendars.event(found.id)
   if (!read) return null
   return {

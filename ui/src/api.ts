@@ -182,10 +182,10 @@ export type Message = {
   /** The calendar invitation it carries, or an answer to one. */
   invite?: Invite | null
   /**
-   * A meeting it says was called off, to ask the calendars for (`called-off`): the event an invitation that cancels names,
-   * or for Outlook's mail, which carries none, its title and organizer.
+   * A meeting it says was called off, to ask about (`called-off`): the event an invitation that cancels names, or for
+   * Outlook's mail, which carries none, its Message-ID, which Exchange knows it by, and its title and organizer.
    */
-  calledOff?: { uid?: string; start?: string; subject?: string; topic?: string; organizer?: string }
+  calledOff?: { uid?: string; start?: string; subject?: string; topic?: string; organizer?: string; name?: string; messageId?: string }
   /** For mail that came back, to whom it couldn't go and why. */
   bounce?: Bounce | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
