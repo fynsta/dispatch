@@ -1753,6 +1753,30 @@ describe('writing', () => {
     expect(chips()).toHaveLength(0)
   })
 
+  // ProseMirror takes every Enter and Esc keydown as handled by its keyCode, which a real keyboard sends and fireEvent does not.
+  it('closes a reply begun on an open mail with Escape typed in its text, back to the mail', async () => {
+    await start()
+    press('o')
+    await screen.findByText('Text of Quarterly numbers')
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    expect(body()).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape', keyCode: 27 })
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Write your message/)).toBeNull())
+    expect(reading()).toBeInTheDocument()
+  })
+
+  it('sends a reply with ⌘↵ typed in its text', async () => {
+    const server = inbox()
+    await start(server)
+    press('o')
+    await screen.findByText('Text of Quarterly numbers')
+    press('r')
+    await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter', keyCode: 13, metaKey: true })
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Write your message/)).toBeNull())
+  })
+
   it('leaves the attachments out of a reply', async () => {
     const server = inbox()
     server.bodies.set('<numbers@test>', { attachments: files })

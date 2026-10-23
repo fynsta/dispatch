@@ -15,6 +15,12 @@ screenshot there retakes it with `scripts/demo/examples/site-screens.js`. Pushin
 - No merge commits. Bring a branch up to date by rebasing it onto `main`, and land it on `main` as a fast-forward, so history stays one straight line.
 - Once the user agrees to land a branch, finish in one go, without asking between the steps: rebase it onto `main`, fast-forward `main`, push `main`, then remove the worktree and delete the branch.
 
+## Fixing bugs
+
+- Find the cause before changing code, and don't ship a speculative fix. Reproduce the bug first, with a test that fails
+  for the reason the user saw (a real keyboard sends `keyCode`, `fireEvent` doesn't: say so in the test), and check that
+  it fails again with the fix stashed. If it can't be reproduced, say so and ask, rather than guessing.
+
 ## Testing
 
 - `npm test` runs the unit tests (vitest), `npm run typecheck` the UI's types, `npm run test:servers` the tests

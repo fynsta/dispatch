@@ -173,6 +173,9 @@ const keys = keymap({
   'Shift-Tab': liftListItem(list_item),
 })
 
+// Keys the editor leaves to the composer, though ProseMirror marks them handled.
+const passing = new WeakSet<Event>()
+
 // What find found, marked in the text.
 const findKey = new PluginKey<DecorationSet>('find')
 const finding = new Plugin<DecorationSet>({
@@ -226,6 +229,8 @@ export function Editor(props: Props) {
       handleKeyDown(view, e) {
         latest.current.onKeyDown?.(e, area)
         if (e.defaultPrevented) return true
+        // ProseMirror marks every Esc and Enter as handled, whatever the keys held; these are the composer's (close, send, send later).
+        if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) passing.add(e)
         const command = e.metaKey || e.ctrlKey
         if (!command || e.altKey) return false
         const run = (c: Command) => (c(view.state, view.dispatch, view), true)
@@ -300,7 +305,7 @@ export function Editor(props: Props) {
       if (!area.classList.contains('ProseMirror-focused')) waiting = view.state.selection
     }
     // Keys the editor took, as ⌘K for a link, are its alone: not the app's (the command palette) nor the composer's.
-    area.addEventListener('keydown', (e) => e.defaultPrevented && e.stopPropagation())
+    area.addEventListener('keydown', (e) => e.defaultPrevented && !passing.has(e) && e.stopPropagation())
 
     /** The Markdown in place of what the editor has, changed as little as it can be, then `select`ed. */
     function replace(markdown: string, given: boolean, select?: [number, number]) {
