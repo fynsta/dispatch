@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronDown, CircleCheck, Sparkles } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, CircleCheck, Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary, type VoiceState } from './api'
 import { DictationStrip, useSpokenLine } from './Dictation'
@@ -36,14 +36,13 @@ type Catalog = { models: string[]; names: Record<string, string>; families: { na
  * Settings → AI: on or off, at the top for all to see; the provider, as tabs over its own settings: the address of another
  * server, the key, which only ever shows by its last four characters, and the models; how the user writes, which accounts'
  * mail may be sent, and what the month's use has come to. Each change is saved as it is made, through PUT /api/ai, and
- * `onChange` hears the state the server then has. `onTour` takes the tour of what AI does.
+ * `onChange` hears the state the server then has. `onTour` takes the tour of what AI does, offered until it is taken once.
  */
 export function AiSettings({ state, accounts, onChange, onTour }: { state: AiState; accounts: Account[]; onChange: (state: AiState) => void; onTour?: () => void }) {
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tabs = useId()
   const provider = state.provider ? PROVIDERS[state.provider] : null
@@ -57,25 +56,6 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     } catch (e) {
       setError((e as Error).message)
       return false
-    }
-  }
-
-  async function check() {
-    setBusy(true)
-    setChecked(null)
-    try {
-      const listed = await api<Catalog>('ai/check', {})
-      setCatalog(listed)
-      const { models } = listed
-      setChecked({
-        ok: true,
-        text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
-      })
-      if (!state.model && models[0]) await save({ model: models[0] })
-    } catch (e) {
-      setChecked({ ok: false, text: (e as Error).message })
-    } finally {
-      setBusy(false)
     }
   }
 
@@ -93,13 +73,23 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
     setReplacing(false)
   }, [state.provider])
 
-  // The models to pick from, listed as soon as the provider can be asked; asking for the list sends no mail.
+  // The models to pick from, listed as soon as the provider can be asked, which shows that the key works or says why
+  // not, and picks the first if none is; asking for the list sends no mail.
   useEffect(() => {
     if (!reachable) return
     let current = true
     api<Catalog>('ai/check', {})
-      .then((listed) => current && setCatalog(listed))
-      .catch(() => current && setCatalog(null))
+      .then((listed) => {
+        if (!current) return
+        const { models } = listed
+        setCatalog(listed)
+        setChecked({
+          ok: true,
+          text: state.provider === 'other' ? tn(models.length, 'It answers, with {n} model.', 'It answers, with {n} models.') : tn(models.length, 'The key works, with {n} model.', 'The key works, with {n} models.'),
+        })
+        if (!state.model && models[0]) save({ model: models[0] })
+      })
+      .catch((e) => current && (setCatalog(null), setChecked({ ok: false, text: (e as Error).message })))
     return () => void (current = false)
   }, [reachable, state.provider, state.key, state.url])
 
@@ -135,11 +125,15 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
         <input type="checkbox" role="switch" checked={state.on} onChange={(e) => save({ on: e.target.checked })} />
       </label>
       {state.ready && onTour && (
-        <p className="ai-tour-line">
-          <button className="link" onClick={onTour}>
-            {t('Tour: AI')}
-          </button>
-        </p>
+        <button className="ai-tour" onClick={onTour}>
+          <span className="ai-tour-play" aria-hidden>
+            <Play size={14} />
+          </span>
+          <span>
+            <strong>{t('Take the AI tour')}</strong>
+            <span className="muted small">{shown(t('Where each part of it is, a step at a time. Later, ⌘K → Tour: AI.'))}</span>
+          </span>
+        </button>
       )}
 
       {state.on && (
@@ -176,6 +170,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
                   onBlur={(e) => e.target.value.trim() !== (state.url ?? '') && save({ url: e.target.value })}
                 />
                 <Hint>{t('Any OpenAI-compatible server, such as Ollama or LM Studio.')}</Hint>
+                {state.provider === 'other' && reachable && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
               </div>
             )}
 
@@ -211,6 +206,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
                     })}
                   </Hint>
                 )}
+                {state.provider !== 'other' && reachable && !replacing && checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
               </div>
             )}
 
@@ -218,18 +214,11 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
               <ModelField
                 label={t('Model')}
                 value={state.model ?? ''}
-                placeholder={catalog?.families[0]?.name ?? catalog?.models[0] ?? t('Check, then pick one')}
+                placeholder={catalog?.families[0]?.name ?? catalog?.models[0] ?? ''}
                 catalog={catalog}
                 resolved={resolvedOf(state.model, 'model')}
                 onSave={(model) => save({ model })}
-                after={
-                  <button className="ghost" onClick={check} disabled={busy}>
-                    {busy ? t('Checking…') : t('Check')}
-                  </button>
-                }
-              >
-                {checked && <p className={checked.ok ? 'muted small hint' : 'error'}>{checked.text}</p>}
-              </ModelField>
+              />
             )}
 
             {provider && (
@@ -256,7 +245,7 @@ export function AiSettings({ state, accounts, onChange, onTour }: { state: AiSta
               {accounts.map((a) => (
                 <Switch key={a.id} label={a.email} checked={!state.left.includes(a.id)} onChange={(on) => save({ left: on ? state.left.filter((id) => id !== a.id) : [...state.left, a.id] })} />
               ))}
-              <Hint>{t('Mail from an unticked account is never sent.')}</Hint>
+              <Hint>{t('Mail from an account switched off is never sent.')}</Hint>
             </div>
           )}
 

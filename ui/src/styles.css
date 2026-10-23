@@ -6273,13 +6273,43 @@ button.tag.label:hover {
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-.ai-tour-line {
-  margin: var(--s2) 0 0;
+/* The AI tour offered below the switch, until it is taken once. */
+.ai-tour {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  text-align: left;
 }
 
-.ai-tour-line .link {
-  color: var(--accent);
-  font-weight: 500;
+.ai-tour:hover {
+  background: var(--hover);
+}
+
+.ai-tour > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ai-tour-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.ai-tour-play svg {
+  margin-left: 2px;
+  fill: currentColor;
 }
 
 /* The providers as tabs, each over its own key and models in the card below. */

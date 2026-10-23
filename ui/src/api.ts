@@ -374,6 +374,8 @@ export type Settings = {
   listOrder?: ListOrder
   /** Whether the mail kept on this Mac goes into Spotlight: Settings → General. Off unless set. */
   spotlight?: boolean
+  /** The tours taken at least once, by name ('window', 'ai'), which Settings then no longer offers. */
+  toursTaken?: string[]
   /** The order feeds list in, newest first unless 'oldest': Settings → Views → Feeds, and ⌘K. */
   feedOrder?: ListOrder
   /** What a click on a feed's item does, 'read' it here unless 'page': Settings → Feeds. */

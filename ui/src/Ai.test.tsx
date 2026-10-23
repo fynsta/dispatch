@@ -60,19 +60,18 @@ describe('Settings → AI', () => {
     expect(server.requests('PUT ai').at(-1)!.body).toEqual({ key: '' })
   })
 
-  it('checks the key by listing its models, and picks one if none is', async () => {
-    const { server } = open({ on: true, provider: 'other', url: 'http://localhost:11434/v1' })
-    server.on('POST ai/check', () => ({ models: ['llama', 'qwen'], names: {}, families: [], resolved: { model: null, quick: null } }))
+  it('checks the key by listing its models as soon as it can, and picks one if none is', async () => {
+    const { server } = open({ on: true, provider: 'other', url: 'http://localhost:11434/v1' }, { models: ['llama', 'qwen'], names: {}, families: [], resolved: { model: null, quick: null } })
     expect(screen.getByText('Key, if it needs one')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
     expect(await screen.findByText('It answers, with 2 models.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('llama'))
 
     server.on('POST ai/check', () => {
-      throw new Refusal('Nothing answers at http://localhost:11434/v1. Is the server running?', 400)
+      throw new Refusal('Nothing answers at http://localhost:11434/v2. Is the server running?', 400)
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
-    expect(await screen.findByText('Nothing answers at http://localhost:11434/v1. Is the server running?')).toBeInTheDocument()
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Address' }), { target: { value: 'http://localhost:11434/v2' } })
+    expect(await screen.findByText('Nothing answers at http://localhost:11434/v2. Is the server running?')).toBeInTheDocument()
   })
 
   it('completes a model from what the provider lists, families first, and ▾ lists them all', async () => {

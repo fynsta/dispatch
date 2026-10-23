@@ -870,6 +870,11 @@ export function App() {
     api('settings', changes).catch((e) => notify(e.message))
   }
 
+  // A tour once taken is noted, so Settings stops offering it; ⌘K still has it.
+  useEffect(() => {
+    if (touring && !settings.toursTaken?.includes(touring)) saveSettings({ toursTaken: [...(settings.toursTaken ?? []), touring] })
+  }, [touring])
+
   const saveWriting = (changes: Pick<Settings, 'signatures' | 'snippets'>) => saveSettings(changes)
 
   /** Opens Settings on a section, and Accounts on adding one or on one account's settings. */
@@ -2352,7 +2357,7 @@ export function App() {
           )}
           {overlay.section === 'booking' && <BookingSettings onCopy={booking.copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={() => (setOverlay(null), setTouring('ai'))} />}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={settings.toursTaken?.includes('ai') ? undefined : () => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>
       )}
       {filesOver && (

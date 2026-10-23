@@ -987,6 +987,22 @@ describe('AI', () => {
     expect(screen.queryByRole('dialog', { name: 'Settings → AI' })).toBeNull()
   })
 
+  it('offers the AI tour in Settings → AI until it is taken once', async () => {
+    const server = ready(inbox())
+    await start(server)
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'AI' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Take the AI tour/ }))
+    expect(await screen.findByRole('dialog', { name: 'Ask your mail' })).toBeInTheDocument()
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ toursTaken: ['ai'] }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip tour' }))
+
+    press(',', { metaKey: true })
+    fireEvent.click(screen.getByRole('tab', { name: 'AI' }))
+    expect(await screen.findByRole('switch', { name: /Enable AI features/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Take the AI tour/ })).toBeNull()
+  })
+
   it('tours AI once it is ready, each step that asks for a key going on once pressed', async () => {
     const server = ready(inbox())
     await start(server)
