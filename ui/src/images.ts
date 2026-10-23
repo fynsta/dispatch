@@ -44,6 +44,12 @@ const TINY = 2
 
 const IMG = /<img\b[^>]*>/gi
 const REMOTE = /^\s*(?:https?:)?\/\//i
+// Backgrounds from the web, which load as images do: a table's or a cell's `background`, and CSS's url(), in a style
+// attribute or a style sheet; the address in group 1 or 2.
+const BACKGROUND = /\bbackground\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi
+const URL_OF = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*?))\s*\)/gi
+// An address as HTML writes it in an attribute: & as &amp; or &#38;, and quoted, in a style, by &quot;.
+const unentity = (text: string) => text.replace(/&quot;|&#0*34;/gi, '').replace(/&amp;|&#0*38;|&#x0*26;/gi, '&').trim()
 
 /** An `<img>` tag's attributes, read by the browser's own parser into a template, which loads nothing. */
 function imageOf(tag: string) {
@@ -62,11 +68,18 @@ export function trackersIn(html: string): Tracker[] {
     const by = trackerOf(src, img)
     if (by) found.set(src, { url: src, by })
   }
+  // A background shows no size to go by, so only its address tells it is a tracker.
+  for (const match of [...html.matchAll(BACKGROUND), ...html.matchAll(URL_OF)]) {
+    const src = unentity(match[1] ?? match[2] ?? match[3] ?? '')
+    if (!REMOTE.test(src) || found.has(src)) continue
+    const by = trackerOf(src)
+    if (by) found.set(src, { url: src, by })
+  }
   return [...found.values()]
 }
 
 /** Who counts an image as mail opened: a company known to, or the site of an image too small or hidden to be seen. */
-function trackerOf(src: string, img: HTMLImageElement) {
+function trackerOf(src: string, img?: HTMLImageElement) {
   let url: URL
   try {
     url = new URL(src.trim(), 'https://example.invalid')
@@ -76,7 +89,7 @@ function trackerOf(src: string, img: HTMLImageElement) {
   const host = url.hostname.toLowerCase()
   const known = KNOWN.find(([name, , path]) => name.test(host) && (!path || path.test(url.pathname + url.search)))
   if (known) return known[1]
-  return OPEN_PATH.test(url.pathname) || unseen(img) ? siteOf(host) : null
+  return OPEN_PATH.test(url.pathname) || (img && unseen(img)) ? siteOf(host) : null
 }
 
 /** Whether an image would not be seen: hidden, or no more than a pixel or two on each side it says. */
@@ -93,11 +106,15 @@ const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.
 /** The companies behind trackers, each once, as "Mailchimp and GitHub" would list them. */
 export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
 
-/** HTML mail without its trackers' images, which then nothing ever loads. */
+/** HTML mail without its trackers, which then nothing ever loads: their images go, and their backgrounds become none. */
 export function withoutTrackers(html: string, trackers: Tracker[]) {
   if (!trackers.length) return html
   const urls = new Set(trackers.map((tracker) => tracker.url))
-  return html.replace(IMG, (tag) => (urls.has(imageOf(tag)?.getAttribute('src') ?? '') ? '' : tag))
+  const tracking = (...match: (string | undefined)[]) => urls.has(unentity(match[1] ?? match[2] ?? match[3] ?? ''))
+  return html
+    .replace(IMG, (tag) => (urls.has(imageOf(tag)?.getAttribute('src') ?? '') ? '' : tag))
+    .replace(BACKGROUND, (whole, ...match) => (tracking(whole, ...match) ? '' : whole))
+    .replace(URL_OF, (whole, ...match) => (tracking(whole, ...match) ? 'none' : whole))
 }
 
 /**

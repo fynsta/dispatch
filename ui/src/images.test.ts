@@ -37,6 +37,20 @@ describe('trackersIn', () => {
     expect(trackersIn(tag)).toEqual([])
   })
 
+  it.each([
+    ['a table background', '<table background="https://shop.us1.list-manage.com/track/open.php?u=1&amp;id=2"><tr><td>Hi</td></tr></table>', 'Mailchimp'],
+    ['a CSS background', '<div style="background: url(https://u1.ct.sendgrid.net/wf/open?upn=a)">Hi</div>', 'SendGrid'],
+    ['a quoted CSS background', `<td style="background-image: url('https://github.com/notifications/beacon/A.gif')">Hi</td>`, 'GitHub'],
+    ['a CSS background quoted as HTML writes it', '<div style="background-image: url(&quot;https://u1.ct.sendgrid.net/wf/open?upn=a&amp;b=1&quot;)">Hi</div>', 'SendGrid'],
+    ['a style sheet', '<style>body { background: url("https://mail.shop.example/track/open?id=1") }</style>', 'shop.example'],
+  ])('finds trackers in %s', (_, html, company) => {
+    expect(by(html)).toEqual([company])
+  })
+
+  it('leaves backgrounds of any size, as nothing tells how large they show', () => {
+    expect(trackersIn('<td background="https://images.shop.example/bg.png" style="background: url(https://images.shop.example/bg2.png)">Hi</td>')).toEqual([])
+  })
+
   it('counts each address once, and each company once', () => {
     const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a">'
     const trackers = trackersIn(pixel + pixel + '<img src="https://u1.ct.sendgrid.net/wf/open?upn=b">')
@@ -49,6 +63,25 @@ describe('withoutTrackers', () => {
   it('takes out their images and leaves the rest as it was', () => {
     const html = '<p>Hi <b>there</b></p><img src="https://u1.ct.sendgrid.net/wf/open?upn=a&amp;b=1" width="1"><img src="https://images.shop.example/a.png" alt="A">'
     expect(withoutTrackers(html, trackersIn(html))).toBe('<p>Hi <b>there</b></p><img src="https://images.shop.example/a.png" alt="A">')
+  })
+})
+
+describe('withoutTrackers in backgrounds', () => {
+  it('takes away their backgrounds and leaves the others', () => {
+    const html = [
+      '<table background="https://shop.us1.list-manage.com/track/open.php?u=1&amp;id=2" width="600"><tr>',
+      '<td style="background: #fff url(https://u1.ct.sendgrid.net/wf/open?upn=a) no-repeat">A</td>',
+      '<td background="https://images.shop.example/bg.png" style="background-image: url(\'https://images.shop.example/bg2.png\')">B</td>',
+      '</tr></table><style>p { background: url("https://mail.shop.example/track/open?id=1") }</style>',
+    ].join('')
+    expect(withoutTrackers(html, trackersIn(html))).toBe(
+      [
+        '<table  width="600"><tr>',
+        '<td style="background: #fff none no-repeat">A</td>',
+        '<td background="https://images.shop.example/bg.png" style="background-image: url(\'https://images.shop.example/bg2.png\')">B</td>',
+        '</tr></table><style>p { background: none }</style>',
+      ].join(''),
+    )
   })
 })
 
