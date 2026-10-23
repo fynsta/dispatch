@@ -44,8 +44,10 @@ describe('InviteCard', () => {
     const server = show()
     server.on('POST rsvp', () => ({ answer: 'accepted' }))
     screen.getByText('Q3 budget review')
-    screen.getByText('Room 4.12')
-    screen.getByText(/From Anna Schmidt · 1 guest/)
+    screen.getByText(/· Room 4\.12$/)
+    screen.getByText('Invitation')
+    // The user is no guest of their own.
+    screen.getByText('From Anna Schmidt')
     expect(pressed()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
@@ -165,7 +167,14 @@ describe('InviteCard', () => {
   it('shows a guest’s answer', () => {
     show({ method: 'REPLY', attendees: [{ name: 'Ben Okafor', address: 'ben@example.com', status: 'declined' }] })
     screen.getByText('Ben Okafor said no')
+    screen.getByText('Declined')
+    expect(document.querySelector('.note')).toHaveClass('danger')
     expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+  })
+
+  it('counts the guests besides its organizer and the user', () => {
+    show({ attendees: [...invite().attendees, { name: 'Jonas Weber', address: 'jonas@example.com', status: 'needs-action' }] })
+    screen.getByText('From Anna Schmidt · 1 other guest')
   })
 })
 

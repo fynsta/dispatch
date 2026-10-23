@@ -27,4 +27,12 @@ export default {
   'Remove from calendar': 'Aus dem Kalender entfernen',
   'Removed from your calendar': 'Aus deinem Kalender entfernt',
   'Not in your calendar': 'Nicht in deinem Kalender',
+  Invitation: 'Einladung',
+  Accepted: 'Zugesagt',
+  Declined: 'Abgesagt',
+  'Not answered': 'Nicht beantwortet',
+  'Passed on': 'Weitergegeben',
+  Answer: 'Antwort',
+  '{n} other guest': '{n} weiterer Gast',
+  '{n} other guests': '{n} weitere Gäste',
 }

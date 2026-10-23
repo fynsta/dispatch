@@ -180,7 +180,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, row, ser
     await click(row(/Invitation: Design review/))
     await until(() => $('.invite-title'))
     await sleep(1400)
-    seen.push(`invitation: ${text('.invite-what')}`)
+    seen.push(`invitation: ${text('.invite .note-what')}`)
     await say('…its title opens it in the calendar', 2000)
     await click($('.invite-title'))
     await until(() => /Design review/.test(text('.event-detail')), 15000)

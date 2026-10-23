@@ -1,7 +1,8 @@
-import { CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
+import { CalendarCheck2, CalendarDays, CalendarX2, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, displayName, itemOf, query, type Invite, type Message, type Occurrence, type Person, type Summary } from './api'
 import { locale, phrase, t, tn } from './i18n'
+import { Note, type Tone } from './Note'
 import { clock } from './times'
 
 const ANSWERS = [
@@ -18,6 +19,14 @@ const SAID: Record<string, string> = {
   delegated: phrase('{name} passed it on'),
 }
 const YOU_SAID: Record<string, string> = { accepted: phrase('You said yes'), tentative: phrase('You said maybe'), declined: phrase('You said no') }
+// A guest's answer as the card's label says it, in its colour.
+const ANSWERED: Record<string, [string, Tone]> = {
+  accepted: [phrase('Accepted'), 'accent'],
+  tentative: [phrase('Maybe'), 'muted'],
+  declined: [phrase('Declined'), 'danger'],
+  'needs-action': [phrase('Not answered'), 'muted'],
+  delegated: [phrase('Passed on'), 'muted'],
+}
 
 /** What else is in the calendars at an invitation's time, but the event itself, once it is there too. */
 function useClashes(invite: Invite) {
@@ -117,7 +126,8 @@ export function InviteCard({
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
   const askable = invite.method === 'REQUEST' && !invite.cancelled && invite.organizer && !isOwn(invite.organizer)
-  const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address)
+  // Those invited besides its organizer and the user.
+  const guests = invite.attendees.filter((a) => a.address !== invite.organizer?.address && !isOwn(a))
   const clashes = useClashes(invite)
 
   async function rsvp(to: string) {
@@ -134,61 +144,69 @@ export function InviteCard({
   }
 
   if (invite.cancelled) return <CancelledCard invite={invite} onShow={onShow} onRemove={onRemove} gone={gone} />
+  const reply = invite.method === 'REPLY'
+  const [label, tone] = reply ? (ANSWERED[invite.attendees[0]?.status] ?? [phrase('Answer'), 'muted']) : [phrase('Invitation'), 'accent' as Tone]
   return (
-    <div className={invite.cancelled ? 'invite cancelled' : 'invite'}>
-      <CalendarDays size={18} className="invite-icon" />
-      <div className="invite-what">
-        <div>
-          {onShow ? (
-            <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
-              <strong>{invite.summary || t('Untitled event')}</strong>
-            </button>
-          ) : (
-            <strong>{invite.summary || t('Untitled event')}</strong>
-          )}
-          {invite.cancelled && <span className="tag">{t('Cancelled')}</span>}
-        </div>
-        <div>
-          {when(invite)}
-          {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
-        </div>
-        {invite.location && <div className="muted">{invite.location}</div>}
-        {clashes.length > 0 && (
-          <div className="invite-clash small">
-            {t('Clashes with {events}', {
-              events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
-            })}
+    <Note
+      className="invite"
+      tone={tone}
+      icon={reply ? <CalendarCheck2 size={18} /> : <CalendarDays size={18} />}
+      label={t(label)}
+      title={<Title invite={invite} onShow={onShow} />}
+      actions={
+        askable && (
+          <div className="invite-answers" role="group" aria-label={t('Going?')}>
+            {ANSWERS.map(([value, label]) => (
+              <button key={value} className="ghost" aria-pressed={answer === value} disabled={sending !== null} onClick={() => rsvp(value)}>
+                {sending === value ? <span className="spinner" /> : t(label)}
+              </button>
+            ))}
           </div>
-        )}
-        {invite.method === 'REPLY' ? (
-          invite.attendees.map((a) => (
-            <div key={a.address} className="muted small">
-              {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
-            </div>
-          ))
-        ) : (
-          <div className="muted small">
-            {[
-              invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
-              guests.length > 0 && tn(guests.length, '{n} guest', '{n} guests'),
-              answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        )}
-        {error && <div className="error">{error}</div>}
-      </div>
-      {askable && (
-        <div className="invite-answers" role="group" aria-label={t('Going?')}>
-          {ANSWERS.map(([value, label]) => (
-            <button key={value} className="ghost" aria-pressed={answer === value} disabled={sending !== null} onClick={() => rsvp(value)}>
-              {sending === value ? <span className="spinner" /> : t(label)}
-            </button>
-          ))}
-        </div>
+        )
+      }
+    >
+      <span className="note-line">
+        {[when(invite), invite.location].filter(Boolean).join(' · ')}
+        {invite.repeats && <span className="muted"> · {t('repeats')}</span>}
+      </span>
+      {clashes.length > 0 && (
+        <span className="note-line invite-clash">
+          {t('Clashes with {events}', {
+            events: clashes.map((c) => t('{summary} ({start} – {end})', { summary: c.summary || t('an event'), start: clock(new Date(c.start)), end: clock(new Date(c.end)) })).join(', '),
+          })}
+        </span>
       )}
-    </div>
+      {reply ? (
+        invite.attendees.map((a) => (
+          <span key={a.address} className="note-line muted">
+            {SAID[a.status] ? t(SAID[a.status], { name: displayName(a) }) : `${displayName(a)} ${a.status}`}
+          </span>
+        ))
+      ) : (
+        <span className="note-line muted">
+          {[
+            invite.organizer && (isOwn(invite.organizer) ? t('From you') : t('From {name}', { name: displayName(invite.organizer) })),
+            guests.length > 0 && tn(guests.length, '{n} other guest', '{n} other guests'),
+            answer && YOU_SAID[answer] && t(YOU_SAID[answer]),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      )}
+      {error && <span className="note-line error">{error}</span>}
+    </Note>
+  )
+}
+
+/** An invitation's title, which with `onShow` shows its day in the calendar. */
+function Title({ invite, onShow }: { invite: Invite; onShow?: (invite: Invite) => void }) {
+  const title = <strong>{invite.summary || t('Untitled event')}</strong>
+  return onShow ? (
+    <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
+      {title}
+    </button>
+  ) : (
+    title
   )
 }
 
@@ -197,34 +215,28 @@ export function InviteCard({
  * calendar while it is there, or that it is not there or was removed.
  */
 function CancelledCard({ invite, onShow, onRemove, gone }: { invite: Invite; onShow?: (invite: Invite) => void; onRemove?: (invite: Invite) => void; gone?: 'removed' | 'absent' }) {
-  const title = <strong>{invite.summary || t('Untitled event')}</strong>
   return (
-    <div className="invite cancelled">
-      <span className="invite-badge" aria-hidden="true">
-        <CalendarX2 size={18} />
-      </span>
-      <div className="invite-what">
-        <span className="invite-state">{t('Cancelled')}</span>
-        {onShow ? (
-          <button className="invite-title" title={t('Show in the calendar')} onClick={() => onShow(invite)}>
-            {title}
-          </button>
+    <Note
+      className="invite cancelled"
+      tone="danger"
+      icon={<CalendarX2 size={18} />}
+      label={t('Cancelled')}
+      title={<Title invite={invite} onShow={onShow} />}
+      actions={
+        gone ? (
+          <span className="note-gone">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</span>
         ) : (
-          title
-        )}
-        <span className="invite-when">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
-      </div>
-      {gone ? (
-        <span className="invite-gone">{gone === 'removed' ? t('Removed from your calendar') : t('Not in your calendar')}</span>
-      ) : (
-        invite.event &&
-        onRemove && (
-          <button className="ghost invite-remove" onClick={() => onRemove(invite)}>
-            <Trash2 size={14} /> {t('Remove from calendar')}
-          </button>
+          invite.event &&
+          onRemove && (
+            <button className="ghost invite-remove" onClick={() => onRemove(invite)}>
+              <Trash2 size={14} /> {t('Remove from calendar')}
+            </button>
+          )
         )
-      )}
-    </div>
+      }
+    >
+      <span className="note-line muted">{[when(invite), invite.location].filter(Boolean).join(' · ')}</span>
+    </Note>
   )
 }
 

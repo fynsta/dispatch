@@ -30,4 +30,6 @@ export default {
   'The invitation to “{summary}”, {when}': 'Die Einladung zu „{summary}“, {when}',
   'Cancel booking': 'Buchung absagen',
   'Show in calendar': 'Im Kalender zeigen',
+  'Not delivered': 'Nicht zugestellt',
+  'Not delivered yet': 'Noch nicht zugestellt',
 }

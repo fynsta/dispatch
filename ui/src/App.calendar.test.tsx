@@ -375,6 +375,23 @@ describe('making and changing events', () => {
     expect(await within(editor).findByRole('alert')).toHaveTextContent('not a web address')
   })
 
+  it('shows an event called off struck through, with Remove from calendar in place of Join, which removes it at once', async () => {
+    const server = withHome()
+    const called = occurrence('Mentoring', at(1, 16), at(1, 17), { calendar: 'c2', status: 'cancelled', answer: 'accepted', busy: false })
+    server.occurrences.push(called)
+    server.eventDetails[called.id] = { meeting: 'https://teams.microsoft.com/l/meetup-join/1' }
+    await start(server)
+    await openAgenda()
+    pick('Mentoring')
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(within(detail).getByRole('heading', { name: 'Mentoring' })).toHaveClass('cancelled'))
+    within(detail).getByText('Cancelled')
+    expect(within(detail).queryByRole('link', { name: /Join/ })).toBeNull()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Remove from calendar' }))
+    await waitFor(() => expect(server.changed).toEqual([{ deleted: called.id, which: 'all' }]))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('declines an invitation for #, as Google and Outlook do, and leaves changing it to its organizer', async () => {
     const server = withHome()
     server.eventDetails['Party@' + at(1, 20)] = { organizer: { name: 'Lena Vogel', address: 'lena@example.com' } }

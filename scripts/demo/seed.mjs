@@ -90,6 +90,7 @@ function vevent(e, method) {
   if (e.description) lines.push(`DESCRIPTION:${escape(e.description)}`)
   if (e.rrule) lines.push(`RRULE:${e.rrule}`)
   if (e.transparent) lines.push('TRANSP:TRANSPARENT')
+  if (e.status) lines.push(`STATUS:${e.status}`)
   if (e.organizer) lines.push(`ORGANIZER:mailto:${e.organizer}`)
   for (const a of e.attendees ?? []) lines.push(`ATTENDEE;PARTSTAT=${a.status ?? 'NEEDS-ACTION'}${a.name ? `;CN=${a.name}` : ''}:mailto:${a.address}`)
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dispatch demo//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') + '\r\n'

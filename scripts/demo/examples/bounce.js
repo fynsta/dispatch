@@ -7,7 +7,7 @@ async ({ sleep, $, say, click, button, row }) => {
   await say('A message came back', 1800)
   await click(row(/Delivery Status Notification/))
   await sleep(1400)
-  seen.push(`card: ${card()?.getAttribute('aria-label') ?? 'none'} — ${card()?.querySelector('.bounce-what > div')?.textContent}`)
+  seen.push(`card: ${card()?.getAttribute('aria-label') ?? 'none'} — ${card()?.querySelector('.note-line')?.textContent}`)
   seen.push(`the report's fields in the text: ${/Reporting-MTA/.test($('.reader')?.textContent ?? '') ? 'yes' : 'no'}`)
   seen.push(`files: ${[...document.querySelectorAll('.reader .file')].map((f) => f.textContent.trim()).join(', ') || 'none'}`)
   await say('Dispatch says to whom it couldn’t go, and why', 2600)

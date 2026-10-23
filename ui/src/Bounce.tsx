@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, type Bounce } from './api'
 import { phrase, t, tn } from './i18n'
 import { when } from './Invite'
+import { Note } from './Note'
 
 // Why it couldn't go, as bounce.js reads it from the report's code.
 const WHY: Record<string, string> = {
@@ -92,60 +93,66 @@ export function BounceCard({ bounce, at, onFind, onShowEvent }: Props) {
     }
   }
 
+  const actions = [
+    invitation && booked && !cancelled && (
+      <button key="cancel" className="ghost danger" disabled={cancelling} onClick={cancel}>
+        {cancelling ? <span className="spinner" /> : t('Cancel booking')}
+      </button>
+    ),
+    invitation && !cancelled && onShowEvent && (
+      <button key="show" className="ghost" onClick={() => onShowEvent(invitation.start, invitation.id)}>
+        {t('Show in calendar')}
+      </button>
+    ),
+    !invitation && original?.messageId && onFind && (
+      <button key="find" className="ghost" onClick={() => onFind(original.messageId!)}>
+        {t('Find message')}
+      </button>
+    ),
+  ].filter(Boolean)
+
   return (
-    <div className={bounce.delayed ? 'bounce delayed' : 'bounce'} role="note" aria-label={title}>
-      <MailX size={18} className="bounce-icon" />
-      <div className="bounce-what">
-        <strong>{title}</strong>
-        {bounce.recipients.map((r) => (
-          <div key={r.address}>
-            {many && <span className="bounce-address">{r.address}: </span>}
-            {reasonFor(r, !booked)}
-          </div>
-        ))}
-        {event && booked && !cancelled && (
-          <div>{t('Someone booked “{summary}”, {when}, with this address. Your calendar sent the invitation, not you.', event)}</div>
-        )}
-        {event && booked && cancelled && <div>{t('The booking is cancelled, and the meeting gone from your calendar.')}</div>}
-        {event && !booked && <div className="muted small">{t('The invitation to “{summary}”, {when}', event)}</div>}
-        {!invitation && original && (original.subject || original.date) && (
-          <div className="muted small">
-            {original.date
-              ? t('Your message “{subject}”, {when}', { subject: original.subject || t('(no subject)'), when: when({ start: original.date, end: null, allDay: false }) })
-              : t('Your message “{subject}”', { subject: original.subject || t('(no subject)') })}
-          </div>
-        )}
-        {said.length > 0 && (
-          <details className="bounce-said small">
-            <summary>{t('What their server said')}</summary>
-            {said.map((r) => (
-              <p key={r.address}>
-                {many && <span className="bounce-address">{r.address}: </span>}
-                {r.said}
-                {r.status && <span className="muted"> ({r.status})</span>}
-              </p>
-            ))}
-          </details>
-        )}
-        {error && <div className="error">{error}</div>}
-      </div>
-      <div className="bounce-actions">
-        {invitation && booked && !cancelled && (
-          <button className="ghost danger" disabled={cancelling} onClick={cancel}>
-            {cancelling ? <span className="spinner" /> : t('Cancel booking')}
-          </button>
-        )}
-        {invitation && !cancelled && onShowEvent && (
-          <button className="ghost" onClick={() => onShowEvent(invitation.start, invitation.id)}>
-            {t('Show in calendar')}
-          </button>
-        )}
-        {!invitation && original?.messageId && onFind && (
-          <button className="ghost" onClick={() => onFind(original.messageId!)}>
-            {t('Find message')}
-          </button>
-        )}
-      </div>
-    </div>
+    <Note
+      className={bounce.delayed ? 'bounce delayed' : 'bounce'}
+      tone={bounce.delayed ? 'muted' : 'danger'}
+      icon={<MailX size={18} />}
+      label={bounce.delayed ? t('Not delivered yet') : t('Not delivered')}
+      title={<strong>{many ? tn(bounce.recipients.length, '{n} address', '{n} addresses') : one.address}</strong>}
+      actions={actions.length > 0 && actions}
+      role="note"
+      name={title}
+    >
+      {bounce.recipients.map((r) => (
+        <span key={r.address} className="note-line">
+          {many && <span className="bounce-address">{r.address}: </span>}
+          {reasonFor(r, !booked)}
+        </span>
+      ))}
+      {event && booked && !cancelled && (
+        <span className="note-line">{t('Someone booked “{summary}”, {when}, with this address. Your calendar sent the invitation, not you.', event)}</span>
+      )}
+      {event && booked && cancelled && <span className="note-line">{t('The booking is cancelled, and the meeting gone from your calendar.')}</span>}
+      {event && !booked && <span className="note-line muted">{t('The invitation to “{summary}”, {when}', event)}</span>}
+      {!invitation && original && (original.subject || original.date) && (
+        <span className="note-line muted">
+          {original.date
+            ? t('Your message “{subject}”, {when}', { subject: original.subject || t('(no subject)'), when: when({ start: original.date, end: null, allDay: false }) })
+            : t('Your message “{subject}”', { subject: original.subject || t('(no subject)') })}
+        </span>
+      )}
+      {said.length > 0 && (
+        <details className="bounce-said">
+          <summary>{t('What their server said')}</summary>
+          {said.map((r) => (
+            <p key={r.address}>
+              {many && <span className="bounce-address">{r.address}: </span>}
+              {r.said}
+              {r.status && <span className="muted"> ({r.status})</span>}
+            </p>
+          ))}
+        </details>
+      )}
+      {error && <span className="note-line error">{error}</span>}
+    </Note>
   )
 }

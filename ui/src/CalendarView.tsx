@@ -477,7 +477,8 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
       {event && at && (
         <>
           <header className="event-detail-head">
-            <h2>{event.summary || t('Untitled event')}</h2>
+            {event.cancelled && <p className="event-detail-state">{t('Cancelled')}</p>}
+            <h2 className={event.cancelled ? 'cancelled' : undefined}>{event.summary || t('Untitled event')}</h2>
             <p className="event-detail-day">{new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(at)}</p>
             <p className="event-detail-time">
               {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
@@ -489,10 +490,15 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
             </p>
             <p className="calendar-name">
               <span className="dot" /> {event.calendarName}
-              {event.cancelled && <span className="tag">{t('Cancelled')}</span>}
             </p>
           </header>
-          {event.meeting && (
+          {/* Called off, it is no meeting to join but one to remove, at once, as Outlook does. */}
+          {actions && event.cancelled && event.writable && (
+            <button className="ghost event-remove" onClick={() => actions.remove(event, { now: true })}>
+              <Trash2 size={15} /> {t('Remove from calendar')}
+            </button>
+          )}
+          {event.meeting && !event.cancelled && (
             <a className="button join" href={event.meeting} target="_blank" rel="noreferrer">
               <Video size={15} /> {t('Join {meeting}', { meeting: meetingName(event.meeting) })}
             </a>
