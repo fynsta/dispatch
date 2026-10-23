@@ -167,12 +167,13 @@ describe('Microsoft calendars', () => {
     expect(calendars.event(tripFound.id).description).toBe('Pack boots\n\nThe hut <https://maps.example/hut>')
   })
 
-  it('takes in what the delta link says changed: a moved occurrence, and those removed or cancelled', async () => {
+  it('takes in what the delta link says changed: a moved occurrence, one removed, and one called off, which stays', async () => {
     await calendars.refreshNow()
-    changes['AAMk-cal-1'] = [{ ...lunch, subject: 'Lunch, moved', start: graphTime(soon + 5 * HOUR), end: graphTime(soon + 6 * HOUR) }, { id: 'trip', '@removed': { reason: 'deleted' } }, { ...weekly(0), isCancelled: true }]
+    changes['AAMk-cal-1'] = [{ ...lunch, subject: 'Lunch, moved', start: graphTime(soon + 5 * HOUR), end: graphTime(soon + 6 * HOUR) }, { id: 'trip', '@removed': { reason: 'deleted' } }, { ...weekly(0), subject: 'Canceled: Standup', isCancelled: true }]
     expect(await calendars.refreshNow('m1')).toBe(true)
     expect(asked.some((a) => a.params.delta === 'AAMk-cal-1')).toBe(true)
-    expect(summaries()).toEqual(['Lunch, moved', 'Standup, later'])
+    expect(summaries()).toEqual(['Canceled: Standup', 'Lunch, moved', 'Standup, later'])
+    expect(found().find((o) => o.summary === 'Canceled: Standup')).toMatchObject({ status: 'cancelled', busy: false })
   })
 
   it('fetches all of it again when Graph no longer knows the delta link', async () => {

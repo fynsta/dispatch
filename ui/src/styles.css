@@ -4823,6 +4823,16 @@ summary {
   flex: none;
 }
 
+.invite-remove {
+  margin-top: var(--s2);
+}
+
+.invite-remove button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
 .invite-answers .spinner {
   width: 12px;
   height: 12px;
@@ -5268,8 +5278,24 @@ summary {
 
 .event.declined .event-title,
 .event.cancelled .event-title,
-.agenda-row.declined .agenda-what {
+.agenda-row.declined .agenda-what,
+.agenda-row.cancelled .agenda-what {
   text-decoration: line-through;
+}
+
+/* Called off but still in the calendar, as Outlook keeps it: hollow, its outline dashed, until it is removed. */
+.event.cancelled {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.event.cancelled:not(.selected) {
+  outline: 1px dashed color-mix(in srgb, var(--event) 60%, transparent);
+  outline-offset: -1px;
+}
+
+.agenda-row.cancelled {
+  color: var(--muted);
 }
 
 .event.tentative {

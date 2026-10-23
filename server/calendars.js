@@ -769,6 +769,27 @@ export async function respond(id, answer) {
   return { mail: result?.mail ?? [] }
 }
 
+/**
+ * The occurrence a mail about a called-off event stands for, among those its calendar server has marked called off in
+ * the account's own calendars, as `between` gives it: the event `uid`, at `start` when it has more than one; or, for an
+ * Outlook mail that carries no invitation, the one titled one of `titles` whose organizer is `organizer`. Null unless
+ * exactly one is found, so that a mail never stands for an event it is not about.
+ */
+export function cancelledIn(accountId, { uid, start, titles = [], organizer } = {}) {
+  const rows = data()
+    .prepare(`SELECT o.* FROM occurrences o JOIN calendars c ON c.id = o.calendar WHERE c.source = ? AND o.status = 'cancelled'`)
+    .all(accountId)
+  let found = []
+  if (uid) {
+    found = rows.filter((r) => r.uid === uid)
+    if (found.length > 1 && start) found = found.filter((r) => r.start === start || r.start_ms === Date.parse(start))
+  } else if (organizer) {
+    const named = new Set(titles.map((t) => String(t ?? '').trim()).filter(Boolean))
+    found = rows.filter((r) => named.has(r.summary.trim()) && event(idOf(r))?.organizer?.address?.toLowerCase() === organizer.toLowerCase())
+  }
+  return found.length === 1 ? shape(found[0]) : null
+}
+
 /** The first occurrence of the event `uid` in an account's calendars that can answer for it, by ID; null when none has it. */
 export function inCalendar(accountId, uid) {
   const row = data()

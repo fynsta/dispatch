@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { calendarChoices, saveAccount, saveAnswer, saveCalendarChoices, setSecret, updateSettings } from './accounts.js'
 import * as calendars from './calendars.js'
-import { invitationOf, inviteOf } from './sources.js'
+import { calledOff, calledOffAsk, invitationOf, inviteOf } from './sources.js'
 
 // A web server for calendars: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -273,6 +273,67 @@ describe('accounts’ calendars', () => {
     answered('TENTATIVE')
     await calendars.refreshNow()
     expect(inviteOf(account, message).answer).toBe('tentative')
+  })
+
+  it('finds the event an Outlook mail says was called off only when its calendar marks exactly one so, by its title and organizer', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const at = (h) => [`DTSTART:${stamp(soon + h * HOUR)}`, `DTEND:${stamp(soon + (h + 1) * HOUR)}`]
+    const meeting = (uid, summary, h, { organizer = 'hassan@northwind.test', cancelled = true } = {}) => [
+      `UID:${uid}`,
+      ...at(h),
+      `SUMMARY:${summary}`,
+      `ORGANIZER:mailto:${organizer}`,
+      'ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com',
+      ...(cancelled ? ['STATUS:CANCELLED'] : []),
+    ]
+    let events = [meeting('mentoring', 'Abgesagt: Mentoring | Mila x Tomas', 2), meeting('other', 'Mentoring | Mila x Tomas', 4, { cancelled: false }), meeting('lena', 'Abgesagt: Mentoring | Mila x Lena', 6, { organizer: 'lena@northwind.test' })]
+    changes = () => ({ cursor: String(events.length), all: events.map((e, i) => ({ href: `/e${i}.ics`, ics: ics([e], []) })) })
+    await calendars.refreshNow()
+    const mail = ({ subject = 'Abgesagt: Mentoring | Mila x Tomas', topic = 'Mentoring | Mila x Tomas', from = 'hassan@northwind.test', text = 'Microsoft Outlook Web Access: https://outlook.office365.com/owa/northwind.test/?itemid=AAMk&exvsurl=1&path=/calendar/item' } = {}) => ({
+      subject,
+      text,
+      from: { value: [{ name: 'Tomas', address: from }] },
+      headers: new Map([['thread-topic', topic]]),
+      attachments: [],
+    })
+
+    const found = (m, of = account) => {
+      const ask = calledOffAsk(m, inviteOf(of, m))
+      return ask && calledOff(of, ask)
+    }
+    expect(found(mail())).toMatchObject({
+      method: 'CANCEL',
+      uid: 'mentoring',
+      summary: 'Mentoring | Mila x Tomas',
+      cancelled: true,
+      organizer: { address: 'hassan@northwind.test' },
+      event: calendars.occurrenceOf(calendars.list()[0].id, 'mentoring').id,
+    })
+    // Not from its organizer, not about an event marked called off, not Outlook's mail about a meeting, or another account's.
+    expect(found(mail({ from: 'mallory@example.com' }))).toBeNull()
+    expect(found(mail({ subject: 'Mentoring | Mila x Tomas', topic: '' }))).toBeNull()
+    expect(found(mail({ text: 'See https://outlook.office365.com/owa/ for the slides.' }))).toBeNull()
+    expect(found(mail(), { ...account, id: 'elsewhere' })).toBeNull()
+    // Two called off that fit, and it stands for neither.
+    events = [...events, meeting('again', 'Abgesagt: Mentoring | Mila x Tomas', 8)]
+    await calendars.refreshNow()
+    expect(found(mail())).toBeNull()
+  })
+
+  it('names the event an invitation calls off while its calendar still holds it called off, at the time it gives', async () => {
+    saveAccount(account)
+    listed = [{ remote: '/cal/work/', name: 'Work', writable: true }]
+    const called = (status) => [...lunch, 'ORGANIZER:mailto:anna@example.com', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.com', `STATUS:${status}`]
+    const message = { attachments: [{ contentType: 'text/calendar', content: Buffer.from(ics([called('CANCELLED')], ['METHOD:CANCEL'])) }] }
+    changes = () => ({ cursor: '1', all: [{ href: '/lunch.ics', ics: ics([called('CONFIRMED')], []) }] })
+    await calendars.refreshNow()
+    const ask = calledOffAsk(message, inviteOf(account, message))
+    expect(ask).toEqual({ uid: 'lunch', start: expect.any(String) })
+    expect(calledOff(account, ask)).toBeNull()
+    changes = () => ({ cursor: '2', all: [{ href: '/lunch.ics', ics: ics([called('CANCELLED')], []) }] })
+    await calendars.refreshNow()
+    expect(calledOff(account, ask)).toMatchObject({ cancelled: true, event: calendars.occurrenceOf(calendars.list()[0].id, 'lunch').id })
   })
 
   it('drops a calendar deleted at the account’s host when it is fetched, by itself or with the rest', async () => {

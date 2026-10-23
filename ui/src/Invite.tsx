@@ -1,6 +1,6 @@
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, displayName, itemOf, query, type Invite, type Occurrence, type Person, type Summary } from './api'
+import { api, displayName, itemOf, query, type Invite, type Message, type Occurrence, type Person, type Summary } from './api'
 import { locale, phrase, t, tn } from './i18n'
 import { clock } from './times'
 
@@ -37,10 +37,72 @@ function useClashes(invite: Invite) {
 }
 
 /**
- * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
- * answer the organizer. With `onShow`, its title shows its day in the calendar.
+ * The meeting a message says was called off, as the account's calendar holds it marked so, asked again as the calendars
+ * change (`version`); `removed` once it was there and no longer is.
  */
-export function InviteCard({ invite, summary, isOwn, onShow }: { invite: Invite; summary: Summary; isOwn: (p: Person) => boolean; onShow?: (invite: Invite) => void }) {
+function useCalledOff(message: Message, accountId: string, version: number) {
+  const [found, setFound] = useState<{ invite: Invite | null; removed: boolean }>({ invite: null, removed: false })
+  const ask = message.calledOff
+  const asked = JSON.stringify(ask ?? null)
+  useEffect(() => {
+    if (!ask) return
+    let current = true
+    api<{ invite: Invite | null }>(`called-off?${query({ account: accountId, ...ask })}`)
+      .then(({ invite }) => current && setFound((was) => (invite ? { invite, removed: false } : { invite: was.invite, removed: Boolean(was.invite) })))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+    // `asked` stands for `ask`, which is a new object each time the message is.
+  }, [asked, accountId, version])
+  return found
+}
+
+/**
+ * A message's invitation, or the meeting it says was called off once the calendar holds it so, which Outlook mails its
+ * own accounts without an invitation; called off and still in the calendar, `onRemove` removes it from there.
+ */
+export function MessageInvite({
+  message,
+  summary,
+  isOwn,
+  onShow,
+  onRemove,
+  version = 0,
+}: {
+  message: Message
+  summary: Summary
+  isOwn: (p: Person) => boolean
+  onShow?: (invite: Invite) => void
+  onRemove?: (invite: Invite) => void
+  version?: number
+}) {
+  const { invite: found, removed } = useCalledOff(message, summary.accountId, version)
+  const invite = message.invite ? { ...message.invite, ...(found && { event: found.event }) } : found
+  if (!invite) return null
+  return <InviteCard invite={invite} summary={summary} isOwn={isOwn} onShow={onShow} onRemove={onRemove} removed={removed} />
+}
+
+/**
+ * An invitation in a message: what, when and where, what it clashes with in the calendars, and Yes, Maybe and No, which
+ * answer the organizer. With `onShow`, its title shows its day in the calendar; called off and still in the calendar
+ * (`event`), `onRemove` removes it from there, and once it is `removed` the card says so.
+ */
+export function InviteCard({
+  invite,
+  summary,
+  isOwn,
+  onShow,
+  onRemove,
+  removed = false,
+}: {
+  invite: Invite
+  summary: Summary
+  isOwn: (p: Person) => boolean
+  onShow?: (invite: Invite) => void
+  onRemove?: (invite: Invite) => void
+  removed?: boolean
+}) {
   const [answer, setAnswer] = useState(invite.answer)
   const [sending, setSending] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -103,6 +165,17 @@ export function InviteCard({ invite, summary, isOwn, onShow }: { invite: Invite;
               .filter(Boolean)
               .join(' · ')}
           </div>
+        )}
+        {invite.event && onRemove && (
+          !removed ? (
+            <div className="invite-remove">
+              <button className="ghost" onClick={() => onRemove(invite)}>
+                <Trash2 size={14} /> {t('Remove from calendar')}
+              </button>
+            </div>
+          ) : (
+            <div className="muted small">{t('Removed from your calendar')}</div>
+          )
         )}
         {error && <div className="error">{error}</div>}
       </div>

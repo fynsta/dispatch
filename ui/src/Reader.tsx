@@ -9,7 +9,7 @@ import { darken } from './dark'
 import type { Command } from './Palette'
 import type { ReplyKind } from './drafts'
 import { BounceCard } from './Bounce'
-import { InviteCard } from './Invite'
+import { MessageInvite } from './Invite'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { locale, t, tx } from './i18n'
@@ -72,6 +72,10 @@ type Props = {
   onOpenLink?: (url: string) => void
   /** An invitation's title clicked, to show its day in the calendar; without it, the title is only text. */
   onShowInvite?: (invite: Invite) => void
+  /** Remove from calendar clicked on a called-off invitation whose event is still there. */
+  onRemoveInvite?: (invite: Invite) => void
+  /** Changes as the calendars do, for an invitation to see whether its event is still there. */
+  calendarVersion?: number
   /** Find message clicked on mail that came back: the message it was, by its Message-ID, among all mail. */
   onFindMail?: (messageId: string) => void
   /** Show in calendar clicked on mail that came back: the event whose invitation it was. */
@@ -82,7 +86,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -248,7 +252,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
-                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                  isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                 {m.draft && !going && onDraft && (
                   <div className="draft-actions">
                     <button className="primary" onClick={() => onDraft(m, false)}>
@@ -340,6 +344,8 @@ function MessageBody({
   onSaveAll,
   onOpenLink,
   onShowInvite,
+  onRemoveInvite,
+  calendarVersion,
   onFindMail,
   onShowEvent,
 }: {
@@ -355,6 +361,8 @@ function MessageBody({
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
   onShowInvite: Props['onShowInvite']
+  onRemoveInvite: Props['onRemoveInvite']
+  calendarVersion: Props['calendarVersion']
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
 }) {
@@ -460,7 +468,7 @@ function MessageBody({
         </div>
       )}
       {message.security && <SecurityNote security={message.security} />}
-      {message.invite && <InviteCard invite={message.invite} summary={summary} isOwn={isOwn} onShow={onShowInvite} />}
+      <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(message.html) && (
         <div className="images-off">

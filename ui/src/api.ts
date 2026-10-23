@@ -181,6 +181,11 @@ export type Message = {
   unsubscribe: boolean
   /** The calendar invitation it carries, or an answer to one. */
   invite?: Invite | null
+  /**
+   * A meeting it says was called off, to ask the calendars for (`called-off`): the event an invitation that cancels names,
+   * or for Outlook's mail, which carries none, its title and organizer.
+   */
+  calledOff?: { uid?: string; start?: string; subject?: string; topic?: string; organizer?: string }
   /** For mail that came back, to whom it couldn't go and why. */
   bounce?: Bounce | null
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
@@ -232,6 +237,8 @@ export type Invite = {
   attendees: (Person & { status: string })[]
   /** How the user answered it, from Dispatch or as the invitation says. */
   answer: 'accepted' | 'tentative' | 'declined' | null
+  /** Called off, the occurrence it was in the user's calendar, which still holds it marked so (see `called-off`). */
+  event?: string
 }
 /** A file sent with the message; one with a `cid` is an image shown in the text, where its Markdown refers to `cid:` it. */
 export type Attachment = { filename: string; contentType: string; content: string; size: number; cid?: string }

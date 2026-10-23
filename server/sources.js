@@ -75,6 +75,7 @@ function mailSource(account) {
       }
       const people = (field) => [field].flat().filter(Boolean).flatMap((a) => a.value)
       const invite = inviteOf(account, parsed)
+      const called = calledOffAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
       const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
@@ -93,6 +94,8 @@ function mailSource(account) {
         // mailparser gathers the List-* headers under 'list'.
         unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
         ...(invite && { invite }),
+        // A meeting it says was called off, to ask the calendars for: see calledOff.
+        ...(called && { calledOff: called }),
         // Mail that came back: to whom it couldn't go, why, and the message it was; see bounce.js.
         ...(bounce && { bounce }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
@@ -210,6 +213,50 @@ export function inviteOf(account, parsed) {
   const own = invite.attendees.find((a) => a.address === account.email.toLowerCase())?.status
   const answer = [here && calendar !== here.calendar ? calendar : null, here?.answer, calendar, own].find((a) => ANSWERED.includes(a)) ?? null
   return { ...invite, answer }
+}
+
+// Outlook's link to the meeting a mail is about, which it sends in place of an invitation to its own accounts.
+const OUTLOOK_MEETING = /https:\/\/outlook\.(office365|office|live)\.com\/owa\/\S*path=\/calendar\/item/i
+
+/**
+ * What to ask the calendars for the meeting a mail says was called off, as `calledOff` takes it: an invitation that
+ * cancels names its event, and an Outlook mail without one, which Outlook sends its own accounts with a link in its place,
+ * names it by its title, in its subject or Thread-Topic, and its organizer, who sent it. Null for other mail. The answer
+ * is asked for apart from the message, as the calendar may only learn of it after the mail has come.
+ */
+export function calledOffAsk(parsed, invite) {
+  if (invite) return invite.cancelled ? { uid: invite.uid, start: invite.start } : null
+  if (!OUTLOOK_MEETING.test(parsed.text ?? '')) return null
+  const organizer = [parsed.from].flat().filter(Boolean).flatMap((a) => a.value)[0]?.address
+  if (!organizer) return null
+  return { subject: parsed.subject ?? '', topic: String(parsed.headers.get('thread-topic') ?? '').trim(), organizer }
+}
+
+/**
+ * The meeting called off that a mail stands for while the account's calendar holds it marked so (see `cancelledIn`), as
+ * an invitation that cancels it, with `event`, its occurrence there; null unless exactly one fits.
+ */
+export function calledOff(account, { uid, start, subject, topic, organizer } = {}) {
+  const found = calendars.cancelledIn(account.id, uid ? { uid, start } : { titles: [subject, topic], organizer })
+  const read = found && calendars.event(found.id)
+  if (!read) return null
+  return {
+    method: 'CANCEL',
+    uid: found.uid,
+    // Outlook puts the word for called off before the title it keeps in the calendar; the mail's topic is the title alone.
+    summary: topic && found.summary.endsWith(topic) ? topic : found.summary,
+    location: found.location,
+    description: read.description ?? '',
+    start: found.start,
+    end: found.end,
+    allDay: found.allDay,
+    repeats: found.repeats,
+    cancelled: true,
+    organizer: read.organizer,
+    attendees: read.attendees,
+    answer: null,
+    event: found.id,
+  }
 }
 
 /**

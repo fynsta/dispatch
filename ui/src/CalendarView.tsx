@@ -423,7 +423,7 @@ function AllDay({
       {occurrences
         .filter((o) => onDay(o, day) && isAllDay(o, day))
         .map((o) => (
-          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
+          <button key={o.id} className={['event', 'all-day-event', o.id === selected && 'selected', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')} style={eventStyle(colors(o))} title={o.summary} onClick={() => onOpen(o)}>
             {o.summary || t('Untitled event')}
           </button>
         ))}
@@ -911,7 +911,7 @@ export const CalendarView = forwardRef<
                       <button
                         key={o.id}
                         role="listitem"
-                        className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined'].filter(Boolean).join(' ')}
+                        className={['agenda-row', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.status === 'cancelled' && 'cancelled'].filter(Boolean).join(' ')}
                         style={eventStyle(colors(o))}
                         onClick={() => openOne(o)}
                         onContextMenu={(e) => (e.preventDefault(), setSelected(o.id), setMenu({ occurrence: o, x: e.clientX, y: e.clientY }))}

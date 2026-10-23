@@ -112,7 +112,8 @@ async function sync(account, start, from, everything) {
   for (let url = start; url; ) {
     const page = await graph(account, url)
     for (const event of page.value ?? []) {
-      if (event['@removed'] || event.isCancelled) removed.push(event.id)
+      // A meeting its organizer called off stays in a guest's calendar, as Outlook keeps it, until they remove it.
+      if (event['@removed']) removed.push(event.id)
       else changed.push({ href: event.id, etag: event['@odata.etag'] ?? null, ics: icsOf(account, await filledIn(account, event, series)) })
     }
     url = page['@odata.nextLink']
@@ -169,6 +170,7 @@ function icsOf(account, event) {
   const notes = notesOf(event)
   if (notes) lines.push(`DESCRIPTION:${escape(notes)}`)
   if (event.showAs === 'free') lines.push('TRANSP:TRANSPARENT')
+  if (event.isCancelled) lines.push('STATUS:CANCELLED')
   if (event.organizer?.emailAddress?.address) lines.push(`ORGANIZER${name(event.organizer.emailAddress)}:mailto:${event.organizer.emailAddress.address}`)
   const me = account.email.toLowerCase()
   for (const a of event.attendees ?? []) {

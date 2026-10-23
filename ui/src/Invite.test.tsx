@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, FakeServer, mail } from '../../test/fake-backend'
-import type { Invite, Person } from './api'
-import { InviteCard, when } from './Invite'
+import type { Invite, Message, Person } from './api'
+import { InviteCard, MessageInvite, when } from './Invite'
 import { clock } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -51,6 +51,45 @@ describe('InviteCard', () => {
     await waitFor(() => expect(pressed()).toEqual(['Yes']))
     expect(server.requests('POST rsvp')[0].body).toEqual({ accountId: 'a1', folder: 'INBOX', uid: 7, messageId: '<invitation@example.com>', answer: 'accepted' })
     screen.getByText(/You said yes/)
+  })
+
+  it('finds the meeting an Outlook mail says was called off once the calendar has it, removes it, and says so', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    let held: Invite | null = null
+    server.on('GET called-off', () => ({ invite: held }))
+    const onRemove = vi.fn()
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    const message = { calledOff: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com' } } as Message
+    const shown = (version: number) => <MessageInvite message={message} summary={summary} isOwn={isOwn} onRemove={onRemove} version={version} />
+    const { rerender } = render(shown(1))
+    await waitFor(() => expect(server.requests('GET called-off')).toHaveLength(1))
+    expect(Object.fromEntries(server.requests('GET called-off')[0].params)).toMatchObject({ account: 'a1', subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com' })
+    expect(screen.queryByText('Cancelled')).toBeNull()
+
+    // The calendar learns of it after the mail came.
+    held = invite({ method: 'CANCEL', summary: 'Mentoring', cancelled: true, event: 'cal-1 /mentoring' })
+    rerender(shown(2))
+    await screen.findByText('Cancelled')
+    screen.getByText('Mentoring')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from calendar' }))
+    expect(onRemove).toHaveBeenCalledWith(expect.objectContaining({ event: 'cal-1 /mentoring' }))
+
+    held = null
+    rerender(shown(3))
+    await screen.findByText('Removed from your calendar')
+    expect(screen.queryByRole('button', { name: 'Remove from calendar' })).toBeNull()
+  })
+
+  it('offers no removing for a called-off invitation whose event is not in the calendar', async () => {
+    const server = new FakeServer({ accounts: [me] }).install()
+    server.on('GET called-off', () => ({ invite: null }))
+    const summary = mail({ accountId: 'a1', folder: 'INBOX', uid: 7 })
+    const called = invite({ method: 'CANCEL', cancelled: true })
+    render(<MessageInvite message={{ invite: called, calledOff: { uid: called.uid, start: called.start } } as Message} summary={summary} isOwn={isOwn} onRemove={vi.fn()} />)
+    await waitFor(() => expect(server.requests('GET called-off')).toHaveLength(1))
+    screen.getByText('Cancelled')
+    expect(screen.queryByRole('button', { name: 'Remove from calendar' })).toBeNull()
   })
 
   it('shows the event in the calendar from its title, where there is one', () => {

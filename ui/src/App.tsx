@@ -4376,6 +4376,8 @@ export function App() {
               }}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
               onShowInvite={calendarOn ? showInvite : undefined}
+              onRemoveInvite={calendarOn ? (invite) => invite.event && eventDialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }) : undefined}
+              calendarVersion={calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
               onFindMail={(messageId) => openMail(messageId, openThread.accountId)}

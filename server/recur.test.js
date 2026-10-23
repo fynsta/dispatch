@@ -164,6 +164,11 @@ describe('expand', () => {
     expect(expand(events, zones, at('2026-10-01'), at('2026-12-01'))).toHaveLength(3)
   })
 
+  it('keeps a cancelled occurrence without its series beside it, as Outlook gives one', () => {
+    const { events, zones } = calendar(['UID:standup', 'RECURRENCE-ID:20261026T080000Z', 'DTSTART:20261026T080000Z', 'DTEND:20261026T081500Z', 'STATUS:CANCELLED'])
+    expect(expand(events, zones, at('2026-10-01'), at('2026-12-01')).map((o) => o.start)).toEqual(['2026-10-26T08:00:00.000Z'])
+  })
+
   it('finds an occurrence moved into the window from outside it, and not one moved out', () => {
     const { events, zones } = calendar(
       weekly,

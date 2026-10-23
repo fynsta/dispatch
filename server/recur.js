@@ -210,7 +210,7 @@ const wallOf = (ms, start) => ms + (start.wall - start.instant(start.wall))
  * The occurrences of a calendar's events (VEVENTs, as one iCalendar text or a CalDAV resource holds them) that overlap
  * `from` to `to`, as { uid, key, event, start, end, allDay }, `event` being the VEVENT that says what that occurrence is: an
  * occurrence that another VEVENT changes (by its RECURRENCE-ID) takes its time and what it says from that one, and one
- * cancelled is left out.
+ * cancelled is left out of its series; without the series beside it, it is kept.
  */
 export function expand(events, zones, from, to) {
   const byUid = new Map()
@@ -233,7 +233,8 @@ export function expand(events, zones, from, to) {
       }
     }
     for (const [key, event] of changes) {
-      if (text(event, 'STATUS').toUpperCase() === 'CANCELLED') continue
+      // Called off, it is gone from its series; alone, as Outlook keeps an occurrence, it shows called off, as an event does.
+      if (master && text(event, 'STATUS').toUpperCase() === 'CANCELLED') continue
       if (master && !keys.has(key) && !occursAt(master, zones, key)) continue
       const [own] = occurrencesOf(withoutRepeats(event), zones, from, to)
       if (own) out.push({ uid, event, ...own, key })

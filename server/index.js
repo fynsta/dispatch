@@ -48,7 +48,7 @@ import * as smtp from './send.js'
 import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
-import { all as allSources, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, sourceOf } from './sources.js'
+import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, sourceOf } from './sources.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
@@ -1589,6 +1589,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const event = calendars.event(req.query.id)
     if (!event) return res.status(404).json({ error: 'That event is no longer in the calendar.' })
     res.json(event)
+  })
+
+  // The meeting a mail says was called off, still in the account's calendar marked so: { invite } or { invite: null }.
+  app.get('/api/called-off', (req, res) => {
+    const { account, uid, start, subject, topic, organizer } = req.query
+    const known = listAccounts().find((a) => a.id === account)
+    if (!known) return res.json({ invite: null })
+    res.json({ invite: calledOff(known, { uid, start, subject, topic, organizer }) })
   })
 
   app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))

@@ -1,0 +1,30 @@
+{
+  "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@fieldwork.test" },
+  "signature": "Mila",
+  "allowed": { "mila@fieldwork.test": ["calendars"] },
+  "calendars": {
+    "mila@fieldwork.test": [
+      {
+        "name": "Calendar",
+        "color": "#0078d4",
+        "events": [
+          { "summary": "Abgesagt: Mentoring | Mila x Tomas", "day": 0, "at": "16:30", "minutes": 60, "location": "Microsoft Teams-Besprechung", "organizer": { "name": "Tomas Lindqvist", "email": "hassan@fieldwork.test" }, "cancelled": true },
+          { "summary": "Abgesagt: Mentoring | Mila x Lena", "day": 0, "at": "18:00", "minutes": 60, "location": "Microsoft Teams-Besprechung", "organizer": { "name": "Lena Vogel", "email": "lena@fieldwork.test" }, "cancelled": true },
+          { "summary": "Team standup", "day": 0, "at": "09:00", "minutes": 15 },
+          { "summary": "Founder Labs sync", "day": 0, "at": "14:00", "minutes": 45, "location": "Room 2.01" },
+          { "summary": "Pitch Night rehearsal", "day": -1, "at": "14:00", "minutes": 90, "location": "Main hall" }
+        ]
+      }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Pitch Night rehearsal", "text": "Hi Mila,\n\nsee you on Thursday for the rehearsal.\n\nLena", "minutesAgo": 90 },
+    {
+      "from": "Tomas Lindqvist <tomas@fieldwork.test>",
+      "subject": "Abgesagt: Mentoring | Mila x Tomas",
+      "headers": ["Thread-Topic: Mentoring | Mila x Tomas", "Importance: high", "X-Priority: 1"],
+      "text": "Microsoft Outlook Web Access: https://outlook.office365.com/owa/fieldwork.test/?itemid=AAMkAGRlbW8tbWVldGluZw&exvsurl=1&path=/calendar/item\n\nTo receive meeting invitations as .iCalendar attachments instead of Outlook Web App links, go to https://outlook.office365.com/owa/fieldwork.test/?path=/options/popandimap and select Send meeting invitations in iCalendar format.",
+      "minutesAgo": 5
+    }
+  ]
+}
