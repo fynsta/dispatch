@@ -1443,6 +1443,33 @@ describe('feeds', () => {
     expect((await api('feeds/opml', { text: 'nonsense' })).body).toEqual({ error: 'That is not an OPML file.' })
   })
 
+  it('gives the settings as a file to save, with the feeds, and takes them back from one', async () => {
+    account('one@example.com')
+    const { body: feed } = await api('feeds', { url: feedUrl })
+    await api('settings', { snippets: [{ name: 'thanks', text: 'Thank you!' }], sizes: { sidebar: 300 } })
+    const response = await fetch(`${base}/api/settings/file`, { headers: { 'x-dispatch-token': token } })
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="Dispatch settings.json"')
+    const text = await response.text()
+
+    await api(`feeds/${feed.id}`, undefined, 'DELETE')
+    await api('settings', { snippets: [], sizes: { sidebar: 200 } })
+    const { body } = await api('settings/file', { text })
+    expect(body).toMatchObject({ settings: expect.any(Number), templates: 0, missing: [], feeds: 1 })
+    expect(body.shown.snippets).toEqual([{ name: 'thanks', text: 'Thank you!' }])
+    expect(body.shown.sizes).toEqual({ sidebar: 200 })
+    expect((await api('feeds')).body.map((f) => f.url)).toEqual([feedUrl])
+    expect((await api('settings/file', { text: 'nonsense' })).body).toEqual({ error: 'This isn’t a settings file Dispatch exported.' })
+  })
+
+  it('takes back a settings file made without any feeds followed', async () => {
+    await api('settings', { snippets: [{ name: 'thanks', text: 'Thank you!' }] })
+    const text = await (await fetch(`${base}/api/settings/file`, { headers: { 'x-dispatch-token': token } })).text()
+    await api('settings', { snippets: [] })
+    const { status, body } = await api('settings/file', { text })
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ feeds: 0, shown: { snippets: [{ name: 'thanks', text: 'Thank you!' }] } })
+  })
+
   it('has no icon for a site without one', async () => {
     const { body: feed } = await api('feeds', { url: feedUrl })
     expect((await api(`feeds/${feed.id}/icon`)).status).toBe(404)

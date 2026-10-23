@@ -2355,6 +2355,7 @@ export function App() {
               onSave={saveSettings}
               // Signed and encrypted mail reads otherwise with a certificate, or without.
               onCertificate={() => (bodies.forgetSecured(), refreshAccounts())}
+              onImported={(shown) => (setSettings(shown), refreshAccounts(), refreshTemplates())}
             />
           )}
           {overlay.section === 'booking' && <BookingSettings onCopy={booking.copyBookingLink} />}

@@ -132,6 +132,11 @@ export type EventDraft = {
 }
 /** What following the feeds of an OPML file did. */
 export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }
+/**
+ * What importing a settings file took: how many settings and templates, how many feeds it followed, the addresses of
+ * accounts it has and this Mac doesn't, whose part of it was left out, and the settings as they are now.
+ */
+export type SettingsImported = { settings: number; templates: number; feeds: number; missing: string[]; shown: Settings }
 export type Summary = {
   id: string
   accountId: string
@@ -759,6 +764,8 @@ export const pictureUrl = (address: string) => `/api/picture?${query({ address, 
 export const feedIconUrl = (id: string, version: string) => `/api/feeds/${encodeURIComponent(id)}/icon?${query({ v: version, token })}`
 /** The feeds as an OPML file to save. */
 export const opmlUrl = () => `/api/feeds/opml?${query({ token })}`
+/** The settings as a file to take to another Mac; see server/settings-file.js. */
+export const settingsFileUrl = () => `/api/settings/file?${query({ token })}`
 
 /** The server's news as it happens: new mail, and a notification clicked. */
 export const events = (window?: string) => new EventSource(`/api/events?${query({ token, ...(window ? { window } : mainWindow && { main: mainWindow }) })}`)

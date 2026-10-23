@@ -225,7 +225,8 @@ export const saveOauthClients = (clients) => write('oauth.json', clients)
 // Preferences: { imagesFrom: [addresses, and @domains, whose mail shows remote images without asking],
 // signatures: { [account id]: text }, snippets: [{ name, text }],
 // folderColors: { [account id]: { [path]: color } } for hosts whose folders have none,
-// gmailSignatures: { [signature key]: Markdown } as Gmail last had each signature, see identities.js }.
+// gmailSignatures: { [signature key]: Markdown } as Gmail last had each signature, see identities.js }. A setting about the
+// user rather than this Mac goes in PORTABLE in settings-file.js too, so a settings file takes it to another Mac.
 export const settings = () => read('settings.json', {})
 export const updateSettings = (changes) => write('settings.json', { ...settings(), ...changes })
 

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { findSettings, SettingsWindow } from './Settings'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Settings } from './api'
+import { AdvancedSettings, findSettings, SettingsWindow } from './Settings'
 
 describe('Settings search', () => {
   it('finds a setting by the words it shows, or the ones people look for it by', () => {
@@ -48,5 +49,51 @@ describe('Settings search', () => {
     expect(screen.getByText('No setting found.')).toBeTruthy()
     rerender(<SettingsWindow section="general" onSection={() => {}} onClose={() => {}}>{null}</SettingsWindow>)
     expect(screen.getByRole('button', { name: /Your booking link/ })).toBeTruthy()
+  })
+})
+
+describe('the settings file', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** Settings → Advanced, with the server answering an import with `answer`; returns what was sent and `onImported`. */
+  function setup(answer: object, status = 200) {
+    const sent: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        sent.push({ url, body: JSON.parse(String(init.body)) })
+        return new Response(JSON.stringify(answer), { status })
+      }),
+    )
+    const onImported = vi.fn()
+    render(<AdvancedSettings settings={{} as Settings} accounts={[]} onSave={vi.fn()} onImported={onImported} />)
+    const pick = (text: string) => fireEvent.change(screen.getByLabelText('Settings file'), { target: { files: [new File([text], 'Dispatch settings.json')] } })
+    return { sent, onImported, pick }
+  }
+
+  it('is exported as a file to save, and found by what people look for it by', () => {
+    setup({})
+    expect(screen.getByRole('link', { name: 'Export' })).toHaveAttribute('download', 'Dispatch settings.json')
+    expect(screen.getByRole('link', { name: 'Export' }).getAttribute('href')).toMatch(/^\/api\/settings\/file\?/)
+    expect(findSettings('backup').map((e) => e.label)).toContain('Settings file')
+    expect(findSettings('new mac')[0]).toMatchObject({ label: 'Settings file', section: 'advanced' })
+  })
+
+  it('says what an import took, and which accounts it left out until they are added', async () => {
+    const shown = { snippets: [{ name: 'thanks', text: 'Thank you!' }] }
+    const { sent, onImported, pick } = setup({ settings: 12, templates: 1, feeds: 3, missing: ['me@home.example'], shown })
+    pick('{"kind":"dispatch-settings"}')
+    await waitFor(() => expect(onImported).toHaveBeenCalledWith(shown))
+    expect(sent).toEqual([{ url: expect.stringMatching(/^\/api\/settings\/file/), body: { text: '{"kind":"dispatch-settings"}' } }])
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Imported 12 settings. Added 1 template. Subscribed to 3 feeds.')
+    expect(status).toHaveTextContent('Add them, then import the file again:me@home.example')
+  })
+
+  it('says why a file can’t be imported', async () => {
+    const { onImported, pick } = setup({ error: 'This isn’t a settings file Dispatch exported.' }, 400)
+    pick('nonsense')
+    expect(await screen.findByText('This isn’t a settings file Dispatch exported.')).toBeInTheDocument()
+    expect(onImported).not.toHaveBeenCalled()
   })
 })

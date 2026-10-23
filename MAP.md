@@ -79,6 +79,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Offline: queued actions, retry | `outbox.js`, `reach.js` | `Sidebar.tsx` (`OfflineSign`), `app/outbox.ts` (`callOff`, `tryAgain`) |
 | Unread counts, Dock badge, and the number of drafts beside Drafts | `/api/unread` (`unreadCounts`; `draftCount` in `mail.js`) | `App.tsx` (`refreshUnread`, `draftCounts`), `Sidebar.tsx` (`drafts`), `main.js` |
 | Logging | `log.js` | |
+| Settings as a file, to take to another Mac (Settings → Advanced → Settings file): the settings that travel (`PORTABLE`), templates, Dispatch's own filters, calendars, accounts' labels and colours, feeds as OPML; account IDs by address | `settings-file.js` (`exportSettings`, `importSettings`, `prune`), `index.js` (`/api/settings/file`, `settingsChanged`) | `Settings.tsx` (`SettingsFile` in `AdvancedSettings`), `api.ts` (`settingsFileUrl`), `App.tsx` (`onImported`) |
 | A Dispatch server of one's own: linking, handing it accounts, filters, muted conversations and jobs, its news (signing in from another Mac with it: designed in [SERVER-SIGN-IN.md](SERVER-SIGN-IN.md), not built) | `link.js` (on the Mac: `link`, `handOver`, `listen`), `index.js` (`/api/server` for Settings, `/api/link/…` on the server, `announce`), `schedule.js` (`take`, `give`, `leave`), `mute.js` (`isMuted`), `rules.js` (`movesOut`), `standalone.js` | `ServerSettings.tsx`, `Settings.tsx` (`server`) |
 
 ## Writing

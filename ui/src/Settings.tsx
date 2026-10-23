@@ -1,6 +1,6 @@
-import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import type { Account, Notifications, Settings, Updates } from './api'
+import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { api, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from './api'
 import type { Appearance } from './appearance'
 import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
@@ -101,6 +101,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Open pages behind Dispatch'), section: 'feeds', also: 'feeds browser background focus' },
   { label: phrase('Import OPML'), section: 'feeds', also: 'feeds export opml subscribe' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
+  { label: phrase('Settings file'), section: 'advanced', also: 'export import backup new mac move computer' },
   { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
   { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
   { label: phrase('Dispatch server'), section: 'server', also: 'docker self-hosted own server sleep snooze send later link token' },
@@ -463,7 +464,19 @@ const KEEP_MAIL: [number, string][] = [[90, phrase('3 months')], [180, phrase('6
  * each account's S/MIME certificate and PGP key, which sign its mail and open mail encrypted to it. `onCertificate` once
  * one is added or removed, or signing with it turned on or off.
  */
-export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: { settings: Settings; accounts: Account[]; onSave: (changes: Partial<Settings>) => void; onCertificate?: () => void }) {
+export function AdvancedSettings({
+  settings,
+  accounts,
+  onSave,
+  onCertificate,
+  onImported,
+}: {
+  settings: Settings
+  accounts: Account[]
+  onSave: (changes: Partial<Settings>) => void
+  onCertificate?: () => void
+  onImported?: (shown: Settings) => void
+}) {
   return (
     <div className="advanced">
       <h2>{t('Advanced')}</h2>
@@ -477,6 +490,8 @@ export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: 
       <Hint>
         {t('Search and offline reading use what is kept. Older mail keeps only its first lines, and search asks the server for it. Longer takes more room and sync time; shorter lets go of older mail at once.')}
       </Hint>
+
+      <SettingsFile onImported={onImported} />
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
       {accounts.map((account) => (
@@ -493,6 +508,80 @@ export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: 
         </details>
       ))}
     </div>
+  )
+}
+
+/**
+ * Settings as a file, to take to another Mac: exported as it is saved, and imported from one, which says what it took and
+ * which accounts it names that aren't here, whose part was left out until they are added and it is imported again.
+ */
+function SettingsFile({ onImported }: { onImported?: (shown: Settings) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [imported, setImported] = useState<SettingsImported | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+
+  async function importFile(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = e.target.files?.[0]
+    e.target.value = ''
+    if (!chosen) return
+    setImported(null)
+    setError(null)
+    setBusy(true)
+    try {
+      const result = await api<SettingsImported>('settings/file', { text: await chosen.text() })
+      setImported(result)
+      onImported?.(result.shown)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="stacked inline">
+        <span>{t('Settings file')}</span>
+        <span className="settings-file-actions">
+          <button className="ghost" disabled={busy} onClick={() => file.current?.click()}>
+            <Upload size={15} /> {t('Import')}
+          </button>
+          <a className="ghost" href={settingsFileUrl()} download={t('Dispatch settings.json')}>
+            <Download size={15} /> {t('Export')}
+          </a>
+        </span>
+        <input ref={file} type="file" accept=".json,application/json" hidden aria-label={t('Settings file')} onChange={importFile} />
+      </div>
+      <Hint>
+        {computer(
+          t('To take to another Mac: saved searches and splits, snippets, templates, signatures, shortcuts, filters, feeds and how Dispatch looks and behaves. No passwords or keys, so add the accounts there first, then import.'),
+        )}
+      </Hint>
+      {busy && (
+        <p className="muted small">
+          <span className="spinner inline" /> {t('Importing the settings…')}
+        </p>
+      )}
+      {error && <div className="error">{error}</div>}
+      {imported && (
+        <div className="imported" role="status">
+          {tn(imported.settings, 'Imported {n} setting.', 'Imported {n} settings.')}
+          {imported.templates > 0 && ' ' + tn(imported.templates, 'Added {n} template.', 'Added {n} templates.')}
+          {imported.feeds > 0 && ' ' + tn(imported.feeds, 'Subscribed to {n} feed.', 'Subscribed to {n} feeds.')}
+          {imported.missing.length > 0 && (
+            <>
+              {' ' + t('What is of these accounts was left out, as they aren’t here. Add them, then import the file again:')}
+              <ul>
+                {imported.missing.map((address) => (
+                  <li key={address}>{address}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </>
   )
 }
 
