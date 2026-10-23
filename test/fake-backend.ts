@@ -165,6 +165,8 @@ export class FakeServer {
   taskAccess: string[] = []
   /** Apple's Reminders: whether they can be shown here and are, whether macOS allows them, and their lists. */
   appleReminders = { here: false, shown: false, allowed: true, lists: ['Reminders'] }
+  /** The largest message each account's server takes, by its ID; null where it doesn't say. */
+  largest: Record<string, number | null> = {}
   private nextTask = 1
   calls: Call[] = []
   private overrides = new Map<string, Handler>()
@@ -311,6 +313,7 @@ export class FakeServer {
       this.accounts = [...this.accounts, added]
       return added
     },
+    'GET accounts/:id/largest': ({ path }) => ({ largest: this.largest[path.split('/')[1]] ?? null }),
     'PATCH accounts/:id': ({ path, body }) => {
       const account = this.accounts.find((a) => a.id === path.split('/')[1])
       if (!account) throw new Refusal('That account no longer exists.')

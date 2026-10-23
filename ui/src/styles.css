@@ -4238,6 +4238,18 @@ summary {
   color: var(--accent);
 }
 
+/* What the files attached come to, after them; in the danger colour, with a line under them, once the server won't take them. */
+.composer .files-total {
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.composer .files-total.over,
+.composer .too-large {
+  color: var(--danger);
+}
+
 /* A message going password-protected: the password made for it, to give its recipients some other way. */
 .composer .protected {
   display: flex;

@@ -13,8 +13,9 @@ const me = account('a1', 'me@example.com', 'Me')
 const work = account('a2', 'me@work.org', 'Me at work')
 const blank: Draft = { accountId: 'a1', to: '', cc: '', bcc: '', subject: '', text: '', attachments: [] }
 
-function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof Composer>> = {}) {
+function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof Composer>> = {}, setUp: (server: FakeServer) => void = () => {}) {
   const server = new FakeServer({ accounts: [me, work] }).install()
+  setUp(server)
   const handlers = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
   render(<Composer draft={{ ...blank, ...draft }} accounts={[me]} signatures={{}} snippets={[]} {...handlers} {...props} />)
   return { server, ...handlers }
@@ -1182,6 +1183,74 @@ describe('asking before sending', () => {
     expect(body()).toHaveFocus()
     expect(onClose).not.toHaveBeenCalled()
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  describe('attachments too large', () => {
+    const file = (filename: string, size: number): Attachment => ({ filename, contentType: 'application/pdf', size, content: 'AAAA' })
+    const total = () => document.querySelector('.files-total')
+    const note = () => document.querySelector('.too-large')
+    // A server that says it takes 10 MB, which in files is 7 MB once they are encoded.
+    const tenMegabytes = (server: FakeServer) => (server.largest.a1 = 10_000_000)
+
+    it('shows what the files come to after them', async () => {
+      open({ attachments: [file('a.pdf', 1_200_000), file('b.pdf', 2_300_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(total()).toHaveTextContent('3.5 MB'))
+      expect(total()).not.toHaveClass('over')
+      expect(note()).toBeNull()
+    })
+
+    it('says so while writing once they are more than the account’s server takes', async () => {
+      open({ attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(note()).toHaveTextContent('The attachments come to 8 MB, more than me@example.com can send: up to 7 MB.'))
+      expect(total()).toHaveClass('over')
+    })
+
+    it('goes by what most servers take where the account’s doesn’t say', async () => {
+      const { server } = open({ attachments: [file('video.mov', 20_000_000)] })
+      await waitFor(() => expect(server.requests('GET accounts/a1/largest')).toHaveLength(1))
+      expect(note()).toBeNull()
+      cleanup()
+      open({ attachments: [file('video.mov', 26_000_000)] })
+      await waitFor(() => expect(note()).toHaveTextContent('The attachments come to 26 MB; most mail servers take up to 25 MB.'))
+    })
+
+    it('asks before sending, and sends anyway on ↵', async () => {
+      const { onSend } = open({ to: 'anna@example.com', subject: 'Deck', attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(note()).not.toBeNull())
+      send()
+      expect(asked()).toHaveAccessibleName('Attachments too large')
+      expect(asked()).toHaveTextContent('The attachments come to 8 MB, more than 7 MB: it may come back undelivered.')
+      expect(onSend).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: /Send anyway/ })).toHaveFocus()
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+    })
+
+    it('removes the largest file, and sends without asking once the rest fit', async () => {
+      const { onSend } = open({ to: 'anna@example.com', subject: 'Deck', attachments: [file('notes.pdf', 500_000), file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(note()).not.toBeNull())
+      send()
+      fireEvent.click(screen.getByRole('button', { name: /Remove the largest/ }))
+      expect(screen.queryByText('deck.pdf')).toBeNull()
+      expect(screen.getByText('notes.pdf')).toBeInTheDocument()
+      expect(note()).toBeNull()
+      expect(body()).toHaveFocus()
+      send()
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+      expect(onSend.mock.calls[0][0].attachments.map((a: Attachment) => a.filename)).toEqual(['notes.pdf'])
+    })
+
+    it('asks again once other files are added after sending anyway was chosen', async () => {
+      const { onSend } = open({ to: 'anna@example.com', subject: 'Deck', attachments: [file('deck.pdf', 8_000_000)] }, {}, tenMegabytes)
+      await waitFor(() => expect(note()).not.toBeNull())
+      send()
+      expect(asked()).not.toBeNull()
+      // Esc rather than Send anyway: sending would close the composer.
+      fireEvent.keyDown(screen.getByRole('button', { name: /Send anyway/ }), { key: 'Escape' })
+      send()
+      expect(asked()).toHaveAccessibleName('Attachments too large')
+      expect(onSend).not.toHaveBeenCalled()
+    })
   })
 
   it('stops asking once the text changes', () => {

@@ -1,4 +1,5 @@
 import { simpleParser } from 'mailparser'
+import { createServer } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { anchor, authority } from '../test/smime.js'
@@ -17,7 +18,7 @@ vi.mock('./mail.js', async (importOriginal) => ({ ...(await importOriginal()), s
 vi.mock('./oauth.js', () => ({ accessToken }))
 vi.mock('./graph.js', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
 
-import { compose, deliver, send, verify } from './send.js'
+import { compose, deliver, largest, PROVIDER_LARGEST, send, verify } from './send.js'
 
 const draft = (fields = {}) => ({ to: 'Anna <anna@example.com>', cc: '', bcc: '', subject: 'Hello', text: 'Hi Anna', attachments: [], ...fields })
 
@@ -494,5 +495,50 @@ describe('verify', () => {
   it('fails when the login is refused', async () => {
     transport.verify.mockRejectedValueOnce(new Error('535 Authentication failed'))
     await expect(verify(account(), 'wrong')).rejects.toThrow('535 Authentication failed')
+  })
+})
+
+describe('largest', () => {
+  /** An SMTP server on this Mac whose EHLO says `extensions`, counting those who say it. */
+  async function server(extensions) {
+    const asked = { times: 0 }
+    const listening = createServer((socket) => {
+      socket.write('220 test ESMTP\r\n')
+      socket.on('data', (data) => {
+        for (const line of String(data).split('\r\n').filter(Boolean)) {
+          if (/^EHLO/i.test(line)) (asked.times++, socket.write(['test', ...extensions].map((e, i, all) => `250${i < all.length - 1 ? '-' : ' '}${e}\r\n`).join('')))
+          else if (/^QUIT/i.test(line)) socket.end('221 bye\r\n')
+          else socket.write('502 no\r\n')
+        }
+      })
+    })
+    await new Promise((resolve) => listening.listen(0, '127.0.0.1', resolve))
+    return { port: listening.address().port, asked, close: () => listening.close() }
+  }
+
+  it('is what the SMTP server says with SIZE, asked once', async () => {
+    const s = await server(['SIZE 10485760', 'AUTH PLAIN'])
+    const a = account({ smtp: { host: '127.0.0.1', port: s.port } })
+    await expect(largest(a)).resolves.toBe(10485760)
+    await expect(largest(a)).resolves.toBe(10485760)
+    expect(s.asked.times).toBe(1)
+    s.close()
+  })
+
+  it('is null where the server names no size', async () => {
+    const s = await server(['SIZE', 'AUTH PLAIN'])
+    await expect(largest(account({ smtp: { host: '127.0.0.1', port: s.port } }))).resolves.toBeNull()
+    s.close()
+  })
+
+  it('is null where the server can’t be reached', async () => {
+    const s = await server([])
+    s.close()
+    await expect(largest(account({ smtp: { host: '127.0.0.1', port: s.port } }))).resolves.toBeNull()
+  })
+
+  it('is what Google and Microsoft take without asking', async () => {
+    await expect(largest(account({ kind: 'google' }))).resolves.toBe(PROVIDER_LARGEST)
+    await expect(largest(account({ kind: 'microsoft' }))).resolves.toBe(PROVIDER_LARGEST)
   })
 })

@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer'
 import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
+import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess, sendGmail } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
@@ -17,18 +18,53 @@ import * as smime from './smime.js'
 
 const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
 
-function transport(account, auth) {
+function reaching(account) {
   const { host, port } = account.smtp
-  return nodemailer.createTransport({
+  return {
     host,
     port,
     secure: port === 465,
     // Any other port must upgrade with STARTTLS, never fall back to plain text.
     requireTLS: port !== 465 && !isLocal(host),
     ignoreTLS: isLocal(host),
-    auth,
     ...log.smtpTrace(account),
-  })
+  }
+}
+
+const transport = (account, auth) => nodemailer.createTransport({ ...reaching(account), auth })
+
+/** The largest message Gmail's API takes, and Exchange Online by default, encoded as it goes. */
+export const PROVIDER_LARGEST = 35 * 1024 * 1024
+const KEPT_LARGEST = 24 * 60 * 60_000
+const largestKnown = new Map() // account id → { largest, at }
+
+/**
+ * The largest message, in bytes as it goes, the account's server says it takes: Google's and Microsoft's as they say,
+ * any other's as its SMTP server's EHLO says with SIZE (RFC 1870), asked once a day; null where it says nothing or can't
+ * be reached.
+ */
+export async function largest(account) {
+  if (account.kind === 'google' || account.kind === 'microsoft') return PROVIDER_LARGEST
+  if (!account.smtp?.host) return null
+  const kept = largestKnown.get(account.id)
+  if (kept && kept.at > Date.now() - KEPT_LARGEST) return kept.largest
+  const connection = new SMTPConnection({ ...reaching(account), connectionTimeout: 10_000, greetingTimeout: 10_000 })
+  try {
+    // Connecting says EHLO, again after STARTTLS; no need to log in.
+    await new Promise((resolve, reject) => {
+      connection.once('error', reject)
+      connection.connect(resolve)
+    })
+    // What EHLO's SIZE said, which nodemailer keeps to itself; 0 where it gave no number.
+    const said = connection._maxAllowedSize || null
+    largestKnown.set(account.id, { largest: said, at: Date.now() })
+    return said
+  } catch (error) {
+    log.warn('send: could not ask how large a message may be', { account: account.id, error })
+    return null
+  } finally {
+    connection.close()
+  }
 }
 
 /** Logs in to the SMTP server with the given password without sending anything. */

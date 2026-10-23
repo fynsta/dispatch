@@ -556,6 +556,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // The account's S/MIME certificate, which signs its mail and opens mail encrypted to it: added from a .p12 file and
   // its password, signing new mail or not by default, and removed.
+  app.get('/api/accounts/:id/largest', async (req, res) => res.json({ largest: await smtp.largest(getAccount(req.params.id)) }))
   app.get('/api/accounts/:id/smime', (req, res) => res.json(smimeInfo(getAccount(req.params.id).id)))
   app.post('/api/accounts/:id/smime', async (req, res) => {
     const account = getAccount(req.params.id)

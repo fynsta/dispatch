@@ -13,6 +13,7 @@ import { firstName, isAddress, recipients, aboveSignature, signatureBlock, signa
 import { Editor, type RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
 import { mentionsAttachment } from './forgotten'
+import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn, tx } from './i18n'
 import { MailFrame } from './Reader'
 import { textOf, type Edit } from './rich'
@@ -76,7 +77,7 @@ type Props = {
 type Queued = { then: 'send' | 'close' | 'window' } | { then: 'later'; at: Date }
 
 /** What to ask about before a message goes, and whether it was to go now or at a time still to be picked. */
-type Asking = { about: 'attachment' | 'subject'; then: 'send' | 'later' }
+type Asking = { about: 'attachment' | 'size' | 'subject'; then: 'send' | 'later' }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
@@ -367,6 +368,22 @@ export function Composer(props: Props) {
 
   // A change to the message answers what was asked about it.
   useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
+  // Files sent anyway though too large are asked about again once there are others.
+  useEffect(() => void waived.current.delete('size'), [draft.attachments])
+
+  // How much the account's server takes, asked once there are files; undefined until it answers.
+  const hasFiles = draft.attachments.length > 0
+  const [largest, setLargest] = useState<{ accountId: string; largest: number | null }>()
+  useEffect(() => {
+    if (!hasFiles) return
+    let stale = false
+    largestOf(draft.accountId).then((l) => !stale && setLargest({ accountId: draft.accountId, largest: l }))
+    return () => void (stale = true)
+  }, [draft.accountId, hasFiles])
+  const serverSaid = largest?.accountId === draft.accountId ? largest.largest : undefined
+  const total = filesSize(draft.attachments, draft.text)
+  const limit = filesLimit(serverSaid)
+  const tooLarge = total > limit
 
   useEffect(() => {
     const timer = setTimeout(() => save(draft), 2000)
@@ -491,9 +508,10 @@ export function Composer(props: Props) {
     return false
   }
 
-  /** A file the text speaks of with none attached, then a missing subject: what to ask about before sending, if anything. */
+  /** Files more than the server takes, a file the text speaks of with none attached, then a missing subject: what to ask about before sending, if anything. */
   function concern(): Asking['about'] | undefined {
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
+    if (!waived.current.has('size') && tooLarge) return 'size'
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
     if (!waived.current.has('subject') && !draft.subject.trim()) return 'subject'
   }
@@ -513,6 +531,15 @@ export function Composer(props: Props) {
     setAsking(null)
     if (asking.then === 'send') send()
     else later()
+  }
+
+  /** The largest file attached, which goes first when they are too large. */
+  function removeLargest() {
+    setAsking(null)
+    const files = draft.attachments.filter((a) => !a.cid)
+    const largestFile = files.reduce((a, b) => (b.size > a.size ? b : a), files[0])
+    setDraft((d) => ({ ...d, attachments: d.attachments.filter((a) => a !== largestFile) }))
+    body.current?.focus()
   }
 
   /** Back to writing, where what was asked about can be put right. */
@@ -1073,6 +1100,15 @@ export function Composer(props: Props) {
                 </button>
               </span>
             ))}
+            {total > 0 && <span className={tooLarge ? 'files-total over' : 'files-total'}>{size(total)}</span>}
+          </div>
+        )}
+        {tooLarge && (
+          <div className="note unencryptable too-large">
+            {serverSaid
+              ? t('The attachments come to {size}, more than {account} can send: up to {limit}.', { size: size(total), account: fromAddress, limit: size(limit) })
+              : t('The attachments come to {size}; most mail servers take up to {limit}.', { size: size(total), limit: size(limit) })}{' '}
+            {t('Remove some, or share them as a link.')}
           </div>
         )}
         {fileMenu && (
@@ -1132,13 +1168,23 @@ export function Composer(props: Props) {
             key={asking.about}
             className="ask"
             role="alertdialog"
-            aria-label={asking.about === 'attachment' ? t('No attachment') : t('No subject')}
+            aria-label={asking.about === 'attachment' ? t('No attachment') : asking.about === 'size' ? t('Attachments too large') : t('No subject')}
           >
-            {asking.about === 'attachment' ? <Paperclip size={15} /> : <TextCursorInput size={15} />}
-            <span>{asking.about === 'attachment' ? t('The message mentions an attachment, but nothing is attached.') : t('The message has no subject.')}</span>
+            {asking.about === 'subject' ? <TextCursorInput size={15} /> : <Paperclip size={15} />}
+            <span>
+              {asking.about === 'attachment'
+                ? t('The message mentions an attachment, but nothing is attached.')
+                : asking.about === 'size'
+                  ? t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(total), limit: size(limit) })
+                  : t('The message has no subject.')}
+            </span>
             <span className="ask-actions">
               <span className="muted small">{tx('{key} to keep writing', { key: <kbd key="key">Esc</kbd> })}</span>
-              {asking.about === 'attachment' ? (
+              {asking.about === 'size' ? (
+                <button className="ghost" onClick={removeLargest}>
+                  <X size={15} /> {t('Remove the largest')}
+                </button>
+              ) : asking.about === 'attachment' ? (
                 <button className="ghost" onClick={() => backTo('files')}>
                   <Paperclip size={15} /> {t('Add attachment')}
                 </button>
