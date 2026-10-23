@@ -12,6 +12,8 @@ const raw = [
   `Subject: ${m.subject}`,
   `Date: ${new Date().toUTCString()}`,
   `Message-ID: <${Date.now()}.${Math.random().toString(36).slice(2)}@demo.local>`,
+  // More `headers`, such as a list's List-Id.
+  ...(m.headers ?? []),
   'MIME-Version: 1.0',
   `Content-Type: ${m.html ? 'text/html' : 'text/plain'}; charset=utf-8`,
   '',

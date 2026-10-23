@@ -1,7 +1,8 @@
 import { formatPerson, type Account, type Draft, type Identity, type Message, type Person } from './api'
 import { locale, t } from './i18n'
 
-export type ReplyKind = 'reply' | 'all' | 'forward'
+/** `list` answers the mailing list a message came through, at its List-Post address. */
+export type ReplyKind = 'reply' | 'all' | 'list' | 'forward'
 
 /** A signature below what is written, after the line that marks it as one. */
 export const signatureBlock = (signature?: string) => (signature?.trim() ? `\n\n-- \n${signature.trim()}` : '')
@@ -112,7 +113,7 @@ export function replyDraft(kind: ReplyKind, message: Message, account: Account, 
   }
   const own = (p: Person) => [account.email.toLowerCase(), from].includes(p.address?.toLowerCase())
   // Answering your own message writes again to the people it went to.
-  const sender = own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
+  const sender = kind === 'list' && message.list?.post ? [{ name: message.list.name, address: message.list.post }] : own(message.from) ? message.to : message.replyTo.length ? message.replyTo : [message.from]
   const isOwnOrSender = (p: Person) => own(p) || sender.some((s) => s.address?.toLowerCase() === p.address?.toLowerCase())
   return {
     ...draft,

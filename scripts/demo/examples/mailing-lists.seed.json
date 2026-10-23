@@ -1,0 +1,28 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila",
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "Mara Klein <mara@lists.test.local>",
+      "to": "Rust users <rust-users@lists.test.local>",
+      "subject": "Weekly what-are-you-working-on",
+      "text": "Share what you're hacking on this week!\n\nMara",
+      "headers": ["List-Id: Rust users <rust-users.lists.test.local>", "List-Post: <mailto:rust-users@lists.test.local>", "List-Unsubscribe: <mailto:rust-users-leave@lists.test.local>"],
+      "minutesAgo": 120
+    },
+    {
+      "from": "Jonas Weber <jonas@lists.test.local>",
+      "to": "Rust users <rust-users@lists.test.local>",
+      "subject": "Async closures are stable",
+      "text": "Hi all,\n\nasync closures landed in stable today. Has anyone moved their code over yet?\n\nJonas",
+      "headers": ["List-Id: Rust users <rust-users.lists.test.local>", "List-Post: <mailto:rust-users@lists.test.local>", "List-Unsubscribe: <mailto:rust-users-leave@lists.test.local>"],
+      "minutesAgo": 30
+    }
+  ]
+}

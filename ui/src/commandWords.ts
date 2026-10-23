@@ -21,6 +21,8 @@ const ALSO: Record<string, string> = {
   snooze: 'later remind postpone defer hide until später',
   unsubscribe: 'newsletter mailing list optout stop abbestellen',
   mute: 'ignore silence thread stumm',
+  'mute-list': 'mailing list group forum ignore silence stumm verteiler',
+  'reply-list': 'mailing list group forum answer post antworten verteiler',
   spam: 'junk phishing block',
   source: 'raw headers source view eml quelltext',
   browser: 'web link online',

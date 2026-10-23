@@ -1,11 +1,24 @@
 import { Check, Minus, Search } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { t } from './i18n'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { t, tx } from './i18n'
 import { shown } from './keys'
 import { plain, rank } from './meaning'
 
-/** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. `also`: words it is looked for by that it doesn't show. */
-export type Command = { id: string; label: string; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
+/**
+ * `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. `also`: words it is looked for by that it doesn't show.
+ * `shown`: the label as drawn, where it differs from its text, as `named` makes it.
+ */
+export type Command = { id: string; label: string; shown?: ReactNode; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
+
+/**
+ * A command's label in the language shown, with the names it holds filled in (a list's, a feed's, a person's, a name
+ * typed for something new): in italics where it is drawn, plain in the text it is found and read by. `rest` fills in
+ * what is no name, such as a time, as it is. Every label that names something is made so.
+ */
+export function named(text: string, names: Record<string, string>, rest: Record<string, string> = {}): Pick<Command, 'label' | 'shown'> {
+  const parts = { ...rest, ...Object.fromEntries(Object.entries(names).map(([key, name]) => [key, <em key={key}>{name}</em>])) }
+  return { label: t(text, { ...rest, ...names }), shown: tx(text, parts) }
+}
 
 const PICKS = 'dispatch.palette.picks'
 
@@ -108,7 +121,7 @@ export function Palette({
                 </span>
               )}
               {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
-              <span>{c.label}</span>
+              <span>{c.shown ?? c.label}</span>
               <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
               {c.keys && <kbd>{shown(c.keys)}</kbd>}
             </div>

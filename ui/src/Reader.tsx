@@ -110,8 +110,12 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   const [suggesting, setSuggesting] = useState(false)
   // Messages that came through a list, which offer to unsubscribe beside their sender once loaded, as Gmail does.
   const [listed, setListed] = useState(new Set<string>())
+  // The names of the mailing lists messages came through, by message, said after their sender.
+  const [lists, setLists] = useState(new Map<string, string>())
   const loaded: Props['onLoaded'] = (summary, message) => {
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
+    const list = message.list
+    if (list) setLists((names) => (names.get(summary.id) === list.name ? names : new Map(names).set(summary.id, list.name)))
     onLoaded(summary, message)
   }
   const toggle = (m: Summary) => (setToggled((was) => new Map(was).set(m.id, !isOpen(m))), setFocusId(m.id))
@@ -236,6 +240,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                     <div>
                       <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>{' '}
                       <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                      {lists.has(m.id) && <span className="muted via">{t('via {list}', { list: lists.get(m.id) ?? '' })}</span>}
                       {onUnsubscribe && listed.has(m.id) && (
                         <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>
                           {t('Unsubscribe')}

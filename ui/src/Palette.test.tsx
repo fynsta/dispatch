@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Palette, type Command } from './Palette'
+import { named, Palette, type Command } from './Palette'
 
 function setup(props: { initial?: string; placeholder?: string } = {}) {
   const log: string[] = []
@@ -35,6 +35,18 @@ describe('Palette', () => {
     await user.clear(screen.getByRole('textbox'))
     await user.keyboard('B@EXAMPLE')
     expect(items()).toEqual(['Inboxb@example.com', 'Sentb@example.com'])
+  })
+
+  it('draws the names a command holds in italics, and finds it by its words as plain text', async () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'mute-list', ...named('Mute the list {list}', { list: 'Rust users' }), group: 'Actions', run },
+      { id: 'link', ...named('Close the link to {who}, open until {until}', { who: 'Anna' }, { until: 'Friday' }), group: 'Booking links', run },
+    ]
+    const view = render(<Palette commands={commands} onClose={vi.fn()} />)
+    expect([...view.container.querySelectorAll('.palette-item em')].map((em) => em.textContent)).toEqual(['Rust users', 'Anna'])
+    await userEvent.setup().keyboard('rust')
+    expect([...view.container.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)).toEqual(['Mute the list Rust users'])
   })
 
   it('puts a command whose name starts with what is typed first', async () => {

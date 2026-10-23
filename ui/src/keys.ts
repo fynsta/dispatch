@@ -96,6 +96,7 @@ export const SHORTCUTS: Shortcut[] = [
   shortcut(phrase('Act'), ANYWHERE)('compose-window', phrase('Compose in its own window'), '⇧C'),
   act('reply', phrase('Reply'), 'R'),
   act('reply-all', phrase('Reply all'), 'A'),
+  act('reply-list', phrase('Reply to list'), '⇧L'),
   act('forward', phrase('Forward'), 'F'),
   shortcut(phrase('Act'), ['reading'])('print', phrase('Print'), '⌘P'),
   act('ai', phrase('Ask AI: about the conversation, or all your mail'), '⌘J'),

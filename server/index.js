@@ -1099,11 +1099,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.get('/api/muted', (req, res) => res.json(mute.list()))
 
-  // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move.
-  app.post('/api/mute', async (req, res) => res.json({ undo: await mute.mute(req.body.threads) }))
+  // Mutes conversations, { items, ids, threadId, subject } each, which marks them done; answers like /api/move. With
+  // `list`, { accountId, id, name }, mutes the list they came through.
+  app.post('/api/mute', async (req, res) => res.json({ undo: await mute.mute(req.body.threads, req.body.list) }))
 
   app.post('/api/unmute', (req, res) => {
-    mute.unmute(req.body.threads)
+    mute.unmute(req.body.threads ?? [], req.body.list)
     res.json({})
   })
 

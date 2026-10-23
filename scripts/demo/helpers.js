@@ -367,7 +367,7 @@ window.demo = (() => {
 
   // Mail arriving, which record.cjs delivers (deliver.mjs) and says when it is in the inbox.
   let delivering = null
-  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html }. */
+  /** Delivers a message to `to`'s inbox on the test servers, as another mail server would: { to, from, subject, text or html, headers }. */
   async function deliver(message) {
     const done = new Promise((resolve) => (delivering = resolve))
     console.log(`demo-deliver:${JSON.stringify(message)}`)

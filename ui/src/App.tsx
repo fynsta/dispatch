@@ -74,6 +74,7 @@ import {
   type Identity, type Invite,
   type Message,
   type Moved,
+  type MailingList,
   type Muted,
   type Outbox,
   type ListOrder,
@@ -114,7 +115,7 @@ import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { MessageList } from './MessageList'
 import { Confirm } from './Confirm'
-import { Palette, type Command } from './Palette'
+import { named, Palette, type Command } from './Palette'
 import { withWords } from './commandWords'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
@@ -182,7 +183,7 @@ const fromDirectory = (p: DirectoryPerson): Correspondent => ({
   directory: true,
 })
 /** A folder by its role, or by its path; or the Snoozed folder until a time; or Done, muted. */
-type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true }
+type Destination = 'archive' | 'trash' | 'spam' | 'inbox' | { path: string } | { until: Date } | { mute: true; list?: MailingList }
 /** Something Z takes back, newest last. */
 type Undo = { run: () => Promise<void> | void }
 /** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
@@ -916,7 +917,7 @@ export function App() {
       placeholder: t('Close a booking link…'),
       commands: links.map((link) => ({
         id: `booking-link ${link.id}`,
-        label: t('Close the link to {who}, open until {until}', { who: link.to.join(', ') || link.id, until: until(link.until) }),
+        ...named('Close the link to {who}, open until {until}', { who: link.to.join(', ') || link.id }, { until: until(link.until) }),
         group: t('Booking links'),
         run: () =>
           api(`booking/links/${encodeURIComponent(link.id)}`, undefined, 'DELETE')
@@ -1199,17 +1200,21 @@ export function App() {
     const movedFrom = viewKey
     const snoozing = typeof to === 'object' && 'until' in to
     const muting = typeof to === 'object' && 'mute' in to
+    // A muted mailing list takes the rest of its mail in the inbox with it, which the list then leaves out.
+    const mailingList = muting && to.list ? { accountId: list[0].accountId, id: to.list.id, name: to.list.name } : undefined
     const request = snoozing
       ? api<{ undo: Moved[] }>('snooze', { threads: list.map(conversationOf), at: to.until.toISOString() })
       : muting
-        ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })) }).finally(refreshMuted)
+        ? api<{ undo: Moved[] }>('mute', { threads: list.map((t) => ({ ...conversationOf(t), subject: t.subject })), list: mailingList })
+            .then((r) => (mailingList && latestLoad.current('merge'), r))
+            .finally(refreshMuted)
         : api<{ undo: Moved[] }>('move', { items: gone.map(itemOf), to })
     // What was in Trash and is deleted goes for good: there is nothing to undo.
     const final = to === 'trash' && list.every((t) => roleOf(t.accountId, t.folder) === 'trash')
     if (!final) remember({
       run: async () => {
         const { undo } = await request
-        if (muting) await api('unmute', { threads: list.map(conversationOf) }).finally(refreshMuted)
+        if (muting) await api('unmute', mailingList ? { list: mailingList } : { threads: list.map(conversationOf) }).finally(refreshMuted)
         if (!undo.length) return notify(t('That can’t be undone.'))
         const { restored } = await api<{ restored: { accountId: string; folder: string; was: number; uid: number | null }[] }>('restore', { moves: undo })
         const back = restored.flatMap((r) => {
@@ -1348,6 +1353,43 @@ export function App() {
       .then(() => notify(tn(list.length, 'Unmuted', '{n} unmuted')))
       .catch((e) => notify(e.message))
       .finally(refreshMuted)
+  }
+
+  /** The mailing list a conversation came through, from its messages read so far, the newest first. */
+  const mailingListOf = (thread: Thread) =>
+    [...thread.messages]
+      .reverse()
+      .map((m) => bodies.ready(m)?.list)
+      .find(Boolean)
+  const isListMuted = (accountId: string, list: MailingList) => muted.some((e) => e.accountId === accountId && e.list === list.id)
+
+  /**
+   * Mutes the mailing list a conversation came through: the conversation and the list's other mail in the inbox are marked
+   * done, and what the list sends later goes to Done, read. Unmutes a muted one.
+   */
+  function toggleMuteList(thread: Thread) {
+    const list = mailingListOf(thread)
+    if (!list) return notify(t('This conversation didn’t come through a mailing list.'))
+    if (!isListMuted(thread.accountId, list)) return move([thread], { mute: true, list }, t('Muted {list} and marked its mail done', { list: list.name }))
+    api('unmute', { list: { accountId: thread.accountId, id: list.id } })
+      .then(() => notify(t('Unmuted {list}', { list: list.name })))
+      .catch((e) => notify(e.message))
+      .finally(refreshMuted)
+  }
+
+  const muteListLabel = (thread: Thread) => {
+    const list = mailingListOf(thread)
+    return list && isListMuted(thread.accountId, list) ? named('Unmute {list}', { list: list.name }) : named('Mute the list {list}', { list: list?.name ?? '' })
+  }
+
+  /** ⌘K, reading a conversation that came through a mailing list: replying to it, and muting it. */
+  function listCommands(): Command[] {
+    const list = current && !isFeed(current) && mailingListOf(current)
+    if (!current || !list) return []
+    return [
+      ...(list.post ? [{ id: 'reply-list', ...named('Reply to {list}', { list: list.name }), group: t('Actions'), keys: k('reply-list'), run: () => reply('list') }] : []),
+      { id: 'mute-list', ...muteListLabel(current), group: t('Actions'), run: () => toggleMuteList(current) },
+    ]
   }
 
   function showOriginal() {
@@ -1491,8 +1533,8 @@ export function App() {
   }
 
   /** Asks for a folder's name in the palette: what is typed is the name, ↵ takes it. */
-  function askFolderName(placeholder: string, initial: string, label: (name: string) => string, onName: (name: string) => void) {
-    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', label: label(name), group: t('Folder'), run: () => onName(name) }) })
+  function askFolderName(placeholder: string, initial: string, label: (name: string) => Pick<Command, 'label' | 'shown'>, onName: (name: string) => void) {
+    setOverlay({ name: 'palette', commands: [], text: initial, placeholder, typed: (name) => ({ id: 'name', ...label(name), group: t('Folder'), run: () => onName(name) }) })
   }
 
   /**
@@ -1502,7 +1544,7 @@ export function App() {
   function newFolder(account?: Account, parent: Folder | null = null) {
     if (!account) return chooseAccounts(t('New folder in…'), ([a]) => newFolder(a))
     const place = parent ? folderName(parent) : accountName(account)
-    askFolderName(t('Name of the new folder in {place}…', { place }), '', (name) => t('New folder “{name}” in {place}', { name, place }), async (name) => {
+    askFolderName(t('Name of the new folder in {place}…', { place }), '', (name) => named('New folder {name} in {place}', { name, place }), async (name) => {
       try {
         const { path } = await api<{ path: string }>('folders', { accountId: account.id, name, parent: parent?.path ?? null })
         await refreshFolders()
@@ -1530,7 +1572,7 @@ export function App() {
   /** ⌘K → Rename folder. */
   function renameFolder(account?: Account, folder?: Folder) {
     if (!account || !folder) return chooseOwnFolder(t('Rename folder…'), (a, f) => renameFolder(a, f))
-    askFolderName(t('New name for {folder}…', { folder: folder.name }), folder.name, (name) => t('Rename {folder} to “{name}”', { folder: folder.name, name }), (name) =>
+    askFolderName(t('New name for {folder}…', { folder: folder.name }), folder.name, (name) => named('Rename {folder} to {name}', { folder: folder.name, name }), (name) =>
       changeFolder(account, folder, { name }, t('Renamed {folder} to {name}', { folder: folder.name, name })),
     )
   }
@@ -1557,7 +1599,7 @@ export function App() {
     setOverlay({
       name: 'palette',
       commands: [
-        ...(folder.parent ? [{ id: 'parent:none', label: t('Out of {from}', { from }), group: accountName(account), run: () => move(null) }] : []),
+        ...(folder.parent ? [{ id: 'parent:none', ...named('Out of {from}', { from }), group: accountName(account), run: () => move(null) }] : []),
         ...places.map((f) => ({ id: `parent:${f.path}`, label: f.role ? folderName(f) : f.path, group: accountName(account), run: () => move(f) })),
       ],
       placeholder: t('Move {folder} into…', { folder: folder.name }),
@@ -1730,7 +1772,7 @@ export function App() {
         ? null
         : {
             id: 'new-folder',
-            label: t('New folder “{name}”', { name }),
+            ...named('New folder {name}', { name }),
             group: nameOf(accountId),
             run: async () => {
               try {
@@ -1781,7 +1823,7 @@ export function App() {
         ? null
         : {
             id: 'new-label',
-            label: t('New label “{name}”', { name }),
+            ...named('New label {name}', { name }),
             group: nameOf(accountId),
             run: async () => {
               try {
@@ -1874,6 +1916,8 @@ export function App() {
     const target = list.findLast((m) => !m.draft) ?? thread.latest
     try {
       const message = await bodies.get(target)
+      if (kind === 'list' && !message.list) return notify(t('This conversation didn’t come through a mailing list.'))
+      if (kind === 'list' && !message.list?.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list?.name ?? '' }))
       // From the address it was sent to, with that address's signature.
       const from = identityFor(message, account, identities[account.id] ?? [])
       const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
@@ -2469,6 +2513,9 @@ export function App() {
             ...(list.every((t) => isGmail(t.accountId)) ? [{ id: 'row-label', label: t('Label…'), ...group('file'), keys: k('label'), run: () => chooseLabels(list) }] : []),
             { id: 'row-snooze', label: t('Snooze…'), ...group('file'), keys: k('snooze'), run: () => snooze(list) },
             { id: 'row-mute', label: list.every(isMuted) ? t('Unmute') : t('Mute'), ...group('file'), keys: k('mute'), run: () => toggleMute(list) },
+            ...(one && mailingListOf(list[0])
+              ? [{ id: 'row-mute-list', ...muteListLabel(list[0]), ...group('file'), run: () => toggleMuteList(list[0]) }]
+              : []),
             ...(tasksOn && one ? [{ id: 'row-task', label: t('Task from this conversation'), ...group('file'), keys: k('task'), run: () => void taskFrom(list[0]) }] : []),
           ]
         : []),
@@ -2507,7 +2554,7 @@ export function App() {
 
   /** ⌘K → New feed folder, or New folder… on the feeds' head: its name, typed in the palette. */
   function newFeedFolder() {
-    askFolderName(t('Name of the new folder of feeds…'), '', (name) => t('New folder “{name}”', { name }), async (name) => {
+    askFolderName(t('Name of the new folder of feeds…'), '', (name) => named('New folder {name}', { name }), async (name) => {
       try {
         const made = await api<{ name: string }>('feeds/folders', { name })
         await refreshFolders()
@@ -2520,7 +2567,7 @@ export function App() {
 
   /** Renames a folder of feeds; shown, it stays shown by its new name, and folded, folded. */
   function renameFeedFolder(from: string) {
-    askFolderName(t('New name for {folder}…', { folder: from }), from, (name) => t('Rename {folder} to “{name}”', { folder: from, name }), async (name) => {
+    askFolderName(t('New name for {folder}…', { folder: from }), from, (name) => named('Rename {folder} to {name}', { folder: from, name }), async (name) => {
       try {
         const now = (await api<{ name: string }>('feeds/folders/rename', { from, name })).name
         const was = `folder:${from}`
@@ -2556,7 +2603,7 @@ export function App() {
       placeholder: t('New name for {feed}…', { feed: feed.name }),
       typed: (name) => ({
         id: 'name',
-        label: t('Rename {feed} to “{name}”', { feed: feed.name, name }),
+        ...named('Rename {feed} to {name}', { feed: feed.name, name }),
         group: t('Feed'),
         run: async () => {
           try {
@@ -2573,19 +2620,19 @@ export function App() {
 
   /** The folders of feeds to move one into, or out of the one it is in; a name no folder has makes that folder. */
   function chooseFeedFolder(feed: Folder) {
-    const named = (folders[FEEDS] ?? []).filter((f) => f.role === 'folder')
-    const from = named.find((f) => f.path === feed.parent)
+    const feedFolders = (folders[FEEDS] ?? []).filter((f) => f.role === 'folder')
+    const from = feedFolders.find((f) => f.path === feed.parent)
     setOverlay({
       name: 'palette',
       commands: [
-        ...(from ? [{ id: 'out', label: t('Out of {from}', { from: from.name }), group: feed.name, run: () => moveFeed(feed.path, '') }] : []),
-        ...named.filter((f) => f !== from).map((f) => ({ id: f.path, label: f.name, group: feed.name, run: () => moveFeed(feed.path, f.name) })),
+        ...(from ? [{ id: 'out', ...named('Out of {from}', { from: from.name }), group: feed.name, run: () => moveFeed(feed.path, '') }] : []),
+        ...feedFolders.filter((f) => f !== from).map((f) => ({ id: f.path, label: f.name, group: feed.name, run: () => moveFeed(feed.path, f.name) })),
       ],
       placeholder: t('Move {feed} to…', { feed: feed.name }),
       typed: (name) =>
-        named.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())
+        feedFolders.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())
           ? null
-          : { id: 'new-folder', label: t('New folder “{name}”', { name }), group: feed.name, run: () => moveFeed(feed.path, name) },
+          : { id: 'new-folder', ...named('New folder {name}', { name }), group: feed.name, run: () => moveFeed(feed.path, name) },
     })
   }
 
@@ -2770,17 +2817,17 @@ export function App() {
     const first = name.split(/\s+/)[0]
     const group = t('People')
     return [
-      { id: 'person-write', label: t('Write to {name}', { name }), group, keys: 'C', run: () => writeToPerson(person) },
-      { id: 'person-mail', label: t('All mail with {name}', { name }), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
-      { id: 'person-files', label: t('Files with {name}', { name }), group, run: () => searchWith(`with:${address} has:attachment`) },
-      { id: 'person-copy', label: t('Copy {address}', { address }), group, run: () => copyAddress(address) },
+      { id: 'person-write', ...named('Write to {name}', { name }), group, keys: 'C', run: () => writeToPerson(person) },
+      { id: 'person-mail', ...named('All mail with {name}', { name }), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
+      { id: 'person-files', ...named('Files with {name}', { name }), group, run: () => searchWith(`with:${address} has:attachment`) },
+      { id: 'person-copy', ...named('Copy {address}', { address }), group, run: () => copyAddress(address) },
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
-        ? [{ id: 'person-images', label: t('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
+        ? [{ id: 'person-images', ...named('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
         : []),
-      ...(savable(address).length ? [{ id: 'person-save', label: t('Save {name} to contacts', { name }), group, run: () => chooseWhereToSave(person) }] : []),
+      ...(savable(address).length ? [{ id: 'person-save', ...named('Save {name} to contacts', { name }), group, run: () => chooseWhereToSave(person) }] : []),
       settings.blocked?.[address]
-        ? { id: 'person-unblock', label: t('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
-        : { id: 'person-block', label: t('Block {name}', { name }), group, run: () => blockPerson(address, name) },
+        ? { id: 'person-unblock', ...named('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
+        : { id: 'person-block', ...named('Block {name}', { name }), group, run: () => blockPerson(address, name) },
     ]
   }
 
@@ -3025,7 +3072,7 @@ export function App() {
       commands: [],
       text: name,
       placeholder: t('New name for {list}…', { list: name }),
-      typed: (to) => ({ id: 'name', label: t('Rename {list} to “{name}”', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
+      typed: (to) => ({ id: 'name', ...named('Rename {list} to {name}', { list: name, name: to }), group: t('Tasks'), run: () => changeTaskList(list, { name: to }, t('Renamed {list} to {name}', { list: name, name: to })) }),
     })
   }
 
@@ -3087,7 +3134,7 @@ export function App() {
       placeholder: t('Name of the new list on this Mac…'),
       typed: (name) => ({
         id: 'name',
-        label: t('New list “{name}”', { name }),
+        ...named('New list {name}', { name }),
         group: t('Tasks'),
         run: async () => {
           try {
@@ -3351,7 +3398,7 @@ export function App() {
       placeholder: t('Name of the saved search…'),
       typed: (name) => ({
         id: 'name',
-        label: t('Save as “{name}”', { name }),
+        ...named('Save as {name}', { name }),
         group: t('Searches'),
         run: () => {
           saveSearches([...searches, savedOf(searches, name, query, view)])
@@ -3401,7 +3448,7 @@ export function App() {
       : []),
     ...(splittable(view) && !inContacts ? [{ id: 'split-off', label: t('Split off a search'), group: t('Searches'), run: () => splitOff(search) }] : []),
     ...(view.split && splitShown && !search
-      ? [{ id: 'split-done', label: t('Done with all of {name}', { name: splitShown.name }), group: t('Searches'), run: () => doneWithAll().catch((e) => notify(e.message)) }]
+      ? [{ id: 'split-done', ...named('Done with all of {name}', { name: splitShown.name }), group: t('Searches'), run: () => doneWithAll().catch((e) => notify(e.message)) }]
       : []),
     ...(searches.some((s) => s.split)
       ? [
@@ -3515,8 +3562,9 @@ export function App() {
         return true
       case 'reply':
       case 'reply-all':
+      case 'reply-list':
       case 'forward':
-        reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : 'forward')
+        reply(id === 'reply' ? 'reply' : id === 'reply-all' ? 'all' : id === 'reply-list' ? 'list' : 'forward')
         return true
       case 'compose':
         compose()
@@ -3732,7 +3780,7 @@ export function App() {
       .filter((s) => s.soon)
       .map((s) => ({
         id: `send:${s.id}`,
-        label: t('Edit “{subject}” to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
+        ...named('Edit {subject} to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
         group: t('Waiting for {account} to send', { account: emailOf(s.accountId) }),
         accountId: s.accountId,
         run: () => editScheduled(s.id),
@@ -3806,7 +3854,7 @@ export function App() {
     { id: 'voice-settings', label: t('Dictation settings'), group: t('Settings'), run: () => openSettings('writing') },
     ...(desktop.windows ? [{ id: 'compose-window', label: t('Compose in its own window'), group: t('Actions'), keys: k('compose-window'), run: composeInWindow }] : []),
     ...(desktop.windows ? windowCommands() : []),
-    ...templates.map((template) => ({ id: `template ${template.id}`, label: t('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
+    ...templates.map((template) => ({ id: `template ${template.id}`, ...named('New message from ;{name}', { name: template.name }), group: t('Templates'), run: () => startFrom(template) })),
     ...(calendarOn ? calendarCommands() : [{ id: 'calendar-on', label: t('Turn on the calendar'), group: t('Calendar'), run: () => openSettings('views') }]),
     ...(tasksOn ? taskCommands() : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
@@ -3834,6 +3882,7 @@ export function App() {
             : []),
           { id: 'unsubscribe', label: t('Unsubscribe'), group: t('Actions'), keys: k('unsubscribe'), run: () => unsubscribe(targets()) },
           { id: 'mute', label: current && targets().every(isMuted) ? t('Unmute') : t('Mute'), group: t('Actions'), keys: k('mute'), run: () => toggleMute(targets()) },
+          ...listCommands(),
           ...(current ? [{ id: 'source', label: t('Show original'), group: t('Actions'), run: showOriginal }] : []),
           { id: 'spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), group: t('Actions'), keys: k('spam'), run: () => spam(targets()) },
         ]
@@ -3877,10 +3926,10 @@ export function App() {
       : []),
     ...(importFolder()
       ? [
-          { id: 'import-mail', label: t('Import mail into {folder}', { folder: importFolder()!.name }), group: t('Folders'), keys: k('import-mail'), run: () => importInput.current?.click() },
+          { id: 'import-mail', ...named('Import mail into {folder}', { folder: importFolder()!.name }), group: t('Folders'), keys: k('import-mail'), run: () => importInput.current?.click() },
           {
             id: 'export-folder',
-            label: t('Export {folder} as mbox', { folder: importFolder()!.name }),
+            ...named('Export {folder} as mbox', { folder: importFolder()!.name }),
             group: t('Folders'),
             keys: k('export-folder'),
             run: () => download(mboxUrl({ account: importFolder()!.account, folder: importFolder()!.folder.path, name: importFolder()!.name })),
@@ -3919,7 +3968,7 @@ export function App() {
     settings.ai?.on
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
       : { id: 'ai-on', label: t('Turn on AI'), group: t('Settings'), run: () => openSettings('ai') },
-    ...(feedOfView ? [{ id: 'unfollow', label: t('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => unfollow([feedOfView.path]) }] : []),
+    ...(feedOfView ? [{ id: 'unfollow', ...named('Unsubscribe from {feed}', { feed: feedOfView.name }), group: t('Feeds'), run: () => unfollow([feedOfView.path]) }] : []),
     { id: 'sidebar', label: sidebar.hidden ? t('Show sidebar') : t('Hide sidebar'), group: t('Actions'), keys: k('sidebar'), run: toggleSidebar },
     {
       id: 'sidebar-rail',
@@ -3988,7 +4037,9 @@ export function App() {
     ...waitingCommands,
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
-      label: d.to ? t('Open “{subject}” to {to}', { subject: d.subject || t('(no subject)'), to: d.to.replace(/[\s,]+$/, '') }) : t('Open “{subject}”', { subject: d.subject || t('(no subject)') }),
+      ...(d.to
+        ? named('Open {subject} to {to}', { subject: d.subject || t('(no subject)'), to: d.to.replace(/[\s,]+$/, '') })
+        : named('Open {subject}', { subject: d.subject || t('(no subject)') })),
       group: computer(d.error ? t('Kept on this Mac, not in Drafts yet: {error}', { error: d.error }) : t('Kept on this Mac, on its way to Drafts')),
       run: () => openKept(d.id),
     })),
@@ -3996,13 +4047,13 @@ export function App() {
       .filter((s) => !s.soon)
       .map((s) => ({
         id: `send:${s.id}`,
-        label: t('Edit “{subject}” to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
+        ...named('Edit {subject} to {to}', { subject: s.subject || t('(no subject)'), to: s.to.replace(/[\s,]+$/, '') }),
         group: s.error ? t('Not sent yet: {error}', { error: s.error }) : t('Scheduled for {time}', { time: timeOf(new Date(s.at)) }),
         run: () => editScheduled(s.id),
       })),
     ...reminders.map((r) => ({
       id: `remind:${r.id}`,
-      label: t('Stop waiting for a reply to “{subject}”', { subject: r.subject || t('(no subject)') }),
+      ...named('Stop waiting for a reply to {subject}', { subject: r.subject || t('(no subject)') }),
       group: t('Back {time} if nobody answers', { time: timeOf(new Date(r.at)) }),
       run: () => cancelReminder(r.id),
     })),

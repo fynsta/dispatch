@@ -53,6 +53,41 @@ describe('mute against Dovecot', () => {
     expect(await subjectsIn('INBOX')).toEqual(['Something else'])
   })
 
+  it('mutes a mailing list: its mail in the inbox goes to Done, and what it sends later goes there read', async () => {
+    const list = ['List-Id: Dev talk <dev.lists.example.org>']
+    const thread = await put('Release planning', { id: '<release@test.local>', headers: list })
+    await put('Build is red', { id: '<red@test.local>', headers: list })
+    await put('Lunch?', { id: '<lunch@test.local>' })
+    // Another list whose ID has this one's in it is not this list.
+    await put('Dev talk digest', { headers: ['List-Id: <digest.dev.lists.example.org>'] })
+    expect(thread.list).toBe('dev.lists.example.org')
+
+    const undo = await mute.mute([{ items: [itemOf(thread)], ids: ['<release@test.local>'], threadId: null }], { accountId: account.id, id: 'dev.lists.example.org', name: 'Dev talk' })
+    expect(undo).toHaveLength(2)
+    expect(await subjectsIn('INBOX')).toEqual(['Dev talk digest', 'Lunch?', 'Something else'])
+    expect(mute.list()).toContainEqual({ accountId: account.id, threadId: null, ids: [], list: 'dev.lists.example.org', name: 'Dev talk' })
+
+    const { uid } = await client.append('INBOX', raw({ to: account.email, subject: 'New thread on the list', headers: list }), [])
+    const arrived = { uid, messageId: '<new@test.local>', parents: [], threadId: null, list: 'dev.lists.example.org' }
+    expect(await mute.muffle(account, [arrived])).toEqual([])
+    const done = (await mail.page(account, 'Archive')).messages.filter((m) => m.list === 'dev.lists.example.org')
+    expect(done.map((m) => [m.subject, m.seen]).sort()).toEqual([
+      ['Build is red', false],
+      ['New thread on the list', true],
+      ['Release planning', false],
+    ])
+
+    // What came while Dispatch was not running.
+    await put('Weekly sync', { headers: list })
+    expect(await mute.sweep(account)).toBe(1)
+
+    // Unmuting a conversation of it leaves the list muted; unmuting the list doesn't.
+    mute.unmute([{ items: [itemOf(thread)], ids: ['<release@test.local>'] }])
+    expect(mute.list().some((e) => e.list === 'dev.lists.example.org')).toBe(true)
+    mute.unmute([], { accountId: account.id, id: 'dev.lists.example.org' })
+    expect(mute.list().some((e) => e.list)).toBe(false)
+  })
+
   it('unmutes, and forgets a conversation moved back to the inbox by hand', async () => {
     const first = await put('Planning', { id: '<plan@test.local>' })
     await mute.mute([{ items: [itemOf(first)], ids: ['<plan@test.local>'], threadId: null, subject: 'Planning' }])

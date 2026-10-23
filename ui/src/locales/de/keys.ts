@@ -43,6 +43,7 @@ export default {
   'Compose in its own window': 'Neue E-Mail in eigenem Fenster',
   Reply: 'Antworten',
   'Reply all': 'Allen antworten',
+  'Reply to list': 'An die Liste antworten',
   Forward: 'Weiterleiten',
   Print: 'Drucken',
   'Ask AI: about the conversation, or all your mail': 'KI fragen: zur Unterhaltung oder zu all deinen E-Mails',

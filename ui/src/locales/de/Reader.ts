@@ -3,6 +3,7 @@ export default {
   Muted: 'Stummgeschaltet',
   'About {name}': 'Über {name}',
   Me: 'Ich',
+  'via {list}': 'über {list}',
   Unsubscribe: 'Abbestellen',
   Draft: 'Entwurf',
   'Sending…': 'Senden …',

@@ -847,11 +847,15 @@ export class FakeServer {
     'GET muted': () => this.muted,
     'POST mute': ({ body }) => {
       const threads = body.threads as { items: Item[]; ids: string[]; threadId: string | null }[]
-      this.muted.push(...threads.map((t) => ({ accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids] })))
+      const list = body.list as { accountId: string; id: string; name: string } | undefined
+      if (list) this.muted.push({ accountId: list.accountId, threadId: null, ids: [], list: list.id, name: list.name })
+      else this.muted.push(...threads.map((t) => ({ accountId: t.items[0].accountId, threadId: t.threadId, ids: [...t.ids] })))
       const archive = (accountId: string) => this.foldersOf(accountId).find((f) => f.role === 'archive')?.path
       return { undo: threads.flatMap((t) => this.move(t.items, archive)) }
     },
     'POST unmute': ({ body }) => {
+      const list = body.list as { accountId: string; id: string } | undefined
+      if (list) return void (this.muted = this.muted.filter((e) => e.accountId !== list.accountId || e.list !== list.id))
       const ids = (body.threads as { ids: string[] }[]).flatMap((t) => t.ids)
       this.muted = this.muted.filter((e) => !e.ids.some((id) => ids.includes(id)))
     },

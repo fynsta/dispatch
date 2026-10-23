@@ -267,6 +267,15 @@ describe('the backend against Dovecot and Mailpit', () => {
     await api('drafts/delete', { items: [{ accountId: account.id, folder: saved.folder, uid: saved.uid }] }).catch(() => {})
   })
 
+  it('says which mailing list a message came through, and where to write to it', async () => {
+    const list = ['List-Id: Dev talk <dev.lists.example.org>', 'List-Post: <mailto:dev@lists.example.org>']
+    await client.append('INBOX', raw({ to: email, from: 'Ben <ben@example.org>', subject: 'Build is red', headers: list }))
+    const message = (await inbox()).find((m) => m.subject === 'Build is red')
+    const opened = await api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid })}`)
+    expect(opened.list).toEqual({ id: 'dev.lists.example.org', name: 'Dev talk', post: 'dev@lists.example.org' })
+    await api('move', { items: [itemOf(message)], to: 'archive' })
+  })
+
   it('snoozes a conversation and brings it back, unread, when a reply arrives', { timeout: 60_000 }, async () => {
     const message = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
     const { undo } = await api('snooze', { threads: [{ items: [itemOf(message)], ids: ['<lunch@test.local>'], threadId: null }], at: new Date(Date.now() + 86_400_000).toISOString() })

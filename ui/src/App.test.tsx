@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
@@ -81,11 +81,13 @@ const inSentence = (at: Date) => describeTime(at).replace(/^T(oday|omorrow)/, 't
 const header = () => within(document.querySelector('header') as HTMLElement)
 const searchField = () => screen.queryByRole('combobox', { name: 'Search' }) as HTMLInputElement | null
 const palette = () => within(document.querySelector('.palette') as HTMLElement)
+/** A command in the palette by its label, whose names are drawn apart, in italics. */
+const item = (label: string) => (_: string, el: Element | null) => Boolean(el?.matches('.palette-item > span:first-child') && el.textContent === label)
 /** Runs a command from ⌘K by its name. */
 const command = (name: string) => {
   press('k', { metaKey: true })
   fireEvent.change(screen.getByPlaceholderText('Type a command or folder…'), { target: { value: name } })
-  fireEvent.click(palette().getByText(name))
+  fireEvent.click(palette().getByText(item(name)))
 }
 const typeInPalette = (placeholder: string, text: string) => fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: text } })
 const sidebarRow = (name: string | RegExp) => within(document.querySelector('.sidebar') as HTMLElement).getByRole('button', { name })
@@ -1167,7 +1169,7 @@ describe('folders', () => {
     const server = await start()
     command('New folder')
     typeInPalette('Name of the new folder in me@example.com…', 'Receipts')
-    expect(paletteItems()).toEqual(['New folder “Receipts” in me@example.com'])
+    expect(paletteItems()).toEqual(['New folder Receipts in me@example.com'])
     fireEvent.keyDown(screen.getByPlaceholderText('Name of the new folder in me@example.com…'), { key: 'Enter' })
     await toasted('Made the folder Receipts')
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
@@ -1226,7 +1228,7 @@ describe('folders', () => {
     command('Move folder')
     fireEvent.click(palette().getByText('Clients/Projects'))
     expect(paletteItems()).toEqual(['Out of Clients', 'Inbox'])
-    fireEvent.click(palette().getByText('Out of Clients'))
+    fireEvent.click(palette().getByText(item('Out of Clients')))
     await toasted('Moved Projects out of Clients')
     expect(server.requests('POST folders/rename')[1].body).toEqual({ accountId: 'a1', path: 'Clients/Projects', parent: null })
   })
@@ -1298,7 +1300,7 @@ describe('folders', () => {
     const server = await start()
     press('v')
     typeInPalette('Move to folder…', 'Receipts')
-    expect(paletteItems()).toEqual(['New folder “Receipts”'])
+    expect(paletteItems()).toEqual(['New folder Receipts'])
     fireEvent.keyDown(screen.getByPlaceholderText('Move to folder…'), { key: 'Enter' })
     await toasted('Moved to the new folder Receipts')
     expect(server.requests('POST folders')[0].body).toEqual({ accountId: 'a1', name: 'Receipts', parent: null })
@@ -1634,7 +1636,7 @@ describe('search and the palette', () => {
     server.scheduledDrafts.set('s1', { accountId: 'a1', to: 'ben@example.com, ', cc: '', bcc: '', subject: 'Plans', text: 'See you', attachments: [] })
     await start(server)
     press('k', { metaKey: true })
-    fireEvent.click(await screen.findByText('Edit “Plans” to ben@example.com'))
+    fireEvent.click(await screen.findByText(item('Edit Plans to ben@example.com')))
     await waitFor(() => expect(field('Subject')).toHaveValue('Plans'))
     expect(server.requests('POST unschedule')[0].body).toEqual({ id: 's1' })
     await toasted('No longer scheduled')
@@ -1648,9 +1650,9 @@ describe('search and the palette', () => {
     ]
     await start(server)
     press('k', { metaKey: true })
-    const late = (await screen.findByText('Edit “(no subject)” to ben@example.com')).closest('.palette-item')!
+    const late = (await screen.findByText(item('Edit (no subject) to ben@example.com'))).closest('.palette-item')!
     expect(late).toHaveTextContent('Not sent yet: Connection refused')
-    expect(screen.getByText('Edit “Plans” to anna@example.com').closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
+    expect(screen.getByText(item('Edit Plans to anna@example.com')).closest('.palette-item')).toHaveTextContent(`Scheduled for ${inSentence(new Date(day(30)))}`)
   })
 
   it('shows the shortcuts with ?, and Escape closes them', async () => {
@@ -2316,6 +2318,59 @@ describe('sending', () => {
   })
 })
 
+describe('mailing lists', () => {
+  const talk = { id: 'talk.shop.example', name: 'Shop Talk', post: 'talk@shop.example' }
+
+  /** Reads the newsletter, which came through Shop Talk. */
+  async function readSale(server: FakeServer, list: Partial<typeof talk> | null = talk) {
+    if (list) server.bodies.set('<sale@test>', { list: list as typeof talk })
+    await start(server)
+    press('j')
+    press('j')
+    press('Enter')
+    await screen.findByText('Text of Autumn sale')
+  }
+
+  it('says after the sender which list a message came through', async () => {
+    await readSale(inbox())
+    expect(await within(reading() as HTMLElement).findByText('via Shop Talk')).toBeInTheDocument()
+  })
+
+  it('replies to the list with ⇧L, at the address it takes mail at', async () => {
+    await readSale(inbox())
+    await within(reading() as HTMLElement).findByText('via Shop Talk')
+    press('L', { shiftKey: true })
+    await waitFor(() => expect(field('To')?.value).toBe('Shop Talk <talk@shop.example>'))
+    expect(field('Subject')?.value).toBe('Re: Autumn sale')
+  })
+
+  it('says so where there is no list to reply to, or it takes no mail', async () => {
+    await readSale(inbox(), null)
+    press('L', { shiftKey: true })
+    await toasted('This conversation didn’t come through a mailing list.')
+    cleanup()
+    await readSale(inbox(), { id: talk.id, name: talk.name })
+    press('L', { shiftKey: true })
+    await toasted('Shop Talk takes no replies: only its owners write to it.')
+    expect(field('To')).toBeUndefined()
+  })
+
+  it('mutes the list from ⌘K, which marks the conversation done, and unmutes it', async () => {
+    const server = inbox()
+    await readSale(server)
+    await within(reading() as HTMLElement).findByText('via Shop Talk')
+    command('Mute the list Shop Talk')
+    await toasted('Muted Shop Talk and marked its mail done')
+    expect(server.requests('POST mute')[0].body.list).toEqual({ accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' })
+    expect(subjects()).not.toContain('Autumn sale')
+
+    press('z')
+    await toasted('Moved back')
+    expect(server.requests('POST unmute')[0].body).toEqual({ list: { accountId: 'a1', id: 'talk.shop.example', name: 'Shop Talk' } })
+    expect(server.muted).toEqual([])
+  })
+})
+
 describe('unsubscribing', () => {
   it('unsubscribes with ⌘U and marks it done', async () => {
     const server = await start()
@@ -2905,7 +2960,7 @@ describe('offline', () => {
     await toasted('Not sent yet: me@example.com can’t be reached. It goes once it can.')
     await waitFor(() => expect(server.requests('GET scheduled')).toHaveLength(2))
     press('k', { metaKey: true })
-    expect(screen.getByText('Edit “Re: Quarterly numbers” to Ben Okafor <ben@example.com>').closest('.palette-item')).toHaveTextContent('Waiting for me@example.com to send')
+    expect(screen.getByText(item('Edit Re: Quarterly numbers to Ben Okafor <ben@example.com>')).closest('.palette-item')).toHaveTextContent('Waiting for me@example.com to send')
   })
 })
 

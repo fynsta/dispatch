@@ -1839,8 +1839,12 @@ main {
   text-overflow: ellipsis;
 }
 
+.who .via,
 .who .unsubscribe {
   margin-left: var(--s2);
+}
+
+.who .unsubscribe {
   text-decoration: underline;
   text-underline-offset: 2px;
 }

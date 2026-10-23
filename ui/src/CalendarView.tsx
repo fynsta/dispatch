@@ -6,6 +6,7 @@ import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
 import { ContextMenu } from './ContextMenu'
+import { named } from './Palette'
 import { titled, useKey } from './keys'
 import { tasksOnDay } from './tasks'
 import { DayTasks, type TaskActions, type TaskData } from './TasksView'
@@ -631,7 +632,7 @@ export function EventMenu({
       ? [
           {
             id: 'event-join',
-            label: t('Join {meeting}', { meeting: meetingName(event.meeting) }),
+            ...named('Join {meeting}', { meeting: meetingName(event.meeting) }),
             group: 'Event',
             run: () => void window.open(event.meeting!, '_blank', 'noreferrer'),
           },

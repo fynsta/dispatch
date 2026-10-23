@@ -23,7 +23,7 @@ describe('t', () => {
   })
 })
 
-// Every text the app marks for translating, from its source: t('…'), tn(n, '…', '…'), tx('…'), phrase('…'). Read from
+// Every text the app marks for translating, from its source: t('…'), tn(n, '…', '…'), tx('…'), named('…'), phrase('…'). Read from
 // the disk rather than through import.meta.glob, whose list Vitest's cache keeps after a file is added.
 const SRC = join(process.cwd(), 'ui/src/')
 const files = (dir: string): string[] =>
@@ -35,7 +35,7 @@ const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\x60((?:[^\x6
 const unescape = (s: string) => s.replace(/\\(.)/g, '$1')
 const marked = new Map<string, string>() // text → the file that has it
 for (const [file, source] of Object.entries(SOURCES)) {
-  for (const m of source.matchAll(new RegExp(String.raw`\b(?:t|tx|phrase)\(\s*(?:${LITERAL})`, 'g')))
+  for (const m of source.matchAll(new RegExp(String.raw`\b(?:t|tx|named|phrase)\(\s*(?:${LITERAL})`, 'g')))
     marked.set(unescape(m[1] ?? m[2] ?? m[3]), file)
   for (const m of source.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*(?:${LITERAL})\s*,\s*(?:${LITERAL})`, 'g'))) {
     marked.set(unescape(m[1] ?? m[2] ?? m[3]), file)
@@ -66,7 +66,7 @@ describe('the German table', () => {
   })
 
   it('marks no text built from pieces, which no table could have', () => {
-    const built = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\b(?:t|tn|tx|phrase)\(\s*`[^`]*\$\{/g)].map(() => file))
+    const built = Object.entries(SOURCES).flatMap(([file, source]) => [...source.matchAll(/\b(?:t|tn|tx|named|phrase)\(\s*`[^`]*\$\{/g)].map(() => file))
     expect(built).toEqual([])
   })
 })

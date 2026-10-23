@@ -61,7 +61,8 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | Clear Trash | `/api/folders/empty`, `mail.js` (`emptyFolder`) | `App.tsx` (`clearTrash`, `trashOfView`), `MessageList.tsx` (`banner`), `Confirm.tsx` |
 | Deleting for good from Trash, held keys, the selection pinned | `mail.js` (`expunge`, safe without UIDPLUS) | `App.tsx` (`remove`, `ONCE`, `movedUnder`), `Confirm.tsx` (`waiting`, `ARMING`) |
 | Snooze, send later, remind if no reply | `schedule.js` | `times.ts`, `When.tsx`, `App.tsx` (`snooze`) |
-| Mute | `mute.js` | `App.tsx` (`toggleMute`) |
+| Mute, and muting a mailing list (an entry with its List-Id) | `mute.js`, `mail.js` (`inList`) | `App.tsx` (`toggleMute`, `toggleMuteList`, `listCommands`) |
+| Mailing lists: List-Id and List-Post read, "via" a list after the sender, ⇧L replying to it | `lists.js` (`listOf`, `listIdOf`), `mail.js` (`summaries`' `list`), `sources.js` (`message`'s `list`) | `drafts.ts` (`replyDraft`'s `list`), `Reader.tsx` (`lists`), `App.tsx` (`reply`, `mailingListOf`) |
 | Block a sender | `block.js` | `App.tsx` (`personCommands`) |
 | Unsubscribe from lists (⌘U) | `unsubscribe.js` | `App.tsx` (`unsubscribe`), `Reader.tsx` (the link beside the sender) |
 | Filters and auto-reply (Gmail, Microsoft, Sieve, own) | `mailbox.js`, `sieve.js`, `rules.js` (Dispatch's own) | `Mailbox.tsx` |

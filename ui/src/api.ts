@@ -179,6 +179,8 @@ export type Message = {
   attachments: { index: number; filename: string; contentType: string; size: number; locked?: boolean }[]
   /** Whether it came through a list that says how to unsubscribe. */
   unsubscribe: boolean
+  /** The mailing list it came through, by its List-Id, and the address that writes to it where it takes mail (List-Post). */
+  list?: MailingList
   /** The calendar invitation it carries, or an answer to one. */
   invite?: Invite | null
   /**
@@ -567,7 +569,9 @@ export type Outbox = { offline: string[]; waiting: { id: string; accountId: stri
 /** A sent message that comes back to the inbox at `at` unless someone answers it. */
 export type Reminder = { id: string; at: string; accountId: string; to: string; subject: string }
 /** A muted conversation, by the host's thread ID or the Message-IDs of its messages and of those they answer. */
-export type Muted = { accountId: string; threadId: string | null; ids: string[] }
+export type MailingList = { id: string; name: string; post?: string }
+/** A muted conversation, or with `list` a muted mailing list, by its List-Id, and its `name`. */
+export type Muted = { accountId: string; threadId: string | null; ids: string[]; list?: string; name?: string }
 /** A conversation a saved draft answers: by the Message-IDs it answers, and the host's thread ID where it has one. */
 export type DraftReply = { threadId: string | null; ids: string[] }
 /** Where each account's next page starts: a message number on the server, or `cache:` and how many loaded from the copy. */

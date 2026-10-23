@@ -8,6 +8,7 @@ import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
 import { isReceiptPart, receiptAsked, receiptOf } from './receipts.js'
 import { publicAddress } from './link.js'
+import { listOf } from './lists.js'
 import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
@@ -86,6 +87,7 @@ function mailSource(account) {
       const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const receipt = await receiptOf(parsed)
       const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 })
+      const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       return {
         subject: parsed.subject ?? '',
         from: people(parsed.from)[0] ?? {},
@@ -100,6 +102,8 @@ function mailSource(account) {
         text: parsed.text ?? '',
         // mailparser gathers the List-* headers under 'list'.
         unsubscribe: Boolean(parsed.headers.get('list')?.unsubscribe),
+        // The list it came through, with the address that writes to it; see lists.js.
+        ...(list && { list }),
         ...(invite && { invite }),
         // A meeting it says was called off, to ask the calendars for: see calledOff.
         ...(called && { calledOff: called }),

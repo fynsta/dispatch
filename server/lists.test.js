@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest'
+import { listIdOf, listOf } from './lists.js'
+
+describe('mailing lists', () => {
+  it('reads a list’s ID, name and the address that writes to it', () => {
+    const headers = 'From: anna@example.com\r\nList-Id: "Rust users"\r\n <rust-users.lists.Rust-Lang.org>\r\nList-Post: <mailto:rust-users@lists.rust-lang.org?subject=hi>\r\n'
+    expect(listOf(headers)).toEqual({ id: 'rust-users.lists.rust-lang.org', name: 'Rust users', post: 'rust-users@lists.rust-lang.org' })
+  })
+
+  it('names a list by its ID where it gives no name, and gives no address where it takes no mail', () => {
+    expect(listOf('List-Id: <news.example.com>\r\nList-Post: NO (posting not allowed on this list)\r\n')).toEqual({ id: 'news.example.com', name: 'news.example.com' })
+    expect(listIdOf('List-ID: announce.example.com\r\n')).toBe('announce.example.com')
+  })
+
+  it('finds none in mail that came through no list', () => {
+    expect(listOf('From: anna@example.com\r\nList-Unsubscribe: <mailto:u@example.com>\r\n')).toBeNull()
+    expect(listIdOf('')).toBeNull()
+  })
+})

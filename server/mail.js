@@ -4,6 +4,7 @@ import { getSecret, pgpIdentities, smimeIdentities, woken } from './accounts.js'
 import { graphFolders } from './apis.js'
 import * as cache from './cache.js'
 import { keysOf, learn, learnGossip, learnKey, learnKeyFiles } from './keys.js'
+import { listIdOf } from './lists.js'
 import * as log from './log.js'
 import * as reach from './reach.js'
 import { accessToken } from './oauth.js'
@@ -629,6 +630,11 @@ export function inConversation(account, folder, { threadId, ids = [] }) {
   return findIn(account, folder, threadId ? { threadId } : { or: byId })
 }
 
+/** The messages in `folder` that came through a list, by its List-Id; the host's search finds the ID among the header's words. */
+export async function inList(account, folder, id) {
+  return (await findIn(account, folder, { header: { 'list-id': id } })).filter((m) => m.list === id)
+}
+
 /** The newest of the messages in `folder` that match an ImapFlow search query. */
 function findIn(account, folder, query) {
   return inMailbox(account, folder, async (client) => {
@@ -696,6 +702,8 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       forwarded: m.flags?.has('$Forwarded') ?? false,
       ...(m.labels && { labels: ownLabels(m.labels) }),
       bulk: isBulk(account, m),
+      // The list it came through, by its List-Id, which a muted list is known by.
+      ...withList(m),
       snippet: await snippet(m),
       ...(full && {
         cc: m.envelope?.cc ?? [],
@@ -705,6 +713,11 @@ export function summaries(account, folder, fetched, { full = false } = {}) {
       }),
     })),
   )
+}
+
+const withList = (m) => {
+  const list = listIdOf(m.headers?.toString() ?? '')
+  return list ? { list } : {}
 }
 
 /**

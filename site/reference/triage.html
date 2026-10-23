@@ -35,7 +35,7 @@
             <p>Each key acts on the selected conversation, the open one, or all the picked ones.</p>
             <p>
               A right-click on a conversation in the list offers the same with the mouse, each item with its key beside it: open, mark read or unread, star, done,
-              move, label (on Gmail), snooze, mute, make a task, unsubscribe, mark as spam and delete. It selects the conversation first; on one of the picked
+              move, label (on Gmail), snooze, mute, mute the list it came through, make a task, unsubscribe, mark as spam and delete. It selects the conversation first; on one of the picked
               ones it acts on all of them. Only a conversation has this menu: a right-click on empty space shows none. Like every menu in Dispatch, it
               grows out of the pointer and fades once you pick something; with macOS set to reduce motion, it simply appears.
             </p>
@@ -51,6 +51,7 @@
                 <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
                 <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and whatever comes in for it later goes straight to Done, read, also what came while Dispatch was closed. Moving it back to the inbox unmutes it.</td></tr>
                 <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers: with one click where they allow it, else by mail, else by opening their page. The conversation is then marked done. A message that came through a list also says <strong>Unsubscribe</strong> beside its sender’s address, which does the same.</td></tr>
+                <tr><td>⌘K</td><td><strong>Mute the list</strong> a conversation came through, rather than the conversation: its mail in the inbox is marked done, and whatever the list sends later goes straight to Done, read. A message that came through a list says which after its sender’s address, “via Rust users”. ⌘K → <strong>Unmute</strong> the list lets its mail in again.</td></tr>
                 <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last Done, Delete, move, label, star or read change, and a send for five seconds after it, or as long as Settings → General says. <kbd>⌘Z</kbd> does the same.</td></tr>
               </tbody>
             </table>

@@ -63,7 +63,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
             onMouseEnter={(e) => e.currentTarget.focus()}
             onClick={() => (onClose(), item.run())}
           >
-            {item.label}
+            {item.shown ?? item.label}
             {withKeys && item.keys && <kbd>{shown(item.keys)}</kbd>}
           </button>
         </Fragment>

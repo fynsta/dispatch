@@ -101,6 +101,11 @@ describe('replyDraft', () => {
     expect(draft.cc).toBe('Ben <ben@example.com>, carla@example.com')
   })
 
+  it('replies to the list at its List-Post address, copying nobody', () => {
+    const draft = replyDraft('list', message({ list: { id: 'lunch.example.com', name: 'Lunch club', post: 'lunch@example.com' }, replyTo: [anna] }), account)
+    expect(draft).toMatchObject({ to: 'Lunch club <lunch@example.com>', cc: '', subject: 'Re: Lunch', inReplyTo: '<2@x>' })
+  })
+
   it('leaves Cc empty on a plain reply', () => {
     expect(replyDraft('reply', message(), account).cc).toBe('')
   })
