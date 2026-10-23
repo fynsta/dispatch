@@ -3,7 +3,7 @@
 // two things Dispatch asks of the key: a signature, and opening the key an encrypted message came with. The key never
 // leaves the Keychain, so macOS decides whether Dispatch may use it: it asks the user once, with "Always Allow".
 // One command a run, its input as JSON on stdin and its answer as JSON on stdout; a refusal is { "error", "code" } and
-// exit status 1. DISPATCH_KEYCHAIN names a keychain file to look in alone, as tests do, in place of the user's own.
+// exit status 1. In the test build (-D TESTING), DISPATCH_KEYCHAIN names a keychain file to look in alone, in place of the user's own.
 //
 //   identities                              → [{ certificate }]: base64 DER, those with a key that can sign or decrypt
 //   certificates                            → [{ certificate }]: every certificate there, base64 DER, which an identity's chain is made of
@@ -32,17 +32,26 @@ func input() -> [String: Any] {
   return object
 }
 
+// Only the build the tests use (-D TESTING, dispatch-keychain-test) looks in a keychain file of its own, which no newer
+// call opens; the one in the app has none of this.
+#if TESTING
+func limitToTestKeychain(_ query: inout [String: Any]) {
+  guard let path = ProcessInfo.processInfo.environment["DISPATCH_KEYCHAIN"] else { return }
+  var keychain: SecKeychain?
+  guard SecKeychainOpen(path, &keychain) == errSecSuccess, let keychain = keychain else { refuse("That keychain can’t be opened.") }
+  query[kSecMatchSearchList as String] = [keychain]
+}
+#else
+func limitToTestKeychain(_ query: inout [String: Any]) {}
+#endif
+
 func identities() -> [SecIdentity] {
   var query: [String: Any] = [
     kSecClass as String: kSecClassIdentity,
     kSecMatchLimit as String: kSecMatchLimitAll,
     kSecReturnRef as String: true,
   ]
-  if let path = ProcessInfo.processInfo.environment["DISPATCH_KEYCHAIN"] {
-    var keychain: SecKeychain?
-    guard SecKeychainOpen(path, &keychain) == errSecSuccess, let keychain = keychain else { refuse("That keychain can’t be opened.") }
-    query[kSecMatchSearchList as String] = [keychain]
-  }
+  limitToTestKeychain(&query)
   var found: CFTypeRef?
   guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let list = found as? [SecIdentity] else { return [] }
   return list
@@ -81,11 +90,7 @@ func certificates() -> [Data] {
     kSecMatchLimit as String: kSecMatchLimitAll,
     kSecReturnRef as String: true,
   ]
-  if let path = ProcessInfo.processInfo.environment["DISPATCH_KEYCHAIN"] {
-    var keychain: SecKeychain?
-    guard SecKeychainOpen(path, &keychain) == errSecSuccess, let keychain = keychain else { refuse("That keychain can’t be opened.") }
-    query[kSecMatchSearchList as String] = [keychain]
-  }
+  limitToTestKeychain(&query)
   var found: CFTypeRef?
   guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let list = found as? [SecCertificate] else { return [] }
   return list.map { SecCertificateCopyData($0) as Data }

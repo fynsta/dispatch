@@ -93,7 +93,8 @@ describe('what an identity is for', () => {
 })
 
 // The real helper, against a keychain of its own in a temporary folder: never the user's.
-const built = join(import.meta.dirname, '..', 'dist', 'helper', 'dispatch-keychain')
+// The test build, which alone can look in a keychain file of its own; the app's has no such branch.
+const built = join(import.meta.dirname, '..', 'dist', 'helper', 'dispatch-keychain-test')
 describe.skipIf(process.platform !== 'darwin' || !existsSync(built))('with the macOS Keychain', () => {
   const store = join(folder, 'scratch.keychain-db')
   beforeAll(() => {
@@ -103,9 +104,11 @@ describe.skipIf(process.platform !== 'darwin' || !existsSync(built))('with the m
     writeFileSync(join(folder, 'alice.p12'), alice.p12('secret', '3des'))
     security('import', join(folder, 'alice.p12'), '-k', store, '-P', 'secret', '-A')
     security('set-key-partition-list', '-S', 'apple-tool:,apple:,unsigned:', '-s', '-k', 'scratch', store)
+    process.env.DISPATCH_KEYCHAIN_HELPER = built
     process.env.DISPATCH_KEYCHAIN = store
   })
   afterAll(() => {
+    delete process.env.DISPATCH_KEYCHAIN_HELPER
     delete process.env.DISPATCH_KEYCHAIN
     try {
       execFileSync('/usr/bin/security', ['delete-keychain', store], { stdio: 'pipe' })
