@@ -3532,7 +3532,7 @@ describe('AI', () => {
     const card = () => screen.getByRole('dialog')
     expect(await screen.findByRole('dialog', { name: 'AI, with your own key' })).toHaveTextContent('1 of 6')
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
-    expect(screen.getByRole('dialog', { name: 'Ask your mail' })).toHaveTextContent('From the list, ⌘J asks all your mail a question')
+    expect(screen.getByRole('dialog', { name: 'Ask your mail' })).toHaveTextContent('In the list, ⌘J asks all your mail a question')
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('dialog', { name: 'Write with AI' })).toBeInTheDocument()

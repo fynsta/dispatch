@@ -359,12 +359,12 @@ function Trouble({ d, voice, onVoice, onSetup }: { d: Dictation; voice: VoiceSta
       <>
         <span className="said">
           {voice?.engines.whisper
-            ? tx('How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; it works offline, and nothing you say leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.', {
+            ? tx('How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; works offline, nothing leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.', {
                 whisper: <b key="whisper">Whisper</b>,
                 size: megabytes(turbo),
                 provider: <b key="provider">{t('A speech provider')}</b>,
               })
-            : t('Dictation here goes through a speech provider, such as Groq or Mistral, with your own key: your voice goes there, only while you dictate.')}
+            : t('Dictation goes through a speech provider such as Groq or Mistral, with your key, only while you dictate.')}
         </span>
         {downloading}
         {progress === null && voice?.engines.whisper && (
@@ -553,7 +553,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
     <div className="dictation-settings">
       <h3>{t('Dictation')}</h3>
       <Switch label={t('Dictate with {key}', { key: shown('⌘D') })} checked={state.on} onChange={(on) => save({ on })} />
-      <Hint>{t('In a message, and reading, to start a reply. Tapped, it listens until you press it again; held, until you let go.')}</Hint>
+      <Hint>{t('In a message, and when reading to start a reply. Tap to start and stop, or hold while you speak.')}</Hint>
 
       {state.on && (
         <>
@@ -590,7 +590,7 @@ export function DictationSettings({ state, ai, onChange }: { state: VoiceState; 
           <Choice label={t('Recognise speech with')} value={state.engine ?? ('' as VoiceEngine)} options={engines.map((e) => [e, engineName(e)])} onChange={(engine) => save({ engine })} />
           <Hint>
             {state.engine === 'provider'
-              ? t('Your voice goes to the provider you pick, with your key, and only while you dictate, with the names of the people in the conversation, so they come out right. Nothing of the mail goes with it.')
+              ? t('Your voice goes to your provider with your key, only while you dictate, with the names of the people in the conversation so they come out right. None of the mail goes with it.')
               : computer(t('On this Mac: nothing you say leaves it, also offline.'))}
           </Hint>
 

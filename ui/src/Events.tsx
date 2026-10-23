@@ -666,7 +666,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
             return setDialog({
               name: 'confirm',
               title: t('Decline {event}?', { event: named(event) }),
-              detail: t('Only {organizer} can delete it. Declining tells them you are not coming, and it stays in your calendar, struck through.', { organizer: organizerOf(event) }),
+              detail: t('Only {organizer} can delete it. Declining tells them; it stays struck through in your calendar.', { organizer: organizerOf(event) }),
               confirm: t('Decline'),
               onConfirm: () => actions.answer(event, 'declined'),
             })

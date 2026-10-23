@@ -1,6 +1,6 @@
 export default {
-  'Signing in to {provider} again asks for it. At work or school, your organisation’s admin may have to approve it first.':
-    'Eine erneute Anmeldung bei {provider} fragt danach. In der Arbeit oder Schule muss der Admin deiner Organisation es eventuell erst genehmigen.',
+  'Signing in to {provider} again asks for it. At work or school, an admin may need to approve it.':
+    'Eine erneute Anmeldung bei {provider} fragt danach. In Arbeit oder Schule muss vielleicht ein Admin es genehmigen.',
   'Signing in to {provider} again asks for it.': 'Eine erneute Anmeldung bei {provider} fragt danach.',
   'Waiting for {provider}…': 'Warten auf {provider} …',
   'Sign in to {provider} again': 'Erneut bei {provider} anmelden',

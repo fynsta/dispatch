@@ -273,21 +273,21 @@ export default {
   Help: 'Hilfe',
   'Set up AI': 'KI einrichten',
   'AI, with your own key': 'KI, mit deinem eigenen Schlüssel',
-  'Dispatch writes, sums up and answers questions about your mail with a model you pick, through your own key, or one on this Mac. Only what you ask about is sent. Set it up first, or see what it does.':
-    'Dispatch schreibt, fasst zusammen und beantwortet Fragen zu deinen E-Mails mit einem Modell deiner Wahl, über deinen eigenen Schlüssel, oder mit einem auf diesem Mac. Gesendet wird nur, wonach du fragst. Richte sie zuerst ein, oder sieh dir an, was sie kann.',
-  'From the list, {key} asks all your mail a question, such as “when does my lease end?”. The answer names the messages it comes from.':
-    'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“. Die Antwort nennt die Nachrichten, aus denen sie stammt.',
+  'Write, summarize and ask about your mail with your own key or a model on this Mac. Only what you ask about is sent. Set it up first, or see what it does.':
+    'Schreibe, fasse zusammen und frage zu deinen E-Mails, mit eigenem Schlüssel oder einem Modell auf diesem Mac. Gesendet wird nur, wonach du fragst. Richte es zuerst ein, oder sieh dir an, was es kann.',
+  'In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.':
+    'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“. Die Antwort nennt ihre Quellen.',
   'A conversation in three lines': 'Eine Unterhaltung in drei Zeilen',
   'Open a conversation with {key} to sum it up.': 'Öffne eine Unterhaltung mit {key}, um sie zusammenzufassen.',
   'Sum it up': 'Zusammenfassen',
   'Press {key}: what it is about, where it stands, and what is asked of you.': 'Drück {key}: worum es geht, wo es steht und worum du gebeten wirst.',
   'Ask about it': 'Frag danach',
-  'Ask anything about the conversation on the line below the summary, and Suggest tasks finds what it asks of you.':
-    'Frag in der Zeile unter der Zusammenfassung alles zur Unterhaltung, und Aufgaben vorschlagen findet, worum sie dich bittet.',
+  'Ask about the conversation below the summary. Suggest tasks finds what it asks of you.':
+    'Frag unter der Zusammenfassung zur Unterhaltung. Aufgaben vorschlagen findet, worum sie dich bittet.',
   'In a conversation, {key} sums it up, and takes questions about it.': 'In einer Unterhaltung fasst {key} sie zusammen und nimmt Fragen dazu an.',
   'Write with AI': 'Mit KI schreiben',
-  'In a message, {key} writes it from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. It is yours to read before you send it.':
-    'In einer Nachricht schreibt {key} sie aus einer Zeile, was drinstehen soll, oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch. Du liest sie, bevor du sie sendest.',
+  'In a message, {key} writes from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. You read it before it goes.':
+    'In einer Nachricht schreibt {key} aus einer Zeile, was drinstehen soll, oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch. Du liest es, bevor es rausgeht.',
   'Search as you’d say it': 'Suchen, wie du es sagen würdest',
   'Search with {key}, then type ? and what you want: “? invoices from last spring with a PDF”.': 'Such mit {key}, dann tipp ? und was du willst: „? Rechnungen vom letzten Frühling mit PDF“.',
   'Settings → AI': 'Einstellungen → KI',

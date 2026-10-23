@@ -153,10 +153,10 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     <Sheet title={title} onClose={onClose}>
       <p className="muted small">
         {keepers.length > 1
-          ? t('Each account’s mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.')
+          ? t('Each account’s mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.')
           : keepers[0] === 'sieve'
-            ? t('Your mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.')
-            : t('{app} sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.', { app: KEEPER[keepers[0]] })}
+            ? t('Your mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.')
+            : t('{app} sends it, even with Dispatch closed. Each sender gets it once in a few days.', { app: KEEPER[keepers[0]] })}
       </p>
       {without.length > 0 && <p className="muted small">{t('Not for {accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
       {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
@@ -234,7 +234,7 @@ const WHERE = {
   google: phrase('Gmail keeps them and sorts new mail with them, whether Dispatch is open or not.'),
   microsoft: phrase('Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.'),
   sieve: phrase('Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.'),
-  dispatch: phrase('Your mail server keeps no filters, so Dispatch runs them: on new mail while it is open, and on what came while it was closed when it next starts.'),
+  dispatch: phrase('Your mail server keeps no filters, so Dispatch runs them on new mail, and at start on what came while it was closed.'),
 }
 
 const WHEN_FIELDS = [

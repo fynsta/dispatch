@@ -81,7 +81,8 @@ export default {
   'Only {organizer} can change {event}. You can answer it, or ⌘D copies it into an event of your own.': 'Nur {organizer} kann {event} ändern. Du kannst darauf antworten, oder ⌘D kopiert es in ein eigenes Ereignis.',
   'You already said no to {event}. Only {organizer} can delete it.': 'Du hast {event} schon abgesagt. Nur {organizer} kann es löschen.',
   'Decline {event}?': '{event} absagen?',
-  'Only {organizer} can delete it. Declining tells them you are not coming, and it stays in your calendar, struck through.': 'Nur {organizer} kann es löschen. Mit deiner Absage erfährt die Person, dass du nicht kommst; es bleibt durchgestrichen in deinem Kalender.',
+  'Only {organizer} can delete it. Declining tells them; it stays struck through in your calendar.':
+    'Nur {organizer} kann es löschen. Eine Absage erfährt die Person; es bleibt durchgestrichen in deinem Kalender.',
   Decline: 'Absagen',
   'The event was not copied': 'Das Ereignis wurde nicht kopiert',
   'its organizer': 'der Organisator',

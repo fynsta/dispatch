@@ -204,7 +204,7 @@ export function AddressBookSettings({ accounts, onChanged, onClose }: { accounts
         <h2>{t('Address books')}</h2>
         <p className="muted small">
           {t(
-            'Your Google and Outlook contacts come with their accounts. Contacts on a CardDAV server, as iCloud, Fastmail and Nextcloud keep them, join People, the person panel and the addresses suggested as you write as theirs do; a company’s LDAP directory is searched as you type a name.',
+            'Google and Outlook contacts come with their accounts. CardDAV servers (iCloud, Fastmail, Nextcloud) join People and address suggestions; a company’s LDAP directory is searched as you type a name.',
           )}
         </p>
         {books === null && !error && <span className="spinner" />}

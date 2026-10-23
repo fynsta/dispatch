@@ -1,7 +1,7 @@
 export default {
   Feeds: 'Feeds',
-  'RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.':
-    'RSS-, Atom- und JSON-Feeds, unter den Konten in der Seitenleiste. Alle fünf Minuten geladen, solange Dispatch läuft, und auf diesem Mac gespeichert. Gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
+  'RSS, Atom and JSON feeds, below the accounts. Fetched every five minutes, kept on this Mac; read items go after a month unless starred.':
+    'RSS-, Atom- und JSON-Feeds, unter den Konten. Alle fünf Minuten geladen, auf diesem Mac gespeichert; gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
   'You follow no feeds yet.': 'Du folgst noch keinen Feeds.',
   'Name of {feed}': 'Name von {feed}',
   'Fetched {date}': 'Geladen {date}',

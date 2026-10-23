@@ -63,7 +63,7 @@ describe('mail that came back', () => {
     const card = screen.getByRole('note')
     expect(card).toHaveTextContent('test.com takes no mail, or doesn’t exist.')
     expect(card).not.toHaveTextContent('typos')
-    expect(card).toHaveTextContent(/Someone booked “Test and Fynn”, Fri, .* through your booking link and gave this address\. Your calendar sent the invitation, not you\./)
+    expect(card).toHaveTextContent(/Someone booked “Test and Fynn”, Fri, .*, with this address\. Your calendar sent the invitation, not you\./)
     expect(card).not.toHaveTextContent('Your message')
     expect(screen.queryByRole('button', { name: 'Find message' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show in calendar' }))

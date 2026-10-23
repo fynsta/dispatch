@@ -194,7 +194,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
   return (
     <div className="calendars connections">
         <h2>{t('Calendars')}</h2>
-        <p className="muted small">{t('Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.')}</p>
+        <p className="muted small">{t('Accounts’ calendars refresh every five minutes, subscriptions every hour.')}</p>
         {calendars === null && !error && <span className="spinner" />}
 
         {shown.map((account) => {

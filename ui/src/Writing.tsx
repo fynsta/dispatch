@@ -9,9 +9,9 @@ import { Hint, Switch } from './Settings'
 
 /** Whose languages spelling is checked in. */
 const SPELLING = {
-  mac: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are macOS’s.'),
-  windows: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it. The languages are Windows’.'),
-  linux: phrase('Underlines misspelled words in the subject and the message. Right-click one for suggestions, or to learn it.'),
+  mac: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are macOS’s.'),
+  windows: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it. The languages are Windows’.'),
+  linux: phrase('Underlines misspelled words. Right-click one for suggestions or to learn it.'),
 }
 
 type Writing = Required<Pick<Settings, 'signatures' | 'snippets'>>
@@ -82,7 +82,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
 
       <h3>{t('Snippets')}</h3>
       <p className="muted small">
-        {tx('Type {key} and a snippet’s name in a message to put it in. {placeholder} becomes the first recipient’s first name.', {
+        {tx('Type {key} and a snippet’s name to insert it. {placeholder} becomes the first recipient’s first name.', {
           key: <kbd key="key">;</kbd>,
           placeholder: <code key="placeholder">{'{first_name}'}</code>,
         })}
@@ -108,7 +108,7 @@ export function WritingSettings({ accounts, settings, templates, onSave, onSpell
 
       <h3>{t('Templates')}</h3>
       <p className="muted small">
-        {tx('A whole message to start from, with its recipients, subject and files. Save one with Template in the composer; type {key} and its name in a message, or pick it in {palette}, to use it.', {
+        {tx('A whole message to start from, with recipients, subject and files. Save one with Template in the composer; use it with {key} and its name, or in {palette}.', {
           key: <kbd key="key">;</kbd>,
           palette: <kbd key="palette">{shown('⌘K')}</kbd>,
         })}

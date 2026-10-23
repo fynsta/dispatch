@@ -77,8 +77,8 @@ export default {
   'Its text and files go in files that open with {password}': 'Text und Dateien kommen in Dateien, die sich mit {password} öffnen',
   Copied: 'Kopiert',
   Copy: 'Kopieren',
-  'Send them the password another way, as a text or a call. Dispatch doesn’t keep it, and your copy in Sent opens with it too.':
-    'Gib ihnen das Passwort auf anderem Weg, per SMS oder Anruf. Dispatch behält es nicht, und auch deine Kopie in „Gesendet“ öffnet sich nur damit.',
+  'Send the password another way, by text or call. Dispatch doesn’t keep it; your copy in Sent needs it too.':
+    'Gib ihnen das Passwort auf anderem Weg, per SMS oder Anruf. Dispatch behält es nicht; auch deine Kopie in „Gesendet“ braucht es.',
   'Send it as it is': 'So senden, wie sie ist',
   'Protect it with a password, for people encryption can’t reach': 'Mit einem Passwort schützen, für alle, die Verschlüsselung nicht erreicht',
   Password: 'Passwort',

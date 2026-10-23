@@ -38,7 +38,7 @@ export function FeedSettings({
     <div className="feeds">
       <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
       <Hint>
-        {computer(t('RSS, Atom and JSON feeds, below the accounts in the sidebar. Fetched every five minutes while Dispatch runs, and kept on this Mac. Read items go after a month, unless starred.'))}
+        {computer(t('RSS, Atom and JSON feeds, below the accounts. Fetched every five minutes, kept on this Mac; read items go after a month unless starred.'))}
       </Hint>
       {on && onBehind && (
         <>

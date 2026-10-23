@@ -13,8 +13,8 @@ export default {
   'Unsubscribe from {name}': '{name} abbestellen',
   'Close  Esc': 'Schließen  Esc',
   Calendars: 'Kalender',
-  'Accounts’ calendars are fetched every five minutes while Dispatch runs, and subscriptions every hour.':
-    'Die Kalender der Konten werden alle fünf Minuten geladen, solange Dispatch läuft, Abonnements jede Stunde.',
+  'Accounts’ calendars refresh every five minutes, subscriptions every hour.':
+    'Kalender der Konten aktualisieren sich alle fünf Minuten, Abonnements stündlich.',
   'No calendars yet.': 'Noch keine Kalender.',
   'Stop showing its calendars': 'Seine Kalender nicht mehr zeigen',
   'Show its calendars': 'Seine Kalender zeigen',

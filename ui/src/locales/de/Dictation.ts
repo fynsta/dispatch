@@ -13,11 +13,11 @@ export default {
   'Open Settings': 'Einstellungen öffnen',
   Stop: 'Stopp',
   Downloaded: 'Geladen',
-  'How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; it works offline, and nothing you say leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.':
-    'Wie soll Dispatch dich hören? {whisper}: ein Modell von {size}, einmal geladen; es funktioniert offline, und nichts, was du sagst, verlässt diesen Computer. {provider}, etwa Groq oder Mistral: deine Stimme geht mit deinem Schlüssel dorthin, nur solange du diktierst.',
+  'How should Dispatch hear you? {whisper}: a model of {size}, downloaded once; works offline, nothing leaves this computer. {provider}, such as Groq or Mistral: your voice goes there with your key, only while you dictate.':
+    'Wie soll Dispatch dich hören? {whisper}: ein Modell von {size}, einmal geladen; funktioniert offline, nichts verlässt diesen Computer. {provider}, etwa Groq oder Mistral: deine Stimme geht mit deinem Schlüssel dorthin, nur solange du diktierst.',
   'A speech provider': 'Ein Sprachdienst',
-  'Dictation here goes through a speech provider, such as Groq or Mistral, with your own key: your voice goes there, only while you dictate.':
-    'Diktieren läuft hier über einen Sprachdienst wie Groq oder Mistral, mit deinem eigenen Schlüssel: Deine Stimme geht dorthin, nur solange du diktierst.',
+  'Dictation goes through a speech provider such as Groq or Mistral, with your key, only while you dictate.':
+    'Diktieren läuft über einen Sprachdienst wie Groq oder Mistral, mit deinem Schlüssel, nur solange du diktierst.',
   'Download Whisper': 'Whisper laden',
   'Use a speech provider': 'Einen Sprachdienst nutzen',
   'Whisper needs its speech model, {size}, downloaded once. Nothing you say leaves this Mac.':
@@ -35,16 +35,16 @@ export default {
   'Whisper on this computer': 'Whisper auf diesem Computer',
   'Whisper, also for mixed languages': 'Whisper, auch für gemischte Sprachen',
   'Dictate with {key}': 'Mit {key} diktieren',
-  'In a message, and reading, to start a reply. Tapped, it listens until you press it again; held, until you let go.':
-    'In einer Nachricht, und beim Lesen, um eine Antwort zu beginnen. Kurz gedrückt hört es zu, bis du nochmal drückst; gehalten, bis du loslässt.',
+  'In a message, and when reading to start a reply. Tap to start and stop, or hold while you speak.':
+    'In einer Nachricht und beim Lesen, um eine Antwort zu beginnen. Kurz drücken startet und stoppt, halten diktiert, solange du hältst.',
   Languages: 'Sprachen',
   'On this Mac': 'Auf diesem Mac',
   'Download it in System Settings → Keyboard → Dictation.': 'Lade sie in den Systemeinstellungen → Tastatur → Diktat.',
   'macOS can’t hear it': 'macOS kann sie nicht hören',
   'The conversation’s to begin with; {key} switches.': 'Zuerst die der Unterhaltung; {key} wechselt.',
   'Recognise speech with': 'Sprache erkennen mit',
-  'Your voice goes to the provider you pick, with your key, and only while you dictate, with the names of the people in the conversation, so they come out right. Nothing of the mail goes with it.':
-    'Deine Stimme geht an den Dienst, den du wählst, mit deinem Schlüssel und nur, solange du diktierst, mit den Namen der Leute in der Unterhaltung, damit sie richtig ankommen. Nichts von der E-Mail geht mit.',
+  'Your voice goes to your provider with your key, only while you dictate, with the names of the people in the conversation so they come out right. None of the mail goes with it.':
+    'Deine Stimme geht mit deinem Schlüssel an deinen Dienst, nur solange du diktierst, mit den Namen der Leute in der Unterhaltung, damit sie richtig ankommen. Von der E-Mail geht nichts mit.',
   'On this Mac: nothing you say leaves it, also offline.': 'Auf diesem Mac: Nichts, was du sagst, verlässt ihn, auch offline.',
   'Whisper’s model': 'Whispers Modell',
   'Accurate, {size}': 'Genau, {size}',

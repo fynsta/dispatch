@@ -14,12 +14,12 @@ export default {
   'Asking the mail servers…': 'Mailserver werden gefragt …',
   'This mail server doesn’t let apps set an auto-reply. Its website may have one.': 'Dieser Mailserver lässt Apps keine automatische Antwort einrichten. Vielleicht geht es auf seiner Website.',
   '{accounts}: the mail server doesn’t let apps set an auto-reply.': '{accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',
-  'Each account’s mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.':
-    'Der Mailserver jedes Kontos sendet sie, auch wenn Dispatch geschlossen ist, und aus deinen anderen Mail-Apps. Jeder Absender bekommt sie einmal in ein paar Tagen.',
-  'Your mail server sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.':
-    'Dein Mailserver sendet sie, auch wenn Dispatch geschlossen ist, und aus deinen anderen Mail-Apps. Jeder Absender bekommt sie einmal in ein paar Tagen.',
-  '{app} sends it, also while Dispatch is closed and from your other mail apps. Each sender gets it once in a few days.':
-    '{app} sendet sie, auch wenn Dispatch geschlossen ist, und aus deinen anderen Mail-Apps. Jeder Absender bekommt sie einmal in ein paar Tagen.',
+  'Each account’s mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.':
+    'Der Mailserver jedes Kontos sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
+  'Your mail server sends it, even with Dispatch closed. Each sender gets it once in a few days.':
+    'Dein Mailserver sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
+  '{app} sends it, even with Dispatch closed. Each sender gets it once in a few days.':
+    '{app} sendet sie, auch bei geschlossenem Dispatch. Jeder Absender bekommt sie einmal in ein paar Tagen.',
   'Not for {accounts}: the mail server doesn’t let apps set an auto-reply.': 'Nicht für {accounts}: Der Mailserver lässt Apps keine automatische Antwort einrichten.',
   'Send an auto-reply': 'Automatische Antwort senden',
   Subject: 'Betreff',
@@ -46,8 +46,8 @@ export default {
   'Outlook keeps them as inbox rules and sorts new mail with them, whether Dispatch is open or not.':
     'Outlook bewahrt sie als Posteingangsregeln auf und sortiert damit neue E-Mails, ob Dispatch offen ist oder nicht.',
   'Your mail server keeps them and sorts new mail with them, whether Dispatch is open or not.': 'Dein Mailserver bewahrt sie auf und sortiert damit neue E-Mails, ob Dispatch offen ist oder nicht.',
-  'Your mail server keeps no filters, so Dispatch runs them: on new mail while it is open, and on what came while it was closed when it next starts.':
-    'Dein Mailserver bewahrt keine Filter auf, also wendet Dispatch sie an: auf neue E-Mails, solange es offen ist, und auf das, was kam, während es geschlossen war, beim nächsten Start.',
+  'Your mail server keeps no filters, so Dispatch runs them on new mail, and at start on what came while it was closed.':
+    'Dein Mailserver bewahrt keine Filter auf, also wendet Dispatch sie auf neue E-Mails an und beim Start auf das, was kam, während es geschlossen war.',
   'anna@example.com or example.com': 'anna@beispiel.de oder beispiel.de',
   'To or Cc': 'An oder Kopie',
   'team@example.com': 'team@beispiel.de',

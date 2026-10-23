@@ -105,7 +105,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   return (
     <div className="calendars connections">
         <h2>{t('Tasks')}</h2>
-        <p className="muted small">{t('Accounts’ lists are fetched every five minutes while Dispatch runs, and what you change goes to them.')}</p>
+        <p className="muted small">{t('Accounts’ lists refresh every five minutes; your changes go to them.')}</p>
         {lists === null && !error && <span className="spinner" />}
 
         {shown.map((account) => {
@@ -165,13 +165,13 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
             </>
           ) : (
             <>
-              <p className="muted small">{t('Your lists from the Reminders app, which iCloud keeps in step with your iPhone. macOS asks once whether Dispatch may see them.')}</p>
+              <p className="muted small">{t('Your lists from Reminders, which iCloud syncs with your iPhone. macOS asks once whether Dispatch may see them.')}</p>
               <button className="ghost" disabled={busy !== null} onClick={showReminders}>
                 <CircleCheck size={15} /> {t('Show your Reminders')}
               </button>
               {refused && (
                 <div className="allow-access">
-                  <p className="muted small">{t('macOS doesn’t let Dispatch see your Reminders. Allow it under Reminders in Privacy & Security, then show them again.')}</p>
+                  <p className="muted small">{t('Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.')}</p>
                   <button type="button" className="primary" onClick={() => api('tasks/reminders/privacy', {})}>
                     {t('Open Privacy & Security')}
                   </button>

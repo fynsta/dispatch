@@ -36,7 +36,7 @@ const APP_PASSWORDS: Partial<Record<Service, { name: string; heading: string; wh
     name: phrase('App-specific password'),
     heading: phrase('iCloud needs an app-specific password, not your Apple Account password'),
     why: phrase(
-      'Apple lets only its own apps sign in with your Apple Account password. Every other mail app, Outlook and Thunderbird included, signs in with an app-specific password you make for it.',
+      'Apple lets only its own apps use your Apple Account password. Other mail apps need an app-specific password.',
     ),
     steps: [
       phrase('Sign in at account.apple.com, with your Apple Account.'),
@@ -171,7 +171,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
           ) : (
             <>
               <p className="muted">
-                {t('This address signs in with {provider}. Your browser opens their sign-in page; Dispatch never sees your password.', { provider: PROVIDER[step.provider] })}
+                {t('Signs in with {provider} in your browser; Dispatch never sees your password.', { provider: PROVIDER[step.provider] })}
               </p>
               {step.error && <div className="error">{step.error}</div>}
               <button
@@ -299,7 +299,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
           <p>
             {app
               ? t(app.why)
-              : t('{service} lets no mail app sign in with the password of its website, Outlook and Thunderbird included: each signs in with an app password you make for it.', { service: hostName })}
+              : t('{service} doesn’t accept its website password in mail apps. Make an app password for Dispatch.', { service: hostName })}
           </p>
           {app ? (
             <ol>
@@ -324,7 +324,7 @@ function PasswordStep({ step, busy, serversWrong, onBack, onSubmit }: PasswordPr
           onBlur={() => setLeft(true)}
         />
       </label>
-      {unlike && app && <p className="small password-warning">{t('That doesn’t look like an app-specific password, which is four groups of four letters, like {example}.', { example: app.example })}</p>}
+      {unlike && app && <p className="small password-warning">{t('That isn’t an app-specific password: four groups of four letters, like {example}.', { example: app.example })}</p>}
       {note && !note.appPassword && (
         <p className="muted small password-note">
           {note.note}

@@ -107,8 +107,8 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
             <span>{t('Sign new mail with it')}</span>
           </label>
           <p className="muted small hint">
-            {shown(t('The composer can send each message signed or not, with ⌘⇧S. Mail encrypted to this certificate opens in Dispatch.'))}
-            {certificate.keychain && ` ${t('Its key stays in your Keychain: macOS asks you once whether Dispatch may use it, and Always Allow stops it.')}`}
+            {shown(t('Sign each message or not with ⌘⇧S in the composer. Encrypted mail opens in Dispatch.'))}
+            {certificate.keychain && ` ${t('Its key stays in your Keychain; macOS asks once whether Dispatch may use it.')}`}
           </p>
           <button type="button" className="ghost" disabled={busy} onClick={remove}>
             {t('Remove certificate')}
@@ -134,8 +134,8 @@ export function CertificateSettings({ account, onChanged }: { account: Account; 
           <p className="muted small hint">
             {t(
               mac
-                ? phrase('A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.')
-                : phrase('A certificate signs your mail, so people can tell it is yours, and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.'),
+                ? phrase('A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one; Keychain Access exports it as a .p12 file.')
+                : phrase('A certificate signs your mail and opens mail encrypted to you. Your school or company may give you one, as a .p12 file.'),
             )}
           </p>
           {identities.length > 0 && (

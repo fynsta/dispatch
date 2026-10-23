@@ -199,7 +199,7 @@ describe('Microsoft calendars', () => {
     const sheet = (await screen.findByRole('heading', { name: 'Calendars' })).parentElement!
     const group = within(sheet).getByRole('heading', { name: 'me@northwind.test' }).parentElement!
     fireEvent.click(within(group).getByRole('button', { name: /Show its calendars/ }))
-    expect(await within(group).findByText(/your organisation’s admin may have to approve it first/, { selector: '.allow-access p' })).toBeTruthy()
+    expect(await within(group).findByText(/an admin may need to approve it/, { selector: '.allow-access p' })).toBeTruthy()
     fireEvent.click(within(group).getByRole('button', { name: 'Sign in to Microsoft again' }))
     await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'microsoft', email: 'me@northwind.test', ask: ['calendars'] }))
   })

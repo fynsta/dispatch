@@ -6,8 +6,8 @@ export default {
   '{name} has no key now, only the palette runs it': '„{name}“ hat jetzt keine Taste mehr, nur die Befehlspalette führt es aus',
   '{name} has its own keys again, no longer {others}’s': '„{name}“ hat wieder seine eigenen Tasten, „{others}“ nicht mehr',
   Shortcuts: 'Kurzbefehle',
-  'Click a key to press another in its place, or + to add one; two keys one after the other, such as {first} {second}, make a sequence.':
-    'Klicke auf eine Taste, um eine andere an ihrer Stelle zu drücken, oder auf +, um eine hinzuzufügen; zwei Tasten nacheinander, etwa {first} {second}, ergeben eine Folge.',
+  'Click a key to replace it, or + to add one. Two keys in a row, like {first} {second}, make a sequence.':
+    'Klicke auf eine Taste, um sie zu ersetzen, oder auf +, um eine hinzuzufügen. Zwei Tasten nacheinander, etwa {first} {second}, ergeben eine Folge.',
   '{esc} stops.': '{esc} bricht ab.',
   '↑ ↓, ↵, {esc} and {tab} always do what they do, and the composer’s keys are the Mac’s.':
     '↑ ↓, ↵, {esc} und {tab} haben immer ihre feste Funktion, und im Editor gelten die Tasten von macOS.',

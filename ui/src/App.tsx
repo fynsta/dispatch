@@ -4117,7 +4117,7 @@ export function App() {
       ? [
           {
             title: t('AI, with your own key'),
-            text: <>{t('Dispatch writes, sums up and answers questions about your mail with a model you pick, through your own key, or one on this Mac. Only what you ask about is sent. Set it up first, or see what it does.')}</>,
+            text: <>{t('Write, summarize and ask about your mail with your own key or a model on this Mac. Only what you ask about is sent. Set it up first, or see what it does.')}</>,
             action: setUpAi,
           },
         ]
@@ -4125,7 +4125,7 @@ export function App() {
     {
       target: '.list',
       title: t('Ask your mail'),
-      text: <>{tx('From the list, {key} asks all your mail a question, such as “when does my lease end?”. The answer names the messages it comes from.', { key: kb('ai') })}</>,
+      text: <>{tx('In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.', { key: kb('ai') })}</>,
       optional: true,
     },
     ...(aiReady
@@ -4147,7 +4147,7 @@ export function App() {
           {
             target: '.ai-panel',
             title: t('Ask about it'),
-            text: <>{t('Ask anything about the conversation on the line below the summary, and Suggest tasks finds what it asks of you.')}</>,
+            text: <>{t('Ask about the conversation below the summary. Suggest tasks finds what it asks of you.')}</>,
             optional: true,
           },
         ]
@@ -4162,7 +4162,7 @@ export function App() {
     {
       target: `header button[aria-label="${t('Compose')}"]`,
       title: t('Write with AI'),
-      text: <>{tx('In a message, {key} writes it from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. It is yours to read before you send it.', { key: kb('ai') })}</>,
+      text: <>{tx('In a message, {key} writes from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. You read it before it goes.', { key: kb('ai') })}</>,
     },
     {
       target: `header .search, header button[aria-label="${t('Search')}"]`,

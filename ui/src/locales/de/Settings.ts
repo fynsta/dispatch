@@ -15,8 +15,8 @@ export default {
   '12 months': '12 Monate',
   '2 years': '2 Jahre',
   All: 'Alle',
-  'Search and offline reading use what is kept: the text of every message, and its HTML with the images in its own parts. Older mail keeps its first lines, and search looks for it on the server. Longer takes more room on this Mac and more time to sync; shorter lets go of what is older at once.':
-    'Suche und Lesen ohne Netz nutzen, was behalten wird: den Text jeder E-Mail und ihr HTML mit den Bildern aus ihren eigenen Teilen. Ältere E-Mails behalten ihre ersten Zeilen, und die Suche sucht sie auf dem Server. Länger braucht mehr Platz auf diesem Mac und mehr Zeit beim Abgleich; kürzer gibt Älteres sofort frei.',
+  'Search and offline reading use what is kept. Older mail keeps only its first lines, and search asks the server for it. Longer takes more room and sync time; shorter lets go of older mail at once.':
+    'Suche und Lesen ohne Netz nutzen, was behalten wird. Ältere E-Mails behalten nur ihre ersten Zeilen, und die Suche fragt den Server. Länger braucht mehr Platz und Abgleichzeit; kürzer gibt Älteres sofort frei.',
   Settings: 'Einstellungen',
   'Search settings': 'Einstellungen durchsuchen',
   'Clear search': 'Suche leeren',
@@ -33,7 +33,8 @@ export default {
   'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   'Check for updates': 'Nach Updates suchen',
   'Update Dispatch automatically': 'Dispatch automatisch aktualisieren',
-  'Dispatch looks for a new version now and then, downloads it in the background and installs it when you quit. It never restarts by itself.': 'Dispatch sucht von Zeit zu Zeit nach einer neuen Version, lädt sie im Hintergrund herunter und installiert sie beim Beenden. Es startet nie von selbst neu.',
+  'Downloads new versions in the background and installs them when you quit. Never restarts by itself.':
+    'Lädt neue Versionen im Hintergrund und installiert sie beim Beenden. Startet nie von selbst neu.',
   'Version {version}': 'Version {version}',
   'Looking for a new version…': 'Suche nach einer neuen Version …',
   'Downloading {version}… {percent}%': '{version} wird geladen … {percent} %',
@@ -55,21 +56,21 @@ export default {
   '{n} seconds': '{n} Sekunden',
   'How long {key} can take a message back after you send it, also a reply from a notification.': 'Wie lange {key} eine E-Mail nach dem Senden zurückholen kann, auch eine Antwort aus einer Mitteilung.',
   'Notify of new mail': 'Bei neuen E-Mails benachrichtigen',
-  'While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.':
-    'Während Dispatch im Hintergrund ist, jeweils mit „Erledigt“ und „Antworten“. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner oder Hinweise, Vorschauen und Fokus regelt macOS unter Systemeinstellungen → Mitteilungen → Dispatch.',
+  'While Dispatch is in the background, with Done and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.':
+    'Solange Dispatch im Hintergrund ist, mit „Erledigt“ und „Antworten“. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Vorschauen und Fokus: Systemeinstellungen → Mitteilungen → Dispatch.',
   'Mail from': 'E-Mails von',
   Everyone: 'Allen',
   'People you’ve written to': 'Personen, denen du geschrieben hast',
-  'People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.':
-    '„Personen, denen du geschrieben hast“ lässt Newsletter, Belege und Fremde aus: Ihre E-Mails kommen weiterhin an, nur ohne Mitteilung.',
+  'People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.':
+    '„Personen, denen du geschrieben hast“ lässt Newsletter, Belege und Fremde aus. Ihre E-Mails kommen trotzdem an, ohne Mitteilung.',
   'Play a sound': 'Ton abspielen',
   Theme: 'Design',
   Light: 'Hell',
   Dark: 'Dunkel',
   'System follows macOS as it changes between light and dark.': 'System folgt macOS, wenn es zwischen hell und dunkel wechselt.',
   'Turn HTML mail dark in the dark theme': 'HTML-E-Mails im dunklen Design abdunkeln',
-  'Either way, the sun or moon at a message’s top right switches it between its own colors and dark ones.':
-    'So oder so wechselt die Sonne oder der Mond oben rechts in einer E-Mail zwischen ihren eigenen Farben und dunklen.',
+  'Either way, the sun or moon at a message’s top right switches between its own colors and dark.':
+    'So oder so wechselt die Sonne oder der Mond oben rechts in einer E-Mail zwischen ihren Farben und dunkel.',
   'Text size': 'Textgröße',
   Small: 'Klein',
   Medium: 'Mittel',
@@ -78,40 +79,40 @@ export default {
   'Rows in the list': 'Zeilen in der Liste',
   Comfortable: 'Großzügig',
   Compact: 'Kompakt',
-  'Comfortable rows show who wrote with their picture, over the subject and the start of the message; compact rows are one line each, about twice as many to the screen.':
-    'Großzügige Zeilen zeigen den Absender mit Bild über dem Betreff und dem Anfang der E-Mail; kompakte Zeilen sind je eine Zeile, etwa doppelt so viele pro Bildschirm.',
+  'Comfortable rows show the sender’s picture over the subject and the start of the message; compact rows are one line, about twice as many.':
+    'Großzügige Zeilen zeigen das Bild des Absenders über Betreff und Anfang der E-Mail; kompakte Zeilen sind eine Zeile, etwa doppelt so viele.',
   'Open mail': 'E-Mails öffnen',
   'In place of the list': 'Anstelle der Liste',
   'To the right of the list': 'Rechts neben der Liste',
   'Below the list': 'Unter der Liste',
-  'To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don’t fit, mail opens in place of the list.':
-    'Rechts oder unten bleibt die Liste neben der Unterhaltung, die du liest; zieh die Kante dazwischen, um die Größe anzupassen. Wo beides nicht passt, öffnen sich E-Mails anstelle der Liste.',
+  'To the right or below, the list stays beside the conversation; drag the edge to resize. Where both don’t fit, mail replaces the list.':
+    'Rechts oder unten bleibt die Liste neben der Unterhaltung; zieh die Kante, um die Größe anzupassen. Wo beides nicht passt, ersetzt die E-Mail die Liste.',
   'All accounts in the sidebar': 'Alle Konten in der Seitenleiste',
-  'With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.':
-    'Mit mehr als einem Konto ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails, Spam und Papierkörbe zusammen, über denen der einzelnen Konten.',
-  'Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.':
-    'Ihre Posteingänge, Entwürfe, gesendeten, zurückgestellten und erledigten E-Mails, Spam und Papierkörbe zusammen, über denen der einzelnen Konten. Ausgeschaltet öffnet Dispatch mit dem Posteingang des ersten Kontos.',
+  'With several accounts, their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own.':
+    'Bei mehreren Konten Posteingänge, Entwürfe, Gesendetes, Zurückgestelltes, Erledigtes, Spam und Papierkörbe zusammen, über denen der einzelnen Konten.',
+  'Their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.':
+    'Posteingänge, Entwürfe, Gesendetes, Zurückgestelltes, Erledigtes, Spam und Papierkörbe zusammen, über denen der einzelnen Konten. Aus öffnet Dispatch den Posteingang des ersten Kontos.',
   Calendar: 'Kalender',
-  'Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.':
-    'Die Kalender deiner Konten und die, denen du folgst, in der Seitenleiste und der Befehlspalette, und der Tag neben den E-Mails. Ausgeschaltet werden sie nicht geladen und ihre Kurzbefehle tun nichts.',
+  'Your calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched and their shortcuts do nothing.':
+    'Deine Kalender und die, denen du folgst, in Seitenleiste und Befehlspalette, und der Tag neben den E-Mails. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts.',
   'Manage calendars': 'Kalender verwalten',
   People: 'Personen',
-  'Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.':
-    'Alle, denen du geschrieben hast, und deine Kontakte, in der Seitenleiste und der Befehlspalette. Die Personenleiste neben einer Unterhaltung bleibt so oder so.',
+  'Everyone you’ve written to and your contacts, in the sidebar and palette. The person panel stays either way.':
+    'Alle, denen du geschrieben hast, und deine Kontakte, in Seitenleiste und Befehlspalette. Die Personenleiste bleibt so oder so.',
   'Address books': 'Adressbücher',
   Blocked: 'Blockiert',
   Unblock: 'Freigeben',
   'Their mail goes to Trash, by a filter in each account, which Filters list too.': 'Ihre E-Mails landen im Papierkorb, durch einen Filter in jedem Konto, der auch unter „Filter“ steht.',
-  'No keyring is running, so passwords and keys are kept with one that anyone who can read your files could use. Install GNOME Keyring or KWallet, and start Dispatch again.':
-    'Es läuft kein Schlüsselbund, deshalb sind Passwörter und Schlüssel mit einem Schlüssel gesichert, den jeder nutzen könnte, der deine Dateien lesen kann. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',
+  'No keyring is running, so anyone who can read your files can use your passwords and keys. Install GNOME Keyring or KWallet, then restart Dispatch.':
+    'Es läuft kein Schlüsselbund, deshalb kann jeder, der deine Dateien lesen kann, deine Passwörter und Schlüssel nutzen. Installiere GNOME Keyring oder KWallet und starte Dispatch neu.',
   Taskbar: 'Taskleiste',
   Launcher: 'Starter',
   'So mail and notifications are there from the start. Windows lists it under Startup apps too.':
     'So sind E-Mails und Mitteilungen von Anfang an da. Windows führt es auch unter „Autostart-Apps“.',
   'So mail and notifications are there from the start. It is in your desktop’s autostart too.':
     'So sind E-Mails und Mitteilungen von Anfang an da. Es steht auch im Autostart deiner Arbeitsumgebung.',
-  'While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb are Windows’, in Settings → System → Notifications.':
-    'Während Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Töne und „Nicht stören“ regelt Windows unter Einstellungen → System → Benachrichtigungen.',
+  'While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb: Settings → System → Notifications.':
+    'Solange Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Töne und „Nicht stören“: Einstellungen → System → Benachrichtigungen.',
   'While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.':
     'Während Dispatch im Hintergrund ist. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Wie sie erscheinen, regelt deine Arbeitsumgebung.',
   'System follows the language Windows shows in, where Dispatch has it; English otherwise.':
@@ -126,10 +127,13 @@ export default {
   'Tasks due today': 'Heute fällige Aufgaben',
   'Never': 'Nie',
   'Each morning at {time}': 'Jeden Morgen um {time}',
-  'One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.': 'Eine Mitteilung, was an dem Tag fällig und was überfällig ist. Aufgaben mit Erinnerung oder einer Uhrzeit erinnern dann, mit „Erledigt“ und „Morgen“.',
-  'Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.': 'Deine Aufgaben auf diesem Mac und die deiner Konten, in der Seitenleiste, der Befehlspalette und bei den E-Mails, aus denen sie stammen. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts; die Aufgaben auf diesem Mac bleiben.',
+  'One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.':
+    'Eine Mitteilung, was an dem Tag fällig und überfällig ist. Aufgaben mit Erinnerung oder Uhrzeit erinnern dann, mit „Erledigt“ und „Morgen“.',
+  'Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.':
+    'Deine Aufgaben auf diesem Mac und in deinen Konten, in Seitenleiste, Befehlspalette und bei ihren E-Mails. Aus werden sie nicht geladen und ihre Kurzbefehle tun nichts; Aufgaben auf diesem Mac bleiben.',
   'Tasks in the calendar': 'Aufgaben im Kalender',
-  'Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.': 'Jede Aufgabe an ihrem Tag, über den Stunden, im Kalender und im Tag neben den E-Mails; heute auch die überfälligen.',
+  'Each task on its day, above the hours, in the calendar and beside the mail; today also shows overdue ones.':
+    'Jede Aufgabe an ihrem Tag, über den Stunden, im Kalender und neben den E-Mails; heute auch die überfälligen.',
   'Booking': 'Buchungen',
   'Your booking link': 'Dein Buchungslink',
   'Days off': 'Freie Tage',

@@ -48,7 +48,7 @@ export function AllowAccess({ account, permission = 'settings', onAllowed }: { a
     <div className="allow-access">
       <p className="muted small">
         {account.kind === 'microsoft'
-          ? t('Signing in to {provider} again asks for it. At work or school, your organisation’s admin may have to approve it first.', { provider })
+          ? t('Signing in to {provider} again asks for it. At work or school, an admin may need to approve it.', { provider })
           : t('Signing in to {provider} again asks for it.', { provider })}
       </p>
       <button type="button" className="primary" onClick={() => ask([permission])} disabled={Boolean(waiting)}>

@@ -1,6 +1,6 @@
 export default {
-  'Gmail’s “Send mail as” addresses show here by themselves. Add others only if Gmail lets you send from them.':
-    'Die Adressen aus Gmails „Senden als“ erscheinen hier von selbst. Füge andere nur hinzu, wenn Gmail dich von ihnen senden lässt.',
+  'Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.':
+    'Die Adressen aus Gmails „Senden als“ erscheinen hier. Füge andere nur hinzu, wenn Gmail dich von ihnen senden lässt.',
   'A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.':
     'Ein freigegebenes Postfach oder eine andere Adresse, für die dein Postfach „Senden als“ oder „Senden im Auftrag von“ darf.',
   'An alias or another address your mail server lets you send from.': 'Ein Alias oder eine andere Adresse, von der dich dein Mailserver senden lässt.',

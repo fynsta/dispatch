@@ -47,7 +47,7 @@ export function SplitSheet({ inbox, query: start, onSplit, onClose }: SheetProps
           <X size={16} />
         </button>
         <h2>{t('Split off a search')}</h2>
-        <p className="muted">{t('Mail this search finds leaves Inbox for a tab of its own. It stays a saved search, in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
+        <p className="muted">{t('Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.', { palette: shown('⌘K') })}</p>
         <label className="stacked">
           <span>{t('Name')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={typed || t('Newsletters')} autoFocus={Boolean(start)} />

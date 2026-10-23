@@ -121,7 +121,7 @@ export function SearchSettings({ searches, whereOf, onSave, onFilter, splitsShow
     <div className="searches">
       <h2>{t('Saved searches')}</h2>
       <p className="muted small">
-        {tx('Save a search with {key} while searching. Saved ones show below the search field as you type, and in {palette} by their name.', {
+        {tx('Save a search with {key} while searching. Saved searches show below the field as you type, and in {palette}.', {
           key: <kbd key="key">⌘S</kbd>,
           palette: <kbd key="palette">⌘K</kbd>,
         })}

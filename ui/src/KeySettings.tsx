@@ -94,7 +94,7 @@ export function ShortcutSettings({ keys, onSave }: { keys?: Keymap; onSave: (key
     <div className="key-settings">
       <h2>{t('Shortcuts')}</h2>
       <Hint>
-        {tx('Click a key to press another in its place, or + to add one; two keys one after the other, such as {first} {second}, make a sequence.', {
+        {tx('Click a key to replace it, or + to add one. Two keys in a row, like {first} {second}, make a sequence.', {
           first: <kbd key="first">G</kbd>,
           second: <kbd key="second">I</kbd>,
         })}{' '}

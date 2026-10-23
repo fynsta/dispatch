@@ -195,7 +195,7 @@ again about every second, and a `final` one when its voice-activity detection he
 - **The first time, off the Mac,** `⌘D` asks how before it starts, with two ways side by side:
   - *Download Whisper*: "A speech model, 574 MB, downloaded once. Works offline, and nothing you say leaves this
     computer." It shows how far it has come, and starts listening once the model is in.
-  - *Use a speech provider*: "Your voice goes to the provider you pick, with your key, and only while you dictate."
+  - *Use a speech provider*: "Your voice goes to your provider with your key, only while you dictate, with the names of the people in the conversation so they come out right. None of the mail goes with it."
     It opens Settings → Writing → Dictation, where the provider and its key are set.
 
   *Not now* closes it, and the next `⌘D` asks again. On the Mac, Apple's recognition needs no such question.

@@ -184,7 +184,7 @@ describe('AccountSettings', () => {
       expect(uses).toHaveLength(2)
       // The one for this account's address comes first.
       await user.click(uses[0])
-      expect(await screen.findByText(/Its key stays in your Keychain:/)).toBeInTheDocument()
+      expect(await screen.findByText(/Its key stays in your Keychain;/)).toBeInTheDocument()
       expect(sent.find((s) => s.key === 'POST accounts/a2/smime')?.body).toEqual({ keychain: 'def' })
     })
 

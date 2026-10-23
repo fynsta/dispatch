@@ -8,7 +8,7 @@ type Changes = Required<Pick<Settings, 'identities' | 'signatures'>>
 
 // In English; translated where they show.
 const HINT = {
-  google: phrase('Gmail’s “Send mail as” addresses show here by themselves. Add others only if Gmail lets you send from them.'),
+  google: phrase('Gmail’s “Send mail as” addresses appear here. Add others only if Gmail lets you send from them.'),
   microsoft: phrase('A shared mailbox, or another address your mailbox has Send As or Send on Behalf rights to.'),
   password: phrase('An alias or another address your mail server lets you send from.'),
 }

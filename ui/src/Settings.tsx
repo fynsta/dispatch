@@ -310,7 +310,7 @@ export function GeneralSettings({
 
       {!keyring && (
         <p className="setting-warning">
-          {t('No keyring is running, so passwords and keys are kept with one that anyone who can read your files could use. Install GNOME Keyring or KWallet, and start Dispatch again.')}
+          {t('No keyring is running, so anyone who can read your files can use your passwords and keys. Install GNOME Keyring or KWallet, then restart Dispatch.')}
         </p>
       )}
 
@@ -345,7 +345,7 @@ export function GeneralSettings({
       {updates && (
         <>
           <Switch label={t('Update Dispatch automatically')} checked={settings.autoUpdate !== false} onChange={(autoUpdate) => onSave({ autoUpdate })} />
-          <Hint>{t('Dispatch looks for a new version now and then, downloads it in the background and installs it when you quit. It never restarts by itself.')}</Hint>
+          <Hint>{t('Downloads new versions in the background and installs them when you quit. Never restarts by itself.')}</Hint>
           <div className="stacked">
             <span>{t('Version {version}', { version: updates.version })}</span>
             <p className="setting-status">{updateStatus(updates)}</p>
@@ -417,7 +417,7 @@ export function AdvancedSettings({ settings, accounts, onSave, onCertificate }: 
         onChange={(keepMail) => onSave({ keepMail })}
       />
       <Hint>
-        {t('Search and offline reading use what is kept: the text of every message, and its HTML with the images in its own parts. Older mail keeps its first lines, and search looks for it on the server. Longer takes more room on this Mac and more time to sync; shorter lets go of what is older at once.')}
+        {t('Search and offline reading use what is kept. Older mail keeps only its first lines, and search asks the server for it. Longer takes more room and sync time; shorter lets go of older mail at once.')}
       </Hint>
 
       {accounts.length > 0 && <h3>{t('Signing and encryption')}</h3>}
@@ -460,9 +460,9 @@ const LOGIN_ITEMS = {
 }
 const NOTIFICATIONS = {
   mac: phrase(
-    'While Dispatch is in the background, with Done and Reply on each. Muted conversations and feeds never notify. Banners or alerts, previews and Focus are macOS’s, in System Settings → Notifications → Dispatch.',
+    'While Dispatch is in the background, with Done and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.',
   ),
-  windows: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb are Windows’, in Settings → System → Notifications.'),
+  windows: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb: Settings → System → Notifications.'),
   linux: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.'),
 }
 const LANGUAGE_FOLLOWS = {
@@ -505,7 +505,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             ]}
             onChange={(from) => set({ from })}
           />
-          <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers: their mail still comes in, without a notification.')}</Hint>
+          <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.')}</Hint>
 
           <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
 
@@ -517,7 +517,7 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
                 options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
                 onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
               />
-              <Hint>{t('One notification of what is due that day and what is overdue. Tasks with a reminder, or due at a time, remind then, with Done and Tomorrow.')}</Hint>
+              <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
             </>
           )}
 
@@ -561,7 +561,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       <Hint>{t(FOLLOWS[system])}</Hint>
 
       <Switch label={t('Turn HTML mail dark in the dark theme')} checked={appearance.darkMail !== false} onChange={(darkMail) => set({ darkMail })} />
-      <Hint>{t('Either way, the sun or moon at a message’s top right switches it between its own colors and dark ones.')}</Hint>
+      <Hint>{t('Either way, the sun or moon at a message’s top right switches between its own colors and dark.')}</Hint>
 
       <Choice
         label={t('Text size')}
@@ -585,7 +585,7 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
         onChange={(density) => set({ density })}
       />
       <Hint>
-        {t('Comfortable rows show who wrote with their picture, over the subject and the start of the message; compact rows are one line each, about twice as many to the screen.')}
+        {t('Comfortable rows show the sender’s picture over the subject and the start of the message; compact rows are one line, about twice as many.')}
       </Hint>
 
       <Choice
@@ -600,15 +600,15 @@ export function AppearanceSettings({ appearance, single, onChange }: { appearanc
       />
       <Hint>
         {t(
-          'To the right or below, the list stays beside the conversation you read; drag the edge between them to size them. Where both don’t fit, mail opens in place of the list.',
+          'To the right or below, the list stays beside the conversation; drag the edge to resize. Where both don’t fit, mail replaces the list.',
         )}
       </Hint>
 
       <Switch label={t('All accounts in the sidebar')} checked={!single && appearance.allAccounts !== false} disabled={single} onChange={(allAccounts) => set({ allAccounts })} />
       <Hint>
         {single
-          ? t('With more than one account, their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own.')
-          : t('Their inboxes, drafts, sent mail, snoozed and done mail, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.')}
+          ? t('With several accounts, their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own.')
+          : t('Their inboxes, drafts, sent, snoozed, done, spam and trash together, above each account’s own. Off, Dispatch opens on the first account’s inbox.')}
       </Hint>
     </div>
   )
@@ -640,7 +640,7 @@ export function ViewSettings({
       <h2>{t('Views')}</h2>
       <Switch label={t('Calendar')} checked={settings.calendar !== false} onChange={(calendar) => onSave({ calendar })} />
       <Hint>
-        {t('Your accounts’ calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched, and their shortcuts do nothing.')}{' '}
+        {t('Your calendars and those you follow, in the sidebar and the palette, and the day beside the mail. Off, they aren’t fetched and their shortcuts do nothing.')}{' '}
         {settings.calendar !== false && (
           <button className="link" onClick={onManageCalendars}>
             {t('Manage calendars')}
@@ -648,16 +648,16 @@ export function ViewSettings({
         )}
       </Hint>
       <Switch label={t('Tasks')} checked={settings.tasks !== false} onChange={(tasks) => onSave({ tasks })} />
-      <Hint>{t('Your tasks on this Mac and those your accounts keep, in the sidebar and the palette, and beside the mail they came from. Off, they aren’t fetched, and their shortcuts do nothing; the tasks on this Mac stay.')}</Hint>
+      <Hint>{t('Your tasks on this Mac and in your accounts, in the sidebar, the palette and beside their mail. Off, they aren’t fetched and their shortcuts do nothing; tasks on this Mac stay.')}</Hint>
       {settings.tasks !== false && settings.calendar !== false && (
         <>
           <Switch label={t('Tasks in the calendar')} checked={settings.calendarTasks !== false} onChange={(calendarTasks) => onSave({ calendarTasks })} />
-          <Hint>{t('Each task on its day, above the hours, in the calendar and the day beside the mail; on today, those overdue too.')}</Hint>
+          <Hint>{t('Each task on its day, above the hours, in the calendar and beside the mail; today also shows overdue ones.')}</Hint>
         </>
       )}
       <Switch label={t('People')} checked={settings.people !== false} onChange={(people) => onSave({ people })} />
       <Hint>
-        {t('Everyone you’ve written to and your contacts, in the sidebar and the palette. The person panel beside a conversation stays either way.')}{' '}
+        {t('Everyone you’ve written to and your contacts, in the sidebar and palette. The person panel stays either way.')}{' '}
         <button className="link" onClick={onManageAddressBooks}>
           {t('Address books')}
         </button>

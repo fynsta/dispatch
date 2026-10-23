@@ -67,7 +67,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
   return (
     <div className="booking-settings">
       <h2>{t('Booking')}</h2>
-      <Hint>{t('People pick a time you are free on a page your Dispatch server shows, and the event is made in your calendar, with them as a guest.')}</Hint>
+      <Hint>{t('People pick a free time on a page your Dispatch server shows; the event lands in your calendar with them as a guest.')}</Hint>
 
       <h3>{t('Your booking link')}</h3>
       <div className="booking-link">
@@ -86,7 +86,7 @@ export function BookingSettings({ onCopy }: { onCopy: (url: string) => void }) {
         )}
       </div>
       <Switch label={t('Open for booking')} checked={state.personal.open} onChange={(open) => save({ personal: { open } })} />
-      <Hint>{t('Whoever has the link sees when you are free in the weeks it offers, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.')}</Hint>
+      <Hint>{t('The link shows when you are free, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.')}</Hint>
 
       <h3>{t('When')}</h3>
       <div className="settings-card booking-week">

@@ -64,8 +64,8 @@ export default {
   '{key} closes': '{key} schließt',
   'Ask your mail': 'Frag deine E-Mails',
   'Ask your mail: when does my lease end?': 'Frag deine E-Mails: Wann endet mein Mietvertrag?',
-  'The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.':
-    'Aus der Frage werden Suchen in den E-Mails auf diesem Mac; was sie finden, geht an das Modell, das daraus antwortet.',
+  'Your question becomes searches of the mail on this Mac; only what they find goes to the model.':
+    'Aus deiner Frage werden Suchen in den E-Mails auf diesem Mac; nur was sie finden, geht ans Modell.',
   'Searching…': 'Suchen …',
   'Searched for {queries}': 'Gesucht nach {queries}',
   'Nothing in your mail matched.': 'Nichts in deinen E-Mails passte.',

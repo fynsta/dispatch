@@ -2,13 +2,13 @@ export default {
   'Copy booking link': 'Buchungslink kopieren',
   'How long': 'Wie lange',
   'Booking needs a Dispatch server with a public address, in Settings → Dispatch server.': 'Buchungen brauchen einen Dispatch-Server mit öffentlicher Adresse, unter Einstellungen → Dispatch-Server.',
-  'People pick a time you are free on a page your Dispatch server shows, and the event is made in your calendar, with them as a guest.':
-    'Andere wählen eine Zeit, in der du frei bist, auf einer Seite deines Dispatch-Servers, und der Termin entsteht in deinem Kalender, mit ihnen als Gast.',
+  'People pick a free time on a page your Dispatch server shows; the event lands in your calendar with them as a guest.':
+    'Andere wählen eine freie Zeit auf einer Seite deines Dispatch-Servers; der Termin landet mit ihnen als Gast in deinem Kalender.',
   'Make a new one': 'Einen neuen machen',
   'Make a new one; the old one stops working': 'Einen neuen machen; der alte funktioniert dann nicht mehr',
   'Open for booking': 'Für Buchungen offen',
-  'Whoever has the link sees when you are free in the weeks it offers, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.':
-    'Wer den Link hat, sieht, wann du in den angebotenen Wochen frei bist, nie, was den Rest füllt. {booking_link} in einer Signatur, einem Baustein oder einer Vorlage setzt ihn ein.',
+  'The link shows when you are free, never what fills the rest. {booking_link} in a signature, snippet or template puts it in.':
+    'Der Link zeigt, wann du frei bist, nie, was den Rest füllt. {booking_link} in einer Signatur, einem Baustein oder einer Vorlage setzt ihn ein.',
   When: 'Wann',
   'Add hours': 'Zeiten hinzufügen',
   'Add hours on {day}': 'Zeiten am {day} hinzufügen',

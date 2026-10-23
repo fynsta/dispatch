@@ -205,7 +205,7 @@ describe('adding the first account', () => {
     await user.type(screen.getByPlaceholderText('you@example.com'), 'me@icloud.com{Enter}')
     const guide = await screen.findByRole('region', { name: 'Which password' })
     expect(guide).toHaveTextContent('iCloud needs an app-specific password, not your Apple Account password')
-    expect(guide).toHaveTextContent('Outlook and Thunderbird included')
+    expect(guide).toHaveTextContent('Other mail apps need an app-specific password')
     expect(within(guide).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Sign in at account.apple.com, with your Apple Account.',
       'Open Sign-In and Security, then App-Specific Passwords.',
@@ -216,10 +216,10 @@ describe('adding the first account', () => {
     expect(field).toHaveAttribute('placeholder', 'xxxx-xxxx-xxxx-xxxx')
     await user.type(field, 'MyApplePassword1!')
     await user.tab()
-    expect(screen.getByText(/doesn’t look like an app-specific password/)).toBeInTheDocument()
+    expect(screen.getByText(/isn’t an app-specific password/)).toBeInTheDocument()
     await user.clear(field)
     await user.type(field, 'abcd-efgh-ijkl-mnop')
-    expect(screen.queryByText(/doesn’t look like an app-specific password/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/isn’t an app-specific password/)).not.toBeInTheDocument()
   })
 
   it('shows why the address could not be looked up', async () => {
@@ -260,7 +260,7 @@ describe('signing in with Google or Microsoft', () => {
   it('offers the provider’s sign-in for the address', async () => {
     await toSignIn('microsoft', () => ({ body: { status: 'waiting' } }))
     expect(screen.getByRole('heading', { name: 'me@gmail.com' })).toBeInTheDocument()
-    expect(screen.getByText(/This address signs in with Microsoft\./)).toBeInTheDocument()
+    expect(screen.getByText(/Signs in with Microsoft in your browser/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Continue with Microsoft' })).toBeInTheDocument()
   })
 

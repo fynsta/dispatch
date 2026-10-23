@@ -1,7 +1,7 @@
 export default {
   'Split off a search': 'Suche als Bereich abtrennen',
-  'Mail this search finds leaves Inbox for a tab of its own. It stays a saved search, in {palette} and Settings → Searches.':
-    'Was diese Suche findet, kommt aus dem Posteingang in einen eigenen Tab. Sie bleibt eine gesicherte Suche, in {palette} und unter Einstellungen → Suchen.',
+  'Mail this search finds moves from Inbox to its own tab. The search stays in {palette} and Settings → Searches.':
+    'Was diese Suche findet, wandert aus dem Posteingang in einen eigenen Tab. Die Suche bleibt in {palette} und unter Einstellungen → Suchen.',
   Newsletters: 'Newsletter',
   'Looking in the inbox…': 'Suche im Posteingang…',
   'Nothing in the inbox now': 'Gerade nichts im Posteingang',

@@ -1104,7 +1104,7 @@ export function Composer(props: Props) {
                   {copied ? t('Copied') : t('Copy')}
                 </button>
               </p>
-              <p className="muted small">{t('Send them the password another way, as a text or a call. Dispatch doesn’t keep it, and your copy in Sent opens with it too.')}</p>
+              <p className="muted small">{t('Send the password another way, by text or call. Dispatch doesn’t keep it; your copy in Sent needs it too.')}</p>
             </div>
           </div>
         )}

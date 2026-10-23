@@ -758,7 +758,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
         </label>
         <DictationStrip d={d} voice={voice} onVoice={() => {}} />
         <div className="palette-list">
-          {!asked && <div className="palette-item muted">{computer(t('The question becomes searches of the mail on this Mac; what they find goes to the model, which answers from it.'))}</div>}
+          {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail on this Mac; only what they find goes to the model.'))}</div>}
           {asked && queries === null && !error && (
             <div className="palette-item muted">
               <span className="spinner inline" /> {t('Searching…')}
