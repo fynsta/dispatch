@@ -84,6 +84,50 @@ describe('saving', () => {
     expect(status()).toBeUndefined()
   })
 
+  it('deletes the copy in Drafts once all that was written is taken out again, rather than save it empty', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onClose } = open()
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    const saved = server.requests('POST drafts')[0].result
+    type(field('Subject')!, '')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')).toHaveLength(1)
+    expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts')).toHaveLength(1)
+  })
+
+  it('saves nothing to the account an emptied draft is moved to, and deletes it from the one it was saved in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onClose } = open({}, { accounts: [me, work] })
+    type(body(), 'Some thoughts')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    const saved = server.requests('POST drafts')[0].result
+    type(body(), '')
+    fireEvent.change(field('From')!, { target: { value: 'a2' } })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(undefined))
+    expect(server.requests('POST drafts').map((r) => r.body.accountId)).toEqual(['a1'])
+    expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
+  })
+
+  it('writes again what is written after emptying it, as a new draft', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open()
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    type(field('Subject')!, '')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    type(field('Subject')!, 'Hello')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts').map((r) => r.body)).toEqual([
+      { ...blank, subject: 'Hello' },
+      { ...blank, subject: 'Hello' },
+    ])
+  })
+
   it('says a draft it carries on with is saved', () => {
     open({ subject: 'Packing list', saved: { accountId: 'a1', folder: 'Drafts', uid: 7 } })
     expect(status()).toBe('Saved')
@@ -356,6 +400,33 @@ describe('kept on this Mac', () => {
     await act(() => vi.advanceTimersByTimeAsync(500))
     expect(server.requests('POST drafts')).toHaveLength(0)
     expect(server.kept.get('k1')).toEqual({ draft: expect.objectContaining({ text: 'First thoughts', kept: 'k1' }), open: true })
+  })
+
+  it('lets the copy go once all that was written is taken out again, so that a quit leaves nothing to save', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ kept: 'k1' })
+    type(body(), 'First thoughts')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(server.kept.has('k1')).toBe(true)
+    type(body(), '')
+    await act(() => vi.advanceTimersByTimeAsync(500))
+    expect(server.kept.has('k1')).toBe(false)
+  })
+
+  it('keeps nothing on this Mac of an emptied draft Drafts can’t delete now', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server, onClose } = open({ kept: 'k1' })
+    type(body(), 'Written offline')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    server.on('POST drafts/discard', () => {
+      throw new Refusal('imap.example.com can’t be reached.')
+    })
+    type(body(), '')
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(onClose.mock.calls[0][1]).toBeUndefined()
+    expect(server.kept.has('k1')).toBe(false)
+    expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
   it('closes a draft Drafts can’t take, keeping it on this Mac to go there later', async () => {

@@ -390,20 +390,44 @@ export function Composer(props: Props) {
     return () => clearTimeout(timer)
   }, [draft])
 
+  // Emptied again, what was kept goes, so that a quit leaves nothing to save to Drafts.
+  const keptHere = useRef(Boolean(kept) && !isEmpty(initial))
   useEffect(() => {
-    if (!kept || (isEmpty(draft) && !saved.current)) return
-    const timer = setTimeout(() => done.current || keep(draft), 400)
+    if (!kept) return
+    const timer = setTimeout(() => done.current || (isEmpty(draft) ? keptHere.current && unkeep() : keep(draft)), 400)
     return () => clearTimeout(timer)
   }, [draft])
 
   // As in Drafts, its password isn't kept.
-  const keep = (d: Draft, open = true) => api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current }, open }).catch(() => {})
-  const unkeep = () => kept && api(`kept/${kept}`, undefined, 'DELETE').catch(() => {})
+  const keep = (d: Draft, open = true) => {
+    keptHere.current = true
+    return api('kept', { id: kept, draft: { ...d, protect: undefined, saved: saved.current }, open }).catch(() => {})
+  }
+  const unkeep = () => {
+    keptHere.current = false
+    return kept && api(`kept/${kept}`, undefined, 'DELETE').catch(() => {})
+  }
+
+  /**
+   * Deletes the copy in Drafts of a draft all that was written is taken out of again, rather than save it empty, whichever
+   * account it is from now; what is written after goes in a new one. One Drafts can't delete now goes the next time.
+   */
+  async function unsave() {
+    if (!saved.current) return
+    try {
+      await api('drafts/discard', saved.current)
+      saved.current = undefined
+      lastSaved.current = ''
+      setStatus('')
+    } catch {}
+  }
 
   function save(d: Draft) {
     saving.current = saving.current.then(async () => {
+      if (done.current) return
+      if (isEmpty(d)) return unsave()
       const content = contentOf(d)
-      if (done.current || content === lastSaved.current || (isEmpty(d) && !saved.current)) return
+      if (content === lastSaved.current) return
       setStatus(t('Saving…'))
       try {
         // Encrypted only where the account has a certificate for the address it is from, as sending would be.
@@ -787,7 +811,8 @@ export function Composer(props: Props) {
     const d = latest.current
     await save(d)
     done.current = true
-    const inDrafts = contentOf(d) === lastSaved.current || (isEmpty(d) && !saved.current)
+    // An empty one is no draft, and nothing of it is kept on this Mac.
+    const inDrafts = contentOf(d) === lastSaved.current || isEmpty(d)
     if (inDrafts) unkeep()
     else if (kept) await keep(d, false)
     if (inDrafts || !kept) onClose(saved.current)
