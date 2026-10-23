@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="The composer: formatting, drafts, templates, send later, remind me, dictation and checks before you send." />
+    <meta name="description" content="The composer: formatting, templates, send later, remind me, dictation and checks before you send." />
     <meta name="theme-color" content="#ffffff" />
     <title>Writing mail · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,12 +25,12 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Writing mail<span>.</span></h1>
-          <p class="bio">The composer: formatting, drafts, templates, send later, remind me, dictation and checks before you send.</p>
+          <p class="bio">The composer: formatting, templates, send later, remind me, dictation and checks before you send.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#formatting">Formatting</a></li><li><a href="#find-and-replace">Find and replace</a></li><li><a href="#recipients-and-drafts">Recipients and drafts</a></li><li><a href="#drafts-in-windows-of-their-own">Drafts in windows of their own</a></li><li><a href="#signatures-and-snippets">Signatures and snippets</a></li><li><a href="#templates">Templates</a></li><li><a href="#send-as-addresses">Send-as addresses</a></li><li><a href="#send-later">Send later</a></li><li><a href="#remind-me">Remind me</a></li><li><a href="#read-receipts">Read receipts</a></li><li><a href="#forgotten-attachments-and-subjects">Forgotten attachments and subjects</a></li><li><a href="#attachments-too-large">Attachments too large</a></li><li><a href="#spelling">Spelling</a></li><li><a href="#dictation">Dictation</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#formatting">Formatting</a></li><li><a href="#find-and-replace">Find and replace</a></li><li><a href="#drafts">Drafts</a></li><li><a href="#drafts-in-windows-of-their-own">Drafts in windows of their own</a></li><li><a href="#signatures-and-snippets">Signatures and snippets</a></li><li><a href="#templates">Templates</a></li><li><a href="#send-as-addresses">Send-as addresses</a></li><li><a href="#send-later">Send later</a></li><li><a href="#remind-me">Remind me</a></li><li><a href="#read-receipts">Read receipts</a></li><li><a href="#forgotten-attachments-and-subjects">Forgotten attachments and subjects</a></li><li><a href="#attachments-too-large">Attachments too large</a></li><li><a href="#dictation">Dictation</a></li></ol></div>
         </section>
 
         <section id="writing">
@@ -47,7 +47,7 @@
           <div class="prose">
             <h3 id="formatting">Formatting</h3>
             <p>
-              Bold shows bold and a list as a list. The buttons or the keys below format what is selected, and Markdown typed formats as you type it
+              The buttons or the keys below format what is selected, and Markdown formats as you type it
               (<code>**so**</code>, <code>- </code>, <code>1. </code>, <code>&gt; </code>); <kbd>⌫</kbd> right after takes it back.
             </p>
             <table>
@@ -64,8 +64,8 @@
                 <tr><td><kbd>⌘Z</kbd> <kbd>⌘⇧Z</kbd></td><td>Undo, redo</td></tr>
                 <tr><td>Paste</td><td>Keeps formatting from a web page, Word or Google Docs; <kbd>⌘⇧V</kbd> pastes it plain.</td></tr>
                 <tr><td>Paste an address</td><td>Over words, it links them. A Google Docs or OneDrive link alone shows the document's name.</td></tr>
-                <tr><td>Paste or drop an image</td><td>It goes in at the caret.</td></tr>
-                <tr><td>Drop other files</td><td>They are attached, or start a new message when none is open.</td></tr>
+                
+                <tr><td>Drop files</td><td>With no message open, they start one.</td></tr>
               </tbody>
             </table>
 
@@ -75,40 +75,37 @@
               matches case. <kbd>⌘⌥F</kbd> adds Replace: <kbd>↵</kbd> replaces one, <kbd>⌥↵</kbd> all.
             </p>
 
-            <h3 id="recipients-and-drafts">Recipients and drafts</h3>
+            <h3 id="drafts">Drafts</h3>
             <p>
-              To, Cc and Bcc suggest the people you write to, your contacts and a company directory; <kbd>↵</kbd> takes the suggestion. What you write is saved to Drafts
-              as you go, and also kept on this Mac, so nothing is lost to a quit or a crash. A conversation with a draft waiting says <strong>Draft</strong> in red.
-              Deleting a draft removes it for good, and <kbd>Z</kbd> brings it back.
+              Deleting a draft removes it for good, not to Trash; <kbd>Z</kbd> brings it back.
             </p>
 
             <h3 id="drafts-in-windows-of-their-own">Drafts in windows of their own</h3>
             <p>
-              <kbd>⌘⇧O</kbd> moves the message you are writing to a window of its own, and <kbd>⇧C</kbd> writes a new one in one, so the main window stays free to read in and
-              several drafts sit side by side. Closing one keeps the draft in Drafts.
+              <kbd>⌘⇧O</kbd> moves the message you are writing to a window of its own, and <kbd>⇧C</kbd> writes a new one in one.
             </p>
 
             <h3 id="signatures-and-snippets">Signatures and snippets</h3>
             <p>
-              Each account's signature goes below new messages, replies and forwards. A snippet goes in when you type <kbd>;</kbd> and its name, with
-              <code>{first_name}</code> filled in from the first recipient. Both are set in Settings → Writing. Gmail's signatures stay in step with Dispatch's.
+              Signatures and snippets are set in Settings → Writing. Type <kbd>;</kbd> and a snippet's name to put it in, with
+              <code>{first_name}</code> filled in from the first recipient. Gmail's signatures stay in step with Dispatch's.
             </p>
 
             <h3 id="templates">Templates</h3>
             <p>
-              <strong>Template</strong> in the composer saves what you have written, with its recipients, subject and files, to start other messages from. Type <kbd>;</kbd> and
+              <strong>Template</strong> in the composer saves the message, recipients and files included, to start others from. Type <kbd>;</kbd> and
               its name to use it, or <kbd>⌘K</kbd> → <strong>New message from ;<em>name</em></strong>. Settings → Writing lists them.
             </p>
 
             <h3 id="send-as-addresses">Send-as addresses</h3>
             <p>
               An account can send from more than its own address. Gmail's <em>Send mail as</em> addresses show up by themselves; others are added in Settings → Send-as addresses.
-              Pick one in the From line; a reply goes from the address the message was sent to.
+              Pick one in the From line.
             </p>
 
             <h3 id="send-later">Send later</h3>
             <p>
-              <kbd>⌘⇧↵</kbd>, or Later, sends at a time you pick. Until then the message waits on this Mac, and <kbd>⌘K</kbd> lists it, to edit or send another time.
+              <kbd>⌘⇧↵</kbd>, or Later, sends at a time you pick; <kbd>⌘K</kbd> lists what waits, to edit or send another time.
             </p>
 
             <h3 id="remind-me">Remind me</h3>
@@ -129,12 +126,7 @@
 
             <h3 id="attachments-too-large">Attachments too large</h3>
             <p>
-              The files you attach show what they come to. Over what your account can send (25 MB with Gmail and Microsoft 365, or what your mail server says it takes), it turns red, and sending asks first: <kbd>↵</kbd> sends anyway, <strong>Remove the largest</strong> takes off the biggest file.
-            </p>
-
-            <h3 id="spelling">Spelling</h3>
-            <p>
-              Misspelled words are underlined as you type; right-click one for suggestions or <strong>Learn Spelling</strong>. Settings → Writing turns it off.
+              Attachments over what your account can send turn red, and sending asks first: <kbd>↵</kbd> sends anyway, <strong>Remove the largest</strong> takes off the biggest file.
             </p>
 
             <h3 id="dictation">Dictation</h3>
@@ -143,11 +135,10 @@
               that is already listening. <kbd>⌘⇧D</kbd> switches language.
             </p>
             <ul>
-              <li>Words show grey until they're sure, then go into the message; <kbd>⌘Z</kbd> takes back all it wrote.</li>
+              <li><kbd>⌘Z</kbd> takes back all it wrote.</li>
               <li>"New line", "new paragraph", "bullet", "quote", "delete that" and "stop listening" do what they say, as do their German forms.</li>
               <li>With AI on, <kbd>⌘J</kbd> right after tidies it up: the "ähm"s go.</li>
-              <li>On a Mac, macOS recognises the speech; elsewhere Whisper does it on your computer. A speech provider with your own key (Groq, Mistral, OpenAI) works too.</li>
-              <li>Names come out as the conversation spells them.</li>
+              <li>Settings → Writing can hand it to a speech provider with your own key (Groq, Mistral, OpenAI).</li>
             </ul>
           </div>
           <figure>

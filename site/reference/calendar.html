@@ -32,8 +32,7 @@
         <section id="calendar">
           <div class="prose">
             <p>
-              <strong>Calendar</strong> in the sidebar, <kbd>G</kbd> <kbd>C</kbd> or <kbd>⌘K</kbd> → <strong>Calendar</strong> shows your calendars in place of the list: the
-              week, a day, or an agenda of the next two weeks.
+              <strong>Calendar</strong> in the sidebar, <kbd>G</kbd> <kbd>C</kbd> or <kbd>⌘K</kbd> → <strong>Calendar</strong> opens your calendars.
             </p>
           </div>
           <figure>
@@ -43,7 +42,7 @@
           <div class="prose">
             <ul>
               <li><kbd>D</kbd>, <kbd>W</kbd> and <kbd>A</kbd>, or <kbd>⌘1</kbd>, <kbd>⌘2</kbd> and <kbd>⌘3</kbd>, switch between the day, the week and the agenda; <kbd>←</kbd> and <kbd>→</kbd> go back and ahead, and <kbd>T</kbd> to today.</li>
-              <li><kbd>J</kbd> and <kbd>K</kbd> go from event to event, and <kbd>↵</kbd> opens one, with <strong>Join</strong> for its Zoom, Meet or Teams link. <kbd>Esc</kbd> closes it.</li>
+              <li><kbd>J</kbd> and <kbd>K</kbd> go from event to event, and <kbd>↵</kbd> opens one, with <strong>Join</strong> for its Zoom, Meet or Teams link.</li>
             </ul>
             <h3 id="making-and-changing-events">Making and changing events</h3>
             <p>
@@ -51,14 +50,14 @@
               Café Rosa”. <kbd>↵</kbd> makes it; <kbd>Tab</kbd> opens the whole editor with it.
             </p>
             <ul>
-              <li>The editor, also a double-click on an empty hour or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, sets the calendar, times, place, guests, meeting link, reminder and notes. <kbd>⌘↵</kbd> saves it.</li>
-              <li>Dragging over empty time makes an event for that span.</li>
-              <li><kbd>E</kbd> edits the event picked; drag it to move it, or its bottom edge to change its length. <kbd>⌥</kbd>-drag or <kbd>⌘D</kbd> copies it.</li>
-              <li>An invitation is its organizer's to change; <kbd>#</kbd> declines it, telling them.</li>
-              <li><kbd>#</kbd> deletes an event, after asking; a repeating one asks whether to change this one (<kbd>T</kbd>) or all (<kbd>A</kbd>).</li>
-              <li><kbd>Y</kbd>, <kbd>M</kbd> and <kbd>N</kbd>, or the buttons in the event, answer an invitation; the organizer is told.</li>
-              <li>A notification comes before each event, with <strong>Join</strong> for its meeting link.</li>
-              <li>Subscriptions are read only.</li>
+              <li>A double-click on an empty hour, or <kbd>⌘K</kbd> → <strong>New event in the editor</strong>, opens the editor; <kbd>⌘↵</kbd> saves.</li>
+              
+              <li><kbd>E</kbd> edits the event picked; <kbd>⌥</kbd>-drag or <kbd>⌘D</kbd> copies it.</li>
+              
+              <li><kbd>#</kbd> deletes an event, or declines an invitation; for a repeating one, <kbd>T</kbd> is this one and <kbd>A</kbd> all.</li>
+              <li><kbd>Y</kbd>, <kbd>M</kbd> and <kbd>N</kbd> answer an invitation.</li>
+              
+              
             </ul>
             <figure>
               <img src="../images/calendar-event.webp" alt="A design review on Saturday 24 October, 2:30 PM, opened over the week." width="2000" height="1250" loading="lazy" />
@@ -67,8 +66,7 @@
 
             <h3 id="setting-calendars-up">Setting calendars up</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, opens Settings → Calendars. <strong>Show its calendars</strong> shows a Google or Microsoft
-              account's calendars, or an IMAP account's from its CalDAV server, as iCloud, Fastmail and Nextcloud keep them. Any <code>.ics</code> or <code>webcal://</code>
+              <kbd>⌘K</kbd> → <strong>Manage calendars</strong>, or the gear beside Calendar, opens Settings → Calendars. <strong>Show its calendars</strong> shows an account's calendars, an IMAP account's from CalDAV, as iCloud, Fastmail and Nextcloud have. Any <code>.ics</code> or <code>webcal://</code>
               calendar, such as holidays, can be subscribed to there, or with <kbd>⌘K</kbd> → <strong>Subscribe to a calendar</strong>.
             </p>
             <figure>
@@ -82,16 +80,15 @@
             </p>
             <h3 id="booking">Booking time</h3>
             <p>
-              With a <a href="server.html">Dispatch server of your own</a> that people can reach, they book time with you on a page that shows when you are free, live against your
-              calendars; the meeting lands in your calendar with them as guests. Without such a server, none of it shows.
+              With a <a href="server.html">Dispatch server of your own</a> that people can reach, they book time with you on a page that shows when you are free. Without such a server, none of it shows.
             </p>
             <ul>
-              <li>Settings → <strong>Booking</strong>, under Calendars, has your booking link, your hours, notice, days off, the lengths offered, which calendars count as busy and where a booking goes.</li>
+              <li>Settings → <strong>Booking</strong> sets your hours and what can be booked.</li>
               <li><code>{booking_link}</code> in a signature, snippet or template puts your link in, and <kbd>⌘K</kbd> → <strong>Copy booking link</strong> copies it.</li>
               <li>In the calendar, the clock icon beside <strong>+</strong>, or <kbd>⌘K</kbd> → <strong>Get a booking link</strong>, copies a link for one booking, or your own link.</li>
-              <li>In the composer, the calendar icon beside Send, or <kbd>⌘K</kbd> → <strong>Share availability</strong>, shows your next two weeks; pick a length and days, and <kbd>↵</kbd> puts in a link for this message alone, closed once booked. <strong>Also as text</strong> adds the next free times.</li>
+              <li>In the composer, the calendar icon beside Send, or <kbd>⌘K</kbd> → <strong>Share availability</strong>, puts in a link for this message alone, closed once booked. <strong>Also as text</strong> adds the next free times.</li>
               <li><kbd>⌘K</kbd> → <strong>Booking links</strong> lists links from open messages, to close.</li>
-              <li>When someone books, Dispatch says so, with their note, and your account mails you the details with a link to cancel.</li>
+              <li>When someone books, you get a mail with a link to cancel.</li>
             </ul>
           </div>
         </section>

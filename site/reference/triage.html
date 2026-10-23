@@ -32,7 +32,7 @@
         <section id="triage">
           <div class="section-heading"><h2>Triage</h2></div>
           <div class="prose">
-            <p>Each key acts on the selected conversation, the open one, or all the picked ones. A right-click on a conversation offers the same, with the keys beside.</p>
+            <p>Each key acts on the selected conversation, the open one, or all the picked ones.</p>
             <table>
               <tbody>
                 <tr><td><kbd>E</kbd></td><td><strong>Done.</strong> Out of the inbox, into Done.</td></tr>
@@ -44,7 +44,7 @@
                 <tr><td><kbd>L</kbd></td><td><strong>Label</strong>, on Gmail, without moving it.</td></tr>
                 <tr><td><kbd>!</kbd></td><td><strong>Spam</strong>, or Not spam when in Spam.</td></tr>
                 <tr><td><kbd>⇧M</kbd></td><td><strong>Mute.</strong> Marks it done, and what comes in for it later goes straight to Done, read.</td></tr>
-                <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, the way its sender offers, and mark it done.</td></tr>
+                <tr><td><kbd>⌘U</kbd></td><td><strong>Unsubscribe</strong> from the list it came through, and mark it done.</td></tr>
                 <tr><td>⌘K</td><td><strong>Mute the list</strong> a conversation came through, rather than the conversation; <strong>Unmute</strong> lets it in again.</td></tr>
                 <tr><td><kbd>Z</kbd></td><td><strong>Undo</strong> the last change, or a send within five seconds. <kbd>⌘Z</kbd> does the same.</td></tr>
               </tbody>
@@ -53,7 +53,6 @@
             <h3 id="many-at-once">Many at once</h3>
             <p>
               <kbd>X</kbd> picks a conversation, <kbd>⇧J</kbd> and <kbd>⇧K</kbd> extend the pick, <kbd>⌘A</kbd> picks all, and the keys above then act on all of them.
-              Dragging conversations onto a folder in the sidebar moves them there.
             </p>
 
             <figure>
@@ -77,17 +76,15 @@
           <div class="section-heading"><h2>Filters and auto-reply</h2></div>
           <div class="prose">
             <p>
-              Filters and the auto-reply live where your mail is: in Gmail, Outlook, or a Sieve script on hosts that support it, so they work with Dispatch closed. Other hosts get
-              filters that Dispatch runs itself.
+              On Gmail, Outlook and hosts with Sieve, filters and the auto-reply work with Dispatch closed; elsewhere filters run while it is open.
             </p>
             <h3 id="filters">Filters</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Filters</strong> lists every account's filters, to change or delete. <strong>New filter</strong> asks which mail it is for (from, to, subject, words,
-              attachments) and what to do with it: move, archive, mark read, star or delete. It can start from a search: see <a href="search.html#search">Search</a>.
+              <kbd>⌘K</kbd> → <strong>Filters</strong> lists every account's filters, and <strong>New filter</strong> makes one. It can start from a search: see <a href="search.html#search">Search</a>.
             </p>
             <h3 id="auto-reply">Auto-reply</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>Auto-reply</strong> turns a reply to mail that comes while you are away on or off, with its subject, message, days and who gets it.
+              <kbd>⌘K</kbd> → <strong>Auto-reply</strong> turns a reply while you are away on or off.
             </p>
           </div>
         </section>

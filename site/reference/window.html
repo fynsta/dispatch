@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="The sidebar, folders, labels, toolbar, the person panel, People, address books, VoiceOver and contrast, and every setting." />
+    <meta name="description" content="The sidebar, folders, labels, more windows, the person panel, People, address books, VoiceOver and contrast, and Settings." />
     <meta name="theme-color" content="#ffffff" />
     <title>The window and settings · Dispatch Reference</title>
     <link rel="icon" href="../logo.svg" type="image/svg+xml" />
@@ -25,21 +25,16 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>The window and settings<span>.</span></h1>
-          <p class="bio">The sidebar, folders, labels, toolbar, the person panel, People, address books, VoiceOver and contrast, and every setting.</p>
+          <p class="bio">The sidebar, folders, labels, more windows, the person panel, People, address books, VoiceOver and contrast, and Settings.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#sidebar">Sidebar</a></li><li><a href="#folders-of-your-own">Folders of your own</a></li><li><a href="#gmail-labels">Gmail labels</a></li><li><a href="#toolbar">Toolbar</a></li><li><a href="#more-windows">More windows</a></li><li><a href="#the-person-panel">The person panel</a></li><li><a href="#people">People</a></li><li><a href="#address-books">Address books</a></li><li><a href="#voiceover-and-contrast">VoiceOver and contrast</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#sidebar">Sidebar</a></li><li><a href="#folders-of-your-own">Folders of your own</a></li><li><a href="#gmail-labels">Gmail labels</a></li><li><a href="#more-windows">More windows</a></li><li><a href="#the-person-panel">The person panel</a></li><li><a href="#people">People</a></li><li><a href="#address-books">Address books</a></li><li><a href="#voiceover-and-contrast">VoiceOver and contrast</a></li></ol></div>
         </section>
 
         <section id="window">
           <div class="section-heading"><h2>The window</h2></div>
-          <div class="prose">
-            <p>
-              The sidebar on the left, the list of conversations in the middle and, when one is open, the person you're writing with on the right. Along the bottom, a line of the keys worth knowing.
-            </p>
-          </div>
           <figure>
             <img src="../images/inbox.webp" alt="The inbox: sidebar, list of conversations and the person panel." width="2000" height="1250" loading="lazy" />
             <figcaption>The inbox, with the toolbar above the list.</figcaption>
@@ -47,25 +42,20 @@
           <div class="prose">
             <h3 id="sidebar">Sidebar</h3>
             <p>
-              It starts with All accounts, their mail together in one list tagged by account, then each account with its folders and feeds. Calendar, Tasks and People stay at its foot. <kbd>G</kbd> keys go to folders, <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> step between inboxes, and <kbd>⌃⌘S</kbd> hides it.
+              <kbd>G</kbd> keys go to folders, <kbd>Tab</kbd> and <kbd>⇧Tab</kbd> step between inboxes, and <kbd>⌃⌘S</kbd> hides it.
             </p>
             <p>
-              Each account has a name and a color, set in Settings → Accounts, which the gear beside the account or <kbd>⌘K</kbd> → <strong>Account settings</strong> opens. For a Google or Microsoft account it also lists what the provider allows beyond mail; <strong>Ask</strong> signs in for one and <strong>Allow everything</strong> for all. <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon.
+              The gear beside an account, or <kbd>⌘K</kbd> → <strong>Account settings</strong>, sets its name and color. For a Google or Microsoft account it also lists what the provider allows beyond mail; <strong>Ask</strong> signs in for one and <strong>Allow everything</strong> for all. <kbd>⌘K</kbd> → <strong>Folder color</strong> colors a folder's icon.
             </p>
 
             <h3 id="folders-of-your-own">Folders of your own</h3>
             <p>
-              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> change your folders on the server, and so does a right-click on one in the sidebar, which also exports it as mbox, imports mail into it and clears Trash. Deleting asks first. <kbd>V</kbd> makes a folder too: type a new name and <kbd>↵</kbd> on <strong>New folder</strong> moves the conversation there. <strong>Clear Trash</strong> deletes everything in it for good, after asking; <strong>Clear Trash of all accounts</strong> does it for every account.
+              <kbd>⌘K</kbd> → <strong>New folder</strong>, <strong>Rename folder</strong>, <strong>Move folder</strong> and <strong>Delete folder</strong> change your folders, and so does a right-click on one in the sidebar, which also exports it as mbox, imports mail into it and clears Trash. <kbd>V</kbd> makes a folder too: type a new name and <kbd>↵</kbd> on <strong>New folder</strong> moves the conversation there. <strong>Clear Trash of all accounts</strong> clears every account's.
             </p>
 
             <h3 id="gmail-labels">Gmail labels</h3>
             <p>
-              A Gmail conversation can carry several labels, shown in their colors beside its subject and above it as you read. <kbd>L</kbd>, <kbd>⌘K</kbd> → <strong>Label</strong> or the toolbar's Label ticks them on and off, and <strong>New label</strong> makes one. <kbd>Z</kbd> puts them back; <kbd>V</kbd> still moves, as Gmail's Move to does.
-            </p>
-
-            <h3 id="toolbar">Toolbar</h3>
-            <p>
-              Above the list, a box picks all and the buttons act on what is picked, or on the selected conversation; each tooltip names its key. A row under the pointer has its own <strong>Star</strong>, <strong>Done</strong> and <strong>Delete</strong>.
+              <kbd>L</kbd>, <kbd>⌘K</kbd> → <strong>Label</strong> or the toolbar's Label ticks Gmail labels on and off, and <strong>New label</strong> makes one. <kbd>Z</kbd> puts them back; <kbd>V</kbd> still moves, as Gmail's Move to does.
             </p>
 
             <h3 id="more-windows">More windows</h3>
@@ -74,9 +64,7 @@
             </p>
 
             <h3 id="the-person-panel">The person panel</h3>
-            <p>
-              Beside a conversation, a panel shows the person you'd answer: their picture, organisation, how much mail you've exchanged, your last conversations and the files you've sent each other, and their local time when it differs.
-            </p>
+            
             <ul>
               <li><kbd>I</kbd> hides or shows it.</li>
               <li><kbd>[</kbd> and <kbd>]</kbd> go through the others in the conversation.</li>
@@ -100,35 +88,22 @@
               <li><strong>All</strong> and <strong>Saved</strong> show everyone or only saved contacts; the button beside them opens the address books.</li>
               <li><kbd>.</kbd>, a right-click or the <strong>…</strong> shows what can be done with them.</li>
             </ul>
+            
             <p>
-              Wherever you ask, on a contact, in the person panel or on a name in a conversation, the choices are the same: <strong>Write to</strong>, <strong>All mail with</strong>, <strong>Files with</strong>, <strong>Copy</strong> their address, <strong>Always show images</strong>, <strong>Save to contacts</strong> and <strong>Block</strong>.
+              <strong>Save to contacts</strong> adds someone to your Google or Outlook contacts or a CardDAV address book.
             </p>
             <p>
-              <strong>Save to contacts</strong> adds someone to your Google or Outlook contacts or a CardDAV address book, so your phone has them too.
-            </p>
-            <p>
-              <strong>Block</strong> sends their mail to Trash through a filter in each account, so it works with Dispatch closed. <kbd>Z</kbd> takes it back, <strong>Unblock</strong> follows, and Settings → Views lists everyone blocked.
+              <strong>Block</strong> sends their mail to Trash, even with Dispatch closed. <kbd>Z</kbd> takes it back, <strong>Unblock</strong> follows, and Settings → Views lists everyone blocked.
             </p>
 
             <h3 id="address-books">Address books</h3>
             <p>
-              CardDAV contacts (iCloud, Fastmail, Nextcloud, mailbox.org, Posteo) and a company's LDAP directory join what Dispatch knows of people. <kbd>⌘K</kbd> → <strong>Address books</strong>, or Settings → Views, adds them:
+              CardDAV contacts (iCloud, Fastmail, Nextcloud, mailbox.org, Posteo) and a company's LDAP directory join People and the suggestions in To. <kbd>⌘K</kbd> → <strong>Address books</strong>, or Settings → Views, adds them.
             </p>
-            <ul>
-              <li><strong>Read the contacts of</strong> an IMAP account uses the account's own sign-in.</li>
-              <li><strong>CardDAV address book</strong> signs in with a username and password of its own, such as an iCloud app password.</li>
-              <li><strong>LDAP directory</strong> takes the server, the search base and a bind DN where needed.</li>
-            </ul>
-            <p>
-              A CardDAV book counts as saved contacts. <strong>Read again</strong> reads one now and <strong>Remove</strong> forgets it.
-            </p>
-
             <h3 id="voiceover-and-contrast">VoiceOver and contrast</h3>
             <p>
-              VoiceOver reads the list as a list of conversations, each in words: unread, who is in it, how many messages, the subject, starred, answered or forwarded, and when. Your hands stay on the keys: <kbd>J</kbd> and <kbd>K</kbd> say the conversation they land on, and <kbd>N</kbd> and <kbd>P</kbd> which message of how many, from whom and when. Each message is named by who wrote it, and a folded one says it is collapsed.
-            </p>
-            <p>
-              With macOS set to <strong>Increase contrast</strong>, the grey text darkens, lines and the selected row show more and focus is a stronger ring, in light and dark. In Windows' contrast themes the selected row, what is picked, unread dots, switches and focus show in the theme's own colors.
+              VoiceOver reads each conversation in the list in words, and <kbd>J</kbd>, <kbd>K</kbd>, <kbd>N</kbd> and <kbd>P</kbd> say where they land. Dispatch follows
+              macOS's <strong>Increase contrast</strong> and Windows' contrast themes.
             </p>
           </div>
         </section>
@@ -137,29 +112,13 @@
           <div class="section-heading"><h2>Settings</h2></div>
           <div class="prose">
             <p>
-              <kbd>⌘,</kbd>, <strong>Settings</strong> at the foot of the sidebar, or <strong>Settings…</strong> in the Dispatch menu opens Settings. Its search field finds a setting by what it's called or does, such as <em>dark</em> or <em>pgp</em>. <kbd>⌘,</kbd> or <kbd>Esc</kbd> closes it.
+              <kbd>⌘,</kbd>, <strong>Settings</strong> at the foot of the sidebar, or <strong>Settings…</strong> in the Dispatch menu opens Settings. Its search field finds a setting by what it does, such as <em>dark</em> or <em>pgp</em>.
             </p>
           </div>
           <figure>
             <img src="../images/settings.webp" alt="Settings over the inbox, with Appearance open." width="2000" height="1250" loading="lazy" />
             <figcaption>Settings, on Appearance.</figcaption>
           </figure>
-          <div class="prose">
-            <ul>
-              <li><strong>General</strong> sets the language (English or German), the default mail app, opening at login, mail in <a href="keys.html#spotlight">Spotlight</a>, updates, the Dock badge, when mail is marked read, read receipts, list order and how long Undo waits for a send.</li>
-              <li><strong>Notifications</strong> turns new-mail notifications on or off, limits them to people you've written to, and picks a sound and which accounts notify.</li>
-              <li><strong>Appearance</strong> picks the theme, dark HTML mail, text size, comfortable or compact rows, where mail opens, and whether the sidebar has All accounts.</li>
-              <li><strong>Shortcuts</strong> lists every shortcut, to give it other keys: see <a href="keys.html#keys">Keyboard shortcuts</a>.</li>
-              <li><strong>Accounts</strong> lists and adds accounts, with each one's settings, auto-reply and filters.</li>
-              <li><strong>Views</strong> turns Calendar, Tasks and People on or off, adds address books (see <a href="#people">People</a>) and lists who is blocked.</li>
-              <li><strong>Feeds</strong> turns feeds on, sets how items open and imports or exports OPML: see <a href="feeds.html#feeds">Feeds</a>.</li>
-              <li><strong>Searches</strong> lists saved searches and the splits of the inbox: see <a href="search.html#search">Search</a> and <a href="search.html#split-inbox">Split inbox</a>.</li>
-              <li><strong>Dispatch server</strong> links your Mac to a server of your own: see <a href="server.html">A server of your own</a>.</li>
-              <li><strong>Booking</strong> sets how people book time with you: see <a href="calendar.html#booking">Booking time</a>.</li>
-              <li><strong>Advanced</strong> sets how long the copy of your mail on this Mac keeps message text: 3, 6 or 12 months, 2 years, or all, and exports or imports your settings as a file: see <a href="offline-and-data.html#settings-file">Moving to another Mac</a>.</li>
-              <li><strong>Writing</strong> (spelling, signatures, snippets and templates), <strong>Send-as addresses</strong> and <strong>AI</strong> are described in the sections on them.</li>
-            </ul>
-          </div>
         </section>
 
         <nav class="pagenav" aria-label="Pages"><a href="server.html">← Set up your own server</a><a href="reading.html">Reading mail →</a></nav>

@@ -2,17 +2,20 @@
 
 Dispatch is a keyboard-first Mac mail client: Electron (`main.js`), a local server (`server/`, ImapFlow, Nodemailer,
 mailparser) and a React UI (`ui/`). [MAP.md](MAP.md) says which files hold each feature: start there rather than
-reading around, and keep it current when files are added or a feature moves. The README describes every feature in plain prose about what the user sees; a
-new feature gets a bullet there in the same voice.
+reading around, and keep it current when files are added or a feature moves. The README is for working on Dispatch:
+setting up, running, testing, filming, packaging, releasing and deploying the server. Features aren't described there;
+the reference is where they go.
 
 The website's reference, `site/reference.html` (an overview, served at dispatch.fynnstarke.com/reference.html) and its pages in `site/reference/` (one per part of the app), describes every
 feature, shortcut, palette command and link for people using Dispatch. A change to any of these updates it in the same
 commit: a new section or line in the same voice on the page it belongs to, the shortcut tables, the palette list. A change that shows in a
 screenshot there retakes it with `scripts/demo/examples/site-screens.js`. Pushing `site/` to `main` deploys it.
 
-Both say what a user can do and would not guess, never how Dispatch does it or what goes without saying. A bug fix, an
-edge case put right (an emptied draft not being saved), how often something is fetched, what happens in the background,
-which API or protocol carries it, how a save shows while it runs: none of it goes on the website or in the README.
+The reference says what a user can do and would not guess, in as few words as that takes, and nothing else. Never how
+Dispatch does it, and never what goes without saying or shows plainly in the app: a bug fix, an edge case put right (an
+emptied draft not being saved), how often something is fetched, what happens in the background or on this Mac, which
+API, protocol or format carries it, how a save or a card looks, that a button does what it says, that something asks
+first. A feature that is obvious once seen gets its key or command in the tables and lists, not a sentence.
 
 ## Commands
 
