@@ -8,6 +8,9 @@ import nodemailer from 'nodemailer'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as log from './log.js'
 
+const build = vi.hoisted(() => ({ builtFrom: vi.fn(() => null) }))
+vi.mock('./build.js', () => build)
+
 const dir = mkdtempSync(join(tmpdir(), 'dispatch-log-'))
 const file = join(dir, 'dispatch.log')
 const account = { id: 'acc-1', imap: { host: 'imap.example.com' } }
@@ -45,6 +48,12 @@ describe('the log', () => {
     fresh()
     // Electron's version is missing only here, outside Electron.
     expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 (electron=\S+ )?(darwin|win32|linux)=\S+$/)
+  })
+
+  it('says which commit the build was made from, where it knows', () => {
+    build.builtFrom.mockReturnValueOnce('3d3e8e5+changes')
+    fresh()
+    expect(lines()[0]).toMatch(/^INFO  Dispatch started version=1\.2\.3 commit=3d3e8e5\+changes /)
   })
 
   it('writes the level, the text and the fields, quoting values with spaces and leaving out empty ones', () => {

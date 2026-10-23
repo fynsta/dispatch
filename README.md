@@ -188,7 +188,7 @@ The copy of your mail is kept in `~/Library/Application Support/Dispatch/cache/`
 
 ## Logs
 
-Dispatch logs what it does in the background, and what goes wrong there, to `~/Library/Application Support/Dispatch/logs/dispatch.log`, keeping the previous 5 MB in `dispatch.old.log`; started from a terminal, it prints the same lines there. The log names accounts by ID and server, never by address, and never says what mail says; it starts by listing each account's servers.
+Dispatch logs what it does in the background, and what goes wrong there, to `~/Library/Application Support/Dispatch/logs/dispatch.log`, keeping the previous 5 MB in `dispatch.old.log`; started from a terminal, it prints the same lines there. The log names accounts by ID and server, never by address, and never says what mail says; it starts with the version and the commit the build was made from, `+changes` where what was built had changed since, then lists each account's servers.
 
 To log the conversation with the mail servers too, start Dispatch with `DISPATCH_DEBUG` naming `imap`, `smtp` or both:
 

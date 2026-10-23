@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import { format } from 'node:util'
+import { builtFrom } from './build.js'
 
 /*
  * What Dispatch does in the background and what goes wrong there, a line each, in logs/dispatch.log in the app data folder:
@@ -32,7 +33,7 @@ export function openLog(dir = join(app.getPath('userData'), 'logs')) {
     // Written before the process ends, as it then would anyway.
     process.on('uncaughtExceptionMonitor', (error, origin) => write('ERROR', 'uncaught exception', { origin, error }))
   }
-  info('Dispatch started', { version: app.getVersion(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
+  info('Dispatch started', { version: app.getVersion(), commit: builtFrom(), electron: process.versions.electron, [process.platform]: release(), trace: process.env.DISPATCH_DEBUG })
 }
 
 export const info = (text, fields) => write('INFO', text, fields)
