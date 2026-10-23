@@ -829,9 +829,10 @@ export function Composer(props: Props) {
     const d = latest.current
     done.current = true
     // A window of its own closes as soon as it has handed the draft to be kept on this Mac, which saves it to Drafts.
+    // Emptied, it is no draft: the server lets its copy in Drafts go, one a save under way makes too.
     if (windowed && kept) {
-      const inDrafts = contentOf(d) === lastSaved.current || (isEmpty(d) && !saved.current)
-      await (inDrafts ? unkeep() : keep(d, false))
+      if (isEmpty(d)) await Promise.all([unkeep(), api('drafts/discard', { ...saved.current, kept }).catch(() => {})])
+      else await (contentOf(d) === lastSaved.current ? unkeep() : keep(d, false))
       return onClose()
     }
     const stored = save(d, true).then(async (): Promise<Stored> => {

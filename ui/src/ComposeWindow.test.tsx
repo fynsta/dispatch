@@ -75,6 +75,17 @@ describe('ComposeWindow', () => {
     expect(server.requests('POST drafts')).toHaveLength(0)
   })
 
+  it('closes at once on Esc once emptied, leaving the copy in Drafts to the server to delete', async () => {
+    const server = open({ draft: kept })
+    await waitFor(() => expect(body()).toHaveValue('Friday?'))
+    for (const name of ['To', 'Subject']) fireEvent.change(screen.getByLabelText(name), { target: { value: '' } })
+    fireEvent.change(body(), { target: { value: '' } })
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(server.closed.get('w1')).toEqual({}))
+    expect(server.requests('POST drafts/discard')[0].body).toEqual({ ...draft.saved, kept: 'k1' })
+    expect(server.kept.has('k1')).toBe(false)
+  })
+
   it('closes at once on Send while a save is under way, handing the message on', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const server = open({ draft: kept })
