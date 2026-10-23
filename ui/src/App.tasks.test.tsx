@@ -538,7 +538,7 @@ describe('repeating tasks', () => {
 describe('⌘J suggesting tasks', () => {
   function withAi() {
     const server = withTasks()
-    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, usage: { input: 0, output: 0 } }
+    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }
     server.on('POST ai/tasks', () => ({ suggestions: [{ title: 'Send Anna the numbers', due: dayOf(2) }, { title: 'Book the room', due: null }] }))
     server.on('POST ai/summary', () => new Response(JSON.stringify({ text: 'Anna asks for the numbers.' }) + '\n', { headers: { 'content-type': 'application/x-ndjson' } }))
     return server

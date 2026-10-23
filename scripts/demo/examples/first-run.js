@@ -73,7 +73,7 @@ async ({ sleep, $, say, press, keydown, setValue, typeIn, click, button, servers
   }
   await click($('.tour-card .primary'))
   seen.push(`after Done: ${tour()}`)
-  await say('⌘K → Take the tour starts it again', 2200)
+  await say('⌘K → Tour: General starts it again', 2200)
   await say('')
   return seen
 }

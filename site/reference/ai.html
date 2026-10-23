@@ -37,8 +37,12 @@
           <div class="prose">
             <p>
               With a key of your own, Dispatch writes and rewrites mail with a language model, summarizes conversations and answers questions about your mail:
-              Anthropic's model, OpenAI's or Google's, or one on your Mac through Ollama or LM Studio. It is off until Settings → AI, or <kbd>⌘K</kbd> →
-              <strong>Turn on AI</strong>, turns it on. <kbd>⌘J</kbd> asks it, wherever you are.
+              Anthropic's model, OpenAI's or Google's, or one on your Mac through Ollama or LM Studio. It is off until <strong>Enable AI features</strong>, at the
+              top of Settings → AI (or <kbd>⌘K</kbd> → <strong>Turn on AI</strong>), turns it on. <kbd>⌘J</kbd> asks it, wherever you are.
+            </p>
+            <p>
+              <kbd>⌘K</kbd> → <strong>Tour: AI</strong> shows where each part of it is, a step at a time, as the tour of the window does: set up, a step
+              that asks for <kbd>⌘J</kbd> goes on once you press it; before, it says what each would do and offers to set it up.
             </p>
             <h3 id="write-with-ai">Write with AI</h3>
             <ul>
@@ -70,17 +74,18 @@
               <code>subject:rechnung has:attachment</code>, which the field then shows, to change. Only the words typed go.
             </p>
             <figure>
-              <img src="../images/settings-ai.webp" alt="Settings, AI: the provider, key and what the AI features may do." width="2000" height="1250" loading="lazy" />
+              <img src="../images/settings-ai.webp" alt="Settings, AI: Enable AI features at the top, then the providers as tabs over the key and the models, Opus and Haiku, each with the model it stands for now." width="2000" height="1250" loading="lazy" />
               <figcaption>Settings → AI.</figcaption>
             </figure>
 
             <h3 id="settings-ai">Settings → AI</h3>
             <ul>
-              <li><strong>Provider</strong> and its <strong>key</strong>, which shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
-              <li><strong>Model</strong>, which <strong>Check</strong> lists the choices for, showing that the key works, and a <strong>quick model</strong>, a cheaper one for summaries and searches; left empty, the model does them.</li>
+              <li><strong>Enable AI features</strong>, at the top, turns all of it on or off; off, nothing of it shows.</li>
+              <li><strong>Provider</strong>: Anthropic, OpenAI, Google Gemini or Other, as tabs, each with its own key and models below it. The <strong>key</strong> shows only by its last four characters and is kept encrypted, as passwords are. <strong>Other</strong> takes the address of any server that speaks OpenAI's API, such as Ollama's <code>http://localhost:11434/v1</code>, with a key only if it needs one.</li>
+              <li><strong>Model</strong> and a <strong>quick model</strong>, a cheaper one for summaries and searches; left empty, the model does them. Either takes a family as you'd say it, such as <strong>Opus</strong> or <strong>Haiku</strong>, which stands for the newest of it the provider has, so a new version is used as it comes, or a model's exact name. As you type, what the provider lists is suggested below the field, families first with the model each is now, and <strong>▾</strong> lists all of it; <strong>Check</strong> lists them again and shows that the key works. Anthropic's start as Opus and Haiku.</li>
               <li><strong>How you write</strong>: a few lines of your own, such as “short, first names, German to Germans”, which go with everything it writes.</li>
               <li><strong>Mail it may send</strong>: an account left out is never sent, such as one whose organisation doesn't allow it.</li>
-              <li><strong>This month</strong>: the tokens sent and written, which is what providers charge by.</li>
+              <li><strong>This month</strong>: what it has come to, at list prices, and the tokens sent and written, in all and for each model. Dispatch knows Anthropic's prices, and a model on your Mac costs nothing; another provider's use shows in tokens, which is what it charges by. It is an estimate: your bill may differ.</li>
             </ul>
             <p>
               Only what you ask about goes, when you ask: to write, the instruction, the draft's recipients, subject and text, and the message you answer or forward; to

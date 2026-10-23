@@ -94,7 +94,8 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Address books'), section: 'views', also: 'carddav ldap contacts' },
   { label: phrase('Feeds'), section: 'views', also: 'rss atom' },
   { label: phrase('Keep the text and HTML of mail for'), section: 'advanced', also: 'offline copy disk space cache storage' },
-  { label: phrase('Write with AI'), section: 'ai', also: 'anthropic openai google ollama key model' },
+  { label: phrase('Enable AI features'), section: 'ai', also: 'write with ai anthropic openai google ollama key model' },
+  { label: phrase('This month'), section: 'ai', also: 'ai cost price tokens usage spend' },
   { label: phrase('Dispatch server'), section: 'server', also: 'docker self-hosted own server sleep snooze send later link token' },
 ]
 

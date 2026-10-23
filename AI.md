@@ -1,12 +1,12 @@
 # AI, with your own key
 
-Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the five features below are built; *Later* and the open questions are what is left.
+Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the five features below are built; *Later* and the open questions are what is left. ⌘K → Tour: AI shows each of them where it is.
 
 ## What it changes about privacy
 
 Today the README can say mail "comes from your servers and goes nowhere else". AI ends that for the mail you use it on, so it is built around four rules:
 
-- **Off until you turn it on.** As with Feeds: Settings → AI, or ⌘K → Turn on AI. Off, nothing of it shows, in the composer, the reader, the palette or the menus.
+- **Off until you turn it on.** As with Feeds: Enable AI features, at the top of Settings → AI, or ⌘K → Turn on AI. Off, nothing of it shows, in the composer, the reader, the palette or the menus.
 - **Only what you ask about goes.** Every request starts with a key or click of yours, and says what it sends: the draft, the conversation, or, for a question, the messages search found. Nothing is sent in the background, nothing ahead of time, and nothing to "learn" your mail. Background features (below, *Later*) would each be a switch of their own.
 - **Accounts can be left out.** Settings → AI lists the accounts; one unticked (a work account whose policy forbids it, say) is never sent, and its mail is left out of answers.
 - **A model on this Mac is a first-class choice.** With Ollama or LM Studio, mail stays on the Mac, as it does now, and AI works offline.
@@ -15,14 +15,14 @@ The log names the provider, model, tokens and time of each request, never what w
 
 ## Settings → AI
 
-A section of its own, after Feeds:
+A section of its own, after Feeds, under the switch that turns it on, Enable AI features, larger than a setting's switch and alone at the top:
 
-1. **Provider:** Anthropic, OpenAI, Google Gemini, or *Other (OpenAI-compatible)* with its address (`http://localhost:11434/v1` for Ollama). OpenRouter and Azure fit under Other.
+1. **Provider**, as tabs over a card that holds its own settings (2 and 3), which change with it: Anthropic, OpenAI, Google Gemini, or *Other (OpenAI-compatible)* with its address (`http://localhost:11434/v1` for Ollama). OpenRouter and Azure fit under Other.
 2. **Key.** Pasted once, then shown only as "sk-ant-…4f2a", with *Replace* and *Remove*. *Check* makes the smallest request there is and says what is wrong in plain words: a wrong key, no credit, a model the key may not use. Ollama needs none.
-3. **Models:** the model, with *Check* listing the provider's models to pick from, and a *quick model*, a cheaper one for summaries and for turning questions into searches; left empty, the model does those too. Anthropic's start as `claude-opus-5-5`, asked at low effort so text starts soon, and `claude-haiku-5-5`; the others have no default, and Check picks the first listed.
+3. **Models:** the model and a *quick model*, a cheaper one for summaries and for turning questions into searches; left empty, the model does those too. Either is a model's ID, `claude-opus-5-5`, or a family as people say it, "Opus" or "Claude Opus" (a name with a space, or without a digit): `resolve` in `ai.js` asks for the newest model the provider lists whose ID or name has each of its words, preferring plain models to previews and image or audio ones, so a new version is used as it comes. The list is kept for six hours; without it, Anthropic's families stand for the newest Dispatch knows. The field suggests from the list as it is typed, the provider's families first (Opus, Sonnet, Haiku and Fable; Pro, Flash and Flash-Lite) with the model each stands for now, and ▾ lists all of it; the list is asked for as the section opens, which sends no mail, and *Check* asks again and says the key works. Anthropic's start as Opus, asked at low effort so text starts soon, and Haiku; the others have no default, and Check picks the first listed.
 4. **Accounts** it may send mail from, all ticked to begin with.
 5. **How you write:** a few lines of your own ("short, no greetings beyond the first name, German to Germans"), which go into every writing request. Not built yet: a *Learn from my sent mail* button that drafts those lines from the last fifty messages you sent, shown to you before they're kept.
-6. **This month:** tokens sent and written. Not built yet: what that comes to at list prices, and a monthly limit that stops requests until the next month or until it is raised.
+6. **This month:** what it comes to at list prices, and the tokens sent and written, in all and for each model. Each request's cost is counted as it is made, by the model that answered (`count`, `costOf`): Anthropic's at the prices `PRICES` keeps, Haiku 5.5's higher for a prompt over 100,000 tokens; a server on this computer at nothing; other providers' prices change too often to keep, so their use is counted in tokens alone, and the total says *at least*. Not built yet: a monthly limit that stops requests until the next month or until it is raised.
 
 Gemini's free tier lets Google train on what is sent; Settings says so beside it and recommends a paid key.
 
@@ -99,4 +99,4 @@ Each of these sends mail without a key being pressed for it, so each is a switch
 
 - Should Write with AI see more than the conversation, for example the last messages to the same person, to match how you write to them? Better replies, but more mail sent with each one.
 - Is one pair of models enough, or does Ask your mail want the provider's largest model by default and Write the middle one?
-- The month's use at list prices is an estimate: providers' prices change, and Ollama is free. Show tokens only, and prices where known?
+- Prices are kept for Anthropic's models only. OpenAI's and Google's could be kept too, or typed in for a model, but they change often, and a wrong price is worse than none.

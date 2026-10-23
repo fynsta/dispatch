@@ -1172,7 +1172,7 @@ describe('counts, people and settings', () => {
 
   it('reads and merges settings', async () => {
     // The calendar, Tasks and People are on until turned off; AI is off until turned on; dictation is on, and needs an engine picked.
-    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, usage: { input: 0, output: 0 } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
+    const on = { feeds: false, calendar: true, tasks: true, people: true, ai: { on: false, provider: null, model: null, quick: null, url: null, style: '', left: [], key: null, ready: false, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }, voice: expect.objectContaining({ on: true, engine: null, needs: 'choice', languages: ['en', 'de'] }) }
     expect((await api('settings')).body).toEqual(on)
     expect((await api('settings', { imagesFrom: ['a@example.com'] })).body).toEqual({ imagesFrom: ['a@example.com'], ...on })
     expect((await api('settings', { snippets: [{ name: 'hi', text: 'Hello' }] })).body).toEqual({ imagesFrom: ['a@example.com'], snippets: [{ name: 'hi', text: 'Hello' }], ...on })
@@ -1887,7 +1887,7 @@ describe('AI', () => {
 
   it('checks the key by listing its models, and says why it doesn’t work', async () => {
     await api('ai', { on: true, provider: 'other', url: stub.url }, 'PUT')
-    expect((await api('ai/check', {})).body).toEqual({ models: ['stub-large', 'stub-small'] })
+    expect((await api('ai/check', {})).body).toEqual({ models: ['stub-large', 'stub-small'], names: {}, families: [], resolved: { model: null, quick: null } })
     stub.fail = { status: 401, message: 'no' }
     expect(await api('ai/check', {})).toEqual({ status: 400, body: { error: 'The server didn’t accept the key.' } })
     stub.fail = null
@@ -1895,7 +1895,7 @@ describe('AI', () => {
 
   it('streams what the model writes, a line of JSON at a time', async () => {
     const me = account('me@example.com', { name: 'Me' })
-    await api('ai', { on: true, provider: 'other', model: 'llama', url: stub.url }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url }, 'PUT')
     stub.requests = []
     const { status, lines } = await write({ accountId: me.id, instruction: 'say Thursday works', to: 'anna@example.com', subject: 'Lunch' })
     expect(status).toBe(200)
@@ -1915,7 +1915,7 @@ describe('AI', () => {
 
   it('summarizes a conversation from each message’s own text, and keeps the summary until it changes', async () => {
     const me = account('me@example.com', { name: 'Me' })
-    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
     stub.reply = () => 'Lunch on Friday. Anna asks if 1pm works.'
     mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Does 1pm work?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'))
@@ -1923,7 +1923,7 @@ describe('AI', () => {
     expect(textIn(await streamOf('ai/summary', { items, subject: 'Lunch' }))).toBe('Lunch on Friday. Anna asks if 1pm works.')
     expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
     const [request] = stub.requests
-    expect(request.body.model).toBe('small')
+    expect(request.body.model).toBe('small-1')
     expect(request.body.messages[1].content).toContain('Does 1pm work?')
     expect(request.body.messages[1].content).not.toContain('Lunch on Friday?')
 
@@ -1932,13 +1932,13 @@ describe('AI', () => {
     stub.reply = () => 'The time is 1pm.'
     const answered = await streamOf('ai/summary', { items, question: 'what time?', before: [{ question: 'who?', answer: 'Anna' }] })
     expect(textIn(answered)).toBe('The time is 1pm.')
-    expect(stub.requests[0].body.model).toBe('big')
+    expect(stub.requests[0].body.model).toBe('big-2')
     expect(stub.requests[0].body.messages[1].content).toContain('<question>\nwhat time?\n</question>')
   })
 
   it('suggests the tasks a conversation gives the user, as the model lists them, leaving out what it gives wrongly', async () => {
     const me = account('me@example.com', { name: 'Me' })
-    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
     stub.requests = []
     stub.reply = () => 'Here: [{"title": "Send Anna the signed contract", "due": "2026-10-23"}, {"title": "Book the room", "due": "2026-10-23T14:00"}, {"title": "", "due": null}, {"title": "Call", "due": "soon"}]'
     mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Could you send the signed contract by Friday?'))
@@ -1949,7 +1949,7 @@ describe('AI', () => {
       { title: 'Book the room', due: new Date('2026-10-23T14:00').toISOString() },
       { title: 'Call', due: null },
     ])
-    expect(stub.requests[0].body.model).toBe('small')
+    expect(stub.requests[0].body.model).toBe('small-1')
     expect(stub.requests[0].body.messages[1].content).toContain('Could you send the signed contract by Friday?')
     expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
   })
@@ -1957,9 +1957,9 @@ describe('AI', () => {
   it('answers a question from the mail its searches find, naming each message it read', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')
-    await api('ai', { on: true, provider: 'other', model: 'big', quick: 'small', url: stub.url, left: [work.id] }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url, left: [work.id] }, 'PUT')
     stub.requests = []
-    stub.reply = (body) => (body.model === 'small' ? '1. from:landlord lease\n2. Mietvertrag' : 'It ends on 31 March [1].')
+    stub.reply = (body) => (body.model === 'small-1' ? '1. from:landlord lease\n2. Mietvertrag' : 'It ends on 31 March [1].')
     const lease = { id: `${me.id}:INBOX:3`, accountId: me.id, folder: 'INBOX', uid: 3, messageId: '<lease@example.com>', from: { address: 'landlord@example.com' }, to: [], subject: 'Lease', date: '2026-01-05T10:00:00Z', snippet: 'Your lease ends' }
     mail.search.mockImplementation(async (a, path, query) => (a.id === me.id && query.includes('lease') ? [lease] : []))
     mail.message.mockResolvedValue(await mailFrom('landlord@example.com', 'Your lease ends on 31 March.'))
@@ -1979,7 +1979,7 @@ describe('AI', () => {
   })
 
   it('turns words as people say them into one search', async () => {
-    await api('ai', { on: true, provider: 'other', model: 'big', url: stub.url }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'big-2', url: stub.url }, 'PUT')
     stub.reply = () => '```\nsubject:invoice has:attachment after:2026/3/1\n```'
     expect((await api('ai/query', { text: 'invoices since march with a pdf' })).body).toEqual({ query: 'subject:invoice has:attachment after:2026/3/1' })
     await api('ai', { on: false }, 'PUT')
@@ -1990,7 +1990,7 @@ describe('AI', () => {
     const me = account('me@example.com')
     await api('ai', { on: false }, 'PUT')
     expect(await write({ accountId: me.id, instruction: 'hi' })).toEqual({ status: 409, lines: { error: 'AI is off. Settings → AI turns it on.' } })
-    await api('ai', { on: true, provider: 'other', model: 'llama', url: stub.url, left: [me.id] }, 'PUT')
+    await api('ai', { on: true, provider: 'other', model: 'llama3', url: stub.url, left: [me.id] }, 'PUT')
     expect((await write({ accountId: me.id, instruction: 'hi' })).lines).toEqual({ error: 'me@example.com is left out of AI in Settings → AI.' })
     await api('ai', { left: [] }, 'PUT')
     stub.fail = { status: 500, message: 'overloaded' }

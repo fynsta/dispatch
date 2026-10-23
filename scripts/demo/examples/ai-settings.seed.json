@@ -1,0 +1,68 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "replies": [
+      { "when": "exactly one search", "text": "subject:rechnung has:attachment" },
+      { "when": "one to three searches", "text": "lease end\nMietvertrag" },
+      {
+        "when": "You answer questions about the mail",
+        "text": "Your lease runs until 31 March 2027 [1]. To extend it, the property management wants to hear from you by 31 December [1]."
+      },
+      { "when": "<question>.{0,20}tiles", "text": "The grey 30×60 tiles from the revised quote. Markus ordered them on Tuesday." },
+      {
+        "when": "Summarize the conversation in at most",
+        "text": "Markus is renovating the kitchen; his revised quote is €8,400 with the grey tiles.\nThe tiles are ordered, but the start date is still open.\nHe asks you to pick 3 or 10 November to start, by Friday."
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Hausverwaltung Main <info@hv-main.test.local>",
+      "subject": "Ihr Mietvertrag: Verlängerung",
+      "text": "Sehr geehrter Herr Krause,\n\nIhr Mietvertrag für die Wohnung Lindenweg 7 läuft bis zum 31. März 2027. Wenn Sie ihn verlängern möchten, geben Sie uns bitte bis zum 31. Dezember Bescheid.\n\nMit freundlichen Grüßen\nHausverwaltung Main",
+      "seen": true,
+      "minutesAgo": 80000
+    },
+    {
+      "from": "Stadtwerke Frankfurt <rechnung@stadtwerke.test.local>",
+      "subject": "Ihre Rechnung für Oktober",
+      "text": "Guten Tag,\n\nanbei Ihre Rechnung für Oktober über 64,20 €.\n\nIhre Stadtwerke",
+      "attachments": [{ "filename": "Rechnung-Oktober.pdf", "text": "Rechnung" }],
+      "seen": true,
+      "minutesAgo": 9000
+    },
+    {
+      "id": "kitchen",
+      "from": "Markus Brandt <markus@brandt-bau.test.local>",
+      "subject": "Kitchen renovation",
+      "text": "Hi Mila,\n\nhere is my quote for the kitchen: €7,900 with the white tiles, or €8,400 with the grey 30×60 ones.\n\nMarkus",
+      "seen": true,
+      "minutesAgo": 7000
+    },
+    {
+      "id": "kitchen-2",
+      "replyTo": "kitchen",
+      "folder": "Sent",
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Markus Brandt <markus@brandt-bau.test.local>",
+      "subject": "Re: Kitchen renovation",
+      "text": "Hi Markus,\n\nlet's go with the grey tiles. When could you start?\n\nMila",
+      "minutesAgo": 5000
+    },
+    {
+      "id": "kitchen-3",
+      "replyTo": "kitchen-2",
+      "from": "Markus Brandt <markus@brandt-bau.test.local>",
+      "subject": "Re: Kitchen renovation",
+      "text": "Hi Mila,\n\ngreat, I ordered the grey tiles on Tuesday. I could start on 3 or 10 November. Which suits you? Please let me know by Friday so I can plan the team.\n\nMarkus",
+      "minutesAgo": 90
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you for the offsite?\n\nLena",
+      "minutesAgo": 45
+    }
+  ]
+}

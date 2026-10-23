@@ -437,7 +437,13 @@ export type AiState = {
   left: string[]
   key: string | null
   ready: boolean
-  usage: { input: number; output: number }
+  /** The model each of `model` and `quick` stands for now, where it is a family such as "Opus"; null where it is an ID. */
+  resolved: { model: string | null; quick: string | null }
+  /**
+   * The month's use, in tokens and at list prices in dollars, in all and by model (null for use counted before models
+   * were); `cost` is null for a model whose price isn't known, and `priced` says whether every model's is.
+   */
+  usage: { input: number; output: number; cost: number; priced: boolean; models: { model: string | null; input: number; output: number; cost: number | null }[] }
 }
 export type VoiceEngine = 'apple' | 'whisper' | 'provider'
 export type SpeechProvider = 'groq' | 'mistral' | 'openai' | 'other'

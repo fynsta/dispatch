@@ -1863,10 +1863,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Settings → AI: the provider, its key, the model and what may be sent; see ai.js.
   app.put('/api/ai', (req, res) => res.json(ai.change(req.body)))
 
-  // The models the key may use, which shows that it works.
+  // The models the key may use, which shows that it works, with their names and the families that stand for them.
   app.post('/api/ai/check', async (req, res) => {
     try {
-      res.json({ models: await ai.models() })
+      res.json({ models: await ai.models(), ...ai.catalog() })
     } catch (error) {
       res.status(400).json({ error: error.message })
     }

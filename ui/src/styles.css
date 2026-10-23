@@ -6116,6 +6116,198 @@ button.tag.label:hover {
   color: var(--accent);
 }
 
+/* On or off, at the top of the section and larger than a setting's switch, as everything else in it waits on it. */
+.ai-enable {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin-top: var(--s5);
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color var(--fast) ease, background var(--fast) ease;
+}
+
+.ai-enable[data-on] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--card));
+}
+
+.ai-enable-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.ai-enable-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.ai-enable-text strong {
+  font: 700 var(--text-lg) / 1.3 var(--font-display);
+}
+
+.ai-enable input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: var(--pill);
+  background: var(--line);
+  transition: background var(--fast) ease;
+}
+
+.ai-enable input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform var(--fast) var(--ease-out);
+}
+
+.ai-enable input:checked {
+  background: var(--accent);
+}
+
+.ai-enable input:checked::after {
+  transform: translateX(18px);
+}
+
+.ai-enable input:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.ai-tour-line {
+  margin: var(--s2) 0 0;
+}
+
+.ai-tour-line .link {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* The providers as tabs, each over its own key and models in the card below. */
+.ai-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.ai-tabs [role='tab'] {
+  margin-bottom: -1px;
+  padding: var(--s2) var(--s3);
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.ai-tabs [role='tab']:hover {
+  color: var(--fg);
+}
+
+.ai-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.settings-body .ai-provider {
+  margin-top: var(--s4);
+  overflow: visible;
+}
+
+.settings-body .ai-provider > .stacked {
+  margin: 0;
+  padding: var(--s4);
+  border-top: 0;
+}
+
+.settings-body .ai-provider > * + * {
+  border-top: 1px solid var(--line);
+}
+
+/* A model's field, ▾ at its end, and what the provider lists below it. */
+.model-field {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.settings-body .model-field input {
+  padding-right: 32px;
+}
+
+.model-field > .icon {
+  position: absolute;
+  right: 4px;
+}
+
+.model-options {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.model-options .suggestion {
+  justify-content: space-between;
+}
+
+/* The month's use: what it comes to, then each model's line. */
+.ai-usage-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ai-usage-total strong {
+  font: 700 var(--title) / 1.2 var(--font-display);
+}
+
+.ai-usage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(70px, auto));
+  gap: var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-usage-row > :not(:first-child) {
+  text-align: right;
+}
+
+.settings-card > .ai-usage-head {
+  padding-top: var(--s2);
+  padding-bottom: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.ai-usage-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Accounts to tick, one to a line: those AI may send, and those that notify. */
 .ai-settings label.check,
 .notifications label.check {

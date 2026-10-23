@@ -17,6 +17,7 @@ beforeEach(() => {
   stub.requests = []
   stub.fail = null
   stub.reply = () => 'Hello from the stub.'
+  stub.models = ['stub-small', 'stub-large']
 })
 
 const all = async (iterable) => {
@@ -25,6 +26,8 @@ const all = async (iterable) => {
   return text
 }
 const ask = (prompt = 'Say hello') => all(ai.ask({ system: 'Be brief.', prompt, feature: 'test' }))
+// The request that asked, after any that listed the models a family name stands for.
+const asked = () => stub.requests.find((r) => r.method === 'POST')
 
 describe('Settings → AI', () => {
   it('is off, and says so, until turned on', () => {
@@ -34,7 +37,7 @@ describe('Settings → AI', () => {
 
   it('keeps the key sealed apart from the settings, and shows only its last four characters', () => {
     const state = ai.change({ on: true, provider: 'anthropic', key: ' sk-ant-secret-4f2a ' })
-    expect(state).toMatchObject({ on: true, provider: 'anthropic', model: 'claude-opus-5-5', key: '4f2a', ready: true })
+    expect(state).toMatchObject({ on: true, provider: 'anthropic', model: 'Opus', resolved: { model: 'claude-opus-5-5', quick: 'claude-haiku-5-5' }, key: '4f2a', ready: true })
     expect(JSON.stringify(settings())).not.toContain('secret')
     expect(readFileSync(join(userData, 'secrets.json'), 'utf8')).not.toContain('sk-ant')
     expect(dataFile('secrets.json')).toHaveProperty(['ai:anthropic'])
@@ -50,7 +53,7 @@ describe('Settings → AI', () => {
     expect(ai.change({ key: 'sk-oa-2222' })).toMatchObject({ key: '2222', ready: false })
     expect(() => ai.allow()).toThrow('Pick a model')
     expect(ai.change({ model: 'gpt-x' })).toMatchObject({ ready: true })
-    expect(ai.change({ provider: 'anthropic' })).toMatchObject({ key: '1111', model: 'claude-opus-5-5' })
+    expect(ai.change({ provider: 'anthropic' })).toMatchObject({ key: '1111', model: 'Opus', quick: 'Haiku' })
   })
 
   it('needs no key for a server on this Mac, only its address', () => {
@@ -71,38 +74,81 @@ describe('asking', () => {
   it('streams from a server that speaks OpenAI’s API, and counts the tokens of the month', async () => {
     ai.change({ on: true, provider: 'other', model: 'llama', url: `${stub.url}/` })
     expect(await ask()).toBe('Hello from the stub.')
-    const [request] = stub.requests
+    const request = asked()
     expect(request.path).toBe('/chat/completions')
     expect(request.headers.authorization).toBeUndefined()
     expect(request.body).toMatchObject({ model: 'llama', stream: true, messages: [{ role: 'system', content: 'Be brief.' }, { role: 'user', content: 'Say hello' }] })
-    expect(ai.state().usage).toEqual({ input: 120, output: 4 })
+    expect(ai.state().usage).toMatchObject({ input: 120, output: 4 })
     await ask()
-    expect(ai.state().usage).toEqual({ input: 240, output: 8 })
+    // A server on this computer costs nothing.
+    expect(ai.state().usage).toEqual({ input: 240, output: 8, cost: 0, priced: true, models: [{ model: 'llama', input: 240, output: 8, cost: 0 }] })
   })
 
   it('sends OpenAI its key', async () => {
     ai.change({ on: true, provider: 'openai', model: 'gpt-x', url: stub.url, key: 'sk-oa-1' })
     expect(await ask()).toBe('Hello from the stub.')
-    expect(stub.requests[0].headers.authorization).toBe('Bearer sk-oa-1')
+    expect(asked().headers.authorization).toBe('Bearer sk-oa-1')
+    // Whose prices Dispatch doesn't keep.
+    expect(ai.state().usage).toMatchObject({ cost: 0, priced: false, models: [{ model: 'gpt-x', cost: null }] })
   })
 
   it('streams from Anthropic through its SDK, with low effort so the text starts soon', async () => {
     ai.change({ on: true, provider: 'anthropic', url: stub.url, key: 'sk-ant-1' })
     expect(await ask()).toBe('Hello from the stub.')
-    const [request] = stub.requests
+    const request = asked()
     expect(request.path).toBe('/v1/messages')
     expect(request.headers['x-api-key']).toBe('sk-ant-1')
+    // Opus, which the stub doesn't list, is the newest Opus Dispatch knows.
     expect(request.body).toMatchObject({ model: 'claude-opus-5-5', system: 'Be brief.', stream: true, output_config: { effort: 'low' } })
-    expect(ai.state().usage).toEqual({ input: 120, output: 4 })
+    expect(ai.state().usage).toEqual({ input: 120, output: 4, cost: (120 * 4 + 4 * 20) / 1e6, priced: true, models: [{ model: 'claude-opus-5-5', input: 120, output: 4, cost: (120 * 4 + 4 * 20) / 1e6 }] })
   })
 
   it('streams from Gemini, its key in its own header', async () => {
     ai.change({ on: true, provider: 'gemini', model: 'gemini-x', url: stub.url, key: 'AIza-1' })
     expect(await ask()).toBe('Hello from the stub.')
-    const [request] = stub.requests
+    const request = asked()
     expect(request.path).toBe('/models/gemini-x:streamGenerateContent')
     expect(request.headers['x-goog-api-key']).toBe('AIza-1')
     expect(request.body).toMatchObject({ systemInstruction: { parts: [{ text: 'Be brief.' }] }, contents: [{ role: 'user', parts: [{ text: 'Say hello' }] }] })
+  })
+
+  it('asks for the newest model a family name stands for, as the provider lists them', async () => {
+    stub.models = ['claude-opus-5', 'claude-opus-5-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-5-5']
+    ai.change({ on: true, provider: 'anthropic', url: stub.url, key: 'sk-ant-1', model: 'claude opus', quick: 'haiku' })
+    await ask()
+    expect(asked().body.model).toBe('claude-opus-5-5')
+    stub.requests = []
+    await all(ai.ask({ system: 'Be brief.', prompt: 'Hi', feature: 'test', quick: true }))
+    expect(asked().body.model).toBe('claude-haiku-4-5-20251001')
+    // The list is kept a while, rather than asked for with each request.
+    expect(stub.requests.filter((r) => r.method === 'GET')).toEqual([])
+    expect(ai.catalog()).toMatchObject({ families: [{ name: 'Opus', id: 'claude-opus-5-5' }, { name: 'Sonnet', id: 'claude-sonnet-5-5' }, { name: 'Haiku', id: 'claude-haiku-4-5-20251001' }], resolved: { model: 'claude-opus-5-5', quick: 'claude-haiku-4-5-20251001' } })
+    // An ID is asked for as it is.
+    ai.change({ model: 'claude-opus-5' })
+    stub.requests = []
+    await ask()
+    expect(stub.requests.map((r) => [r.method, r.body?.model])).toEqual([['POST', 'claude-opus-5']])
+  })
+
+  it('prefers a family’s plain models to its previews and variants', async () => {
+    stub.models = ['gemini-3.5-flash-lite', 'gemini-3.6-flash-image-preview', 'gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-2.5-pro']
+    ai.change({ on: true, provider: 'gemini', url: stub.url, key: 'AIza-1', model: 'Flash', quick: 'flash lite' })
+    await ai.models()
+    expect(ai.catalog().families).toEqual([
+      { name: 'Pro', id: 'gemini-2.5-pro' },
+      { name: 'Flash', id: 'gemini-3.5-flash' },
+      { name: 'Flash-Lite', id: 'gemini-3.5-flash-lite' },
+    ])
+    expect(ai.state().resolved).toEqual({ model: 'gemini-3.5-flash', quick: 'gemini-3.5-flash-lite' })
+  })
+
+  it('prices Anthropic’s models at their list prices, and a server on this computer at nothing', () => {
+    expect(ai.costOf({ provider: 'anthropic', model: 'claude-sonnet-5-5' }, { input: 1e6, output: 1e6 })).toBe(12)
+    expect(ai.costOf({ provider: 'anthropic', model: 'claude-haiku-4-5-20251001' }, { input: 1e6, output: 0 })).toBe(1)
+    expect(ai.costOf({ provider: 'anthropic', model: 'claude-haiku-5-5' }, { input: 200_000, output: 0 })).toBe(0.1)
+    expect(ai.costOf({ provider: 'anthropic', model: 'claude-unknown' }, { input: 1, output: 1 })).toBeNull()
+    expect(ai.costOf({ provider: 'openai', model: 'gpt-x' }, { input: 1, output: 1 })).toBeNull()
+    expect(ai.costOf({ provider: 'other', url: 'http://localhost:11434/v1', model: 'llama' }, { input: 1, output: 1 })).toBe(0)
   })
 
   it('says in words what went wrong', async () => {

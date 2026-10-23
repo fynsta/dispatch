@@ -1,10 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { t } from './i18n'
+import { phrase, t } from './i18n'
+
+/** The tours there are, each in ⌘K as Tour: and its name: of the window, and of AI. A new one gets a line here. */
+export const TOURS = [
+  ['window', phrase('Tour: General')],
+  ['ai', phrase('Tour: AI')],
+] as const
+export type TourName = (typeof TOURS)[number][0]
 
 /** A step's words come in the language shown. */
 export type TourStep = {
-  /** What the step points at, a selector; the first match. */
-  target: string
+  /** What the step points at, a selector; the first match. Without one, the card stands alone in the middle. */
+  target?: string
   title: string
   text: ReactNode
   /** Skipped when nothing matches `target` soon after it comes up, such as the list's steps in an empty inbox. */
@@ -25,8 +32,8 @@ const OPTIONAL_WAIT = 1500
 const GAP = 14
 const same = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height)
 
-function boxOf(selector: string): Box | null {
-  const el = document.querySelector(selector)
+function boxOf(selector?: string): Box | null {
+  const el = selector ? document.querySelector(selector) : null
   if (!el) return null
   const r = el.getBoundingClientRect()
   return r.width || r.height ? { left: r.left - PAD, top: r.top - PAD, width: r.width + 2 * PAD, height: r.height + 2 * PAD } : null
@@ -44,7 +51,7 @@ function placeCard(box: Box | null, card: { width: number; height: number }) {
 }
 
 /**
- * A tour of the window, a step at a time: the rest of the window dims around what a step is about, a pointer moves onto
+ * A tour, of the window or of a part of it such as AI, a step at a time: the rest of the window dims around what a step is about, a pointer moves onto
  * it, and a card says what it does and which key does it. A step that asks for a key or a click goes on once it is done;
  * the window works as ever meanwhile. Skip ends it at any step.
  */
@@ -69,7 +76,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
       const now = boxOf(step.target)
       if (!same(now, seen)) setBox((seen = now))
       // What may still be loading, such as the list, gets a moment to show.
-      const missing = step.optional && !document.querySelector(step.target) && Date.now() - since > OPTIONAL_WAIT
+      const missing = step.optional && step.target && !document.querySelector(step.target) && Date.now() - since > OPTIONAL_WAIT
       if (missing || done?.()) return void (last ? onClose() : setAt((i) => i + 1))
       frame = requestAnimationFrame(follow)
     }

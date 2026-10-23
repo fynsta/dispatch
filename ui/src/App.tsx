@@ -136,7 +136,7 @@ import { hideSplash } from './splash'
 import { senderOf, threadsOf, type Thread } from './threads'
 import { Action, fitting, PickAll } from './Toolbar'
 import { Tooltip } from './Tooltip'
-import { Tour, type TourStep } from './Tour'
+import { Tour, TOURS, type TourName, type TourStep } from './Tour'
 import { When } from './When'
 import { describe, snoozeChoices, type Choice } from './times'
 import { WritingSettings } from './Writing'
@@ -378,8 +378,8 @@ export function App() {
   // Conversations picked with X, by thread ID.
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [overlay, setOverlay] = useState<Overlay>(null)
-  // The tour of the window, which the first account's inbox starts with, and ⌘K → Take the tour.
-  const [touring, setTouring] = useState(false)
+  // The tour taken: of the window, which the first account's inbox starts with, or of AI; each is in ⌘K (`TOURS`).
+  const [touring, setTouring] = useState<TourName | null>(null)
   const [composing, setComposing] = useState<Composing | null>(null)
   const composingNow = useRef(composing)
   composingNow.current = composing
@@ -3636,7 +3636,7 @@ export function App() {
       <div className="app">
         <div className="scrim welcome">
           <div className="sheet">
-            <Accounts accounts={[]} onChanged={() => (setTouring(true), refreshAccounts())} />
+            <Accounts accounts={[]} onChanged={() => (setTouring('window'), refreshAccounts())} />
           </div>
         </div>
       </div>
@@ -3928,7 +3928,7 @@ export function App() {
     { id: 'move-folder', label: t('Move folder'), group: t('Folders'), run: () => moveFolder() },
     { id: 'delete-folder', label: t('Delete folder'), group: t('Folders'), run: () => deleteFolder() },
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Help'), keys: k('shortcuts'), run: () => setOverlay({ name: 'shortcuts' }) },
-    { id: 'tour', label: t('Take the tour'), group: t('Help'), run: () => setTouring(true) },
+    ...TOURS.map(([tour, label]) => ({ id: tour === 'window' ? 'tour' : `tour-${tour}`, label: t(label), group: t('Help'), run: () => setTouring(tour) })),
     ...waitingCommands,
     ...keptDrafts.map((d) => ({
       id: `kept:${d.id}`,
@@ -4104,6 +4104,77 @@ export function App() {
       title: t('Keys at hand'),
       text: <>{tx('The keys worth knowing stay down here, and {key} lists every one.', { key: kb('shortcuts') })}</>,
       ...(desktop.mailApp === 'other' && { action: { label: t('Open mail links in Dispatch'), run: makeDefaultMailApp } }),
+    },
+  ]
+
+  // The tour of AI: asking all the mail, a conversation's summary, writing and search, and where it is set up. With AI
+  // ready, each step that asks for a key goes on once it is pressed; before, the steps say what AI would do, and the first
+  // offers to set it up.
+  const aiReady = settings.ai?.ready === true
+  const setUpAi = { label: t('Set up AI'), run: () => (setTouring(null), openSettings('ai')) }
+  const aiTourSteps: TourStep[] = [
+    ...(!aiReady
+      ? [
+          {
+            title: t('AI, with your own key'),
+            text: <>{t('Dispatch writes, sums up and answers questions about your mail with a model you pick, through your own key, or one on this Mac. Only what you ask about is sent. Set it up first, or see what it does.')}</>,
+            action: setUpAi,
+          },
+        ]
+      : []),
+    {
+      target: '.list',
+      title: t('Ask your mail'),
+      text: <>{tx('From the list, {key} asks all your mail a question, such as “when does my lease end?”. The answer names the messages it comes from.', { key: kb('ai') })}</>,
+      optional: true,
+    },
+    ...(aiReady
+      ? [
+          {
+            target: '.list .row[data-selected]',
+            title: t('A conversation in three lines'),
+            text: <>{tx('Open a conversation with {key} to sum it up.', { key: kb('open') })}</>,
+            optional: true,
+            watch: () => () => Boolean(document.querySelector('.reader')),
+          },
+          {
+            target: '.reader',
+            title: t('Sum it up'),
+            text: <>{tx('Press {key}: what it is about, where it stands, and what is asked of you.', { key: kb('ai') })}</>,
+            optional: true,
+            watch: () => () => Boolean(document.querySelector('.ai-panel')),
+          },
+          {
+            target: '.ai-panel',
+            title: t('Ask about it'),
+            text: <>{t('Ask anything about the conversation on the line below the summary, and Suggest tasks finds what it asks of you.')}</>,
+            optional: true,
+          },
+        ]
+      : [
+          {
+            target: '.list',
+            title: t('A conversation in three lines'),
+            text: <>{tx('In a conversation, {key} sums it up, and takes questions about it.', { key: kb('ai') })}</>,
+            optional: true,
+          },
+        ]),
+    {
+      target: `header button[aria-label="${t('Compose')}"]`,
+      title: t('Write with AI'),
+      text: <>{tx('In a message, {key} writes it from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. It is yours to read before you send it.', { key: kb('ai') })}</>,
+    },
+    {
+      target: `header .search, header button[aria-label="${t('Search')}"]`,
+      title: t('Search as you’d say it'),
+      text: <>{tx('Search with {key}, then type ? and what you want: “? invoices from last spring with a PDF”.', { key: kb('search') })}</>,
+      optional: true,
+    },
+    {
+      target: `nav .item[title^="${t('Settings')}"]`,
+      title: t('Settings → AI'),
+      text: <>{t('The provider, its models, whose mail may be sent, and what this month has cost.')}</>,
+      action: aiReady ? { label: t('AI settings'), run: setUpAi.run } : setUpAi,
     },
   ]
 
@@ -4525,7 +4596,7 @@ export function App() {
         )}
       </div>
 
-      {touring && <Tour steps={tourSteps} onClose={() => setTouring(false)} />}
+      {touring && <Tour key={touring} steps={touring === 'ai' ? aiTourSteps : tourSteps} onClose={() => setTouring(null)} />}
       {overlay?.name === 'palette' && (
         // A command that opens another palette, such as a list of folders, starts it afresh, not with what was typed for the first.
         <Palette
@@ -4744,7 +4815,7 @@ export function App() {
           )}
           {overlay.section === 'booking' && <BookingSettings onCopy={copyBookingLink} />}
           {overlay.section === 'server' && <ServerSettings />}
-          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} />}
+          {overlay.section === 'ai' && <AiSettings state={settings.ai ?? OFF} accounts={accounts} onChange={(ai) => setSettings((s) => ({ ...s, ai }))} onTour={() => (setOverlay(null), setTouring('ai'))} />}
         </SettingsWindow>
       )}
       {filesOver && (

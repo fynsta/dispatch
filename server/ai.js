@@ -7,15 +7,39 @@ import { here } from './system.js'
  * A language model, with the user's own key: Anthropic's, OpenAI's, Google's, or any server that speaks OpenAI's API, such as
  * Ollama or LM Studio on this Mac. There is no Dispatch server in between; requests go from here to the provider picked.
  * Settings → AI keeps { on, provider, model, quick (a cheaper model for summaries and search, else `model`), url, style,
- * left: [account IDs never sent], usage: { 'YYYY-MM': { input, output } } }
- * as `ai` in the settings, and the key apart, sealed as accounts' secrets are, as `ai:<provider>`. AI.md has the design.
+ * left: [account IDs never sent], usage: { 'YYYY-MM': { input, output, models: { [model]: { input, output, cost } } } } }
+ * as `ai` in the settings, and the key apart, sealed as accounts' secrets are, as `ai:<provider>`. A model may be named as
+ * people say it, "Opus", standing for the newest the provider lists (`resolve`). AI.md has the design.
  */
 
+// `families` are the names a model may be given that stand for the newest of each, suggested in Settings, and for
+// Anthropic what each stands for when the list of models can't be had.
 export const PROVIDERS = {
-  anthropic: { name: 'Anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5' },
-  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1' },
-  gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta' },
-  other: { name: 'the server' },
+  anthropic: { name: 'Anthropic', model: 'Opus', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
+  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', families: {} },
+  gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta', families: { Pro: null, Flash: null, 'Flash-Lite': null } },
+  other: { name: 'the server', families: {} },
+}
+
+/**
+ * Anthropic's list prices, in dollars per million tokens sent and written, as of October 2026; Haiku 5.5's go up for a
+ * prompt over 100,000 tokens. Other providers' prices aren't kept here, so their use is counted in tokens alone, and a
+ * server on this computer costs nothing.
+ */
+const PRICES = {
+  'claude-fable-5-1': [10, 50],
+  'claude-fable-5': [10, 50],
+  'claude-mythos-5-1': [10, 50],
+  'claude-opus-5-5': [4, 20],
+  'claude-opus-5': [5, 25],
+  'claude-opus-4-8': [5, 25],
+  'claude-opus-4-7': [5, 25],
+  'claude-opus-4-6': [5, 25],
+  'claude-sonnet-5-5': [2, 10],
+  'claude-sonnet-5': [2, 10],
+  'claude-sonnet-4-6': [3, 15],
+  'claude-haiku-5-5': [0.1, 0.5, { over: 100_000, price: [0.5, 2.5] }],
+  'claude-haiku-4-5': [1, 5],
 }
 
 const config = () => settings().ai ?? {}
@@ -54,7 +78,27 @@ export function state() {
     left: c.left ?? [],
     key: key ? key.slice(-4) : null,
     ready: readiness(c) === null,
-    usage: c.usage?.[month()] ?? { input: 0, output: 0 },
+    resolved: { model: known(c, c.model), quick: known(c, c.quick) },
+    usage: usageOf(c.usage?.[month()]),
+  }
+}
+
+/**
+ * The month's use: tokens in all and by model, newest model first, and what it comes to at list prices, `cost` null where
+ * a model's price isn't known; `priced` says whether every model's is.
+ */
+function usageOf(used = {}) {
+  const models = Object.entries(used.models ?? {}).map(([model, m]) => ({ model, input: m.input, output: m.output, cost: m.cost ?? null }))
+  // Use counted before it was counted by model has no model, and no price.
+  const rest = { input: (used.input ?? 0) - models.reduce((n, m) => n + m.input, 0), output: (used.output ?? 0) - models.reduce((n, m) => n + m.output, 0) }
+  if (rest.input > 0 || rest.output > 0) models.push({ model: null, ...rest, cost: null })
+  models.sort((a, b) => b.input + b.output - (a.input + a.output))
+  return {
+    input: used.input ?? 0,
+    output: used.output ?? 0,
+    cost: models.reduce((n, m) => n + (m.cost ?? 0), 0),
+    priced: models.every((m) => m.cost !== null),
+    models,
   }
 }
 
@@ -74,6 +118,8 @@ export function change({ key, ...changes }) {
   }
   for (const field of ['model', 'quick', 'url', 'style']) if (typeof changes[field] === 'string') next[field] = changes[field].trim()
   if (Array.isArray(changes.left)) next.left = changes.left.map(String)
+  // Another key or address may list other models.
+  if (key !== undefined || next.url !== before.url) lists.clear()
   updateSettings({ ai: next })
   if (typeof key === 'string' && next.provider) {
     if (key.trim()) setSecret(secretId(next.provider), key.trim())
@@ -100,7 +146,7 @@ export function allow(accountId) {
 export async function* ask({ system, prompt, feature, quick = false, maxTokens = 16000 }, signal) {
   allow()
   const settled = config()
-  const c = { ...settled, model: (quick && settled.quick?.trim()) || settled.model }
+  const c = { ...settled, model: await resolve(settled, (quick && settled.quick?.trim()) || settled.model) }
   const started = Date.now()
   let usage = null
   try {
@@ -109,16 +155,38 @@ export async function* ask({ system, prompt, feature, quick = false, maxTokens =
       else if (part.text) yield part.text
     }
   } finally {
-    if (usage) count(usage)
+    if (usage) count(c, usage)
     log.info(`ai: ${feature}`, { provider: c.provider, model: c.model, input: usage?.input, output: usage?.output, ms: Date.now() - started, ...(signal?.aborted && { stopped: true }) })
   }
 }
 
-function count({ input = 0, output = 0 }) {
+/** Counts a request's tokens in the month's use, by the model that answered, with what they cost where that is known. */
+function count({ provider, url, model }, { input = 0, output = 0 }) {
   const c = config()
   const usage = c.usage ?? {}
   const now = usage[month()] ?? { input: 0, output: 0 }
-  updateSettings({ ai: { ...c, usage: { ...usage, [month()]: { input: now.input + input, output: now.output + output } } } })
+  const was = now.models?.[model] ?? { input: 0, output: 0, cost: 0 }
+  const cost = costOf({ provider, url, model }, { input, output })
+  const by = { input: was.input + input, output: was.output + output, cost: cost === null || was.cost === null ? null : was.cost + cost }
+  updateSettings({ ai: { ...c, usage: { ...usage, [month()]: { input: now.input + input, output: now.output + output, models: { ...now.models, [model]: by } } } } })
+}
+
+/** What a request cost at list prices, in dollars: nothing on this computer, Anthropic's by its prices, else null. */
+export function costOf({ provider, url, model }, { input, output }) {
+  if (provider === 'other') return onThisComputer(url) ? 0 : null
+  if (provider !== 'anthropic') return null
+  const price = PRICES[model.replace(/-\d{8}$/, '')]
+  if (!price) return null
+  const [sent, written] = price[2] && input > price[2].over ? price[2].price : price
+  return (input * sent + output * written) / 1e6
+}
+
+const onThisComputer = (url) => {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
+  } catch {
+    return false
+  }
 }
 
 /** All the text `ask` gives, at once. */
@@ -128,29 +196,108 @@ export async function answer(request, signal) {
   return text
 }
 
-/** The models the key may use, which shows that it works: { models } or an error in words for the user. */
+/** The models the key may use, asked for afresh, which shows that it works: their IDs, or an error in words for the user. */
 export async function models() {
   const c = config()
+  const listing = await listed(c, true)
+  // Other servers' are given in alphabetical order, the others' newest first.
+  return c.provider === 'openai' || c.provider === 'other' ? listing.map((m) => m.id).sort() : listing.map((m) => m.id)
+}
+
+/**
+ * What Settings → AI offers to pick from, once `models` has listed them: each model with its name, if it has one, and the
+ * provider's families that stand for one of them, with the model each stands for now.
+ */
+export function catalog() {
+  const c = config()
+  const listing = lists.get(listKey(c))?.models ?? []
+  const families = Object.keys(PROVIDERS[c.provider]?.families ?? {}).flatMap((name) => {
+    const id = newest(listing, name)?.id
+    return id ? [{ name, id }] : []
+  })
+  return { names: Object.fromEntries(listing.filter((m) => m.name).map((m) => [m.id, m.name])), families, resolved: { model: known(c, c.model), quick: known(c, c.quick) } }
+}
+
+// The models each provider lists, newest first, kept for a few hours: { id, name, created }.
+const lists = new Map()
+const LISTED_FOR = 6 * 60 * 60 * 1000
+const listKey = (c) => `${c.provider} ${baseOf(c)}`
+
+async function listed(c, fresh = false) {
   if (!PROVIDERS[c.provider]) throw new Error('Pick a provider first.')
   const key = keyOf(c.provider)
   if (c.provider !== 'other' && !key) throw new Error(`Add your ${PROVIDERS[c.provider].name} key first.`)
+  const kept = lists.get(listKey(c))
+  if (kept && !fresh && Date.now() - kept.at < LISTED_FOR) return kept.models
   const base = baseOf(c)
+  let found
   if (c.provider === 'anthropic') {
-    const ids = []
+    found = []
     try {
-      for await (const model of anthropic(key, c.url).models.list()) ids.push(model.id)
+      for await (const model of anthropic(key, c.url).models.list()) found.push({ id: model.id, name: model.display_name, created: Date.parse(model.created_at) || 0 })
     } catch (error) {
       throw anthropicError(error)
     }
-    return ids
+  } else {
+    const response = await reach(c.provider, base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
+    if (!response.ok) throw await refused(c.provider, response)
+    const data = await response.json()
+    found =
+      c.provider === 'gemini'
+        ? (data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => ({ id: m.name.replace(/^models\//, ''), name: m.displayName, created: 0 }))
+        : (data.data ?? []).map((m) => ({ id: m.id, created: (m.created ?? 0) * 1000 }))
   }
-  const response = await reach(c.provider, base, c.provider === 'gemini' ? `${base}/models?pageSize=1000` : `${base}/models`, { headers: headers(c.provider, key) })
-  if (!response.ok) throw await refused(c.provider, response)
-  const data = await response.json()
-  if (c.provider === 'gemini')
-    return (data.models ?? []).filter((m) => m.supportedGenerationMethods?.includes('generateContent')).map((m) => m.name.replace(/^models\//, ''))
-  return (data.data ?? []).map((m) => m.id).sort()
+  found.sort(newer)
+  lists.set(listKey(c), { at: Date.now(), models: found })
+  return found
 }
+
+/** Newest first: by when it was made, where the provider says, else by the version in its ID; plainer IDs first. */
+function newer(a, b) {
+  if (a.created !== b.created && a.created && b.created) return b.created - a.created
+  const [va, vb] = [versionOf(a.id), versionOf(b.id)]
+  for (let i = 0; i < Math.max(va.length, vb.length); i++) if ((va[i] ?? -1) !== (vb[i] ?? -1)) return (vb[i] ?? -1) - (va[i] ?? -1)
+  return wordsOf(a.id).length - wordsOf(b.id).length
+}
+
+// The numbers of a model's version, leaving out dates; and the words of a name, as "Claude Opus 5.5" or claude-opus-5-5.
+const versionOf = (id) => (id.match(/\d+/g) ?? []).filter((n) => n.length < 6).map(Number)
+const wordsOf = (name) => name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+// Models that do something else than write text, or aren't meant to last, which a family stands for only if nothing else is in it.
+const SPECIAL = /preview|exp|image|audio|tts|embed|vision|realtime|transcri|search|live|computer|codex|instruct|moderation|whisper|dall-?e|guard/
+
+/** The newest model `name` may stand for: one whose ID or name has every word of it. */
+function newest(listing, name) {
+  const words = wordsOf(name)
+  if (!words.length) return null
+  const has = (m) => {
+    const all = [...wordsOf(m.id), ...wordsOf(m.name ?? '')]
+    return words.every((w) => all.includes(w))
+  }
+  const matching = listing.filter(has)
+  return matching.find((m) => !SPECIAL.test(m.id)) ?? matching[0] ?? null
+}
+
+/** Whether a model is named as people say it, "Opus" or "Claude Opus", rather than by its ID, "claude-opus-5-5". */
+const isFamily = (name) => /\s/.test(name.trim()) || !/\d/.test(name)
+
+/** The model to ask for `name`: itself when it is an ID or listed as it is, else the newest it stands for. */
+async function resolve(c, name) {
+  if (!name || !isFamily(name)) return name
+  const listing = await listed(c).catch(() => [])
+  if (listing.some((m) => m.id === name)) return name
+  return newest(listing, name)?.id ?? fallbackOf(c, name) ?? name
+}
+
+/** What `name` stands for, as far as is known without asking the provider; null if it is an ID. */
+function known(c, name) {
+  if (!name || !isFamily(name)) return null
+  const listing = lists.get(listKey(c))?.models ?? []
+  if (listing.some((m) => m.id === name)) return null
+  return newest(listing, name)?.id ?? fallbackOf(c, name)
+}
+
+const fallbackOf = (c, name) => Object.entries(PROVIDERS[c.provider]?.families ?? {}).find(([family]) => wordsOf(family).join(' ') === wordsOf(name).filter((w) => w !== 'claude').join(' '))?.[1] ?? null
 
 // The providers' streams, each giving { text } as it comes and { usage } at the end.
 

@@ -157,7 +157,7 @@ describe('starting', () => {
     await start()
     expect(screen.queryByRole('dialog')).toBeNull()
     press('k', { metaKey: true })
-    fireEvent.click(screen.getByText('Take the tour'))
+    fireEvent.click(screen.getByText('Tour: General'))
     expect(await screen.findByRole('dialog', { name: 'Your inbox' })).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -3512,7 +3512,7 @@ describe('mailbox settings', () => {
 describe('AI', () => {
   const lines = (...parts: object[]) => new Response(parts.map((p) => `${JSON.stringify(p)}\n`).join(''))
   const ready = (server: FakeServer) => {
-    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, usage: { input: 0, output: 0 } }
+    server.settings.ai = { on: true, provider: 'anthropic', model: 'claude-opus-5-5', quick: 'claude-haiku-5-5', url: null, style: '', left: [], key: '4f2a', ready: true, resolved: { model: null, quick: null }, usage: { input: 0, output: 0, cost: 0, priced: true, models: [] } }
     return server
   }
 
@@ -3523,6 +3523,39 @@ describe('AI', () => {
     press('k', { metaKey: true })
     expect(await screen.findByText('Turn on AI')).toBeInTheDocument()
     expect(screen.queryByText('Ask your mail')).toBeNull()
+  })
+
+  it('tours AI from the palette before it is set up, saying what it would do and offering to set it up', async () => {
+    await start()
+    press('k', { metaKey: true })
+    fireEvent.click(screen.getByText('Tour: AI'))
+    const card = () => screen.getByRole('dialog')
+    expect(await screen.findByRole('dialog', { name: 'AI, with your own key' })).toHaveTextContent('1 of 6')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('dialog', { name: 'Ask your mail' })).toHaveTextContent('From the list, ⌘J asks all your mail a question')
+    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('dialog', { name: 'Write with AI' })).toBeInTheDocument()
+    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Settings → AI' })).getByRole('button', { name: 'Set up AI' }))
+    expect(await screen.findByRole('switch', { name: /Enable AI features/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Settings → AI' })).toBeNull()
+  })
+
+  it('tours AI once it is ready, each step that asks for a key going on once pressed', async () => {
+    const server = ready(inbox())
+    await start(server)
+    server.on('POST ai/summary', () => lines({ text: 'Lunch on Friday.' }))
+    press('k', { metaKey: true })
+    fireEvent.click(screen.getByText('Tour: AI'))
+    expect(await screen.findByRole('dialog', { name: 'Ask your mail' })).toHaveTextContent('1 of 7')
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('dialog', { name: 'A conversation in three lines' })).toBeInTheDocument()
+    press('o')
+    expect(await screen.findByRole('dialog', { name: 'Sum it up' })).toBeInTheDocument()
+    press('j', { metaKey: true })
+    expect(await screen.findByRole('dialog', { name: 'Ask about it' })).toBeInTheDocument()
   })
 
   it('asks all the mail from the list, and opens a message the answer names', async () => {
