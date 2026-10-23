@@ -154,7 +154,7 @@ const NOT_YET = {
 }
 
 /** What the app offers beyond the browser; see /api/desktop. */
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean }
 
 // The folders the Go to shortcuts go to, by their role.
 const GO_TO: Record<string, string> = {
@@ -534,6 +534,20 @@ export function App() {
     askConversation: () => setConversationAsked((n) => n + 1),
     askSizes: () => askSizes((n) => n + 1),
   })
+
+  // Handoff, on a Mac: the conversation read in the window in front is offered to the user's other devices, by its newest
+  // message (server/handoff.js); reading none, nothing is.
+  const handedOff = shownConversation ? ([...shownConversation].reverse().find((m) => m.messageId && !m.draft) ?? null) : null
+  const handoffKey = handedOff ? `${handedOff.accountId} ${handedOff.messageId}` : ''
+  useEffect(() => {
+    if (!desktop.handoff) return
+    const tell = () => {
+      if (document.hasFocus()) api('reading', handedOff ? { accountId: handedOff.accountId, messageId: handedOff.messageId } : {}).catch(() => {})
+    }
+    tell()
+    window.addEventListener('focus', tell)
+    return () => window.removeEventListener('focus', tell)
+  }, [handoffKey, desktop.handoff])
 
   useEffect(() => {
     refreshAccounts()
@@ -2262,7 +2276,7 @@ export function App() {
       {overlay?.name === 'settings' && (
         <SettingsWindow section={overlay.section} hidden={bookable ? [] : ['booking']} onSection={(section) => openSettings(section)} onClose={() => (setOverlay(null), booking.refreshBooking())}>
           {overlay.section === 'general' && (
-            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
+            <GeneralSettings settings={settings} mailApp={desktop.mailApp} login={desktop.login} updates={desktop.updates ?? null} keyring={desktop.keyring} spotlight={desktop.spotlight} onMakeDefault={makeDefaultMailApp} onLogin={openAtLogin} onUpdates={updateDispatch} onSave={saveSettings} />
           )}
           {overlay.section === 'notifications' && <NotificationSettings settings={settings} accounts={accounts} onSave={saveSettings} />}
           {overlay.section === 'appearance' && <AppearanceSettings appearance={settings.appearance ?? {}} single={accounts.length < 2} onChange={(appearance) => saveSettings({ appearance })} />}

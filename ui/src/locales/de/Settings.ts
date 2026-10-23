@@ -29,6 +29,9 @@ export default {
   'Dispatch opens mailto: links on this Mac.': 'Dispatch öffnet mailto:-Links auf diesem Mac.',
   'Make Dispatch the default mail app': 'Dispatch als Standard-E-Mail-App festlegen',
   'Open Dispatch when you log in': 'Dispatch beim Anmelden öffnen',
+  'Show mail in Spotlight': 'E-Mails in Spotlight zeigen',
+  'Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.':
+    'Spotlight findet die E-Mails, die dieser Mac aufbewahrt, so lange wie unter Erweitert eingestellt, und öffnet sie hier. Entwürfe, Spam und Papierkorb bleiben draußen.',
   'Dispatch is up to date.': 'Dispatch ist auf dem neuesten Stand.',
   'Could not look for a new version: {error}': 'Die Suche nach einer neuen Version ist fehlgeschlagen: {error}',
   'Check for updates': 'Nach Updates suchen',

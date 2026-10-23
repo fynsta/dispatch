@@ -1,0 +1,4 @@
+node_modules/
+# What `ray build` and `ray develop` make.
+dist/
+raycast-env.d.ts

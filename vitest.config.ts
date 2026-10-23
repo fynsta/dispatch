@@ -12,7 +12,8 @@ export default defineConfig({
       {
         test: {
           name: 'server',
-          include: ['main.test.js', 'server/**/*.test.js'],
+          // The Raycast extension's way to Dispatch is tried against the server too.
+          include: ['main.test.js', 'server/**/*.test.js', 'raycast/src/**/*.test.ts'],
           exclude: ['server/**/*.servers.test.js'],
           environment: 'node',
           setupFiles: ['test/server-setup.js'],

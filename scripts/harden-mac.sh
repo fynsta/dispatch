@@ -11,9 +11,10 @@ npx @electron/fuses write --app "$app" \
   RunAsNode=off EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off EnableCookieEncryption=on \
   OnlyLoadAppFromAsar=on EnableEmbeddedAsarIntegrityValidation=on
 # The hardened runtime (--options runtime) lets only what assets/Dispatch.entitlements names do what macOS otherwise
-# allows. --deep signs all of Electron's helpers with it; the two helpers of our own then get theirs, and the app is
-# sealed again over them. An ad hoc signature has no team ID, so library validation, which loads only libraries of the
-# same team, would refuse Electron's own framework: ad hoc, it is switched off in a copy of the entitlements.
+# allows. --deep signs all of Electron's helpers with it; the helpers of our own and the Shortcuts actions then get
+# theirs, and the app is sealed again over them. An ad hoc signature has no team ID, so library validation, which loads
+# only libraries of the same team, would refuse Electron's own framework: ad hoc, it is switched off in a copy of the
+# entitlements.
 entitlements=assets/Dispatch.entitlements
 if [[ $identity == - ]]; then
   entitlements=$(mktemp -t Dispatch.entitlements)
@@ -26,6 +27,13 @@ find "$app/Contents/Frameworks" -name '*.dylib' -type f -exec codesign --force -
 codesign --force --deep --options runtime --entitlements "$entitlements" --sign "$identity" "$app"
 for helper in "$app"/Contents/Resources/dispatch-reminders "$app"/Contents/Resources/dispatch-speech; do
   codesign --force --options runtime --entitlements assets/Helper.entitlements --sign "$identity" "$helper"
+done
+# Core Spotlight files what a program indexes under the identifier it is signed with: as Dispatch's, Spotlight shows the
+# mail as Dispatch's and opens Dispatch for it.
+codesign --force --options runtime --identifier com.fynsta.dispatch --sign "$identity" "$app"/Contents/Resources/dispatch-spotlight
+# The Shortcuts actions run sandboxed, with entitlements of their own (native/shortcuts/Actions.entitlements).
+for extension in "$app"/Contents/Extensions/*.appex(N); do
+  codesign --force --options runtime --entitlements native/shortcuts/Actions.entitlements --sign "$identity" "$extension"
 done
 codesign --force --options runtime --entitlements "$entitlements" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"

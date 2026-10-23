@@ -121,7 +121,7 @@ export class FakeServer {
   outbox: Outbox = { offline: [], waiting: [] }
   settings: Settings = {}
   /** What the Mac app offers, as GET /api/desktop answers; a browser has neither. */
-  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; updates?: { status: string; version: string; next?: string; percent?: number; error?: string }; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean; saveAll?: boolean } = {
+  desktop: { quickLook: boolean; mailApp: 'default' | 'other' | null; login?: boolean | null; updates?: { status: string; version: string; next?: string; percent?: number; error?: string }; print?: boolean; pdf?: boolean; windows?: boolean; filesKey?: string; open?: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean } = {
     quickLook: false,
     mailApp: null,
     login: null,

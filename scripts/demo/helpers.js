@@ -400,6 +400,27 @@ window.demo = (() => {
   }
   const remindersRead = (id, lists) => (remindersAsked.get(id)?.(lists), remindersAsked.delete(id))
 
+  // Spotlight as the stand-in keeps what Dispatch gave it (test/fake-spotlight.js), and what Shortcuts' actions read, asked
+  // as they ask it (native/shortcuts/Dispatch.swift), both through record.cjs.
+  const spotlightAsked = new Map()
+  let spotlightAsks = 0
+  /** The items Spotlight holds whose subject or text has `query` in it: [{ id, subject, from, text, … }]. */
+  function spotlight(query) {
+    const id = ++spotlightAsks
+    console.log(`demo-spotlight:${id} ${query}`)
+    return new Promise((resolve) => spotlightAsked.set(id, resolve))
+  }
+  const spotlightRead = (id, items) => (spotlightAsked.get(id)?.(items), spotlightAsked.delete(id))
+  const shortcutAsked = new Map()
+  let shortcutAsks = 0
+  /** What a Shortcuts action reads: shortcut('unread'), shortcut('find', { q: 'is:unread', limit: '5' }), shortcut('accounts'). */
+  function shortcut(what, query = {}) {
+    const id = ++shortcutAsks
+    console.log(`demo-shortcut:${id} ${what} ${JSON.stringify(query)}`)
+    return new Promise((resolve) => shortcutAsked.set(id, resolve))
+  }
+  const shortcutRead = (id, answer) => (shortcutAsked.get(id)?.(answer), shortcutAsked.delete(id))
+
   /** A file of this checkout, by its path from the top, as a File named `name`, to drop or pick: an archive to import, say. */
   const reading = new Map()
   let reads = 0
@@ -501,7 +522,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, keydown, keyHere, setValue, paste, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

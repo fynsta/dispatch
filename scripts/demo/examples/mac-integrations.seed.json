@@ -1,0 +1,9 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 300, "seen": true },
+    { "from": "Mara Klein <mara@test.local>", "subject": "Lunch on Friday?", "text": "Hi Mila,\n\nshall we try the new ramen place on Friday? Noon works for me.\n\nMara", "minutesAgo": 180 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers, with the breakdown by region.\n\nJonas", "minutesAgo": 60 },
+    { "from": "Ben Ott <ben@test.local>", "subject": "Keys for the flat", "text": "Hey,\n\nI left the spare keys with the neighbour downstairs.\n\nBen", "minutesAgo": 20 }
+  ]
+}

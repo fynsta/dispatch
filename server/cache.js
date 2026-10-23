@@ -241,6 +241,27 @@ export function saveFolderList(accountId, list, delimiter = null) {
   ).run(accountId, JSON.stringify(list), delimiter)
 }
 
+/**
+ * The messages for Spotlight (spotlight.js): those dated `since` or later, at most `limit`, newest first, once each by
+ * account and Message-ID, outside the folders `skip` names ([{ account, path }]) and without drafts or those with no
+ * Message-ID; with whom they are from and to, and their plain text where kept.
+ */
+export function forSpotlight(since, skip, limit) {
+  if (!db) return []
+  const skipped = skip.map(() => '(account = ? AND folder = ?)').join(' OR ') || '0'
+  return db
+    .prepare(
+      // Of a message's copies, as on Gmail in each of its labels, the one with its text.
+      `SELECT * FROM (
+         SELECT account, message_id, date, subject, sender, recipients, body, snippet,
+           row_number() OVER (PARTITION BY account, message_id ORDER BY body IS NULL, date DESC) AS copy
+         FROM messages WHERE date >= ? AND message_id IS NOT NULL AND uid > 0 AND draft = 0 AND NOT (${skipped})
+       ) WHERE copy = 1 ORDER BY date DESC LIMIT ?`,
+    )
+    .all(since, ...skip.flatMap((f) => [f.account, f.path]), limit)
+    .map((row) => ({ accountId: row.account, messageId: row.message_id, date: row.date, subject: row.subject, from: JSON.parse(row.sender), to: JSON.parse(row.recipients), text: row.body ?? row.snippet }))
+}
+
 /** The UIDs kept of a folder. */
 export function uids(accountId, path) {
   if (!db) return []

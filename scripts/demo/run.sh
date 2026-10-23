@@ -92,6 +92,9 @@ fi
 # The Keychain's identities as the stand-in keeps them (keychain.mjs), never the user's own.
 node scripts/demo/keychain.mjs "$seed" "$work/keychain.json"
 export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.js DISPATCH_FAKE_KEYCHAIN=$work/keychain.json
+# Spotlight as the stand-in keeps what it is given (test/fake-spotlight.js), never this Mac's own; and shortcuts.json in
+# the backend's data folder, which the Shortcuts actions read, for spotlight() and shortcut() in helpers.js.
+export DISPATCH_SPOTLIGHT_HELPER=$PWD/test/fake-spotlight.js DISPATCH_FAKE_SPOTLIGHT=$work/spotlight.json DISPATCH_SHORTCUTS=1 DEMO_SHORTCUTS=$work/data/shortcuts.json
 
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then

@@ -283,8 +283,8 @@ export function Switch({ label, checked, disabled, onChange }: { label: string; 
 export const Hint = ({ children }: { children: ReactNode }) => <p className="muted small hint">{children}</p>
 
 /**
- * How Dispatch works for every account: mail links, opening at login, the Dock's badge, when mail is marked read and how
- * long Undo has for a send. Saved as each changes.
+ * How Dispatch works for every account: mail links, opening at login, mail in Spotlight, the Dock's badge, when mail is
+ * marked read and how long Undo has for a send. Saved as each changes.
  */
 export function GeneralSettings({
   settings,
@@ -292,6 +292,7 @@ export function GeneralSettings({
   login,
   updates,
   keyring = true,
+  spotlight = false,
   onMakeDefault,
   onLogin,
   onUpdates,
@@ -306,6 +307,8 @@ export function GeneralSettings({
   updates: Updates | null
   /** Whether a keyring keeps the key passwords are encrypted with; on Linux there may be none. */
   keyring?: boolean
+  /** Whether mail can go into Spotlight: in the app, on a Mac. */
+  spotlight?: boolean
   onMakeDefault: () => void
   onLogin: (on: boolean) => void
   onUpdates: (action: 'check' | 'install') => void
@@ -346,6 +349,13 @@ export function GeneralSettings({
         <>
           <Switch label={t('Open Dispatch when you log in')} checked={login} onChange={onLogin} />
           <Hint>{t(LOGIN_ITEMS[system])}</Hint>
+        </>
+      )}
+
+      {spotlight && (
+        <>
+          <Switch label={t('Show mail in Spotlight')} checked={settings.spotlight === true} onChange={(spotlight) => onSave({ spotlight })} />
+          <Hint>{t('Spotlight finds the mail kept on this Mac, as long as Advanced keeps it, and opens it here. Drafts, Spam and Trash stay out.')}</Hint>
         </>
       )}
 

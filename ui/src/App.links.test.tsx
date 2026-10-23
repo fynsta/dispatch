@@ -173,6 +173,40 @@ describe('from the Mac app', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ badge: 'dot' })
   })
 
+  it('puts mail in Spotlight from General, where the app can', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', login: false, spotlight: true }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.getByRole('switch', { name: 'Show mail in Spotlight' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('switch', { name: 'Show mail in Spotlight' }))
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ spotlight: true })
+  })
+
+  it('offers no Spotlight where the app can’t', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: true, mailApp: 'default', login: false }
+    await start(server)
+    await waitFor(() => expect(server.requests('GET desktop')[0]?.result).toBeDefined())
+    press(',', { metaKey: true })
+    expect(screen.queryByRole('switch', { name: 'Show mail in Spotlight' })).toBeNull()
+  })
+
+  it('offers the conversation read to Handoff, by its newest message, and nothing once back in the list', async () => {
+    const server = inbox()
+    server.desktop = { quickLook: false, mailApp: null, handoff: true }
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    await start(server)
+    await waitFor(() => expect(server.requests('POST reading')).toHaveLength(1))
+    expect(server.requests('POST reading')[0].body).toEqual({})
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(server.requests('POST reading').at(-1)!.body).toEqual({ accountId: 'a1', messageId: '<lunch-3@test>' }))
+    press('Escape')
+    await waitFor(() => expect(server.requests('POST reading').at(-1)!.body).toEqual({}))
+  })
+
   it('updates itself where the app can: a switch, a check, and the restart once it is downloaded', async () => {
     const server = inbox()
     server.desktop = { quickLook: false, mailApp: null, updates: { status: 'idle', version: '0.2.0' } }

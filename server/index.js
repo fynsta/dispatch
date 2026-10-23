@@ -48,9 +48,12 @@ import * as smtp from './send.js'
 import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
+import { accountNamed, accountsOf as shortcutsAccountsOf, found as shortcutsFound } from './shortcuts.js'
 import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, ownAddresses, sourceOf } from './sources.js'
 import { askedBy, receiptFor } from './receipts.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
+import * as spotlight from './spotlight.js'
+import { activityOf, webpageOf } from './handoff.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
 import * as appleReminders from './reminders.js'
@@ -216,12 +219,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // A sync that changed the copy of an account's mail tells the UI, which loads its list again from the copy, and the
   // unread counts, which come from it. It may have brought mail the user sent, so whom they have written to is worked out again.
+  // Spotlight, where it has mail, is brought in step with it too (spotlight.js).
   if (keepCache) {
     sync.start((accountId) => {
       written.at = 0
       broadcast({ type: 'mail', accountId })
       unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+      spotlight.soon()
     })
+    spotlight.soon(5_000)
   }
 
   // Every account keeps a connection idling in its inbox, which reports mail as it arrives, and every change there to the copy.
@@ -468,7 +474,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // own, which only reads messages as files, as macOS may keep where a file came from.
   const filesKey = randomBytes(24).toString('base64url')
   const asFile = (req) => req.method === 'GET' && ['/eml', '/mbox'].includes(req.path) && req.query.key === filesKey
-  app.use('/api', (req, res, next) => ((req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) ? next() : res.status(401).json({ error: 'Not authorised.' })))
+  // Dispatch's actions in Shortcuts go with a key of their own, which only reads, under /api/shortcuts/ (shortcuts.js).
+  const shortcutsKey = randomBytes(24).toString('base64url')
+  const fromShortcuts = (req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && req.get('x-dispatch-shortcuts') === shortcutsKey
+  app.use('/api', (req, res, next) =>
+    (req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: 'Not authorised.' }),
+  )
   app.use(express.json({ limit: '50mb' }))
   // Linked to a Dispatch server, whatever changes here may change what it was handed: it goes once the change is made.
   app.use('/api', (req, res, next) => {
@@ -621,6 +632,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     addressBooks.removeFor(id)
     removeAccount(id)
     log.info('accounts: removed', { account: id })
+    spotlight.soon(0)
   }
   app.delete('/api/accounts/:id', async (req, res) => {
     await forgetAccount(req.params.id)
@@ -1363,6 +1375,30 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.get('/api/unread', async (req, res) => res.json(await unreadCounts()))
 
+  // What Shortcuts' actions read (shortcuts.js): the accounts, how many are unread, as the Dock counts them or of one
+  // account, and the newest messages a search finds, in all the accounts or one. An account is named by its address, name
+  // or label, as in dispatch: links.
+  const shortcutsAccount = (name) => {
+    if (!name) return null
+    const account = accountNamed(listAccounts(), String(name))
+    if (!account) throw Object.assign(new Error(`Dispatch has no account named ${name}.`), { status: 404 })
+    return account
+  }
+  app.get('/api/shortcuts/accounts', (req, res) => res.json({ accounts: shortcutsAccountsOf(listAccounts()) }))
+  app.get('/api/shortcuts/unread', async (req, res) => {
+    const account = shortcutsAccount(req.query.account)
+    const counts = await unreadCounts()
+    res.json({ unread: account ? (counts.accounts[account.id] ?? 0) : counts.total })
+  })
+  app.get('/api/shortcuts/find', async (req, res) => {
+    const account = shortcutsAccount(req.query.account)
+    const q = String(req.query.q ?? '').trim()
+    if (!q) return res.status(400).json({ error: 'Say what to search for.' })
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
+    const results = await perAccount('search', account ? [account] : listAccounts(), async (a) => ({ account: a, messages: (await sourceOf(a.id).search('INBOX', withTaskMail(q), false)).messages }))
+    res.json({ messages: shortcutsFound(results.filter((r) => r.messages), limit) })
+  })
+
   // The feeds followed (see feeds.js), and following one by the address of the feed or of a page that names it.
   app.get('/api/feeds', (req, res) => res.json(feeds.list()))
 
@@ -1789,7 +1825,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // What the app offers beyond the browser: Quick Look, whether it opens mail links ('default'), could ('other'), or
   // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
   // opening pages in the browser behind it, the key mail dragged out to the Finder is fetched with, and whether a
-  // keyring keeps the key secrets are encrypted with, which only Linux can be without.
+  // keyring keeps the key secrets are encrypted with, which only Linux can be without, whether mail can go into Spotlight,
+  // and whether what is read is offered to Handoff.
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
   app.get('/api/desktop', (req, res) =>
     res.json({
@@ -1804,8 +1841,25 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       saveAll: Boolean(desktop?.chooseFolder),
       filesKey,
       keyring: desktop?.keyring !== false,
+      spotlight: spotlight.available(),
+      handoff: Boolean(desktop?.reading),
     }),
   )
+
+  // Handoff: what the window in front reads, by its account and Message-ID, offered to the user's other devices with the
+  // page that shows it in the account's webmail (handoff.js); or, reading nothing, nothing. A lookup that comes back after
+  // the next was asked for is left.
+  let handingOff = 0
+  app.post('/api/reading', async (req, res) => {
+    const turn = ++handingOff
+    res.json({})
+    if (!desktop?.reading) return
+    const { accountId, messageId } = req.body
+    const account = listAccounts().find((a) => a.id === accountId)
+    if (!account || !messageId) return desktop.reading(null)
+    const webpage = await webpageOf(account, messageId)
+    if (turn === handingOff) desktop.reading({ ...activityOf(account, messageId), webpage })
+  })
 
   app.post('/api/desktop/mail-app', (req, res) => {
     if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the app can open mail links.' })
@@ -1878,7 +1932,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if ('keys' in req.body) desktop?.keys?.(req.body.keys)
     if ('language' in req.body) desktop?.language?.(req.body.language)
     // Kept longer, the text and HTML of older mail come with the next syncs; shorter, what is older goes.
-    if ('keepMail' in req.body) (sync.trimMail(), listAccounts().forEach(sync.everything))
+    if ('keepMail' in req.body) (sync.trimMail(), listAccounts().forEach(sync.everything), spotlight.soon())
+    if ('spotlight' in req.body) spotlight.update()
     if ('feeds' in req.body) fetchFeeds()
     if ('calendar' in req.body) fetchCalendars()
     if ('tasks' in req.body || 'reminders' in req.body) fetchTasks()
@@ -2148,7 +2203,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Logs out of every mail server, as Dispatch quits: a connection only cut off is counted against the account a while longer.
   const close = () => Promise.all([sync.stopAll(), mail.closeAll()])
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, broadcast, tell, toWindow, move, taskAction, close }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, taskAction, close }
 }
 
 let written = { at: 0, addresses: new Set() }

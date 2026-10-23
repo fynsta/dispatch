@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Notification, safeStorage, session, shell, systemPreferences, Tray } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,6 +39,32 @@ function openLink(url) {
   return true
 }
 app.on('open-url', (event, url) => openLink(url) && event.preventDefault())
+
+// Handoff and Spotlight hand Dispatch an activity to carry on with: a conversation another Mac's Dispatch was reading
+// (HANDOFF, by its Message-ID and account), or a message found in Spotlight, whose item is the dispatch: link that opens
+// it (server/spotlight.js). Both open as that link would. assets/Info.plist lists the two in NSUserActivityTypes.
+const HANDOFF = 'com.fynsta.dispatch.conversation'
+const SPOTLIGHT = 'com.apple.corespotlightitem'
+function activityLink(type, info) {
+  if (type === SPOTLIGHT) return typeof info?.kCSSearchableItemActivityIdentifier === 'string' ? info.kCSSearchableItemActivityIdentifier : null
+  if (type !== HANDOFF || typeof info?.messageId !== 'string') return null
+  return `dispatch://message?id=${encodeURIComponent(info.messageId)}&account=${encodeURIComponent(info.account ?? '')}`
+}
+app.on('will-continue-activity', (event, type) => [HANDOFF, SPOTLIGHT].includes(type) && event.preventDefault())
+app.on('continue-activity', (event, type, info) => {
+  const link = activityLink(type, info)
+  if (link && openLink(link)) event.preventDefault()
+})
+
+/**
+ * Offers the conversation read in the window in front to the user's other devices, `{ messageId, account, webpage }`:
+ * another Mac's Dispatch opens it, and a device without Dispatch the webmail's page, where server/handoff.js found one.
+ * With nothing read, nothing is offered.
+ */
+function reading(what) {
+  if (!what) return app.invalidateCurrentActivity()
+  app.setUserActivity(HANDOFF, { messageId: what.messageId, account: what.account }, what.webpage ?? undefined)
+}
 
 // Windows and Linux start Dispatch again for a link, with the link among its arguments: the second hands them to the
 // first and quits. A headless backend runs beside others, for demos.
@@ -654,11 +680,30 @@ async function updating() {
   })
 }
 
+// Dispatch's actions in Shortcuts (native/shortcuts/) find the server by shortcuts.json in the data folder: its address,
+// without the window's token, and the key that only reads under /api/shortcuts/. Only this user can read it, and it goes
+// when Dispatch quits, unless another Dispatch has written its own since. A headless backend, beside the app and sharing
+// its data folder, leaves it alone unless DISPATCH_SHORTCUTS says, as tests do.
+const shortcutsFile = () => join(app.getPath('userData'), 'shortcuts.json')
+function tellShortcuts() {
+  try {
+    writeFileSync(shortcutsFile(), JSON.stringify({ url: new URL(origin).origin, key: server.shortcutsKey, written: Date.now() }), { mode: 0o600 })
+  } catch (error) {
+    console.warn('Shortcuts: could not write shortcuts.json', error)
+  }
+}
+function forgetShortcuts() {
+  try {
+    if (JSON.parse(readFileSync(shortcutsFile(), 'utf8')).key === server?.shortcutsKey) rmSync(shortcutsFile())
+  } catch {}
+}
+
 // Quick Look's files go; and it logs out of the mail servers before it goes, for at most three seconds, as they count a
 // connection only cut off against the account a while longer (Gmail allows 15, for every app).
 let loggedOut = false
 app.on('will-quit', (event) => {
   if (previews) rmSync(previews, { recursive: true, force: true })
+  forgetShortcuts()
   if (loggedOut || !server) return
   event.preventDefault()
   loggedOut = true
@@ -711,6 +756,7 @@ app.whenReady().then(async () => {
           open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
+          reading: mac ? reading : undefined,
           microphoneSettings: (what) => {
             const url = what === 'recognition' && mac ? RECOGNITION_SETTINGS : MICROPHONE_SETTINGS[process.platform]
             if (url) shell.openExternal(url)
@@ -721,6 +767,7 @@ app.whenReady().then(async () => {
   })
   origin = server.url
   hearOnlyHere()
+  if (mac && (!headless || process.env.DISPATCH_SHORTCUTS === '1')) tellShortcuts()
   if (headless) {
     // The address without its token, which nothing prints: whoever starts it gives one in DISPATCH_TOKEN to open it with.
     console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)

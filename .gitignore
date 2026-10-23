@@ -7,3 +7,5 @@ demos/
 # Built helpers for dictation: Apple’s recognition (scripts/build-speech.sh) and whisper.cpp’s server.
 native/speech/build/
 vendor/
+# Dispatch's actions in Shortcuts, as scripts/build-shortcuts.sh builds them.
+native/shortcuts/build/

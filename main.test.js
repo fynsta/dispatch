@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
@@ -23,6 +26,8 @@ const fake = vi.hoisted(() => {
     getVersion: () => '0.2.0',
     getPreferredSystemLanguages: vi.fn(() => ['en-US']),
     focus: vi.fn(),
+    setUserActivity: vi.fn(),
+    invalidateCurrentActivity: vi.fn(),
     name: 'Dispatch',
   }
   // The session pages to print render in: what its scheme serves, and which requests it lets through.
@@ -53,7 +58,7 @@ const fake = vi.hoisted(() => {
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
     fake.close = vi.fn(async () => {})
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close, shortcutsKey: 'shortcuts-key' }
   })
   return fake
 })
@@ -499,6 +504,60 @@ describe('task notifications', () => {
     expect(fake.notifications[0].options).toEqual({ title: '4 tasks due today', body: 'Task 1, Task 2, Task 3 and 1 more', silent: true })
     fake.notifications[0].handlers.click()
     expect(fake.tell).toHaveBeenCalledWith({ type: 'task' })
+  })
+})
+
+describe('Shortcuts, Spotlight and Handoff', () => {
+  let data
+  beforeEach(() => (data = fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-shortcuts-'))))
+  afterEach(() => (rmSync(data, { recursive: true, force: true }), (fake.appData = undefined)))
+  const file = () => join(data, 'shortcuts.json')
+
+  it('tells the Shortcuts actions where the server is, with their key, readable by this user alone, until it quits', async () => {
+    await launch()
+    expect(JSON.parse(readFileSync(file(), 'utf8'))).toEqual({ url: 'http://127.0.0.1:5555', key: 'shortcuts-key', written: expect.any(Number) })
+    expect(statSync(file()).mode & 0o777).toBe(0o600)
+    fake.appHandlers['will-quit']({ preventDefault() {} })
+    expect(existsSync(file())).toBe(false)
+  })
+
+  it('leaves another Dispatch’s file alone, and writes none headless, beside the app', async () => {
+    await launch()
+    writeFileSync(file(), JSON.stringify({ url: 'http://127.0.0.1:6666', key: 'another' }))
+    fake.appHandlers['will-quit']({ preventDefault() {} })
+    expect(JSON.parse(readFileSync(file(), 'utf8')).key).toBe('another')
+    rmSync(file())
+    await launch({ headless: true })
+    expect(existsSync(file())).toBe(false)
+  })
+
+  it('opens a message found in Spotlight, and a conversation handed off from another Mac', async () => {
+    await launch()
+    const event = { preventDefault: vi.fn() }
+    fake.appHandlers['continue-activity'](event, 'com.apple.corespotlightitem', { kCSSearchableItemActivityIdentifier: 'dispatch://message?id=%3Ca%40b%3E&account=me%40example.com' })
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://message?id=%3Ca%40b%3E&account=me%40example.com' })
+    fake.appHandlers['continue-activity']({ preventDefault() {} }, 'com.fynsta.dispatch.conversation', { messageId: '<c@d>', account: 'me@example.com' })
+    expect(fake.tell).toHaveBeenLastCalledWith({ type: 'link', url: 'dispatch://message?id=%3Cc%40d%3E&account=me%40example.com' })
+    const other = { preventDefault: vi.fn() }
+    fake.appHandlers['continue-activity'](other, 'com.example.else', { messageId: '<c@d>' })
+    expect(other.preventDefault).not.toHaveBeenCalled()
+    expect(fake.tell).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers the conversation read to Handoff, with its webmail page, and nothing once none is', async () => {
+    await launch()
+    fake.options.desktop.reading({ messageId: '<a@b>', account: 'me@gmail.com', webpage: 'https://mail.google.com/mail/u/me%40gmail.com/#search/rfc822msgid%3Aa%40b' })
+    expect(fake.app.setUserActivity).toHaveBeenCalledWith('com.fynsta.dispatch.conversation', { messageId: '<a@b>', account: 'me@gmail.com' }, 'https://mail.google.com/mail/u/me%40gmail.com/#search/rfc822msgid%3Aa%40b')
+    fake.options.desktop.reading({ messageId: '<c@d>', account: 'me@icloud.com', webpage: null })
+    expect(fake.app.setUserActivity).toHaveBeenLastCalledWith('com.fynsta.dispatch.conversation', { messageId: '<c@d>', account: 'me@icloud.com' }, undefined)
+    fake.options.desktop.reading(null)
+    expect(fake.app.invalidateCurrentActivity).toHaveBeenCalled()
+  })
+
+  it('offers nothing to Handoff off the Mac', async () => {
+    await launch({ system: 'win32' })
+    expect(fake.options.desktop.reading).toBeUndefined()
   })
 })
 

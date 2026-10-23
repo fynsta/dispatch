@@ -6,8 +6,10 @@ cd "${0:A:h}/.."
 npm run build
 # Apple's Reminders come through EventKit, by native/reminders.swift, which goes into the app's Resources; Info.plist
 # says why Dispatch asks for them, which macOS shows when it asks. native/keychain.swift, the helper for S/MIME keys in
-# the Keychain, is built with it.
+# the Keychain, and native/spotlight.swift, which puts mail in Spotlight, are built with it.
 npm run helper
+# Dispatch's actions in Shortcuts, an App Intents extension, which goes into the app's Contents/Extensions.
+scripts/build-shortcuts.sh
 # Dictation's helper for Apple's speech recognition, and whisper.cpp's server where vendor/whisper/ has one.
 scripts/build-speech.sh
 whisper=()
@@ -30,10 +32,12 @@ npx electron-packager . Dispatch \
   --app-bundle-id=com.fynsta.dispatch --icon=assets/Dispatch.icns \
   --protocol=mailto --protocol-name='Mail link' \
   --protocol=dispatch --protocol-name='Dispatch link' \
-  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
+  --extra-resource=dist/helper/dispatch-reminders --extra-resource=dist/helper/dispatch-keychain --extra-resource=dist/helper/dispatch-spotlight --extra-resource=native/speech/build/dispatch-speech "${whisper[@]}" "${share[@]}" \
   --extend-info=assets/Info.plist \
   --ignore='^/(ui|scripts|site|assets|native|vendor|\.claude)($|/)' --ignore='^/vite\.config\.ts$' --ignore='^/dist/(?!ui($|/))'
 app="dist/app/Dispatch-darwin-$(uname -m)/Dispatch.app"
+mkdir -p "$app/Contents/Extensions"
+cp -R native/shortcuts/build/DispatchActions.appex "$app/Contents/Extensions/"
 # The Keychain hands "Dispatch Safe Storage" only to apps in the item's partition. An app signed with
 # an Apple-issued certificate is placed by its team ID, which every build shares. Any other signature,
 # self-signed or ad hoc, is placed by its code hash, which changes with every build, so macOS asks again

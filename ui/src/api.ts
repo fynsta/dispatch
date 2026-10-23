@@ -372,6 +372,8 @@ export type Settings = {
   feedsBehind?: boolean
   /** The order mail lists in, newest first unless 'oldest': Settings → General, and ⌘K. */
   listOrder?: ListOrder
+  /** Whether the mail kept on this Mac goes into Spotlight: Settings → General. Off unless set. */
+  spotlight?: boolean
   /** The order feeds list in, newest first unless 'oldest': Settings → Views → Feeds, and ⌘K. */
   feedOrder?: ListOrder
   /** What a click on a feed's item does, 'read' it here unless 'page': Settings → Feeds. */

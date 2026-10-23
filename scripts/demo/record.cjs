@@ -78,6 +78,24 @@ function fakeVoice() {
   window.dispatchSpeaking = (on) => gain && gain.gain.setTargetAtTime(on ? 0.4 : 0, gain.context.currentTime, 0.02)
 }
 
+// The Shortcuts actions' way to Dispatch, built once with an Info.plist that points it at the demo backend's
+// shortcuts.json, and run for each action that reads.
+let shortcutHarness = null
+function askShortcut(what, query) {
+  const { execFile } = require('child_process')
+  const run = (...args) => new Promise((resolve, reject) => execFile(args[0], args.slice(1), { maxBuffer: 1 << 24 }, (error, out) => (error && !out ? reject(error) : resolve(out))))
+  shortcutHarness ??= (async () => {
+    const work = path.join(DEMO_FRAMES, '..', 'shortcut')
+    fs.mkdirSync(work, { recursive: true })
+    const plist = path.join(work, 'Info.plist')
+    fs.writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.fynsta.dispatch.demo-shortcut</string><key>DispatchConnection</key><string>${process.env.DEMO_SHORTCUTS}</string></dict></plist>`)
+    const binary = path.join(work, 'shortcut')
+    await run('xcrun', 'swiftc', '-parse-as-library', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos13`, '-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', plist, 'native/shortcuts/Dispatch.swift', 'scripts/demo/shortcut.swift', '-o', binary)
+    return binary
+  })()
+  return shortcutHarness.then((binary) => run(binary, what, query)).then((out) => JSON.parse(out))
+}
+
 /**
  * Someone else's browser, offscreen: `go` opens an address, `fill` puts values in fields by their selector, `click`
  * clicks what a selector finds and waits for the page it leads to. Returns the address, the text and a picture of it.
@@ -192,6 +210,21 @@ app.whenReady().then(async () => {
       }
       win.webContents.executeJavaScript(`window.demo.remindersRead(${reminders[1]}, ${JSON.stringify(state.lists)})`)
     }
+    // What Spotlight holds of a search, as the stand-in keeps it (test/fake-spotlight.js).
+    const spotlight = /^demo-spotlight:(\d+) (.*)$/.exec(event.message ?? '')
+    if (spotlight) {
+      const file = process.env.DISPATCH_FAKE_SPOTLIGHT
+      const items = fs.existsSync(file) ? Object.values(JSON.parse(fs.readFileSync(file, 'utf8')).items) : []
+      const query = spotlight[2].toLowerCase()
+      const found = items.filter((item) => `${item.subject}\n${item.text}`.toLowerCase().includes(query))
+      win.webContents.executeJavaScript(`window.demo.spotlightRead(${spotlight[1]}, ${JSON.stringify(found)})`)
+    }
+    // What a Shortcuts action reads, asked as the actions ask it (scripts/demo/shortcut.swift).
+    const shortcut = /^demo-shortcut:(\d+) (\S+) (.*)$/.exec(event.message ?? '')
+    if (shortcut)
+      askShortcut(shortcut[2], shortcut[3])
+        .catch((e) => ({ error: e.message }))
+        .then((answer) => win.webContents.executeJavaScript(`window.demo.shortcutRead(${shortcut[1]}, ${JSON.stringify(answer)})`))
     // A page as someone else's browser shows it, such as a booking page, in a window of its own: what the driver did
     // there, and its picture to show over the app.
     const guest = /^demo-guest:(\d+) (.+)$/.exec(event.message ?? '')

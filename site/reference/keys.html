@@ -25,12 +25,12 @@
         <section class="intro">
           <p class="eyebrow"><a href="../reference.html">REFERENCE</a></p>
           <h1>Keys, commands and links<span>.</span></h1>
-          <p class="bio">The command palette, every keyboard shortcut, mailto: and dispatch: links, notifications.</p>
+          <p class="bio">The command palette, every keyboard shortcut, mailto: and dispatch: links, Shortcuts, Raycast, Spotlight and Handoff, notifications.</p>
         </section>
 
         <section>
           <div class="section-heading"><h2>On this page</h2></div>
-          <div class="prose wide"><ol class="toc"><li><a href="#actions">Actions</a></li><li><a href="#windows">Windows</a></li><li><a href="window.html#people">People</a></li><li><a href="calendar.html#calendar">Calendar</a></li><li><a href="tasks.html#tasks">Tasks</a></li><li><a href="feeds.html#feeds">Feeds</a></li><li><a href="window.html#settings">Settings</a></li><li><a href="#help">Help</a></li><li><a href="#folders">Folders</a></li><li><a href="#move-around">Move around</a></li><li><a href="#go-to">Go to</a></li><li><a href="#act">Act</a></li><li><a href="#in-the-calendar">In the calendar</a></li><li><a href="#in-tasks">In Tasks</a></li><li><a href="#in-the-composer">In the composer</a></li><li><a href="#changing-them">Changing them</a></li><li><a href="#mailto">mailto:</a></li><li><a href="#dispatch">dispatch:</a></li><li><a href="#notifications">Notifications</a></li></ol></div>
+          <div class="prose wide"><ol class="toc"><li><a href="#actions">Actions</a></li><li><a href="#windows">Windows</a></li><li><a href="window.html#people">People</a></li><li><a href="calendar.html#calendar">Calendar</a></li><li><a href="tasks.html#tasks">Tasks</a></li><li><a href="feeds.html#feeds">Feeds</a></li><li><a href="window.html#settings">Settings</a></li><li><a href="#help">Help</a></li><li><a href="#folders">Folders</a></li><li><a href="#move-around">Move around</a></li><li><a href="#go-to">Go to</a></li><li><a href="#act">Act</a></li><li><a href="#in-the-calendar">In the calendar</a></li><li><a href="#in-tasks">In Tasks</a></li><li><a href="#in-the-composer">In the composer</a></li><li><a href="#changing-them">Changing them</a></li><li><a href="#mailto">mailto:</a></li><li><a href="#dispatch">dispatch:</a></li><li><a href="#shortcuts">Shortcuts</a></li><li><a href="#raycast">Raycast</a></li><li><a href="#spotlight">Spotlight</a></li><li><a href="#handoff">Handoff</a></li><li><a href="#notifications">Notifications</a></li></ol></div>
         </section>
 
         <section id="palette">
@@ -413,6 +413,54 @@ open 'dispatch://search?q=from%3Aanna+has%3Aattachment&amp;account=me@work.com'
 open 'dispatch://open?account=me@work.com&amp;folder=Projects%2FAcme'
 open 'dispatch://event?title=Lunch+with+Anna&amp;start=2026-11-03T12:30:00%2B01:00&amp;location=Caf%C3%A9+Rosa'</code></pre>
             <p>On Windows <code>start "" "dispatch://…"</code> opens them, and on Linux <code>xdg-open 'dispatch://…'</code>.</p>
+
+            <h3 id="shortcuts">Shortcuts</h3>
+            <p>
+              On a Mac, Dispatch's actions are in the Shortcuts app, under Dispatch. They open and read, as links do: none sends, moves or deletes mail. If
+              Dispatch isn't running, it opens behind the app in front. An account is picked from yours, or left out for all of them.
+            </p>
+            <table>
+              <thead>
+                <tr><th>Action</th><th>Does</th><th>Takes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>New Message</td><td>Opens the composer, filled in, to send or not</td><td>To, Cc, Bcc, Subject, Body, From</td></tr>
+                <tr><td>Search Mail</td><td>Shows what a search finds</td><td>Search, in Gmail's words, Account</td></tr>
+                <tr><td>Open Folder</td><td>Shows a folder, or without one the inbox</td><td>Folder (its name, path or role), Account</td></tr>
+                <tr><td>Open Message</td><td>Opens a message's conversation</td><td>Message, as Find Messages gives it</td></tr>
+                <tr><td>Get Unread Count</td><td>Gives how many are unread in the inboxes, as the Dock counts them</td><td>Account</td></tr>
+                <tr><td>Find Messages</td><td>Gives the newest messages a search finds: each one's subject, sender and their address, recipients, date, preview, whether it is unread or starred, its account and Message-ID</td><td>Search, Account, Limit (10 unless set, at most 100)</td></tr>
+              </tbody>
+            </table>
+            <p>
+              Find Messages searches as the search field does, the mail kept on this Mac first, so <code>is:unread from:anna</code> works there too. AppleScript
+              opens links with <code>open location "dispatch://…"</code>.
+            </p>
+
+            <h3 id="raycast">Raycast</h3>
+            <p>
+              Dispatch's Raycast extension has three commands. <strong>Search Mail</strong> shows what a search in Gmail's words finds as you type, or with
+              nothing typed what is unread, newest first, and keeps to one account if you pick it; <kbd>↵</kbd> opens the conversation in Dispatch, and
+              <kbd>⌘⇧C</kbd> copies its <code>dispatch:</code> link. <strong>Unread Mail</strong> puts the unread count in the menu bar, with the newest unread
+              under it, and never opens Dispatch to ask. <strong>New Message</strong> fills in a message that opens in Dispatch's composer, for you to send. Like
+              the Shortcuts actions, they only open and read. The extension is in Dispatch's repository, in <code>raycast/</code>: with Raycast open,
+              <code>npm install &amp;&amp; npm run dev</code> there imports it. Raycast's quicklinks open <code>dispatch:</code> links too, such as
+              <code>dispatch://search?q={Query}</code>.
+            </p>
+
+            <h3 id="spotlight">Spotlight</h3>
+            <p>
+              Settings → General → <strong>Show mail in Spotlight</strong> lets Spotlight find the mail kept on this Mac, for as long as Settings → Advanced keeps
+              it, by its subject, who it is from and to, and its words. Picking a result opens its conversation in Dispatch. Drafts, Spam and Trash stay out,
+              mail that goes from Dispatch goes from Spotlight, and turning it off takes it all out again. It is off until you turn it on.
+            </p>
+
+            <h3 id="handoff">Handoff</h3>
+            <p>
+              The conversation you are reading is offered to your other devices: another Mac with Dispatch opens it there, and an iPhone, an iPad or a Mac
+              without Dispatch opens it in Gmail or Outlook on the web, for those accounts. It needs the devices signed into the same Apple Account, with Handoff
+              on in each one's settings.
+            </p>
 
             <h3 id="notifications">Notifications</h3>
             <p>

@@ -99,6 +99,7 @@ let tell
 let move
 let taskAction
 let scheduleEvents
+let shortcutsKey
 
 beforeAll(async () => {
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
@@ -112,6 +113,7 @@ beforeAll(async () => {
   tell = started.tell
   move = started.move
   taskAction = started.taskAction
+  shortcutsKey = started.shortcutsKey
   scheduleEvents = schedule.start.mock.calls[0][0]
   expect(started.url).toBe(`${base}/?token=${token}`)
 })
@@ -175,6 +177,65 @@ const account = (email, fields = {}) =>
   saveAccount({ kind: 'password', name: '', email, username: email, imap: { host: 'imap.example.com', port: 993 }, smtp: { host: 'smtp.example.com', port: 465 }, ...fields })
 
 const summary = (accountId, uid, date, woke = null) => ({ id: `${accountId}:INBOX:${uid}`, accountId, folder: 'INBOX', uid, date, woke })
+
+describe('Shortcuts', () => {
+  const ask = async (path, key = shortcutsKey, method = 'GET') => {
+    const response = await fetch(`${base}/api/shortcuts/${path}`, { method, headers: { 'x-dispatch-shortcuts': key } })
+    return { status: response.status, body: await response.json().catch(() => null) }
+  }
+  const found = (uid, date, fields = {}) => ({
+    ...summary('me@example.com', uid, date),
+    messageId: `<m${uid}@example.com>`,
+    from: { name: 'Anna', address: 'anna@example.com' },
+    to: [{ name: '', address: 'me@example.com' }],
+    subject: `Message ${uid}`,
+    snippet: 'Hello',
+    seen: false,
+    starred: false,
+    ...fields,
+  })
+
+  it('reads with its own key, under /api/shortcuts/ alone, and never changes anything', async () => {
+    account('me@example.com')
+    expect((await ask('accounts', 'wrong')).status).toBe(401)
+    expect((await ask('accounts')).body).toEqual({ accounts: [{ id: 'me@example.com', name: 'me@example.com' }] })
+    expect((await fetch(`${base}/api/settings`, { headers: { 'x-dispatch-shortcuts': shortcutsKey } })).status).toBe(401)
+    expect((await fetch(`${base}/api/accounts`, { headers: { 'x-dispatch-shortcuts': shortcutsKey } })).status).toBe(401)
+    expect((await ask('find?q=hi', shortcutsKey, 'POST')).status).toBe(401)
+  })
+
+  it('counts what is unread, in all accounts or one named by its address or name', async () => {
+    account('me@example.com')
+    account('work@example.com', { name: 'Work' })
+    mail.unread.mockImplementation(async (a) => (a.email === 'me@example.com' ? 3 : 4))
+    expect((await ask('unread')).body).toEqual({ unread: 7 })
+    expect((await ask('unread?account=Work')).body).toEqual({ unread: 4 })
+    expect((await ask('unread?account=nobody@example.com')).body.error).toBe('Dispatch has no account named nobody@example.com.')
+  })
+
+  it('finds the newest messages a search finds, each with the link that opens it', async () => {
+    account('me@example.com')
+    mail.search.mockResolvedValue([found(1, '2026-10-20T10:00:00.000Z'), found(2, '2026-10-22T10:00:00.000Z', { seen: true }), found(3, '2026-10-21T10:00:00.000Z', { messageId: null })])
+    const { body } = await ask('find?q=from%3Aanna&limit=5')
+    expect(mail.search).toHaveBeenCalledWith(expect.objectContaining({ email: 'me@example.com' }), 'INBOX', 'from:anna')
+    expect(body.messages.map((m) => m.subject)).toEqual(['Message 2', 'Message 1'])
+    expect(body.messages[0]).toEqual({
+      link: 'dispatch://message?id=%3Cm2%40example.com%3E&account=me%40example.com',
+      subject: 'Message 2',
+      from: 'Anna',
+      address: 'anna@example.com',
+      to: ['me@example.com'],
+      date: '2026-10-22T10:00:00.000Z',
+      preview: 'Hello',
+      unread: false,
+      starred: false,
+      account: 'me@example.com',
+      messageId: '<m2@example.com>',
+    })
+    expect((await ask('find?q=from%3Aanna&limit=1')).body.messages).toHaveLength(1)
+    expect((await ask('find?q=')).status).toBe(400)
+  })
+})
 
 describe('who may ask', () => {
   it('refuses requests that do not name this machine as host', async () => {
@@ -1644,7 +1705,7 @@ describe('templates', () => {
 
 describe('the Mac app', () => {
   it('offers nothing of it in a browser', async () => {
-    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, saveAll: false, filesKey: expect.any(String), keyring: true })
+    expect((await api('desktop')).body).toEqual({ quickLook: false, mailApp: null, login: null, print: false, pdf: false, windows: false, open: false, saveAll: false, filesKey: expect.any(String), keyring: true, spotlight: false, handoff: false })
     expect(await api('open', { url: 'https://blog.example/post' })).toEqual({ status: 404, body: { error: 'Only the app opens pages behind it.' } })
     expect(await api('print', { html: '<p>Hi</p>' })).toEqual({ status: 404, body: { error: 'Printing is only in the app.' } })
     expect((await api('pdf', { html: '<p>Hi</p>' })).status).toBe(404)
@@ -1674,6 +1735,7 @@ describe('the Mac app', () => {
       windows: { open: vi.fn(), close: vi.fn(), main: vi.fn(), view: vi.fn() },
       open: vi.fn(),
       chooseFolder: vi.fn(),
+      reading: vi.fn(),
     }
     let app
     // What the theme was set to as the server started, before each test's mocks are reset.
@@ -1703,10 +1765,22 @@ describe('the Mac app', () => {
 
     it('says what it offers, and makes Dispatch the default mail app', async () => {
       desktop.mailApp.isDefault.mockReturnValue(false)
-      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, saveAll: true, filesKey: expect.any(String), keyring: true })
+      expect((await call('desktop')).body).toEqual({ quickLook: true, mailApp: 'other', login: false, print: true, pdf: true, windows: true, open: true, saveAll: true, filesKey: expect.any(String), keyring: true, spotlight: false, handoff: true })
       desktop.mailApp.makeDefault.mockImplementation(() => desktop.mailApp.isDefault.mockReturnValue(true))
       expect((await call('desktop/mail-app', {})).body).toEqual({ mailApp: 'default' })
       expect(desktop.mailApp.makeDefault).toHaveBeenCalled()
+    })
+
+    it('offers the conversation read to Handoff, with its webmail page, and nothing once none is', async () => {
+      const gmail = account('me@gmail.com', { kind: 'google' })
+      const other = account('me@icloud.com')
+      await call('reading', { accountId: gmail.id, messageId: '<a@b>' })
+      await vi.waitFor(() => expect(desktop.reading).toHaveBeenCalledTimes(1))
+      expect(desktop.reading).toHaveBeenLastCalledWith({ messageId: '<a@b>', account: 'me@gmail.com', webpage: 'https://mail.google.com/mail/u/me%40gmail.com/#search/rfc822msgid%3Aa%40b' })
+      await call('reading', { accountId: other.id, messageId: '<c@d>' })
+      await vi.waitFor(() => expect(desktop.reading).toHaveBeenLastCalledWith({ messageId: '<c@d>', account: 'me@icloud.com', webpage: null }))
+      await call('reading', {})
+      await vi.waitFor(() => expect(desktop.reading).toHaveBeenLastCalledWith(null))
     })
 
     it('opens at login, or not, as asked', async () => {
