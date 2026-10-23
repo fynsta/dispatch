@@ -242,19 +242,16 @@ describe('starting', () => {
     expect(fake.app.dock.setBadge).toHaveBeenLastCalledWith('')
   })
 
-  it('opens a page behind Dispatch, taking the focus back from a browser that comes forward by itself, for a moment', async () => {
+  it('opens a page behind Dispatch, asking macOS not to bring the browser forward', async () => {
     await launch()
-    vi.useFakeTimers()
     const [window] = fake.windows
     fake.focused = window
+    window.focus.mockClear()
     fake.options.desktop.open('https://blog.example/post', { behind: true })
     expect(fake.shell.openExternal).toHaveBeenCalledWith('https://blog.example/post', { activate: false })
     window.emit('blur')
-    expect(fake.app.focus).toHaveBeenCalledWith({ steal: true })
-    expect(window.focus).toHaveBeenCalled()
-    vi.advanceTimersByTime(2000)
-    expect(window.events.blur).toBeUndefined()
-    vi.useRealTimers()
+    expect(fake.app.focus).not.toHaveBeenCalled()
+    expect(window.focus).not.toHaveBeenCalled()
 
     fake.options.desktop.open('https://blog.example/other', { behind: false })
     expect(fake.shell.openExternal).toHaveBeenLastCalledWith('https://blog.example/other')

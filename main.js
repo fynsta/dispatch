@@ -606,25 +606,10 @@ function print(html, allowed) {
 }
 
 /** For demos, where no dialog may show: printing writes what it would print to DISPATCH_PRINT_TO, as a PDF. */
-/**
- * Opens a page in the browser behind Dispatch. macOS is asked not to bring the browser forward, but browsers such as
- * Chrome come forward by themselves as a page reaches them, so for a moment after, the window that was in front takes
- * the focus back if it loses it.
- */
+/** Opens a page in the browser behind Dispatch: macOS is asked not to bring the browser forward. */
 function openBehind(url) {
-  const window = BrowserWindow.getFocusedWindow()
   shell.openExternal(url, { activate: false })
-  if (!window) return
-  const back = () => {
-    if (window.isDestroyed()) return
-    app.focus({ steal: true })
-    window.focus()
-  }
-  window.on('blur', back)
-  setTimeout(() => window.removeListener('blur', back), BEHIND_FOR)
 }
-/** How long after a page opens behind Dispatch its window takes the focus back from the browser. */
-const BEHIND_FOR = 2000
 
 async function printToFolder(html, allowed, title) {
   const folder = process.env.DISPATCH_PRINT_TO
