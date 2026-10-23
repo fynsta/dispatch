@@ -65,44 +65,44 @@ export function windowTour({ kb, makeDefault }: { kb: Kb; makeDefault?: () => vo
 }
 
 /**
- * The tour of AI: asking all the mail, a conversation's summary, writing and search, and where it is set up. With AI
- * ready, each step that asks for a key goes on once it is pressed; before, the steps say what AI would do, and the first
- * offers to set it up.
+ * The tour of AI: asking all the mail, a clicked mail's summary, writing and search, and where it is set up. With AI
+ * ready, each step that asks for a key goes on once it is pressed; before, the steps say what AI would do, and the
+ * summary's offers to set it up, once a mail is open.
  */
 export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp: () => void }): TourStep[] {
   const setUpAi = { label: t('Set up AI'), run: setUp }
   return [
-    ...(!aiReady
-      ? [
-          {
-            title: t('AI, with your own key'),
-            text: <>{t('Write, summarize and ask about your mail with your own key or a model on this Mac. Only what you ask about is sent. Set it up first, or see what it does.')}</>,
-            action: setUpAi,
-          },
-        ]
-      : []),
     {
       target: '.list',
       title: t('Ask your mail'),
       text: <>{tx('In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.', { key: kb('ai') })}</>,
       optional: true,
     },
+    {
+      target: '.list',
+      title: t('Click any mail'),
+      text: <>{t('Click any mail to read it.')}</>,
+      optional: true,
+      watch: () => () => Boolean(document.querySelector('.reader')),
+    },
+    // The subject is pointed at, not the whole conversation, which is taller than the window.
+    aiReady
+      ? {
+          target: '.reader h1',
+          title: t('Sum it up'),
+          text: <>{tx('Press {key}: what it is about, where it stands, and what is asked of you.', { key: kb('ai') })}</>,
+          optional: true,
+          watch: () => () => Boolean(document.querySelector('.ai-panel')),
+        }
+      : {
+          target: '.reader h1',
+          title: t('Sum it up'),
+          text: <>{tx('With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.', { key: kb('ai') })}</>,
+          optional: true,
+          action: setUpAi,
+        },
     ...(aiReady
       ? [
-          {
-            target: '.list .row[data-selected]',
-            title: t('A conversation in three lines'),
-            text: <>{tx('Open a conversation with {key} to sum it up.', { key: kb('open') })}</>,
-            optional: true,
-            watch: () => () => Boolean(document.querySelector('.reader')),
-          },
-          {
-            target: '.reader',
-            title: t('Sum it up'),
-            text: <>{tx('Press {key}: what it is about, where it stands, and what is asked of you.', { key: kb('ai') })}</>,
-            optional: true,
-            watch: () => () => Boolean(document.querySelector('.ai-panel')),
-          },
           {
             target: '.ai-panel',
             title: t('Ask about it'),
@@ -110,14 +110,7 @@ export function aiTour({ kb, aiReady, setUp }: { kb: Kb; aiReady: boolean; setUp
             optional: true,
           },
         ]
-      : [
-          {
-            target: '.list',
-            title: t('A conversation in three lines'),
-            text: <>{tx('In a conversation, {key} sums it up, and takes questions about it.', { key: kb('ai') })}</>,
-            optional: true,
-          },
-        ]),
+      : []),
     {
       target: `header button[aria-label="${t('Compose')}"]`,
       title: t('Write with AI'),

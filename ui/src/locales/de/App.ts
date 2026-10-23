@@ -283,19 +283,17 @@ export default {
   'Keyboard shortcuts': 'Tastaturkurzbefehle',
   Help: 'Hilfe',
   'Set up AI': 'KI einrichten',
-  'AI, with your own key': 'KI, mit deinem eigenen Schlüssel',
-  'Write, summarize and ask about your mail with your own key or a model on this Mac. Only what you ask about is sent. Set it up first, or see what it does.':
-    'Schreibe, fasse zusammen und frage zu deinen E-Mails, mit eigenem Schlüssel oder einem Modell auf diesem Mac. Gesendet wird nur, wonach du fragst. Richte es zuerst ein, oder sieh dir an, was es kann.',
   'In the list, {key} asks all your mail a question, like “when does my lease end?”. The answer names its sources.':
     'In der Liste stellt {key} all deinen E-Mails eine Frage, etwa „Wann endet mein Mietvertrag?“. Die Antwort nennt ihre Quellen.',
-  'A conversation in three lines': 'Eine Unterhaltung in drei Zeilen',
-  'Open a conversation with {key} to sum it up.': 'Öffne eine Unterhaltung mit {key}, um sie zusammenzufassen.',
+  'Click any mail': 'Klick auf eine E-Mail',
+  'Click any mail to read it.': 'Klick auf eine beliebige E-Mail, um sie zu lesen.',
   'Sum it up': 'Zusammenfassen',
   'Press {key}: what it is about, where it stands, and what is asked of you.': 'Drück {key}: worum es geht, wo es steht und worum du gebeten wirst.',
   'Ask about it': 'Frag danach',
   'Ask about the conversation below the summary. Suggest tasks finds what it asks of you.':
     'Frag unter der Zusammenfassung zur Unterhaltung. Aufgaben vorschlagen findet, worum sie dich bittet.',
-  'In a conversation, {key} sums it up, and takes questions about it.': 'In einer Unterhaltung fasst {key} sie zusammen und nimmt Fragen dazu an.',
+  'With AI, {key} sums it up, and takes questions about it. It uses your own key or a model on this Mac, and only what you ask about is sent. Set it up to try it.':
+    'Mit KI fasst {key} sie zusammen und nimmt Fragen dazu an. Sie nutzt deinen eigenen Schlüssel oder ein Modell auf diesem Mac, und gesendet wird nur, wonach du fragst. Richte sie ein, um es auszuprobieren.',
   'Write with AI': 'Mit KI schreiben',
   'In a message, {key} writes from a line of what it should say, or rewrites what you wrote: shorter, friendlier, in German. You read it before it goes.':
     'In einer Nachricht schreibt {key} aus einer Zeile, was drinstehen soll, oder schreibt um, was du geschrieben hast: kürzer, freundlicher, auf Englisch. Du liest es, bevor es rausgeht.',
