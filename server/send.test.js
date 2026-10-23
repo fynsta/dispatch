@@ -374,13 +374,72 @@ describe('send', () => {
     expect(createTransport.mock.calls[0][0]).toMatchObject({ secure: false, requireTLS: false, ignoreTLS: true })
   })
 
-  it('sends Gmail with an OAuth token and leaves the Sent copy to Gmail', async () => {
-    const a = account({ kind: 'google', email: 'me@gmail.com', smtp: { host: 'smtp.gmail.com', port: 465 } })
-    await send(a, draft())
-    expect(accessToken).toHaveBeenCalledWith(a)
-    expect(createTransport.mock.calls[0][0].auth).toEqual({ type: 'OAuth2', user: 'me@gmail.com', accessToken: 'access-token' })
-    expect(transport.sendMail).toHaveBeenCalled()
-    expect(saveToSent).not.toHaveBeenCalled()
+  describe('Gmail', () => {
+    const gmailAccount = () => account({ kind: 'google', email: 'me@gmail.com', smtp: { host: 'smtp.gmail.com', port: 465 } })
+    const respond = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+    // What was posted to Gmail's upload URL: its metadata and the message.
+    function upload(init) {
+      const boundary = init.headers['content-type'].match(/boundary=(\S+)/)[1]
+      const [, metadata, message] = Buffer.from(init.body).toString().split(`--${boundary}`)
+      return { metadata: JSON.parse(metadata.split('\r\n\r\n')[1]), raw: Buffer.from(message.slice(message.indexOf('\r\n\r\n') + 4, -2)) }
+    }
+    let fetch
+    beforeEach(() => {
+      fetch = vi.fn(async () => respond(200, { id: 'm1', threadId: 't1', labelIds: ['SENT'] }))
+      vi.stubGlobal('fetch', fetch)
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('sends through Gmail’s API over HTTPS, the Bcc line kept for Gmail to read, and leaves the Sent copy to Gmail', async () => {
+      const a = gmailAccount()
+      await send(a, draft({ bcc: 'dan@example.com' }))
+      expect(accessToken).toHaveBeenCalledWith(a)
+      const [url, init] = fetch.mock.calls[0]
+      expect(url).toBe('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart')
+      expect(init.headers.authorization).toBe('Bearer access-token')
+      expect(init.headers['content-type']).toMatch(/^multipart\/related; boundary=/)
+      const { metadata, raw } = upload(init)
+      expect(metadata).toEqual({})
+      const parsed = await simpleParser(raw)
+      expect(parsed.bcc.value).toEqual([{ name: '', address: 'dan@example.com' }])
+      expect(parsed.text.trim()).toBe('Hi Anna')
+      expect(createTransport).not.toHaveBeenCalled()
+      expect(saveToSent).not.toHaveBeenCalled()
+    })
+
+    it('sends a reply into the conversation of the message it answers, found by its Message-ID', async () => {
+      fetch.mockResolvedValueOnce(respond(200, { messages: [{ id: 'orig', threadId: '18c0ffee' }], resultSizeEstimate: 1 }))
+      await send(gmailAccount(), draft({ subject: 'Re: Hello', inReplyTo: '<orig@example.com>', references: ['<orig@example.com>'] }))
+      const lookup = new URL(fetch.mock.calls[0][0])
+      expect(lookup.pathname).toBe('/gmail/v1/users/me/messages')
+      expect(lookup.searchParams.get('q')).toBe('rfc822msgid:orig@example.com')
+      const { metadata, raw } = upload(fetch.mock.calls[1][1])
+      expect(metadata).toEqual({ threadId: '18c0ffee' })
+      expect((await simpleParser(raw)).inReplyTo).toBe('<orig@example.com>')
+    })
+
+    it('still sends a reply when its conversation is not found, or the lookup fails', async () => {
+      fetch.mockResolvedValueOnce(respond(200, { resultSizeEstimate: 0 }))
+      await send(gmailAccount(), draft({ inReplyTo: '<gone@example.com>' }))
+      expect(upload(fetch.mock.calls[1][1]).metadata).toEqual({})
+      fetch.mockClear()
+      fetch.mockResolvedValueOnce(respond(500, { error: { message: 'Backend Error' } }))
+      await send(gmailAccount(), draft({ inReplyTo: '<gone@example.com>' }))
+      expect(upload(fetch.mock.calls[1][1]).metadata).toEqual({})
+    })
+
+    it('fails with what Gmail says when it refuses the message', async () => {
+      fetch.mockResolvedValueOnce(respond(400, { error: { code: 400, message: 'Invalid To header' } }))
+      await expect(send(gmailAccount(), draft())).rejects.toThrow('Invalid To header')
+      fetch.mockResolvedValueOnce(new Response('', { status: 503 }))
+      await expect(send(gmailAccount(), draft())).rejects.toThrow('Gmail refused the message (503).')
+    })
+
+    it('fails as the network does when Gmail can’t be reached, so the message waits', async () => {
+      const offline = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND gmail.googleapis.com'), { code: 'ENOTFOUND' }) })
+      fetch.mockRejectedValueOnce(offline)
+      await expect(send(gmailAccount(), draft())).rejects.toBe(offline)
+    })
   })
 
   it('sends Microsoft mail through Graph with a Mail.Send token, the Bcc line kept for Graph to read', async () => {

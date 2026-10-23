@@ -30,9 +30,11 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name }]) are the documents its Drive or OneDrive has, which their links are named by.
+ * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
+ * API sends as Gmail would.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, welcome = false, realFetch }) {
+export function providers({ accounts, contacts = {}, allowed = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -94,6 +96,10 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     const own = settings.get(email)
     const method = init?.method ?? 'GET'
     const body = typeof init?.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : {}
+    if (path === 'messages' && url.searchParams.get('q')?.startsWith('rfc822msgid:')) {
+      const threadId = gmailMail?.threadOf(`<${url.searchParams.get('q').slice('rfc822msgid:'.length)}>`)
+      return answer(threadId ? { messages: [{ id: 'found', threadId }], resultSizeEstimate: 1 } : { resultSizeEstimate: 0 })
+    }
     if (path === 'settings/sendAs') return answer({ sendAs: own.sendAs })
     if (path.startsWith('settings/sendAs/') && method === 'PATCH') return answer(Object.assign(own.sendAs[0], body))
     if (path === 'settings/vacation') return answer(method === 'PUT' ? Object.assign(own.vacation, body) : own.vacation)
@@ -103,6 +109,21 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
       own.filters = own.filters.filter((f) => f.id !== decodeURIComponent(path.split('/').pop()))
       return new Response(null, { status: 204 })
     }
+  }
+
+  // What Gmail's API is given to send: its metadata, with the conversation's thread ID, then the message as it is. Nothing
+  // goes further than the backend's log and the account's Sent Mail.
+  function gmailSend(init, email) {
+    const body = Buffer.from(init.body)
+    const boundary = new Headers(init.headers).get('content-type').match(/boundary=(\S+)/)[1]
+    const [metadata, rest] = body.toString('latin1').split(/\r\nContent-Type: message\/rfc822\r\n\r\n/)
+    const raw = Buffer.from(rest.slice(0, rest.lastIndexOf(`\r\n--${boundary}--`)), 'latin1')
+    const { threadId = null } = JSON.parse(metadata.slice(metadata.indexOf('{'), metadata.lastIndexOf('}') + 1))
+    const head = raw.toString().split('\r\n\r\n')[0].replace(/\r\n[ \t]+/g, ' ')
+    const to = ['to', 'cc', 'bcc'].flatMap((name) => head.match(new RegExp(`^${name}:(.*)$`, 'im'))?.[1].match(/[^\s<>,"]+@[^\s<>,"]+/g) ?? [])
+    console.log(`demo-sent: ${email} → ${to.join(', ')} (Gmail API${threadId ? `, thread ${threadId}` : ''})`)
+    gmailMail?.sent(raw, threadId)
+    return answer({ id: `sent${Date.now()}`, threadId: threadId ?? `thread${Date.now()}`, labelIds: ['SENT'] })
   }
 
   function calendarApi(url, email) {
@@ -231,6 +252,7 @@ export function providers({ accounts, contacts = {}, allowed = {}, labels = [], 
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return realFetch(input, init)
     if (url.host === 'oauth2.googleapis.com') return token('google', new URLSearchParams(String(init.body)))
     if (url.host === 'login.microsoftonline.com') return token('microsoft', new URLSearchParams(String(init.body)))
+    if (url.host === 'gmail.googleapis.com' && url.pathname === '/upload/gmail/v1/users/me/messages/send') return gmailSend(init, whose(init))
     if (url.host === 'gmail.googleapis.com' && url.pathname.endsWith('/labels'))
       return answer({ labels: labels.map((l, i) => ({ id: `Label_${i}`, name: l.name, type: 'user', ...(l.color && { color: { backgroundColor: l.color, textColor: '#ffffff' } }) })) })
     if (url.host === 'people.googleapis.com') return people(url, init, whose(init))

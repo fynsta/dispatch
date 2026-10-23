@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import addressparser from 'nodemailer/lib/addressparser'
 import MailComposer from 'nodemailer/lib/mail-composer'
 import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
-import { needsAccess } from './apis.js'
+import { needsAccess, sendGmail } from './apis.js'
 import { htmlToText, isFormatted, messageHtml } from './format.js'
 import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
 import { sender } from './identities.js'
@@ -29,12 +29,6 @@ function transport(account, auth) {
     auth,
     ...log.smtpTrace(account),
   })
-}
-
-async function auth(account) {
-  return account.kind === 'password'
-    ? { user: account.username || account.email, pass: getSecret(account.id) }
-    : { type: 'OAuth2', user: account.email, accessToken: await accessToken(account) }
 }
 
 /** Logs in to the SMTP server with the given password without sending anything. */
@@ -180,13 +174,16 @@ export async function send(account, draft) {
     await sendMime(token, await compose(account, draft, { keepBcc: true }))
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
   }
+  // Gmail's API does too, and files the copy in Sent itself.
+  if (account.kind === 'google') {
+    await sendGmail(account, await compose(account, draft, { keepBcc: true }), { inReplyTo: draft.inReplyTo })
+    return log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
+  }
   const raw = await compose(account, draft)
   // Bounces go to the address it is from, as other mail clients do.
   const { address } = await sender(account, draft.from)
-  await transport(account, await auth(account)).sendMail({ envelope: { from: address, to: recipients }, raw })
+  await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from: address, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
-  // Gmail files what SMTP sends into Sent itself; other hosts need the copy appended.
-  if (account.kind !== 'password') return
   try {
     await saveToSent(account, raw)
   } catch (e) {

@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { MAILBOX_SCOPES } from './graph.js'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.js'
 
-// Google's and Microsoft's own APIs, for what IMAP has no command for: the mailbox's settings, Gmail's labels and send-as addresses.
+// Google's and Microsoft's own APIs, for what IMAP has no command for: the mailbox's settings, Gmail's labels and send-as
+// addresses, and Gmail's sending, over HTTPS rather than SMTP.
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/'
 const GRAPH = 'https://graph.microsoft.com/v1.0/'
 
@@ -30,6 +32,37 @@ export async function gmail(account, path, { method = 'GET', body, settings = fa
   if (response.ok) return answer
   if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GMAIL_SETTINGS)
   throw new Error(answer.error?.message ?? `Gmail answered ${response.status}.`)
+}
+
+/** Gmail's thread ID of the message with the Message-ID `id`, or null where the account has no such message. */
+async function threadOf(account, id) {
+  const q = `rfc822msgid:${id.replace(/^<|>$/g, '')}`
+  const { messages } = await gmail(account, `messages?${new URLSearchParams({ q, maxResults: '1', includeSpamTrash: 'true' })}`)
+  return messages?.[0]?.threadId ?? null
+}
+
+/**
+ * Sends `raw` MIME from the Gmail account over HTTPS, which networks that close SMTP's ports still let through. Gmail
+ * takes the recipients, Bcc included, from its headers, leaves the Bcc line out of what they get and files a copy in
+ * Sent. A reply goes in with the conversation of the message it answers, `inReplyTo`, which Gmail's API needs that
+ * conversation's thread ID for. The message goes as it is, up to Gmail's 35 MB, where JSON would take it in base64.
+ */
+export async function sendGmail(account, raw, { inReplyTo } = {}) {
+  const threadId = inReplyTo ? await threadOf(account, inReplyTo).catch(() => null) : null
+  const boundary = `dispatch-${randomUUID()}`
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(threadId ? { threadId } : {})}\r\n--${boundary}\r\nContent-Type: message/rfc822\r\n\r\n`),
+    raw,
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ])
+  const response = await fetch(`${GMAIL.replace('/gmail/', '/upload/gmail/')}messages/send?uploadType=multipart`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${await accessToken(account)}`, 'content-type': `multipart/related; boundary=${boundary}` },
+    body,
+  })
+  if (response.ok) return
+  const answer = await response.json().catch(() => ({}))
+  throw new Error(answer.error?.message ?? `Gmail refused the message (${response.status}).`)
 }
 
 /**

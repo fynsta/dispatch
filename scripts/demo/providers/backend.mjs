@@ -44,7 +44,11 @@ const photographed = Object.fromEntries(
     })])),
   ]),
 )
-const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, files: seed.files, welcome: seed.welcome === true, realFetch: globalThis.fetch })
+const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vacation, signatures: seed.signatures ?? (seed.signature ? { [seed.account.email]: seed.signature } : {}), contacts: photographed, allowed: seed.allowed, labels, taskLists, threads, files: seed.files, welcome: seed.welcome === true, gmailMail: {
+  threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
+  // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
+  sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
+}, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
 

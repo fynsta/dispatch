@@ -82,7 +82,7 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
 | The composer's text, formatted as written: the toolbar, keys and Markdown typed, the link field, pasting (Markdown, HTML, links), find's marks; kept as Markdown, its element answering as a text area in Markdown positions | | `Editor.tsx` (`RichText`), `rich.ts` (schema, `parseMarkdown`, `serialize`, positions) |
 | A shared document's name for its link pasted alone: Google Drive, OneDrive, SharePoint (the `files` permission) | `doclinks.js`, `/api/links/name`, `oauth.js` (`PERMISSIONS`) | `Composer.tsx` (`documentName`), `Editor.tsx` (`pasteLink`) |
 | Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
-| Sending, Undo | `send.js`, `/api/send` | `App.tsx` (`send`) |
+| Sending, Undo: Gmail through its API, Microsoft through Graph, the rest over SMTP | `send.js`, `apis.js` (`sendGmail`), `graph.js` (`sendMime`), `/api/send` | `App.tsx` (`send`) |
 | Addresses and suggestions | `/api/contacts` | `AddressInput.tsx` |
 | Send-as identities, signatures | `identities.js` | `Identities.tsx`, `Writing.tsx` |
 | Templates, snippets | `templates.js` | `Writing.tsx` |
