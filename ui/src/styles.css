@@ -3341,6 +3341,11 @@ a.file:hover {
   font-weight: 600;
 }
 
+/* Opening Settings focuses the selected section, so no halo around it: its fill already shows where it is. */
+.settings-nav [role='tab'][aria-selected='true']:focus-visible {
+  outline: none;
+}
+
 .settings-body {
   position: relative;
   overflow: auto;
