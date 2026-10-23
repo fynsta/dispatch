@@ -272,7 +272,11 @@ describe('the copy of mail against Dovecot', () => {
     await sync.soon(account, 'Junk')
     const first = await api(`messages?${query({ account: account.id, folder: 'Junk' })}`)
     expect(first.messages).toHaveLength(50)
-    expect(first.cursor).toEqual({ [account.id]: 'cache:50' })
+    // The next page goes after the last message loaded, by its date and UID, and the server says how many are left.
+    const last = first.messages.at(-1)
+    expect(last.subject).toBe('Offer 49')
+    expect(first.cursor).toEqual({ [account.id]: `cache:${last.date} ${last.uid}` })
+    expect(first.left).toBe(5)
     const second = await api(`messages?${query({ account: account.id, folder: 'Junk', cursor: JSON.stringify(first.cursor) })}`)
     expect(second.messages.map((m) => m.subject)).toEqual(['Offer 50', 'Offer 51', 'Offer 52', 'Offer 53', 'Offer 54'])
     expect(second.cursor).toBeNull()
