@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { api, CONTACTS, FEEDS, query, type Account, type Cursor, type Page, type Settings, type Summary } from '../api'
+import type { View } from '../Sidebar'
+import { hideSplash } from '../splash'
+import { threadsOf, type Thread } from '../threads'
+import { idsOf, newestFirst, oldestFirst, sizeKey } from './shared'
+
+/** How many conversations from the end of what has loaded stepping down loads the next page. */
+const AHEAD = 10
+
+/**
+ * The list of mail in the view: its pages, loaded as the view and the search change, newest first or oldest; the
+ * conversation selected, those picked with X, and the one read, with the rest of it from other folders.
+ */
+export function useMailList({ accounts, settings, view, search, notify }: { accounts: Account[] | null; settings: Settings; view: View; search: string; notify: (text: string) => void }) {
+  const [messages, setMessages] = useState<Summary[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  // How many of the list's messages are still to load, as far as the server could say: the position counts them in.
+  const [unloaded, setUnloaded] = useState(0)
+  const [loading, setLoading] = useState(false)
+  // The selected conversation is the one holding this message, so it stays selected as the conversation grows.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  const [conversation, setConversation] = useState<{ threadId: string; messages: Summary[] } | null>(null)
+  // Asks for the open conversation again, as when a draft in it was sent.
+  const [conversationAsked, setConversationAsked] = useState(0)
+  // Conversations picked with X, by thread ID.
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const cursor = useRef<Cursor | null>(null)
+  const loadId = useRef(0)
+  const anchor = useRef<number | null>(null)
+  // A message to open once the list has it: by its ID, or by its Message-ID in an account, as a search may find it in another folder.
+  const pendingOpen = useRef<{ id: string; accountId?: string; messageId?: string | null } | null>(null)
+  // A conversation open as a search closes, open again if the list next loaded has it.
+  const keepOpen = useRef<Summary | null>(null)
+
+  // Oldest first, as Settings or ⌘K have it for mail or for feeds, the list starts at the oldest and loads forward in time.
+  const oldestOnTop = (view.account === FEEDS ? settings.feedOrder : settings.listOrder) === 'oldest'
+  const byOrder = oldestOnTop ? (a: Summary, b: Summary) => newestFirst(b, a) : newestFirst
+  const threads = useMemo(() => (oldestOnTop ? threadsOf(messages).toReversed() : threadsOf(messages)), [messages, oldestOnTop])
+
+  // How many messages each conversation listed has, its answers in Sent and the like too (see /api/sizes), by sizeKey;
+  // asked again as the list changes, or once a reply has gone.
+  const [sizes, setSizes] = useState<Record<string, number>>({})
+  const [sizesAsked, askSizes] = useState(0)
+  useEffect(() => {
+    const wanted = threads.slice(0, 200).filter((t) => t.accountId !== FEEDS)
+    if (!wanted.length) return
+    let current = true
+    const timer = setTimeout(() => {
+      const conversations = wanted.map((t) => ({ key: sizeKey(t), accountId: t.accountId, folder: t.folder, threadId: t.latest.threadId, ids: idsOf(t.messages) }))
+      api<{ sizes: Record<string, number> }>('sizes', { conversations })
+        .then((r) => current && setSizes(r.sizes))
+        .catch(() => {})
+    }, 200)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [threads, sizesAsked])
+  const found = threads.findIndex((t) => t.messages.some((m) => m.id === selectedId))
+  // The selection stays on its conversation as mail comes and goes; one that has left the list leaves it where it was.
+  const lastIndex = useRef(0)
+  const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, threads.length - 1))
+  if (found >= 0) lastIndex.current = found
+  const openThread = reading && found >= 0 ? threads[found] : null
+  // Only once it has been looked up for the open thread: the one before would show, and load, in its place until then.
+  const openConversation = openThread && conversation?.threadId === openThread.id ? conversation.messages : null
+  const current = openThread ?? threads[index]
+  // Pinned to the conversation it shows, so that mail arriving above it doesn't move it. One that left the list, as
+  // another device moved it, hands the selection to the one now in its place, and for a moment keys don't act on that one,
+  // which the user may not have seen yet.
+  // Before the screen shows it, so that a key pressed as soon as it does already waits.
+  const movedUnder = useRef(0)
+  useLayoutEffect(() => {
+    if (found >= 0 || !threads.length) return
+    const gone = selectedId
+    const pinned = threads[index].latest.id
+    if (gone !== null) movedUnder.current = Date.now()
+    setSelectedId(pinned)
+  }, [found, threads])
+
+  // The splits of the inboxes, in order, which change what each of their lists has.
+  const splitsKey = JSON.stringify((settings.searches ?? []).filter((s) => s.split).map((s) => [s.id, s.query, s.account, s.folder, s.role]))
+
+  /** Loads the view's newest page; `more` appends the next older one, `merge` refreshes the top and keeps what is below. */
+  const load = useCallback(
+    async (mode: 'replace' | 'more' | 'merge' = 'replace') => {
+      const id = ++loadId.current
+      // Contacts lists people, not mail.
+      if (view.account === CONTACTS) return
+      setLoading(true)
+      try {
+        const page = await api<Page>(
+          `messages?${query({
+            account: view.account,
+            folder: view.folder,
+            role: view.role,
+            split: view.split,
+            q: search || undefined,
+            order: oldestOnTop ? 'oldest' : undefined,
+            cursor: mode === 'more' && cursor.current ? JSON.stringify(cursor.current) : undefined,
+          })}`,
+        )
+        if (id !== loadId.current) return
+        const kept = mode === 'replace' && keepOpen.current
+        if (kept) {
+          keepOpen.current = null
+          const again = page.messages.find((m) => m.id === kept.id || (m.accountId === kept.accountId && kept.messageId && m.messageId === kept.messageId))
+          if (again) (setSelectedId(again.id), setReading(true))
+        }
+        setMessages((list) => {
+          if (mode === 'replace') return page.messages
+          if (mode === 'more') return [...list, ...page.messages.filter((m) => !list.some((l) => l.id === m.id))].sort(byOrder)
+          const last = page.messages.at(-1)
+          return [...page.messages, ...list.filter((m) => last && byOrder(last, m) < 0 && !page.messages.some((p) => p.id === m.id))]
+        })
+        if (mode !== 'merge') {
+          cursor.current = page.cursor
+          setHasMore(Boolean(page.cursor))
+          setUnloaded(page.cursor ? (page.left ?? 0) : 0)
+        }
+        page.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+        // The copy on this Mac answered with what it keeps; the servers look for the words in older mail, which joins the list.
+        if (page.deeper && mode === 'replace') {
+          const deeper = await api<Page>(`messages?${query({ account: view.account, folder: view.folder, role: view.role, q: search, deep: 1 })}`)
+          if (id !== loadId.current) return
+          setMessages((list) =>
+            [...list, ...deeper.messages.filter((m) => !list.some((l) => l.id === m.id || (m.messageId && l.messageId === m.messageId)))].sort(newestFirst),
+          )
+          deeper.errors.forEach((e) => notify(`${e.email}: ${e.error}`))
+        }
+      } catch (e) {
+        if (id === loadId.current) notify((e as Error).message)
+      } finally {
+        if (id === loadId.current) setLoading(false)
+      }
+    },
+    // The splits change what the server lists for an inbox.
+    [view, search, notify, splitsKey, oldestOnTop],
+  )
+  const latestLoad = useRef(load)
+  latestLoad.current = load
+
+  const loadMore = useCallback(() => {
+    if (!loading) load('more')
+  }, [load, loading])
+
+  // Which accounts there are: a label or color changed leaves the list as it is.
+  const accountIds = accounts?.map((a) => a.id).join(' ') ?? null
+  useEffect(() => {
+    if (accountIds === null) return
+    // The splash leaves once there is something to show: the welcome without accounts, or the first page of mail.
+    if (!accountIds) {
+      hideSplash()
+      return
+    }
+    setSelectedId(null)
+    lastIndex.current = 0
+    setReading(false)
+    setChecked(new Set())
+    // The last view's mail makes way for the spinner, rather than standing in for this one until it loads.
+    setMessages([])
+    setHasMore(false)
+    cursor.current = null
+    load().then(hideSplash)
+  }, [accountIds, view, search, load])
+
+  useEffect(() => {
+    const pending = pendingOpen.current
+    if (!pending) return
+    // By its Message-ID in any account, where it is not known which: a task's mail, from a list kept on a server.
+    const matches = (m: Summary) => m.id === pending.id || Boolean(pending.messageId && (!pending.accountId || m.accountId === pending.accountId) && m.messageId === pending.messageId)
+    const message = threads.flatMap((t) => t.messages).find(matches)
+    if (!message) return
+    pendingOpen.current = null
+    setSelectedId(message.id)
+    setReading(true)
+  }, [threads])
+
+  // The whole conversation, with the replies kept in other folders, for the reader.
+  useEffect(() => {
+    // Asked for again, it shows as it was until it comes.
+    setConversation((c) => (c && c.threadId === openThread?.id ? c : null))
+    if (!openThread) return
+    const thread = openThread
+    let current = true
+    api<Summary[]>('conversation', { accountId: thread.accountId, folder: thread.folder, threadId: thread.latest.threadId, ids: idsOf(thread.messages) })
+      .then((list) => {
+        if (!current) return
+        const missing = thread.messages.filter((m) => !list.some((c) => c.id === m.id || (m.messageId && c.messageId === m.messageId)))
+        setConversation({ threadId: thread.id, messages: [...list, ...missing].sort(oldestFirst) })
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [openThread?.id, conversationAsked])
+
+  useEffect(() => {
+    if (reading && !openThread) setReading(false)
+  }, [reading, openThread])
+
+  /** What an action applies to: the open conversation, or those picked with X, or else the selected one. */
+  function targets(): Thread[] {
+    if (openThread) return [openThread]
+    const picked = threads.filter((t) => checked.has(t.id))
+    return picked.length ? picked : current ? [current] : []
+  }
+
+  function step(delta: number) {
+    const next = threads[index + delta]
+    if (next) setSelectedId(next.latest.id)
+    // Going down, the next page loads before the end of what has loaded: the list's foot, which loads it as it scrolls
+    // into sight, may be out of sight while reading. At the end, the step waits for it.
+    if (delta > 0 && hasMore && index + delta >= threads.length - AHEAD) {
+      if (!next) stepWhenLoaded.current = true
+      loadMore()
+    }
+  }
+  const stepWhenLoaded = useRef(false)
+  useEffect(() => {
+    if (!stepWhenLoaded.current || loading) return
+    stepWhenLoaded.current = false
+    const next = threads[index + 1]
+    if (next) setSelectedId(next.latest.id)
+  }, [threads, loading])
+
+  function check(i: number, range = false) {
+    const thread = threads[i]
+    if (!thread) return
+    // React may run the update after the anchor below has moved to `i`, so the range starts from where it is now.
+    const from = range ? anchor.current : null
+    setChecked((picked) => {
+      const next = new Set(picked)
+      if (from !== null) {
+        threads.slice(Math.min(from, i), Math.max(from, i) + 1).forEach((t) => next.add(t.id))
+      } else if (next.has(thread.id)) next.delete(thread.id)
+      else next.add(thread.id)
+      return next
+    })
+    anchor.current = i
+  }
+
+  /** ⇧J and ⇧K pick the selected conversation and the next one, growing the selection as they go. */
+  function extend(delta: number) {
+    const here = threads[index]
+    const next = threads[index + delta]
+    if (!here) return
+    setChecked((picked) => new Set(picked).add(here.id).add((next ?? here).id))
+    if (next) setSelectedId(next.latest.id)
+    anchor.current = index + (next ? delta : 0)
+  }
+
+  function onCheck(i: number, e: MouseEvent) {
+    check(i, e.shiftKey)
+  }
+
+  return {
+    messages,
+    setMessages,
+    hasMore,
+    unloaded,
+    loading,
+    selectedId,
+    setSelectedId,
+    reading,
+    setReading,
+    setConversation,
+    setConversationAsked,
+    checked,
+    setChecked,
+    pendingOpen,
+    keepOpen,
+    oldestOnTop,
+    threads,
+    sizes,
+    askSizes,
+    index,
+    openThread,
+    openConversation,
+    current,
+    movedUnder,
+    load,
+    latestLoad,
+    loadMore,
+    targets,
+    step,
+    check,
+    extend,
+    onCheck,
+  }
+}

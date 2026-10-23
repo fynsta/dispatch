@@ -141,7 +141,7 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
 - **Commands.** ⌘K → New task, Tasks, Task from this conversation, Tasks: Today (and the other three), Fetch tasks
   again, New task list, Rename task list, Task list color and Delete task list (on this Mac), Manage task lists.
 - **Lists on this Mac.** More than the first, handled as folders are: a right-click on a list's heading in Tasks
-  (`taskListMenu` in App.tsx) offers New task in it, New list, Rename, Color and Delete, and ⌘K has New task list, Rename
+  (`taskListMenu` in app/useTasks.tsx) offers New task in it, New list, Rename, Color and Delete, and ⌘K has New task list, Rename
   task list, Task list color and Delete task list. Delete asks first, saying how many tasks go; the last stays. The first is named "On this Mac" in the language shown until
   it is renamed. Lists in accounts are made and named where they are kept.
 - **Links.** `dispatch://tasks?view=…` opens the view, and `dispatch://task?title=…&due=…&notes=…&list=…` the line
@@ -157,7 +157,7 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
 | Permissions | `oauth.js`: `tasks` in `PERMISSIONS` for both, not `atSignIn` | `Access.tsx` |
 | Routes | `/api/tasks` (GET, POST), `/api/tasks/:id` (PATCH, DELETE), `/api/tasks/restore`, `/api/tasks/refresh` in `index.js`; `{ type: 'tasks' }` on `/api/events` | |
 | View and editor | | `TasksView.tsx` (view, page, line, picker, strip, `useTaskActions`), `tasks.ts` (groups, days, lists), `Sidebar.tsx` (foot) |
-| Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `App.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
+| Mail side | `rfc822msgid:` in `query.js` and `cache.js`, to open a task's mail | `MessageList.tsx` (the mark), `Reader.tsx` (the strip), `app/useTasks.tsx` (`taskFrom`, `openTaskMail`, `taskCommands`) |
 | Calendar side | | `CalendarView.tsx`, `DayPanel.tsx` (all-day strip) |
 | One-line entry | | `parseTask` beside `parseEvent` in `times.ts` |
 | Keys | | `keys.ts`: a `tasks` place, the `New task` and `Task from conversation` shortcuts, `G K` |

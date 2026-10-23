@@ -1,0 +1,363 @@
+import { useCallback, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { api, itemOf, query, type Attachment, type Draft, type Identity, type Message, type Saved, type Summary, type Template, type TemplateInfo } from '../api'
+import type { Bodies } from '../bodies'
+import { read, type Attaching } from '../Composer'
+import { blankDraft, firstName, identityFor, replyDraft, signatureOf, type ReplyKind } from '../drafts'
+import { t } from '../i18n'
+import { parseMailto, type MailLink } from '../mailto'
+import { computer } from '../platform'
+import type { Thread } from '../threads'
+import { oldestFirst, timeOf, type Shared, type Undo } from './shared'
+
+/** A message being written in the composer, with what went wrong sending it, and a forward's files on their way. */
+type Composing = { draft: Draft; error?: string; attaching?: Attaching; listen?: boolean }
+
+/**
+ * A draft on its way out, as the conversation `thread` shows it, by the IDs of its copies there and the one it showed:
+ * sending while Undo can call it back, waiting for its server, or sent at `at` as `messageId`.
+ */
+type Outgoing = { key: string; thread?: string; ids: string[]; shown?: Summary; state: 'sending' | 'waiting' | 'sent'; messageId?: string; at?: string }
+
+/**
+ * Writing and sending: the message in the composer, or in a window of its own beside this one, or kept on this Mac to go
+ * to Drafts where neither can have it; replies, forwards, templates and mail links; and sending, after the seconds Undo
+ * has, or later, with what was sent shown in its conversation until its copy in Sent is there.
+ */
+export function useCompose({
+  accounts,
+  settings,
+  notify,
+  setOverlay,
+  remember,
+  forget,
+  identities,
+  bodies,
+  canOpenWindows,
+  writingAccount,
+  current,
+  openThread,
+  openConversation,
+  feedsCannot,
+  viewRole,
+  latestLoad,
+  load,
+  refreshScheduled,
+  refreshUnread,
+  setMessages,
+  askConversation,
+  askSizes,
+}: Shared & {
+  /** Takes back what Z would undo, once it can no longer be undone. */
+  forget: (undo: Undo) => void
+  identities: Record<string, Identity[]>
+  bodies: Bodies
+  /** Whether the Mac app gives a draft a window of its own. */
+  canOpenWindows: boolean
+  /** The account a message would be written from: the one shown, or the first. */
+  writingAccount: () => string | undefined
+  /** The conversation read, or else the one selected, which R, A and F answer. */
+  current: Thread | undefined
+  openThread: Thread | null
+  openConversation: Summary[] | null
+  feedsCannot: (list: Thread[], saying: string) => boolean
+  viewRole: string | null
+  latestLoad: RefObject<(mode?: 'replace' | 'more' | 'merge') => Promise<void>>
+  load: () => void
+  refreshScheduled: () => void
+  refreshUnread: () => void
+  setMessages: Dispatch<SetStateAction<Summary[]>>
+  /** Asks for the open conversation again, as once a draft in it was sent. */
+  askConversation: () => void
+  /** Asks again how many messages each conversation has, as once a reply has gone. */
+  askSizes: () => void
+}) {
+  const [composing, setComposing] = useState<Composing | null>(null)
+  const composingNow = useRef(composing)
+  composingNow.current = composing
+  const [outgoing, setOutgoing] = useState<Outgoing[]>([])
+  const [templates, setTemplates] = useState<TemplateInfo[]>([])
+
+  /** The send a draft is on its way out with, if it is. */
+  const outgoingOf = (m: Summary) => (m.draft ? outgoing.find((o) => o.ids.includes(m.id)) : undefined)
+  // A draft sent shows as sent, in place of whatever copy of it is left, until the conversation has its copy in Sent.
+  const shownConversation = useMemo(() => {
+    if (!openConversation) return null
+    const sent = outgoing.filter((o) => o.state === 'sent' && o.thread === openThread?.id)
+    const arrived = (o: Outgoing) => openConversation.some((m) => m.messageId && m.messageId === o.messageId)
+    const standIns = sent.flatMap((o) => (o.shown && !arrived(o) ? [{ ...o.shown, draft: false, date: o.at ?? o.shown.date }] : []))
+    return [...openConversation.filter((m) => !sent.some((o) => o.ids.includes(m.id))), ...standIns].sort(oldestFirst)
+  }, [openConversation, outgoing, openThread?.id])
+
+  /** Opens a draft in the composer, with `listen` dictating into it, or with `now` sends it as it is. */
+  async function editDraft(m: Summary, now = false, listen = false) {
+    try {
+      const draft = await api<Draft>(`draft?${query({ account: m.accountId, folder: m.folder, uid: m.uid })}`)
+      if (now) send({ ...draft, kept: draft.kept ?? crypto.randomUUID() })
+      else showDraft({ draft, listen })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** A reply, a reply to all or a forward of the conversation read; with `listen`, dictation starts as it opens. */
+  async function reply(kind: ReplyKind, listen = false) {
+    const thread = current
+    if (thread && feedsCannot([thread], kind === 'forward' ? t('Feed items can’t be forwarded.') : t('Feed items can’t be answered.'))) return
+    const account = accounts?.find((a) => a.id === thread?.accountId)
+    if (!thread || !account) return
+    // The newest message answers for the conversation, as in Gmail.
+    const list = openConversation ?? thread.messages
+    // A reply begun already is written on, as in Gmail, rather than another beside it.
+    const begun = kind !== 'forward' && list.findLast((m) => m.draft)
+    if (begun) return editDraft(begun, false, listen)
+    const target = list.findLast((m) => !m.draft) ?? thread.latest
+    try {
+      const message = await bodies.get(target)
+      if (kind === 'list' && !message.list) return notify(t('This conversation didn’t come through a mailing list.'))
+      if (kind === 'list' && !message.list?.post) return notify(t('{list} takes no replies: only its owners write to it.', { list: message.list?.name ?? '' }))
+      // From the address it was sent to, with that address's signature.
+      const from = identityFor(message, account, identities[account.id] ?? [])
+      const draft = replyDraft(kind, message, account, signatureOf(settings.signatures ?? {}, account.id, from), from)
+      if (kind !== 'forward' || !message.attachments.length) return showDraft({ draft, listen })
+      // A forward opens at once, and its message's files follow.
+      const where = query({ account: target.accountId, folder: target.folder, uid: target.uid })
+      const files = api<Attachment[]>(`attachments?${where}`).catch((e: Error) => e)
+      showDraft({ draft, attaching: { names: message.attachments.map((a) => a.filename), files } })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function compose(listen = false) {
+    const id = writingAccount()
+    if (id) showDraft({ draft: blankDraft(id, settings.signatures?.[id]), listen })
+  }
+
+  /** Files dropped on the window, with no message being written: a new one with them attached. */
+  async function composeWith(files: FileList | File[]) {
+    const id = writingAccount()
+    if (!id) return
+    try {
+      const attachments = await Promise.all([...files].map(read))
+      showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), attachments } })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+  /** A new message in a window of its own, where the Mac app has them; else in the composer here. */
+  function composeInWindow() {
+    const id = writingAccount()
+    if (!id) return
+    if (canOpenWindows) openWindow(blankDraft(id, settings.signatures?.[id]))
+    else compose()
+  }
+
+  /**
+   * A draft to write on, in the composer; while another is being written there, in a window of its own, or, where there
+   * are none, kept to go to Drafts, so that neither is lost. Every draft shown has an ID it is kept on this Mac by.
+   */
+  function showDraft({ draft, ...rest }: Composing) {
+    const shown = { ...rest, draft: { ...draft, kept: draft.kept ?? crypto.randomUUID() } }
+    if (!composingNow.current) return setComposing((composingNow.current = shown))
+    if (canOpenWindows) return openWindow(shown.draft, shown.error)
+    keepAside(shown.draft, shown.error)
+  }
+
+  /** A draft there is nowhere to show: kept on this Mac, which saves it to Drafts, and ⌘K opens it until then. */
+  function keepAside(draft: Draft, error?: string) {
+    const id = draft.kept ?? crypto.randomUUID()
+    const subject = draft.subject || t('(no subject)')
+    api('kept', { id, draft: { ...draft, kept: id }, open: false })
+      .then(() => notify(error ? t('“{subject}” was not sent ({error}), and goes to Drafts.', { subject, error }) : t('“{subject}” goes to Drafts.', { subject }), false, 8000))
+      .catch((e) => notify((e as Error).message))
+  }
+
+  /** A draft in a window of its own, beside this one, with what went wrong sending it; here, if it cannot have one. */
+  function openWindow(draft: Draft, error?: string) {
+    api('windows', { draft, ...(error && { error }) }).catch(() => keepAside(draft, error))
+  }
+
+  const refreshTemplates = useCallback(() => {
+    api<TemplateInfo[]>('templates')
+      .then(setTemplates)
+      .catch(() => {})
+  }, [])
+
+  async function saveTemplate(name: string, draft: Draft) {
+    await api('templates', { name, draft })
+    refreshTemplates()
+  }
+
+  /** A new message from a template: from its account and address, if they are still there, with its signature after its text. */
+  async function startFrom(template: TemplateInfo) {
+    try {
+      const { id, name, accountId: kept, from: keptFrom, ...fields } = await api<Template>(`templates/${encodeURIComponent(template.id)}`)
+      const accountId = kept && accounts?.some((a) => a.id === kept) ? kept : writingAccount()
+      if (!accountId) return
+      const from = accountId === kept ? keptFrom : undefined
+      const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+      const text = fields.to ? fields.text.replace(/\{first_name\}/g, firstName(fields.to)) : fields.text
+      const started = { ...draft, ...fields, text: text + draft.text }
+      if (composing) openWindow(started)
+      else showDraft({ draft: started })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** A mail link opened elsewhere: the composer, filled in as the link says, unless a message is being written. */
+  function writeTo(url: string) {
+    const id = writingAccount()
+    if (id) writeLink(id, undefined, parseMailto(url))
+  }
+
+  /** Written in a window of its own while a message is being written here, where the Mac app has them. */
+  function writeLink(accountId: string, from: string | undefined, { body, ...fields }: MailLink) {
+    if (composing && !canOpenWindows) return notify(fields.to ? t('Send or close this message to write to {to}.', { to: fields.to }) : t('Send or close this message to write to that link.'), false, 6000)
+    const draft = { ...blankDraft(accountId, signatureOf(settings.signatures ?? {}, accountId, from)), ...(from && { from }) }
+    if (composing) return openWindow({ ...draft, ...fields, text: body + draft.text })
+    setOverlay(null)
+    showDraft({ draft: { ...draft, ...fields, text: body + draft.text } })
+  }
+
+  /** A reply typed into a notification: written above the quote, as R would, and sent as the composer sends. */
+  async function replyFromNotification(item: ReturnType<typeof itemOf>, text: string) {
+    const account = accounts?.find((a) => a.id === item.accountId)
+    if (!account) return
+    try {
+      const message = await api<Message>(`message?${query({ account: item.accountId, folder: item.folder, uid: item.uid })}`)
+      const draft = replyDraft('reply', message, account, settings.signatures?.[account.id])
+      send({ ...draft, text: text.trim() + draft.text })
+    } catch (e) {
+      notify(t('The reply was not sent: {error}', { error: (e as Error).message }), false, 6000)
+    }
+  }
+
+  /**
+   * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
+   * `back`, as to the window of its own it was sent from; one that was not sent goes back there too.
+   */
+  function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
+    const delay = (settings.undoSend ?? 5) * 1000
+    // The conversation the draft is in shows it on its way, and once sent as sent: the copy it was saved as, or the one of
+    // the open conversation that answers what it answers, as Gmail's All Mail has it while Drafts has another.
+    const { saved, inReplyTo } = draft
+    const savedAs = saved && `${saved.accountId}:${saved.folder}:${saved.uid}`
+    const copies = (openConversation ?? []).filter((m) => m.draft && (m.id === savedAs || (inReplyTo && m.parents.includes(inReplyTo))))
+    const going: Outgoing = { key: crypto.randomUUID(), thread: openThread?.id, ids: [...(savedAs ? [savedAs] : []), ...copies.map((m) => m.id)], shown: copies.find((m) => m.id === savedAs) ?? copies.at(-1), state: 'sending' }
+    const update = (change: Partial<Outgoing> | null) =>
+      setOutgoing((list) => (change ? list.map((o) => (o.key === going.key ? { ...o, ...change } : o)) : list.filter((o) => o.key !== going.key)))
+    setOutgoing((list) => [...list, going])
+    const undo: Undo = {
+      run: () => {
+        clearTimeout(timer)
+        update(null)
+        back(draft)
+        notify(t('Sending undone'))
+      },
+    }
+    const timer = setTimeout(async () => {
+      forget(undo)
+      try {
+        // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
+        const { warning, queued, messageId } = await api<{ warning?: string; queued?: boolean; messageId?: string }>('send', draft)
+        if (queued) update({ state: 'waiting' })
+        else {
+          update({ state: 'sent', messageId, at: new Date().toISOString() })
+          askConversation()
+        }
+        // Without its server, it waits with what is sent later, and goes once the server answers.
+        if (queued) {
+          const email = accounts?.find((a) => a.id === draft.accountId)?.email
+          notify(email ? t('Not sent yet: {email} can’t be reached. It goes once it can.', { email }) : t('Not sent yet: its account can’t be reached. It goes once it can.'), false, 6000)
+        }
+        else if (warning) notify(warning, false, 6000)
+        else notify(draft.remind ? t('Sent. It comes back {time} if nobody answers.', { time: timeOf(new Date(draft.remind)) }) : t('Sent'))
+        if (draft.remind || queued) refreshScheduled()
+        // The message it answers, or passes on, is marked so on the server, as the list shows at once; and the conversation has one more.
+        const marks = [draft.inReplyTo && ([draft.inReplyTo, 'answered'] as const), draft.forwarding && ([draft.forwarding, 'forwarded'] as const)].filter((x) => !!x)
+        if (marks.length && !queued) {
+          setMessages((ms) => ms.map((m) => marks.reduce((m, [id, mark]) => (m.accountId === draft.accountId && m.messageId === id ? { ...m, [mark]: true } : m), m)))
+          if (draft.inReplyTo) askSizes()
+        }
+        if (draft.saved && viewRole === 'drafts') latestLoad.current()
+        // Its draft has gone, and with it the conversation's mark.
+        if (draft.saved) refreshUnread()
+      } catch (e) {
+        update(null)
+        back(draft, (e as Error).message)
+      }
+    }, delay)
+    remember(undo)
+    notify(t('Sending…'), true, delay)
+  }
+
+  /** Keeps a message to send at `at`; Z, or the palette, brings it back to the composer. */
+  async function sendLater(draft: Draft, at: Date, back = (draft: Draft, error?: string) => showDraft({ draft, error })) {
+    try {
+      const { id } = await api<{ id: string }>('schedule', { draft, at: at.toISOString() })
+      remember({ run: () => editScheduled(id) })
+      notify(t('Scheduled for {time}', { time: timeOf(at) }), true)
+      if (draft.saved && viewRole === 'drafts') latestLoad.current()
+    } catch (e) {
+      back(draft, (e as Error).message)
+    }
+  }
+
+  /** A draft kept on this Mac, back in the composer, which saves it to Drafts from then on as it does any. */
+  async function openKept(id: string) {
+    try {
+      showDraft({ draft: await api<Draft>(`kept/${id}/open`, {}) })
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  /** Takes a message off the schedule and back to the composer, to send it, schedule it again or keep it as a draft. */
+  async function editScheduled(id: string) {
+    try {
+      showDraft({ draft: await api<Draft>('unschedule', { id }) })
+      notify(t('No longer scheduled'))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
+
+  function closeComposer(saved?: Saved, kept?: boolean) {
+    setComposing((composingNow.current = null))
+    if (kept) notify(computer(t('Drafts can’t take it now: it’s kept on this Mac, and goes to Drafts once it can.')), false, 6000)
+    else if (saved) notify(t('Saved to Drafts'))
+    if (viewRole === 'drafts') load()
+    refreshUnread()
+  }
+
+  /** The composer's message sent, sent later or popped out: the composer closes as it goes. */
+  const closed = () => setComposing((composingNow.current = null))
+
+  return {
+    composing,
+    closed,
+    outgoingOf,
+    shownConversation,
+    templates,
+    setTemplates,
+    refreshTemplates,
+    saveTemplate,
+    editDraft,
+    reply,
+    compose,
+    composeWith,
+    composeInWindow,
+    showDraft,
+    openWindow,
+    startFrom,
+    writeTo,
+    writeLink,
+    replyFromNotification,
+    send,
+    sendLater,
+    openKept,
+    editScheduled,
+    closeComposer,
+  }
+}

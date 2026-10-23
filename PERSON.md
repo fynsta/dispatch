@@ -74,7 +74,7 @@ Blocking (`server/block.js`) saves a filter in every account, `from` them, to Tr
 
 ### Save to contacts
 
-People lists everyone you've written to, but someone you've mailed and never saved would stay only in Dispatch. *Save to contacts* puts them in the address book your phone uses too, without Dispatch becoming a contacts editor. `server/save-contact.js` does it, through `POST /api/contacts/save`; `saveToContacts` in `App.tsx` asks for it.
+People lists everyone you've written to, but someone you've mailed and never saved would stay only in Dispatch. *Save to contacts* puts them in the address book your phone uses too, without Dispatch becoming a contacts editor. `server/save-contact.js` does it, through `POST /api/contacts/save`; `saveToContacts` in `ui/src/app/usePeople.tsx` asks for it.
 
 - **Who.** It shows for someone known not to be saved: `saved` in `/api/person` and `/api/people`, from `savedContacts` in `pictures.js`, which counts every Google account's contacts and every Outlook's. Not for mail from a list or a machine, and not without a Google or Microsoft account. The server checks again, and adds no one saved in any account.
 - **Where.** With several Google or Microsoft accounts or CardDAV address books, the palette asks which, as other commands for one account do. A CardDAV book takes them in its first address book that may be written to; IMAP accounts have no contacts of their own but the CardDAV book that signs in with them.
