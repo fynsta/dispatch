@@ -33,6 +33,9 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   const accounts = await (await fetch('/api/accounts', { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json()
   const id = (accounts.accounts ?? accounts)[0]?.id
   seen.push(`the server takes: ${JSON.stringify(await (await fetch(`/api/accounts/${id}/largest`, { headers: { 'x-dispatch-token': sessionStorage.getItem('token') ?? '' } })).json())}`)
+  // Drafts takes it two seconds after the change, files and all.
+  for (let i = 0; i < 40 && !/Saved/.test($('.composer-foot .muted')?.textContent ?? ''); i++) await sleep(250)
+  seen.push(`saving: ${$('.composer-foot .muted')?.textContent ?? 'nothing'}`)
   await say('What they come to shows after them, in red once it’s more than the server takes', 3200)
   await press('⌘↵', send)
   seen.push(`asked about: ${asked()}: ${$('.ask span')?.textContent}`)

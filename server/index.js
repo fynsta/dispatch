@@ -481,7 +481,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.use('/api', (req, res, next) =>
     (req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: 'Not authorised.' }),
   )
-  app.use(express.json({ limit: '50mb' }))
+  // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
+  // says so rather than this.
+  app.use(express.json({ limit: '200mb' }))
   // Linked to a Dispatch server, whatever changes here may change what it was handed: it goes once the change is made.
   app.use('/api', (req, res, next) => {
     if (req.method !== 'GET' && !req.path.startsWith('/link') && !req.path.startsWith('/server')) res.on('finish', link.soon)

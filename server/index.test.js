@@ -834,6 +834,21 @@ describe('drafts', () => {
     two = account('two@example.com')
   })
 
+  // 40 MB of files, which a server that takes 50 MiB messages sends, come as 53 MB of JSON.
+  const recording = { filename: 'workshop.mov', contentType: 'video/quicktime', size: 40_000_000, content: Buffer.alloc(40_000_000).toString('base64') }
+
+  it('saves a draft whose files come to more than 50 MB of JSON', async () => {
+    const { status } = await api('drafts', { accountId: one.id, to: '', text: 'The recording', attachments: [recording] })
+    expect(status).toBe(200)
+    expect(smtp.compose.mock.calls[0][1].attachments[0].size).toBe(40_000_000)
+  })
+
+  it('sends a message with them', async () => {
+    const { status } = await api('send', { accountId: one.id, to: 'anna@example.com', text: 'The recording', attachments: [recording] })
+    expect(status).toBe(200)
+    expect(smtp.send).toHaveBeenCalledTimes(1)
+  })
+
   it('opens a saved draft to write on', async () => {
     const raw = [
       'From: one@example.com',
