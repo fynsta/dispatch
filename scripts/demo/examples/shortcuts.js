@@ -73,8 +73,8 @@ async ({ sleep, $, say, press, keydown, keyHere, click }) => {
 
   await say('…and so does the sheet ? shows')
   await press('?', () => keydown(document.body, '?', { shiftKey: true }))
-  const line = (label) => [...document.querySelectorAll('.shortcut')].find((s) => s.lastElementChild.textContent === label)?.textContent ?? `no ${label}`
-  seen.push(`sheet: ${line('Done (archive)')}, ${line('Snooze')}, star ${line('Star')}`)
+  const line = (label) => [...document.querySelectorAll('.shortcut')].find((s) => s.firstElementChild.textContent === label)?.lastElementChild.textContent ?? `no ${label}`
+  seen.push(`sheet: done ${line('Done (archive)')}, snooze ${line('Snooze')}, star ${line('Star')}`)
   await sleep(2600)
   await press('Esc', () => keydown(document.body, 'Escape'))
   await say('')

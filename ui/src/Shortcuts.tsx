@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { Fragment, useContext } from 'react'
 import { phrase, t } from './i18n'
 import { Keys, shown, type Keymap } from './keys'
 
@@ -6,7 +6,8 @@ import { Keys, shown, type Keymap } from './keys'
 // In English, as are the few keys written out; `t` gives them in the language shown.
 type Line = [string[] | string, string]
 
-const GROUPS: [string, Line[]][] = [
+/** A group of the sheet: its title, its lines, and whether its keys are words typed into search rather than keys. */
+const GROUPS: [string, Line[], 'typed'?][] = [
   [
     phrase('Move around'),
     [
@@ -64,10 +65,10 @@ const GROUPS: [string, Line[]][] = [
     phrase('Write'),
     [
       ['⌘B / ⌘I', phrase('Bold / italic')],
-      [phrase('⌘K, in a message'), phrase('Link')],
+      ['⌘K', phrase('Link, in a message')],
       ['⌘⇧8 / ⌘⇧7', phrase('Bullets / numbers')],
       ['⌘⇧9', phrase('Quote')],
-      [phrase('Paste an image'), phrase('In the text')],
+      ['⌘V', phrase('Paste an image into the text')],
       [';', phrase('Snippet or template')],
       ['⌘F / ⌘⌥F', phrase('Find / find and replace')],
       ['⌘G / ⌘⇧G', phrase('Next / previous match')],
@@ -129,6 +130,7 @@ const GROUPS: [string, Line[]][] = [
       ['-from:anna', phrase('Leaves those out')],
       ['anna OR ben', phrase('Either')],
     ],
+    'typed',
   ],
 ]
 
@@ -139,16 +141,38 @@ export const spoken = (key: string) => {
 }
 
 /**
- * The keys a line shows, or nothing when none of its shortcuts has one. Several shortcuts show their first keys, as
- * "J / K"; one alone shows all of its own, as "# or ⌘⌫".
+ * The keys a line shows, as the keys to press in turn for each way of doing it, or none when none of its shortcuts has
+ * a key. Several shortcuts show their first keys, as "J / K"; one alone shows all of its own, as "# or ⌘⌫".
  */
-function keysOf(keymap: Keymap, ids: string[]): string {
-  if (ids.length === 1) return (keymap[ids[0]] ?? []).map(spoken).join(t(' or '))
-  return ids
-    .map((id) => keymap[id]?.[0])
-    .filter((key) => key !== undefined)
-    .map(spoken)
-    .join(' / ')
+function keysOf(keymap: Keymap, ids: string[]): { ways: string[][]; between: string } {
+  const steps = (key: string) => shown(key).split(' ')
+  if (ids.length === 1) return { ways: (keymap[ids[0]] ?? []).map(steps), between: t(' or ').trim() }
+  return {
+    ways: ids
+      .map((id) => keymap[id]?.[0])
+      .filter((key) => key !== undefined)
+      .map(steps),
+    between: '/',
+  }
+}
+
+/** Each key as a key cap: "/" or "or" between the ways of doing it, "then" between the keys of a sequence. */
+function Caps({ ways, between }: { ways: string[][]; between: string }) {
+  return (
+    <span className="caps">
+      {ways.map((steps, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="between"> {between} </span>}
+          {steps.map((step, j) => (
+            <Fragment key={j}>
+              {j > 0 && <span className="between"> {t('then')} </span>}
+              <kbd>{step}</kbd>
+            </Fragment>
+          ))}
+        </Fragment>
+      ))}
+    </span>
+  )
 }
 
 /** Every key, as it is now; ⌘, and Shortcuts in Settings change them. */
@@ -157,23 +181,25 @@ export function Shortcuts({ onClose, onChange }: { onClose: () => void; onChange
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="sheet shortcuts" onMouseDown={(e) => e.stopPropagation()}>
-        <h2>{t('Keyboard shortcuts')}</h2>
-        {onChange && (
-          <button className="ghost change-keys" onClick={onChange}>
-            {t('Change shortcuts')}
-          </button>
-        )}
+        <header>
+          <h2>{t('Keyboard shortcuts')}</h2>
+          {onChange && (
+            <button className="ghost change-keys" onClick={onChange}>
+              {t('Change shortcuts')}
+            </button>
+          )}
+        </header>
         <div className="columns">
-          {GROUPS.map(([title, lines]) => (
+          {GROUPS.map(([title, lines, typed]) => (
             <section key={title}>
               <h3>{t(title)}</h3>
               {lines.map(([ids, label]) => {
-                const key = typeof ids === 'string' ? shown(t(ids)) : keysOf(keymap, ids)
+                const keys = typeof ids === 'string' ? { ways: shown(t(ids)).split(' / ').map((key) => [key]), between: '/' } : keysOf(keymap, ids)
                 return (
-                  key && (
+                  keys.ways.length > 0 && (
                     <div key={label} className="shortcut">
-                      <kbd>{key}</kbd>
                       <span>{t(label)}</span>
+                      {typed ? <code>{t(ids as string)}</code> : <Caps {...keys} />}
                     </div>
                   )
                 )

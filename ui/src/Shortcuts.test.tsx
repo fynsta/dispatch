@@ -8,16 +8,22 @@ describe('Shortcuts', () => {
     render(<Shortcuts onClose={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Move around', 'Act', 'Write', 'Calendar', 'Tasks', 'Go to', 'Search for'])
-    const row = (key: string) => screen.getAllByText(key, { selector: 'kbd' })[0].parentElement?.textContent
-    expect(row('J / K')).toBe('J / KNext / previous')
-    expect(row('# or ⌘⌫')).toBe('# or ⌘⌫Delete')
-    expect(row('⌘U')).toBe('⌘UUnsubscribe')
-    expect(row('⌘⇧↵')).toBe('⌘⇧↵Send later')
-    expect(row('G then #')).toBe('G then #Trash')
-    expect(row('Tab / ⇧Tab')).toBe('Tab / ⇧TabNext / previous inbox')
-    expect(row('⇧M')).toBe('⇧MMute / unmute')
-    expect(row('⌘⇧9')).toBe('⌘⇧9Quote')
-    expect(row('has:attachment')).toBe('has:attachmentWith files')
+    // The keys a line shows, each a key cap of its own.
+    const keys = (label: string) => screen.getAllByText(label)[0].nextElementSibling
+    const caps = (label: string) => [...keys(label)!.querySelectorAll('kbd')].map((k) => k.textContent)
+    expect(keys('Next / previous')?.textContent).toBe('J / K')
+    expect(caps('Next / previous')).toEqual(['J', 'K'])
+    expect(keys('Delete')?.textContent).toBe('# or ⌘⌫')
+    expect(keys('Unsubscribe')?.textContent).toBe('⌘U')
+    expect(keys('Send later')?.textContent).toBe('⌘⇧↵')
+    expect(keys('Trash')?.textContent).toBe('G then #')
+    expect(caps('Trash')).toEqual(['G', '#'])
+    expect(keys('Next / previous inbox')?.textContent).toBe('Tab / ⇧Tab')
+    expect(keys('Mute / unmute')?.textContent).toBe('⇧M')
+    expect(keys('Quote')?.textContent).toBe('⌘⇧9')
+    expect(keys('Link, in a message')?.textContent).toBe('⌘K')
+    // What search takes is written as it is typed, not as keys.
+    expect(keys('With files')).toEqual(screen.getByText('has:attachment', { selector: 'code' }))
   })
 
   it('shows the keys as they are now, and leaves out a line whose shortcuts have none', () => {
@@ -26,7 +32,7 @@ describe('Shortcuts', () => {
         <Shortcuts onClose={() => {}} />
       </Keys.Provider>,
     )
-    expect(screen.getByText('Y', { selector: 'kbd' }).parentElement?.textContent).toBe('YDone (archive)')
+    expect(screen.getByText('Done (archive)').nextElementSibling?.textContent).toBe('Y')
     expect(screen.queryByText('Star')).toBeNull()
   })
 
