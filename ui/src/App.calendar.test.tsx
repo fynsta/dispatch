@@ -246,6 +246,24 @@ describe('invitations', () => {
     press('Enter')
     await waitFor(() => expect(document.querySelector('.invite-clash')).toHaveTextContent(/Clashes with Planning/))
   })
+
+  it('removes a meeting called off from the calendar at once, as Outlook does, and marks its mail done', async () => {
+    const server = withCalendar()
+    server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })
+    const called = occurrence('Abgesagt: Mentoring', at(0, 16, 30), at(0, 17, 30), { calendar: 'c2', status: 'cancelled', answer: 'accepted', busy: false })
+    server.occurrences.push(called)
+    const [message] = server.mail
+    server.bodies.set(message.messageId!, { calledOff: { subject: 'Abgesagt: Mentoring', topic: 'Mentoring', organizer: 'anna@example.com', messageId: message.messageId! } })
+    const invite = { method: 'CANCEL', uid: called.uid, summary: 'Mentoring', location: '', description: '', start: called.start, end: called.end, allDay: false, repeats: false, cancelled: true, organizer: anna, attendees: [], answer: null }
+    server.on('GET called-off', () => ({ invite: server.occurrences.includes(called) ? { ...invite, event: called.id } : invite, calendars: true }))
+    await start(server)
+    press('Enter')
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove from calendar' }))
+    await waitFor(() => expect(server.changed).toEqual([{ deleted: called.id, which: 'all' }]))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(server.requests('POST move')).toHaveLength(1))
+    expect(server.requests('POST move')[0].body).toMatchObject({ to: 'archive' })
+  })
 })
 
 describe('making and changing events', () => {

@@ -1294,6 +1294,17 @@ export function App() {
     )
   }
 
+  /**
+   * Remove from calendar on a called-off invitation: the meeting goes from the calendar at once, without asking, and its
+   * conversation, read and done with, is marked done, as Outlook takes its cancelling away with it.
+   */
+  function removeInvite(invite: Invite) {
+    if (!invite.event) return
+    const thread = openThread
+    const done = thread && !isDoneless(thread) && !isFeed(thread)
+    eventDialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }, { now: true, then: done ? () => markDone([thread]) : undefined })
+  }
+
   /** A conversation in Drafts, whose messages are drafts. */
   const isDrafts = (t: Thread) => roleOf(t.accountId, t.folder) === 'drafts'
   /** A draft, in Drafts or wherever it is found: sent or deleted, never marked done. */
@@ -4492,7 +4503,7 @@ export function App() {
               }}
               onPersonMenu={isFeed(openThread) ? undefined : (p, at) => !isMe(p) && openPersonMenu(p, at)}
               onShowInvite={calendarOn ? showInvite : undefined}
-              onRemoveInvite={calendarOn ? (invite) => invite.event && eventDialogs.actions.remove({ id: invite.event, summary: invite.summary, repeats: invite.repeats }) : undefined}
+              onRemoveInvite={calendarOn ? removeInvite : undefined}
               calendarVersion={calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}

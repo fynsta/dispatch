@@ -24,7 +24,11 @@ export type EventActions = {
   /** A new event, from a line, or in the editor with what `draft` fills in. */
   create: (draft?: Partial<EventDraft> & { calendar?: string }, editor?: boolean) => void
   edit: (id: string) => void
-  remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>) => void
+  /**
+   * Deletes an event after asking; `now`, at once, as Outlook removes a meeting called off, and of a repeating one only
+   * this occurrence; `then`, what else happens once it is gone.
+   */
+  remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
   answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: 'accepted' | 'tentative' | 'declined') => void
   /** Moves an occurrence, or changes how long it is, by dragging it. */
   move: (o: Occurrence, start: Date, end: Date) => Promise<boolean>
@@ -656,7 +660,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
               : setDialog({ name: 'editor', event, draft: null }),
         )
         .catch(failed(t('The event could not be opened'))),
-    remove: (o) =>
+    remove: (o, how) =>
       api<CalendarEvent>(`event?${query({ id: o.id })}`)
         .then((event) => {
           if (!event.writable) return notify(t('{event} is in a calendar Dispatch cannot change.', { event: named(event) }))
@@ -674,8 +678,12 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
           const go = (w: 'one' | 'all') =>
             api(`event?${query({ id: o.id, which: w })}`, undefined, 'DELETE')
-              .then(() => notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) })))
+              .then(() => {
+                notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
+                how?.then?.()
+              })
               .catch(failed(t('The event was not deleted')))
+          if (how?.now) return void go(event.repeats ? 'one' : 'all')
           if (event.repeats) return void which(event, 'delete', go)
           setDialog({
             name: 'confirm',
