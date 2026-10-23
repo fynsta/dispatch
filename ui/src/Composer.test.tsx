@@ -108,6 +108,47 @@ describe('saving', () => {
     expect(server.requests('POST drafts')).toHaveLength(1)
   })
 
+  it('deletes the copy in Drafts of a reply whose own words are taken out again, its recipients, subject and quote as it began', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const reply = { to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>', quote: '<p>On Tue, Anna wrote:</p><blockquote type="cite">Lunch?</blockquote>' }
+    const { server, onClose } = open(reply)
+    type(body(), 'Yes')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    const saved = server.requests('POST drafts')[0].result
+    type(body(), '')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts')).toHaveLength(1)
+    expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
+    fireEvent.click(screen.getByRole('button', { name: 'Leave out the quoted message' }))
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
+    expect(server.requests('POST drafts')).toHaveLength(1)
+  })
+
+  it('deletes the copy in Drafts of a reply to plain text once only its quote is left, which is in the text', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const quote = 'On Tue, Anna wrote:\n\n> Lunch?'
+    const { server, onClose } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>', text: `\n\n${quote}` })
+    type(body(), `Yes\n\n${quote}`)
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    const saved = server.requests('POST drafts')[0].result
+    type(body(), quote)
+    fireEvent.keyDown(body(), { key: 'Escape' })
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await expect(stored(onClose)).resolves.toEqual({ saved: undefined })
+    expect(server.requests('POST drafts')).toHaveLength(1)
+    expect(server.requests('POST drafts/discard').map((r) => r.body)).toEqual([saved])
+  })
+
+  it('saves a reply sent to someone else with nothing written, as that was written', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { server } = open({ to: 'anna@example.com', subject: 'Re: Lunch', inReplyTo: '<m1@example.com>' })
+    type(field('To')!, 'ben@example.com')
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(server.requests('POST drafts').map((r) => r.body.to)).toEqual(['ben@example.com'])
+  })
+
   it('saves nothing to the account an emptied draft is moved to, and deletes it from the one it was saved in', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { server, onClose } = open({}, { accounts: [me, work] })

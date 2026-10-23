@@ -9,10 +9,10 @@ import { api, apiStream, type Account, type Attachment, type Draft, type Identit
 import { Dictated, DictationStrip, useDictation } from './Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
-import { firstName, isAddress, recipients, aboveSignature, signatureBlock, signatureOf, swapSignature } from './drafts'
+import { firstName, isAddress, recipients, signatureBlock, signatureOf, swapSignature } from './drafts'
 import { Editor, type RichText } from './Editor'
 import { matchesIn, nearest, replaceOne } from './find'
-import { mentionsAttachment } from './forgotten'
+import { mentionsAttachment, ownText } from './forgotten'
 import { filesLimit, filesSize, largestOf, size } from './largest'
 import { locale, t, tn, tx } from './i18n'
 import { MailFrame } from './Reader'
@@ -367,11 +367,14 @@ export function Composer(props: Props) {
   }, [])
 
   /**
-   * Nothing written yet: no recipients, subject or files, and no text but a signature, whichever account or address it
-   * goes from (picking another changes only that).
+   * Nothing written yet: no recipients, subject or files, and no text but a signature and what it quotes or forwards,
+   * whichever account or address it goes from (picking another changes only that). A reply's or forward's recipients
+   * and subject, as it opened with them, were not written either, nor is the quote below it.
    */
-  const isEmpty = (d: Draft) =>
-    !d.to && !d.cc && !d.bcc && !d.subject && !d.attachments.length && (d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim() || !aboveSignature(d.text).trim())
+  const isEmpty = (d: Draft) => {
+    const given = (field: 'to' | 'cc' | 'bcc' | 'subject') => !d[field] || (Boolean(initial.inReplyTo || initial.forwarding) && d[field] === initial[field])
+    return given('to') && given('cc') && given('bcc') && given('subject') && !d.attachments.length && (d.text.trim() === signatureBlock(signatureOf(signatures, d.accountId, d.from)).trim() || !ownText(d.text).trim())
+  }
 
   // A change to the message answers what was asked about it.
   useEffect(() => setAsking(null), [draft.text, draft.subject, draft.attachments])
