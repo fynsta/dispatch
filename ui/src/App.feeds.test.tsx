@@ -281,6 +281,21 @@ describe('feeds', () => {
     expect(plainRow.querySelector('img')).toBeNull()
   })
 
+  it('shows a feed’s site’s icon in the rows of comfortable lists, and the letters of its name where it has none', async () => {
+    const server = withFeed()
+    server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })
+    server.feeds[0].icon = '2026-10-21T10:00:00.000Z'
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f2', subject: 'Plain post', from: { name: 'Plain', address: 'https://plain.example/rss' }, to: [], feed: 'f2', date: day(12) }))
+    await start(server)
+    await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Unread2', 'Starred', 'A Blog1', 'Plain1']))
+    openFolder('Feeds', 'All feeds')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Plain post', 'Old post']))
+    const faces = [...document.querySelectorAll('.list .row')].map((row) => row.querySelector('.avatar'))
+    expect(faces[0]!.querySelector('img')?.getAttribute('src')).toMatch(/^\/api\/feeds\/f1\/icon\?v=2026-10-21T10%3A00%3A00.000Z/)
+    expect(faces[1]!.querySelector('img[src*="/api/feeds/"]')).toBeNull()
+    expect(faces[1]!.textContent).toBe('P')
+  })
+
   it('makes a folder of feeds from the Feeds head’s menu, moves a feed into it from the feed’s, and folds it away', async () => {
     const server = withFeed()
     server.feeds.push({ id: 'f2', url: 'https://plain.example/rss', title: 'Plain' })

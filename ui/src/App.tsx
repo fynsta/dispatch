@@ -355,6 +355,7 @@ export function App() {
   const viewRole = view.role ?? (view.folder ? roleOf(view.account ?? '', view.folder) : 'inbox')
   // The feeds are a source of their own, with what mail has but answering, moving between folders, snoozing and muting.
   const inFeeds = view.account === FEEDS
+  const feedIcons = useMemo(() => new Map((folders[FEEDS] ?? []).filter((f) => !f.role).map((f) => [f.path, f.icon])), [folders])
   const isFeed = (t: Thread) => t.accountId === FEEDS
   const inContacts = view.account === CONTACTS
   // Where mail opens beside the list, the list's size, as dragged but leaving the reader its least; where they don't both
@@ -1703,6 +1704,7 @@ export function App() {
       folderLabel={search ? (t) => (t.folder === (view.folder ?? 'INBOX') ? undefined : folderLabelOf(t.accountId, t.folder)) : undefined}
       labels={(t) => shownLabels(t.accountId, labelsOn(t.messages).filter((l) => !(t.folder === view.folder && l === view.folder)))}
       onLabel={(t, path) => showLabel(t.accountId, path)}
+      feedIcon={inFeeds ? (t) => feedIcons.get(t.latest.feed ?? '') : undefined}
       wake={viewRole === 'snoozed' ? wakeOf : undefined}
       drafted={hasDraft}
       doneless={isDoneless}

@@ -7,6 +7,7 @@ import type { Thread } from './threads'
 import { titled, useKey } from './keys'
 import { mac } from './platform'
 import { useAppearance } from './appearance'
+import { FeedIcon } from './Feeds'
 import { Avatar } from './Reader'
 import { Empty, type EmptyKind } from './EmptyArt'
 
@@ -24,6 +25,8 @@ type Props = {
   labels?: (thread: Thread) => { name: string; color?: string }[]
   /** A label clicked, to show its list; by its folder's path, which is its name. */
   onLabel?: (thread: Thread, path: string) => void
+  /** For a feed's item, the version of its site's icon, which comfortable rows show in place of the sender's picture; none for a feed without one. */
+  feedIcon?: (thread: Thread) => string | null | undefined
   /** In Snoozed, when each conversation comes back, shown in place of its date. */
   wake?: (thread: Thread) => string | undefined
   /** A conversation one of the user's drafts answers, marked Draft after who is in it, as Gmail does. */
@@ -63,7 +66,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -112,7 +115,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
               <span className="dot" />
               <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
             </button>
-            {roomy && <Avatar person={face(thread, isOwn)} small />}
+            {roomy && (feedIcon?.(thread) ? <span className="avatar small feed-avatar"><FeedIcon id={thread.latest.feed!} icon={feedIcon(thread)} size={20} /></span> : <Avatar person={face(thread, isOwn)} small />)}
             <span className="sender">
               {answered?.(thread) && (
                 <Reply className="answered" size={12} aria-label={t('Answered')}>

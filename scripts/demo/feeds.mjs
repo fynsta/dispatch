@@ -13,6 +13,7 @@
 // this address for `{web}` (seed.mjs).
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
+import { crc32, deflateSync } from 'node:zlib'
 
 const [port, seedFile] = process.argv.slice(2)
 const feeds = seedFile ? (JSON.parse(readFileSync(seedFile, 'utf8')).feeds ?? []) : []
@@ -53,7 +54,7 @@ ${feed.items
 
 const page = (title, body, n) => `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escape(title)}</title>
-<link rel="alternate" type="application/rss+xml" href="${base}/${n}/feed.xml"></head>
+<link rel="alternate" type="application/rss+xml" href="${base}/${n}/feed.xml"><link rel="icon" type="image/png" href="${base}/${n}/icon.png"></head>
 <body><header><nav><a href="${base}/${n}/">Home</a></nav></header>
 ${body}
 <footer>© ${escape(feeds[n].title)}</footer></body></html>
@@ -67,6 +68,32 @@ function picture(name) {
 <rect width="100%" height="100%" fill="hsl(${hue} 45% 42%)"/>
 <text x="50%" y="50%" fill="#fff" font-family="Georgia, serif" font-size="26" text-anchor="middle" dominant-baseline="middle">${escape(name.replace(/^banner-|\.\w+$/g, '').replace(/-/g, ' '))}</text>
 </svg>`
+}
+
+// A site's icon, a PNG (an SVG never shows as a feed's icon): a round dot on a colour of the feed's own, n-th in the seed.
+function icon(n) {
+  const size = 32
+  const hue = (Number(n) * 67 + 20) % 360
+  const rgb = [0, 8, 4].map((k) => Math.round(255 * (0.6 + 0.3 * Math.cos(((hue / 60 + k) * Math.PI) / 3))))
+  const raw = Buffer.alloc(size * (size * 4 + 1))
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (Math.hypot(x - 15.5, y - 15.5) < 15) Buffer.from([...rgb, 255]).copy(raw, y * (size * 4 + 1) + 1 + x * 4)
+    }
+  }
+  const chunk = (type, body) => {
+    const named = Buffer.concat([Buffer.from(type), body])
+    const frame = Buffer.alloc(4)
+    frame.writeUInt32BE(body.length)
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc32(named))
+    return Buffer.concat([frame, named, sum])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(size, 0)
+  head.writeUInt32BE(size, 4)
+  head.set([8, 6, 0, 0, 0], 8)
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
 createServer((req, res) => {
@@ -85,6 +112,7 @@ createServer((req, res) => {
     fetched.add(n)
     return send('application/rss+xml', body)
   }
+  if (rest === 'icon.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(icon(n))
   if (rest === '') return send('text/html', page(feed.title, `<main><h1>${escape(feed.title)}</h1></main>`, n))
   const item = feed.items[Number(rest)]
   if (!item) return res.writeHead(404).end()

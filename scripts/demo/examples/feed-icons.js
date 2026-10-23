@@ -1,0 +1,21 @@
+// A feed's site's icon in the rows of All feeds, in place of the sender's letters. The seed's feeds are served on this Mac
+// by feeds.mjs, each with an icon.
+async ({ sleep, say, click }) => {
+  const seen = []
+  const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
+  const faces = () => [...document.querySelectorAll('.list .row')].map((r) => `${r.querySelector('.subject')?.textContent}: ${r.querySelector('.avatar img[src*="/api/feeds/"]') ? 'icon' : 'letters'}`)
+
+  for (let i = 0; i < 40 && !feedRow('Daring Fireball'); i++) await sleep(250)
+  // The icons are looked for as a feed is followed; give them a moment to be saved.
+  await sleep(1500)
+  await say('All feeds', 1000)
+  await click(feedRow('All feeds'))
+  await sleep(1800)
+  seen.push(`rows: ${faces().join(' | ')}`)
+  await say('Each item shows its feed’s icon', 2500)
+  await click(feedRow('Six Colors'))
+  await sleep(1500)
+  seen.push(`Six Colors: ${faces().join(' | ')}`)
+  await say('', 600)
+  return seen
+}
