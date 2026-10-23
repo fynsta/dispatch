@@ -6,6 +6,7 @@ import { actionOf } from './actions.js'
 import { readInvite, inviteText } from './invite.js'
 import { meetingOf } from './meetingmail.js'
 import { bounceOf, isOriginal, isReport } from './bounce.js'
+import { isReceiptPart, receiptAsked, receiptOf } from './receipts.js'
 import { publicAddress } from './link.js'
 import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
@@ -40,6 +41,9 @@ export const all = () => [...listAccounts().map(mailSource), ...(feedsOn() && fe
 export const sourceOf = (id) => (id === FEEDS ? feedSource : mailSource(getAccount(id)))
 
 const PAGE = 50
+
+/** Every address the user's mail is from: the accounts' own, and those typed in to send from. */
+export const ownAddresses = () => [...listAccounts().map((a) => a.email), ...Object.values(settings().identities ?? {}).flatMap((list) => list.map((i) => i.email))]
 const FLAGS = { seen: '\\Seen', starred: '\\Flagged' }
 
 function mailSource(account) {
@@ -80,6 +84,8 @@ function mailSource(account) {
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
       const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
+      const receipt = await receiptOf(parsed)
+      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 })
       return {
         subject: parsed.subject ?? '',
         from: people(parsed.from)[0] ?? {},
@@ -101,12 +107,16 @@ function mailSource(account) {
         ...(bounce && { bounce }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
         ...(hints.length && { hints }),
+        // A read receipt that came back: who opened which message; see receipts.js.
+        ...(receipt && { receipt }),
+        // Where it asks for a read receipt, one not yet sent or refused, and whether to send it without asking.
+        ...(asksReceipt && { asksReceipt }),
         // The page it points to, as Gmail's buttons do; never beside reasons to distrust it. See actions.js.
         ...(action && { action }),
         // Whether it was signed, by whom, and encrypted, with S/MIME; see smime.js.
         ...(parsed.security && { security: parsed.security }),
         // A password-protected file says so, as nothing has checked what is in it.
-        attachments: filesOf(parsed, invite, bounce).map(({ index, filename, contentType, size, content }) => ({
+        attachments: filesOf(parsed, invite, bounce, receipt).map(({ index, filename, contentType, size, content }) => ({
           index,
           filename,
           contentType,
@@ -318,11 +328,12 @@ export function invitationOf(bounce, at) {
 /**
  * The files a message lists, each by its place among its parts. The images its HTML shows inline belong to the HTML, and
  * an invitation's calendar part, which has no name, shows as the invitation; an attached .ics stays a file. A delivery
- * report's own part shows as the bounce, and the message that came back is a file named after its subject.
+ * report's own part shows as the bounce, and the message that came back is a file named after its subject; a read
+ * receipt's parts show as the receipt.
  */
-export function filesOf(parsed, invite, bounce) {
+export function filesOf(parsed, invite, bounce, receipt) {
   return parsed.attachments
     .map((a, index) => ({ ...a, index }))
-    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a))
+    .filter((a) => !a.related && !(invite && !a.filename && /^text\/calendar$/i.test(a.contentType)) && !isReport(a) && !(receipt && isReceiptPart(a)))
     .map((a) => ({ ...a, filename: a.filename ?? (bounce && isOriginal(a) ? fileName(bounce.original?.subject, /headers$/i.test(a.contentType) ? 'txt' : 'eml') : `attachment-${a.index + 1}`) }))
 }

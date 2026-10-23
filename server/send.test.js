@@ -17,7 +17,7 @@ vi.mock('./mail.js', async (importOriginal) => ({ ...(await importOriginal()), s
 vi.mock('./oauth.js', () => ({ accessToken }))
 vi.mock('./graph.js', async (importOriginal) => ({ ...(await importOriginal()), sendMime }))
 
-import { compose, send, verify } from './send.js'
+import { compose, deliver, send, verify } from './send.js'
 
 const draft = (fields = {}) => ({ to: 'Anna <anna@example.com>', cc: '', bcc: '', subject: 'Hello', text: 'Hi Anna', attachments: [], ...fields })
 
@@ -246,6 +246,14 @@ describe('compose', () => {
     expect((await simpleParser(await compose(account(), draft()))).headers.has('x-forwarded-message-id')).toBe(false)
   })
 
+  it('asks for a read receipt to the address it is from, where the draft says so, and not otherwise', async () => {
+    const a = account()
+    updateSettings({ identities: { [a.id]: [{ name: 'Support', email: 'help@example.com' }] } })
+    const asked = await simpleParser(await compose(a, draft({ receipt: true, from: 'help@example.com' })))
+    expect(asked.headers.get('disposition-notification-to').value).toEqual([{ address: 'help@example.com', name: '' }])
+    expect((await simpleParser(await compose(a, draft()))).headers.has('disposition-notification-to')).toBe(false)
+  })
+
   it('sends plain text alone when nothing is formatted', async () => {
     const raw = (await compose(account(), draft({ text: 'Hi Anna,\nsee https://example.com\n\n> quoted' }))).toString()
     expect(raw).toMatch(/^Content-Type: text\/plain/m)
@@ -346,6 +354,13 @@ describe('send', () => {
     expect(envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com', 'ben@example.com', 'cleo@example.com', 'dan@example.com'] })
     expect(raw.toString()).not.toContain('dan@example.com')
     expect(saveToSent).toHaveBeenCalledWith(a, raw)
+  })
+
+  it('sends a message already made without a copy in Sent, where asked to, as a read receipt goes', async () => {
+    const a = account()
+    await deliver(a, Buffer.from('Subject: Read: Hi\r\n\r\nRead'), { from: 'me@example.com', recipients: ['anna@example.com'], toSent: false })
+    expect(transport.sendMail.mock.calls[0][0].envelope).toEqual({ from: 'me@example.com', to: ['anna@example.com'] })
+    expect(saveToSent).not.toHaveBeenCalled()
   })
 
   it('sends from an identity with its address as the envelope sender, and files that copy in Sent', async () => {

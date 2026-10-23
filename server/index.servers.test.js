@@ -239,6 +239,34 @@ describe('the backend against Dovecot and Mailpit', () => {
     expect(request.To.map((p) => p.Address)).toEqual(['leave@shop.example'])
   })
 
+  it('sends a read receipt where a message asks, marks it $MDNSent and asks no more; a draft keeps its own request', async () => {
+    const subject = `Receipt ${Date.now()}`
+    await client.append('INBOX', raw({ to: email, from: 'Anna Schmidt <anna@example.com>', subject, headers: ['Disposition-Notification-To: Anna Schmidt <anna@example.com>'] }))
+    const message = (await inbox()).find((m) => m.subject === subject)
+    const open = () => api(`message?${query({ account: account.id, folder: 'INBOX', uid: message.uid, peek: '1' })}`)
+    expect((await open()).asksReceipt).toEqual({ address: 'anna@example.com', name: 'Anna Schmidt', auto: false })
+
+    expect(await api('receipt', { accountId: account.id, folder: 'INBOX', uid: message.uid, send: true })).toEqual({ sent: true })
+    const [receipt] = await eventually(() => delivered(`subject:"Read: ${subject}"`).then((list) => list.length && list))
+    expect(receipt.To.map((p) => p.Address)).toEqual(['anna@example.com'])
+    expect(await deliveredRaw(receipt.ID)).toContain('Disposition: manual-action/MDN-sent-manually; displayed')
+    const lock = await client.getMailboxLock('INBOX')
+    try {
+      await client.noop()
+      expect((await client.fetchOne(String(message.uid), { flags: true }, { uid: true })).flags.has('$MDNSent')).toBe(true)
+    } finally {
+      lock.release()
+    }
+    expect((await open()).asksReceipt).toBeUndefined()
+    // A receipt isn't kept in Sent, as other mail apps don't keep one.
+    expect((await folder('Sent')).map((m) => m.subject)).not.toContain(`Read: ${subject}`)
+
+    const draft = { accountId: account.id, to: 'anna@example.com', cc: '', bcc: '', subject: `Asking ${subject}`, text: 'Did it come?', attachments: [], receipt: true }
+    const saved = await api('drafts', draft)
+    expect(await api(`draft?${query({ account: account.id, folder: saved.folder, uid: saved.uid })}`)).toMatchObject({ receipt: true })
+    await api('drafts/delete', { items: [{ accountId: account.id, folder: saved.folder, uid: saved.uid }] }).catch(() => {})
+  })
+
   it('snoozes a conversation and brings it back, unread, when a reply arrives', { timeout: 60_000 }, async () => {
     const message = (await inbox()).find((m) => m.messageId === '<lunch@test.local>')
     const { undo } = await api('snooze', { threads: [{ items: [itemOf(message)], ids: ['<lunch@test.local>'], threadId: null }], at: new Date(Date.now() + 86_400_000).toISOString() })

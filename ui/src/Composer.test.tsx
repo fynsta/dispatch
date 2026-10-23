@@ -293,6 +293,25 @@ describe('protecting with a password', () => {
   })
 })
 
+describe('asking for a read receipt', () => {
+  it('asks with ⌘⇧R or the Receipt button, keeps it in the saved draft, and sends with it; again takes it back', async () => {
+    const { server, onSend } = open({ to: 'mira@example.com', subject: 'Plans' })
+    const receipt = () => screen.getByRole('button', { name: 'Receipt' })
+    expect(receipt()).toHaveAttribute('aria-pressed', 'false')
+    // A real keyboard sends the key's code too; with ⇧ held, its key is the capital.
+    fireEvent.keyDown(body(), { key: 'R', code: 'KeyR', keyCode: 82, metaKey: true, shiftKey: true })
+    expect(receipt()).toHaveAttribute('aria-pressed', 'true')
+    type(body(), 'Did it come?')
+    await waitFor(() => expect(server.requests('POST drafts')).toHaveLength(1), { timeout: 4000 })
+    expect(server.requests('POST drafts')[0].body.receipt).toBe(true)
+    fireEvent.click(receipt())
+    expect(receipt()).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(receipt())
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ receipt: true })))
+  })
+})
+
 describe('sending later', () => {
   it('opens the picker with ⌘⇧↵, and picking passes the saved draft and the time', async () => {
     const { server, onSendLater, onSend } = open({ subject: 'Hi' })

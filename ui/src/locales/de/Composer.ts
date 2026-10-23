@@ -105,4 +105,7 @@ export default {
   'Share availability': 'Verfügbarkeit teilen',
   'Share availability: a link to book a time with you': 'Verfügbarkeit teilen: ein Link, um eine Zeit mit dir zu buchen',
   Message: 'Nachricht',
+  'Receipt': 'Lesebestätigung',
+  'Send it without asking for a read receipt': 'Ohne Bitte um Lesebestätigung senden',
+  'Ask for a read receipt, which their mail app may send when they open it': 'Um eine Lesebestätigung bitten, die ihre E-Mail-App beim Öffnen senden kann',
 } satisfies Record<string, string>

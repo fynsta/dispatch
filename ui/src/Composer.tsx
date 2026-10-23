@@ -1,4 +1,4 @@
-import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
+import { BellRing, CalendarClock, CaseSensitive, ChevronDown, ChevronUp, Clock, FileLock, KeyRound, LayoutTemplate, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { Availability } from './Availability'
@@ -442,6 +442,8 @@ export function Composer(props: Props) {
   // For people encryption can't reach, it can go password-protected instead, with a password made for it.
   const protecting = Boolean(draft.protect) && !encrypting
   const toggleProtect = () => setDraft(({ protect, ...d }) => (protecting ? d : { ...d, encrypt: false, protect: { password: newPassword() } }))
+  // A read receipt asked for, to the address it goes from, which their mail app may send or not.
+  const toggleReceipt = () => setDraft(({ receipt, ...d }) => (receipt ? d : { ...d, receipt: true }))
   const [copied, setCopied] = useState(false)
   const copyPassword = () => draft.protect && navigator.clipboard.writeText(draft.protect.password).then(() => setCopied(true))
 
@@ -844,6 +846,7 @@ export function Composer(props: Props) {
     else if (e.key.toLowerCase() === 's' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleSign()
     else if (e.key.toLowerCase() === 'e' && (e.metaKey || e.ctrlKey) && e.shiftKey && canSign) toggleEncrypt()
     else if (e.key.toLowerCase() === 'l' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleProtect()
+    else if (e.key.toLowerCase() === 'r' && (e.metaKey || e.ctrlKey) && e.shiftKey) toggleReceipt()
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send()
     else if (e.key === 'Escape') close()
     else return
@@ -1168,6 +1171,14 @@ export function Composer(props: Props) {
           ) : (
             <Action icon={<BellRing size={15} />} label={t('Remind')} tip={t('Remind me if nobody answers')} keys="⌘⇧H" onClick={() => setPicking('remind')} />
           )}
+          <Action
+            icon={<MailCheck size={15} />}
+            label={t('Receipt')}
+            keys="⌘⇧R"
+            aria-pressed={Boolean(draft.receipt)}
+            onClick={toggleReceipt}
+            tip={draft.receipt ? t('Send it without asking for a read receipt') : t('Ask for a read receipt, which their mail app may send when they open it')}
+          />
           <Action icon={<Paperclip size={15} />} label={t('Attach')} tip={t('Attach files')} onClick={() => files.current?.click()} />
           <input ref={files} type="file" multiple hidden onChange={(e) => attach(e.target.files)} />
           {bookingLink && (

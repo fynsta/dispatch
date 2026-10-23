@@ -1,0 +1,40 @@
+{
+  "account": {
+    "name": "Mila Krause",
+    "email": "mila@test.local"
+  },
+  "messages": [
+    {
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nthe Q3 numbers look good. Talk on Monday?\n\nJonas",
+      "minutesAgo": 300,
+      "seen": true
+    },
+    {
+      "from": "Mila Krause <mila@test.local>",
+      "to": "Lena Vogel <lena@test.local>",
+      "folder": "Sent",
+      "subject": "Contract, second draft",
+      "messageId": "<contract-v2@test.local>",
+      "text": "Hi Lena,\n\nhere is the second draft of the contract, with your changes in.\n\nMila",
+      "minutesAgo": 95
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Return Receipt (displayed) - Contract, second draft",
+      "minutesAgo": 40,
+      "mime": "Content-Type: multipart/report; report-type=disposition-notification; boundary=\"mdn\"\n\n--mdn\nContent-Type: text/plain; charset=utf-8\n\nThis is a Return Receipt for the mail that you sent to lena@test.local.\n\nNote: This Return Receipt only acknowledges that the message was displayed on the recipient's computer. There is no guarantee that the recipient has read or understood the message contents.\n\n--mdn\nContent-Type: message/disposition-notification; name=\"MDNPart2.txt\"\nContent-Disposition: inline\n\nReporting-UA: test.local; Thunderbird 128.3.0\nFinal-Recipient: rfc822;lena@test.local\nOriginal-Message-ID: <contract-v2@test.local>\nDisposition: manual-action/MDN-sent-manually; displayed\n\n--mdn\nContent-Type: text/rfc822-headers; name=\"MDNPart3.txt\"\nContent-Disposition: inline\n\nFrom: Mila Krause <mila@test.local>\nTo: Lena Vogel <lena@test.local>\nSubject: Contract, second draft\nDate: Fri, 23 Oct 2026 09:10:00 +0200\nMessage-ID: <contract-v2@test.local>\n\n--mdn--\n"
+    },
+    {
+      "from": "Anna Schmidt <anna@test.local>",
+      "subject": "Signed offer",
+      "minutesAgo": 12,
+      "headers": [
+        "Return-Path: <anna@test.local>",
+        "Disposition-Notification-To: Anna Schmidt <anna@test.local>"
+      ],
+      "text": "Hi Mila,\n\nthe signed offer is on its way. Could you let me know it reached you?\n\nAnna"
+    }
+  ]
+}

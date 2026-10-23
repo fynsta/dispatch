@@ -32,7 +32,7 @@ const WHY = {
 }
 
 /** The fields of a delivery-status part: one group for the message, then one for each address, each { field: value }. */
-function groups(text) {
+export function groups(text) {
   return String(text)
     .replace(/\r\n/g, '\n')
     .replace(/\n[ \t]+/g, ' ')
@@ -42,7 +42,7 @@ function groups(text) {
 }
 
 // A type and a value, as `rfc822; anna@example.com` and `smtp; 550 5.1.1 …`: the value alone.
-const valueOf = (field) => String(field ?? '').replace(/^[\w-]+\s*;\s*/, '').trim()
+export const valueOf = (field) => String(field ?? '').replace(/^[\w-]+\s*;\s*/, '').trim()
 
 /**
  * Why it couldn't go, from the code: 'address' (no such), 'domain' (takes no mail), 'moved', 'off', 'full', 'large',

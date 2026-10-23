@@ -63,6 +63,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Number unread'), section: 'general', also: 'badge dock taskbar launcher icon dot' },
   { label: phrase('Mark mail read'), section: 'general', also: 'unread' },
   { label: phrase('List mail'), section: 'general', also: 'order sort oldest newest first reverse' },
+  { label: phrase('Read receipts'), section: 'general', also: 'receipt disposition notification mdn return opened' },
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
   { label: phrase('Mail from'), section: 'notifications', also: 'people everyone' },
@@ -391,6 +392,18 @@ export function GeneralSettings({
         onChange={(markRead) => onSave({ markRead })}
       />
       <Hint>{t('After 3 seconds, a message you open and leave at once stays unread.')}</Hint>
+
+      <Choice
+        label={t('Read receipts')}
+        value={settings.receipts ?? 'ask'}
+        options={[
+          ['ask', t('Ask each time')],
+          ['always', t('Always send')],
+          ['never', t('Never send')],
+        ]}
+        onChange={(receipts) => onSave({ receipts })}
+      />
+      <Hint>{t('When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.')}</Hint>
 
       <Choice
         label={t('List mail')}

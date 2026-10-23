@@ -144,4 +144,9 @@ export default {
   'Your booking link': 'Dein Buchungslink',
   'Days off': 'Freie Tage',
   'Public address': 'Öffentliche Adresse',
+  'Read receipts': 'Lesebestätigungen',
+  'Ask each time': 'Jedes Mal fragen',
+  'Always send': 'Immer senden',
+  'Never send': 'Nie senden',
+  'When mail asks to know you opened it. Always still asks for mail not written to you, or answered elsewhere than it came from.': 'Wenn eine E-Mail wissen möchte, ob du sie geöffnet hast. Auch mit „Immer senden“ wird gefragt, wenn sie nicht an dich ging oder die Bestätigung woandershin will, als sie herkam.',
 } satisfies Record<string, string>

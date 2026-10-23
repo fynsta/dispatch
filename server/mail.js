@@ -861,7 +861,7 @@ export async function bodyText(m) {
 const PARSING = { keepDeliveryStatus: true }
 
 /**
- * The full message, parsed, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
+ * The full message, parsed, with its `flags`, which opening marks as read; a `peek`, fetching it ahead of being opened, does not. Mail signed
  * or encrypted with S/MIME or PGP is parsed as it reads inside, and `security` says what smime.js or pgp.js found; null
  * for other mail.
  */
@@ -877,14 +877,16 @@ export function message(account, path, uid, { peek = false } = {}) {
     const opened = await smime.open(fetched.source, { keys, anchors: keys.flatMap((k) => k.certificates.slice(1)) })
     // A signature that holds brings the certificate to encrypt mail to its signer with.
     if (opened.signer) learn(opened.signer)
-    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security }))
+    // Its flags go with it, which say whether a read receipt was sent for it.
+    const { flags } = fetched
+    if (opened.security) return withKeys(Object.assign(await simpleParser(opened.source, PARSING), { security: opened.security, flags }))
     const own = pgpIdentities()
     const { source, security, autocrypt, gossip } = await pgp.open(fetched.source, { keys: own.map((k) => k.key), keysFor: (address) => [...keysOf(address), ...own.filter((k) => k.addresses.includes(address)).map((k) => k.publicKey)] })
     // So does an Autocrypt header, for PGP.
     if (autocrypt) await learnKey(autocrypt.address, autocrypt.key)
     // And the keys of the others it went to, which it says in the Autocrypt-Gossip headers inside.
     for (const { address, key } of gossip) await learnGossip(address, key)
-    return withKeys(Object.assign(await simpleParser(source, PARSING), { security }))
+    return withKeys(Object.assign(await simpleParser(source, PARSING), { security, flags }))
   })
 }
 

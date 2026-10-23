@@ -110,6 +110,8 @@ export async function compose(account, draft, { keepBcc = false, forDrafts = fal
       ...(autocrypt && { Autocrypt: { prepared: true, value: autocrypt } }),
       // Which message a forward passes on, as Apple Mail writes it, by which it is marked forwarded, also from Drafts.
       ...(draft.forwarding && { 'X-Forwarded-Message-Id': draft.forwarding }),
+      // A read receipt asked for, to the address it is from (RFC 8098); see receipts.js.
+      ...(draft.receipt && { 'Disposition-Notification-To': from.address }),
     },
     // A server may strip spaces at the ends of lines, which would break the signature; quoted-printable keeps them.
     ...((signer || lock) && { textEncoding: 'quoted-printable' }),
@@ -165,25 +167,34 @@ function signingWith(account, address, method) {
 export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
   if (!recipients.length) throw new Error('Add at least one recipient.')
-  // Microsoft takes mail through Graph, which reads the recipients, Bcc included, from the message itself.
+  // Microsoft's Graph and Gmail's API read the recipients, Bcc included, from the message itself.
+  const raw = await compose(account, draft, { keepBcc: account.kind === 'microsoft' || account.kind === 'google' })
+  // Bounces go to the address it is from, as other mail clients do.
+  const { address } = await sender(account, draft.from)
+  return deliver(account, raw, { from: address, recipients, inReplyTo: draft.inReplyTo })
+}
+
+/**
+ * Sends a message already made, `raw`, from `from` to `recipients`: Microsoft's through Graph, Gmail's through its API,
+ * which file the copy in Sent themselves, and the rest over SMTP, with the copy saved to Sent unless not `toSent`. As
+ * `send`, it resolves to the error that kept the copy from Sent.
+ */
+export async function deliver(account, raw, { from, recipients, inReplyTo, toSent = true }) {
   if (account.kind === 'microsoft') {
     const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
       // AADSTS65001 and the like: the organisation's admin approved reading mail, not sending it.
       throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', 'Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.', 'send') : error
     })
-    await sendMime(token, await compose(account, draft, { keepBcc: true }))
+    await sendMime(token, raw)
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })
   }
-  // Gmail's API does too, and files the copy in Sent itself.
   if (account.kind === 'google') {
-    await sendGmail(account, await compose(account, draft, { keepBcc: true }), { inReplyTo: draft.inReplyTo })
+    await sendGmail(account, raw, { inReplyTo })
     return log.info('send: sent', { account: account.id, via: 'gmail', recipients: recipients.length })
   }
-  const raw = await compose(account, draft)
-  // Bounces go to the address it is from, as other mail clients do.
-  const { address } = await sender(account, draft.from)
-  await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from: address, to: recipients }, raw })
+  await transport(account, { user: account.username || account.email, pass: getSecret(account.id) }).sendMail({ envelope: { from, to: recipients }, raw })
   log.info('send: sent', { account: account.id, via: account.smtp.host, recipients: recipients.length })
+  if (!toSent) return
   try {
     await saveToSent(account, raw)
   } catch (e) {

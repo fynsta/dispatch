@@ -188,6 +188,13 @@ export type Message = {
   calledOff?: { uid?: string; start?: string; subject?: string; topic?: string; organizer?: string; name?: string; messageId?: string }
   /** For mail that came back, to whom it couldn't go and why. */
   bounce?: Bounce | null
+  /** For a read receipt that came back, who opened which message. */
+  receipt?: Receipt
+  /**
+   * Where it asks for a read receipt not yet sent or refused: where to, and whether to send it without asking, with
+   * receipts set to Always (see server/receipts.js).
+   */
+  asksReceipt?: { address: string; name: string; auto: boolean }
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
   /** For mail signed or encrypted with S/MIME or PGP, what that says. */
@@ -198,6 +205,15 @@ export type Message = {
   action?: { name: string; url: string } | null
   /** Read from the copy on this Mac while its server can't be reached, without its formatting or attachments. */
   offline?: boolean
+}
+/**
+ * A read receipt: whose mail app says what became of one of the user's messages, `displayed` as it was opened, `deleted`
+ * unopened, or `dispatched` or `processed`, passed on or handled without showing it; and which message it was.
+ */
+export type Receipt = {
+  by: string
+  disposition: 'displayed' | 'deleted' | 'dispatched' | 'processed' | string
+  original: { messageId: string | null; subject: string; date: string | null } | null
 }
 /** A delivery report: the addresses a message couldn't go to, or not yet, and the message it was. */
 export type Bounce = {
@@ -271,6 +287,8 @@ export type Draft = {
   encrypt?: boolean
   /** Its text and files go in files that open with `password`, for people encryption can't reach; never saved with the draft. */
   protect?: { password: string }
+  /** Whether it asks for a read receipt, to the address it is from. */
+  receipt?: boolean
 }
 export type Saved = { accountId: string; folder: string; uid: number | null }
 /** How to undo a move: the messages, now in `from`, go back to `to`. */
@@ -332,6 +350,8 @@ export type Settings = {
   person?: { hidden?: boolean }
   /** When an opened message is marked read: as it opens, unless 'later', once it has been open three seconds, or 'never'. */
   markRead?: 'open' | 'later' | 'never'
+  /** What to do when mail asks for a read receipt: ask, unless 'always' send one where that is safe, or 'never'. */
+  receipts?: 'ask' | 'always' | 'never'
   /** Whether Dispatch looks for updates by itself, and downloads them; on unless false. Only where it updates itself. */
   autoUpdate?: boolean
   /** What the Dock shows of unread mail in the inboxes: the count, unless 'dot' or 'none'. */

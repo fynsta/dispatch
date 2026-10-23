@@ -246,6 +246,11 @@ export function addWoken(entry) {
 export const answers = () => read('answers.json', {})
 export const saveAnswer = (key, answer) => write('answers.json', { ...answers(), [key]: answer })
 
+// Read receipts sent or refused: { [Message-ID]: 'sent' | 'refused' }, beside the $MDNSent keyword, which not every server
+// keeps; see receipts.js.
+export const receiptsAnswered = () => read('receipts.json', {})
+export const saveReceipt = (messageId, how) => write('receipts.json', { ...receiptsAnswered(), [messageId]: how })
+
 // Calendars as the user keeps them: { subscriptions: [{ id, url, added }] that Dispatch follows itself, and for every
 // calendar, by its ID in calendars.js: names: { [id]: name } and colors: { [id]: '#rrggbb' } set in Dispatch, hidden: [ids] }.
 export const calendarChoices = () => ({ subscriptions: [], names: {}, colors: {}, hidden: [], ...read('calendars.json', {}) })

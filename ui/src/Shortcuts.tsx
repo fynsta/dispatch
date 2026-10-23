@@ -55,6 +55,7 @@ const GROUPS: [string, Line[], 'typed'?][] = [
       ['⌘↵', phrase('Send')],
       ['⌘⇧↵', phrase('Send later')],
       ['⌘⇧H', phrase('Remind me if nobody answers')],
+      ['⌘⇧R', phrase('Ask for a read receipt / don’t')],
       ['⌘⇧S', phrase('Send signed / unsigned')],
       ['⌘⇧E', phrase('Send encrypted / unencrypted')],
       ['⌘⇧L', phrase('Send password-protected / as it is')],

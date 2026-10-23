@@ -9,6 +9,7 @@ import { darken } from './dark'
 import type { Command } from './Palette'
 import type { ReplyKind } from './drafts'
 import { BounceCard } from './Bounce'
+import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from './Invite'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
@@ -470,6 +471,8 @@ function MessageBody({
       {message.security && <SecurityNote security={message.security} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
+      {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
+      {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
       {message.html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(message.html) && (
         <div className="images-off">
           <ImageOff size={15} />

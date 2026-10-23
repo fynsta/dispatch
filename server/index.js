@@ -3,7 +3,7 @@ import { simpleParser } from 'mailparser'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { basename } from 'node:path'
-import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
+import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveReceipt, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
 import { answering, found, querying, queriesIn } from './ask.js'
 import * as cache from './cache.js'
@@ -48,7 +48,8 @@ import * as smtp from './send.js'
 import * as pgp from './pgp.js'
 import * as keychain from './keychain.js'
 import { chainFrom, describe as describeCertificate, keychainProblem, readIdentity } from './smime.js'
-import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, sourceOf } from './sources.js'
+import { all as allSources, calledOff, FEEDS, feedsOn, filesOf, invitationOf, inviteOf, ownAddresses, sourceOf } from './sources.js'
+import { askedBy, receiptFor } from './receipts.js'
 import { inboxOf, noisyOf, splitsOf } from './splits.js'
 import * as sync from './sync.js'
 import * as tasks from './tasks.js'
@@ -793,6 +794,29 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(unsaved ? { answer, warning: `Answered, but the answer could not be saved to Sent (${unsaved.message}).` } : { answer })
   })
 
+  // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address
+  // the message was written to; either way it is marked $MDNSent, and noted here, so it isn't asked again. `automatically`
+  // when the setting sent it, not the user.
+  app.post('/api/receipt', async (req, res) => {
+    const { accountId, folder, uid, send, automatically = false } = req.body
+    const account = getAccount(accountId)
+    const parsed = await mail.message(account, folder, uid, { peek: true })
+    const asked = askedBy(parsed)
+    if (!asked) return res.status(400).json({ error: 'This message asks for no read receipt.' })
+    if (send) {
+      const own = new Set(ownAddresses().map((a) => a.toLowerCase()))
+      const to = [parsed.to, parsed.cc].flat().filter(Boolean).flatMap((a) => a.value).find((p) => own.has(p.address?.toLowerCase()))?.address?.toLowerCase()
+      const from = await identities.sender(account, to).catch(() => ({ name: account.name, address: account.email }))
+      const raw = await receiptFor(parsed, from, { automatically })
+      // Not kept in Sent, as other mail apps don't; Gmail and Microsoft keep it there themselves.
+      await smtp.deliver(account, raw, { from: from.address, recipients: [asked.address], inReplyTo: parsed.messageId, toSent: false })
+    }
+    if (parsed.messageId) saveReceipt(parsed.messageId, send ? 'sent' : 'refused')
+    await outbox.flag(account, folder, [Number(uid)], '$MDNSent', true).catch((error) => log.warn('receipt: not marked $MDNSent', { account: account.id, error }))
+    log.info(send ? 'receipt: sent' : 'receipt: refused', { account: account.id, automatically })
+    res.json({ sent: Boolean(send) })
+  })
+
   // How many messages each of the list's conversations has, its answers in Sent or All Mail and the like too, drafts aside,
   // by the key each was asked with; where the copy on this Mac doesn't have all of where they are, it isn't said.
   app.post('/api/sizes', async (req, res) => {
@@ -837,6 +861,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       references: [parsed.references].flat().filter(Boolean),
       // A forward says which message it passes on, as Apple Mail's do.
       ...(parsed.headers?.get('x-forwarded-message-id') && { forwarding: String(parsed.headers.get('x-forwarded-message-id')) }),
+      // A read receipt asked for, as it was written.
+      ...(parsed.headers?.get('disposition-notification-to') && { receipt: true }),
       // Its images are the ones its Markdown shows; those of the original it quotes are in the quote already.
       attachments: parsed.attachments
         .filter((a) => !a.related || (a.cid && parsed.text?.includes(`cid:${a.cid}`)))
