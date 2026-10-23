@@ -12,6 +12,8 @@ export default {
   'Delete draft': 'Entwurf löschen',
   Send: 'Senden',
   'to {people}': 'an {people}',
+  'From {name}, {date}': 'Von {name}, {date}',
+  'Message {n} of {count}, {who}': 'Nachricht {n} von {count}, {who}',
   'undisclosed recipients': 'Ungenannte Empfänger',
   'Reply to {name} …': '{name} antworten …',
   'The signature doesn’t hold. {problem}': 'Die Signatur ist ungültig. {problem}',

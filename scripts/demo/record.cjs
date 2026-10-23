@@ -8,7 +8,8 @@
 // is cut (DEMO_CUTS=0 keeps it); while a helper acts, such as say() holding a caption, every frame is kept.
 // A driver that throws fails the run. With DEMO_SHOTS, each shot(name) the driver takes is saved there as <name>.png;
 // DEMO_THEME (light or dark) and DEMO_SCALE (2 for Retina) set how the app looks; DEMO_SYSTEM (windows or linux) films it
-// as it is there, with Ctrl for ⌘, by the system the page is told it runs on.
+// as it is there, with Ctrl for ⌘, by the system the page is told it runs on. DEMO_MEDIA, such as
+// prefers-contrast:more or forced-colors:active, several with commas, films it as with those settings of the system.
 // A video fills the main display's work area, as Dispatch would when used full screen; shots stay 1280×800, the
 // website's size. DEMO_WIDTH and DEMO_HEIGHT set another.
 // Dictation hears a tone made in the page, never a microphone; speak(seconds) in a driver sounds it.
@@ -18,7 +19,7 @@ const { app, BrowserWindow, ipcMain, nativeImage, nativeTheme, screen } = requir
 const fs = require('fs')
 const path = require('path')
 
-const { DEMO_URL, DEMO_DRIVER, DEMO_FRAMES, DEMO_SHOTS, DEMO_THEME, DEMO_SCALE, DEMO_WIDTH, DEMO_HEIGHT, DEMO_SPEED, DEMO_CUTS, DEMO_SYSTEM } = process.env
+const { DEMO_URL, DEMO_DRIVER, DEMO_FRAMES, DEMO_SHOTS, DEMO_THEME, DEMO_SCALE, DEMO_WIDTH, DEMO_HEIGHT, DEMO_SPEED, DEMO_CUTS, DEMO_SYSTEM, DEMO_MEDIA } = process.env
 const DEMO_SAVES = process.env.DEMO_SAVES || path.join(DEMO_FRAMES, '..', 'saved')
 fs.mkdirSync(DEMO_SAVES, { recursive: true })
 fs.rmSync(DEMO_FRAMES, { recursive: true, force: true })
@@ -161,6 +162,10 @@ app.whenReady().then(async () => {
   if (platform) {
     await debug.sendCommand('Page.enable')
     await debug.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'platform', { get: () => '${platform}' })` })
+  }
+  if (DEMO_MEDIA) {
+    const features = DEMO_MEDIA.split(',').map((f) => f.split(':').map((s) => s.trim())).map(([name, value]) => ({ name, value }))
+    await debug.sendCommand('Emulation.setEmulatedMedia', { features })
   }
   let latest = null
   // When the picture last changed. A blinking caret paints a sliver, and doesn't count.

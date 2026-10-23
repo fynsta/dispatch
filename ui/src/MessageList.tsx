@@ -88,118 +88,170 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   if (!threads.length && loading) return <div className="empty"><span className="spinner" /></div>
   if (!threads.length && !hasMore) return <Empty kind={emptyKind}>{empty}</Empty>
 
+  // What VoiceOver says of a row, its words in the order they show, as the keys stay on the page and never on the row.
+  const spokenOf = (thread: Thread) =>
+    spoken(thread, {
+      isOwn,
+      size: size?.(thread),
+      drafted: drafted?.(thread),
+      answered: answered?.(thread),
+      forwarded: forwarded?.(thread),
+      wakes: wake?.(thread),
+      task: task?.(thread),
+    })
+  const current = threads[index]
+
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {banner}
-      {threads.map((thread, i) => {
-        const wakes = wake?.(thread)
-        const tag = accountTag?.(thread.accountId)
-        const labelled = labels?.(thread) ?? []
-        const action = actionOf(thread)
-        const tasked = task?.(thread)
-        return (
-          <div
-            key={thread.id}
-            className={`row${thread.seen ? '' : ' unread'}`}
-            data-selected={i === index || undefined}
-            data-checked={checked(thread) || undefined}
-            // ⌘-click, Ctrl-click off the Mac, picks a conversation, ⇧-click every one from the last picked.
-            onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
-            onMouseEnter={() => onHover?.(thread)}
-            onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
-            draggable={!!onDrag}
-            onDragStart={onDrag && ((e) => onDrag(i, e))}
-            onDragEnd={onDragEnd}
-          >
-            <button className="pick" title={titled(t('Select'), key('select'))} aria-label={t('Select')} onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
-              <span className="dot" />
-              <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
-            </button>
-            {roomy && (feedIcon?.(thread) ? <span className="avatar small feed-avatar"><FeedIcon id={thread.latest.feed!} icon={feedIcon(thread)} size={20} /></span> : <Avatar person={face(thread, isOwn)} small />)}
-            <span className="sender">
-              {answered?.(thread) && (
-                <Reply className="answered" size={12} aria-label={t('Answered')}>
-                  <title>{t('Answered')}</title>
-                </Reply>
-              )}
-              {forwarded?.(thread) && (
-                <Forward className="answered" size={12} aria-label={t('Forwarded')}>
-                  <title>{t('Forwarded')}</title>
-                </Forward>
-              )}
-              <People thread={thread} isOwn={isOwn} size={size?.(thread)} />
-              {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
-            </span>
-            <span className="line">
-              <span className="subject">{thread.subject || t('(no subject)')}</span>
-              <span className="snippet">{thread.latest.snippet}</span>
-              {action && (
-                <a
-                  className="row-action"
-                  href={action.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={titled(action.url, key('browser'))}
-                  draggable={false}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {action.name || t('View page')}
-                  <ArrowUpRight size={12} />
-                </a>
-              )}
-            </span>
-            {/* The end of the row: labels, task, date and star, which the buttons take the place of on hover. Its star
-                is last, where the Star button shows, so it stays put; a row without one keeps its place. */}
-            <span className="row-end">
-              {(tag || folderLabel || labelled.length > 0) && (
-                <span className="tags">
-                  {labelled.map((l) => (
-                    <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
-                  ))}
-                  {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
-                  {tag && (
-                    <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
-                      {tag.label}
-                    </span>
-                  )}
-                </span>
-              )}
-              {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
-              {wakes ? (
-                <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
-                  <AlarmClock size={12} /> {wakes}
-                </span>
-              ) : (
-                <span className="date">{shortDate(thread.date)}</span>
-              )}
-              <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
-            </span>
-            <span className="quick" onClick={(e) => e.stopPropagation()}>
-              {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, All mail, Done, Spam and Trash are never done: greyed out there. */}
-              {thread.accountId !== FEEDS ? (
-                <button title={titled(t('Done'), key('done'))} aria-label={t('Done')} disabled={thread.messages.every((m) => m.draft) || doneless?.(thread)} onClick={() => onDone(thread)}>
-                  <Check size={15} />
-                </button>
-              ) : (
-                !thread.seen && (
-                  <button title={titled(t('Mark read'), key('done'))} onClick={() => onDone(thread)}>
-                    <MailOpen size={15} />
+      <div className="rows" role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
+        {threads.map((thread, i) => {
+          const wakes = wake?.(thread)
+          const tag = accountTag?.(thread.accountId)
+          const labelled = labels?.(thread) ?? []
+          const action = actionOf(thread)
+          const tasked = task?.(thread)
+          return (
+            <div
+              key={thread.id}
+              className={`row${thread.seen ? '' : ' unread'}`}
+              role="option"
+              aria-label={spokenOf(thread)}
+              aria-selected={i === index}
+              aria-checked={selecting ? checked(thread) : undefined}
+              data-selected={i === index || undefined}
+              data-checked={checked(thread) || undefined}
+              // ⌘-click, Ctrl-click off the Mac, picks a conversation, ⇧-click every one from the last picked.
+              onClick={(e) => ((mac ? e.metaKey : e.ctrlKey) || e.shiftKey ? onCheck(i, e) : onOpen(i))}
+              onMouseEnter={() => onHover?.(thread)}
+              onContextMenu={onMenu && ((e) => (e.preventDefault(), onMenu(i, e.clientX, e.clientY)))}
+              draggable={!!onDrag}
+              onDragStart={onDrag && ((e) => onDrag(i, e))}
+              onDragEnd={onDragEnd}
+            >
+              <button className="pick" title={titled(t('Select'), key('select'))} aria-label={t('Select')} onClick={(e) => (e.stopPropagation(), onCheck(i, e))}>
+                <span className="dot" />
+                <span className="box">{checked(thread) && <Check size={11} strokeWidth={3} />}</span>
+              </button>
+              {roomy && (feedIcon?.(thread) ? <span className="avatar small feed-avatar"><FeedIcon id={thread.latest.feed!} icon={feedIcon(thread)} size={20} /></span> : <Avatar person={face(thread, isOwn)} small />)}
+              <span className="sender">
+                {answered?.(thread) && (
+                  <Reply className="answered" size={12} aria-label={t('Answered')}>
+                    <title>{t('Answered')}</title>
+                  </Reply>
+                )}
+                {forwarded?.(thread) && (
+                  <Forward className="answered" size={12} aria-label={t('Forwarded')}>
+                    <title>{t('Forwarded')}</title>
+                  </Forward>
+                )}
+                <People thread={thread} isOwn={isOwn} size={size?.(thread)} />
+                {drafted?.(thread) && <span className="draft-tag">{t('Draft')}</span>}
+              </span>
+              <span className="line">
+                <span className="subject">{thread.subject || t('(no subject)')}</span>
+                <span className="snippet">{thread.latest.snippet}</span>
+                {action && (
+                  <a
+                    className="row-action"
+                    href={action.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={titled(action.url, key('browser'))}
+                    draggable={false}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {action.name || t('View page')}
+                    <ArrowUpRight size={12} />
+                  </a>
+                )}
+              </span>
+              {/* The end of the row: labels, task, date and star, which the buttons take the place of on hover. Its star
+                  is last, where the Star button shows, so it stays put; a row without one keeps its place. */}
+              <span className="row-end">
+                {(tag || folderLabel || labelled.length > 0) && (
+                  <span className="tags">
+                    {labelled.map((l) => (
+                      <Label key={l.name} {...l} onClick={onLabel && (() => onLabel(thread, l.name))} />
+                    ))}
+                    {folderLabel?.(thread) && <span className="tag">{folderLabel(thread)}</span>}
+                    {tag && (
+                      <span className="tag account" style={{ '--hue': tag.hue } as CSSProperties}>
+                        {tag.label}
+                      </span>
+                    )}
+                  </span>
+                )}
+                {tasked && <CircleCheck className="has-task" size={13} aria-label={tasked}><title>{tasked}</title></CircleCheck>}
+                {wakes ? (
+                  <span className="date wakes" title={t('Comes back {when}', { when: wakes })}>
+                    <AlarmClock size={12} /> {wakes}
+                  </span>
+                ) : (
+                  <span className="date">{shortDate(thread.date)}</span>
+                )}
+                <span className="star-slot">{thread.starred && <Star className="star" size={14} />}</span>
+              </span>
+              <span className="quick" onClick={(e) => e.stopPropagation()}>
+                {/* Feed items are never done, only read; drafts are sent or deleted, and Sent, All mail, Done, Spam and Trash are never done: greyed out there. */}
+                {thread.accountId !== FEEDS ? (
+                  <button title={titled(t('Done'), key('done'))} aria-label={t('Done')} disabled={thread.messages.every((m) => m.draft) || doneless?.(thread)} onClick={() => onDone(thread)}>
+                    <Check size={15} />
                   </button>
-                )
-              )}
-              <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
-                <Trash2 size={15} />
-              </button>
-              <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
-                <Star size={14} className={thread.starred ? 'star' : undefined} />
-              </button>
-            </span>
-          </div>
-        )
-      })}
+                ) : (
+                  !thread.seen && (
+                    <button title={titled(t('Mark read'), key('done'))} onClick={() => onDone(thread)}>
+                      <MailOpen size={15} />
+                    </button>
+                  )
+                )}
+                <button title={titled(t('Delete'), key('delete'))} aria-label={t('Delete')} onClick={() => onDelete(thread)}>
+                  <Trash2 size={15} />
+                </button>
+                <button title={titled(t('Star'), key('star'))} onClick={() => onStar(thread)}>
+                  <Star size={14} className={thread.starred ? 'star' : undefined} />
+                </button>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      {/* J and K move the selection while focus stays on the page, so the row they land on is read out from here. */}
+      <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">{current ? spokenOf(current) : ''}</div>
       <div ref={end} className="end">{hasMore && <span className="spinner" />}</div>
     </div>
   )
+}
+
+/** Who is in a conversation, each once, by first name where there are several messages, the user as me. */
+function namesOf(thread: Thread, isOwn: (person: Person) => boolean) {
+  const names: string[] = []
+  for (const m of thread.messages) {
+    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
+    if (!names.includes(name)) names.push(name)
+  }
+  return names
+}
+
+type Marks = { isOwn: (person: Person) => boolean; size?: number; drafted?: boolean; answered?: boolean; forwarded?: boolean; wakes?: string; task?: string }
+
+/** A row in words, for a screen reader: unread, who (all of them, as … says nothing aloud), how many, the subject, its marks, and when. */
+export function spoken(thread: Thread, { isOwn, size, drafted, answered, forwarded, wakes, task }: Marks) {
+  const count = Math.max(size ?? 0, thread.messages.length)
+  return [
+    !thread.seen && t('Unread'),
+    thread.latest.draft ? `${t('Draft')} ${thread.latest.to.map(displayName).join(', ')}` : namesOf(thread, isOwn).join(', '),
+    !thread.latest.draft && count > 1 && t('{n} messages', { n: count }),
+    drafted && t('Draft'),
+    thread.subject || t('(no subject)'),
+    answered && t('Answered'),
+    forwarded && t('Forwarded'),
+    thread.starred && t('Starred'),
+    task && t('Task: {task}', { task }),
+    wakes ? t('Comes back {when}', { when: wakes }) : shortDate(thread.date),
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /** Who is in a conversation: one name, two, or the first and the last with how many messages; a draft shows whom it is to. */
@@ -211,12 +263,8 @@ function People({ thread, isOwn, size }: { thread: Thread; isOwn: (person: Perso
       </>
     )
   }
-  const names: string[] = []
-  for (const m of thread.messages) {
-    const name = isOwn(m.from) ? t('me') : thread.messages.length > 1 ? displayName(m.from).split(/[\s@]/)[0] : displayName(m.from)
-    if (!names.includes(name)) names.push(name)
-  }
   const count = Math.max(size ?? 0, thread.messages.length)
+  const names = namesOf(thread, isOwn)
   const shown = names.length > 2 ? `${names[0]} … ${names.at(-1)}` : names.join(', ')
   return (
     <>

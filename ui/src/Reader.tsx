@@ -171,6 +171,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
 
   const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
   const replyTo = list.findLast((m) => !m.draft && !own(m.from)) ?? list.at(-1)!
+  // A message for a screen reader: who wrote it and when.
+  const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })
 
   return (
     <div className="reader" ref={root}>
@@ -212,11 +214,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         <div className="conversation">
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.
-            const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined }
+            const marks = { 'data-id': m.id, 'data-focused': (list.length > 1 && i === focused) || undefined, 'aria-current': (list.length > 1 && i === focused) || undefined }
             const going = m.draft ? sending?.(m) : undefined
             const tag = going === 'waiting' ? t('Not sent yet') : going ? t('Sending…') : t('Draft')
             return isOpen(m) ? (
-              <section key={m.id} className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} {...marks}>
+              <section key={m.id} className={m.draft ? `message is-draft${going ? ' is-sending' : ''}` : 'message'} aria-label={heard(m)} {...marks}>
                 <div
                   className="meta"
                   onClick={list.length > 1 ? () => toggle(m) : undefined}
@@ -277,7 +279,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                 )}
               </section>
             ) : (
-              <button key={m.id} className="message folded" onClick={() => toggle(m)} {...marks}>
+              <button key={m.id} className="message folded" aria-expanded={false} onClick={() => toggle(m)} {...marks}>
                 <Avatar person={m.from} small />
                 <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                 <span className="snippet">{m.draft ? tag : m.snippet}</span>
@@ -285,6 +287,10 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
               </button>
             )
           })}
+        </div>
+        {/* N and P move between messages while focus stays on the page, so the one they land on is read out from here. */}
+        <div className="visually-hidden announce" aria-live="polite" aria-atomic="true">
+          {list.length > 1 && focusedMessage ? t('Message {n} of {count}, {who}', { n: focused + 1, count: list.length, who: heard(focusedMessage) }) : ''}
         </div>
         {/* A feed's item is no account's mail, and has nobody to answer. */}
         {thread.accountId !== FEEDS && (

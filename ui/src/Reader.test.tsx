@@ -127,6 +127,23 @@ describe('the conversation', () => {
     expect(onDiscard.mock.calls.map(([m]) => m.id)).toEqual([draft.id])
   })
 
+  it('names each message for a screen reader by who wrote it and when, and says a folded one is folded', () => {
+    open(conversation())
+    expect(opened()[0]).toHaveAccessibleName(/^From Ben Okafor, /)
+    expect(screen.getByRole('region', { name: /^From Anna Schmidt, / })).toBe(opened()[1])
+    expect(folded()[0]).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('reads out the message N and P move to, as focus stays on the page', () => {
+    const c = { current: null as ReaderControl | null }
+    open(conversation(), { control: c })
+    const status = document.querySelector('.conversation + [aria-live="polite"]')
+    expect(status).toHaveTextContent(/^Message 2 of 3, From Ben Okafor, /)
+    expect(document.querySelector('[aria-current="true"]')).toBe(opened()[0])
+    act(() => void c.current!.act('next-message'))
+    expect(status).toHaveTextContent(/^Message 3 of 3, From Anna Schmidt, /)
+  })
+
   it('keeps the message it was opened from the one N and P are on, with an answer after it', () => {
     const first = mail({ seen: true, date: day(1) })
     const answer = mail({ seen: true, from: self, date: day(2) })

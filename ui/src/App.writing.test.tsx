@@ -672,7 +672,8 @@ describe('templates', () => {
     await waitFor(() => expect(server.requests('GET templates')).toHaveLength(2))
     expect(server.templates).toMatchObject([{ name: 'welcome', subject: 'Welcome' }])
     await userEvent.type(body(), ';wel')
-    expect(screen.getByRole('option')).toHaveTextContent(/^;welcome\s*Template/)
+    // The list behind the composer has options of its own: the conversations.
+    expect(within(document.querySelector<HTMLElement>('.snippets')!).getByRole('option')).toHaveTextContent(/^;welcome\s*Template/)
   })
 })
 

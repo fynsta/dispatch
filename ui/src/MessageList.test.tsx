@@ -125,6 +125,38 @@ describe('MessageList', () => {
     expect(document.querySelector('.list')).toHaveClass('selecting')
   })
 
+  it('is a list of conversations to a screen reader, each said in words, the selected one selected', () => {
+    const threads = threadsOf([message({ subject: 'Lunch?', seen: false, starred: true }), ...conversation(anna, me, ben)])
+    const { rows } = setup(threads, { index: 1 })
+    expect(screen.getByRole('listbox', { name: 'Conversations' })).toBeInTheDocument()
+    const options = screen.getAllByRole('option')
+    expect(options).toEqual(rows())
+    const lunch = options.find((o) => o.textContent?.includes('Lunch?'))!
+    expect(lunch).toHaveAccessibleName(`Unread, Anna Schmidt, Lunch?, Starred, ${shortDate(threads.find((t) => t.subject === 'Lunch?')!.date)}`)
+    const hello = options.find((o) => o !== lunch)!
+    expect(hello.getAttribute('aria-label')).toMatch(/^Anna, me, Ben, 3 messages, Hello, /)
+    expect(options[1]).toHaveAttribute('aria-selected', 'true')
+    expect(options[0]).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('reads out the conversation J and K move to, as focus stays on the page', () => {
+    const threads = threadsOf([message({ subject: 'Older' }), message({ subject: 'Newer' })])
+    const { view } = setup(threads)
+    const said = () => document.querySelector('.list [aria-live="polite"]')
+    expect(said()).toHaveTextContent(/^Anna Schmidt, Newer, /)
+    view.rerender(
+      <MessageList threads={threads} index={1} checked={() => false} selecting={false} isOwn={() => false} loading={false} hasMore={false} empty="" onOpen={vi.fn()} onCheck={vi.fn()} onMore={vi.fn()} onDone={vi.fn()} onStar={vi.fn()} onDelete={vi.fn()} />,
+    )
+    expect(said()).toHaveTextContent(/^Anna Schmidt, Older, /)
+  })
+
+  it('says which conversations are picked while picking', () => {
+    const threads = threadsOf([message(), message()])
+    setup(threads, { checked: (t) => t === threads[1], selecting: true })
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true')
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+  })
+
   it('tags conversations with their account where several show together', () => {
     const { rows } = setup(threadsOf([message()]), { accountTag: (id) => ({ label: `label ${id}`, hue: 145 }) })
     const tag = rows()[0].querySelector('.tag') as HTMLElement

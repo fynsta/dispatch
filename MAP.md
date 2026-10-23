@@ -157,6 +157,9 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
   translates, checked by `i18n.test.ts`), the menu's and notifications' in `server/words.js`; Exchange's own folders'
   names: `server/mail.js` (`isExchange`, `exchangeOwn`), shown by `folders.ts` (`folderName`). Picked in Settings → General.
+- VoiceOver: the list a listbox of options named by `spoken` and a status reading the selected row (`MessageList.tsx`);
+  messages named by `heard`, and a status for N and P (`Reader.tsx`). More contrast and forced colors: `@media
+  (prefers-contrast: more)` and `(forced-colors: active)` near the top of `styles.css`.
 - Appearance and theme: `appearance.ts`; splash: `splash.ts` and `ui/index.html`; tooltips: `Tooltip.tsx`;
   toolbar buttons: `Toolbar.tsx` (`fitting`: what the toolbar leaves out as room runs short).
 

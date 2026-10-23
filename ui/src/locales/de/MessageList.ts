@@ -12,4 +12,9 @@ export default {
   Forwarded: 'Weitergeleitet',
   me: 'ich',
   'Show {name}': '{name} einblenden',
+  Conversations: 'Unterhaltungen',
+  Unread: 'Ungelesen',
+  '{n} messages': '{n} Nachrichten',
+  Starred: 'Markiert',
+  'Task: {task}': 'Aufgabe: {task}',
 } satisfies Record<string, string>

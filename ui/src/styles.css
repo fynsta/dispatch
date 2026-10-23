@@ -251,6 +251,98 @@ a {
   }
 }
 
+/* Increase contrast (macOS) or More contrast: the quiet greys nearer the text, lines and fills that show, and a halo
+ * of focus that can't be missed, in each theme. */
+@media (prefers-contrast: more) {
+  :root {
+    --hover: #e4e9ee;
+    --chip: #dde3e9;
+    --selected: #d3def6;
+    --line: #8d989f;
+    --muted: #323c43;
+    --faint: #3d4850;
+    --accent: #1b4cb4;
+    --accent-ring: rgba(27, 76, 180, 0.65);
+    --star: #7d5800;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --hover: #283139;
+    --chip: #2c363e;
+    --selected: #24395c;
+    --line: #6b7780;
+    --muted: #cdd5da;
+    --faint: #bcc6cc;
+    --accent: #a8c2fb;
+    --accent-ring: rgba(168, 194, 251, 0.7);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme='dark'] {
+    --hover: #283139;
+    --chip: #2c363e;
+    --selected: #24395c;
+    --line: #6b7780;
+    --muted: #cdd5da;
+    --faint: #bcc6cc;
+    --accent: #a8c2fb;
+    --accent-ring: rgba(168, 194, 251, 0.7);
+  }
+}
+
+/* Forced colors (Windows' contrast themes): the system paints every fill and drops every shadow, so what a fill or a
+ * shadow showed, the row the keys are on, what is picked, a switch on, a field's focus, shows in its colors instead. */
+@media (forced-colors: active) {
+  :is(.row, .task, .palette-item, .sidebar .item)[data-selected],
+  .sidebar .item.on,
+  .row[data-checked],
+  [role='option'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .row[data-selected]::before,
+  .task[data-selected]::before,
+  .message[data-focused]::before,
+  .unread .dot,
+  .row[data-checked] .box,
+  .switch input:checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .row[data-checked] .box {
+    color: HighlightText;
+  }
+
+  .switch input {
+    border: 1px solid CanvasText;
+  }
+
+  .switch input::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .switch input:checked::after {
+    background: HighlightText;
+  }
+
+  /* What a halo of shadow showed as focus. */
+  :focus-visible,
+  input:focus,
+  textarea:focus,
+  select:focus,
+  .search:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 .app {
   height: 100%;
   display: flex;

@@ -92,7 +92,7 @@ To show your change:
 4. Send the user the `.mp4` and say in a line what it shows.
 
 For stills instead, such as the screenshots on the website, a driver calls `shot('<name>')` and `SHOTS=<folder>` saves
-each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look. Stills are
+each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look, and `MEDIA=prefers-contrast:more` or `forced-colors:active` films them as with the system's contrast settings (`contrast.js`). Stills are
 1280×800, videos the screen's size; `WIDTH` and `HEIGHT` set another. `site-screens.js` takes the website's.
 
 Things that trip drivers up:
