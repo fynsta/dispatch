@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Palette, type Command } from './Palette'
 
 function setup(props: { initial?: string; placeholder?: string } = {}) {
@@ -20,6 +20,8 @@ function setup(props: { initial?: string; placeholder?: string } = {}) {
 }
 
 describe('Palette', () => {
+  afterEach(() => localStorage.clear())
+
   it('lists every command with its group and keys', () => {
     const { items } = setup()
     expect(items()).toEqual(['ComposeActionsC', 'Inboxa@example.com', 'Inboxb@example.com', 'Sentb@example.com'])
@@ -121,5 +123,46 @@ describe('Palette', () => {
     const { items } = setup({ initial: 'sent', placeholder: 'Move to folder…' })
     expect(screen.getByPlaceholderText('Move to folder…')).toHaveValue('sent')
     expect(items()).toEqual(['Sentb@example.com'])
+  })
+  it('finds a command by what it does, saying the hidden word it was found by', async () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'export-folder', label: 'Export Inbox as mbox', group: 'Folders', run },
+      { id: 'save-eml', label: 'Save as .eml', group: 'Actions', also: 'download file', run },
+      { id: 'delete-folder', label: 'Delete folder', group: 'Folders', run },
+    ]
+    const view = render(<Palette commands={commands} onClose={vi.fn()} />)
+    const items = () => [...view.container.querySelectorAll('.palette-item')].map((item) => item.textContent)
+    const user = userEvent.setup()
+    await user.keyboard('export')
+    expect(items()).toEqual(['Export Inbox as mboxFolders', 'Save as .emlActions'])
+    await user.clear(screen.getByRole('textbox'))
+    await user.keyboard('download')
+    expect(items()).toEqual(['Export Inbox as mboxFolders', 'Save as .emlActions · download'])
+    await user.clear(screen.getByRole('textbox'))
+    await user.keyboard('trash')
+    expect(items()).toEqual(['Delete folderFolders'])
+  })
+
+  it('puts first what was run after the same words, or after words they start, the next time', async () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'export-folder', label: 'Export Inbox as mbox', group: 'Folders', run },
+      { id: 'save-eml', label: 'Save as .eml', group: 'Actions', run },
+    ]
+    const first = render(<Palette commands={commands} onClose={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.keyboard('export{ArrowDown}{Enter}')
+    expect(run).toHaveBeenCalledOnce()
+    first.unmount()
+    for (const typed of ['Export', 'exp']) {
+      const view = render(<Palette commands={commands} onClose={vi.fn()} />)
+      await user.keyboard(typed)
+      expect(view.container.querySelector('[data-selected]')?.textContent).toBe('Save as .emlActions')
+      view.unmount()
+    }
+    const other = render(<Palette commands={commands} placeholder="Move to folder…" onClose={vi.fn()} />)
+    await user.keyboard('export')
+    expect(other.container.querySelector('[data-selected]')?.textContent).toBe('Export Inbox as mboxFolders')
   })
 })

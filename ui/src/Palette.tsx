@@ -2,14 +2,38 @@ import { Check, Minus, Search } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { t } from './i18n'
 import { shown } from './keys'
+import { plain, rank } from './meaning'
 
-/** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. */
-export type Command = { id: string; label: string; group: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
+/** `swatch` shows a color before the label (null: a ring, for none). `checked` shows whether what it names is on, as a label is on the conversations it labels: on all, on some, or on none. `also`: words it is looked for by that it doesn't show. */
+export type Command = { id: string; label: string; group: string; also?: string; keys?: string; checked?: boolean | 'some'; swatch?: string | null; danger?: boolean; run: () => void }
+
+const PICKS = 'dispatch.palette.picks'
+
+/** What was run after what was typed, last last, in each palette by its placeholder: [palette, typed, command ID]. */
+function picks(): [string, string, string][] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(PICKS) ?? '[]')
+    return Array.isArray(kept) ? kept : []
+  } catch {
+    return []
+  }
+}
+
+function remember(palette: string, typed: string, id: string) {
+  const kept = picks().filter(([p, q]) => p !== palette || q !== typed)
+  try {
+    localStorage.setItem(PICKS, JSON.stringify([...kept, [palette, typed, id]].slice(-200)))
+  } catch {
+    // Without storage, the palette doesn't learn.
+  }
+}
 
 /**
- * ⌘K: every action and folder, found by typing a few letters of its name. V uses it to pick a folder to move to.
+ * ⌘K: every action and folder, found by typing a few letters of its name, or a word for what it does (`meaning.ts`):
+ * "export" finds Save as .eml. V uses it to pick a folder to move to.
  * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches.
- * Labels and groups come in the language shown, and typing matches them as they show.
+ * Labels and groups come in the language shown, and typing matches them as they show, or in English.
+ * What was run after typing something comes first the next time it is typed, or the start of it.
  */
 export function Palette({
   commands,
@@ -28,13 +52,17 @@ export function Palette({
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const terms = text.toLowerCase().split(/\s+/).filter(Boolean)
+  const query = plain(text).trim().replace(/\s+/g, ' ')
   const own = typed && text.trim() ? typed(text.trim()) : null
-  // A command whose name starts with what is typed comes first: “move folder” is Move folder before Move to folder.
-  const typedText = terms.join(' ')
-  const starts = (c: Command) => (typedText && c.label.toLowerCase().startsWith(typedText) ? 0 : 1)
-  const found = commands.filter((c) => terms.every((term) => `${c.label} ${c.group}`.toLowerCase().includes(term)))
-  const matches = [...found.toSorted((a, b) => starts(a) - starts(b)), ...(own ? [own] : [])]
+  const palette = placeholder
+  const [learned] = useState(picks)
+  // The command last run after this, or after what this starts, of three letters or more.
+  const pickedFor = (q: string) =>
+    q && (learned.findLast(([p, typed]) => p === palette && typed === q) ?? (q.length >= 3 ? learned.findLast(([p, typed]) => p === palette && typed.startsWith(q)) : undefined))?.[2]
+  const picked = pickedFor(query)
+  const found = rank(commands, text, (c) => ({ name: c.label, group: c.group, also: c.also })).toSorted((a, b) => Number(b.item.id === picked) - Number(a.item.id === picked))
+  const matches = [...found.map((f) => f.item), ...(own ? [own] : [])]
+  const via = new Map(found.map((f) => [f.item.id, f.via]))
 
   useEffect(() => {
     setIndex(0)
@@ -49,6 +77,7 @@ export function Palette({
 
   function run(command?: Command) {
     if (!command) return
+    if (query && command !== own) remember(palette, query, command.id)
     onClose()
     command.run()
   }
@@ -80,7 +109,7 @@ export function Palette({
               )}
               {c.swatch !== undefined && <span className="dot" style={c.swatch ? { background: c.swatch } : undefined} data-none={!c.swatch || undefined} />}
               <span>{c.label}</span>
-              <span className="muted small">{c.group}</span>
+              <span className="muted small">{via.get(c.id) ? `${c.group} · ${via.get(c.id)}` : c.group}</span>
               {c.keys && <kbd>{shown(c.keys)}</kbd>}
             </div>
           ))}

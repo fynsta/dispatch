@@ -129,8 +129,10 @@ Dovecot and Mailpit). A new file or a feature that moves updates this map in the
   launcher's count (`badge`), the menu without the app menu (`setMenu`), autostart (`login`) and the keyring check
   (`keyring`); S/MIME without macOS's `security` in `server/smime.js` (`trustedByRoots`).
 - Updating itself, on Windows and as an AppImage (not on a Mac yet, which wants a Developer ID): `server/updates.js` (electron-updater, set up in `main.js` `updating`, Help → Check for Updates…), `/api/desktop/updates`, 'update' events; `GeneralSettings` and `update-check` / `update-install` in `App.tsx`. Released by a `v*` tag in `.github/workflows/ci.yml`, to the GitHub release `build.publish` names.
-- Command palette: `Palette.tsx` draws it; the commands are built in `App.tsx` (`runCommand` and the `…Commands`
-  lists).
+- Command palette: `Palette.tsx` draws it and remembers what was run after what was typed (`picks`, in local storage);
+  the commands are built in `App.tsx` (`runCommand` and the `…Commands` lists), with the words each is looked for by in
+  `commandWords.ts` (`ALSO`, by command ID: a new command gets a line there). Finding by meaning, word groups in English
+  and German, near spellings and the ranking: `meaning.ts` (`rank`, `WORDS`), which Settings' search uses too.
 - Settings window: opened by ⌘,, the palette, the menu and the row at the foot of the sidebar (`Sidebar.tsx`, `onSettingsWindow`); `Settings.tsx` (sections in `GROUPS`, under headings, the section's title and × staying put as it scrolls (`.settings-body` in `styles.css`), filmed by `scripts/demo/examples/settings-window.js`; every field, button, choice and checkbox alike through the `.settings-body` controls in `styles.css`, measured section by section by `settings-controls.js`; lists (accounts, saved searches, send-as addresses, snippets, templates) as `.settings-card`s, what adds one their last row (`.settings-card-add`); the search field finds settings through `INDEX` and `findSettings`: a new setting gets a line there; General, Notifications, Appearance, Advanced (`AdvancedSettings`), Views, which holds
   Feeds' `FeedSettings`; Calendars and Tasks are `CalendarSettings` and `TaskListSettings`), with each section's own file above. Notifications and the Dock's badge: `server/notifications.js`
   (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).

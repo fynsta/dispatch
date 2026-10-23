@@ -114,6 +114,7 @@ import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { MessageList } from './MessageList'
 import { Confirm } from './Confirm'
 import { Palette, type Command } from './Palette'
+import { withWords } from './commandWords'
 import { PersonPanel, rowsOf, type PersonRow } from './PersonPanel'
 import { Reader, hostOf, imagesAllowed, type ReaderControl } from './Reader'
 import { AdvancedSettings, AppearanceSettings, GeneralSettings, NotificationSettings, SettingsWindow, ViewSettings, type Section } from './Settings'
@@ -3751,7 +3752,7 @@ export function App() {
     { id: 'tasks-refresh', label: t('Fetch tasks again'), group: t('Tasks'), run: () => void api<{ changed: boolean }>('tasks/refresh', {}).then(refreshTasks).catch((e) => notify((e as Error).message)) },
   ]
 
-  const commands: Command[] = [
+  const commands: Command[] = withWords([
     { id: 'compose', label: t('Compose'), group: t('Actions'), keys: k('compose'), run: () => compose() },
     ...(dictating
       ? [
@@ -3973,7 +3974,7 @@ export function App() {
       group: t('Feeds'),
       run: () => setView(f.role === 'inbox' ? { account: FEEDS } : { account: FEEDS, folder: f.path }),
     })),
-  ]
+  ])
   commandsRef.current = commands
 
   // The list, in place of the reader, or beside it where mail opens to its right or below it; over it, the splits of an

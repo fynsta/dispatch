@@ -6,6 +6,7 @@ import { CertificateSettings } from './Certificate'
 import { PgpSettings } from './PgpKey'
 import { LANGUAGES, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
+import { rank } from './meaning'
 import { computer, system } from './platform'
 
 export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'writing' | 'identities' | 'views' | 'searches' | 'ai' | 'server' | 'advanced'
@@ -100,13 +101,10 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
 type Entry = (typeof INDEX)[number]
 const sectionLabel = (entry: Entry) => t(SECTIONS.find((s) => s.id === entry.section)!.label)
 
-/** The settings whose words, in the language shown or in English, hold each word of `query`; those named by it first. */
+/** The settings whose words, in the language shown or in English, or what they mean (`meaning.ts`), fit each word of `query`; those named by it first. */
 export function findSettings(query: string): Entry[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return []
-  const named = (e: Entry) => t(e.label).toLowerCase()
-  const hay = (e: Entry) => `${named(e)} ${e.label.toLowerCase()} ${e.also ?? ''} ${sectionLabel(e).toLowerCase()}`
-  return INDEX.filter((e) => words.every((w) => hay(e).includes(w))).sort((a, b) => Number(!named(a).includes(words[0])) - Number(!named(b).includes(words[0])))
+  if (!query.trim()) return []
+  return rank(INDEX, query, (e) => ({ name: t(e.label), group: sectionLabel(e), also: `${e.label} ${e.also ?? ''}` })).map((f) => f.item)
 }
 
 /**

@@ -15,6 +15,9 @@ describe('Settings search', () => {
     expect(findSettings('mail read')[0].label).toBe('Mark mail read')
     expect(findSettings('mail zzzz')).toEqual([])
     expect(findSettings('spell')[0].label).toBe('Check spelling as you type')
+    expect(findSettings('vacation')[0].label).toBe('Days off')
+    expect(findSettings('rules')[0].label).toBe('Saved searches')
+    expect(findSettings('apperance')[0].section).toBe('appearance')
   })
 
   it('lists the results in place of the sections, and opens the one picked in its section', () => {
