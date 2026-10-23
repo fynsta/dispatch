@@ -1,5 +1,6 @@
 import { FEEDS, formatPerson, type Message, type Person, type Summary } from './api'
 import { language, locale, t, tn } from './i18n'
+import { trackersIn, withoutTrackers } from './images'
 
 /** A message to print, and whether its images show in the reader, which is when they print too. */
 export type Printed = { summary: Summary; message: Message; images: boolean }
@@ -10,6 +11,8 @@ export type Printed = { summary: Summary; message: Message; images: boolean }
  * without scripts, that loads from the web only `allowed`: the addresses in the mail whose images are shown.
  */
 export function printDocument(subject: string, printed: Printed[]): { html: string; allowed: string[] } {
+  // Trackers print no more than they show.
+  printed = printed.map((p) => (p.message.html ? { ...p, message: { ...p.message, html: withoutTrackers(p.message.html, trackersIn(p.message.html)) } } : p))
   const shown = printed.filter((p) => p.images && p.message.html)
   const allowed = [...new Set(shown.flatMap((p) => remoteUrls(p.message.html!)))]
   // Nothing remote at all unless a message's images are shown; scripts never.

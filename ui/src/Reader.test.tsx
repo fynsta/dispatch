@@ -434,6 +434,36 @@ describe('HTML mail', () => {
     expect(onTrust).not.toHaveBeenCalled()
   })
 
+  it('says how many trackers it blocked, and never loads them, even with images shown', async () => {
+    const pixel = '<img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">'
+    const { message, bodies } = html(`<img src="https://images.example.com/a.png">${pixel}<img src="https://github.com/notifications/beacon/A.gif">`)
+    open([message], {}, bodies)
+    const count = await screen.findByText('2 trackers blocked')
+    expect(count).toHaveAttribute('title', 'Never loaded, even with images shown: SendGrid, GitHub')
+    expect(screen.getByText('Images are off to prevent tracking.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    const doc = frame().getAttribute('srcdoc')!
+    expect(doc).toContain('https://images.example.com/a.png')
+    expect(doc).not.toContain('sendgrid')
+    expect(doc).not.toContain('beacon')
+    expect(screen.getByText('2 trackers blocked')).toBeInTheDocument()
+  })
+
+  it('says trackers were blocked in mail from a sender whose images show', async () => {
+    const { message, bodies } = html('<p>Hi</p><img src="https://shop.us1.list-manage.com/track/open.php?u=1" width="1" height="1">')
+    open([message], { imagesFrom: ['@shop.example'] }, bodies)
+    expect(await screen.findByText('1 tracker blocked')).toHaveAttribute('title', 'Never loaded, even with images shown: Mailchimp')
+    expect(screen.queryByText(/Images are off/)).toBeNull()
+    expect(frame().getAttribute('srcdoc')).not.toContain('list-manage')
+  })
+
+  it('keeps images left off as boxes without their addresses', async () => {
+    const { message, bodies } = html('<img src="https://images.example.com/a.png">')
+    open([message], {}, bodies)
+    await screen.findByText(/Images are off/)
+    expect(frame().getAttribute('srcdoc')).toContain('<img data-blocked-src="https://images.example.com/a.png">')
+  })
+
   it('trusts the sender for good when asked', async () => {
     const { message, bodies } = html('<img src="https://images.example.com/a.png">')
     const { onTrust } = open([message], {}, bodies)

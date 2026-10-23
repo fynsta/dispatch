@@ -13,9 +13,10 @@ import { ReceiptAsk, ReceiptCard } from './Receipt'
 import { MessageInvite } from './Invite'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
-import { locale, t, tx } from './i18n'
+import { locale, t, tn, tx } from './i18n'
 import { titled, useKey } from './keys'
 import { trimQuote, trimTextQuote } from './quotes'
+import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
 
 /**
  * What the app asks of the reader: to take the keys it knows, which message they are on, and what to print: the
@@ -378,9 +379,15 @@ function MessageBody({
   const dark = useDarkScheme()
   // In the dark scheme HTML mail shows in dark colours, or as it was sent, when its own look is wanted or set to be.
   const [original, setOriginal] = useState(useAppearance().darkMail === false)
+  // Its trackers, which never load, and its HTML without them; see images.ts.
+  const trackers = useMemo(() => (message?.html ? trackersIn(message.html) : []), [message])
+  const html = useMemo(() => message?.html && withoutTrackers(message.html, trackers), [message, trackers])
+  // Images from the web shown one at a time while the rest are off, for now.
+  const [shownOne, setShownOne] = useState<string[]>([])
+  const showOne = (src: string) => setShownOne((shown) => (shown.includes(src) ? shown : [...shown, src]))
   // The earlier messages it quotes at its end, behind ••• until asked for; see quotes.ts.
   const [whole, setWhole] = useState(false)
-  const trimmed = useMemo(() => message && (message.html ? trimQuote(message.html, message.subject) : trimTextQuote(message.text, message.subject)), [message])
+  const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
   // The right-click menu of a file or a link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
 
@@ -409,14 +416,28 @@ function MessageBody({
 
   /** A link: open it, or copy it, or the address of a mailto: link. */
   function linkMenu(url: string, x: number, y: number) {
+    setMenu({ x, y, items: linkCommands(url) })
+  }
+
+  function linkCommands(url: string): Command[] {
     const group = t('Link')
     const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
+    return [
+      ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
+      { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
+    ]
+  }
+
+  /** An image left off: show it alone, or copy its address; and the link it is in, if it is in one. */
+  function imageMenu(src: string, x: number, y: number, link?: string) {
+    const group = t('Image')
     setMenu({
       x,
       y,
       items: [
-        ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
-        { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
+        { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
+        { id: 'image-copy', label: t('Copy image address'), group, run: () => void navigator.clipboard?.writeText(src).catch(() => {}) },
+        ...(link ? linkCommands(link) : []),
       ],
     })
   }
@@ -478,10 +499,11 @@ function MessageBody({
       {message.bounce && <BounceCard bounce={message.bounce} at={message.date} onFind={onFindMail} onShowEvent={onShowEvent} />}
       {message.receipt && <ReceiptCard receipt={message.receipt} onFind={onFindMail} />}
       {message.asksReceipt && !summary.draft && <ReceiptAsk summary={summary} message={message} />}
-      {message.html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(message.html) && (
+      {html && !trusted && !summary.draft && !isOwn(message.from) && hasRemoteContent(html) ? (
         <div className="images-off">
           <ImageOff size={15} />
           <span>{t('Images are off to prevent tracking.')}</span>
+          {trackers.length > 0 && <Trackers trackers={trackers} />}
           <span className="spacer" />
           <button className="link" onClick={onShowImages}>
             {t('Show')}
@@ -497,10 +519,17 @@ function MessageBody({
             </button>
           )}
         </div>
+      ) : (
+        trackers.length > 0 && (
+          <div className="images-off">
+            <ShieldCheck size={15} />
+            <Trackers trackers={trackers} />
+          </div>
+        )
       )}
-      {message.html ? (
+      {html ? (
         <div className="mail-frame">
-          <MailFrame html={(!whole && trimmed) || message.html} remote={trusted} dark={dark && !original} onLink={linkMenu} />
+          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -556,6 +585,16 @@ function MessageBody({
   )
 }
 
+/** How many trackers mail had, which never load, with who they count opened mail for when pointed at. */
+function Trackers({ trackers }: { trackers: Parameters<typeof trackersBy>[0] }) {
+  const by = trackersBy(trackers)
+  return (
+    <span className="trackers" title={t('Never loaded, even with images shown: {names}', { names: by.join(', ') })}>
+      {tn(by.length, '{n} tracker blocked', '{n} trackers blocked')}
+    </span>
+  )
+}
+
 /** Whether a message's images show: once asked for, or from senders or domains always allowed, or in a feed's items. */
 function imagesOn(summary: Summary, message: Message, imagesFrom: string[], shown = new Set<string>()) {
   // Feed items show their images at once: the user follows the site, and its pictures are much of what it posts.
@@ -607,6 +646,8 @@ const frameStyle = (dark: boolean, size: number) => {
   /* Mail sized to its frame would grow the frame it is measured by, without end. */
   html, body { height: auto !important; min-height: 0 !important; }
   img { max-width: 100%; height: auto; }
+  /* An image left off keeps its place as a box, shown on a click. */
+  img[data-blocked-src] { display: inline-block; min-width: 24px; min-height: 24px; border-radius: 4px; background: color-mix(in srgb, ${ink} 7%, transparent) url("data:image/svg+xml,${IMAGE_OFF(muted)}") center / 16px no-repeat; vertical-align: middle; cursor: pointer; }
   a { color: ${link}; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
   /* Mail wider than the frame scrolls under the app's thumb (styles.css). */
@@ -616,17 +657,45 @@ const frameStyle = (dark: boolean, size: number) => {
   ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, ${ink} 45%, transparent); }
 </style>`
 }
+// Lucide's image-off, in a colour of the frame's, for the box of an image left off.
+const IMAGE_OFF = (colour: string) =>
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"/><line x1="13.5" x2="6" y1="13.5" y2="21"/><line x1="18" x2="21" y1="12" y2="15"/><path d="M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"/><path d="M21 15V5a2 2 0 0 0-2-2H9"/></svg>`,
+  )
 // The size of mail's text, with the app's.
 const FRAME_TEXT = { small: 13, medium: 14, large: 16 }
 // Until images are allowed, the frame loads nothing from the web; what the message carries itself, as data: URIs, still shows.
-const NOTHING_REMOTE = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`
+// Images shown one at a time are let through by their addresses.
+const nothingRemote = (allowed: string[] = []) =>
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${allowed.map((source) => ` ${source}`).join('')}; style-src 'unsafe-inline'; font-src data:">`
 
-export function MailFrame({ html, remote, dark, onLink }: { html: string; remote: boolean; dark: boolean; onLink?: (url: string, x: number, y: number) => void }) {
+/**
+ * Mail in its frame. With images off, those from the web stay as boxes (images.ts), and `shown` are let through one by
+ * one: a click on a box not in a link shows it (`onShowImage`), a right-click offers to (`onImage`).
+ */
+export function MailFrame({
+  html,
+  remote,
+  shown,
+  dark,
+  onLink,
+  onImage,
+  onShowImage,
+}: {
+  html: string
+  remote: boolean
+  shown?: string[]
+  dark: boolean
+  onLink?: (url: string, x: number, y: number) => void
+  onImage?: (src: string, x: number, y: number, link?: string) => void
+  onShowImage?: (src: string) => void
+}) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
-  const page = useMemo(() => (dark ? darken(html) : html), [html, dark])
+  const off = useMemo(() => (remote ? null : imagesOff(html, shown)), [html, remote, shown])
+  const page = useMemo(() => (dark ? darken(off?.html ?? html) : (off?.html ?? html)), [html, off, dark])
   const size = FRAME_TEXT[useAppearance().textSize ?? 'medium']
-  const srcDoc = (remote ? '' : NOTHING_REMOTE) + frameStyle(dark, size) + page
+  const srcDoc = (off ? nothingRemote(off.allowed) : '') + frameStyle(dark, size) + page
   // The documents the frame's size already follows.
   const fitted = useRef(new WeakSet<Document>())
 
@@ -663,13 +732,21 @@ export function MailFrame({ html, remote, dark, onLink }: { html: string; remote
     else measure()
     // Keys typed while the mail has focus still reach the app's shortcuts.
     doc.onkeydown = (e) => window.dispatchEvent(new KeyboardEvent('keydown', e))
-    // A right-click on a link in the mail shows its menu, at the pointer's place in the window; elsewhere it shows none.
+    // A right-click on an image left off or a link in the mail shows its menu, at the pointer's place in the window;
+    // elsewhere it shows none.
     doc.oncontextmenu = (e) => {
-      const link = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-      if (!link || !onLink) return
-      e.preventDefault()
+      const target = e.target as Element | null
+      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       const at = frame.current!.getBoundingClientRect()
-      onLink(link.href, at.left + e.clientX, at.top + e.clientY)
+      if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
+      else if (link && onLink) (e.preventDefault(), onLink(link.href, at.left + e.clientX, at.top + e.clientY))
+    }
+    // A click on an image left off shows it, unless it is a link, which opens as it would with the image there.
+    doc.onclick = (e) => {
+      const target = e.target as Element | null
+      const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
+      if (image && onShowImage && !target!.closest('a[href]')) (e.preventDefault(), onShowImage(image))
     }
   }
 

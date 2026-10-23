@@ -236,7 +236,8 @@ for (const m of seed.messages ?? []) {
   headers.push(...(m.headers ?? []))
   const crlf = (text = '') => text.replace(/\r?\n/g, '\r\n')
   const parts = [['text/plain; charset=utf-8', m.text]]
-  if (m.html) parts.push(['text/html; charset=utf-8', m.html])
+  // `{web}` in HTML is the stand-in for the web's images (feeds.mjs).
+  if (m.html) parts.push(['text/html; charset=utf-8', m.html.replaceAll('{web}', `${DEMO_FEEDS}/web`)])
   if (m.calendar) parts.push(['text/calendar; charset=utf-8; method=REQUEST', m.calendar])
   if (m.invite) parts.push(['text/calendar; charset=utf-8; method=REQUEST', vevent({ organizer: m.from.match(/<(.*)>/)?.[1], attendees: [{ address: email }], ...m.invite }, 'REQUEST')])
   // `images` (each a `cid`, its `type` and its `base64` or `text`) are parts of the HTML's own, as multipart/related carries them.

@@ -1932,6 +1932,17 @@ main {
   text-decoration: underline;
 }
 
+/* How many trackers were blocked, which ones when pointed at. */
+.images-off .trackers {
+  cursor: default;
+  white-space: nowrap;
+}
+
+.images-off > span + .trackers::before {
+  content: '·';
+  margin-right: var(--s2);
+}
+
 .caution {
   display: flex;
   align-items: flex-start;

@@ -142,6 +142,8 @@ curl -s "http://127.0.0.1:$web/api/v1/messages" | node -e '
 [[ -n $dispatch ]] && { echo "What the Dispatch server holds:"
 curl -s -H "x-dispatch-token: $servertoken" "http://127.0.0.1:$serverport/api/accounts" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(`  accounts: ${JSON.parse(s).map((a) => a.email).join(", ") || "none"}`))'
 curl -s -H "x-dispatch-token: $servertoken" "http://127.0.0.1:$serverport/api/link/jobs" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => console.log(`  jobs: ${JSON.parse(s).map((j) => `${j.kind} at ${j.at}`).join(", ") || "none"}`))'; }
+web_asked=$(curl -s "http://127.0.0.1:$feedport/web/requested")
+[[ $web_asked != '[]' && -n $web_asked ]] && { echo "Images mail loaded from the web (feeds.mjs):"; echo "$web_asked" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => JSON.parse(s).forEach((p) => console.log(`  ${p}`)))'; }
 [[ -d "$work/saved/Downloads" ]] && { echo "Files saved in Downloads:"; ls -1 "$work/saved/Downloads" | while read -r f; do echo "  $f"; done; }
 echo "Video: $out"
 echo "Stills: ${out:r}-sheet.jpg"

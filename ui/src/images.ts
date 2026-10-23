@@ -1,0 +1,132 @@
+/*
+ * What mail would load from the web. Trackers, images there only to tell the sender the mail was opened, are found and
+ * never loaded, even with images shown; the other images, while images are off, stay as boxes that show one at a time.
+ */
+
+/** An image that tells whoever sent the mail it was opened, and the company that counts it, or the site where it isn't known. */
+export type Tracker = { url: string; by: string }
+
+// Those who count mail opened, by their hosts and, where the host serves other images too, by the path of their pixel.
+const KNOWN: [host: RegExp, by: string, path?: RegExp][] = [
+  [/(?:^|\.)list-manage\.com$/, 'Mailchimp', /\/track\/open/],
+  [/(?:^|\.)mcusercontent\.com$/, 'Mailchimp', /\/track\/open/],
+  [/(?:^|\.)sendgrid\.net$/, 'SendGrid', /\/wf\/open|\/trk/],
+  [/(?:^|\.)(?:hubspot|hubspotemail|hubspotlinks|hs-analytics|sidekickopen\d*)\.(?:com|net)$/, 'HubSpot', /\/(?:__ptq\.gif|e\d*\/|o\/|Ctc\/|track)/],
+  [/(?:^|\.)mailtrack\.io$/, 'Mailtrack'],
+  [/(?:^|\.)superhuman\.com$/, 'Superhuman', /^\/[^/]+$/],
+  [/(?:^|\.)yesware\.com$/, 'Yesware'],
+  [/(?:^|\.)mailfoogae\.appspot\.com$/, 'Streak'],
+  [/(?:^|\.)mixmax\.com$/, 'Mixmax', /\/(?:api\/)?track/],
+  [/(?:^|\.)exct\.net$/, 'Salesforce', /open/i],
+  [/(?:^|\.)rs6\.net$/, 'Constant Contact', /\/on\.jsp/],
+  [/(?:^|\.)(?:createsend\d*|cmail\d+)\.com$/, 'Campaign Monitor', /\/t\//],
+  [/(?:^|\.)(?:intercom-mail\.com|intercom\.io)$/, 'Intercom', /\/(?:o|open|q)\//],
+  [/(?:^|\.)customer\.io$/, 'Customer.io', /\/e\/o\//],
+  [/(?:^|\.)pstmrk\.it$/, 'Postmark'],
+  [/(?:^|\.)awstrack\.me$/, 'Amazon SES', /\/I0\//],
+  [/(?:^|\.)klaviyomail\.com$|(?:^|\.)klclick\d*\.com$/, 'Klaviyo', /open|\/o\//],
+  [/(?:^|\.)(?:sendibt\d*|sendibw\d*|sendibm\d*)\.com$/, 'Brevo'],
+  [/(?:^|\.)mailgun\.(?:org|net)$/, 'Mailgun', /\/o\//],
+  [/(?:^|\.)substack\.com$/, 'Substack', /\/o\//],
+  [/(?:^|\.)mlsend\.com$/, 'MailerLite', /\/o\//],
+  [/(?:^|\.)google-analytics\.com$/, 'Google Analytics'],
+  [/(?:^|\.)facebook\.com$/, 'Facebook', /email_open_log_pic/],
+  [/(?:^|\.)linkedin\.com$/, 'LinkedIn', /\/emimp\//],
+  [/(?:^|\.)github\.com$/, 'GitHub', /\/notifications\/beacon\//],
+  [/(?:^|\.)zendesk\.com$/, 'Zendesk', /\/tracking\/open/],
+  [/(?:^|\.)salesloft\.com$/, 'Salesloft', /\/t\//],
+  [/(?:^|\.)outreach\.io$/, 'Outreach', /\/(?:api\/)?(?:t|o)\//],
+]
+// The paths open-tracking pixels go by wherever they are served from.
+const OPEN_PATH = /\/(?:track(?:ing)?\/open|wf\/open|open\.(?:php|aspx|gif)|e\/o\/|beacon|pixel(?:\.gif|\.png)?)(?:[/?.]|$)/i
+// An image this small shows nothing; one that is there must be there to be loaded.
+const TINY = 2
+
+const IMG = /<img\b[^>]*>/gi
+const REMOTE = /^\s*(?:https?:)?\/\//i
+
+/** An `<img>` tag's attributes, read by the browser's own parser into a template, which loads nothing. */
+function imageOf(tag: string) {
+  const template = document.createElement('template')
+  template.innerHTML = tag
+  return template.content.querySelector('img')
+}
+
+/** The trackers in HTML mail, each address once. */
+export function trackersIn(html: string): Tracker[] {
+  const found = new Map<string, Tracker>()
+  for (const [tag] of html.matchAll(IMG)) {
+    const img = imageOf(tag)
+    const src = img?.getAttribute('src') ?? ''
+    if (!img || !REMOTE.test(src) || found.has(src)) continue
+    const by = trackerOf(src, img)
+    if (by) found.set(src, { url: src, by })
+  }
+  return [...found.values()]
+}
+
+/** Who counts an image as mail opened: a company known to, or the site of an image too small or hidden to be seen. */
+function trackerOf(src: string, img: HTMLImageElement) {
+  let url: URL
+  try {
+    url = new URL(src.trim(), 'https://example.invalid')
+  } catch {
+    return null
+  }
+  const host = url.hostname.toLowerCase()
+  const known = KNOWN.find(([name, , path]) => name.test(host) && (!path || path.test(url.pathname + url.search)))
+  if (known) return known[1]
+  return OPEN_PATH.test(url.pathname) || unseen(img) ? siteOf(host) : null
+}
+
+/** Whether an image would not be seen: hidden, or no more than a pixel or two on each side it says. */
+function unseen(img: HTMLImageElement) {
+  const style = img.style
+  if (img.hidden || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return true
+  const sides = [img.getAttribute('width') || style.width, img.getAttribute('height') || style.height].filter(Boolean).map((side) => parseFloat(side!))
+  return sides.length > 0 && sides.every((side) => side <= TINY)
+}
+
+/** A host's site, its last two names: email.shop.example → shop.example; an address by number as it is. */
+const siteOf = (host: string) => (/^[\d.]+$|:/.test(host) ? host : host.split('.').slice(-2).join('.'))
+
+/** The companies behind trackers, each once, as "Mailchimp and GitHub" would list them. */
+export const trackersBy = (trackers: Tracker[]) => [...new Set(trackers.map((tracker) => tracker.by))]
+
+/** HTML mail without its trackers' images, which then nothing ever loads. */
+export function withoutTrackers(html: string, trackers: Tracker[]) {
+  if (!trackers.length) return html
+  const urls = new Set(trackers.map((tracker) => tracker.url))
+  return html.replace(IMG, (tag) => (urls.has(imageOf(tag)?.getAttribute('src') ?? '') ? '' : tag))
+}
+
+/**
+ * HTML mail with its images off: images from the web keep their place, as boxes, but lose their addresses, kept as
+ * `data-blocked-src`, unless they are among `shown`. `allowed` are what the frame's policy then lets load: those images
+ * alone, by their addresses without their queries, as a policy matches them.
+ */
+export function imagesOff(html: string, shown: string[] = []): { html: string; allowed: string[] } {
+  const allowed = new Set<string>()
+  const off = html.replace(IMG, (tag) => {
+    const src = imageOf(tag)?.getAttribute('src') ?? ''
+    const one = shown.includes(src) && sourceOf(src)
+    if (one) one.forEach((source) => allowed.add(source))
+    // A shown image loads its one address, not the others of its srcset.
+    return tag.replace(one ? /\b(srcset)(\s*=)/gi : /\b(src|srcset)(\s*=\s*["']?\s*(?:https?:)?\/\/)/gi, 'data-blocked-$1$2')
+  })
+  return { html: off, allowed: [...allowed] }
+}
+
+/** An image's address as a Content-Security-Policy source: its scheme, host and path, with what would end a source escaped. */
+function sourceOf(src: string): string[] | null {
+  if (!REMOTE.test(src)) return null
+  try {
+    const url = new URL(src.trim(), 'https://example.invalid')
+    const path = url.pathname.replace(/[;,']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    const where = `//${url.host}${path}`
+    // Without a scheme of its own, it loads by the page's.
+    return /^\s*\/\//.test(src) ? [`http:${where}`, `https:${where}`] : [`${url.protocol}${where}`]
+  } catch {
+    return null
+  }
+}

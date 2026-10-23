@@ -118,13 +118,20 @@ describe('HTML mail on the page', () => {
 
   it('loads the images of mail whose images are shown, and only those', () => {
     const shown = printed({ html: '<img src="https://images.example/a.png?w=600&amp;h=400"><a href="https://shop.example/sale">Shop</a>' }, {}, true)
-    const off = printed({ html: '<img src="https://track.example/pixel.gif">' })
+    const off = printed({ html: '<img src="https://images.example/b.png">' })
     const { html, allowed } = printDocument('Sale', [shown, off])
     expect(allowed).toEqual(['https://images.example/a.png?w=600&h=400', 'https://shop.example/sale'])
     expect(policyOf(html)).toContain('img-src data: blob: http: https:')
     const [first, second] = mailOf(html)
     expect(first).toContain('<img src="https://images.example/a.png?w=600&amp;h=400">')
-    expect(second).toContain('data-blocked-src="https://track.example/pixel.gif"')
+    expect(second).toContain('data-blocked-src="https://images.example/b.png"')
+  })
+
+  it('never loads trackers, even of mail whose images are shown', () => {
+    const shown = printed({ html: '<img src="https://images.example/a.png"><img src="https://u1.ct.sendgrid.net/wf/open?upn=a" width="1" height="1">' }, {}, true)
+    const { html, allowed } = printDocument('Sale', [shown])
+    expect(allowed).toEqual(['https://images.example/a.png'])
+    expect(html).not.toContain('sendgrid')
   })
 })
 
