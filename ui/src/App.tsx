@@ -137,6 +137,8 @@ type ServerEvent =
   | { type: 'open'; id: string; accountId?: string; messageId?: string | null; split?: string }
   | { type: 'scheduled' }
   | { type: 'outbox' }
+  // An account changed by itself, as a shared mailbox when sending from it was refused.
+  | { type: 'accounts' }
   | { type: 'notice'; text: string }
   // The Dispatch server answered, or didn't, as this Mac handed it what changed: booking may have come or gone.
   | { type: 'server' }
@@ -703,6 +705,8 @@ export function App() {
       if (event.type === 'kept' && viewRole === 'drafts') load()
     } else if (event.type === 'outbox') {
       refreshOutbox()
+    } else if (event.type === 'accounts') {
+      refreshAccounts()
     } else if (event.type === 'notice') {
       notify(event.text, false, 6000)
     } else if (event.type === 'server') {

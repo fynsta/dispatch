@@ -1329,6 +1329,25 @@ describe('asking before sending', () => {
     expect(asked()).toBeNull()
   })
 
+  it('asks before sending from a shared mailbox Exchange last refused, and sends anyway on ↵', async () => {
+    const info = { ...account('s1', 'info@work.org', 'Info'), via: 'a2', sendRefused: '2026-10-24T10:00:00.000Z' }
+    const { onSend } = open({ accountId: 's1', to: 'anna@example.com', subject: 'Invoice', text: 'Here it is.' }, { accounts: [me, info] })
+    send()
+    expect(asked()).toHaveAccessibleName('Sending was refused')
+    expect(asked()).toHaveTextContent('Exchange refused your last message from info@work.org')
+    expect(onSend).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+  })
+
+  it('doesn’t ask once a message from the shared mailbox went, or from another address', async () => {
+    const info = { ...account('s1', 'info@work.org', 'Info'), via: 'a2' }
+    const { onSend } = open({ accountId: 's1', to: 'anna@example.com', subject: 'Invoice', text: 'Here it is.' }, { accounts: [me, info] })
+    send()
+    expect(asked()).toBeNull()
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
   it('sends anyway on ⌘↵ again', async () => {
     const { onSend } = open({ to: 'anna@example.com', subject: 'Folien', text: 'Anbei die Folien.' })
     send()

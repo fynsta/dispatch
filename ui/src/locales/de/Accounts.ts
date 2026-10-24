@@ -39,4 +39,5 @@ export default {
   'Checking…': 'Wird geprüft …',
   'Mail over IMAP': 'E-Mail über IMAP',
   Back: 'Zurück',
+  'Shared mailbox': 'Geteiltes Postfach',
 } satisfies Record<string, string>

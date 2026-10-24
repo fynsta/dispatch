@@ -14,6 +14,7 @@ import { isLocal, saveToSent } from './mail.js'
 import { accessToken } from './oauth.js'
 import * as pgp from './pgp.js'
 import { coverNote, protect } from './protect.js'
+import { sendRefused } from './shared.js'
 import * as smime from './smime.js'
 import { phrase, t } from './words.js'
 
@@ -238,7 +239,13 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
     const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {
       throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared') : error
     })
-    await sendMime(token, raw, account.email)
+    try {
+      await sendMime(token, raw, account.email)
+    } catch (error) {
+      if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
+      throw error
+    }
+    sendRefused(account, false)
     return log.info('send: sent', { account: account.id, via: 'graph', shared: true, recipients: recipients.length })
   }
   if (account.kind === 'microsoft') {

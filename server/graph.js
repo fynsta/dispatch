@@ -44,10 +44,13 @@ export async function sendMime(token, raw, shared) {
   if (response.ok) return
   const { error } = await response.json().catch(() => ({}))
   if (error?.code === 'ErrorSendAsDenied')
-    throw new Error(
-      shared
-        ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
-        : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
+    throw Object.assign(
+      new Error(
+        shared
+          ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
+          : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
+      ),
+      { code: 'ErrorSendAsDenied' },
     )
   throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
 }

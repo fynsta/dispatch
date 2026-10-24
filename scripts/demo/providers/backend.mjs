@@ -6,8 +6,8 @@
 // apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
 // and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai` and `feeds` are as
 // seed.mjs takes them, set through the server's own routes once it runs. `shared` are Microsoft shared mailboxes,
-// { email, name, members }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
-// Microsoft accounts) open, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
+// { email, name, members, send }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
+// Microsoft accounts) open, and send from unless `send` is false, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'

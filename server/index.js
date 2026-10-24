@@ -41,7 +41,7 @@ import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 import { contactGroups } from './groups.js'
-import { addShared, sharedOf } from './shared.js'
+import { addShared, onAccountsChanged, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
 import { withTasks } from './query.js'
 import * as reach from './reach.js'
@@ -646,6 +646,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     log.info('accounts: changed', { account: account.id })
     res.json(shown(account))
   })
+
+  // A shared mailbox's account changes by itself when sending from it is refused, or works again: the UI asks again.
+  onAccountsChanged(() => broadcast({ type: 'accounts' }))
 
   // A Microsoft shared mailbox, added through this account as an account of its own; see shared.js.
   app.post('/api/accounts/:id/shared', async (req, res) => {
@@ -2622,12 +2625,13 @@ const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete
 // account's tasks are.
 // With the addresses its S/MIME certificate and its PGP key are for, and whether they sign new mail, which the composer
 // starts from.
-const shown = ({ id, kind, via, name, email, label, color, calendar, tasks }) => {
+const shown = ({ id, kind, via, sendRefused, name, email, label, color, calendar, tasks }) => {
   const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
   return {
     id,
     kind,
     ...(via && { via }),
+    ...(sendRefused && { sendRefused }),
     name,
     email,
     label,

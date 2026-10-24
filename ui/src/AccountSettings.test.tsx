@@ -300,3 +300,13 @@ describe('shared mailboxes', () => {
     expect(screen.queryByRole('heading', { name: 'Shared mailboxes' })).toBeNull()
   })
 })
+
+describe('a shared mailbox in its account’s settings', () => {
+  it('opens its own settings when clicked', async () => {
+    const info: Account = { id: 'a3', kind: 'microsoft', via: 'a2', name: 'Info', email: 'info@work.org' }
+    const onOpen = vi.fn()
+    render(<AccountSettings account={work} accounts={[home, work, info]} signature="" onSave={vi.fn()} onRemove={vi.fn()} onChanged={vi.fn()} onOpen={onOpen} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Settings for info@work.org' }))
+    expect(onOpen).toHaveBeenCalledWith('a3')
+  })
+})

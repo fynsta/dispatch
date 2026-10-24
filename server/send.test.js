@@ -3,7 +3,7 @@ import { createServer } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { anchor, authority } from '../test/smime.js'
-import { saveAccount, savePgp, saveSmime, setSecret, updateSettings } from './accounts.js'
+import { listAccounts, saveAccount, savePgp, saveSmime, setSecret, updateSettings } from './accounts.js'
 import { learn, learnKey } from './keys.js'
 import * as pgp from './pgp.js'
 import { coverNote, isLocked } from './protect.js'
@@ -496,6 +496,22 @@ describe('send', () => {
     expect(from).toBe('info@company.com')
     expect((await simpleParser(raw)).from.value).toEqual([{ name: 'Info', address: 'info@company.com' }])
     expect(createTransport).not.toHaveBeenCalled()
+  })
+
+  it('remembers when Exchange refuses to send from a shared mailbox, and forgets it once a message goes', async () => {
+    const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    const denied = Object.assign(new Error('Your organisation hasn’t let you send from info@company.com.'), { code: 'ErrorSendAsDenied' })
+    sendMime.mockRejectedValueOnce(denied)
+    await expect(send(shared, draft())).rejects.toBe(denied)
+    const refused = listAccounts().find((a) => a.id === shared.id).sendRefused
+    expect(refused).toMatch(/^\d{4}-\d\d-\d\dT/)
+    // Another failure says nothing of Send As, and leaves it as it was.
+    sendMime.mockRejectedValueOnce(new Error('Microsoft refused the message (500).'))
+    await expect(send(shared, draft())).rejects.toThrow('(500)')
+    expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBe(refused)
+    await send(shared, draft())
+    expect(listAccounts().find((a) => a.id === shared.id).sendRefused).toBeUndefined()
   })
 
   it('fails when the server refuses the message', async () => {

@@ -227,7 +227,8 @@ export function providers({ shared = [], outlookMail, accounts, contacts = {}, a
       const from = sending[1] ? decodeURIComponent(sending[1]) : email
       if (sending[1]) {
         if (!has(email, ['https://graph.microsoft.com/Mail.Send.Shared'])) return denied403()
-        if (!shared.find((m) => m.email === from)?.members.includes(email))
+        const mailbox = shared.find((m) => m.email === from)
+        if (!mailbox?.members.includes(email) || mailbox.send === false)
           return answer({ error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }, 403)
       } else if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
       outlookMail?.sent(from, Buffer.from(String(init.body), 'base64'))

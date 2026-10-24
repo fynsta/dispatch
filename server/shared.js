@@ -45,3 +45,20 @@ export async function addShared(parentId, email, name = '') {
 
 /** The shared mailboxes added through the account `id`, which go with it. */
 export const sharedOf = (id) => listAccounts().filter((a) => a.via === id)
+
+let accountsChanged = () => {}
+/** `listener` hears when a shared mailbox's account changes by itself, as when sending from it was refused. */
+export const onAccountsChanged = (listener) => (accountsChanged = listener)
+
+/**
+ * Remembers that Exchange refused to send from the shared mailbox (`refused`), as `sendRefused`, when, so the composer
+ * warns before the next message from it; or that a message went, which forgets it. No API says what a member may send
+ * as, so this is all Dispatch knows of it.
+ */
+export function sendRefused(account, refused) {
+  const current = listAccounts().find((a) => a.id === account.id)
+  if (!current?.via || Boolean(current.sendRefused) === refused) return
+  saveAccount({ ...current, sendRefused: refused ? new Date().toISOString() : undefined })
+  log.info(refused ? 'shared: sending was refused' : 'shared: sending works again', { account: current.id })
+  accountsChanged()
+}

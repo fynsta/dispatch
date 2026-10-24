@@ -5602,10 +5602,22 @@ summary {
   list-style: none;
 }
 
-.shared-mailboxes li {
-  display: flex;
-  align-items: center;
+.shared-mailboxes .account-row {
   gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: none;
+}
+
+.shared-mailboxes .account-row:not(:disabled):hover {
+  background: var(--selected);
+}
+
+.shared-mailboxes .account-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .shared-add {

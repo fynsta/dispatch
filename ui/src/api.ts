@@ -15,6 +15,8 @@ export type Account = {
   kind: 'google' | 'microsoft' | 'password'
   /** A Microsoft shared mailbox's: the ID of the Microsoft account it opens through, which has Full Access to it. */
   via?: string
+  /** When Exchange last refused to send from a shared mailbox, until a message from it goes. */
+  sendRefused?: string
   name: string
   email: string
   label?: string

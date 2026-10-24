@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AllowAccess, Permissions } from './Access'
 import { api, COLORS, hueOf, shortName, type Account } from './api'
@@ -16,7 +16,7 @@ const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
  * A Microsoft account's shared mailboxes, each an account of its own that opens through this one, and a field to add one
  * by its address. Where Microsoft hasn't allowed shared mailboxes yet, it offers to sign in again for them, then adds it.
  */
-function SharedMailboxes({ account, accounts, onChanged }: { account: Account; accounts: Account[]; onChanged: () => void }) {
+function SharedMailboxes({ account, accounts, onChanged, onOpen }: { account: Account; accounts: Account[]; onChanged: () => void; onOpen?: (id: string) => void }) {
   const [address, setAddress] = useState('')
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
@@ -48,8 +48,11 @@ function SharedMailboxes({ account, accounts, onChanged }: { account: Account; a
         <ul className="shared-mailboxes">
           {shared.map((a) => (
             <li key={a.id}>
-              <AccountBadge account={a} />
-              <span>{a.label || a.email}</span>
+              <button type="button" className="account-row" disabled={!onOpen} onClick={() => onOpen?.(a.id)} aria-label={t('Settings for {name}', { name: a.label || a.email })}>
+                <AccountBadge account={a} />
+                <span>{a.label || a.email}</span>
+                {onOpen && <ChevronRight size={15} className="chevron" />}
+              </button>
             </li>
           ))}
         </ul>
@@ -94,6 +97,7 @@ export function AccountSettings({
   onMailbox,
   onRemove,
   onChanged,
+  onOpen,
 }: {
   account: Account
   accounts: Account[]
@@ -104,6 +108,8 @@ export function AccountSettings({
   onRemove: () => void
   /** The accounts changed, as when a shared mailbox was added. */
   onChanged?: () => void
+  /** Opens another account's settings, as a shared mailbox's from its account's. */
+  onOpen?: (id: string) => void
 }) {
   const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
   const shared = accounts.filter((a) => a.via === account.id)
@@ -216,7 +222,7 @@ export function AccountSettings({
         </>
       )}
 
-      {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} />}
+      {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} onOpen={onOpen} />}
 
       <div className="danger-zone">
         <button type="button" className="ghost danger" onClick={() => setRemoving(true)}>

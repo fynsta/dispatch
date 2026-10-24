@@ -88,7 +88,7 @@ type Queued = { then: 'send'; done?: boolean } | { then: 'close' | 'window' } | 
  * What to ask about before a message goes, and whether it was to go now or at a time still to be picked; `done` that its
  * conversation is to be marked done as it goes.
  */
-type Asking = { about: 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
+type Asking = { about: 'refused' | 'attachment' | 'size' | 'documents' | 'subject'; then: 'send' | 'later'; done?: boolean }
 
 /** What Write with AI is asked to do, and the part of the text, from `start` to `end`, that what it writes takes the place of. */
 type Writing = { mode: WriteMode; start: number; end: number; tidy?: boolean }
@@ -620,8 +620,16 @@ export function Composer(props: Props) {
     return false
   }
 
-  /** Files more than the server takes, a file the text speaks of with none attached, then a missing subject: what to ask about before sending, if anything. */
+  // A shared mailbox Exchange last refused to send from, sending from its own address: it may refuse again.
+  const fromAccount = accounts.find((a) => a.id === draft.accountId)
+  const refused = fromAccount?.sendRefused && (!draft.from || draft.from.toLowerCase() === fromAccount.email) ? fromAccount : undefined
+
+  /**
+   * A shared mailbox that refused the last message, files more than the server takes, a file the text speaks of with none
+   * attached, then a missing subject: what to ask about before sending, if anything.
+   */
   function concern(): Asking['about'] | undefined {
+    if (!waived.current.has('refused') && refused) return 'refused'
     const attached = draft.attachments.some((a) => !a.cid) || arriving.length > 0
     if (!waived.current.has('size') && tooLarge && !uploading.length) return 'size'
     if (!waived.current.has('attachment') && !attached && mentionsAttachment(draft.text)) return 'attachment'
@@ -1342,12 +1350,30 @@ export function Composer(props: Props) {
             className="ask"
             role="alertdialog"
             aria-label={
-              asking.about === 'attachment' ? t('No attachment') : asking.about === 'size' ? t('Attachments too large') : asking.about === 'documents' ? t('Documents not shared') : t('No subject')
+              asking.about === 'refused'
+                ? t('Sending was refused')
+                : asking.about === 'attachment'
+                  ? t('No attachment')
+                  : asking.about === 'size'
+                    ? t('Attachments too large')
+                    : asking.about === 'documents'
+                      ? t('Documents not shared')
+                      : t('No subject')
             }
           >
-            {asking.about === 'subject' ? <TextCursorInput size={15} /> : asking.about === 'documents' ? <Link2 size={15} /> : <Paperclip size={15} />}
+            {asking.about === 'refused' ? (
+              <ShieldOff size={15} />
+            ) : asking.about === 'subject' ? (
+              <TextCursorInput size={15} />
+            ) : asking.about === 'documents' ? (
+              <Link2 size={15} />
+            ) : (
+              <Paperclip size={15} />
+            )}
             <span>
-              {asking.about === 'attachment'
+              {asking.about === 'refused'
+                ? t('Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.', { address: refused?.email ?? '' })
+                : asking.about === 'attachment'
                 ? t('The message mentions an attachment, but nothing is attached.')
                 : asking.about === 'size'
                   ? t('The attachments come to {size}, more than {limit}: it may come back undelivered.', { size: size(total), limit: size(limit) })
@@ -1372,7 +1398,7 @@ export function Composer(props: Props) {
                 <button className="ghost" onClick={() => void window.open(closed[0].link, '_blank', 'noreferrer')}>
                   <SquareArrowOutUpRight size={15} /> {t('Open it to share it')}
                 </button>
-              ) : asking.about === 'attachment' ? (
+              ) : asking.about === 'refused' ? null : asking.about === 'attachment' ? (
                 <button className="ghost" onClick={() => backTo('files')}>
                   <Paperclip size={15} /> {t('Add attachment')}
                 </button>

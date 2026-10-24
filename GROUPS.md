@@ -118,6 +118,10 @@ This is the case that matters most: at work and at universities, a team's addres
   top of the list on this Mac only.
 - **Who answered.** Mail sent on behalf of the mailbox carries a `Sender:`; the conversation shows *by Name* after the
   mailbox's name where it differs, so a team sees who replied. Send As leaves no trace, and Dispatch can't add one.
+- **What a member may do** can't be read: no API a member may use lists Send As or Send on Behalf rights, and Outlook's
+  IMAP has no ACL. Full Access shows by the mailbox opening. A send Exchange refuses (`ErrorSendAsDenied`) is remembered
+  on the account (`sendRefused`), and the composer asks before the next message from it; one that goes forgets it, so
+  rights granted later need nothing done.
 - **Errors in words.** Graph refuses with `ErrorSendAsDenied` (403) where Exchange won't let you send. Without Full
   Access the login fails: *Your organisation hasn't given you access to info@…*.
   Without Send As, sending tries again on behalf of the mailbox (From the mailbox, Sender you), and says so once; with

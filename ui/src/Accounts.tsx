@@ -127,7 +127,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
                   <div className="account-name">{accountName(a)}</div>
                   <div className="muted small">
                     {a.label ? `${a.email} · ` : ''}
-                    {KIND[a.kind]}
+                    {a.via ? t('Shared mailbox') : KIND[a.kind]}
                     {a.name && ` · ${a.name}`}
                   </div>
                 </div>
@@ -208,6 +208,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
               onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
               onChanged={onChanged}
+              onOpen={(id) => setStep({ name: 'settings', id })}
             />
           </>
         ) : (
