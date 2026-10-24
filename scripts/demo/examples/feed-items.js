@@ -1,8 +1,8 @@
-// What three feeds' items show: Substack's pictures, whose addresses have commas in them; a Daring Fireball linked post,
+// What four feeds' items show: Substack's pictures, whose addresses have commas in them; a Daring Fireball linked post,
 // whose page has too little to read to be its article, so the post shows as the feed sent it, below a card that leads
-// to the page it is about; and a web address that a
-// Bite Code note gives as text, a link. The seed's feeds are served on this Mac by feeds.mjs; Substack's pictures come
-// from its own servers.
+// to the page it is about; a web address that a Bite Code note gives as text, a link; and a Techmeme item, whose
+// headline's article is the page it is about. The seed's feeds are served on this Mac by feeds.mjs; Substack's pictures
+// come from its own servers.
 async ({ sleep, $, say, click, pointAt }) => {
   const seen = []
   const feedRow = (name) => [...document.querySelectorAll('.sidebar-feeds .item')].find((b) => b.querySelector('.name')?.textContent === name)
@@ -37,6 +37,13 @@ async ({ sleep, $, say, click, pointAt }) => {
   seen.push(`Bite Code: link ${link ? `to ${link.href}` : 'missing'}`)
   await pointAt(link)
   await say('A web address in a post is a link', 2600)
+  await pointAt(null)
+
+  await open('Techmeme', (d) => d.body?.textContent.includes('Dessa'))
+  const story = $('.linked-page')
+  seen.push(`Techmeme: card ${story ? `“${story.textContent}” to ${story.href}` : 'missing'}; title to ${$('.reader h1 .title-link')?.href}`)
+  await pointAt(story)
+  await say('A Techmeme item leads to the article its headline is about', 3000)
   await pointAt(null)
   return seen
 }

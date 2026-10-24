@@ -208,12 +208,29 @@ function readJsonFeed(text, url) {
  * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`. What it
  * says has its addresses made absolute against `base`, and the episode or video it carries, of `enclosures`, after it.
  */
-function entry({ id, title, author, date, link, external, html: said, base, enclosures = [] }) {
+function entry({ id, title, author, date, link, external: given, html: said, base, enclosures = [] }) {
   const html = linked(absoluteIn(said ?? '', base)) + enclosures.map((e) => player(e, said ?? '')).join('')
   const text = textFromHtml(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
+  const external = given ?? headline(html, title, link)
   // Known by the link it came with, as it was before links were kept without what they carry for tracking.
   return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: untracked(link) ?? null, ...(external && { external: untracked(external) }), html: html || null, text }
+}
+
+/**
+ * The article an item's headline links to, on another site than the item's own page, as Techmeme's items have it: a
+ * link whose words are the item's title, or the title without the source in brackets after it. Else nothing.
+ */
+function headline(html, title, link) {
+  if (!html || !title || !link) return null
+  // Its quotes may be curly in one and straight in the other, as Techmeme's are.
+  const plain = (text) => text.replace(/[“”„]/g, '"').replace(/[‘’]/g, "'")
+  const titles = [title, title.replace(/\s*\([^()]*\)$/, '')].map(plain)
+  for (const [, double, single, words] of html.matchAll(/<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = (double ?? single).replace(/&amp;/g, '&')
+    if (titles.includes(plain(clean(words))) && /^https?:\/\//i.test(href) && !onSite(href, link)) return href
+  }
+  return null
 }
 
 /**

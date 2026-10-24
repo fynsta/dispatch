@@ -105,6 +105,21 @@ describe('reading feeds', () => {
     expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
   })
 
+  it('takes the article a headline links to as the page elsewhere, as Techmeme’s items have it', () => {
+    const story = 'https://www.apollo.com/wealth/insights/no-signs-of-ai-payoff'
+    const said = `<A HREF="${story}"><IMG SRC="http://www.techmeme.com/261024/i9.jpg"></A>
+      <P><A HREF="https://www.techmeme.com/261024/p9#a261024p9" TITLE="Techmeme permalink"><IMG SRC="http://www.techmeme.com/img/pml.png"></A> Torsten Slok / <A HREF="https://www.apollo.com/">Apollo Global Management</A>:<BR>
+      <SPAN><B><A HREF="${story}">No &ldquo;financial payoff&rdquo; from AI outside of tech</A></B></SPAN>&nbsp; &mdash;&nbsp; Despite massive investments, none.</P>`
+    const techmeme = (title, link = 'https://www.techmeme.com/261024/p9#a261024p9') =>
+      `<?xml version="1.0"?><rss version="2.0"><channel><title>Techmeme</title><link>https://www.techmeme.com/</link><item><title>${title}</title><link>${link}</link><description><![CDATA[${said}]]></description></item></channel></rss>`
+    // Its title's quotes are straight, the headline's curly.
+    const [item] = readFeed(techmeme('No &quot;financial payoff&quot; from AI outside of tech (Torsten Slok/Apollo Global Management)'), 'https://www.techmeme.com/feed.xml').items
+    expect(item).toMatchObject({ link: 'https://www.techmeme.com/261024/p9#a261024p9', external: story })
+    // A link whose words aren't the title is only a link, and an item that is the article already is about nothing elsewhere.
+    expect(readFeed(techmeme('Something else'), 'https://www.techmeme.com/feed.xml').items[0].external).toBeUndefined()
+    expect(readFeed(techmeme('No “financial payoff” from AI outside of tech', story), 'https://www.techmeme.com/feed.xml').items[0].external).toBeUndefined()
+  })
+
   it('tells apart items a feed gives the same ID, by their links, else by their place, the first keeping its own', () => {
     const feed = readFeed(
       rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item>

@@ -50,6 +50,16 @@
           "html": "<p>Hacker reverse engineers his Samsung TV and finds on-board AI always listening</p>\n<p>https://www.reddit.com/r/antiai/comments/1xdv3e5/hacker_reverse_engineers_his_samsung_tv_and_finds/</p>\n<p>This is really nasty. People talking about being listened to by their phone because of targeted apps have been gaslighted for years.</p>"
         }
       ]
+    },
+    {
+      "title": "Techmeme",
+      "items": [
+        {
+          "title": "Block unveils Dessa, a \"true speech-to-speech\" AI model that it says runs locally on a MacBook Pro (Jay Peters/The Verge)",
+          "minutesAgo": 5,
+          "html": "<P>Jay Peters / <A HREF=\"https://www.theverge.com/\">The Verge</A>:<BR>\n<SPAN STYLE=\"font-size:1.3em;\"><B><A HREF=\"https://www.theverge.com/ai-artificial-intelligence/1017906/jack-dorsey-block-dessa-ai-voice-speech\">Block unveils Dessa, a &ldquo;true speech-to-speech&rdquo; AI model that it says runs locally on a MacBook Pro</A></B></SPAN>&nbsp; &mdash;&nbsp; Block is releasing a voice model that listens and answers without turning speech into text first.</P>"
+        }
+      ]
     }
   ]
 }
