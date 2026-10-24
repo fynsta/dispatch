@@ -85,6 +85,8 @@ type Props = {
   onUnsubscribe?: () => void
   /** A feed's item's page to open, as ⇧O does; without it, the link opens as any other. */
   onOpenLink?: (url: string) => void
+  /** A link to open in the browser behind Dispatch, from its right-click menu, where the browser can be kept behind. */
+  onOpenBehind?: (url: string) => void
   /** An invitation's title clicked, to show its day in the calendar; without it, the title is only text. */
   onShowInvite?: (invite: Invite) => void
   /** Remove from calendar clicked on a called-off invitation whose event is still there. */
@@ -103,7 +105,9 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+  // The right-click menu of the item's title, a link to its page.
+  const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
   const byTime = conversation ?? thread.messages
   const newest = byTime.at(-1)!
@@ -352,6 +356,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
               rel="noopener noreferrer"
               title={titled(t('Open in the browser'), key('browser'))}
               onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(thread.latest.link!))}
+              onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: linkCommands(thread.latest.link!, onOpenBehind) }))}
             >
               {thread.subject || t('(no subject)')}
             </a>
@@ -486,7 +491,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenBehind={onOpenBehind} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>
@@ -526,6 +531,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
           </button>
         )}
       </article>
+      {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
     </div>
   )
 }
@@ -534,6 +540,17 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
  * Who signed a message and that it was encrypted, in a quiet line while all holds; what doesn't hold, a signature or what
  * couldn't be decrypted, as a caution.
  */
+/** A link's right-click menu: open it, in the browser's front or behind Dispatch, or copy it, or the address of a mailto: link. */
+function linkCommands(url: string, onOpenBehind?: (url: string) => void): Command[] {
+  const group = t('Link')
+  const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
+  return [
+    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
+    ...(address || !onOpenBehind ? [] : [{ id: 'link-behind', label: t('Open behind Dispatch'), group, run: () => onOpenBehind(url) }]),
+    { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
+  ]
+}
+
 export function SecurityNote({ security: { signed, encrypted } }: { security: Security }) {
   const problems = [
     signed && !signed.ok && t('The signature doesn’t hold. {problem}', { problem: signed.problem ?? '' }),
@@ -585,6 +602,7 @@ function MessageBody({
   onQuickLook,
   onSaveAll,
   onOpenLink,
+  onOpenBehind,
   onShowInvite,
   onRemoveInvite,
   calendarVersion,
@@ -606,6 +624,7 @@ function MessageBody({
   onQuickLook: Props['onQuickLook']
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
+  onOpenBehind: Props['onOpenBehind']
   onShowInvite: Props['onShowInvite']
   onRemoveInvite: Props['onRemoveInvite']
   calendarVersion: Props['calendarVersion']
@@ -655,18 +674,8 @@ function MessageBody({
     })
   }
 
-  /** A link: open it, or copy it, or the address of a mailto: link. */
   function linkMenu(url: string, x: number, y: number) {
-    setMenu({ x, y, items: linkCommands(url) })
-  }
-
-  function linkCommands(url: string): Command[] {
-    const group = t('Link')
-    const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
-    return [
-      ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
-      { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
-    ]
+    setMenu({ x, y, items: linkCommands(url, onOpenBehind) })
   }
 
   /** An image left off: show it alone, or copy its address; and the link it is in, if it is in one. */
@@ -678,7 +687,7 @@ function MessageBody({
       items: [
         { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
         { id: 'image-copy', label: t('Copy image address'), group, run: () => void navigator.clipboard?.writeText(src).catch(() => {}) },
-        ...(link ? linkCommands(link) : []),
+        ...(link ? linkCommands(link, onOpenBehind) : []),
       ],
     })
   }
@@ -714,13 +723,14 @@ function MessageBody({
           rel="noopener noreferrer"
           title={titled(t('Open in the browser'), key('browser'))}
           onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.link!))}
+          onContextMenu={(e) => (e.preventDefault(), linkMenu(message.link!, e.clientX, e.clientY))}
         >
           {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(message.link)}</span> })}
           <ArrowUpRight size={14} />
         </a>
       )}
       {message.action && (
-        <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))}>
+        <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))} onContextMenu={(e) => (e.preventDefault(), linkMenu(message.action!.url, e.clientX, e.clientY))}>
           {tx('{action} on {site}', { action: message.action.name || t('View page'), site: <span key="site" className="host">{hostOf(message.action.url)}</span> })}
           <ArrowUpRight size={14} />
         </a>
@@ -898,6 +908,19 @@ const frameStyle = (dark: boolean, size: number) => {
   ::highlight(find) { background-color: ${link}38; }
   ::highlight(find-current) { background-color: ${link}80; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
+  /* Footnotes, as Substack, Markdown and WordPress mark them: a small raised number in the text, and the notes at the end
+     each beside its number, both links to the other (goTo). A sup around a number is undone, as the number raises itself. */
+  sup:has(> a[href^="#"]:only-child) { vertical-align: baseline; font-size: 1em; line-height: 0; }
+  :is(a.footnote-anchor, a.footnote-ref, a[role="doc-noteref"], sup > a[href^="#"], a.footnote-number) { display: inline-block; min-width: 1.6em; padding: 0 .35em; box-sizing: border-box; border-radius: 999px; background: color-mix(in srgb, ${link} 14%, transparent); font-size: .7em; font-weight: 600; line-height: 1.6; text-align: center; text-decoration: none; }
+  :is(a.footnote-anchor, a.footnote-ref, a[role="doc-noteref"], sup > a[href^="#"]) { position: relative; top: -.5em; margin: 0 .15em; }
+  .footnote { display: flex; gap: .6em; align-items: baseline; margin: .6em 0; border-radius: 6px; font-size: .9em; color: ${muted}; }
+  :not(.footnote) + .footnote { margin-top: 2em; padding-top: 1.2em; border-top: 1px solid ${line}; border-radius: 0; }
+  .footnote-content > :first-child { margin-top: 0; }
+  .footnote-content > :last-child { margin-bottom: 0; }
+  a.dispatch-back { margin-left: .3em; text-decoration: none; }
+  /* Where a link in the mail went, for a moment. */
+  .dispatch-arrived { animation: dispatch-arrived 1.6s ease-out; }
+  @keyframes dispatch-arrived { from { background-color: ${link}40; } }
   /* Mail wider than the frame scrolls under the app's thumb (styles.css). */
   ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
@@ -977,6 +1000,7 @@ export function MailFrame({
     if (!doc?.body || fitted.current.has(doc)) return
     fitted.current.add(doc)
     keepHeights(doc)
+    backArrows(doc)
     // Measured again whenever the mail changes size: an image or a font arrives, or the frame narrows and its text wraps.
     const view = doc.defaultView as (Window & typeof globalThis) | null
     if (view?.ResizeObserver) new view.ResizeObserver(measure).observe(doc.body)
@@ -987,7 +1011,7 @@ export function MailFrame({
     // elsewhere it shows none.
     doc.oncontextmenu = (e) => {
       const target = e.target as Element | null
-      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      const link = target?.closest?.('a[href]:not([href^="#"])') as HTMLAnchorElement | null
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       const at = frame.current!.getBoundingClientRect()
       if (image && onImage) (e.preventDefault(), onImage(image, at.left + e.clientX, at.top + e.clientY, link?.href))
@@ -996,6 +1020,10 @@ export function MailFrame({
     // A click on an image left off shows it, unless it is a link, which opens as it would with the image there.
     doc.onclick = (e) => {
       const target = e.target as Element | null
+      // A link to a place in the mail, as a footnote and the way back from it are, goes there; in the frame it would load
+      // the app's own page.
+      const place = target?.closest?.('a[href^="#"]')
+      if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage && !target!.closest('a[href]')) (e.preventDefault(), onShowImage(image))
     }
@@ -1013,6 +1041,38 @@ export function MailFrame({
       onLoad={fit}
     />
   )
+}
+
+/** The place in the mail a link to `#id` names, scrolled to the middle of the reader, and shown there for a moment: a
+ * footnote as a whole, rather than its number. */
+export function goTo(doc: Document, id: string) {
+  let name = id
+  try {
+    name = decodeURIComponent(id)
+  } catch {}
+  const place = name ? (doc.getElementById(name) ?? doc.getElementsByName(name)[0]) : null
+  if (!place) return
+  const still = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  place.scrollIntoView?.({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+  const shown = place.closest('.footnote') ?? place
+  shown.classList.remove('dispatch-arrived')
+  void (shown as HTMLElement).offsetWidth
+  shown.classList.add('dispatch-arrived')
+}
+
+/** Substack's notes go back to the text only from their numbers: each gets a ↩ at its end too, as Markdown's notes have. */
+export function backArrows(doc: Document) {
+  for (const note of doc.querySelectorAll('.footnote')) {
+    const number = note.querySelector(':scope > a.footnote-number[href^="#"]')
+    if (!number || note.querySelector('a.dispatch-back, a.footnote-backref, a[role="doc-backlink"]')) continue
+    const back = doc.createElement('a')
+    back.className = 'dispatch-back'
+    back.href = number.getAttribute('href')!
+    back.textContent = '↩'
+    back.setAttribute('aria-label', t('Back to the text'))
+    const content = note.querySelector('.footnote-content') ?? note
+    ;(content.lastElementChild ?? content).append(back)
+  }
 }
 
 // Mail wider than this shrinks no further, and scrolls sideways instead, as its text would be too small to read.

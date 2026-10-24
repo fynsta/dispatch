@@ -5,7 +5,7 @@ import { account, day, FakeServer, mail, Refusal } from '../../test/fake-backend
 import type { Message, Summary } from './api'
 import { applyAppearance } from './appearance'
 import { bodyStore } from './bodies'
-import { keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
+import { backArrows, keepHeights, Reader, SecurityNote, type ReaderControl } from './Reader'
 import { threadsOf } from './threads'
 
 // The window that opens the UI hands it the server's token, which links to attachments carry.
@@ -366,6 +366,26 @@ describe('a message', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith('https://example.com/page')
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('opens a menu on a right-click on the title of a feed’s item, to open its page in front or behind Dispatch, or copy it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+    const onOpenBehind = vi.fn()
+    open([mail({ subject: 'Senate splits', link: 'https://www.natesilver.net/p/splits' })], { onOpenBehind })
+    fireEvent.contextMenu(await screen.findByRole('link', { name: 'Senate splits' }))
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Open behind Dispatch', 'Copy link'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open behind Dispatch' }))
+    expect(onOpenBehind).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'Senate splits' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
+    expect(writeText).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
+  })
+
+  it('offers no Open behind Dispatch where the browser can’t be kept behind', async () => {
+    open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { text: 'Read https://example.com/page.' } })
+    fireEvent.contextMenu(await screen.findByRole('link', { name: 'https://example.com/page' }))
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Copy link'])
   })
 
   it('offers no Save all under one attachment', async () => {
@@ -730,6 +750,40 @@ describe('find', () => {
     key('Escape')
     expect(bar()).toBeNull()
     expect(marked('find')).toEqual([])
+  })
+
+  it('goes to a footnote from its number in the text, and back, and shows each there', async () => {
+    // Substack's footnotes, as its feeds carry them.
+    const note =
+      '<p>The median margin gap<a class="footnote-anchor" id="footnote-anchor-1" href="#footnote-1" target="_self">1</a> drops.</p>' +
+      '<div class="footnote"><a id="footnote-1" href="#footnote-anchor-1" class="footnote-number" target="_self">1</a><div class="footnote-content"><p>Between major statewide contests.</p></div></div>'
+    open([mail({ messageId: '<notes@test>' })], {}, { '<notes@test>': { html: note } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
+    const doc = frame().contentDocument!
+    doc.body.innerHTML = note
+    fireEvent.load(frame())
+    // jsdom's frame loaded, empty, before it was given the note: its ↩s are added as they would be on loading.
+    backArrows(doc)
+    const [mark, number] = [doc.getElementById('footnote-anchor-1')!, doc.getElementById('footnote-1')!]
+    mark.scrollIntoView = vi.fn()
+    number.scrollIntoView = vi.fn()
+    const click = (link: Element) => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    expect(click(mark)).toBe(false)
+    expect(number.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' })
+    expect(doc.querySelector('.dispatch-arrived')).toBe(doc.querySelector('.footnote'))
+    expect(click(number)).toBe(false)
+    expect(mark.scrollIntoView).toHaveBeenCalled()
+    expect(mark).toHaveClass('dispatch-arrived')
+    // The ↩ at the note's end goes back too.
+    const back = doc.querySelector('.footnote-content p a')!
+    expect(back).toHaveAccessibleName('Back to the text')
+    mark.classList.remove('dispatch-arrived')
+    expect(click(back)).toBe(false)
+    expect(mark).toHaveClass('dispatch-arrived')
+    // A right-click on either shows no menu, as their addresses are only places in the mail.
+    fireEvent.contextMenu(mark)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('finds in HTML mail, in its frame', async () => {

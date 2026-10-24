@@ -2184,6 +2184,7 @@ export function App() {
               calendarVersion={calendar.calendarVersion}
               onUnsubscribe={() => unsubscribe([openThread])}
               onOpenLink={openPage}
+              onOpenBehind={desktop.open && mac ? (url) => openPage(url, true) : undefined}
               onFindMail={(messageId) => openMail(messageId, openThread.accountId)}
               onShowEvent={calendarOn ? (start, id) => calendar.showEvent(new Date(start), id) : undefined}
               onSuggested={

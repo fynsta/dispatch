@@ -1,0 +1,18 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
+  "feeds": [
+    {
+      "title": "Silver Bulletin",
+      "items": [
+        {
+          "title": "Do these Senate-governor splits make sense?",
+          "author": "Eli McKown-Dawson",
+          "minutesAgo": 40,
+          "html": "<p>Ticket-splitting used to be common. In 1990, <a href=\"https://www.natesilver.net/p/split-ticket-history\">the median gap in margin between Senate and gubernatorial contests</a> was about 25 points. Fast forward to 2014, and the median margin gap<a class=\"footnote-anchor\" data-component-name=\"FootnoteAnchorToDOM\" id=\"footnote-anchor-1\" href=\"#footnote-1\" target=\"_self\">1</a> between major statewide contests drops to about 13 points. It was just eight points in 2022.</p><p>Based on our current projections, we expect statewide ticket-splitting to decrease even further, with a median gap of just six points in 2026.<a class=\"footnote-anchor\" data-component-name=\"FootnoteAnchorToDOM\" id=\"footnote-anchor-2\" href=\"#footnote-2\" target=\"_self\">2</a></p><h3>Where the splits are</h3><p>A handful of states still break the pattern. Voters there seem happy to send a Democrat to the Senate and a Republican to the governor's mansion, or the other way around.</p><p>Some of that is candidate quality. Incumbent governors in particular tend to run ahead of their party, because voters judge them on the roads, the schools and the budget rather than on Washington.</p><p>Some of it is the calendar. Races held in the same year share a national environment, but not always the same turnout.</p><p>And some of it is noise: polls of down-ballot races are sparse, and a single survey can move an average a long way.<a class=\"footnote-anchor\" data-component-name=\"FootnoteAnchorToDOM\" id=\"footnote-anchor-3\" href=\"#footnote-3\" target=\"_self\">3</a></p><h3>What to watch</h3><p>If the splits we project hold, 2026 will look a lot like 2022: a few stubborn exceptions in a map that otherwise votes as one.</p><p>We will keep updating these numbers as new polls come in. This page is designed to be <a href=\"https://www.natesilver.net/p/do-these-senate-governor-splits-make\">viewed on the web</a>.</p><p>Thanks for reading. Share it with someone who still splits their ticket.</p><div class=\"footnote\" data-component-name=\"FootnoteToDOM\"><a id=\"footnote-1\" href=\"#footnote-anchor-1\" class=\"footnote-number\" contenteditable=\"false\" target=\"_self\">1</a><div class=\"footnote-content\"><p>Measured as the absolute difference between the Democratic margin in the Senate race and in the governor's race, in states that held both.</p></div></div><div class=\"footnote\" data-component-name=\"FootnoteToDOM\"><a id=\"footnote-2\" href=\"#footnote-anchor-2\" class=\"footnote-number\" contenteditable=\"false\" target=\"_self\">2</a><div class=\"footnote-content\"><p>That's the median of our projected margins, not of any one poll.</p></div></div><div class=\"footnote\" data-component-name=\"FootnoteToDOM\"><a id=\"footnote-3\" href=\"#footnote-anchor-3\" class=\"footnote-number\" contenteditable=\"false\" target=\"_self\">3</a><div class=\"footnote-content\"><p>We weight polls by their quality and recency, so one outlier moves the average less than it would a simple mean.</p><p>Even so, a state with three polls is a state with three polls.</p></div></div>"
+        }
+      ]
+    }
+  ]
+}

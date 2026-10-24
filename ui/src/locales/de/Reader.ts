@@ -53,6 +53,8 @@ export default {
   'Save…': 'Sichern …',
   'Save all {n} attachments…': 'Alle {n} Anhänge sichern …',
   'Open link': 'Link öffnen',
+  'Open behind Dispatch': 'Hinter Dispatch öffnen',
+  'Back to the text': 'Zurück zum Text',
   'Copy link': 'Link kopieren',
   'Reply to this message': 'Auf diese Nachricht antworten',
   'Reply all to this message': 'Allen auf diese Nachricht antworten',
