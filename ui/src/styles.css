@@ -5948,34 +5948,75 @@ summary {
   flex: 1;
 }
 
-/* Calendars and task lists in their settings, by account and then subscriptions, each group a card. */
+/* Calendars, task lists and address books in their settings (Connections.tsx): by account and then the rest, each
+ * group's name above a card of its lines, as Accounts lists accounts. */
 .connections .calendar-group {
-  margin-top: var(--s4);
-  padding: var(--s3) var(--s4) var(--s4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--card);
+  margin-top: var(--s6);
 }
 
-/* What a card says and what it does, a little apart, none of it adding room at the card's foot. */
-.connections .calendar-group > p {
-  margin: 0 0 var(--s3);
-}
-
-.connections .calendar-group > :last-child {
-  margin-bottom: 0;
+.connections > h2 + p + .calendar-group,
+.connections > h2 + p + .spinner + .calendar-group {
+  margin-top: var(--s5);
 }
 
 .calendar-group h3 {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin: var(--s1) 0 var(--s2);
+  min-height: 28px;
+  margin: 0;
   font-size: var(--text);
+  font-weight: 600;
 }
 
-.calendar-row input[type='checkbox'] {
-  flex: none;
+/* What the group does as a whole, at the right of its name. */
+.calendar-group h3 > button {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.connections .calendar-group > .settings-card {
+  margin-top: var(--s2);
+}
+
+/* A line in a card: the card gives it its room and the line between. */
+.connections .settings-card > .feed-row {
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 0;
+}
+
+.connections .settings-card > .feed-row > .switch {
+  margin: 0;
+}
+
+/* Fetching again or removing shows on the line under the pointer, or the keyboard's. */
+.connections .settings-card > .feed-row > .icon {
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+
+.connections .settings-card > .feed-row:hover > .icon,
+.connections .settings-card > .feed-row > .icon:focus-visible {
+  opacity: 1;
+}
+
+/* What isn't there yet, and the button that asks for it. */
+.connection-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.connections .settings-card > .allow-access {
+  margin: 0;
+  border-radius: 0;
+}
+
+/* A sheet's paragraphs keep room beneath them; a card's lines have theirs. */
+.connections .settings-card > p {
+  margin: 0;
 }
 
 .calendar-color {
@@ -5987,6 +6028,15 @@ summary {
   border-radius: 50%;
   background: none;
   cursor: pointer;
+}
+
+/* A task list's color, beside its name in Settings → Tasks. */
+.list-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 5px;
+  border-radius: 50%;
 }
 
 .calendar-color::-webkit-color-swatch-wrapper {
@@ -6024,9 +6074,12 @@ summary {
   margin-top: var(--s1);
 }
 
-.address-books .calendar-group .ghost {
+.connections .settings-card > .address-book-form {
+  margin: 0;
+}
+
+.connections .settings-card > .calendar-server {
   display: flex;
-  margin-bottom: var(--s1);
 }
 
 /* Settings → Shortcuts: each shortcut, its keys beside it. */
@@ -6935,11 +6988,6 @@ button.tag.label:hover {
   margin: 0 0 var(--s2);
 }
 
-/* An account's calendars or task lists, at the top of its card. */
-.settings-body .calendar-group h3 {
-  margin-top: var(--s1);
-}
-
 .settings-body div.stacked > span,
 .settings-body label.stacked > span,
 .settings-body .switch > span {
@@ -7047,6 +7095,24 @@ button.tag.label:hover {
 
 .settings-body [aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+/* A calendar's name in Settings → Calendars reads as its name, a field only under the pointer or once clicked. */
+.settings-body .connections .feed-about input {
+  height: 28px;
+  margin-left: -7px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+
+.settings-body .connections .feed-about input:hover:not(:focus) {
+  border-color: var(--line);
+}
+
+.settings-body .connections .feed-about input:focus {
+  background: var(--bg);
 }
 
 .settings-body :is(.ghost, .primary) {

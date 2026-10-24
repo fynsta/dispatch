@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, RotateCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AllowAccess } from './Access'
+import { Connection, LineSwitch, Offer } from './Connections'
 import { accountName, api, type Account, type TaskList } from './api'
 import { t } from './i18n'
 import { shown as keysShown } from './keys'
@@ -82,13 +83,7 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const nameOf = (list: TaskList) => (list.source === 'local' ? listName(list, shown) : list.name)
   const row = (list: TaskList) => (
     <div key={list.id} className="feed-row calendar-row" aria-busy={busy === list.id || undefined}>
-      <input
-        type="checkbox"
-        checked={!list.hidden}
-        aria-label={t('Show {name}', { name: nameOf(list) })}
-        style={{ accentColor: listColor(list, shown) }}
-        onChange={(e) => run(list.id, () => api(`tasks/lists/${encodeURIComponent(list.id)}`, { hidden: !e.target.checked }, 'PATCH'))}
-      />
+      <span className="list-dot" style={{ background: listColor(list, shown) }} />
       <div className="feed-about">
         <span>{nameOf(list)}</span>
         {list.error && (
@@ -97,6 +92,11 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
           </span>
         )}
       </div>
+      <LineSwitch
+        label={t('Show {name}', { name: nameOf(list) })}
+        checked={!list.hidden}
+        onChange={(checked) => run(list.id, () => api(`tasks/lists/${encodeURIComponent(list.id)}`, { hidden: !checked }, 'PATCH'))}
+      />
     </div>
   )
 
@@ -104,95 +104,110 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
   const fromReminders = lists?.filter((l) => l.kind === 'reminders') ?? []
   return (
     <div className="calendars connections">
-        <h2>{t('Tasks')}</h2>
-        <p className="muted small">{t('Accounts’ lists refresh every five minutes; your changes go to them.')}</p>
-        {lists === null && !error && <span className="spinner" />}
+      <h2>{t('Tasks')}</h2>
+      <p className="muted small">{t('Accounts’ lists refresh every five minutes; your changes go to them.')}</p>
+      {lists === null && !error && <span className="spinner" />}
 
-        {shown.map((account) => {
-          const own = lists?.filter((l) => l.source === account.id) ?? []
-          return (
-            <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
-              <h3>
+      {shown.map((account) => {
+        const own = lists?.filter((l) => l.source === account.id) ?? []
+        return (
+          <Connection
+            key={account.id}
+            busy={busy === account.id}
+            title={
+              <>
                 <AccountBadge account={account} /> {accountName(account)}
-              </h3>
-              {account.kind === 'password' ? (
-                account.calendar ? (
-                  <>
-                    {own.map(row)}
-                    {lists && !own.length && <p className="muted small">{t('Its calendar server keeps no task lists.')}</p>}
-                  </>
-                ) : (
-                  <p className="muted small">
-                    {t('Its task lists show once its calendars do, from the same server.')}{' '}
-                    <button className="link" onClick={onManageCalendars}>
-                      {t('Manage calendars')}
-                    </button>
-                  </p>
-                )
-              ) : account.tasks ? (
+              </>
+            }
+            action={
+              account.kind !== 'password' &&
+              account.tasks && (
+                <button className="link" disabled={busy !== null} onClick={() => stopFor(account)}>
+                  {t('Stop showing its tasks')}
+                </button>
+              )
+            }
+          >
+            {account.kind === 'password' ? (
+              account.calendar ? (
                 <>
                   {own.map(row)}
-                  {lists && !own.length && <p className="muted small">{t('No lists yet.')}</p>}
-                  <button className="ghost small" disabled={busy !== null} onClick={() => stopFor(account)}>
-                    {t('Stop showing its tasks')}
-                  </button>
+                  {lists && !own.length && <p className="settings-card-empty">{t('Its calendar server keeps no task lists.')}</p>}
                 </>
               ) : (
-                <>
-                  <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                    <CircleCheck size={15} /> {t('Show its tasks from {source}', { source: SOURCE[account.kind as keyof typeof SOURCE] })}
+                <Offer text={t('Its task lists show once its calendars do, from the same server.')}>
+                  <button className="ghost" onClick={onManageCalendars}>
+                    {t('Manage calendars')}
                   </button>
-                  {needsAccess === account.id && <AllowAccess account={account} permission="tasks" onAllowed={() => showFor(account)} />}
-                </>
-              )}
-            </section>
+                </Offer>
+              )
+            ) : account.tasks ? (
+              <>
+                {own.map(row)}
+                {lists && !own.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
+              </>
+            ) : (
+              <Offer text={t('Not shown')}>
+                <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
+                  <CircleCheck size={15} /> {t('Show its tasks from {source}', { source: SOURCE[account.kind as keyof typeof SOURCE] })}
+                </button>
+              </Offer>
+            )}
+            {needsAccess === account.id && <AllowAccess account={account} permission="tasks" onAllowed={() => showFor(account)} />}
+          </Connection>
+        )
+      })}
+
+      <Connection
+        title={t('Apple’s Reminders')}
+        busy={busy === 'reminders'}
+        action={
+          mac &&
+          reminders.here &&
+          reminders.shown && (
+            <button className="link" disabled={busy !== null} onClick={stopReminders}>
+              {t('Stop showing Reminders')}
+            </button>
           )
-        })}
+        }
+      >
+        {!mac ? (
+          <p className="settings-card-empty">{t('Apple’s Reminders show only on a Mac.')}</p>
+        ) : !reminders.here ? (
+          lists && <p className="settings-card-empty">{t('This copy of Dispatch was built without Reminders.')}</p>
+        ) : reminders.shown ? (
+          <>
+            {fromReminders.map(row)}
+            {lists && !fromReminders.length && <p className="settings-card-empty">{t('No lists yet.')}</p>}
+          </>
+        ) : (
+          <Offer text={t('Your lists from Reminders, which iCloud syncs with your iPhone. macOS asks once whether Dispatch may see them.')}>
+            <button className="ghost" disabled={busy !== null} onClick={showReminders}>
+              <CircleCheck size={15} /> {t('Show your Reminders')}
+            </button>
+          </Offer>
+        )}
+        {refused && (
+          <div className="allow-access">
+            <p className="muted small">{t('Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.')}</p>
+            <button type="button" className="primary" onClick={() => api('tasks/reminders/privacy', {})}>
+              {t('Open Privacy & Security')}
+            </button>
+          </div>
+        )}
+      </Connection>
 
-        <section className="calendar-group" aria-busy={busy === 'reminders' || undefined}>
-          <h3>{t('Apple’s Reminders')}</h3>
-          {!mac ? (
-            <p className="muted small">{t('Apple’s Reminders show only on a Mac.')}</p>
-          ) : !reminders.here ? (
-            lists && <p className="muted small">{t('This copy of Dispatch was built without Reminders.')}</p>
-          ) : reminders.shown ? (
-            <>
-              {fromReminders.map(row)}
-              {lists && !fromReminders.length && <p className="muted small">{t('No lists yet.')}</p>}
-              <button className="ghost small" disabled={busy !== null} onClick={stopReminders}>
-                {t('Stop showing Reminders')}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="muted small">{t('Your lists from Reminders, which iCloud syncs with your iPhone. macOS asks once whether Dispatch may see them.')}</p>
-              <button className="ghost" disabled={busy !== null} onClick={showReminders}>
-                <CircleCheck size={15} /> {t('Show your Reminders')}
-              </button>
-              {refused && (
-                <div className="allow-access">
-                  <p className="muted small">{t('Dispatch can’t see your Reminders. Allow it under Privacy & Security → Reminders, then show them again.')}</p>
-                  <button type="button" className="primary" onClick={() => api('tasks/reminders/privacy', {})}>
-                    {t('Open Privacy & Security')}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
+      <Connection title={t('On this Mac')}>
+        {local.map(row)}
+        <p className="settings-card-empty">{keysShown(t('Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.'))}</p>
+      </Connection>
 
-        <section className="calendar-group">
-          <h3>{t('On this Mac')}</h3>
-          {local.map(row)}
-          <p className="muted small">{keysShown(t('Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.'))}</p>
-        </section>
-
-        {error && <div className="error">{error}</div>}
-        <div className="feed-actions">
-          <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => api('tasks/refresh', {}))}>
-            <RotateCw size={15} /> {t('Fetch all again')}
-          </button>
-        </div>
+      {error && <div className="error">{error}</div>}
+      <div className="feed-actions">
+        <button className="ghost" disabled={busy !== null} onClick={() => run('refresh', () => api('tasks/refresh', {}))}>
+          <RotateCw size={15} /> {t('Fetch all again')}
+        </button>
+      </div>
     </div>
   )
 }

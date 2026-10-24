@@ -35,4 +35,8 @@ export default {
   'None yet.': 'Noch keine.',
   'Your accounts': 'Deine Konten',
   'Read the contacts of {address}': 'Kontakte von {address} lesen',
+  'Not read yet': 'Noch nicht gelesen',
+  'Read its contacts': 'Seine Kontakte lesen',
+  'Its contacts couldn’t be read.': 'Seine Kontakte ließen sich nicht lesen.',
+  'Other address books': 'Weitere Adressbücher',
 } satisfies Record<string, string>

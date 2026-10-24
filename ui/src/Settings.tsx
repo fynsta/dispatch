@@ -1,4 +1,4 @@
-import { AtSign, Bell, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { api, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from './api'
 import type { Appearance } from './appearance'
@@ -9,7 +9,7 @@ import { shown } from './keys'
 import { rank } from './meaning'
 import { computer, system } from './platform'
 
-export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
+export type Section = 'general' | 'notifications' | 'appearance' | 'shortcuts' | 'accounts' | 'calendars' | 'booking' | 'tasks' | 'address-books' | 'writing' | 'identities' | 'views' | 'feeds' | 'searches' | 'ai' | 'server' | 'advanced'
 
 /** The sections, in groups under a heading each, the first group's with none. */
 const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: LucideIcon }[] }[] = [
@@ -28,6 +28,7 @@ const GROUPS: { heading?: string; sections: { id: Section; label: string; icon: 
       { id: 'calendars', label: phrase('Calendars'), icon: CalendarDays },
       { id: 'booking', label: phrase('Booking'), icon: CalendarClock },
       { id: 'tasks', label: phrase('Tasks'), icon: CircleCheck },
+      { id: 'address-books', label: phrase('Address books'), icon: BookUser },
     ],
   },
   {
@@ -94,7 +95,7 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Calendar'), section: 'views', also: 'turn off' },
   { label: phrase('People'), section: 'views', also: 'contacts' },
   { label: phrase('Blocked'), section: 'views', also: 'unblock' },
-  { label: phrase('Address books'), section: 'views', also: 'carddav ldap contacts' },
+  { label: phrase('Address books'), section: 'address-books', also: 'carddav ldap contacts google outlook icloud' },
   { label: phrase('Feeds'), section: 'feeds', also: 'rss atom' },
   { label: phrase('List items'), section: 'feeds', also: 'feeds order sort oldest newest first reverse' },
   { label: phrase('Clicking an item'), section: 'feeds', also: 'feeds click open page browser read' },

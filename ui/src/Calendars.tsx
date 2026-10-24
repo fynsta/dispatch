@@ -1,7 +1,8 @@
 import { CalendarDays, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { api, type Account, type CalendarInfo } from './api'
+import { accountName, api, type Account, type CalendarInfo } from './api'
 import { AllowAccess } from './Access'
+import { Connection, LineSwitch, Offer } from './Connections'
 import { t } from './i18n'
 import { shortDate } from './MessageList'
 import { AccountBadge } from './Sidebar'
@@ -138,13 +139,6 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
   const row = (calendar: CalendarInfo) => (
     <div key={calendar.id} className="feed-row calendar-row" aria-busy={busy === calendar.id || undefined}>
       <input
-        type="checkbox"
-        checked={!calendar.hidden}
-        aria-label={t('Show {name}', { name: calendar.name })}
-        style={{ accentColor: colorOf(calendar, shown) }}
-        onChange={(e) => run(calendar.id, () => api(`calendars/${calendar.id}`, { hidden: !e.target.checked }, 'PATCH'))}
-      />
-      <input
         type="color"
         className="calendar-color"
         aria-label={t('Color of {name}', { name: calendar.name })}
@@ -177,7 +171,7 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
       </button>
       {calendar.source === 'subscription' &&
         (confirming === calendar.id ? (
-          <button className="ghost danger" onClick={() => (setConfirming(null), run(calendar.id, () => api(`calendars/${calendar.id}`, undefined, 'DELETE')))}>
+          <button className="ghost danger small" onClick={() => (setConfirming(null), run(calendar.id, () => api(`calendars/${calendar.id}`, undefined, 'DELETE')))}>
             {t('Unsubscribe')}
           </button>
         ) : (
@@ -185,66 +179,75 @@ export function CalendarSettings({ accounts, onSubscribe, onChanged }: { account
             <Trash2 size={15} />
           </button>
         ))}
+      <LineSwitch
+        label={t('Show {name}', { name: calendar.name })}
+        checked={!calendar.hidden}
+        onChange={(checked) => run(calendar.id, () => api(`calendars/${calendar.id}`, { hidden: !checked }, 'PATCH'))}
+      />
     </div>
   )
 
   const subscriptions = calendars?.filter((c) => c.source === 'subscription') ?? []
-
+  const access = (account: Account) => (
+    <button className="ghost" disabled={busy !== null} onClick={() => (account.kind === 'password' && setAsking({ id: account.id, url: '' }), showFor(account))}>
+      <CalendarDays size={15} /> {t('Access its calendars')}
+    </button>
+  )
 
   return (
     <div className="calendars connections">
-        <h2>{t('Calendars')}</h2>
-        <p className="muted small">{t('Accounts’ calendars refresh every five minutes, subscriptions every hour.')}</p>
-        {calendars === null && !error && <span className="spinner" />}
+      <h2>{t('Calendars')}</h2>
+      <p className="muted small">{t('Accounts’ calendars refresh every five minutes, subscriptions every hour.')}</p>
+      {calendars === null && !error && <span className="spinner" />}
 
-        {shown.map((account) => {
-          const own = calendars?.filter((c) => c.source === account.id) ?? []
-          return (
-            <section key={account.id} className="calendar-group" aria-busy={busy === account.id || undefined}>
-              <h3>
-                <AccountBadge account={account} /> {account.label || account.email}
-              </h3>
-              {account.calendar ? (
-                <>
-                  {own.map(row)}
-                  {calendars && !own.length && <p className="muted small">{t('No calendars yet.')}</p>}
-                  <button className="ghost small" disabled={busy !== null} onClick={() => stopFor(account)}>
-                    {t('Stop showing its calendars')}
-                  </button>
-                </>
-              ) : account.kind !== 'password' ? (
-                <>
-                  <button className="ghost" disabled={busy !== null} onClick={() => showFor(account)}>
-                    <CalendarDays size={15} /> {t('Access its calendars')}
-                  </button>
-                  {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
-                </>
-              ) : asking?.id === account.id ? (
-                <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
-                  <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
-                  <button type="submit" className="ghost" disabled={busy !== null}>
-                    {t('Access calendars')}
-                  </button>
-                </form>
-              ) : (
-                <button className="ghost" disabled={busy !== null} onClick={() => (setAsking({ id: account.id, url: '' }), showFor(account))}>
-                  <CalendarDays size={15} /> {t('Access its calendars')}
+      {shown.map((account) => {
+        const own = calendars?.filter((c) => c.source === account.id) ?? []
+        return (
+          <Connection
+            key={account.id}
+            busy={busy === account.id}
+            title={
+              <>
+                <AccountBadge account={account} /> {accountName(account)}
+              </>
+            }
+            action={
+              account.calendar && (
+                <button className="link" disabled={busy !== null} onClick={() => stopFor(account)}>
+                  {t('Stop showing its calendars')}
                 </button>
-              )}
-            </section>
-          )
-        })}
+              )
+            }
+          >
+            {account.calendar ? (
+              <>
+                {own.map(row)}
+                {calendars && !own.length && <p className="settings-card-empty">{t('No calendars yet.')}</p>}
+              </>
+            ) : asking?.id === account.id ? (
+              <form className="calendar-server" onSubmit={(e) => (e.preventDefault(), showFor(account, asking.url))}>
+                <input autoFocus aria-label={t('Calendar server')} placeholder={t('Calendar server, if Dispatch can’t find it')} value={asking.url} onChange={(e) => setAsking({ id: account.id, url: e.target.value })} />
+                <button type="submit" className="ghost" disabled={busy !== null}>
+                  {t('Access calendars')}
+                </button>
+              </form>
+            ) : (
+              <Offer text={t('Not shown')}>{access(account)}</Offer>
+            )}
+            {needsAccess === account.id && <AllowAccess account={account} permission="calendars" onAllowed={() => showFor(account)} />}
+          </Connection>
+        )
+      })}
 
-        <section className="calendar-group">
-          <h3>{t('Subscriptions')}</h3>
-          {subscriptions.map(row)}
-          {calendars && !subscriptions.length && <p className="muted small">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
-          <button className="ghost" onClick={onSubscribe}>
-            <Plus size={15} /> {t('Subscribe')}
-          </button>
-        </section>
+      <Connection title={t('Subscriptions')}>
+        {subscriptions.map(row)}
+        {calendars && !subscriptions.length && <p className="settings-card-empty">{t('None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.')}</p>}
+        <button className="settings-card-add" onClick={onSubscribe}>
+          <Plus size={15} /> {t('Subscribe to a calendar')}
+        </button>
+      </Connection>
 
-        {error && <div className="error">{error}</div>}
+      {error && <div className="error">{error}</div>}
     </div>
   )
 }

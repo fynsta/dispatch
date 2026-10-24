@@ -1,0 +1,15 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.test" },
+  "signature": "Mila",
+  "others": [{ "kind": "microsoft", "name": "Mila Krause", "email": "mila@uni.test" }],
+  "calendars": {
+    "mila@gmail.test": [
+      { "name": "Personal", "color": "#33b679", "events": [{ "summary": "Team standup", "day": -7, "at": "09:00", "minutes": 15, "weeks": 3 }] },
+      { "name": "Work", "color": "#039be5", "events": [] },
+      { "name": "Holidays in Germany", "color": "#e67c73", "events": [] }
+    ]
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@fieldwork.test>", "subject": "Pitch Night rehearsal", "text": "Hi Mila,\n\nsee you on Thursday.\n\nLena", "minutesAgo": 90 }
+  ]
+}

@@ -15,9 +15,8 @@ function setup(books: AddressBook[], own: AccountContacts[] = []) {
   server.on('GET account-contacts', () => own)
   server.install()
   const onChanged = vi.fn()
-  const onClose = vi.fn()
-  render(<AddressBookSettings accounts={[icloud, google, outlook]} onChanged={onChanged} onClose={onClose} />)
-  return { server, onChanged, onClose }
+  render(<AddressBookSettings accounts={[icloud, google, outlook]} onChanged={onChanged} />)
+  return { server, onChanged }
 }
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 

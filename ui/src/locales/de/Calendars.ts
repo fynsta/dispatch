@@ -25,4 +25,6 @@ export default {
   'None yet. A subscription is a calendar’s .ics address, such as one of holidays or a team’s.':
     'Noch keine. Ein Abonnement ist die .ics-Adresse eines Kalenders, etwa eines mit Feiertagen oder dem eines Teams.',
   Subscribe: 'Abonnieren',
+  'Not shown': 'Nicht eingeblendet',
+  'Subscribe to a calendar': 'Kalender abonnieren',
 } satisfies Record<string, string>

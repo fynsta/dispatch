@@ -116,6 +116,8 @@ describe('contacts', () => {
     expect(rows()).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Manage address books' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
+    // In Settings, beside Calendars and Tasks.
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Address books')
   })
 
   it('makes a new contact with C, and G P comes back; the panel still writes to the one picked', async () => {

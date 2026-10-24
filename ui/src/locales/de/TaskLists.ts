@@ -19,4 +19,5 @@ export default {
     'Dispatch darf deine Erinnerungen nicht sehen. Erlaube es unter „Datenschutz & Sicherheit“ → „Erinnerungen“ und zeige sie dann erneut.',
   'Open Privacy & Security': '„Datenschutz & Sicherheit“ öffnen',
   'Right-click a list in Tasks, or ⌘K, to make, rename, color or delete one.': 'Rechtsklick auf eine Liste in „Aufgaben“ oder ⌘K legt eine an, benennt sie um, färbt oder löscht sie.',
+  'Not shown': 'Nicht eingeblendet',
 } satisfies Record<string, string>

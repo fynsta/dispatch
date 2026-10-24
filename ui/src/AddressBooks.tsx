@@ -1,9 +1,11 @@
-import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2, X } from 'lucide-react'
+import { BookUser, Building2, CircleAlert, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { AllowAccess } from './Access'
-import { api, type Account, type AccountContacts, type AddressBook } from './api'
+import { accountName, api, type Account, type AccountContacts, type AddressBook } from './api'
+import { Connection, Offer } from './Connections'
 import { t, tn } from './i18n'
 import { shortDate } from './MessageList'
+import { AccountBadge } from './Sidebar'
 
 type Adding = { kind: 'carddav' | 'ldap'; url: string; username: string; password: string; base: string; account?: string }
 
@@ -15,7 +17,7 @@ const blank = (kind: Adding['kind'], account?: string): Adding => ({ kind, url: 
  * join People, the person panel and the suggestions as saved contacts; and company LDAP directories, searched as a name is
  * typed. Each to read again or remove; IMAP accounts' own contacts found with their sign-in, as their calendars are.
  */
-export function AddressBookSettings({ accounts, onChanged, onClose }: { accounts: Account[]; onChanged: () => void; onClose: () => void }) {
+export function AddressBookSettings({ accounts, onChanged }: { accounts: Account[]; onChanged: () => void }) {
   const [books, setBooks] = useState<AddressBook[] | null>(null)
   const [own, setOwn] = useState<AccountContacts[]>([])
   // The account whose contacts are being allowed, by signing in to Google or Microsoft again.
@@ -150,17 +152,15 @@ export function AddressBookSettings({ accounts, onChanged, onClose }: { accounts
     </div>
   )
 
-  const accountRow = (contacts: AccountContacts) => {
-    const account = accounts.find((a) => a.id === contacts.account)
-    if (!account) return null
+  // The contacts a Google or Microsoft account comes with: a line, and beneath it, once asked, signing in again to allow them.
+  const accountLines = (account: Account, contacts: AccountContacts) => {
     const name = account.kind === 'google' ? t('Google contacts') : t('Outlook contacts')
     return (
-      <div key={account.id} className="feed-row-group">
+      <>
         <div className="feed-row" aria-busy={busy === account.id || undefined}>
           <BookUser size={16} className="muted" />
           <div className="feed-about">
             <strong>{name}</strong>
-            <span className="muted small feed-url">{account.email}</span>
             {contacts.error ? (
               <span className="small feed-error">
                 <CircleAlert size={12} /> {contacts.error}
@@ -176,66 +176,85 @@ export function AddressBookSettings({ accounts, onChanged, onClose }: { accounts
               )
             )}
           </div>
+          <button className="icon" title={t('Read again')} aria-label={t('Read {name} of {address} again', { name, address: account.email })} disabled={busy !== null} onClick={() => run(account.id, () => api(`account-contacts/${account.id}/refresh`, {}))}>
+            <RotateCw size={15} />
+          </button>
           {!contacts.allowed && allowing !== account.id && (
             <button className="ghost" disabled={busy !== null} onClick={() => setAllowing(account.id)}>
               {t('Allow')}
             </button>
           )}
-          <button className="icon" title={t('Read again')} aria-label={t('Read {name} of {address} again', { name, address: account.email })} disabled={busy !== null} onClick={() => run(account.id, () => api(`account-contacts/${account.id}/refresh`, {}))}>
-            <RotateCw size={15} />
-          </button>
         </div>
         {allowing === account.id && (
           <AllowAccess account={account} permission="contacts" onAllowed={() => (setAllowing(null), run(account.id, () => api(`account-contacts/${account.id}/refresh`, {})))} />
         )}
-      </div>
+      </>
     )
   }
 
-  // IMAP accounts whose contacts aren't read yet; Google's and Outlook's come with the account.
-  const unread = accounts.filter((a) => a.kind === 'password' && !books?.some((b) => b.account === a.id))
-
+  const others = books?.filter((b) => !b.account) ?? []
   return (
-    <div className="scrim" onMouseDown={onClose}>
-      <div className="sheet feeds address-books" onMouseDown={(e) => e.stopPropagation()}>
-        <button className="icon close" onClick={onClose} title={t('Close  Esc')}>
-          <X size={16} />
-        </button>
-        <h2>{t('Address books')}</h2>
-        <p className="muted small">
-          {t(
-            'Google and Outlook contacts come with their accounts. CardDAV servers (iCloud, Fastmail, Nextcloud) join People and address suggestions; a company’s LDAP directory is searched as you type a name.',
-          )}
-        </p>
-        {books === null && !error && <span className="spinner" />}
-        {own.map(accountRow)}
-        {books?.map(row)}
-        {books && !books.length && !own.length && <p className="muted small">{t('None yet.')}</p>}
+    <div className="address-books connections">
+      <h2>{t('Address books')}</h2>
+      <p className="muted small">
+        {t(
+          'Google and Outlook contacts come with their accounts. CardDAV servers (iCloud, Fastmail, Nextcloud) join People and address suggestions; a company’s LDAP directory is searched as you type a name.',
+        )}
+      </p>
+      {books === null && !error && <span className="spinner" />}
 
-        {!adding && unread.length > 0 && (
-          <section className="calendar-group">
-            <h3>{t('Your accounts')}</h3>
-            {unread.map((account) => (
-              <button key={account.id} className="ghost" disabled={busy !== null} aria-busy={busy === account.id || undefined} onClick={() => findFor(account)}>
-                <BookUser size={15} /> {t('Read the contacts of {address}', { address: account.email })}
+      {books &&
+        accounts.map((account) => {
+          const contacts = own.find((c) => c.account === account.id)
+          const its = books.filter((b) => b.account === account.id)
+          return (
+            <Connection
+              key={account.id}
+              busy={busy === account.id}
+              title={
+                <>
+                  <AccountBadge account={account} /> {accountName(account)}
+                </>
+              }
+            >
+              {contacts && accountLines(account, contacts)}
+              {its.map(row)}
+              {account.kind === 'password' &&
+                !its.length &&
+                (adding?.account === account.id ? (
+                  form
+                ) : (
+                  <Offer text={t('Not read yet')}>
+                    <button className="ghost" disabled={busy !== null} aria-label={t('Read the contacts of {address}', { address: account.email })} onClick={() => findFor(account)}>
+                      <BookUser size={15} /> {t('Read its contacts')}
+                    </button>
+                  </Offer>
+                ))}
+              {account.kind !== 'password' && !contacts && <p className="settings-card-empty">{t('Its contacts couldn’t be read.')}</p>}
+            </Connection>
+          )
+        })}
+
+      {books && (
+        <Connection title={t('Other address books')}>
+          {others.map(row)}
+          {!others.length && !(adding && !adding.account) && <p className="settings-card-empty">{t('None yet.')}</p>}
+          {adding && !adding.account ? (
+            form
+          ) : (
+            <>
+              <button className="settings-card-add" onClick={() => (setError(null), setAdding(blank('carddav')))}>
+                <Plus size={15} /> {t('CardDAV address book')}
               </button>
-            ))}
-          </section>
-        )}
+              <button className="settings-card-add" onClick={() => (setError(null), setAdding(blank('ldap')))}>
+                <Plus size={15} /> {t('LDAP directory')}
+              </button>
+            </>
+          )}
+        </Connection>
+      )}
 
-        {form}
-        {error && <div className="error">{error}</div>}
-        {!adding && (
-          <div className="feed-actions">
-            <button className="ghost" onClick={() => (setError(null), setAdding(blank('carddav')))}>
-              <Plus size={15} /> {t('CardDAV address book')}
-            </button>
-            <button className="ghost" onClick={() => (setError(null), setAdding(blank('ldap')))}>
-              <Plus size={15} /> {t('LDAP directory')}
-            </button>
-          </div>
-        )}
-      </div>
+      {error && <div className="error">{error}</div>}
     </div>
   )
 }

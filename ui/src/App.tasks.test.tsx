@@ -343,7 +343,7 @@ describe('managing task lists', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show its tasks from Google Tasks/ }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === 'accounts/g1/tasks')).toBe(true))
     await screen.findByRole('button', { name: 'Stop showing its tasks' })
-    expect(screen.getByRole('checkbox', { name: 'Show My Tasks' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Show My Tasks' })).toBeChecked()
   })
 
   it('offers to sign in again while Google has not allowed it', async () => {
@@ -360,7 +360,7 @@ describe('managing task lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Manage task lists' }))
     fireEvent.click(await screen.findByRole('button', { name: /Show your Reminders/ }))
     await screen.findByRole('button', { name: 'Stop showing Reminders' })
-    expect(screen.getByRole('checkbox', { name: 'Show Home' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Show Home' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: /^Close/ }))
     fireEvent.click(await screen.findByText('Water the plants'))
     await screen.findByText('In Home, in Apple’s Reminders, where your iPhone and your other Macs see it too.')
@@ -437,7 +437,7 @@ describe('managing task lists', () => {
 
   it('hides a list from the views', async () => {
     const server = await openLists(false)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show On this Mac' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show On this Mac' }))
     await waitFor(() => expect(server.calls.find((c) => c.method === 'PATCH' && c.path === 'tasks/lists/local')?.body).toEqual({ hidden: true }))
   })
 })

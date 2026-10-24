@@ -1513,7 +1513,7 @@ export function App() {
       : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
     ...(peopleOn ? [{ id: 'new-contact', label: t('New contact'), group: t('People'), keys: inContacts && !openThread ? k('compose') : undefined, run: people.newContact }] : []),
-    { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
+    { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     ...searchCommands(),
@@ -2109,7 +2109,7 @@ export function App() {
               filter={people.contactFilter}
               shown={people.contactsShown}
               onShow={people.showContacts}
-              onManage={() => setOverlay({ name: 'address-books' })}
+              onManage={() => openSettings('address-books')}
               index={people.contactAt}
               field={people.contactField}
               onFilter={people.filterContacts}
@@ -2253,7 +2253,7 @@ export function App() {
               case 'search':
                 return searchTour({ kb, aiReady: settings.ai?.ready === true, live: tourLive, setUpAi, searches: leaving(() => openSettings('searches')) })
               case 'people':
-                return peopleTour({ kb, people: peopleOn, live: tourLive, addressBooks: () => setOverlay({ name: 'address-books' }) })
+                return peopleTour({ kb, people: peopleOn, live: tourLive, addressBooks: () => openSettings('address-books') })
               case 'yours':
                 return yoursTour({
                   kb,
@@ -2308,7 +2308,7 @@ export function App() {
         />
       )}
       {overlay?.name === 'new-contact' && (
-        <NewContactSheet places={people.contactPlaces()} start={overlay.start} onSave={people.saveNewContact} onManage={() => setOverlay({ name: 'address-books' })} onClose={() => setOverlay(null)} />
+        <NewContactSheet places={people.contactPlaces()} start={overlay.start} onSave={people.saveNewContact} onManage={() => openSettings('address-books')} onClose={() => setOverlay(null)} />
       )}
       {calendar.dialogs.element}
       {tasks.dialogs.element}
@@ -2330,13 +2330,6 @@ export function App() {
         />
       )}
       {overlay?.name === 'subscribe-calendar' && <SubscribeCalendar onDone={(c) => (calendar.refreshCalendars(), notify(t('Subscribed to {feed}', { feed: c.name })))} onClose={() => openSettings('calendars')} />}
-      {overlay?.name === 'address-books' && (
-        <AddressBookSettings
-          accounts={accounts ?? []}
-          onChanged={people.addressBooksChanged}
-          onClose={() => setOverlay(null)}
-        />
-      )}
       {overlay?.name === 'autoreply' && (
         <AutoReplySheet
           accounts={accountsOf(overlay.accountIds)}
@@ -2397,6 +2390,7 @@ export function App() {
           {overlay.section === 'calendars' && (
             <CalendarSettings accounts={accounts} onSubscribe={() => setOverlay({ name: 'subscribe-calendar' })} onChanged={() => (calendar.refreshCalendars(), refreshAccounts())} />
           )}
+          {overlay.section === 'address-books' && <AddressBookSettings accounts={accounts} onChanged={people.addressBooksChanged} />}
           {overlay.section === 'tasks' && <TaskListSettings accounts={accounts} onChanged={() => (tasks.refreshTasks(), refreshAccounts())} onManageCalendars={() => openSettings('calendars')} />}
           {overlay.section === 'writing' && (
             <WritingSettings
@@ -2415,7 +2409,7 @@ export function App() {
               settings={settings}
               onSave={saveSettings}
               onManageCalendars={() => openSettings('calendars')}
-              onManageAddressBooks={() => setOverlay({ name: 'address-books' })}
+              onManageAddressBooks={() => openSettings('address-books')}
               onUnblock={(address) => people.unblockPerson(address)}
             />
           )}
