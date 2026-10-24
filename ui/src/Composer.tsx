@@ -1,12 +1,12 @@
 import { BellRing, CalendarClock, CaseSensitive, Check, ChevronDown, ChevronUp, CheckCheck, Clock, FileLock, KeyRound, LayoutTemplate, Link2, Lock, LockOpen, MailCheck, Mic, Paperclip, Quote, ShieldCheck, ShieldOff, Sparkles, SquareArrowOutUpRight, TextCursorInput, TextSearch, Trash2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ChangeEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AllowAccess } from './Access'
-import { AddressInput } from './AddressInput'
+import { AddressInput, loadGroups } from './AddressInput'
 import { Availability } from './Availability'
 import { Confirm } from './Confirm'
 import { ContextMenu } from './ContextMenu'
 import { WriteBar, type WriteMode } from './Ai'
-import { api, apiStream, type Account, type Attachment, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo, type VoiceState } from './api'
+import { api, apiStream, type Account, type Attachment, type ContactGroup, type Draft, type Identity, type Saved, type Snippet, type Template, type TemplateInfo, type VoiceState } from './api'
 import { Dictated, DictationStrip, useDictation } from './Dictation'
 import { commandEdit, fitted, languageOf, namesIn, namesInQuote, textOfHtml, type Command } from './spoken'
 import { useDarkScheme } from './appearance'
@@ -79,6 +79,10 @@ type Props = {
   bookingLink?: string | null
   /** Changes to open Share availability, as ⌘K asks. */
   shareRequest?: number
+  /** Counts ⌘K → Move to Bcc, while `onExposed` says there are people to move. */
+  bccRequest?: number
+  /** Hears whether a contact group's people in To and Cc would see each other's addresses, for ⌘K's Move to Bcc. */
+  onExposed?: (exposed: boolean) => void
 }
 
 /** What was asked for while a forward's files were on their way, to do once they are in. */
@@ -102,7 +106,7 @@ const contentOf = (d: Draft) => JSON.stringify({ ...d, saved: undefined })
 
 export function Composer(props: Props) {
   const { draft: initial, attaching, accounts, identities = {}, signatures, snippets, ai = false, spellcheck = true, templates = [], error: initialError = '', onSend, onSendAndDone, onSendLater, onClose } = props
-  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0 } = props
+  const { onSaveTemplate, onPopOut, windowed = false, closeRequest = 0, voice, listen = false, onVoice = () => {}, onVoiceSettings, bookingLink = null, shareRequest = 0, bccRequest = 0, onExposed } = props
   const [draft, setDraft] = useState(initial)
   // The right-click menu of an attached file, by its place in the draft's files.
   const [fileMenu, setFileMenu] = useState<{ x: number; y: number; at: number } | null>(null)
@@ -198,6 +202,38 @@ export function Composer(props: Props) {
   useEffect(() => {
     if (shareRequest && bookingLink) setSharing(true)
   }, [shareRequest])
+
+  // More than ten people of a contact group in To and Cc, who would see each other's addresses: said once a draft, until
+  // moved to Bcc or left as they are. Group addresses never count, as their people's addresses stay on the server.
+  const [contactGroups, setContactGroups] = useState<ContactGroup[]>([])
+  useEffect(() => void loadGroups().then(setContactGroups), [])
+  const [exposureSettled, setExposureSettled] = useState(false)
+  const exposed = useMemo(() => {
+    if (exposureSettled || !contactGroups.length) return undefined
+    const open = new Set([draft.to, draft.cc ?? ''].flatMap(recipients).map(addressIn))
+    let most: { group: ContactGroup; addresses: Set<string> } | undefined
+    for (const group of contactGroups) {
+      const addresses = new Set(group.members.map((m) => m.address.toLowerCase()).filter((a) => open.has(a)))
+      if (addresses.size > EXPOSED && addresses.size > (most?.addresses.size ?? 0)) most = { group, addresses }
+    }
+    return most
+  }, [draft.to, draft.cc, contactGroups, exposureSettled])
+  useEffect(() => onExposed?.(Boolean(exposed)), [Boolean(exposed)])
+  useEffect(() => () => onExposed?.(false), [])
+
+  /** The contact group's people in To and Cc put in Bcc, where nobody sees whom else it went to. */
+  function moveToBcc() {
+    if (!exposed) return
+    const kept = (line = '') => recipients(line).filter((r) => !exposed.addresses.has(addressIn(r)))
+    const moved = [draft.to, draft.cc ?? ''].flatMap(recipients).filter((r) => exposed.addresses.has(addressIn(r)))
+    setDraft((d) => ({ ...d, to: kept(d.to).join(', '), cc: kept(d.cc).join(', '), bcc: [...recipients(d.bcc ?? ''), ...moved].join(', ') }))
+    setCopies(true)
+    setExposureSettled(true)
+  }
+
+  useEffect(() => {
+    if (bccRequest) moveToBcc()
+  }, [bccRequest])
 
   // {booking_link}, as a signature, snippet or template puts it in, is the user's booking link.
   useEffect(() => {
@@ -1286,6 +1322,17 @@ export function Composer(props: Props) {
             ))}
           </div>
         )}
+        {exposed && (
+          <div className="note unencryptable exposed">
+            {tn(exposed.addresses.size, '{n} person from {group} will see the others’ addresses.', '{n} people from {group} will see each other’s addresses.', { group: exposed.group.name })}
+            <button className="link" onClick={moveToBcc}>
+              {t('Move to Bcc')}
+            </button>
+            <button className="link" onClick={() => setExposureSettled(true)}>
+              {t('Leave them')}
+            </button>
+          </div>
+        )}
         {inside && <div className="note unencryptable">{t('Your organisation allows no links for anyone, so only its people can open them.')}</div>}
         {fileMenu && (
           <ContextMenu
@@ -1555,6 +1602,9 @@ export function newPassword() {
 }
 
 /** The address in a recipient as typed, “Anna <anna@example.com>” or the address alone. */
+// How many people of a contact group in To and Cc may see each other's addresses before the composer says so.
+const EXPOSED = 10
+
 const addressIn = (entry: string) => (entry.match(/<([^>]*)>\s*$/)?.[1] ?? entry).trim().toLowerCase()
 
 /** The draft with any {first_name} still waiting for a recipient, as a template leaves it, filled in. */

@@ -10,6 +10,7 @@ import {
   type CalendarEvent,
   type CalendarInfo,
   type Contact,
+  type ContactGroup,
   type Draft,
   type Filter,
   type Folder,
@@ -140,6 +141,11 @@ export class FakeServer {
   /** Gmail's send-as addresses, by account ID; GET identities adds them after the account's own and before those typed in. */
   sendAs: Record<string, Identity[]> = {}
   contacts: Contact[] = []
+  /**
+   * The contact groups, which /api/groups lists; none served unless a test gives some, so the UI, which keeps them ten
+   * minutes, doesn't keep a list of none for the tests after.
+   */
+  groups?: ContactGroup[]
   /** Each account's filters, which Dispatch keeps for it, and its auto-reply, as its mail server has it. */
   filters: Record<string, Filter[]> = {}
   autoReplies: Record<string, AutoReply> = {}
@@ -462,6 +468,10 @@ export class FakeServer {
     },
     'GET scheduled': () => this.scheduled,
     'GET contacts': () => this.contacts,
+    'GET groups': () => {
+      if (!this.groups) throw new Refusal('No route for GET groups', 404)
+      return this.groups
+    },
     'GET unread': () => {
       const accounts = Object.fromEntries(this.accounts.map((a) => [a.id, this.in('INBOX', a.id).filter((m) => !m.seen).length]))
       const items = this.mail.filter((m) => m.accountId === FEEDS && !m.seen)

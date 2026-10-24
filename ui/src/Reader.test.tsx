@@ -172,7 +172,21 @@ describe('the conversation', () => {
 
   it('says who a message went to', () => {
     open([mail({ to: [anna, { address: 'ben@example.com' }] })])
-    expect(screen.getByText('to Anna Schmidt, ben@example.com')).toBeInTheDocument()
+    expect(document.querySelector('.message .who .small')).toHaveTextContent(/^to Anna Schmidt, ben@example\.com$/)
+  })
+
+  it('shows whoever a name in the header names in the person panel, and their menu on a right-click', () => {
+    const onPerson = vi.fn()
+    const onPersonMenu = vi.fn()
+    const team = { name: 'Team', address: 'team@example.com' }
+    open([mail({ from: anna, to: [team, ben] })], { onPerson, onPersonMenu })
+    const header = document.querySelector('.message .meta') as HTMLElement
+    fireEvent.click(within(header).getByRole('button', { name: 'Anna Schmidt' }))
+    expect(onPerson).toHaveBeenLastCalledWith(anna)
+    fireEvent.click(within(header).getByRole('button', { name: 'Team' }))
+    expect(onPerson).toHaveBeenLastCalledWith(team)
+    fireEvent.contextMenu(within(header).getByRole('button', { name: 'Ben Okafor' }), { clientX: 5, clientY: 6 })
+    expect(onPersonMenu).toHaveBeenCalledWith(ben, { x: 5, y: 6 })
   })
 
   it('says when a message went to undisclosed recipients', () => {

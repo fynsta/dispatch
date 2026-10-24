@@ -22,6 +22,46 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
   return { server, ...handlers }
 }
 
+describe('a contact group’s people in To and Cc', () => {
+  const club = { id: 'g1', name: 'Book club', where: 'me@example.com', members: Array.from({ length: 12 }, (_, i) => ({ name: `Reader ${i + 1}`, address: `reader${i + 1}@example.com` })) }
+  const line = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => `${m.name} <${m.address}>`).join(', ')
+  const exposed = () => document.querySelector('.note.exposed')
+
+  it('says when more than ten would see each other’s addresses, and moves them to Bcc, leaving the others', async () => {
+    const onExposed = vi.fn()
+    open({ to: `Anna <anna@example.com>, ${line(8)}`, cc: line(3, 8) }, { onExposed }, (s) => (s.groups = [club]))
+    await waitFor(() => expect(exposed()).toHaveTextContent('11 people from Book club will see each other’s addresses.'))
+    expect(onExposed).toHaveBeenLastCalledWith(true)
+    fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Move to Bcc' }))
+    expect(field('To')!.value).toBe('Anna <anna@example.com>')
+    expect(field('Cc')!.value).toBe('')
+    expect(field('Bcc')!.value).toBe(`${line(8)}, ${line(3, 8)}`)
+    expect(exposed()).toBeNull()
+    expect(onExposed).toHaveBeenLastCalledWith(false)
+  })
+
+  it('moves them as ⌘K asks', async () => {
+    Object.assign(new FakeServer({ accounts: [me] }).install(), { groups: [club] })
+    const props = { onSend: vi.fn(), onSendLater: vi.fn(), onClose: vi.fn() }
+    const { rerender } = render(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} />)
+    await waitFor(() => expect(exposed()).not.toBeNull())
+    rerender(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} bccRequest={1} />)
+    expect(field('To')!.value).toBe('')
+    expect(field('Bcc')!.value).toBe(line(11))
+  })
+
+  it('says nothing for ten, and nothing more once left as they are', async () => {
+    open({ to: line(10) }, {}, (s) => (s.groups = [club]))
+    await act(async () => {})
+    expect(exposed()).toBeNull()
+    type(field('To')!, line(12))
+    await waitFor(() => expect(exposed()).toHaveTextContent('12 people'))
+    fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Leave them' }))
+    expect(exposed()).toBeNull()
+    expect(field('To')!.value).toBe(line(12))
+  })
+})
+
 const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
 const body = () => screen.getByPlaceholderText(/Write your message/) as RichText

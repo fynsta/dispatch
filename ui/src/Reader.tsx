@@ -459,7 +459,9 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       )}
                       <div className="who">
                         <div>
-                          <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>{' '}
+                          <Named person={m.from} onPerson={onPerson} onMenu={onPersonMenu}>
+                            <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
+                          </Named>{' '}
                           <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
                           {lists.has(m.id) && <span className="muted via">{t('via {list}', { list: lists.get(m.id) ?? '' })}</span>}
                           {onUnsubscribe && listed.has(m.id) && (
@@ -469,7 +471,22 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                           )}
                           {m.draft && <span className="draft-tag">{tag}</span>}
                         </div>
-                        {m.accountId !== FEEDS && <div className="muted small">{t('to {people}', { people: m.to.map(displayName).join(', ') || t('undisclosed recipients') })}</div>}
+                        {m.accountId !== FEEDS && (
+                          <div className="muted small">
+                            {tx('to {people}', {
+                              people: m.to.length
+                                ? m.to.map((p, i) => (
+                                    <span key={`${p.address}${i}`}>
+                                      {i > 0 && ', '}
+                                      <Named person={p} onPerson={onPerson} onMenu={onPersonMenu}>
+                                        {displayName(p)}
+                                      </Named>
+                                    </span>
+                                  ))
+                                : t('undisclosed recipients'),
+                            })}
+                          </div>
+                        )}
                       </div>
                       <time className="muted small">{new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })}</time>
                       {/* In a conversation of more than one, each message can be answered or passed on by itself. Pressing a
@@ -1050,6 +1067,28 @@ const domainOf = (address: string) => (address.includes('@') ? address.slice(add
 /** Whether images from an address always show: it is allowed itself, or its whole domain is, kept as `@domain`. */
 export const imagesAllowed = (address: string, imagesFrom: string[]) =>
   !!address && (imagesFrom.includes(address) || (!!domainOf(address) && imagesFrom.includes(`@${domainOf(address)}`)))
+
+/** A name in a message's header, which shows its person in the panel, and their menu on a right-click. */
+function Named({ person, onPerson, onMenu, children }: { person: Person; onPerson?: (person: Person) => void; onMenu?: (person: Person, at: { x: number; y: number }) => void; children: ReactNode }) {
+  if (!onPerson || !person.address) return <>{children}</>
+  return (
+    <button
+      className="person-name"
+      title={t('About {name}', { name: displayName(person) })}
+      onClick={(e) => (e.stopPropagation(), onPerson(person))}
+      onContextMenu={
+        onMenu &&
+        ((e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onMenu(person, { x: e.clientX, y: e.clientY })
+        })
+      }
+    >
+      {children}
+    </button>
+  )
+}
 
 /** A hue of its own for a person or a domain, from its address or name. */
 export const hueFor = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)

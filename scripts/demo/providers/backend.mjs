@@ -132,7 +132,8 @@ const saved = (seed.welcome ? [] : accounts).map((a) => {
 if (seed.signature && saved.length) updateSettings({ signatures: { [saved[0].id]: seed.signature } })
 
 const { startServer } = await import('../../../server/index.js')
-const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal })
+// It keeps a copy of mail, as the app does: the person panel and search count from it.
+const server = await startServer({ port: Number(DEMO_PORT), token: DEMO_TOKEN, staticDir, openExternal: fake.openExternal, keepCache: true })
 console.log(`Dispatch backend ready: ${new URL(server.url).origin}/`)
 
 // The rest of the seed, as seed.mjs gives it: `settings`, `ai` (the stand-in on DEMO_AI) and `feeds` (served on DEMO_FEEDS).

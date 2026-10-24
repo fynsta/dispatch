@@ -132,6 +132,10 @@ export default {
   'Ask for a read receipt, which their mail app may send when they open it': 'Um eine Lesebestätigung bitten, die ihre E-Mail-App beim Öffnen senden kann',
   'Send and mark done': 'Senden und erledigen',
   'Send, and mark the conversation done': 'Senden und die Konversation als erledigt markieren',
+  '{n} person from {group} will see the others’ addresses.': '{n} Person aus {group} sieht die Adressen der anderen.',
+  '{n} people from {group} will see each other’s addresses.': '{n} Personen aus {group} sehen gegenseitig ihre Adressen.',
+  'Move to Bcc': 'In Bcc verschieben',
+  'Leave them': 'So lassen',
   'Sending was refused': 'Senden wurde abgelehnt',
   'Exchange refused your last message from {address}: your organisation hadn’t let you send from it. If an admin has since, it goes.':
     'Exchange hat deine letzte Nachricht von {address} abgelehnt: Deine Organisation hatte dir das Senden davon nicht erlaubt. Hat ein Admin es inzwischen erlaubt, geht sie raus.',

@@ -1,0 +1,26 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "contacts": {
+    "mila@gmail.com": {
+      "saved": [
+        { "name": "Mara Klein", "email": "mara@example.test", "groups": ["Book club"] },
+        { "name": "Tom Berger", "email": "tom@example.test", "groups": ["Book club"] },
+        { "name": "Jonas Weber", "email": "jonas@example.test", "groups": ["Book club"] },
+        { "name": "Lena Vogel", "email": "lena@example.test", "groups": ["Book club"] },
+        { "name": "Anna Schmidt", "email": "anna@example.test", "groups": ["Book club"] },
+        { "name": "Ben Okafor", "email": "ben@example.test", "groups": ["Book club"] },
+        { "name": "Clara Hofmann", "email": "clara@example.test", "groups": ["Book club"] },
+        { "name": "David Roth", "email": "david@example.test", "groups": ["Book club"] },
+        { "name": "Eva Lindner", "email": "eva@example.test", "groups": ["Book club"] },
+        { "name": "Felix Braun", "email": "felix@example.test", "groups": ["Book club"] },
+        { "name": "Greta Sommer", "email": "greta@example.test", "groups": ["Book club"] },
+        { "name": "Hanna Wolf", "email": "hanna@example.test", "groups": ["Book club"] }
+      ]
+    }
+  },
+  "messages": [
+    { "from": "Tom Berger <tom@example.test>", "to": "Mila Krause <mila@gmail.com>", "subject": "Last month's book", "text": "Hi Mila,\n\nI'm only halfway through, sorry!\n\nTom", "minutesAgo": 3000, "seen": true },
+    { "from": "Mara Klein <mara@example.test>", "to": "Mila Krause <mila@gmail.com>, Tom Berger <tom@example.test>", "subject": "Next book?", "text": "Hi both,\n\nwhat are we reading next month? Mila, could you ask the club?\n\nMara", "minutesAgo": 60 }
+  ]
+}

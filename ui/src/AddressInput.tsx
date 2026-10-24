@@ -37,7 +37,8 @@ function loadContacts() {
   return contacts.list
 }
 let groups: { at: number; list: Promise<ContactGroup[]> } | null = null
-function loadGroups() {
+/** The contact groups, fetched once and again after ten minutes. */
+export function loadGroups() {
   if (!groups || groups.at < Date.now() - 10 * 60_000) {
     groups = { at: Date.now(), list: api<ContactGroup[]>('groups').catch(() => ((groups = null), [])) }
   }

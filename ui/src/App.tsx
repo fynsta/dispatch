@@ -291,6 +291,9 @@ export function App() {
     searches: () => tourState.current.searches,
   }
   const [toast, setToast] = useState<{ text: string; undo?: boolean } | null>(null)
+  // Whether the composer has a contact group's people to move to Bcc, and how often ⌘K → Move to Bcc was asked.
+  const [exposed, setExposed] = useState(false)
+  const [bccRequest, setBccRequest] = useState(0)
   const [bodies] = useState(bodyStore)
   // The conversation the pointer is on, likely the next one clicked.
   const hovered = useRef<Thread | null>(null)
@@ -1601,6 +1604,7 @@ export function App() {
     ...(peopleOn ? [{ id: 'new-contact', label: t('New contact'), group: t('People'), keys: inContacts && !openThread ? k('compose') : undefined, run: people.newContact }] : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => openSettings('address-books') },
     ...booking.commands(Boolean(composing)),
+    ...(composing && exposed ? [{ id: 'move-to-bcc', label: t('Move to Bcc'), group: t('Actions'), run: () => setBccRequest((n) => n + 1) }] : []),
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
     ...searchCommands(),
     { id: 'undo', label: t('Undo'), group: t('Actions'), keys: k('undo'), run: undoLast },
@@ -2610,6 +2614,8 @@ export function App() {
           onPopOut={desktop.windows ? (draft) => (closed(), openWindow(draft)) : undefined}
           bookingLink={bookable?.personal.open ? bookable.url : null}
           shareRequest={booking.shareRequest}
+          bccRequest={bccRequest}
+          onExposed={setExposed}
         />
       )}
       {toast && (
