@@ -87,14 +87,15 @@ describe('compose', () => {
       saveSmime(mine.id, me)
       learn(anna.certificates[0])
       learn(ben.certificates[0])
-      const raw = await compose(mine, draft({ bcc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is 4711' }))
+      // A secret with hyphens, which base64 never holds, so a key or signature can't spell it by chance.
+      const raw = await compose(mine, draft({ bcc: 'ben@example.com', encrypt: true, sign: true, text: 'The **code** is Zebra-4711-Okapi' }))
       expect(raw.toString()).toContain('Content-Type: application/pkcs7-mime; smime-type=enveloped-data')
-      expect(raw.toString()).not.toContain('4711')
+      expect(raw.toString()).not.toContain('Zebra-4711-Okapi')
       expect((await simpleParser(raw)).subject).toBe('Hello')
       for (const keys of [[me], [anna], [ben]]) {
         const { source, security } = await open(raw, { keys, anchors: [anchor(ca)] })
         expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'me@example.com', name: 'Me Myself', ok: true } })
-        expect((await simpleParser(source)).text).toBe('The code is 4711')
+        expect((await simpleParser(source)).text).toBe('The code is Zebra-4711-Okapi')
       }
     })
 
@@ -139,13 +140,13 @@ describe('compose', () => {
 
     it('encrypts to the recipients’ keys and the account’s, signed inside', async () => {
       await learnKey('anna@example.com', anna.publicKey)
-      const raw = await compose(mine(), draft({ sign: true, encrypt: true, text: 'The code is 4711' }))
+      const raw = await compose(mine(), draft({ sign: true, encrypt: true, text: 'The code is Zebra-4711-Okapi' }))
       expect(raw.toString()).toContain('protocol="application/pgp-encrypted"')
-      expect(raw.toString()).not.toContain('4711')
+      expect(raw.toString()).not.toContain('Zebra-4711-Okapi')
       for (const own of [me, anna]) {
         const { source, security } = await pgp.open(raw, { keys: [own.key], keysFor })
         expect(security).toEqual({ encrypted: { ok: true }, signed: { address: 'me@example.com', name: 'Me Myself', ok: true } })
-        expect((await simpleParser(source)).text.trimEnd()).toBe('The code is 4711')
+        expect((await simpleParser(source)).text.trimEnd()).toBe('The code is Zebra-4711-Okapi')
       }
     })
 
@@ -188,7 +189,7 @@ describe('compose', () => {
       const raw = await compose(
         account(),
         draft({
-          text: 'Hi Mira, the **code** is 4711',
+          text: 'Hi Mira, the **code** is Zebra-4711-Okapi',
           protect: { password: 'ABCD-EFGH-JKLM-NPQR' },
           attachments: [{ filename: 'Budget.xlsx', contentType: 'application/vnd.ms-excel', content: Buffer.from('cells').toString('base64') }],
         }),
@@ -196,14 +197,14 @@ describe('compose', () => {
       const parsed = await simpleParser(raw)
       expect(parsed.text.trim()).toBe(coverNote({ files: [{}, {}], zipped: ['Budget.xlsx'] }))
       expect(parsed.html).toBe(false)
-      expect(raw.toString()).not.toContain('4711')
+      expect(raw.toString()).not.toContain('Zebra-4711-Okapi')
       expect(parsed.attachments.map((a) => a.filename)).toEqual(['Message.pdf', 'Files.zip'])
       expect(parsed.attachments.every((a) => isLocked(a.content, a.filename))).toBe(true)
     })
 
     it('keeps the draft as it was written', async () => {
-      const kept = await simpleParser(await compose(account(), draft({ text: 'code 4711', protect: { password: 'x' } }), { forDrafts: true }))
-      expect(kept.text.trim()).toBe('code 4711')
+      const kept = await simpleParser(await compose(account(), draft({ text: 'code Zebra-4711-Okapi', protect: { password: 'x' } }), { forDrafts: true }))
+      expect(kept.text.trim()).toBe('code Zebra-4711-Okapi')
       expect(kept.attachments).toEqual([])
     })
   })
