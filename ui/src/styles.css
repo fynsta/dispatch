@@ -7805,6 +7805,98 @@ button.tag.label:hover {
   gap: var(--s3);
 }
 
+/* A warning's dialogs, before a doubtful link opens and before a warning goes for good: their title and top edge red. */
+.sheet.confirm.alarm {
+  width: min(540px, 92vw);
+  border-top: 6px solid var(--danger);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent),
+    0 24px 60px rgb(0 0 0 / 35%);
+}
+
+.sheet.confirm.alarm h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--danger);
+}
+
+.sheet.confirm.alarm .confirm-actions {
+  flex-wrap: wrap;
+}
+
+.link-goes {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Where it goes, its site large and the rest of the address small. */
+.link-where {
+  margin: var(--s1) 0 var(--s3);
+  overflow-wrap: anywhere;
+}
+
+.link-where .site {
+  font-size: calc(var(--text-lg) * 1.4);
+  font-weight: 700;
+}
+
+.link-where .rest,
+.link-status .rest {
+  color: var(--muted);
+}
+
+.link-why {
+  margin-bottom: var(--s4);
+  padding: var(--s2) var(--s3);
+  border-left: 4px solid var(--danger);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  font-size: var(--text-md);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.link-why p {
+  margin: 0;
+}
+
+.link-why p + p {
+  margin-top: var(--s1);
+}
+
+/* The warning's way to go for good, at its end. */
+.caution-dismiss {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Where the link under the pointer goes, beside the pointer. */
+.link-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(560px, 90vw);
+  pointer-events: none;
+}
+
+.link-status {
+  margin: 0;
+  padding: 3px var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 15%);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link-status .site {
+  font-weight: 600;
+}
+
 /* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
    as wide as the sheet with its key at the end. */
 .sheet.confirm.which .confirm-actions {

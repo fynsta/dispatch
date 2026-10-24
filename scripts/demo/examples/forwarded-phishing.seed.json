@@ -1,0 +1,41 @@
+{
+  "account": { "name": "Jan Weller", "email": "jan@test.local" },
+  "messages": [
+    {
+      "from": "Jan Weller <jan@test.local>",
+      "to": "Marlene Weller <marlene@test.local>",
+      "folder": "Sent",
+      "subject": "Kaffee am Sonntag?",
+      "text": "Hallo Oma,\n\npasst dir Sonntag um drei?\n\nJan",
+      "minutesAgo": 3000
+    },
+    {
+      "from": "Sparkasse <info@sparkasse-mail.test>",
+      "subject": "Aktualisierung Ihrer S-pushTAN-App",
+      "text": "Bitte aktualisieren Sie Ihre S-pushTAN-App: www.sparkasse.de/pushtan",
+      "html": "<p>Sehr geehrte Kundin, sehr geehrter Kunde,</p><p>bitte aktualisieren Sie Ihre S-pushTAN-App innerhalb von 24 Stunden:</p><p><a href=\"https://pushtan-update.test/login\">www.sparkasse.de/pushtan</a></p><p>Ihre Sparkasse</p>",
+      "minutesAgo": 400
+    },
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Jan,\n\nthree options for the offsite are below. Which week works for you?\n\nLena",
+      "minutesAgo": 240
+    },
+    {
+      "from": "\"Elster®\" <3701580670101@ingenieria.usac.edu.gt>",
+      "to": "undisclosed-recipients:;",
+      "subject": "Ihre Erstattung 2025 – Betrag freigegeben",
+      "text": "Ihr Steuerbescheid 2025 – Erstattung bestätigt\n\nSehr geehrte Steuerpflichtige, sehr geehrter Steuerpflichtiger,\n\nim Rahmen der ELSTER-Identitätsprüfung muss die Freigabe Ihrer Steuererstattung über Ihre Kartendaten bestätigt werden.\n\nZum ELSTER-Zahlungsportal: https://www.karate-dojo.test/de/ELSTER-Zahlungsportal/info.php\n\nMit freundlichen Grüßen\nIhr Finanzamt",
+      "html": "<h2>Ihr Steuerbescheid 2025 – Erstattung bestätigt</h2><p>Sehr geehrte Steuerpflichtige, sehr geehrter Steuerpflichtiger,</p><p>im Rahmen der <b>ELSTER-Identitätsprüfung</b> muss die Freigabe Ihrer Steuererstattung über Ihre Kartendaten bestätigt werden.</p><p><a href=\"https://www.karate-dojo.test/de/ELSTER-Zahlungsportal/info.php\">Zum ELSTER-Zahlungsportal</a></p><p>Mit freundlichen Grüßen<br>Ihr Finanzamt</p>",
+      "minutesAgo": 95
+    },
+    {
+      "from": "Marlene Weller <marlene@test.local>",
+      "subject": "Fwd: Ihre Erstattung 2025 – Betrag freigegeben",
+      "text": "Jan, ist das echt?\n\nAm 24.10.26 um 10:25 schrieb Elster®\n\nVon: \"Elster®\" <3701580670101@ingenieria.usac.edu.gt>\nDatum: 24. Oktober 2026\nAn: undisclosed-recipients:;\nBetreff: Ihre Erstattung 2025 – Betrag freigegeben\n\nIhr Steuerbescheid 2025 – Erstattung bestätigt\n\nim Rahmen der ELSTER-Identitätsprüfung muss die Freigabe Ihrer Steuererstattung über Ihre Kartendaten bestätigt werden.\n\nZum ELSTER-Zahlungsportal: https://www.karate-dojo.test/de/ELSTER-Zahlungsportal/info.php",
+      "html": "<p>Jan, ist das echt?</p><p>Am 24.10.26 um 10:25 schrieb Elster®</p><blockquote>Von: &quot;Elster®&quot; &lt;3701580670101@ingenieria.usac.edu.gt&gt;<br>Datum: 24. Oktober 2026<br>An: undisclosed-recipients:;<br>Betreff: Ihre Erstattung 2025 – Betrag freigegeben<br><br><h2>Ihr Steuerbescheid 2025 – Erstattung bestätigt</h2><p>im Rahmen der <b>ELSTER-Identitätsprüfung</b> muss die Freigabe Ihrer Steuererstattung über Ihre Kartendaten bestätigt werden.</p><p><a href=\"https://www.karate-dojo.test/de/ELSTER-Zahlungsportal/info.php\">Zum ELSTER-Zahlungsportal</a></p></blockquote>",
+      "minutesAgo": 3
+    }
+  ]
+}

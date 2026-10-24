@@ -1,11 +1,17 @@
 import { domainToASCII, domainToUnicode } from 'node:url'
-import { getDomain, getDomainWithoutSuffix } from 'tldts'
+import libmime from 'libmime'
+import { parseHTML } from 'linkedom'
+import addressparser from 'nodemailer/lib/addressparser'
+import { getDomain, getDomainWithoutSuffix, parse } from 'tldts'
 import { givesPassword, isLocked } from './protect.js'
 
 /*
  * Reasons to distrust a message, from its headers alone and on this Mac: whether the user's own mail provider could confirm
  * where it came from, whether its sender's name claims someone its address is not, whether it comes from a domain that
- * only looks like one the user writes to, and whether a stranger sends files nothing could check. Each reason is a sentence for the reader to show above the message; most mail has none.
+ * only looks like one the user writes to, and whether a stranger sends files nothing could check; and of a message forwarded in it,
+ * whom its sender's name claims and whether its domain only looks like another. Each reason is a sentence for the reader to show above the message; most mail has none.
+ * Beside them, the links whose text is an address on another site than they go to (`deceptiveLinks`), which the reader
+ * says itself, of the message and of the link clicked.
  */
 
 // Who adds the Authentication-Results header that counts, by the kind of account: its authserv-id names one of these domains.
@@ -17,7 +23,9 @@ const PROVIDERS = {
 // Hosts whose IMAP server is on another domain than the one that checks their mail.
 const CHECKERS = { 'fastmail.com': ['messagingengine.com'], 'icloud.com': ['apple.com', 'me.com'], 'me.com': ['apple.com', 'icloud.com'] }
 
-// Names that phishing borrows, the first as the brand writes it, each with the domains (without their suffix, so any country's) that mail in its name comes from.
+// Names that phishing borrows, the first as the brand writes it, each with the domains (without their suffix, so any country's) that mail in its name comes from,
+// and after them those it shares, that no one imitates for its sake: a state's, or a prefix such as "sparkasse-" that each local bank's domain begins with.
+// Besides the brands of everywhere, those of German- and English-speaking countries that warnings of phishing name most.
 const BRANDS = [
   [['PayPal'], ['paypal', 'paypal-communication']],
   [['Apple', 'Apple ID', 'icloud', 'itunes', 'app store'], ['apple', 'icloud', 'me', 'mac', 'itunes']],
@@ -53,11 +61,86 @@ const BRANDS = [
   [['Spotify'], ['spotify']],
   [['Steam'], ['steampowered', 'steamcommunity']],
   [['Stripe'], ['stripe']],
+  [['ChatGPT', 'OpenAI'], ['openai', 'chatgpt']],
+  [['Tesla'], ['tesla', 'teslamotors']],
+  [['Mastercard'], ['mastercard']],
+  [['Klarna'], ['klarna']],
+  [['Temu'], ['temu']],
+  // Germany
+  [['ELSTER', 'Mein ELSTER', 'Finanzamt', 'Steuerverwaltung', 'Bundeszentralamt für Steuern', 'BZSt'], ['elster', 'bzst', 'bundesfinanzministerium'], ['bmf', 'bayern', 'nrw', 'fin-nrw', 'niedersachsen', 'hessen', 'berlin', 'hamburg', 'bremen', 'sachsen', 'sachsen-anhalt', 'thueringen', 'brandenburg', 'saarland', 'rlp', 'mv-regierung', 'schleswig-holstein', 'baden-wuerttemberg', 'bwl']],
+  [['Sparkasse', 'S-pushTAN'], ['sparkasse', 'sparkassen', 's-finanzgruppe', 'dsgv'], ['sparkasse-', 'ksk-', 'spk-']],
+  [['Volksbanken Raiffeisenbanken', 'Volksbank', 'Raiffeisenbank', 'Raiffeisen', 'VR-Bank', 'VR Banking'], ['vr', 'volksbank', 'raiffeisen', 'raiffeisenbank', 'bvr', 'atruvia'], ['volksbank-', 'vrbank-', 'vr-bank-', 'vb-', 'voba-', 'raiba-', 'raiffeisenbank-', 'rb-']],
+  [['Postbank'], ['postbank']],
+  [['Consorsbank'], ['consorsbank', 'consorsfinanz', 'bnpparibas']],
+  [['comdirect'], ['comdirect']],
+  [['DKB', 'Deutsche Kreditbank'], ['dkb']],
+  [['Targobank'], ['targobank']],
+  [['HypoVereinsbank', 'UniCredit', 'Bank Austria'], ['hypovereinsbank', 'hvb', 'unicredit', 'unicreditgroup', 'bankaustria']],
+  [['Deutsche Rentenversicherung', 'Rentenversicherung'], ['deutsche-rentenversicherung', 'drv-bund', 'drv'], ['drv-']],
+  [['Bundesagentur für Arbeit', 'Agentur für Arbeit', 'Arbeitsagentur', 'Jobcenter'], ['arbeitsagentur'], ['jobcenter', 'jobcenter-']],
+  [['ARD ZDF Deutschlandradio Beitragsservice', 'Beitragsservice', 'Rundfunkbeitrag'], ['rundfunkbeitrag', 'beitragsservice']],
+  [['AOK'], ['aok']],
+  [['Techniker Krankenkasse', 'Die Techniker'], ['tk']],
+  [['Barmer'], ['barmer']],
+  [['DAK-Gesundheit'], ['dak']],
+  [['Deutsche Bahn', 'DB Navigator', 'DB Fernverkehr'], ['bahn', 'deutschebahn', 'db']],
+  [['Hermes'], ['hermesworld', 'myhermes', 'hermes-europe', 'hermes']],
+  [['GLS'], ['gls-group', 'gls-pakete', 'gls']],
+  [['O2'], ['o2', 'o2online', 'telefonica']],
+  [['1&1', '1und1'], ['1und1', 'ionos']],
+  [['congstar'], ['congstar']],
+  [['GMX'], ['gmx']],
+  // Austria
+  [['FinanzOnline', 'Finanzamt Österreich', 'Bundesministerium für Finanzen'], ['bmf', 'finanzonline']],
+  [['Österreichische Gesundheitskasse', 'ÖGK'], ['gesundheitskasse', 'oegk']],
+  [['ÖBB'], ['oebb']],
+  [['Erste Bank'], ['erstebank', 'erstegroup', 'sparkasse']],
+  [['BAWAG', 'BAWAG P.S.K.'], ['bawag', 'bawagpsk']],
+  // Switzerland
+  [['Swiss Post', 'Die Post', 'La Poste', 'Österreichische Post', 'Post AG'], ['post', 'swisspost']],
+  [['TWINT'], ['twint']],
+  [['SBB', 'SBB CFF FFS'], ['sbb']],
+  [['Zürcher Kantonalbank', 'ZKB'], ['zkb']],
+  [['Viseca'], ['viseca']],
+  [['ESTV', 'Eidgenössische Steuerverwaltung'], ['estv'], ['admin']],
+  [['Sunrise'], ['sunrise']],
+  // The United Kingdom
+  [['HMRC', 'HM Revenue and Customs', 'HM Revenue & Customs', 'DVLA', 'GOV.UK'], ['hmrc', 'dvla'], ['service', 'notifications']],
+  [['Royal Mail'], ['royalmail']],
+  [['Evri'], ['evri', 'myhermes']],
+  [['NHS'], ['nhs']],
+  [['TV Licensing'], ['tvlicensing']],
+  [['Barclays', 'Barclaycard'], ['barclays', 'barclaycard']],
+  [['HSBC'], ['hsbc']],
+  [['Lloyds Bank', 'Lloyds'], ['lloydsbank', 'lloydsbankinggroup']],
+  [['Halifax'], ['halifax', 'halifax-online']],
+  [['NatWest'], ['natwest']],
+  [['Santander'], ['santander']],
+  [['Nationwide'], ['nationwide']],
+  [['Monzo'], ['monzo']],
+  // The United States
+  [['IRS', 'Internal Revenue Service'], ['irs']],
+  [['USPS', 'United States Postal Service'], ['usps']],
+  [['Social Security Administration', 'Social Security'], ['ssa']],
+  [['Chase Bank', 'JPMorgan Chase'], ['chase', 'jpmorgan', 'jpmchase']],
+  [['Wells Fargo'], ['wellsfargo', 'wf']],
+  [['Bank of America'], ['bankofamerica', 'bofa']],
+  [['Citi', 'Citibank'], ['citi', 'citibank', 'citigroup']],
+  [['American Express', 'Amex'], ['americanexpress', 'aexp', 'amex']],
+  [['Capital One'], ['capitalone']],
+  [['Venmo'], ['venmo']],
+  [['Zelle'], ['zellepay']],
+  [['Cash App'], ['cash'], ['square', 'squareup']],
+  [['Norton', 'Norton LifeLock', 'Norton 360'], ['norton', 'nortonlifelock'], ['gen']],
+  [['McAfee'], ['mcafee']],
+  [['Geek Squad'], ['geeksquad', 'bestbuy']],
+  [['E-ZPass'], ['ezpass', 'e-zpassny']],
+  [['Walmart'], ['walmart']],
 ]
 // Words a sender's name or domain has beside a brand, which leave nothing else to it: "PayPal Support", "Apple ID Security Team",
 // "paypal-secure-login.com".
 const FILLER = new Set(
-  'the your from by official team support service services customer customers care help helpdesk center centre desk department security secure account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify confirm confirmation login signin sign in logon unlock recovery restore protection fraud resolution noreply no reply admin administrator administration mail email id store developer bank banking delivery tracking parcel shipping shipment paket sendung refund refunds invoice rechnung wallet member members rewards inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en deutschland germany schweiz switzerland europe international global'.split(
+  'the your from by official team support service services customer customers care help helpdesk center centre desk department security secure account accounts billing payment payments notification notifications alert alerts info information online update updates verification verify confirm confirmation login signin sign in logon unlock recovery restore protection fraud resolution noreply no reply admin administrator administration mail email id store developer bank banking delivery tracking parcel shipping shipment paket sendung refund refunds invoice rechnung wallet member members rewards inc ltd llc gmbh ag kundenservice kundendienst sicherheit konto benachrichtigung de en deutschland germany schweiz switzerland europe international global mein ihr ihre my portal app tax steuer erstattung gov uk us usa österreich austria'.split(
     ' ',
   ),
 )
@@ -99,7 +182,8 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
   if (!known.has(address)) {
     const claimed = claimedSender(from.name ?? '', domain)
     if (claimed) hints.push(`This says it's from ${claimed}, but it was sent from ${shown(home(domain))}.`)
-    const like = lookalike(domain, [...known, ...own].map(domainOf))
+    // Where the name already says whom it poses as, that its domain does too says nothing more.
+    const like = !claimed && lookalike(domain, [...known, ...own].map(domainOf))
     if (like) hints.push(like)
     // What the user sent, in Sent, is theirs.
     const locked = !own.some((o) => o.toLowerCase() === address) && lockedFiles(parsed)
@@ -110,7 +194,99 @@ export function hintsOf(parsed, { account, known = new Set(), own = [] } = {}) {
     const elsewhere = [parsed.replyTo?.value ?? []].flat().find((p) => p.address && home(domainOf(p.address)) !== home(domain))
     if (elsewhere) hints.push(`Replies would go to ${elsewhere.address.toLowerCase()}, not to ${shown(home(domain))}.`)
   }
-  return hints
+  // Someone the user trusts may pass on a fake to ask whether it is real: what it claims counts whoever forwarded it.
+  for (const inner of forwardedSenders(parsed)) {
+    if (known.has(inner.address) || own.some((o) => o.toLowerCase() === inner.address)) continue
+    const at = domainToASCII(domainOf(inner.address)) || domainOf(inner.address)
+    const what = inner.attached ? 'The message attached here' : 'The message forwarded here'
+    const claimed = claimedSender(inner.name, at)
+    if (claimed) hints.push(`${what} says it's from ${claimed}, but it was sent from ${shown(home(at))}.`)
+    const like = !claimed && lookalike(at, [...known, ...own].map(domainOf), what)
+    if (like) hints.push(like)
+  }
+  return [...new Set(hints)]
+}
+
+// Sites that newsletters send their links through to count clicks: a link to one says nothing of where it ends up.
+const TRACKERS = new Set(
+  'list-manage.com mailchimp.com mcusercontent.com sendgrid.net mandrillapp.com mailgun.org mailgun.net sparkpostmail.com hubspotlinks.com hs-analytics.net exacttarget.com mailjet.com mjt.lu sendibt2.com sendibt3.com brevo.com klclick.com klclick1.com klclick2.com klclick3.com rs6.net awstrack.me campaign-archive.com cmail19.com cmail20.com createsend.com convertkit-mail.com ck.page substack.com beehiiv.com mailerlite.com mlsend.com urldefense.com mimecast.com mimecastprotect.com'.split(' '),
+)
+
+/** Where a link really goes, out of the wrappers mail providers put around every link: Microsoft's Safe Links and Google's redirect. */
+export function destinationOf(href) {
+  if (!URL.canParse(href)) return href
+  const url = new URL(href)
+  const inner = url.hostname.endsWith('safelinks.protection.outlook.com')
+    ? url.searchParams.get('url')
+    : /^(?:www\.)?google\.[a-z.]+$/.test(url.hostname) && url.pathname === '/url'
+      ? (url.searchParams.get('q') ?? url.searchParams.get('url'))
+      : null
+  return inner && URL.canParse(inner) ? destinationOf(inner) : href
+}
+
+/**
+ * The links in a message's HTML whose text is an address on another site than the one they go to ("www.paypal.com",
+ * to paypal-verify.ru): [{ href, says, goes }], by their sites. A link through a newsletter's click counter, and one whose
+ * text is the sender's own site, a newsletter's links going through its mail service, say nothing.
+ */
+export function deceptiveLinks(parsed) {
+  if (!parsed.html) return []
+  const sender = home([parsed.from?.value ?? []].flat()[0]?.address?.split('@').pop())
+  const { document } = parseHTML(`<!doctype html><html><body>${parsed.html}</body></html>`)
+  const found = []
+  for (const a of document.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href').trim()
+    if (!/^https?:\/\//i.test(href) || !URL.canParse(href)) continue
+    const text = a.textContent.replace(/\s+/g, '').replace(/^<|>$/g, '')
+    const said = text.match(/^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,})(?::\d+)?(?:[/?#].*)?$/iu)?.[1]
+    if (!said) continue
+    const parts = parse(said)
+    if (!parts.isIcann || !parts.domain) continue
+    const says = home(domainToASCII(said) || said)
+    const goes = home(new URL(destinationOf(href)).hostname)
+    if (says === goes || says === sender || TRACKERS.has(goes)) continue
+    if (!found.some((f) => f.href === new URL(href).href)) found.push({ href: new URL(href).href, says, goes })
+  }
+  return found
+}
+
+// What mail apps write above a message they forward, in the languages here and its neighbours'.
+const FORWARDED = /\b(?:fwd?|wg|tr|rv|enc|doorst|vs|vb)\s*:/i
+const FORWARD_LINE = /forwarded message|weitergeleitete nachricht|anfang der weitergeleiteten|begin forwarded message|message transféré|messaggio inoltrato|mensaje reenviado|doorgestuurd bericht/i
+const FROM_LINE = /^(?:from|von|de|da|van|från|fra|od)\s*:\s*(.*)$/i
+const SUBJECT_LINE = /^(?:subject|betreff|objet|oggetto|asunto|onderwerp|assunto|ämne|emne|temat)\s*:/i
+
+/**
+ * Whom the messages forwarded in this one are from, as [{ name, address, attached }]: a forward's header block in its text,
+ * a From line with a Subject line a few lines below ("Von: …", "Betreff: …", as mail apps write it, also quoted with ">"),
+ * and the From of a message attached whole.
+ */
+export function forwardedSenders(parsed) {
+  const found = []
+  const add = (value, attached) => {
+    const person = addressparser(value.replace(/\[mailto:([^\]\s]+)\]/i, '<$1>'), { flatten: true })[0]
+    const address = person?.address?.toLowerCase()
+    if (address?.includes('@') && !found.some((f) => f.address === address)) found.push({ name: person.name ?? '', address, attached })
+  }
+  const text = parsed.text ?? ''
+  if (FORWARDED.test(parsed.subject ?? '') || FORWARD_LINE.test(text)) {
+    const lines = text.split(/\r?\n/).map((l) => l.replace(/^[>\s]+/, '').trim())
+    lines.forEach((line, i) => {
+      const from = line.match(FROM_LINE)
+      if (!from || !lines.slice(i + 1, i + 8).some((l) => SUBJECT_LINE.test(l))) return
+      // A long address may go on in the next line, until the next field.
+      let value = from[1]
+      for (let j = i + 1; j < lines.length && lines[j] && !/^[\p{L} -]{2,20}:/u.test(lines[j]); j++) value += lines[j]
+      add(value, false)
+    })
+  }
+  for (const a of parsed.attachments ?? []) {
+    if (a.contentType !== 'message/rfc822' || !a.content) continue
+    const head = a.content.toString('utf8').split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ')
+    const from = head.match(/^from:[ \t]*(.*)$/im)
+    if (from) add(libmime.decodeWords(from[1]), true)
+  }
+  return found
 }
 
 /**
@@ -225,12 +401,12 @@ export function claimedSender(name, domain) {
   }
   const label = getDomainWithoutSuffix(domain) ?? ''
   // Words as they look, so that "PayPaI" with a capital I, "Pаypal" with a Cyrillic а and "Pay Pal" all read as PayPal.
-  const words = look(rest).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-  for (const [names, labels] of BRANDS) {
-    if (labels.includes(label)) continue
+  const words = wordsOf(rest)
+  for (const [names, labels, shared = []] of BRANDS) {
+    if (labels.includes(label) || shared.some((s) => (s.endsWith('-') ? localTo(label, s) : s === label))) continue
     const found = brandIn(words, names)
     if (!found) continue
-    const own = new Set(names.flatMap((n) => look(n).split(' ')))
+    const own = new Set(names.flatMap((n) => wordsOf(n)))
     const left = [...words.slice(0, found.from), ...words.slice(found.to)].filter((w) => !FILLER_LOOKS.has(w) && !own.has(w))
     if (left.length) continue
     // Letters other than the brand's are there to deceive, and the name is worth showing as it is written.
@@ -243,10 +419,16 @@ export function claimedSender(name, domain) {
 
 const FILLER_LOOKS = new Set([...FILLER].map((w) => look(w)))
 
+/** Whether a domain's name is one of a brand's local ones, "sparkasse-koelnbonn" for "sparkasse-": a place after it, not "sparkasse-login". */
+const localTo = (label, prefix) => label.startsWith(prefix) && label.slice(prefix.length).split('-').some((w) => w && !FILLER_LOOKS.has(look(w)))
+
+/** A name's words as they look, without the signs between them: "HM Revenue & Customs" → hm, revenue, customs. */
+const wordsOf = (text) => look(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
 /** Where one of a brand's names is among `words`, also run together or split up ("Pay Pal", "P a y P a l"): { said, from, to }. */
 function brandIn(words, names) {
   for (const said of names.toSorted((a, b) => b.length - a.length)) {
-    const whole = look(said).replace(/ /g, '')
+    const whole = wordsOf(said).join('')
     for (let from = 0; from < words.length; from++) {
       let joined = ''
       for (let to = from + 1; to <= words.length && joined.length < whole.length; to++) {
@@ -262,10 +444,14 @@ function brandIn(words, names) {
 const bare = (text) => text.replace(/\p{Cf}/gu, '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 
 /** The brand as the sender's name spells it, "PayPal" for "paypal", or null where it spells it apart. */
-const displayed = (name, said) => name.normalize('NFKC').match(new RegExp(said.replace(/ /g, '[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
+const displayed = (name, said) =>
+  name.normalize('NFKC').match(new RegExp(said.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join('[^\\p{L}\\p{N}]+'), 'iu'))?.[0] ?? null
 
-/** A sentence when `domain` only looks like one of `others`, or one of the domains phishing imitates most; else null. */
-export function lookalike(domain, others) {
+/**
+ * A sentence when `domain` only looks like one of `others`, or one of the domains phishing imitates most; else null.
+ * `what` is what was sent, "This" message or "The message forwarded here".
+ */
+export function lookalike(domain, others, what = 'This') {
   const at = home(domain)
   const label = getDomainWithoutSuffix(at)
   if (!label) return null
@@ -275,15 +461,15 @@ export function lookalike(domain, others) {
     // The same name in another country, such as company.de beside company.com, is usually the same company.
     const otherLabel = getDomainWithoutSuffix(other)
     if (otherLabel && otherLabel !== label && looksLike(label, otherLabel)) {
-      return `This was sent from ${shown(at)}, which looks like ${other} but isn't.`
+      return `${what} was sent from ${shown(at)}, which looks like ${other} but isn't.`
     }
   }
   // A famous domain in front of another, "paypal.com.account-check.net", or written into one of its names, "paypal-com.account-check.net".
   const before = `.${domainToUnicode(domain.slice(0, -at.length))}`
   const posed = FAMOUS.find((f) => before.includes(`.${f}.`) || before.split('.').some((part) => skeleton(part) === skeleton(f.replace('.', '-'))))
-  if (posed) return `This was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
+  if (posed) return `${what} was sent from ${shown(domain)}, which belongs to ${shown(at)}, not to ${posed}.`
   const brand = brandOf(label)
-  if (brand) return `This was sent from ${shown(at)}, which isn't ${brand}'s.`
+  if (brand) return `${what} was sent from ${shown(at)}, which isn't ${brand}'s.`
   return null
 }
 
@@ -294,7 +480,7 @@ export function lookalike(domain, others) {
 function brandOf(label) {
   const parts = skeleton(label).split('-').filter(Boolean)
   for (const [names, labels] of BRANDS) {
-    const name = look(names[0]).replace(/ /g, '')
+    const name = wordsOf(names[0]).join('')
     // The brand's name alone is the brand in another country, or one `looksLike` already took for it.
     if (labels.includes(label) || parts.join('') === name) continue
     const at = parts.findIndex((p) => p === name || (name.length >= 5 && (p.startsWith(name) || p.endsWith(name))))

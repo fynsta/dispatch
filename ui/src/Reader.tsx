@@ -1,5 +1,5 @@
 import { ArrowUpRight, CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, TextSearch, Trash2, X } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
@@ -49,6 +49,12 @@ type Props = {
   /** Where message bodies come from, at once for those fetched ahead. */
   bodies: Bodies
   imagesFrom: string[]
+  /** The Message-IDs of messages whose warnings were dismissed for good. */
+  dismissed?: string[]
+  /** Senders trusted from a warning, whose mail shows only `whenTrusted` of its warnings. */
+  trustedSenders?: string[]
+  /** A message's warning dismissed for good: for it alone, or for all its sender's mail. */
+  onDismiss?: (how: { messageId: string } | { sender: string }) => void
   muted?: boolean
   /** On Gmail, the labels the conversation has, each with its color if it has one. */
   labels?: { name: string; color?: string }[]
@@ -105,7 +111,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -486,6 +492,9 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       summary={m}
                       bodies={bodies}
                       imagesFrom={imagesFrom}
+                      dismissed={dismissed}
+                      trustedSenders={trustedSenders}
+                      onDismiss={onDismiss}
                       imagesShown={imagesShown.has(m.id)}
                       onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
                       translated={translated.has(m.id)}
@@ -592,6 +601,9 @@ function MessageBody({
   summary,
   bodies,
   imagesFrom,
+  dismissed,
+  trustedSenders,
+  onDismiss,
   imagesShown,
   onShowImages,
   translated,
@@ -613,6 +625,9 @@ function MessageBody({
   summary: Summary
   bodies: Bodies
   imagesFrom: string[]
+  dismissed: string[]
+  trustedSenders: string[]
+  onDismiss: Props['onDismiss']
   imagesShown: boolean
   onShowImages: () => void
   /** Whether it shows translated, and what goes back to the message as it came. */
@@ -650,6 +665,31 @@ function MessageBody({
   const trimmed = useMemo(() => message && (html ? trimQuote(html, message.subject) : trimTextQuote(message.text, message.subject)), [message, html])
   // The right-click menu of a file or a link in the message, at the pointer.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
+  // The link the pointer is on, whose address shows at the reader's foot, and one clicked that asks before it opens.
+  const [hovered, setHovered] = useState<{ url: string; x: number; y: number } | null>(null)
+  const hover = (url: string | null, x = 0, y = 0) => setHovered(url && /^https?:/i.test(url) ? { url, x, y } : null)
+  const [asking, setAsking] = useState<{ url: string; reasons: string[] } | null>(null)
+  const [dismissing, setDismissing] = useState(false)
+  // A warning dismissed for good shows no more, and the message's links open without asking; from a sender trusted, only
+  // what holds still shows: that it couldn't be confirmed as theirs, what a message they forwarded claims.
+  const from = message?.from.address?.toLowerCase() ?? ''
+  const senderTrusted = Boolean(from) && trustedSenders.includes(from)
+  const dismissedHere = Boolean(message?.messageId && dismissed.includes(message.messageId))
+  const hints = !message || dismissedHere ? [] : senderTrusted ? (message.whenTrusted ?? []) : (message.hints ?? [])
+  const deceptive = !message || dismissedHere || senderTrusted ? [] : (message.deceptive ?? [])
+
+  /**
+   * What makes a web link worth asking about before it opens: its text being an address on another site, and the message's
+   * reasons to doubt where it came from. Asks, and says whether it did.
+   */
+  function askFirst(url: string) {
+    if (!message || !/^https?:/i.test(url)) return false
+    const said = deceptive.find((d) => sameUrl(d.href, url))
+    const reasons = [...(said ? [t('The link says {says}, but goes to {goes}.', { says: said.says, goes: said.goes })] : []), ...hints]
+    if (!reasons.length) return false
+    setAsking({ url, reasons })
+    return true
+  }
 
   /** A file: Quick Look, Save…, and Save all where the message has more files. */
   function fileMenu(a: Message['attachments'][number], x: number, y: number) {
@@ -737,15 +777,23 @@ function MessageBody({
           <ArrowUpRight size={14} />
         </a>
       )}
-      {message.hints && message.hints.length > 0 && (
+      {hints.length + deceptive.length > 0 && (
         <div className="caution" role="note" aria-label={t('Reasons to be careful')}>
           <ShieldAlert size={15} className="caution-icon" />
           <div>
-            {message.hints.map((hint) => (
+            {[...hints, ...new Set(deceptive.map((d) => t('A link says {says}, but goes to {goes}.', { says: d.says, goes: d.goes })))].map((hint) => (
               <p key={hint}>{hint}</p>
             ))}
           </div>
+          {onDismiss && message.messageId && (
+            <button className="link caution-dismiss" onClick={() => setDismissing(true)}>
+              {t('Dismiss')}
+            </button>
+          )}
         </div>
+      )}
+      {dismissing && onDismiss && message.messageId && (
+        <DismissAsk sender={senderTrusted ? '' : from} onMessage={() => onDismiss({ messageId: message.messageId! })} onSender={() => onDismiss({ sender: from })} onClose={() => setDismissing(false)} />
       )}
       {message.security && <SecurityNote security={message.security} />}
       <MessageInvite message={message} summary={summary} isOwn={isOwn} onShow={onShowInvite} onRemove={onRemoveInvite} version={calendarVersion} />
@@ -786,7 +834,7 @@ function MessageBody({
         </Translation>
       ) : html ? (
         <div className="mail-frame">
-          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onReady={onShown} />
+          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onOpen={askFirst} onHover={hover} onReady={onShown} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -800,6 +848,12 @@ function MessageBody({
             const link = (e.target as HTMLElement).closest('a[href]')
             if (link) (e.preventDefault(), linkMenu((link as HTMLAnchorElement).href, e.clientX, e.clientY))
           }}
+          onClick={(e) => {
+            const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
+            if (link && askFirst(link.href)) e.preventDefault()
+          }}
+          onMouseMove={(e) => hover(((e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null)?.href ?? null, e.clientX, e.clientY)}
+          onMouseLeave={() => hover(null)}
         >
           {linkify((!whole && trimmed) || message.text)}
         </div>
@@ -838,7 +892,139 @@ function MessageBody({
         </div>
       )}
       {menu && <ContextMenu {...menu} withKeys onClose={() => setMenu(null)} />}
+      {hovered && <LinkTip {...hovered} />}
+      {asking && <LinkAsk {...asking} onClose={() => setAsking(null)} />}
     </>
+  )
+}
+
+/** Whether two links are the same address, as the browser writes them. */
+function sameUrl(a: string, b: string) {
+  try {
+    return new URL(a).href === new URL(b).href
+  } catch {
+    return a === b
+  }
+}
+
+/**
+ * Dismissing a message's warning for good: for this message alone, or for all its sender's mail (`sender`, '' where it is
+ * trusted already). Keeping it is what ↵ and Esc do.
+ */
+function DismissAsk({ sender, onMessage, onSender, onClose }: { sender: string; onMessage: () => void; onSender: () => void; onClose: () => void }) {
+  const keep = useRef<HTMLButtonElement>(null)
+  useEffect(() => keep.current?.focus(), [])
+  const then = (act: () => void) => () => (onClose(), act())
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div
+        className="sheet confirm alarm"
+        role="alertdialog"
+        aria-label={t('Dismiss this warning for good?')}
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose())}
+      >
+        <h2>
+          <ShieldAlert size={20} /> {t('Dismiss this warning for good?')}
+        </h2>
+        <p className="muted">
+          {sender
+            ? t('Only if you know who sent it. Trusting {sender} hides the warnings on all their mail.', { sender })
+            : t('Only if you know who sent it. The warning won’t show again, and the message’s links will open without asking.')}
+        </p>
+        <div className="confirm-actions">
+          <button className="ghost danger" onClick={then(onMessage)}>
+            {t('This message only')}
+          </button>
+          {sender && (
+            <button className="ghost danger" onClick={then(onSender)}>
+              {t('Always trust {sender}', { sender })}
+            </button>
+          )}
+          <button ref={keep} className="primary" onClick={onClose}>
+            {t('Keep warning')} <kbd>↵</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Where the link under the pointer goes, beside the pointer, kept inside the window. */
+function LinkTip({ url, x, y }: { url: string; x: number; y: number }) {
+  const tip = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState({ left: x + 14, top: y + 20 })
+  useLayoutEffect(() => {
+    const box = tip.current?.getBoundingClientRect()
+    const width = box?.width ?? 0
+    const height = box?.height ?? 0
+    setAt({
+      left: Math.max(8, Math.min(x + 14, window.innerWidth - width - 8)),
+      top: y + 20 + height > window.innerHeight - 8 ? y - height - 10 : y + 20,
+    })
+  }, [url, x, y])
+  return (
+    <div ref={tip} className="link-tip" style={at}>
+      <LinkAddress url={url} className="link-status" />
+    </div>
+  )
+}
+
+/** A web address with its site in bold and the rest of it quieter, as a browser shows where a link goes. */
+function LinkAddress({ url, className }: { url: string; className: string }) {
+  let site = url
+  let rest = ''
+  try {
+    const parsed = new URL(url)
+    site = parsed.hostname
+    rest = `${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    // Not an address the browser reads: shown as it is.
+  }
+  return (
+    <p className={className} title={url}>
+      <span className="site">{site}</span>
+      <span className="rest">{rest}</span>
+    </p>
+  )
+}
+
+/**
+ * Asked before a link in a message with reasons to doubt it opens: where it goes, its site large, and why to doubt it.
+ * Not opening is what ↵ and Esc do; opening takes a click, or Tab and ↵.
+ */
+function LinkAsk({ url, reasons, onClose }: { url: string; reasons: string[]; onClose: () => void }) {
+  const no = useRef<HTMLButtonElement>(null)
+  useEffect(() => no.current?.focus(), [])
+  return (
+    <div className="scrim high" onMouseDown={onClose}>
+      <div
+        className="sheet confirm alarm link-ask"
+        role="alertdialog"
+        aria-label={t('Open this link?')}
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), onClose())}
+      >
+        <h2>
+          <ShieldAlert size={20} /> {t('Open this link?')}
+        </h2>
+        <p className="link-goes">{t('It goes to')}</p>
+        <LinkAddress url={url} className="link-where" />
+        <div className="link-why">
+          {reasons.map((reason) => (
+            <p key={reason}>{reason}</p>
+          ))}
+        </div>
+        <div className="confirm-actions">
+          <button className="ghost danger" onClick={() => (onClose(), void window.open(url, '_blank', 'noreferrer'))}>
+            {t('Open anyway')}
+          </button>
+          <button ref={no} className="primary" onClick={onClose}>
+            {t('Don’t open')} <kbd>↵</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -954,6 +1140,8 @@ export function MailFrame({
   onLink,
   onImage,
   onShowImage,
+  onOpen,
+  onHover,
   onReady,
 }: {
   html: string
@@ -963,6 +1151,10 @@ export function MailFrame({
   onLink?: (url: string, x: number, y: number) => void
   onImage?: (src: string, x: number, y: number, link?: string) => void
   onShowImage?: (src: string) => void
+  /** A link clicked, before it opens; true keeps it from opening, as the reader asks about it first. */
+  onOpen?: (url: string) => boolean
+  /** The link the pointer is on, and where the pointer is in the window, or null when it leaves it. */
+  onHover?: (url: string | null, x?: number, y?: number) => void
   /** The mail is in the frame, to be looked in. */
   onReady?: () => void
 }) {
@@ -1026,9 +1218,17 @@ export function MailFrame({
       // the app's own page.
       const place = target?.closest?.('a[href^="#"]')
       if (place) return void (e.preventDefault(), goTo(doc, place.getAttribute('href')!.slice(1)))
+      const link = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (link && onOpen?.(link.href)) return void e.preventDefault()
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
-      if (image && onShowImage && !target!.closest('a[href]')) (e.preventDefault(), onShowImage(image))
+      if (image && onShowImage && !link) (e.preventDefault(), onShowImage(image))
     }
+    // Where the link under the pointer goes, for the reader to show.
+    doc.onmousemove = (e) => {
+      const at = frame.current!.getBoundingClientRect()
+      onHover?.(((e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null)?.href ?? null, at.left + e.clientX, at.top + e.clientY)
+    }
+    doc.documentElement.onmouseleave = () => onHover?.(null)
     onReady?.()
   }
 

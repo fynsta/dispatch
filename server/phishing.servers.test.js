@@ -37,7 +37,6 @@ describe('phishing hints, read from Dovecot', () => {
     expect(await delivered(message)).toEqual([
       'Your mail provider could not confirm that this came from paypa1.com.',
       "This says it's from PayPal, but it was sent from paypa1.com.",
-      "This was sent from paypa1.com, which looks like paypal.com but isn't.",
       'Replies would go to help@random.ru, not to paypa1.com.',
     ])
   })

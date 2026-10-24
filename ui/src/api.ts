@@ -221,6 +221,10 @@ export type Message = {
   asksReceipt?: { address: string; name: string; auto: boolean }
   /** Why it may not be from whom it says, each a sentence; absent for nearly all mail. */
   hints?: string[]
+  /** Those of `hints` that hold still where the user trusts the sender: that it couldn't be confirmed, what a message forwarded in it claims. */
+  whenTrusted?: string[]
+  /** Its links whose text is an address on another site than they go to (`says`, `goes`: the two sites). */
+  deceptive?: { href: string; says: string; goes: string }[]
   /** For mail signed or encrypted with S/MIME or PGP, what that says. */
   security?: Security
   /** For a feed's item, the page it is about. */
@@ -358,6 +362,10 @@ export type ListOrder = 'newest' | 'oldest'
 export type FeedClick = 'read' | 'page'
 export type Settings = {
   imagesFrom?: string[]
+  /** The Message-IDs of messages whose warnings were dismissed for good, in the reader. */
+  dismissedWarnings?: string[]
+  /** Senders trusted from a warning in the reader, whose mail is warned of only where it couldn't be confirmed as theirs or forwards a doubtful message. */
+  trustedSenders?: string[]
   /** By account ID, or by account ID and an identity's address, as `${accountId} ${email}`, for one that differs. */
   signatures?: Record<string, string>
   /** Addresses typed in to send from, by account ID. */

@@ -1,6 +1,6 @@
 import { simpleParser } from 'mailparser'
 import { describe, expect, it } from 'vitest'
-import { claimedSender, hintsOf, looksLike, readResults } from './phishing.js'
+import { claimedSender, deceptiveLinks, hintsOf, looksLike, readResults } from './phishing.js'
 
 const gmail = { kind: 'google', email: 'me@gmail.com', imap: { host: 'imap.gmail.com' } }
 const microsoft = { kind: 'microsoft', email: 'me@company.com', imap: { host: 'outlook.office365.com' } }
@@ -143,6 +143,11 @@ describe('mail that is fine', () => {
 })
 
 describe('the sender’s name', () => {
+  it('says once that a sender poses as a brand, though its domain does as well', async () => {
+    expect(await hints([], { from: 'Sparkasse <info@sparkasse-mail.example>' })).toEqual(["This says it's from Sparkasse, but it was sent from sparkasse-mail.example."])
+    expect(await hints([], { from: 'PayPal <service@paypa1.com>' })).toEqual(["This says it's from PayPal, but it was sent from paypa1.com."])
+  })
+
   it('says so when a brand’s name comes from somewhere else', async () => {
     expect(await hints([], { from: '"PayPal Support" <x@random.ru>' })).toEqual(["This says it's from PayPal, but it was sent from random.ru."])
     expect(await hints([], { from: 'Apple ID Security Team <alert@mail.secure-login.example>' })).toEqual([
@@ -192,6 +197,46 @@ describe('the sender’s name', () => {
     expect(claimedSender('DHL Express', 'dhl-paket.example')).toBe(null)
     expect(claimedSender('DHL Kundenservice', 'dhl-paket.example')).toBe('DHL')
     expect(claimedSender('DHL Kundenservice', 'dhl.de')).toBe(null)
+  })
+
+  // A tax refund in ELSTER's name from a university's account in Guatemala, as it reached someone's grandmother in October 2026.
+  it('knows the tax office, the banks and the post of Germany, Austria, Switzerland, Britain and the US', async () => {
+    expect(await hints([], { from: '"Elster®" <3701580670101@ingenieria.usac.edu.gt>' })).toEqual(["This says it's from Elster, but it was sent from usac.edu.gt."])
+    expect.soft(claimedSender('Mein ELSTER', 'random.ru')).toBe('Mein ELSTER')
+    expect.soft(claimedSender('Finanzamt', 'random.ru')).toBe('Finanzamt')
+    expect.soft(claimedSender('Sparkasse', 'random.ru')).toBe('Sparkasse')
+    expect.soft(claimedSender('Volksbanken Raiffeisenbanken', 'random.ru')).toBe('Volksbanken Raiffeisenbanken')
+    expect.soft(claimedSender('Deutsche Rentenversicherung', 'random.ru')).toBe('Deutsche Rentenversicherung')
+    expect.soft(claimedSender('1&1 Kundenservice', 'random.ru')).toBe('1&1')
+    expect.soft(claimedSender('ÖGK', 'random.ru')).toBe('ÖGK')
+    expect.soft(claimedSender('Die Post', 'random.ru')).toBe('Die Post')
+    expect.soft(claimedSender('TWINT', 'random.ru')).toBe('TWINT')
+    expect.soft(claimedSender('HM Revenue & Customs', 'random.ru')).toBe('HM Revenue & Customs')
+    expect.soft(claimedSender('GOV.UK', 'random.ru')).toBe('GOV.UK')
+    expect.soft(claimedSender('Royal Mail', 'random.ru')).toBe('Royal Mail')
+    expect.soft(claimedSender('USPS', 'random.ru')).toBe('USPS')
+    expect.soft(claimedSender('Wells Fargo Online', 'random.ru')).toBe('Wells Fargo')
+  })
+
+  it.each([
+    ['Sparkasse', 'sparkasse-koelnbonn.de'],
+    ['Volksbank', 'vb-mittelhessen.de'],
+    ['Finanzamt', 'finanzamt.bayern.de'],
+    ['Finanzamt', 'bmf.gv.at'],
+    ['HM Revenue & Customs', 'confirmation.tax.service.gov.uk'],
+    ['ELSTER', 'elster.de'],
+    ['SBB CFF FFS', 'sbb.ch'],
+  ])('takes %s from %s for itself', (name, domain) => {
+    expect(claimedSender(name, domain)).toBe(null)
+  })
+
+  it('takes a local bank’s prefix for its own only with a place after it', () => {
+    expect(claimedSender('Sparkasse', 'sparkasse-login.de')).toBe('Sparkasse')
+    expect(claimedSender('Sparkasse', 'spk-sicherheit-online.com')).toBe('Sparkasse')
+  })
+
+  it.each(['Anna Elster', 'Chase Miller', 'Post von Anna', 'Barmer Turnverein'])('takes %s for nobody’s brand either', (name) => {
+    expect(claimedSender(name, 'random.ru')).toBe(null)
   })
 })
 
@@ -304,5 +349,98 @@ describe('password-protected attachments', () => {
     expect(hintsOf(await withFile({ locked: false }), { account: gmail })).toEqual([])
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, known: new Set(['anna@example.org']) })).toEqual([])
     expect(hintsOf(await withFile({ locked: true }), { account: gmail, own: ['Anna@example.org'] })).toEqual([])
+  })
+})
+
+describe('links that say one address and go to another', () => {
+  const mail = (html, from = 'Anna Schmidt <anna@example.org>') =>
+    simpleParser([`From: ${from}`, 'To: me@gmail.com', 'Subject: Hi', 'Content-Type: text/html; charset=utf-8', '', html].join('\r\n'))
+
+  it('finds them', async () => {
+    const parsed = await mail('<p>Log in at <a href="https://paypal-verify.ru/login">https://www.paypal.com/signin</a></p>')
+    expect(deceptiveLinks(parsed)).toEqual([{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }])
+  })
+
+  it('looks through Microsoft’s Safe Links and Google’s redirect to where a link goes', async () => {
+    const wrapped = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://www.sparkasse.de/')}&data=x`
+    expect(deceptiveLinks(await mail(`<a href="${wrapped}">www.sparkasse.de</a>`))).toEqual([])
+    const elsewhere = `https://eur01.safelinks.protection.outlook.com/?url=${encodeURIComponent('https://evil.example.net/')}&data=x`
+    expect(deceptiveLinks(await mail(`<a href="${elsewhere}">www.sparkasse.de</a>`))).toEqual([{ href: new URL(elsewhere).href, says: 'sparkasse.de', goes: 'example.net' }])
+  })
+
+  it.each([
+    ['text that is no address', '<a href="https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php">Zum ELSTER-Zahlungsportal</a>'],
+    ['the same site', '<a href="https://mail.example.org/x">www.example.org</a>'],
+    ['a newsletter’s click counter', '<a href="https://example.us1.list-manage.com/track/click?u=1">www.partner.com</a>'],
+    ['a file name', '<a href="https://files.example.net/1">invoice.pdf</a>'],
+  ])('says nothing of %s', async (_, html) => {
+    expect(deceptiveLinks(await mail(html))).toEqual([])
+  })
+
+  it('says nothing of a link to elsewhere whose text is the sender’s own site, as a newsletter’s mail service sends it', async () => {
+    expect(deceptiveLinks(await mail('<a href="https://click.mailservice.example/abc">www.shop.com</a>', 'Shop <news@shop.com>'))).toEqual([])
+  })
+})
+
+describe('forwarded messages', () => {
+  const family = { account: gmail, known: new Set(['gudrun@web.de']) }
+  const forward = (lines, { subject = 'Fwd: Ihre Erstattung 2025 – Betrag freigegeben', html = false } = {}) =>
+    simpleParser(['From: Marlene Hartl <gudrun@web.de>', 'To: me@gmail.com', `Subject: ${subject}`, `Content-Type: text/${html ? 'html' : 'plain'}; charset=utf-8`, '', ...lines].join('\r\n'))
+
+  // As the WEB.DE app forwarded it, in HTML.
+  it('says what the message someone forwarded claims, though they are someone the user writes to', async () => {
+    const parsed = await forward(
+      [
+        '<p>Gesendet mit der WEB.DE Mail App</p><p>Am 24.10.26 um 10:25 schrieb Elster®</p><blockquote>',
+        'Von: &quot;Elster®&quot; &lt;3701580670101@ingenieria.usac.edu.gt&gt;<br>Datum: 24. Oktober 2026<br>An: undisclosed-recipients:;<br>Cc:<br>',
+        'Betreff: Ihre Erstattung 2025 – Betrag freigegeben<br><br>Ihr Steuerbescheid 2025</blockquote>',
+      ],
+      { html: true },
+    )
+    expect(hintsOf(parsed, family)).toEqual(["The message forwarded here says it's from Elster, but it was sent from usac.edu.gt."])
+  })
+
+  it('reads the header blocks other mail apps write, quoted or with the address as a mailto link', async () => {
+    const gmailStyle = await forward(['FYI', '', '---------- Forwarded message ---------', 'From: PayPal Service <service@paypa1.com>', 'Date: Fri, 23 Oct 2026', 'Subject: Your account', 'To: <gudrun@web.de>'], {
+      subject: 'Seltsame Mail',
+    })
+    expect(hintsOf(gmailStyle, family)).toEqual(["The message forwarded here says it's from PayPal, but it was sent from paypa1.com."])
+    const outlook = await forward(['> Von: Sparkasse [mailto:info@spk-sicherheit.example]', '> Gesendet: Freitag, 23. Oktober 2026', '> An: Marlene', '> Betreff: pushTAN'], { subject: 'WG: pushTAN' })
+    expect(hintsOf(outlook, family)).toEqual(["The message forwarded here says it's from Sparkasse, but it was sent from spk-sicherheit.example."])
+  })
+
+  it('reads the sender of a message attached whole', async () => {
+    const parsed = await simpleParser(
+      [
+        'From: Marlene Hartl <gudrun@web.de>',
+        'To: me@gmail.com',
+        'Subject: Ist das echt?',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="b"',
+        '',
+        '--b',
+        'Content-Type: text/plain',
+        '',
+        'Ist das echt?',
+        '--b',
+        'Content-Type: message/rfc822',
+        '',
+        'From: =?utf-8?Q?Elster=C2=AE?= <x@usac.edu.gt>',
+        'Subject: Erstattung',
+        '',
+        'Hallo',
+        '--b--',
+      ].join('\r\n'),
+    )
+    expect(hintsOf(parsed, family)).toEqual(["The message attached here says it's from Elster, but it was sent from usac.edu.gt."])
+  })
+
+  it('says nothing of forwarded mail from its own brand, from people the user writes to, or of a From line in a message that forwards nothing', async () => {
+    const real = await forward(['---------- Forwarded message ---------', 'From: PayPal <service@paypal.de>', 'Subject: Receipt'])
+    expect(hintsOf(real, family)).toEqual([])
+    const friend = await forward(['---------- Forwarded message ---------', 'From: "ceo@company.com" <boss.private@gmail.com>', 'Subject: Hi'])
+    expect(hintsOf(friend, { ...family, known: new Set([...family.known, 'boss.private@gmail.com']) })).toEqual([])
+    const told = await forward(['Von: PayPal <service@random.ru>', 'Betreff: so sieht es aus'], { subject: 'Wie man Phishing erkennt' })
+    expect(hintsOf(told, family)).toEqual([])
   })
 })

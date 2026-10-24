@@ -13,7 +13,7 @@ import { listOf } from './lists.js'
 import { fileName } from './mailfiles.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
-import { hintsOf } from './phishing.js'
+import { deceptiveLinks, hintsOf } from './phishing.js'
 import { isLocked } from './protect.js'
 import { identities } from './identities.js'
 import { serversOnly, tokens } from './query.js'
@@ -87,9 +87,14 @@ function mailSource(account) {
       const called = calledOffAsk(parsed, invite)
       const bounce = await bounceOf(parsed).then((b) => b && { ...b, invitation: invitationOf(b, parsed.date) })
       const hints = hintsOf(parsed, { account, known: writtenTo(), own: listAccounts().map((a) => a.email) })
-      const action = !hints.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
+      // What holds still where the user trusts its sender, as one they write to: that their provider couldn't confirm it
+      // came from them, and what a message they forwarded claims.
+      const sender = people(parsed.from)[0]?.address?.toLowerCase()
+      const whenTrusted = hints.length && sender ? hintsOf(parsed, { account, known: new Set([...writtenTo(), sender]), own: listAccounts().map((a) => a.email) }) : []
+      const deceptive = deceptiveLinks(parsed)
+      const action = !hints.length && !deceptive.length && actionOf(parsed.html, people(parsed.from)[0]?.address)
       const receipt = await receiptOf(parsed)
-      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 })
+      const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       return {
         subject: parsed.subject ?? '',
@@ -114,6 +119,9 @@ function mailSource(account) {
         ...(bounce && { bounce }),
         // Why it may not be from whom it says, from its headers and the copy of mail on this Mac; see phishing.js.
         ...(hints.length && { hints }),
+        ...(whenTrusted.length && { whenTrusted }),
+        // Its links whose text is an address on another site, for the reader to ask before opening.
+        ...(deceptive.length && { deceptive }),
         // A read receipt that came back: who opened which message; see receipts.js.
         ...(receipt && { receipt }),
         // Where it asks for a read receipt, one not yet sent or refused, and whether to send it without asking.

@@ -1111,6 +1111,16 @@ export function App() {
     notify(t('Images from {sender} will show', { sender: address.replace(/^@/, '') }))
   }
 
+  /** A message's warning dismissed for good: for it alone, by its Message-ID, or for its sender's mail, by their address. */
+  function dismissWarning(how: { messageId: string } | { sender: string }) {
+    const changes =
+      'sender' in how
+        ? { trustedSenders: [...new Set([...(settings.trustedSenders ?? []), how.sender])] }
+        : { dismissedWarnings: [...new Set([...(settings.dismissedWarnings ?? []), how.messageId])] }
+    setSettings((s) => ({ ...s, ...changes }))
+    api('settings', changes).catch((e) => notify(e.message))
+  }
+
   /** G and a key, as the sidebar picks: with several accounts a folder has to be picked per account, so the palette opens filtered to it. */
   function goTo(role: string) {
     if (role === 'calendar') return calendar.openCalendar()
@@ -2157,6 +2167,9 @@ export function App() {
               aliases={identities[openThread.accountId]?.map((i) => i.email)}
               bodies={bodies}
               imagesFrom={settings.imagesFrom ?? []}
+              dismissed={settings.dismissedWarnings ?? []}
+              trustedSenders={settings.trustedSenders ?? []}
+              onDismiss={dismissWarning}
               muted={isMuted(openThread)}
               labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
               onLabel={(path) => showLabel(openThread.accountId, path)}

@@ -702,6 +702,113 @@ describe('signed and encrypted mail', () => {
   })
 })
 
+describe('links in mail', () => {
+  const ELSTER = 'https://www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php'
+  /** HTML mail with `body`, in its frame as Chromium would show it; and a click on a link, true where it would open. */
+  async function inFrame(body: string, message: Partial<Message> = {}) {
+    vi.stubGlobal('open', vi.fn())
+    open([mail({ messageId: '<links@test>' })], {}, { '<links@test>': { html: body, ...message } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    // jsdom shows no srcdoc: the frame is given what Chromium would show of it, and told it has loaded.
+    const doc = frame().contentDocument!
+    doc.body.innerHTML = body
+    fireEvent.load(frame())
+    const click = (link: Element) => {
+      let opens = true
+      act(() => void (opens = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))))
+      return opens
+    }
+    return { doc, click }
+  }
+
+  it('asks before a link in a message with reasons to doubt it opens, showing where it goes and why', async () => {
+    const hints = ["This says it's from Elster, but it was sent from usac.edu.gt."]
+    const { doc, click } = await inFrame(`<a href="${ELSTER}">Zum ELSTER-Zahlungsportal</a>`, { hints })
+    expect(click(doc.querySelector('a')!)).toBe(false)
+    const ask = screen.getByRole('alertdialog', { name: 'Open this link?' })
+    expect(within(ask).getByTitle(ELSTER)).toHaveTextContent('www.dojoshubukan.com/de/ELSTER-Zahlungsportal/info.php')
+    expect(ask.querySelector('.site')).toHaveTextContent(/^www\.dojoshubukan\.com$/)
+    expect(ask).toHaveTextContent(hints[0])
+    // Not opening is what ↵ does, on the button focused.
+    expect(within(ask).getByRole('button', { name: /Don’t open/ })).toHaveFocus()
+    fireEvent.click(within(ask).getByRole('button', { name: /Don’t open/ }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(window.open).not.toHaveBeenCalled()
+    click(doc.querySelector('a')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Open anyway' }))
+    expect(window.open).toHaveBeenCalledWith(ELSTER, '_blank', 'noreferrer')
+  })
+
+  it('asks before a link whose text is an address on another site, and says so above the message', async () => {
+    const deceptive = [{ href: 'https://paypal-verify.ru/login', says: 'paypal.com', goes: 'paypal-verify.ru' }]
+    const { doc, click } = await inFrame('<a href="https://paypal-verify.ru/login">www.paypal.com</a> <a href="https://example.org/">Our shop</a>', { deceptive })
+    expect(screen.getByRole('note', { name: 'Reasons to be careful' })).toHaveTextContent('A link says paypal.com, but goes to paypal-verify.ru.')
+    expect(click(doc.querySelectorAll('a')[0])).toBe(false)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('The link says paypal.com, but goes to paypal-verify.ru.')
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('lets links in other mail open as they are', async () => {
+    const { doc, click } = await inFrame('<a href="https://example.org/">Our shop</a>')
+    expect(click(doc.querySelector('a')!)).toBe(true)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('shows where the link under the pointer goes, beside the pointer, its site apart from the rest', async () => {
+    const { doc } = await inFrame(`<a href="${ELSTER}">Zum ELSTER-Zahlungsportal</a>`)
+    act(() => void doc.querySelector('a')!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 50 })))
+    const tip = document.querySelector<HTMLElement>('.link-tip')!
+    expect(tip.style.left).toBe('114px')
+    expect(tip.style.top).toBe('70px')
+    expect(tip.querySelector('.site')).toHaveTextContent(/^www\.dojoshubukan\.com$/)
+    expect(tip.querySelector('.rest')).toHaveTextContent('/de/ELSTER-Zahlungsportal/info.php')
+    act(() => void doc.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 90 })))
+    expect(document.querySelector('.link-tip')).toBeNull()
+  })
+})
+
+describe('dismissing a warning', () => {
+  const hints = ["The message forwarded here says it's from Elster, but it was sent from usac.edu.gt.", "This says it's from Elster, but it was sent from usac.edu.gt."]
+  const whenTrusted = [hints[0]]
+  const warned = (props: Partial<ComponentProps<typeof Reader>> = {}) => {
+    const onDismiss = vi.fn()
+    open([mail({ messageId: '<warned@test>', from: anna })], { onDismiss, ...props }, { '<warned@test>': { messageId: '<warned@test>', from: anna, hints, whenTrusted } })
+    return onDismiss
+  }
+
+  it('asks whether for this message or for all the sender’s mail, keeping it on ↵ or Esc', async () => {
+    const onDismiss = warned()
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }))
+    const ask = screen.getByRole('alertdialog', { name: 'Dismiss this warning for good?' })
+    expect(within(ask).getByRole('button', { name: /Keep warning/ })).toHaveFocus()
+    fireEvent.keyDown(ask, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    fireEvent.click(screen.getByRole('button', { name: 'This message only' }))
+    expect(onDismiss).toHaveBeenCalledWith({ messageId: '<warned@test>' })
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Always trust anna@example.com' }))
+    expect(onDismiss).toHaveBeenLastCalledWith({ sender: 'anna@example.com' })
+  })
+
+  it('shows no warning on a message dismissed', async () => {
+    warned({ dismissed: ['<warned@test>'] })
+    await screen.findByText(/^Text of/)
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('shows of a trusted sender’s mail only what holds still, as what a message they forwarded claims', async () => {
+    warned({ trustedSenders: ['anna@example.com'] })
+    const note = await screen.findByRole('note', { name: 'Reasons to be careful' })
+    expect(note).toHaveTextContent(hints[0])
+    expect(note).not.toHaveTextContent(hints[1])
+    // Trusted already, they are offered only this message.
+    fireEvent.click(within(note).getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('button', { name: /Always trust/ })).toBeNull()
+  })
+})
+
 describe('find', () => {
   /** The CSS Custom Highlight API, as Chromium has it and jsdom doesn't, in `view`: what is marked, by name. */
   function highlights(view: Window = window) {

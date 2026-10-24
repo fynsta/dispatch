@@ -15,6 +15,8 @@ import { t } from './words.js'
 /** The settings that travel. A new setting about the user, rather than this Mac, goes here. */
 export const PORTABLE = [
   'imagesFrom',
+  'dismissedWarnings',
+  'trustedSenders',
   'signatures',
   'identities',
   'snippets',
