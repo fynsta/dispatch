@@ -44,6 +44,8 @@ type Props = {
   /** The whole conversation, oldest first, once it has been looked up; until then the thread's own messages. */
   conversation: Summary[] | null
   account?: Account
+  /** The account's addresses besides its own that are the user's too, as it sends as them (Send as, Gmail's send-as). */
+  aliases?: string[]
   /** Where message bodies come from, at once for those fetched ahead. */
   bodies: Bodies
   imagesFrom: string[]
@@ -101,7 +103,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
   const key = useKey()
   const byTime = conversation ?? thread.messages
   const newest = byTime.at(-1)!
@@ -328,7 +330,11 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     root.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [focusId, toggled])
 
-  const own = (p: Person) => p.address?.toLowerCase() === account?.email.toLowerCase()
+  // The user, at the account's address or one it sends as: no guest of an invitation to it, and "Me" in the conversation.
+  const own = (p: Person) => {
+    const address = p.address?.toLowerCase()
+    return Boolean(address) && (address === account?.email.toLowerCase() || aliases.some((a) => a.toLowerCase() === address))
+  }
   const answered = (picked && !focusedMessage?.draft && focusedMessage) || byTime.findLast((m) => !m.draft && !own(m.from)) || newest
   // A message for a screen reader: who wrote it and when.
   const heard = (m: Summary) => t('From {name}, {date}', { name: own(m.from) ? t('Me') : displayName(m.from), date: new Date(m.date).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) })

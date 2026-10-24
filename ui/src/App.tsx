@@ -2154,6 +2154,7 @@ export function App() {
               conversation={shownConversation}
               sending={(m) => outgoingOf(m)?.state}
               account={accounts.find((a) => a.id === openThread.accountId)}
+              aliases={identities[openThread.accountId]?.map((i) => i.email)}
               bodies={bodies}
               imagesFrom={settings.imagesFrom ?? []}
               muted={isMuted(openThread)}

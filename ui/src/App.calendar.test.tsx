@@ -356,6 +356,24 @@ describe('invitations', () => {
     await waitFor(() => expect(document.querySelector('.invite-clash')).toHaveTextContent(/Clashes with Planning/))
   })
 
+  it('count none of the account’s addresses as a guest, an alias it sends as no more than its own', async () => {
+    const server = withCalendar()
+    server.sendAs.a1 = [{ name: 'Me', email: 'team@example.com', source: 'google' }]
+    const [message] = server.mail
+    server.bodies.set(message.messageId!, {
+      invite: {
+        method: 'REQUEST', uid: 'offsite', summary: 'Offsite', location: '', description: '', start: at(1, 9), end: at(1, 10), allDay: false, repeats: false, cancelled: false, organizer: anna,
+        attendees: [{ name: '', address: 'team@example.com', status: 'needs-action' }, { ...anna, status: 'accepted' }],
+        answer: null,
+      },
+    })
+    await start(server)
+    press('Enter')
+    await waitFor(() => expect(document.querySelector('.invite')).toHaveTextContent('From Anna Schmidt'))
+    await waitFor(() => expect(server.requests('GET identities').length).toBeGreaterThan(0))
+    expect(document.querySelector('.invite')).not.toHaveTextContent(/guest/)
+  })
+
   it('removes a meeting called off from the calendar at once, as Outlook does, and marks its mail done', async () => {
     const server = withCalendar()
     server.calendars.push({ id: 'c2', source: 'a1', name: 'Work', color: '#0078d4', writable: true, hidden: false, error: null, checked: null })
