@@ -17,6 +17,8 @@ export type Account = {
   via?: string
   /** When Exchange last refused to send from a shared mailbox, until a message from it goes. */
   sendRefused?: string
+  /** Since when a shared mailbox's messages go on its behalf, Exchange refusing to send as it, until one goes as it. */
+  sendsOnBehalf?: string
   name: string
   email: string
   label?: string

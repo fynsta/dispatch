@@ -41,8 +41,9 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
  * `groups` (by account address: [{ name, address, subclass }]) are the groups and distribution lists Graph's /me/people
  * has for a Microsoft account once it allows People.Read; `subclass` is Graph's, 'UnifiedGroup' or 'PublicDistributionList'.
- * `shared` are Microsoft shared mailboxes ({ email, members }), whose folders Graph lists and which it sends from for their
- * members once they allow shared mailboxes; `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
+ * `shared` are Microsoft shared mailboxes ({ email, members, send }), whose folders Graph lists and which it sends from for their
+ * members once they allow shared mailboxes, as `send` lets them (true, Send As; 'behalf', only on its behalf; false, neither);
+ * `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
  * mailbox it went from.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
@@ -227,13 +228,26 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     const sending = path.match(/^(?:me|users\/([^/]+))\/sendMail$/)
     if (sending && init?.method === 'POST') {
       const from = sending[1] ? decodeURIComponent(sending[1]) : email
+      const raw = Buffer.from(String(init.body), 'base64')
+      const refuse = () => answer({ error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }, 403)
       if (sending[1]) {
         if (!has(email, ['https://graph.microsoft.com/Mail.Send.Shared'])) return denied403()
         const mailbox = shared.find((m) => m.email === from)
-        if (!mailbox?.members.includes(email) || mailbox.send === false)
-          return answer({ error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }, 403)
-      } else if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
-      outlookMail?.sent(from, Buffer.from(String(init.body), 'base64'))
+        // `send`: true (Send As, the default), 'behalf' (Send on Behalf only) or false (neither).
+        if (!mailbox?.members.includes(email) || (mailbox.send ?? true) !== true) return refuse()
+      } else {
+        if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
+        // From another address, as Exchange does: on that mailbox's behalf, for a member with Send on Behalf, with them as
+        // Sender and the copy in their own Sent Items.
+        const said = raw.toString('utf8').match(/^From:.*<([^>]+)>/im)?.[1] ?? raw.toString('utf8').match(/^From:\s*(\S+@\S+)/im)?.[1]
+        if (said && said.toLowerCase() !== email) {
+          const mailbox = shared.find((m) => m.email === said.toLowerCase())
+          if (!mailbox?.members.includes(email) || mailbox.send === false) return refuse()
+          outlookMail?.sent(email, Buffer.concat([Buffer.from(`Sender: ${email}\r\n`), raw]))
+          return new Response(null, { status: 202 })
+        }
+      }
+      outlookMail?.sent(from, raw)
       return new Response(null, { status: 202 })
     }
     // The groups among whom the account writes to, which Graph's /me/people filters for.

@@ -44,6 +44,14 @@ describe('a shared mailbox', () => {
     expect(screen.getByText(/Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks/)).toBeInTheDocument()
   })
 
+  it('says when its messages go on its behalf, and not before', () => {
+    const { rerender } = render(<AccountSettings account={info} accounts={[work, info]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
+    expect(screen.queryByText(/go on its behalf/)).toBeNull()
+    const behalf = { ...info, sendsOnBehalf: '2026-10-24T10:00:00Z' }
+    rerender(<AccountSettings account={behalf} accounts={[work, behalf]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
+    expect(screen.getByText(/Its messages go on its behalf, as Exchange doesn’t let you send as it/)).toBeInTheDocument()
+  })
+
   it('leaves its account’s auto-reply as it was', () => {
     render(<AccountSettings account={work} accounts={[work, info]} signature="" onSave={() => {}} onRemove={() => {}} onMailbox={() => {}} />)
     expect(screen.getByRole('button', { name: 'Auto-reply…' })).toBeInTheDocument()

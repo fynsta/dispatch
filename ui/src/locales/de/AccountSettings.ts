@@ -1,4 +1,5 @@
 export default {
+  'Its messages go on its behalf, as Exchange doesn’t let you send as it: they show your name too, and their copies are in your own Sent.': 'Seine Nachrichten gehen in seinem Auftrag, da Exchange dich nicht als es senden lässt: Sie zeigen auch deinen Namen, und ihre Kopien liegen in deinen eigenen Gesendeten.',
   'Remove {address} from Dispatch?': '{address} aus Dispatch entfernen?',
   Keep: 'Behalten',
   'Name in Dispatch': 'Name in Dispatch',

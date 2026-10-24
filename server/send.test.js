@@ -498,12 +498,32 @@ describe('send', () => {
     expect(createTransport).not.toHaveBeenCalled()
   })
 
-  it('remembers when Exchange refuses to send from a shared mailbox, and forgets it once a message goes', async () => {
+  it('sends on a shared mailbox’s behalf where Exchange refuses Send As, from the member’s own mailbox, and says so once', async () => {
     const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
     const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
-    const denied = Object.assign(new Error('Your organisation hasn’t let you send from info@company.com.'), { code: 'ErrorSendAsDenied' })
-    sendMime.mockRejectedValueOnce(denied)
-    await expect(send(shared, draft())).rejects.toBe(denied)
+    sendMime.mockRejectedValueOnce(Object.assign(new Error('No Send As.'), { code: 'ErrorSendAsDenied' }))
+    await send(shared, draft())
+    // As Send As first, then from the member's own mailbox with the shared address as From, which Exchange sends on its behalf.
+    expect(sendMime.mock.calls.map(([, , from]) => from)).toEqual(['info@company.com', undefined])
+    expect(accessToken).toHaveBeenLastCalledWith(expect.objectContaining({ id: parent.id }), 'https://graph.microsoft.com/Mail.Send')
+    expect((await simpleParser(sendMime.mock.calls[1][1])).from.value).toEqual([{ name: 'Info', address: 'info@company.com' }])
+    const since = listAccounts().find((a) => a.id === shared.id)
+    expect([since.sendsOnBehalf, since.sendRefused]).toEqual([expect.stringMatching(/^\d{4}-\d\d-\d\dT/), undefined])
+    // The next goes the same way, and keeps since when.
+    sendMime.mockRejectedValueOnce(Object.assign(new Error('No Send As.'), { code: 'ErrorSendAsDenied' }))
+    await send(shared, draft())
+    expect(listAccounts().find((a) => a.id === shared.id).sendsOnBehalf).toBe(since.sendsOnBehalf)
+    // Once Send As is granted, it goes as the mailbox again.
+    await send(shared, draft())
+    expect(listAccounts().find((a) => a.id === shared.id).sendsOnBehalf).toBeUndefined()
+  })
+
+  it('remembers when Exchange refuses to send from a shared mailbox as it and on its behalf, and forgets it once a message goes', async () => {
+    const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    const denied = () => Object.assign(new Error('Denied.'), { code: 'ErrorSendAsDenied' })
+    sendMime.mockRejectedValueOnce(denied()).mockRejectedValueOnce(denied())
+    await expect(send(shared, draft())).rejects.toThrow('Your organisation hasn’t let you send from info@company.com, as it or on its behalf.')
     const refused = listAccounts().find((a) => a.id === shared.id).sendRefused
     expect(refused).toMatch(/^\d{4}-\d\d-\d\dT/)
     // Another failure says nothing of Send As, and leaves it as it was.

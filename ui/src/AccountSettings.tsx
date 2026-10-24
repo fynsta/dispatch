@@ -212,6 +212,9 @@ export function AccountSettings({
               {t('Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks. Outlook on the web does, with the mailbox opened there.')}
             </p>
           )}
+          {account.via && account.sendsOnBehalf && (
+            <p className="muted small hint">{t('Its messages go on its behalf, as Exchange doesn’t let you send as it: they show your name too, and their copies are in your own Sent.')}</p>
+          )}
         </>
       )}
 

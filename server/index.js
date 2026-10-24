@@ -2635,13 +2635,14 @@ const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete
 // account's tasks are.
 // With the addresses its S/MIME certificate and its PGP key are for, and whether they sign new mail, which the composer
 // starts from.
-const shown = ({ id, kind, via, sendRefused, name, email, label, color, calendar, tasks }) => {
+const shown = ({ id, kind, via, sendRefused, sendsOnBehalf, name, email, label, color, calendar, tasks }) => {
   const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
   return {
     id,
     kind,
     ...(via && { via }),
     ...(sendRefused && { sendRefused }),
+    ...(sendsOnBehalf && { sendsOnBehalf }),
     name,
     email,
     label,

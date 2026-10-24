@@ -52,13 +52,16 @@ export const onAccountsChanged = (listener) => (accountsChanged = listener)
 
 /**
  * Remembers that Exchange refused to send from the shared mailbox (`refused`), as `sendRefused`, when, so the composer
- * warns before the next message from it; or that a message went, which forgets it. No API says what a member may send
- * as, so this is all Dispatch knows of it.
+ * warns before the next message from it; or that a message went, which forgets it, and whether it went only on the
+ * mailbox's behalf (`onBehalf`), as `sendsOnBehalf`, since when, which the UI says once. No API says what a member may
+ * send as, so this is all Dispatch knows of it.
  */
-export function sendRefused(account, refused) {
+export function sendRefused(account, refused, { onBehalf = false } = {}) {
   const current = listAccounts().find((a) => a.id === account.id)
-  if (!current?.via || Boolean(current.sendRefused) === refused) return
-  saveAccount({ ...current, sendRefused: refused ? new Date().toISOString() : undefined })
-  log.info(refused ? 'shared: sending was refused' : 'shared: sending works again', { account: current.id })
+  if (!current?.via) return
+  const behalf = refused ? current.sendsOnBehalf : onBehalf ? (current.sendsOnBehalf ?? new Date().toISOString()) : undefined
+  if (Boolean(current.sendRefused) === refused && current.sendsOnBehalf === behalf) return
+  saveAccount({ ...current, sendRefused: refused ? new Date().toISOString() : undefined, sendsOnBehalf: behalf })
+  log.info(refused ? 'shared: sending was refused' : onBehalf ? 'shared: sending on its behalf' : 'shared: sending as it', { account: current.id })
   accountsChanged()
 }
