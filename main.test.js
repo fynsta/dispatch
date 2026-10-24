@@ -45,7 +45,15 @@ const fake = vi.hoisted(() => {
       webRequest: { onBeforeRequest: vi.fn((handler) => (fake.printing.filter = handler)) },
       setPermissionRequestHandler: vi.fn(),
     })
-  fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
+  // Electron throws for an item without a label, role or type, even a hidden one, in a submenu as well; so does this.
+  fake.checked = (template) => {
+    for (const item of template) {
+      if (!item.label && !item.role && !item.type) throw new TypeError('Invalid template for MenuItem: must have at least one of label, role or type')
+      if (Array.isArray(item.submenu)) fake.checked(item.submenu)
+    }
+    return template
+  }
+  fake.Menu = { buildFromTemplate: vi.fn((template) => ({ template: fake.checked(template) })), setApplicationMenu: vi.fn((menu) => (fake.menu = menu)) }
   fake.reset = () => {
     Object.assign(fake, { windows: [], notifications: [], focused: null, supported: true, options: null, menu: null, tray: null, noTray: false, keyring: 'gnome_libsecret' })
     fake.app.requestSingleInstanceLock.mockReturnValue(true)
@@ -333,8 +341,13 @@ describe('spelling', () => {
     return fake.Menu.buildFromTemplate.mock.results[0]?.value
   }
   const popup = vi.fn()
-  beforeEach(() => fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template, popup })))
-  afterEach(() => fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template })))
+  // In braces: a function a hook returns, as mockImplementation returns the mock, Vitest calls when the test is done.
+  beforeEach(() => {
+    fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template: fake.checked(template), popup }))
+  })
+  afterEach(() => {
+    fake.Menu.buildFromTemplate.mockImplementation((template) => ({ template: fake.checked(template) }))
+  })
 
   it('offers the suggestions for a misspelled word, and to learn it', async () => {
     await launch()
@@ -744,8 +757,8 @@ describe('printing', () => {
 })
 
 describe('the menu bar', () => {
-  /** The menu items with a label, by it, across every menu. */
-  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label).map((i) => [i.label, i]))
+  /** The menu items shown, by their labels, across every menu. */
+  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label && i.visible !== false).map((i) => [i.label, i]))
 
   it('keeps the standard menus, and lists Dispatch’s commands with their keys', async () => {
     await launch()
@@ -1117,8 +1130,8 @@ describe('dictation’s microphone', () => {
 })
 
 describe('on Windows and Linux', () => {
-  /** The menu items with a label, by it, across every menu. */
-  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label).map((i) => [i.label, i]))
+  /** The menu items shown, by their labels, across every menu. */
+  const items = () => Object.fromEntries(fake.menu.template.flatMap((menu) => menu.submenu ?? []).filter((i) => i.label && i.visible !== false).map((i) => [i.label, i]))
 
   it('opens in the system’s frame, its menu bar hidden until Alt, with Dispatch’s icon', async () => {
     await launch({ system: 'win32' })

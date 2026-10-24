@@ -514,10 +514,11 @@ function setMenu() {
           separator,
           command(t('Refresh'), 'refresh', 'CmdOrCtrl+R', true),
           separator,
-          // ⌘+ is ⇧⌘= where + is over =, so ⌘= zooms in too, unseen in the menu, as in Safari.
+          // ⌘+ is ⇧⌘= where + is over =, so ⌘= zooms in too, unseen in the menu, as in Safari. Unseen, it still needs a
+          // label: Electron throws for an item without one, and Dispatch would never open.
           { label: t('Actual Size'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
           { label: t('Zoom In'), accelerator: 'CmdOrCtrl+Plus', click: () => zoomBy(1) },
-          { accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
+          { label: t('Zoom In'), accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
           { label: t('Zoom Out'), accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-1) },
           separator,
           standard('togglefullscreen', 'Toggle Full Screen'),
