@@ -31,6 +31,18 @@ afterEach(async () => {
 
 const kept = (uid, fields) => cache.put(account.id, 'INBOX', [{ uid, subject: 'Hello', date: new Date().toISOString(), seen: true, from: { address: 'anna@example.com' }, to: [], ...fields }])
 
+describe('a message sent on behalf of another address', () => {
+  it('says who sent it, from its Sender, where that isn’t whom it is from', async () => {
+    host.add('INBOX', { from: 'Support <support@acme.de>', headers: ['Sender: Lena Vogel <lena@acme.de>'] })
+    host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>', headers: ['Sender: lena@ACME.de'] })
+    host.add('INBOX', { from: 'Lena Vogel <lena@acme.de>' })
+    const [behalf, herself, plain] = await Promise.all([1, 2, 3].map((uid) => sourceOf(account.id).message('INBOX', uid, { peek: true })))
+    expect(behalf.by).toEqual({ name: 'Lena Vogel', address: 'lena@acme.de' })
+    expect(herself.by).toBeUndefined()
+    expect(plain.by).toBeUndefined()
+  })
+})
+
 describe('a message the server won’t send', () => {
   it('opens from the copy when the copy has its text', async () => {
     host.add('INBOX', { subject: 'Hello', body: 'Hi there', unreadable: 'all' })

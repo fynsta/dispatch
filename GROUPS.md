@@ -22,8 +22,9 @@ together. What is built is in *Today*; the rest is designed, not built.
   The person panel of a group address says what it is, how many are in it, and where a directory says, whether you are
   and who (`personOf`'s `group`). Not yet: groups learnt from mail alone, or Microsoft's members (admin only).
 - **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
-  settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says; not yet *Snooze for me*,
-  *by Name* on replies, or the retry on behalf of the mailbox.
+  settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says, *by Name* after a message's
+  sender where its `Sender:` differs (`sources.js`, the reader's `byWhom`); not yet *Snooze for me*, or the retry on
+  behalf of the mailbox.
 
 ## Three things, by who keeps the members
 
@@ -162,8 +163,8 @@ a folder you may only read has no Done, move or delete. **Built** ([server/mail.
 
 1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, read only;
    writing groups, *Add to group…* and *New group* follow.
-2. Microsoft shared mailboxes as accounts. **Built**, but for *Snooze for me*, *by Name* and sending on behalf when Send
-   As is refused.
+2. Microsoft shared mailboxes as accounts. **Built**, *by Name* too, but for *Snooze for me* and sending on behalf when
+   Send As is refused.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members. **Built**, but for Microsoft's members, which need an admin.
 4. The *Move to Bcc* concern. **Built**.

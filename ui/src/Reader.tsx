@@ -154,7 +154,11 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
   const [listed, setListed] = useState(new Set<string>())
   // The names of the mailing lists messages came through, by message, said after their sender.
   const [lists, setLists] = useState(new Map<string, string>())
+  // Who sent messages on behalf of whom they are from, by message, said after their sender: who in a team answered.
+  const [byWhom, setByWhom] = useState(new Map<string, Person>())
   const loaded: Props['onLoaded'] = (summary, message) => {
+    const by = message.by
+    if (by) setByWhom((known) => (known.get(summary.id)?.address === by.address ? known : new Map(known).set(summary.id, by)))
     if (message.unsubscribe) setListed((ids) => (ids.has(summary.id) ? ids : new Set(ids).add(summary.id)))
     const list = message.list
     if (list) setLists((names) => (names.get(summary.id) === list.name ? names : new Map(names).set(summary.id, list.name)))
@@ -463,6 +467,17 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                             <strong>{own(m.from) ? t('Me') : displayName(m.from)}</strong>
                           </Named>{' '}
                           <span className="muted">{m.accountId === FEEDS && m.from.address ? hostOf(m.from.address) : m.from.address}</span>
+                          {byWhom.has(m.id) && (
+                            <span className="muted via by">
+                              {tx('by {name}', {
+                                name: (
+                                  <Named key="by" person={byWhom.get(m.id)!} onPerson={onPerson} onMenu={onPersonMenu}>
+                                    {own(byWhom.get(m.id)!) ? t('you') : displayName(byWhom.get(m.id)!)}
+                                  </Named>
+                                ),
+                              })}
+                            </span>
+                          )}
                           {lists.has(m.id) && <span className="muted via">{t('via {list}', { list: lists.get(m.id) ?? '' })}</span>}
                           {onUnsubscribe && listed.has(m.id) && (
                             <button className="link unsubscribe" title={titled(t('Unsubscribe'), key('unsubscribe'))} onClick={(e) => (e.stopPropagation(), onUnsubscribe())}>

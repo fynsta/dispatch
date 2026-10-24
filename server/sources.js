@@ -96,9 +96,14 @@ function mailSource(account) {
       const receipt = await receiptOf(parsed)
       const asksReceipt = receiptAsked(parsed, { flags: parsed.flags, own: ownAddresses(), careful: hints.length > 0 || deceptive.length > 0 })
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
+      const from = people(parsed.from)[0] ?? {}
+      // Whoever sent it for the address it is from, as a member of a shared mailbox does on its behalf (Sender:).
+      const sender = people(parsed.headers.get('sender'))[0]
+      const by = sender?.address && from.address && sender.address.toLowerCase() !== from.address.toLowerCase() ? sender : null
       return {
         subject: parsed.subject ?? '',
-        from: people(parsed.from)[0] ?? {},
+        from,
+        ...(by && { by }),
         replyTo: people(parsed.replyTo),
         to: people(parsed.to),
         cc: people(parsed.cc),

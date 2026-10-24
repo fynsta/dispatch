@@ -197,6 +197,8 @@ export type Summary = {
 export type Message = {
   subject: string
   from: Person
+  /** Who sent it for whoever it is from, where they differ (its Sender:), as a member of a shared mailbox does. */
+  by?: Person
   replyTo: Person[]
   to: Person[]
   cc: Person[]

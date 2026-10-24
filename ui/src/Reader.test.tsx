@@ -189,6 +189,17 @@ describe('the conversation', () => {
     expect(onPersonMenu).toHaveBeenCalledWith(ben, { x: 5, y: 6 })
   })
 
+  it('says who in a team sent a message on its behalf, as its Sender says', async () => {
+    const support = { name: 'Support', address: 'support@example.com' }
+    const onPerson = vi.fn()
+    open([mail({ messageId: '<behalf@test>', from: support, to: [anna] })], { onPerson }, { '<behalf@test>': { from: support, by: ben, text: 'Sent you a new one.' } })
+    await waitFor(() => expect(document.querySelector('.message .who .by')).not.toBeNull())
+    const by = document.querySelector('.message .who .by') as HTMLElement
+    expect(by).toHaveTextContent('by Ben Okafor')
+    fireEvent.click(within(by).getByRole('button', { name: 'Ben Okafor' }))
+    expect(onPerson).toHaveBeenCalledWith(ben)
+  })
+
   it('says when a message went to undisclosed recipients', () => {
     open([mail({ to: [] })])
     expect(screen.getByText('to undisclosed recipients')).toBeInTheDocument()
