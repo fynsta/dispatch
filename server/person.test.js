@@ -10,6 +10,9 @@ import { contactsOf, personOf, suggestionsOf } from './person.js'
 // Who people are comes from pictures.js, and what the user sends from from identities.js; both ask Google and Microsoft.
 const pictures = vi.hoisted(() => ({ profileOf: vi.fn(), savedContacts: vi.fn() }))
 vi.mock('./pictures.js', () => pictures)
+// The group addresses known, and who is in each where a directory says (see groups.js).
+const groups = vi.hoisted(() => ({ groupAddresses: vi.fn(async () => []), groupMembers: vi.fn(async () => null) }))
+vi.mock('./groups.js', () => groups)
 vi.mock('./identities.js', () => ({ identities: async (account) => [{ email: account.email }, { email: `alias@${account.email.split('@')[1]}` }] }))
 
 let made = 0
@@ -147,6 +150,33 @@ describe('a person, as the panel shows them', () => {
     pictures.profileOf.mockRejectedValue(new Error('offline'))
     cache.put(work.id, 'INBOX', [record()])
     expect(await personOf('anna@acme.de')).toMatchObject({ name: 'Anna Weber', organization: null, count: 1 })
+  })
+})
+
+describe('a group address, as the panel shows it', () => {
+  it('says what it is, how many are in it, who, and that you are, where a directory says', async () => {
+    groups.groupAddresses.mockResolvedValueOnce([{ address: 'team@acme.de', name: 'Team', kind: 'directory', size: 3 }])
+    groups.groupMembers.mockResolvedValueOnce([
+      { name: 'Anna Weber', address: 'anna@acme.de' },
+      { name: '', address: 'alias@work.example' },
+    ])
+    cache.put(work.id, 'INBOX', [record({ to: [{ name: 'Team', address: 'team@acme.de' }] })])
+    expect(await personOf('Team@acme.de')).toMatchObject({
+      name: 'Team',
+      count: 1,
+      group: { kind: 'directory', size: 2, members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: '', address: 'alias@work.example' }], you: true },
+    })
+    expect(groups.groupMembers).toHaveBeenCalledWith('team@acme.de')
+  })
+
+  it('says only what it is where nobody says who is in it', async () => {
+    groups.groupAddresses.mockResolvedValueOnce([{ address: 'all@acme.de', name: 'All staff', kind: 'distribution', size: null }])
+    expect((await personOf('all@acme.de')).group).toEqual({ kind: 'distribution', size: null, members: null, you: null })
+  })
+
+  it('is no group for anyone else, and asks nobody who is in them', async () => {
+    expect((await personOf('anna@acme.de')).group).toBeNull()
+    expect(groups.groupMembers).not.toHaveBeenCalled()
   })
 })
 

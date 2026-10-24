@@ -1,5 +1,5 @@
-// Group addresses: mail that came to you through a Microsoft 365 group says "to Team" in the list and the reader, ⇧L
-// answers the group, and the organisation's distribution lists are suggested in To, marked as what they are. Run with
+// Group addresses: mail that came to you through a Microsoft 365 group says "to Team" in the list, the person panel
+// says what the group is, ⇧L answers it, and the organisation's distribution lists are suggested in To, marked as what they are. Run with
 // PROVIDERS=1.
 async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field }) => {
   const seen = []
@@ -16,9 +16,13 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, field }) => {
   await say('Mail that came through a group says which', 2000)
 
   await click(row)
-  await until('the reader', () => $('.who .to-group'))
+  await until('the reader', () => $('aside.person .people'))
   await sleep(1200)
-  seen.push(`reader: ${$('.who .to-group').textContent}`)
+  await say('Its picture in the panel shows what it is', 1800)
+  await click([...document.querySelectorAll('aside.person .people button')].find((b) => b.getAttribute('aria-label') === 'Team'))
+  await until('the group in the panel', () => $('aside.person h2')?.textContent === 'Team' && $('aside.person .person-facts'))
+  await sleep(2400)
+  seen.push(`panel: ${$('aside.person .person-facts')?.innerText.replace(/\s+/g, ' ')}`)
   await say('⇧L answers the group', 1600)
   await press('⇧L', () => keydown(document.body, 'L', { shiftKey: true }))
   await until('the composer', () => field('To'))

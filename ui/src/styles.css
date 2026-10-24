@@ -3043,6 +3043,21 @@ a.file:hover {
   white-space: nowrap;
 }
 
+/* Someone in a group address, with their picture beside their name and address. */
+.entry.member {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.entry.member > .avatar {
+  grid-row: 1 / 3;
+}
+
+.entry.member .gist {
+  grid-column: 2;
+}
+
 .entry.attached {
   grid-template-columns: auto 1fr auto;
   align-items: center;

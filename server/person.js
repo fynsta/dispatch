@@ -1,5 +1,6 @@
 import { listAccounts } from './accounts.js'
 import * as cache from './cache.js'
+import { groupAddresses, groupMembers } from './groups.js'
 import { identities } from './identities.js'
 import { profileOf, savedContacts } from './pictures.js'
 
@@ -8,6 +9,8 @@ import { profileOf, savedContacts } from './pictures.js'
 
 const CONVERSATIONS = 8 // the panel shows five, after leaving out the one open, which may be any of these
 const FILES = 6
+// The panel lists this many of a group's members.
+const MEMBERS = 50
 // Domains people get their mail at, which say nothing of where they work.
 const FREE_MAIL = new Set(
   'gmail.com googlemail.com outlook.com hotmail.com hotmail.de live.com live.de msn.com icloud.com me.com mac.com yahoo.com yahoo.de aol.com gmx.de gmx.net gmx.at gmx.ch gmx.com web.de t-online.de freenet.de posteo.de posteo.net mailbox.org proton.me protonmail.com pm.me tutanota.com tuta.io fastmail.com hey.com bluewin.ch'.split(' '),
@@ -49,13 +52,24 @@ export async function personOf(address) {
     .flatMap((m) => m.files.map((f) => ({ ...f, date: m.date, fromYou: own.has(m.from?.address?.toLowerCase()), message: strip(m) })))
     .slice(0, FILES)
 
+  // A group address says what it is, and who is in it where a directory says.
+  const known = (await groupAddresses().catch(() => [])).find((g) => g.address === address)
+  const members = known ? await groupMembers(address).catch(() => null) : null
+  const group = known && {
+    kind: known.kind,
+    size: members?.length ?? known.size,
+    members: members?.slice(0, MEMBERS) ?? null,
+    // Whether one of your addresses is in it, where who is in it is known.
+    you: members ? members.some((m) => own.has(m.address)) : null,
+  }
+
   const domain = address.split('@')[1]
   // Mail many people send through one address, as GitHub's, gives it no name of its own: each message's is the one to show.
   // What a Google other contact gathered under it is as mixed.
   const relay = many(fromThem.map((m) => m.from.name))
   return {
     address,
-    name: relay ? '' : mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
+    name: relay ? '' : (group && known.name) || mostOften(fromThem.map((m) => m.from.name)) || mostOften(messages.flatMap((m) => m.to.filter(isThem).map((p) => p.name))) || profile.name || '',
     addresses: relay ? [] : (profile.addresses ?? []).filter((a) => !NO_REPLY.test(a)),
     organization: profile.organization ?? null,
     title: profile.title ?? null,
@@ -73,6 +87,7 @@ export async function personOf(address) {
     zone: relay ? null : (fromThem.find((m) => m.zone)?.zone ?? null),
     conversations: conversations.map((c) => ({ ...c, latest: strip(c.latest) })),
     files,
+    group: group || null,
     // Until every account's inbox is in the copy, there may be more than it knows.
     syncing: accounts.some((a) => !cache.folder(a.id, 'INBOX')?.complete),
   }

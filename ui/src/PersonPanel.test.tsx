@@ -4,7 +4,7 @@ import { recipientsIn } from '../../test/recipients'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
 import type { PersonInfo, Summary } from './api'
 import { App } from './App'
-import { theirTime } from './PersonPanel'
+import { PersonPanel, theirTime } from './PersonPanel'
 import { clock } from './times'
 
 const me = account('a1', 'me@example.com', 'Me')
@@ -57,6 +57,53 @@ const nobody = (address: string): PersonInfo => ({
   files: [],
   count: 1,
   fromYou: { count: 0, last: null },
+})
+
+describe('a group address in the panel', () => {
+  const team = { name: 'Team', address: 'team@example.com' }
+  const show = (group: PersonInfo['group']) => {
+    const onSearch = vi.fn()
+    render(
+      <PersonPanel
+        person={team}
+        people={[team]}
+        info={{ ...nobody('team@example.com'), name: 'Team', zone: '+0200', domain: 'example.com', group }}
+        rows={[]}
+        accounts={[me]}
+        isOwn={(p) => p.address === self.address}
+        selected={null}
+        over={false}
+        always={false}
+        onPerson={vi.fn()}
+        onWrite={vi.fn()}
+        onSearch={onSearch}
+        onOpen={vi.fn()}
+        onCopy={vi.fn()}
+      />,
+    )
+    return onSearch
+  }
+
+  it('says what it is, how many are in it and that you are, lists who, and shows all mail with one of them', () => {
+    const onSearch = show({ kind: 'directory', size: 3, members: [anna, ben], you: true })
+    const aside = panel()!
+    expect(within(aside).getByText('Group · 3 people')).toBeInTheDocument()
+    expect(within(aside).getByText('You’re in it')).toBeInTheDocument()
+    expect([...aside.querySelectorAll('.entry.member .title')].map((e) => e.textContent)).toEqual(['Anna Schmidt', 'Ben Okafor'])
+    expect(within(aside).getByText('and 1 more')).toBeInTheDocument()
+    // A group lives in no time zone and works nowhere.
+    expect(aside.querySelector('.org')).toBeNull()
+    expect(within(aside).queryByText(/local time|there/)).toBeNull()
+    fireEvent.click(within(aside).getByText('Ben Okafor'))
+    expect(onSearch).toHaveBeenCalledWith('with:ben@example.com')
+  })
+
+  it('says who can let Dispatch see who is in a Microsoft group', () => {
+    show({ kind: 'microsoft365', size: null, members: null, you: null })
+    expect(within(panel()!).getByText('Microsoft 365 group')).toBeInTheDocument()
+    expect(within(panel()!).getByText('Who is in it, only your organisation’s admin can let Dispatch see')).toBeInTheDocument()
+    expect(panel()!.querySelector('.entry.member')).toBeNull()
+  })
 })
 
 async function start({ room = true, settings = {} } = {}) {

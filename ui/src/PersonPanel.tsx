@@ -1,10 +1,11 @@
-import { AtSign, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen } from 'lucide-react'
+import { AtSign, Clock, Copy, Ellipsis, Eye, Mails, MessagesSquare, Paperclip, SquarePen, Users } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { displayName, type Account, type Person, type PersonFile, type PersonInfo, type Summary } from './api'
+import { groupKind } from './groups'
 import { shortDate } from './MessageList'
 import { Avatar, hueFor, size } from './Reader'
 import { AccountBadge } from './Sidebar'
-import { locale, t, tx } from './i18n'
+import { locale, t, tn, tx } from './i18n'
 import { titled, useKey } from './keys'
 import { clock } from './times'
 
@@ -60,8 +61,10 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
   const address = person.address?.toLowerCase() ?? ''
   const name = info?.name || displayName(person)
   const firstName = name.split(/\s+/)[0]
+  const group = info?.group ?? null
   const work = [info?.title, info?.organization ?? info?.department].filter(Boolean).join(' · ')
-  const place = work || info?.domain
+  // A group address works nowhere and lives in no time zone.
+  const place = group ? '' : work || info?.domain
   const conversations = rows.filter((r) => r.kind === 'conversation')
   const files = rows.filter((r) => r.kind === 'file')
   const shown = people.slice(0, PEOPLE)
@@ -130,8 +133,27 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
         </button>
       </div>
 
-      {(place || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0))) && (
+      {(place || group || (info?.zone && !info.bulk) || (info && (info.addresses.length > 0 || info.count > 0))) && (
         <dl className="person-facts">
+          {group && (
+            <div>
+              <dt aria-label={t('Group')}>
+                <Users size={15} />
+              </dt>
+              <dd>
+                <div>{[groupKind(group.kind), group.size != null && tn(group.size, '{n} person', '{n} people')].filter(Boolean).join(' · ')}</div>
+                <div className="muted small">
+                  {group.you === true
+                    ? t('You’re in it')
+                    : group.you === false
+                      ? t('You aren’t in it')
+                      : group.kind === 'directory'
+                        ? t('The directory doesn’t say who is in it')
+                        : t('Who is in it, only your organisation’s admin can let Dispatch see')}
+                </div>
+              </dd>
+            </div>
+          )}
           {place && (
             <div>
               <dt aria-label={t('Works at')}>
@@ -142,7 +164,7 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
               <dd className="org">{place}</dd>
             </div>
           )}
-          {info?.zone && !info.bulk && <TheirTime zone={info.zone} />}
+          {info?.zone && !info.bulk && !group && <TheirTime zone={info.zone} />}
           {info && info.addresses.length > 0 && (
             <div>
               <dt aria-label={t('Other addresses')}>
@@ -172,6 +194,22 @@ export function PersonPanel({ person, people, info, rows, accounts, isOwn, selec
             </div>
           )}
         </dl>
+      )}
+
+      {group?.members && group.members.length > 0 && (
+        <section>
+          <h3>{t('In it')}</h3>
+          {group.members.map((m) => (
+            <button key={m.address} className="entry member" title={t('All mail with {name}  /', { name: m.name || m.address })} onClick={() => onSearch(`with:${m.address}`)}>
+              <Avatar person={m} small />
+              <span className="title">
+                <span>{m.name || m.address}</span>
+              </span>
+              {m.name && <span className="gist">{m.address}</span>}
+            </button>
+          ))}
+          {group.size != null && group.size > group.members.length && <p className="muted small">{t('and {n} more', { n: group.size - group.members.length })}</p>}
+        </section>
       )}
 
       {conversations.length > 0 && (

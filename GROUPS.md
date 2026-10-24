@@ -16,9 +16,10 @@ together. What is built is in *Today*; the rest is designed, not built.
   Read only, and without the *Move to Bcc* concern yet.
 - **Group addresses** ([server/groups.js](server/groups.js), `/api/group-addresses`, `/api/group-members`): Microsoft's
   groups and distribution lists from Graph's `/me/people` (the *groups* permission, `People.Read`) and directories'
-  groups with an address; suggested in To as themselves, *to Team* in the list and the reader, ⇧L answering the group,
+  groups with an address; suggested in To as themselves, *to Team* in the list (the reader names whom it went to already), ⇧L answering the group,
   Reply all leaving out members a directory names, and `from:`/`to:`/`cc:`/`bcc:`/`with:` taking a contact group's name.
-  Not yet: groups learnt from mail alone, the person panel of a group, or Microsoft's members (admin only).
+  The person panel of a group address says what it is, how many are in it, and where a directory says, whether you are
+  and who (`personOf`'s `group`). Not yet: groups learnt from mail alone, or Microsoft's members (admin only).
 - **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
   settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says; not yet *Snooze for me*,
   *by Name* on replies, or the retry on behalf of the mailbox.
@@ -155,7 +156,7 @@ checking against Dovecot with a shared namespace set up in the test servers.
 2. Microsoft shared mailboxes as accounts. **Built**, but for *Snooze for me*, *by Name* and sending on behalf when Send
    As is refused.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
-   suggestions and members. **Built**, but for the person panel of a group and Microsoft's members.
+   suggestions and members. **Built**, but for Microsoft's members, which need an admin.
 4. The *Move to Bcc* concern.
 5. Shared IMAP namespaces.
 

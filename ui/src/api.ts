@@ -594,6 +594,11 @@ export type PersonInfo = {
   zone: string | null
   /** Until every account's inbox is in the copy on this Mac, there may be more. */
   syncing: boolean
+  /**
+   * For a group address (see groups.ts): what it is, how many are in it, and where a directory says, who (the first 50)
+   * and whether you are; null where that isn't known.
+   */
+  group?: { kind: GroupAddress['kind']; size: number | null; members: { name: string; address: string }[] | null; you: boolean | null } | null
 }
 /** Someone you have mail with, or a contact saved in Google, as /api/people lists them for Contacts. */
 export type Correspondent = {
