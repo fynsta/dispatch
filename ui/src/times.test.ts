@@ -296,7 +296,7 @@ describe('parseEvent', () => {
   })
 
   it('reads "9 am" as a time, not as German "am"', () => {
-    expect(event('Call Ben 9 am')).toMatchObject({ summary: 'Call Ben', start: at(10, 21, 9).getTime() })
+    expect(event('Call Ben 9 am')).toMatchObject({ summary: 'Call Ben', start: at(10, 22, 9).getTime() })
   })
 
   it('has no start until the line gives a time', () => {
@@ -333,6 +333,50 @@ describe('parseTask', () => {
   it('reads a day already gone, for a task overdue', () => {
     expect(task('Check the estimate yesterday').due).toBeNull()
     expect(task('Check the estimate 19.10.')).toMatchObject({ title: 'Check the estimate', due: at(10, 19, 0).getTime() })
+  })
+})
+
+describe('quick entry, ahead of now', () => {
+  // Saturday 24 October 2026, 10:00.
+  const saturday = new Date(2026, 9, 24, 10)
+  const start = (text: string) => parseEvent(text, saturday).start?.getTime() ?? null
+  const due = (text: string) => parseTask(text, saturday).due?.getTime() ?? null
+
+  it('reads a time already past today as tomorrow’s', () => {
+    expect(start('Call at 9')).toBe(at(10, 25, 9).getTime())
+    expect(due('Call at 9')).toBe(at(10, 25, 9).getTime())
+  })
+
+  it('reads a date without a year that has passed as next year’s', () => {
+    expect(start('Meeting May 5 at 10am')).toBe(at(5, 5, 10, 0, 2027).getTime())
+    expect(start('Dentist Jan 10')).toBe(at(1, 10, 0, 0, 2027).getTime())
+    expect(due('Taxes 31.3.')).toBe(at(3, 31, 0, 0, 2027).getTime())
+  })
+
+  it('keeps a day given, a year given or a date of the week gone by', () => {
+    expect(start('Review today 9:00')).toBe(at(10, 24, 9).getTime())
+    expect(start('Retro 2026-05-05 10:00')).toBe(at(5, 5, 10).getTime())
+    expect(due('Check the estimate 19.10.')).toBe(at(10, 19, 0).getTime())
+  })
+
+  it('reads an hour from 1 to 7 alone as the afternoon’s', () => {
+    expect(start('Call tomorrow at 5')).toBe(at(10, 25, 17).getTime())
+    expect(start('Anruf morgen um 5')).toBe(at(10, 25, 17).getTime())
+    expect(due('Call Ben at 3')).toBe(at(10, 24, 15).getTime())
+    expect(start('Run tomorrow 5am')).toBe(at(10, 25, 5).getTime())
+    expect(start('Flug morgen 5 Uhr')).toBe(at(10, 25, 5).getTime())
+    expect(start('Flight tomorrow 05:30')).toBe(at(10, 25, 5, 30).getTime())
+  })
+
+  it('ends a range on the first time after its start', () => {
+    expect(parseEvent('Workshop tomorrow 9:00–5', saturday).end?.getTime()).toBe(at(10, 25, 17).getTime())
+    expect(parseEvent('Planung morgen von 3 bis 5', saturday)).toMatchObject({ start: at(10, 25, 15), end: at(10, 25, 17) })
+    expect(parseEvent('Party sat von 22 bis 2', saturday).end?.getTime()).toBe(at(11, 1, 2).getTime())
+  })
+
+  it('leaves snooze and send later as they were', () => {
+    expect(parse('tomorrow 5', saturday)?.getTime()).toBe(at(10, 25, 5).getTime())
+    expect(parse('today 9:00', saturday)).toBeNull()
   })
 })
 

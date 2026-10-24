@@ -101,9 +101,11 @@ export function parse(input: string, now = new Date()): Date | null {
 
 /**
  * A time as `parse` reads it, and whether it gave a time of day or a day alone (whose morning `at` is). With `past`, a
- * day already begun or gone is read too, as an event may be.
+ * day already begun or gone is read too, as an event or a task overdue may be: today, a day with its year, or a date
+ * of the week gone by; an earlier date without a year is still next year's, and a time alone still the next time it
+ * comes round. With `afternoon`, an hour from 1 to 7 without am, pm or Uhr is the afternoon's, as "call at 5" means.
  */
-export function read(input: string, now = new Date(), { past = false } = {}): { at: Date; timed: boolean } | null {
+export function read(input: string, now = new Date(), { past = false, afternoon = false } = {}): { at: Date; timed: boolean } | null {
   let text = ` ${input.toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ')} `
 
   const relative = text.match(/^ (?:in )?(\d+(?:\.\d+)?|an?|eine[mnr]?) ?([a-z]+) $/)
@@ -126,8 +128,8 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
     const found = new Date(year, month, day, MORNING)
     // A day the month doesn't have, such as 31.2., would roll over into the next.
     if (found.getMonth() !== month || found.getDate() !== day) return void (got.wrong = true)
-    // A date without a year that has passed this year means next year's.
-    if (!yearGiven && !past && on(found, 1, 0) <= now) found.setFullYear(year + 1)
+    // A date without a year that has passed this year means next year's, unless it is of the week gone by.
+    if (!yearGiven && on(found, past ? 8 : 1, 0) <= now) found.setFullYear(year + 1)
     got.day = found
   }
   const fullYear = (y?: string) => (!y ? now.getFullYear() : y.length === 2 ? 2000 + Number(y) : Number(y))
@@ -155,8 +157,9 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
   take(new RegExp(` (?:nächste[nr]? |kommenden |am )?(${WOCHENTAGE})\\.? `), (m) => (got.day = on(now, ahead(now, TAGE.indexOf(m[1].slice(0, 2))), MORNING)))
   take(/ (?:at |um )?(\d{1,2})(?::(\d{2}))? ?(am|pm|uhr)? /, (m) => {
     const hour = Number(m[1])
-    // 12 am is midnight and 12 pm noon; 13 pm is no time at all. 15 Uhr is the 24-hour clock's.
-    got.hour = !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
+    // 12 am is midnight and 12 pm noon; 13 pm is no time at all. 15 Uhr is the 24-hour clock's, and so is 05:00.
+    const later = afternoon && !m[3] && !m[1].startsWith('0') && hour >= 1 && hour <= 7
+    got.hour = later ? hour + 12 : !m[3] || m[3] === 'uhr' ? hour : hour > 12 ? 24 : (hour % 12) + (m[3] === 'pm' ? 12 : 0)
     got.minute = Number(m[2] ?? 0)
   })
   take(new RegExp(` (?:in the |this |am )?(${Object.keys(PARTS).join('|')}) `), (m) => {
@@ -170,7 +173,7 @@ export function read(input: string, now = new Date(), { past = false } = {}): { 
   if (!day) {
     // A time alone is the next time it comes round.
     const today = on(now, 0, hour!, minute)
-    return { at: today > now || past ? today : on(now, 1, hour!, minute), timed: true }
+    return { at: today > now ? today : on(now, 1, hour!, minute), timed: true }
   }
   const result = new Date(day)
   if (hour !== null) result.setHours(hour, minute, 0, 0)
@@ -251,6 +254,9 @@ export function parseEvent(input: string, now = new Date()): EventLine {
     } else {
       const ends = until && read(until, start, { past: true })
       end = ends ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), ends.at.getHours(), ends.at.getMinutes()) : new Date(start.getTime() + (length ?? 60 * MINUTE))
+      // An end without am, pm or Uhr is the first time the clock shows it after the start: 9–5 ends at 17:00.
+      const later = new Date(end.getTime() + 12 * 60 * MINUTE)
+      if (end <= start && /^\d{1,2}(:\d{2})?$/.test(until!.trim()) && end.getHours() < 12 && later > start && later.getDate() === start.getDate()) end = later
       // A range that ends before it starts goes on past midnight.
       if (end <= start) end = new Date(end.getTime() + DAY)
     }
@@ -274,7 +280,7 @@ function timeIn(words: string[], now: Date): { at: Date; timed: boolean; rest: s
       const last = run.at(-1)!.toLowerCase()
       // A run doesn't end on a joining word, though "9 am" ends on a time.
       if (JOINS.has(run[0].toLowerCase()) || (JOINS.has(last) && !(last === 'am' && /^\d{1,2}(:\d{2})?$/.test(run.at(-2) ?? '')))) continue
-      const found = read(run.join(' '), now, { past: true })
+      const found = read(run.join(' '), now, { past: true, afternoon: true })
       if (found) best = { from, to, ...found }
     }
   }
