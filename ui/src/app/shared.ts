@@ -28,7 +28,8 @@ export type Overlay =
   | { name: 'booking-link' }
   | { name: 'address-books' }
   | { name: 'ask' }
-  | { name: 'save-contact'; account: Account; person: Person; error: string }
+  | { name: 'save-contact'; account: Account; person: Person; organization?: string; error: string }
+  | { name: 'new-contact'; start: string }
   | null
 /** Something Z takes back, newest last. */
 export type Undo = { run: () => Promise<void> | void }

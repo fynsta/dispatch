@@ -1,0 +1,56 @@
+{
+  "account": {
+    "kind": "google",
+    "name": "Mila Krause",
+    "email": "mila@gmail.com"
+  },
+  "others": [
+    {
+      "kind": "microsoft",
+      "name": "Mila Krause",
+      "email": "mila@northwind.test"
+    }
+  ],
+  "signature": "Mila",
+  "contacts": {
+    "mila@gmail.com": {
+      "saved": [
+        {
+          "name": "Lena Vogel",
+          "email": "lena@northwind.test",
+          "organization": "Northwind"
+        }
+      ]
+    }
+  },
+  "allowed": {
+    "mila@northwind.test": [
+      "save-contacts"
+    ],
+    "mila@gmail.com": [
+      "save-contacts"
+    ]
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@northwind.test>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you?\n\nLena",
+      "minutesAgo": 400,
+      "seen": true
+    },
+    {
+      "from": "Jonas Weber <jonas@acme.test>",
+      "subject": "Q3 numbers",
+      "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas",
+      "minutesAgo": 200,
+      "seen": true
+    },
+    {
+      "from": "Anna Schmidt <anna@studio-schmidt.test>",
+      "subject": "Logo drafts",
+      "text": "Hi Mila,\n\nthree drafts for the new logo are ready. Shall we talk on Thursday?\n\nAnna",
+      "minutesAgo": 60
+    }
+  ]
+}

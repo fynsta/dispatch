@@ -25,10 +25,12 @@ import {
   Star,
   Tag,
   Trash2,
+  UserPlus,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import type { AccountChanges } from './AccountSettings'
 import { SaveContactAccess } from './SaveContact'
+import { NewContactSheet } from './NewContact'
 import { Accounts } from './Accounts'
 import { applyAppearance } from './appearance'
 import { phrase, setLanguage, t, tn, useLanguage } from './i18n'
@@ -1451,14 +1453,14 @@ export function App() {
   const openConversationLength = openThread ? (openConversation ?? openThread.messages).length : 0
   const feedOfView = inFeeds && folderOfView && !folderOfView.role ? folderOfView : undefined
 
-  // The button at the header's end does what C does here: a new event in the calendar, a new task in Tasks, a message to
-  // the person picked in People, and a new message elsewhere.
+  // The button at the header's end does what C does here: a new event in the calendar, a new task in Tasks, a new contact
+  // in People, and a new message elsewhere.
   const fresh = calendarOpen
     ? { label: t('New event'), key: 'calendar-new', icon: <CalendarPlus size={17} />, run: () => runShortcut('calendar-new') }
     : tasksOpen
       ? { label: t('New task'), key: 'task-new', icon: <CirclePlus size={17} />, run: () => runShortcut('task-new') }
-      : inContacts && !openThread && people.contacts?.length
-        ? { label: t('Write'), key: 'compose', icon: <SquarePen size={17} />, run: () => people.onContactsKey('c') }
+      : inContacts && !openThread
+        ? { label: t('New contact'), key: 'compose', icon: <UserPlus size={17} />, run: people.newContact }
         : { label: t('Compose'), key: 'compose', icon: <SquarePen size={17} />, run: () => compose() }
 
   const commands: Command[] = withWords([
@@ -1481,6 +1483,7 @@ export function App() {
         })
       : [{ id: 'tasks-on', label: t('Turn on Tasks'), group: t('Tasks'), run: () => openSettings('views') }]),
     ...(peopleOn ? [] : [{ id: 'people-on', label: t('Turn on People'), group: t('People'), run: () => openSettings('views') }]),
+    ...(peopleOn ? [{ id: 'new-contact', label: t('New contact'), group: t('People'), keys: inContacts && !openThread ? k('compose') : undefined, run: people.newContact }] : []),
     { id: 'address-books', label: t('Address books'), group: t('People'), run: () => setOverlay({ name: 'address-books' }) },
     ...booking.commands(Boolean(composing)),
     { id: 'search', label: t('Search'), group: t('Actions'), keys: k('search'), run: openSearch },
@@ -2164,7 +2167,7 @@ export function App() {
         ) : inContacts && !openThread ? (
           <footer className="hints">
             {hint(t('Commands'), 'palette')}
-            <span><kbd>C</kbd> {t('Write')}</span>
+            <span><kbd>C</kbd> {t('New contact')}</span>
             <span><kbd>↵</kbd> {t('All mail')}</span>
             <span><kbd>.</kbd> {t('Actions')}</span>
             <span><kbd>/</kbd> {t('Find')}</span>
@@ -2229,9 +2232,12 @@ export function App() {
           account={overlay.account}
           name={overlay.person.name || overlay.person.address!}
           error={overlay.error}
-          onAllowed={() => (setOverlay(null), people.saveToContacts(overlay.person, overlay.account))}
+          onAllowed={() => (setOverlay(null), people.saveToContacts(overlay.person, overlay.account, overlay.organization))}
           onClose={() => setOverlay(null)}
         />
+      )}
+      {overlay?.name === 'new-contact' && (
+        <NewContactSheet places={people.contactPlaces()} start={overlay.start} onSave={people.saveNewContact} onManage={() => setOverlay({ name: 'address-books' })} onClose={() => setOverlay(null)} />
       )}
       {calendar.dialogs.element}
       {tasks.dialogs.element}

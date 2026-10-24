@@ -25,6 +25,7 @@ import Invite from './de/Invite'
 import KeySettings from './de/KeySettings'
 import Mailbox from './de/Mailbox'
 import MessageList from './de/MessageList'
+import NewContact from './de/NewContact'
 import Palette from './de/Palette'
 import PersonPanel from './de/PersonPanel'
 import PgpKey from './de/PgpKey'
@@ -76,6 +77,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   ComposeWindow: ComposeWindow,
   Composer: Composer,
   Contacts: Contacts,
+  NewContact: NewContact,
   Dictation: Dictation,
   Editor: Editor,
   DayPanel: DayPanel,

@@ -24,6 +24,7 @@ import {
 import type { Bodies } from '../bodies'
 import { filterContacts, type ContactsShown } from '../Contacts'
 import { blankDraft } from '../drafts'
+import type { ContactPlace, NewContactFields } from '../NewContact'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../Palette'
 import { rowsOf, type PersonRow } from '../PersonPanel'
@@ -201,6 +202,12 @@ export function usePeople({
     return [...listed, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
   }, [contacts, contactFilter, contactsShown, directory])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
+  // Someone just saved as a new contact, picked once People lists them.
+  const pickWhenListed = useRef<string | null>(null)
+  useEffect(() => {
+    const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
+    if (at >= 0) (setContactIndex(at), (pickWhenListed.current = null))
+  }, [shownContacts])
   const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
   const shownPerson: Person | undefined = pickedContact
     ? { name: pickedContact.name, address: pickedContact.address }
@@ -288,7 +295,8 @@ export function usePeople({
     const first = name.split(/\s+/)[0]
     const group = t('People')
     return [
-      { id: 'person-write', ...named('Write to {name}', { name }), group, keys: 'C', run: () => writeToPerson(person) },
+      // C writes to them except in People, where it makes a new contact.
+      { id: 'person-write', ...named('Write to {name}', { name }), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
       { id: 'person-mail', ...named('All mail with {name}', { name }), group, keys: `with:${address}`, run: () => searchWith(`with:${address}`) },
       { id: 'person-files', ...named('Files with {name}', { name }), group, run: () => searchWith(`with:${address} has:attachment`) },
       { id: 'person-copy', ...named('Copy {address}', { address }), group, run: () => copyAddress(address) },
@@ -306,11 +314,53 @@ export function usePeople({
    * Where Save to contacts may add someone: Google and Microsoft accounts and the CardDAV address books that may be written
    * to, while they are known to be saved in none, and aren't a list or a machine.
    */
-  function savable(address: string): (Account | AddressBook)[] {
+  function savable(address: string): ContactPlace[] {
     const info = people[address]
     const saved = info?.saved ?? shownContacts.find((c) => c.address === address)?.saved
     if (saved !== false || info?.bulk) return []
-    return [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+    return contactPlaces()
+  }
+
+  /** Where a contact can be saved at all: Google and Microsoft accounts, and the CardDAV address books that may be written to. */
+  const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+
+  /** New contact, typed in: in People, what its find field holds starts it. */
+  function newContact() {
+    setOverlay({ name: 'new-contact', start: inContacts ? contactFilter : '' })
+  }
+
+  /**
+   * Saves a new contact where it was asked to, and picks them in People. What went wrong throws, for the sheet to show,
+   * except a permission the account hasn't given, which is asked for as Save to contacts asks.
+   */
+  async function saveNewContact({ name, address, organization }: NewContactFields, place: ContactPlace) {
+    address = address.toLowerCase()
+    try {
+      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+    } catch (e) {
+      const error = e as Error & { access?: string }
+      if (!error.access || !('email' in place)) throw error
+      return setOverlay({ name: 'save-contact', account: place, person: { name, address }, organization, error: error.message })
+    }
+    setOverlay(null)
+    saved(place, { name, address, organization }, true)
+  }
+
+  /**
+   * Someone saved to a place: People and the panel know they're saved, and it says so. A new contact is listed in People
+   * too, unfiltered, and picked.
+   */
+  function saved(place: ContactPlace, { name, address, organization }: NewContactFields, added = false) {
+    setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
+    setContacts((list) =>
+      !added || list?.some((c) => c.address === address)
+        ? (list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
+        : [...(list ?? []), { address, name, organization: organization || null, title: null, domain: address.split('@')[1] ?? null, saved: true, count: 0, fromYou: 0, fromThem: 0, last: null }],
+    )
+    setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
+    if (added && inContacts) (setContactFilter(''), (pickWhenListed.current = address))
+    const shown = name || address
+    notify('email' in place ? t('Saved {name} to {account}’s contacts', { name: shown, account: accountName(place) }) : t('Saved {name} to {book}', { name: shown, book: place.name }))
   }
 
   /** Asks where to save someone, when there is more than one place, then saves them there. */
@@ -329,20 +379,18 @@ export function usePeople({
   }
 
   /** Adds someone to an account's contacts or an address book, asking for the permission first where the account hasn't given it. */
-  async function saveToContacts(person: Person, place: Account | AddressBook) {
+  async function saveToContacts(person: Person, place: ContactPlace, given?: string) {
     const address = person.address!.toLowerCase()
     const info = people[address]
     const contact = shownContacts.find((c) => c.address === address)
     const name = info?.name || contact?.name || displayName(person)
+    const organization = given ?? info?.organization ?? contact?.organization ?? ''
     try {
-      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization: info?.organization ?? contact?.organization ?? '' })
-      setPeople((known) => (known[address] ? { ...known, [address]: { ...known[address], saved: true } } : known))
-      setContacts((list) => list?.map((c) => (c.address === address ? { ...c, saved: true } : c)) ?? null)
-      setDirectory((list) => list.map((c) => (c.address === address ? { ...c, saved: true } : c)))
-      notify('email' in place ? t('Saved {name} to {account}’s contacts', { name, account: accountName(place) }) : t('Saved {name} to {book}', { name, book: place.name }))
+      await api('contacts/save', { ...('email' in place ? { accountId: place.id } : { bookId: place.id }), address, name, organization })
+      saved(place, { name, address, organization })
     } catch (e) {
       const error = e as Error & { access?: string }
-      if (error.access && 'email' in place) setOverlay({ name: 'save-contact', account: place, person: { name, address }, error: error.message })
+      if (error.access && 'email' in place) setOverlay({ name: 'save-contact', account: place, person: { name, address }, organization, error: error.message })
       else notify(error.message)
     }
   }
@@ -417,7 +465,7 @@ export function usePeople({
         if (pickedContact) searchWith(`with:${pickedContact.address}`)
         return true
       case 'c':
-        if (pickedContact) writeToPerson(shownPerson)
+        newContact()
         return true
       case '.':
         openPersonMenu(shownPerson)
@@ -526,6 +574,9 @@ export function usePeople({
     searchWith,
     personCommands,
     saveToContacts,
+    contactPlaces,
+    newContact,
+    saveNewContact,
     unblockPerson,
     openPersonMenu,
     personMenu,

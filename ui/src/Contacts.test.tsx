@@ -118,24 +118,29 @@ describe('contacts', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
   })
 
-  it('writes to the one picked with C, and G P comes back', async () => {
+  it('makes a new contact with C, and G P comes back; the panel still writes to the one picked', async () => {
     await start()
     press('g')
     press('p')
     await waitFor(() => expect(rows()).toHaveLength(3))
     press('j')
     press('c')
+    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
+    expect(document.querySelector('.composer')).toBeNull()
+    press('Escape')
+    expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
+    await waitFor(() => expect(shown()).toBe('Ben Okafor'))
+    fireEvent.click(within(panel()!).getByRole('button', { name: /^Write/ }))
     await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@gmail.com>'))
   })
 
-  it('writes to the one picked with the button at the header’s end too, named Write there', async () => {
+  it('makes a new contact with the button at the header’s end too, named New contact there', async () => {
     await start()
     await openContacts()
-    press('j')
     const button = document.querySelector('header button.compose') as HTMLElement
-    expect(button).toHaveAccessibleName('Write')
+    expect(button).toHaveAccessibleName('New contact')
     fireEvent.click(button)
-    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@gmail.com>'))
+    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
   })
 
   it('searches all mail from the search at the top, as from the calendar', async () => {
@@ -248,6 +253,84 @@ describe('saving someone to contacts', () => {
     await waitFor(() => expect(server.requests('POST oauth')[0]?.body).toEqual({ provider: 'google', email: 'me@work.example', ask: ['save-contacts'] }))
     fireEvent.keyDown(sheet, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('a new contact', () => {
+  const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+  const home = { ...account('a2', 'me@outlook.com'), kind: 'microsoft' as const }
+  const sheet = () => screen.getByRole('form', { name: 'New contact' })
+  const fill = (label: string, value: string) => fireEvent.change(within(sheet()).getByLabelText(label), { target: { value } })
+
+  it('starts from what People was filtered by, saves to the account picked, and lists them picked', async () => {
+    const server = await start({}, [me, work, home], (s) => s.on('GET person', ({ params }) => info(people.find((c) => c.address === params.get('address')) ?? contact({ address: params.get('address')!, name: 'Lea Vogel', saved: true }))))
+    server.on('POST contacts/save', () => ({ saved: true }))
+    await openContacts()
+    press('/')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'Lea Vogel' } })
+    expect(screen.getByText('Nobody matches.')).toBeTruthy()
+    fireEvent.click(document.querySelector('header button.compose')!)
+    expect(within(sheet()).getByLabelText('Name')).toHaveValue('Lea Vogel')
+    // A password account has no contacts to save to.
+    expect([...within(sheet()).getByLabelText('Save to').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['me@work.example', 'me@outlook.com'])
+    fill('Address', 'Lea@Vogel.example')
+    fill('Organisation', 'Vogel & Co')
+    fireEvent.change(within(sheet()).getByLabelText('Save to'), { target: { value: 'account:a2' } })
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved Lea Vogel to me@outlook.com’s contacts'))
+    expect(server.requests('POST contacts/save')[0].body).toEqual({ accountId: 'a2', address: 'lea@vogel.example', name: 'Lea Vogel', organization: 'Vogel & Co' })
+    expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
+    expect(rows()).toEqual(['Anna Schmidt', 'Ben Okafor', 'Zoë Quiet', 'Lea Vogel'])
+    await waitFor(() => expect(document.querySelector('.row.contact[data-selected] strong')?.textContent).toBe('Lea Vogel'))
+  })
+
+  it('takes an address typed in the find field as the address, and shows what went wrong in the sheet', async () => {
+    const server = await start({}, [work])
+    server.on('POST contacts/save', () => {
+      throw new Error('lea@vogel.example is among your contacts already.')
+    })
+    await openContacts()
+    press('/')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find someone' }), { target: { value: 'lea@vogel.example' } })
+    fireEvent.click(document.querySelector('header button.compose')!)
+    expect(within(sheet()).getByLabelText('Address')).toHaveValue('lea@vogel.example')
+    expect(within(sheet()).getByLabelText('Name')).toHaveValue('')
+    // One place to save to: nothing to pick.
+    expect(within(sheet()).queryByLabelText('Save to')).toBeNull()
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
+    expect(await within(sheet()).findByRole('alert')).toHaveTextContent('lea@vogel.example is among your contacts already.')
+  })
+
+  it('asks the account for the permission where it lacks it, as saving someone does', async () => {
+    const server = await start({}, [work])
+    server.on('POST contacts/save', () => {
+      throw Object.assign(new Error('Google hasn’t allowed Dispatch to add to this account’s contacts.'), { access: 'google' })
+    })
+    await openContacts()
+    fireEvent.click(document.querySelector('header button.compose')!)
+    fill('Name', 'Lea Vogel')
+    fill('Address', 'lea@vogel.example')
+    fireEvent.click(within(sheet()).getByRole('button', { name: /^Save/ }))
+    expect(await screen.findByRole('dialog', { name: 'Save Lea Vogel to contacts' })).toBeInTheDocument()
+  })
+
+  it('says where contacts can go when there is nowhere, and saves nothing', async () => {
+    await start({}, [me], (s) => s.on('GET address-books', () => []))
+    await openContacts()
+    fireEvent.click(document.querySelector('header button.compose')!)
+    fill('Address', 'lea@vogel.example')
+    expect(sheet().textContent).toContain('Contacts are saved to a Google or Microsoft account, or to a CardDAV address book.')
+    expect(within(sheet()).getByRole('button', { name: /^Save/ })).toBeDisabled()
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Add an address book' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Address books' })).toBeTruthy())
+  })
+
+  it('is in ⌘K wherever People is on', async () => {
+    await start()
+    press('k', { metaKey: true })
+    fireEvent.change(screen.getByPlaceholderText(/Type a command/), { target: { value: 'new contact' } })
+    fireEvent.click(screen.getByText('New contact'))
+    expect(screen.getByRole('form', { name: 'New contact' })).toBeInTheDocument()
   })
 })
 

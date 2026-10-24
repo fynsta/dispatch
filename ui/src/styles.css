@@ -6223,6 +6223,27 @@ summary {
   margin-left: auto;
 }
 
+/* A new contact, typed in: name, address, organisation and where it goes. */
+.new-contact {
+  width: min(440px, 92vw);
+}
+
+.new-contact select {
+  width: 100%;
+  padding: 10px var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  outline: 0;
+}
+
+.new-contact select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
 /* Splitting off a search: its words, then what of the inbox it finds now, before it is made. */
 .split-sheet {
   width: min(520px, 92vw);
