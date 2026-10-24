@@ -87,5 +87,16 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, top, consent }) 
   await sleep(2400)
   seen.push(`shared Sent: ${subjects().join(' | ')}`)
   seen.push(`sidebar: ${sidebar().join(' | ')}`)
+
+  await say('What Microsoft keeps from apps, its settings say', 1800)
+  await press('⌘,', () => keydown(document.body, ',', { metaKey: true }))
+  await sleep(700)
+  await click(inSheet(/^\s*Accounts$/))
+  await sleep(400)
+  await click(inSheet(/info@northwind\.test/))
+  await until('its settings', () => $('.account-settings .mailbox-buttons'))
+  $('.account-settings .mailbox-buttons').scrollIntoView({ block: 'center', behavior: 'smooth' })
+  await sleep(2600)
+  seen.push(`its settings: ${[...document.querySelectorAll('.account-settings .mailbox-buttons button')].map((b) => b.textContent).join(' | ')} / ${$('.account-settings .mailbox-buttons + .hint')?.textContent}`)
   return seen
 }

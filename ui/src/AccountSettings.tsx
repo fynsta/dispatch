@@ -191,13 +191,21 @@ export function AccountSettings({
         <>
           <h3>{t('With the mail on the server')}</h3>
           <div className="mailbox-buttons">
-            <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
-              {t('Auto-reply…')}
-            </button>
+            {!account.via && (
+              <button type="button" className="ghost" onClick={() => onMailbox('autoreply')}>
+                {t('Auto-reply…')}
+              </button>
+            )}
             <button type="button" className="ghost" onClick={() => onMailbox('filters')}>
               {t('Filters…')}
             </button>
           </div>
+          {/* What Microsoft lets no app but its own change in a shared mailbox, and where it can be changed. */}
+          {account.via && (
+            <p className="muted small hint">
+              {t('Microsoft doesn’t let apps change a shared mailbox’s auto-reply, Outlook rules or tasks. Outlook on the web does, with the mailbox opened there.')}
+            </p>
+          )}
         </>
       )}
 

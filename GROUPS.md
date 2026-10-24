@@ -107,7 +107,10 @@ This is the case that matters most: at work and at universities, a team's addres
   adding the first shared mailbox signs in again for it. Exchange wants Full Access to the mailbox besides Send As or
   Send on Behalf.
 - **Everything an account has works**: folders, search, Dispatch's filters, splits, signatures, send later, the person
-  panel. Its auto-reply and Outlook's rules are not offered at first: they need the mailbox's own settings permission.
+  panel. Its auto-reply, Outlook's rules and its To Do tasks are not offered, and its settings, the auto-reply sheet and
+  Tasks say so, pointing to Outlook on the web: Graph reaches another mailbox's settings and tasks only with permissions
+  an admin grants an app (`MailboxSettings.*` and `Tasks.*` have no `.Shared`). Its calendar could come with
+  `Calendars.ReadWrite.Shared`, which people may allow themselves; Calendars says it doesn't show yet.
 - **Notifications are off at first** for it, with the account's own switch in Settings → Notifications, and while they
   are off its mail leaves the Dock's count alone: a team inbox pings for everything everyone handles.
 - **What others see.** Read, Done, moves and deletes are the mailbox's, so colleagues see them. Snoozing moves mail out

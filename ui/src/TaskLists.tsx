@@ -141,6 +141,8 @@ export function TaskListSettings({ accounts, onChanged, onManageCalendars }: { a
                   </button>
                 </Offer>
               )
+            ) : account.via ? (
+              <p className="settings-card-empty">{t('Microsoft doesn’t let apps reach a shared mailbox’s tasks.')}</p>
             ) : account.tasks ? (
               <>
                 {own.map(row)}

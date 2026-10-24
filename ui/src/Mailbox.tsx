@@ -138,7 +138,9 @@ export function AutoReplySheet({ accounts, all = accounts, onSaved, onClose }: {
     return (
       <Sheet title={title} onClose={onClose}>
         {problems.length > 0 && <Problems problems={problems} onAllowed={reload} />}
-        {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1
+        {without.length > 0 && <p className="muted">{without.length === 1 && accounts.length === 1 && without[0].via
+              ? t('Microsoft doesn’t let apps set a shared mailbox’s auto-reply. Outlook on the web does, with the mailbox opened there.')
+              : without.length === 1 && accounts.length === 1
               ? t('This mail server doesn’t let apps set an auto-reply. Its website may have one.')
               : t('{accounts}: the mail server doesn’t let apps set an auto-reply.', { accounts: without.map(accountName).join(', ') })}</p>}
       </Sheet>
