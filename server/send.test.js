@@ -487,6 +487,17 @@ describe('send', () => {
     expect((await simpleParser(sendMime.mock.calls[0][1])).from.value).toEqual([{ name: 'Sales', address: 'sales@company.com' }])
   })
 
+  it('sends from a shared mailbox account through Graph as that mailbox, with a Mail.Send.Shared token', async () => {
+    const parent = account({ kind: 'microsoft', email: 'me@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    const shared = account({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@company.com', smtp: { host: 'smtp.office365.com', port: 587 } })
+    await send(shared, draft())
+    expect(accessToken).toHaveBeenCalledWith(shared, 'https://graph.microsoft.com/Mail.Send.Shared')
+    const [, raw, from] = sendMime.mock.calls[0]
+    expect(from).toBe('info@company.com')
+    expect((await simpleParser(raw)).from.value).toEqual([{ name: 'Info', address: 'info@company.com' }])
+    expect(createTransport).not.toHaveBeenCalled()
+  })
+
   it('fails when the server refuses the message', async () => {
     transport.sendMail.mockRejectedValueOnce(new Error('550 Mailbox unavailable'))
     await expect(send(account(), draft())).rejects.toThrow('550 Mailbox unavailable')

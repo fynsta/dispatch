@@ -18,4 +18,12 @@ export default {
   'Remove account': 'Konto entfernen',
   'Its mail stays on the server.': 'Die E-Mails bleiben auf dem Server.',
   'PGP key': 'PGP-Schlüssel',
+  'Shared mailboxes': 'Geteilte Postfächer',
+  'Add shared mailbox': 'Geteiltes Postfach hinzufügen',
+  'The shared mailbox’s address': 'Die Adresse des geteilten Postfachs',
+  'Opening…': 'Wird geöffnet …',
+  Add: 'Hinzufügen',
+  'A mailbox your team shares, such as info@, opened through this account. Its notifications start off.': 'Ein Postfach, das dein Team teilt, wie info@, geöffnet über diesen Account. Seine Mitteilungen sind anfangs aus.',
+  'Shared mailbox, through {address}': 'Geteiltes Postfach, über {address}',
+  'Its mail stays on the server. Its shared mailboxes go with it.': 'Die E-Mails bleiben auf dem Server. Seine geteilten Postfächer werden mit entfernt.',
 } satisfies Record<string, string>

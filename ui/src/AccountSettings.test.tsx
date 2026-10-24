@@ -246,3 +246,57 @@ describe('AccountSettings', () => {
     })
   })
 })
+
+describe('shared mailboxes', () => {
+  const info: Account = { id: 'a3', kind: 'microsoft', via: 'a2', name: 'Info', email: 'info@work.org' }
+  const show = (account: Account, accounts = [home, work, info]) => {
+    const onChanged = vi.fn()
+    render(<AccountSettings account={account} accounts={accounts} signature="" onSave={vi.fn()} onRemove={vi.fn()} onChanged={onChanged} />)
+    return onChanged
+  }
+
+  it('lists a Microsoft account’s shared mailboxes and adds one by its address', async () => {
+    const onChanged = show(work)
+    const section = screen.getByRole('form', { name: 'Add shared mailbox' })
+    expect(screen.getByText('info@work.org')).toBeInTheDocument()
+    await userEvent.type(within(section).getByRole('textbox', { name: 'The shared mailbox’s address' }), 'sales@work.org')
+    await userEvent.click(within(section).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    expect(sent.find((s) => s.key === 'POST accounts/a2/shared')?.body).toEqual({ email: 'sales@work.org' })
+    expect(within(section).getByRole('textbox')).toHaveValue('')
+  })
+
+  it('says why Exchange wouldn’t open it, and offers to sign in again where Microsoft hasn’t allowed shared mailboxes', async () => {
+    const reply = { status: 500, body: { error: 'Your organisation hasn’t given you access to sales@work.org.' } as Record<string, string> }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url.endsWith('/shared') ? new Response(JSON.stringify(reply.body), { status: reply.status }) : new Response(JSON.stringify([])))),
+    )
+    const onChanged = show(work)
+    const section = screen.getByRole('form', { name: 'Add shared mailbox' })
+    await userEvent.type(within(section).getByRole('textbox'), 'sales@work.org{Enter}')
+    expect(await screen.findByText('Your organisation hasn’t given you access to sales@work.org.')).toBeInTheDocument()
+    Object.assign(reply, { status: 403, body: { error: 'Not yet.', access: 'microsoft', permission: 'shared' } })
+    await userEvent.click(within(section).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByRole('button', { name: 'Sign in to Microsoft again' })).toBeInTheDocument()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('says a shared mailbox opens through its account, without permissions of its own or shared mailboxes in it', () => {
+    show(info)
+    expect(screen.getByText('Shared mailbox, through me@work.org')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Connected to/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Shared mailboxes' })).toBeNull()
+  })
+
+  it('says removing an account takes its shared mailboxes with it', async () => {
+    show(work)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove account' }))
+    expect(screen.getByText('Its mail stays on the server. Its shared mailboxes go with it.')).toBeInTheDocument()
+  })
+
+  it('has none for an IMAP account', () => {
+    show(home)
+    expect(screen.queryByRole('heading', { name: 'Shared mailboxes' })).toBeNull()
+  })
+})

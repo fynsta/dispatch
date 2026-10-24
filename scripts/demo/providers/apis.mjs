@@ -39,9 +39,12 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
  * `gmailMail` is the Gmail host's mail for its API: `threadOf(messageId)` and `sent(raw, threadId)`, which files what the
  * API sends as Gmail would. `meetings` (by Message-ID: { type, subject, day, at, minutes, location }) are what Exchange
  * says of a Microsoft account's meeting messages: `type` is Graph's meetingMessageType, such as 'meetingCancelled'.
+ * `shared` are Microsoft shared mailboxes ({ email, members }), whose folders Graph lists and which it sends from for their
+ * members once they allow shared mailboxes; `outlookMail.sent(from, raw)` files what Graph sends in the Sent Items of the
+ * mailbox it went from.
  * Returns { fetch, openExternal, listen, created }: fetch answers the providers' hosts and hands the rest to `realFetch`.
  */
-export function providers({ accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
+export function providers({ shared = [], outlookMail, accounts, contacts = {}, allowed = {}, denied = {}, labels = [], taskLists = {}, threads = {}, calendars = {}, vacation = {}, signatures = {}, files = {}, meetings = {}, welcome = false, gmailMail, realFetch }) {
   const byEmail = new Map(accounts.map((a) => [a.email, a]))
   const granted = new Map(
     accounts.map((a) => {
@@ -217,6 +220,32 @@ export function providers({ accounts, contacts = {}, allowed = {}, denied = {}, 
 
   async function graph(url, init, email) {
     const path = url.pathname.replace('/v1.0/', '')
+    const denied403 = () => answer({ error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } }, 403)
+    // Sending, from the signed-in mailbox or a shared one, as base64 MIME; Exchange files the copy where it went from.
+    const sending = path.match(/^(?:me|users\/([^/]+))\/sendMail$/)
+    if (sending && init?.method === 'POST') {
+      const from = sending[1] ? decodeURIComponent(sending[1]) : email
+      if (sending[1]) {
+        if (!has(email, ['https://graph.microsoft.com/Mail.Send.Shared'])) return denied403()
+        if (!shared.find((m) => m.email === from)?.members.includes(email))
+          return answer({ error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }, 403)
+      } else if (!has(email, ['https://graph.microsoft.com/Mail.Send'])) return denied403()
+      outlookMail?.sent(from, Buffer.from(String(init.body), 'base64'))
+      return new Response(null, { status: 202 })
+    }
+    // A shared mailbox's folders, for its members, as their own are below.
+    const other = path.match(/^users\/([^/]+)\/(.*)$/)
+    if (other) {
+      const mailbox = shared.find((m) => m.email === decodeURIComponent(other[1]))
+      if (!mailbox || !has(email, ['https://graph.microsoft.com/Mail.Read.Shared'])) return denied403()
+      if (!mailbox.members.includes(email)) return denied403()
+      const folder = (id, displayName) => ({ id, displayName, childFolderCount: 0 })
+      const rest = other[2]
+      if (rest === 'mailFolders/inbox') return answer(folder('shared-inbox-id', 'Inbox'))
+      if (rest === 'mailFolders/archive') return answer(folder('shared-archive-id', 'Archive'))
+      if (rest === 'mailFolders') return answer({ value: [folder('shared-inbox-id', 'Inbox'), folder('shared-archive-id', 'Archive')] })
+      return answer({ error: { code: 'ErrorItemNotFound', message: 'Not in the demo.' } }, 404)
+    }
     if (calendars[email] && byEmail.get(email)?.kind === 'microsoft') {
       const fromCalendar = outlookCalendar(path, url, email, init)
       if (fromCalendar) return fromCalendar

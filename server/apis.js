@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { MAILBOX_SCOPES } from './graph.js'
+import { MAILBOX_SCOPES, SHARED_READ_SCOPE } from './graph.js'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.js'
 import { phrase, t } from './words.js'
 
@@ -16,6 +16,7 @@ export const needsAccess = (provider, message, permission = 'settings') => Objec
 
 const NO_GMAIL_SETTINGS = phrase('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')
 const NO_MAILBOX_SETTINGS = phrase('Microsoft hasn’t allowed Dispatch to see or change this mailbox’s settings.')
+const NO_SHARED = phrase('Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account.')
 
 /**
  * Asks the Gmail API for `path`, with the token the account signed in with; `body` goes as JSON. Changes to settings
@@ -68,13 +69,16 @@ export async function sendGmail(account, raw, { inReplyTo } = {}) {
 
 /**
  * Asks Microsoft Graph for `path`, with a token for MAILBOX_SCOPES; `body` goes as JSON, with more `headers`. Until the account has consented
- * to those scopes, or its admin has, it fails with `access` set.
+ * to those scopes, or its admin has, it fails with `access` set. A shared mailbox's `me/` is the shared mailbox, asked
+ * for through the account it was added through, with a token for its mail.
  */
 export async function graph(account, path, { method = 'GET', body, headers } = {}) {
-  const token = await accessToken(account, MAILBOX_SCOPES).catch((error) => {
+  const shared = Boolean(account.via)
+  const token = await accessToken(account, shared ? SHARED_READ_SCOPE : MAILBOX_SCOPES).catch((error) => {
     // AADSTS65001: nobody has consented to the scopes yet; others, such as AADSTS90094, that only an admin may.
-    throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', NO_MAILBOX_SETTINGS) : error
+    throw /AADSTS\d+/.test(error.message) ? (shared ? needsAccess('microsoft', NO_SHARED, 'shared') : needsAccess('microsoft', NO_MAILBOX_SETTINGS)) : error
   })
+  if (shared) path = path.replace(/^me\//, `users/${encodeURIComponent(account.email).replace('%40', '@')}/`)
   const response = await fetch(`${GRAPH}${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }), ...headers },
@@ -83,6 +87,8 @@ export async function graph(account, path, { method = 'GET', body, headers } = {
   if (response.status === 204) return null
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
+  // For a shared mailbox, Exchange refusing is the organisation's doing, which signing in again can't change.
+  if (response.status === 403 && shared) throw new Error(`Your organisation hasn’t given you access to ${account.email}.`)
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MAILBOX_SETTINGS)
   throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }

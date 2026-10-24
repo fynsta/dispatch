@@ -2,7 +2,7 @@
 import { EventEmitter } from 'node:events'
 import addressparser from 'nodemailer/lib/addressparser'
 
-const hosts = new Map() // host name → FakeHost
+const hosts = new Map() // host name, or host name and user for a mailbox of its own → FakeHost
 
 export const IMAP_FOLDERS = [
   { path: 'INBOX', specialUse: '\\Inbox' },
@@ -104,9 +104,11 @@ function bodyOf(source) {
 export class FakeHost {
   /**
    * `uidplus: false` answers moves and appends without the new UIDs, and has no UID EXPUNGE; `move: false` has no MOVE;
-   * `headersEnd` is what follows fetched header fields, which some hosts leave out.
+   * `headersEnd` is what follows fetched header fields, which some hosts leave out. With `user`, it is that user's
+   * mailbox on the host `name`, which logging in as them opens, as a shared mailbox is on Outlook's; others log in to the
+   * host's own.
    */
-  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, move = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.' } = {}) {
+  constructor(name = 'imap.example.com', { folders = IMAP_FOLDERS, uidplus = true, move = true, headersEnd = '\r\n\r\n', greeting = 'Dovecot ready.', user = null } = {}) {
     this.name = name
     this.greeting = greeting
     this.uidplus = uidplus
@@ -129,8 +131,10 @@ export class FakeHost {
     this.down = false
     // Gmail, which has All Mail, says which labels a message has; a message's copies in its labels' folders share them.
     this.gmail = folders.some((f) => f.specialUse === '\\All')
+    // What the host answers a login with, refusing it, if it returns anything: given the client's `auth`.
+    this.checkLogin = null
     for (const folder of folders) this.addFolder(folder)
-    hosts.set(name, this)
+    hosts.set(user ? `${name} ${user}` : name, this)
   }
 
   addFolder({ path, specialUse, flags = [] }) {
@@ -195,7 +199,7 @@ export class FakeImapFlow extends EventEmitter {
   constructor(options) {
     super()
     this.options = options
-    this.host = hosts.get(options.host)
+    this.host = hosts.get(`${options.host} ${options.auth?.user}`) ?? hosts.get(options.host)
     this.usable = false
     this.closed = false
     this.loggedOut = false
@@ -218,6 +222,8 @@ export class FakeImapFlow extends EventEmitter {
       throw new Error('connect ECONNREFUSED')
     }
     if (this.host.refuseLogin) throw Object.assign(new Error('Command failed'), { responseText: this.host.refuseLogin })
+    const refused = this.host.checkLogin?.(this.options.auth)
+    if (refused) throw Object.assign(new Error('Command failed'), { responseText: refused, authenticationFailed: true })
     this.usable = true
     this.greeting = this.host.greeting
     this.capabilities = new Map([['IMAP4rev1', true], ...(this.host.uidplus ? [['UIDPLUS', true]] : []), ...(this.host.move ? [['MOVE', true]] : [])])

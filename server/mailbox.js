@@ -41,6 +41,8 @@ export async function capabilities(account) {
     const audiences = ['all', 'contacts', ...(PERSONAL_GOOGLE.includes(domainOf(account)) ? [] : ['organisation'])]
     return { autoReply: { where: 'google', audiences, schedule: true }, filters: { where: 'google', when: WHEN, then: THEN } }
   }
+  // A shared mailbox's settings and rules are its own, which Microsoft lets no one but an admin change: Dispatch's filters run.
+  if (account.via) return { autoReply: null, filters: { where: 'dispatch', when: WHEN, then: THEN } }
   if (account.kind === 'microsoft') {
     return { autoReply: { where: 'microsoft', audiences: ['all', 'contacts', 'organisation'], schedule: true }, filters: { where: 'microsoft', when: WHEN, then: ['folder', 'archive', 'read', 'trash'] } }
   }

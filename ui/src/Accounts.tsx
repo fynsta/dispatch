@@ -207,6 +207,7 @@ export function Accounts({ accounts, start, signatures = {}, onSave = () => {}, 
               onSave={(changes) => onSave(editing.id, changes)}
               onMailbox={onMailbox && ((sheet) => onMailbox(editing.id, sheet))}
               onRemove={() => run(async () => (await api(`accounts/${editing.id}`, undefined, 'DELETE'), onChanged(), leave()))}
+              onChanged={onChanged}
             />
           </>
         ) : (

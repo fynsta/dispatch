@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Permissions } from './Access'
-import { COLORS, hueOf, shortName, type Account } from './api'
+import { AllowAccess, Permissions } from './Access'
+import { api, COLORS, hueOf, shortName, type Account } from './api'
 import { Confirm } from './Confirm'
 import { t } from './i18n'
 import { AccountBadge } from './Sidebar'
@@ -13,8 +13,77 @@ export type AccountChanges = { account: Partial<Pick<Account, 'label' | 'name' |
 const KIND = { google: 'Google', microsoft: 'Microsoft', password: 'IMAP' }
 
 /**
+ * A Microsoft account's shared mailboxes, each an account of its own that opens through this one, and a field to add one
+ * by its address. Where Microsoft hasn't allowed shared mailboxes yet, it offers to sign in again for them, then adds it.
+ */
+function SharedMailboxes({ account, accounts, onChanged }: { account: Account; accounts: Account[]; onChanged: () => void }) {
+  const [address, setAddress] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const [needsAccess, setNeedsAccess] = useState(false)
+  const shared = accounts.filter((a) => a.via === account.id)
+
+  async function add() {
+    if (!address.trim() || adding) return
+    setAdding(true)
+    setError('')
+    try {
+      await api(`accounts/${account.id}/shared`, { email: address.trim() })
+      setAddress('')
+      setNeedsAccess(false)
+      onChanged()
+    } catch (e) {
+      const { access, message } = e as Error & { access?: string }
+      if (access) setNeedsAccess(true)
+      else setError(message)
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  return (
+    <>
+      <h3>{t('Shared mailboxes')}</h3>
+      {shared.length > 0 && (
+        <ul className="shared-mailboxes">
+          {shared.map((a) => (
+            <li key={a.id}>
+              <AccountBadge account={a} />
+              <span>{a.label || a.email}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="shared-add"
+        aria-label={t('Add shared mailbox')}
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+      >
+        <input
+          type="email"
+          value={address}
+          onChange={(e) => (setAddress(e.target.value), setError(''))}
+          placeholder={t('The shared mailbox’s address')}
+          aria-label={t('The shared mailbox’s address')}
+          spellCheck={false}
+        />
+        <button type="submit" className="ghost" disabled={!address.trim() || adding}>
+          {adding ? t('Opening…') : t('Add')}
+        </button>
+      </form>
+      {error && <p className="error small">{error}</p>}
+      {needsAccess && <AllowAccess account={account} permission="shared" onAllowed={add} />}
+      <p className="muted small hint">{t('A mailbox your team shares, such as info@, opened through this account. Its notifications start off.')}</p>
+    </>
+  )
+}
+
+/**
  * What Dispatch calls an account and its color, the name its mail is sent with, its signature, and for Google and
- * Microsoft, what they allow it, and its S/MIME certificate.
+ * Microsoft, what they allow it, and its S/MIME certificate; for a Microsoft account, its shared mailboxes.
  * Saved as the page closes, however it closes; `onSave` hears only what changed.
  */
 export function AccountSettings({
@@ -24,6 +93,7 @@ export function AccountSettings({
   onSave,
   onMailbox,
   onRemove,
+  onChanged,
 }: {
   account: Account
   accounts: Account[]
@@ -32,7 +102,11 @@ export function AccountSettings({
   /** Opens the account's auto-reply or filters, which are kept with its mail. */
   onMailbox?: (sheet: 'autoreply' | 'filters') => void
   onRemove: () => void
+  /** The accounts changed, as when a shared mailbox was added. */
+  onChanged?: () => void
 }) {
+  const through = account.via ? accounts.find((a) => a.id === account.via) : undefined
+  const shared = accounts.filter((a) => a.via === account.id)
   const initial: Fields = { label: account.label ?? '', name: account.name, color: hueOf(account), signature }
   const [fields, setFields] = useState(initial)
   const [removing, setRemoving] = useState(false)
@@ -69,7 +143,7 @@ export function AccountSettings({
           <h2>{shown.label || account.email}</h2>
           <div className="muted small">
             {shown.label ? `${account.email} · ` : ''}
-            {KIND[account.kind]}
+            {account.via ? t('Shared mailbox, through {address}', { address: through?.email ?? '' }) : KIND[account.kind]}
           </div>
         </div>
       </div>
@@ -127,12 +201,14 @@ export function AccountSettings({
         </>
       )}
 
-      {account.kind !== 'password' && (
+      {account.kind !== 'password' && !account.via && (
         <>
           <h3>{t('Connected to {provider}', { provider: KIND[account.kind] })}</h3>
           <Permissions account={account} />
         </>
       )}
+
+      {account.kind === 'microsoft' && !account.via && onChanged && <SharedMailboxes account={account} accounts={accounts} onChanged={onChanged} />}
 
       <div className="danger-zone">
         <button type="button" className="ghost danger" onClick={() => setRemoving(true)}>
@@ -143,7 +219,7 @@ export function AccountSettings({
       {removing && (
         <Confirm
           title={t('Remove {address} from Dispatch?', { address: account.email })}
-          detail={t('Its mail stays on the server.')}
+          detail={shared.length ? t('Its mail stays on the server. Its shared mailboxes go with it.') : t('Its mail stays on the server.')}
           confirm={t('Remove account')}
           cancel={t('Keep')}
           danger

@@ -290,6 +290,19 @@ describe('accessToken', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('gets a shared mailbox’s tokens through the account it was added through, which keeps the refresh token', async () => {
+    const parent = account('microsoft')
+    const shared = saveAccount({ kind: 'microsoft', via: parent.id, name: 'Info', email: 'info@example.com', username: 'info@example.com', imap: {}, smtp: {} })
+    reply({ access_token: 'theirs', refresh_token: 'refresh-2', expires_in: 3600 })
+    expect(await accessToken(shared, 'https://graph.microsoft.com/Mail.Send.Shared')).toBe('theirs')
+    expect(requests[0].body).toMatchObject({ refresh_token: 'refresh-1', scope: 'https://graph.microsoft.com/Mail.Send.Shared' })
+    expect(getSecret(parent.id)).toBe('refresh-2')
+    expect(() => getSecret(shared.id)).toThrow('No password or sign-in')
+    // The parent's token for that scope is the same one.
+    expect(await accessToken(parent, 'https://graph.microsoft.com/Mail.Send.Shared')).toBe('theirs')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('stores a rotated refresh token in place of the old one', async () => {
     const a = account('microsoft')
     reply({ access_token: 'one', refresh_token: 'refresh-2', expires_in: 3600 })
@@ -398,6 +411,13 @@ describe('permissions', () => {
       { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: ['https://graph.microsoft.com/User.Read.All'], admin: true, granted: false },
       { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: ['https://graph.microsoft.com/Contacts.Read'], admin: false, granted: false },
       { id: 'calendars', what: 'Show your calendars', scopes: ['https://graph.microsoft.com/Calendars.ReadWrite'], admin: false, granted: false },
+      {
+        id: 'shared',
+        what: 'Open shared mailboxes and send from them',
+        scopes: ['https://graph.microsoft.com/Mail.Read.Shared', 'https://graph.microsoft.com/Mail.Send.Shared'],
+        admin: false,
+        granted: false,
+      },
       {
         id: 'save-contacts',
         what: 'Save people to your contacts',

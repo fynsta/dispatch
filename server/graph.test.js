@@ -29,6 +29,15 @@ describe('sendMime', () => {
     await expect(sendMime('tok', Buffer.from('x'))).rejects.toThrow('Microsoft refused the message (413).')
   })
 
+  it('sends from a shared mailbox as that mailbox, and says in words when Exchange won’t let you', async () => {
+    const fetch = respond(202, undefined)
+    vi.stubGlobal('fetch', fetch)
+    await sendMime('tok', Buffer.from('x'), 'info@company.com')
+    expect(fetch.mock.calls[0][0]).toBe('https://graph.microsoft.com/v1.0/users/info@company.com/sendMail')
+    vi.stubGlobal('fetch', respond(403, { error: { code: 'ErrorSendAsDenied', message: 'The user account which was used to submit this request does not have the right to send mail on behalf of the specified sending account.' } }))
+    await expect(sendMime('tok', Buffer.from('x'), 'info@company.com')).rejects.toThrow('Your organisation hasn’t let you send from info@company.com.')
+  })
+
   it('asks for the Mail.Send scope', () => {
     expect(GRAPH_SEND_SCOPE).toBe('https://graph.microsoft.com/Mail.Send')
   })

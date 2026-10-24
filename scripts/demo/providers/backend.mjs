@@ -5,7 +5,9 @@
 // `labels`, `thread` (an ID) and `messageId` besides; `contacts`, `allowed` and `taskLists` by account address, as
 // apis.mjs takes them, and `calendars` and `vacation` likewise. A contact with `photo: true` gets a portrait, drawn here
 // and served with the UI. The driver reaches the consent screen on DEMO_PROVIDERS. `settings`, `ai` and `feeds` are as
-// seed.mjs takes them, set through the server's own routes once it runs.
+// seed.mjs takes them, set through the server's own routes once it runs. `shared` are Microsoft shared mailboxes,
+// { email, name, members }: a mailbox of its own on Outlook's host, which only its `members` (addresses of the seed's
+// Microsoft accounts) open, and which a message's `account` may name; the driver adds them, as Dispatch has none at first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +18,7 @@ const { DEMO_PORT, DEMO_TOKEN, DEMO_SEED, DEMO_PROVIDERS, DEMO_AI, DEMO_FEEDS } 
 const seed = JSON.parse(readFileSync(DEMO_SEED, 'utf8'))
 const labels = seed.labels ?? []
 const accounts = [seed.account, ...(seed.others ?? [])].map((a) => ({ kind: 'google', ...a }))
+const sharedMailboxes = seed.shared ?? []
 
 // `taskLists` give tasks a `day` (from today) for a due day, as the other seeds' times are.
 const dayOf = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv')
@@ -48,6 +51,9 @@ const fake = providers({ accounts, calendars: seed.calendars, vacation: seed.vac
   threadOf: (messageId) => hostsOf.google.box('[Gmail]/All Mail').messages.find((m) => m.envelope.messageId === messageId)?.threadId ?? null,
   // As Gmail files what it sends: in All Mail, labelled Sent, and in the conversation it was sent into.
   sent: (source, threadId) => hostsOf.google.put('[Gmail]/Sent Mail', hostsOf.google.add('[Gmail]/All Mail', { source, flags: ['\\Seen'], labels: ['\\Sent'], threadId, internalDate: new Date() })),
+}, shared: sharedMailboxes, outlookMail: {
+  // As Exchange files what Graph sends: in the Sent Items of the mailbox it went from.
+  sent: (from, source) => (sharedHosts[from] ?? hostsOf.microsoft)?.add('Sent', { source, flags: ['\\Seen'], internalDate: new Date() }),
 }, realFetch: globalThis.fetch })
 globalThis.fetch = fake.fetch
 if (DEMO_PROVIDERS) fake.listen(Number(DEMO_PROVIDERS))
@@ -62,6 +68,17 @@ const hostsOf = {
   google: new FakeHost('imap.gmail.com', { folders: [...GMAIL_FOLDERS, ...labels.map((l) => ({ path: l.name }))] }),
   microsoft: accounts.some((a) => a.kind === 'microsoft') ? new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS }) : null,
 }
+// Outlook opens a mailbox for whoever signs in as its own address, and a shared mailbox for its members; any other
+// address, no mailbox at all.
+const tokenOwner = (auth) => String(auth?.accessToken ?? '').replace(/^demo:/, '')
+if (hostsOf.microsoft) hostsOf.microsoft.checkLogin = (auth) => (accounts.some((a) => a.kind === 'microsoft' && a.email === auth?.user) ? null : 'AUTHENTICATE failed.')
+const sharedHosts = Object.fromEntries(
+  sharedMailboxes.map((m) => {
+    const host = new FakeHost('outlook.office365.com', { folders: IMAP_FOLDERS, user: m.email })
+    host.checkLogin = (auth) => (m.members.includes(tokenOwner(auth)) ? null : 'AUTHENTICATE failed.')
+    return [m.email, host]
+  }),
+)
 const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 function sourceOf(m, account, date) {
   const own = `${account.name} <${account.email}>`
@@ -84,8 +101,9 @@ function sourceOf(m, account, date) {
   return rawMessage({ ...common, contentType: 'multipart/mixed; boundary="mix"', body: `${body.join('\r\n')}\r\n--mix--` })
 }
 for (const m of seed.messages ?? []) {
-  const account = accounts.find((a) => a.email === (m.account ?? seed.account.email))
-  const host = hostsOf[account.kind]
+  const mailbox = sharedMailboxes.find((s) => s.email === m.account)
+  const account = mailbox ? { kind: 'microsoft', ...mailbox } : accounts.find((a) => a.email === (m.account ?? seed.account.email))
+  const host = mailbox ? sharedHosts[mailbox.email] : hostsOf[account.kind]
   const date = new Date(Date.now() - (m.minutesAgo ?? 0) * 60_000)
   const source = sourceOf(m, account, date)
   const flags = [...(m.seen || m.draft || m.sent ? ['\\Seen'] : []), ...(m.starred ? ['\\Flagged'] : []), ...(m.draft ? ['\\Draft'] : [])]

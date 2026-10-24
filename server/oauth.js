@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
+import { getAccount, getSecret, listAccounts, oauthClients, saveAccount, setSecret } from './accounts.js'
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
-import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.js'
+import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, SHARED_READ_SCOPE, SHARED_SEND_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { t } from './words.js'
 
@@ -79,6 +79,9 @@ export const PERMISSIONS = {
     { id: 'profiles', what: 'Show colleagues’ titles and departments', scopes: [PROFILE_SCOPE], admin: true },
     { id: 'contacts', what: 'Show your contacts in People and who they are', scopes: [CONTACTS_SCOPE] },
     { id: 'calendars', what: 'Show your calendars', scopes: [CALENDAR_SCOPE] },
+    // Shared mailboxes, their folders read and mail sent from them, asked for when the first is added; `work`: only an
+    // organisation has them.
+    { id: 'shared', what: 'Open shared mailboxes and send from them', scopes: [SHARED_READ_SCOPE, SHARED_SEND_SCOPE], work: true },
     // With Contacts.Read, which Outlook contacts are read with: Microsoft grants each scope apart.
     { id: 'save-contacts', what: 'Save people to your contacts', scopes: [CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE] },
     { id: 'tasks', what: 'Show and change your tasks', scopes: [TASKS_SCOPE] },
@@ -194,6 +197,8 @@ export async function finishSignIn({ state, code, error, error_description }) {
 
 /** An access token for the account's mail servers, or with `scope` for another API its sign-in consented to. */
 export async function accessToken(account, scope) {
+  // A shared mailbox has no sign-in of its own: the account it was added through gets its tokens.
+  if (account.via) return accessToken(getAccount(account.via), scope)
   const cached = accessTokens.get(tokenKey(account, scope))
   if (cached && cached.expires > Date.now() + 60_000) return cached.token
   const tokens = await redeem(account.kind, { grant_type: 'refresh_token', refresh_token: getSecret(account.id), ...(scope && { scope }) }).catch((error) => {
@@ -230,11 +235,11 @@ export async function mayUse(account, scopes) {
 
 /**
  * The account's PERMISSIONS: [{ id, what, scopes, granted, admin }], as the provider grants them now; none for a password account,
- * and none an admin allows for a personal Microsoft account, which has no organisation.
+ * and none an admin allows or only an organisation has for a personal Microsoft account.
  */
 export async function permissions(account) {
   const personal = account.kind === 'microsoft' && isPersonalMicrosoft(account.email)
-  const all = (PERMISSIONS[account.kind] ?? []).filter((p) => !(personal && p.admin))
+  const all = (PERMISSIONS[account.kind] ?? []).filter((p) => !(personal && (p.admin || p.work)))
   // Google lists every scope with the one token, which the checks then share.
   if (account.kind === 'google') await accessToken(account)
   const granted = await Promise.all(

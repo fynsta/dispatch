@@ -13,6 +13,8 @@ export type Person = { name?: string; address?: string }
 export type Account = {
   id: string
   kind: 'google' | 'microsoft' | 'password'
+  /** A Microsoft shared mailbox's: the ID of the Microsoft account it opens through, which has Full Access to it. */
+  via?: string
   name: string
   email: string
   label?: string

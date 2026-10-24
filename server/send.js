@@ -6,7 +6,7 @@ import SMTPConnection from 'nodemailer/lib/smtp-connection'
 import { getSecret, pgpIdentity, smimeIdentity } from './accounts.js'
 import { needsAccess, sendGmail } from './apis.js'
 import { htmlToText, isFormatted, messageHtml, plainOf } from './format.js'
-import { GRAPH_SEND_SCOPE, sendMime } from './graph.js'
+import { GRAPH_SEND_SCOPE, SHARED_SEND_SCOPE, sendMime } from './graph.js'
 import { sender } from './identities.js'
 import { encryptionTo } from './keys.js'
 import * as log from './log.js'
@@ -233,6 +233,14 @@ export async function send(account, draft) {
  * `send`, it resolves to the error that kept the copy from Sent.
  */
 export async function deliver(account, raw, { from, recipients, inReplyTo, toSent = true }) {
+  if (account.kind === 'microsoft' && account.via) {
+    // A shared mailbox sends as itself, through the account it was added through, and keeps the copy in its own Sent Items.
+    const token = await accessToken(account, SHARED_SEND_SCOPE).catch((error) => {
+      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', `Microsoft hasn’t allowed Dispatch to send from shared mailboxes such as ${account.email}.`, 'shared') : error
+    })
+    await sendMime(token, raw, account.email)
+    return log.info('send: sent', { account: account.id, via: 'graph', shared: true, recipients: recipients.length })
+  }
   if (account.kind === 'microsoft') {
     const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
       // AADSTS65001 and the like: the organisation's admin approved reading mail, not sending it.

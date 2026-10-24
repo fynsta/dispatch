@@ -19,6 +19,7 @@ import { t } from './words.js'
 //   folder, as Outlook lists them all under Your contacts.
 // - Address books (addressbooks.js): the people in CardDAV books, with their pictures, and who a company's LDAP directory says
 //   someone is, with the picture it keeps.
+// Shared mailboxes ask nothing of their own: the account they were added through has the contacts and colleagues.
 // Password accounts have none to offer but those. What is found is kept for hours, what failed for minutes; an account's
 // list of contacts is read again after a quarter of an hour, so one saved in Google or Outlook shows soon, the last list
 // standing in meanwhile.
@@ -40,7 +41,7 @@ export async function pictureOf(address) {
   }
   const card = (await addressBooks.saved().catch(() => new Map())).get(address)?.photo
   if (card) return card
-  for (const photo of await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftPicture(a, address)))) {
+  for (const photo of await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map((a) => microsoftPicture(a, address)))) {
     if (photo) return photo
   }
   return (await addressBooks.lookup(address))?.photo ?? undefined
@@ -60,7 +61,7 @@ export async function profileOf(address) {
     const { saved, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
-  for (const profiles of await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map(outlookContacts))) {
+  for (const profiles of await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))) {
     const { saved, ...profile } = profiles.get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
@@ -68,7 +69,7 @@ export async function profileOf(address) {
     const { saved, photo, ...profile } = (await addressBooks.saved().catch(() => new Map())).get(address) ?? {}
     if (saved !== undefined) found.push(profile)
   }
-  found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map((a) => microsoftProfile(a, address)))))
+  found.push(...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map((a) => microsoftProfile(a, address)))))
   {
     const { photo, ...profile } = (await addressBooks.lookup(address)) ?? {}
     if (profile.name) found.push({ ...profile, addresses: profile.addresses?.filter((a) => a !== address) })
@@ -87,7 +88,7 @@ export async function savedContacts() {
   const accounts = listAccounts()
   const lists = [
     ...(await Promise.all(accounts.filter((a) => a.kind === 'google').map(googlePeople))).map((p) => p.profiles),
-    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft').map(outlookContacts))),
+    ...(await Promise.all(accounts.filter((a) => a.kind === 'microsoft' && !a.via).map(outlookContacts))),
     await addressBooks.saved().catch(() => new Map()),
   ]
   const saved = new Map()
@@ -113,7 +114,7 @@ const savedCount = (profiles) => new Set([...profiles].filter(([, p]) => p.saved
  * allowed, checked }, `allowed` false while the account hasn't allowed Dispatch its contacts. Reads those not read yet.
  */
 export async function accountContacts() {
-  const accounts = listAccounts().filter((a) => a.kind === 'google' || a.kind === 'microsoft')
+  const accounts = listAccounts().filter((a) => a.kind === 'google' || (a.kind === 'microsoft' && !a.via))
   await Promise.all(accounts.map((a) => (a.kind === 'google' ? googlePeople(a) : outlookContacts(a))))
   return accounts.map((a) => ({ account: a.id, count: null, error: null, allowed: true, checked: null, ...read.get(a.id) }))
 }

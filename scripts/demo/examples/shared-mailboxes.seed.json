@@ -1,0 +1,14 @@
+{
+  "account": { "kind": "microsoft", "name": "Mila Krause", "email": "mila@northwind.test" },
+  "signature": "Mila",
+  "shared": [
+    { "email": "info@northwind.test", "name": "Northwind Info", "members": ["mila@northwind.test"] },
+    { "email": "payroll@northwind.test", "name": "Payroll", "members": [] }
+  ],
+  "messages": [
+    { "from": "Lena Vogel <lena@northwind.test>", "subject": "Agenda for Thursday", "text": "Hi Mila,\n\nshall we go through the budget first?\n\nLena", "minutesAgo": 300, "seen": true },
+    { "from": "Jonas Weber <jonas@northwind.test>", "subject": "Your expenses", "text": "Hi Mila,\n\nyour expenses for October went through.\n\nJonas", "minutesAgo": 120 },
+    { "account": "info@northwind.test", "from": "Mara Klein <mara@example.test>", "to": "Northwind Info <info@northwind.test>", "subject": "Opening hours over the holidays", "text": "Hello,\n\nare you open between Christmas and New Year?\n\nBest,\nMara", "minutesAgo": 90 },
+    { "account": "info@northwind.test", "from": "Tom Berger <tom@example.test>", "to": "Northwind Info <info@northwind.test>", "subject": "Invoice 2026-114", "text": "Hello,\n\ncould you send the invoice again as a PDF?\n\nThanks,\nTom", "minutesAgo": 45 }
+  ]
+}

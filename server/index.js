@@ -41,6 +41,7 @@ import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
 import { contactGroups } from './groups.js'
+import { addShared, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
 import { withTasks } from './query.js'
 import * as reach from './reach.js'
@@ -137,7 +138,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   }
 
   async function unreadCounts() {
-    const { searches } = settings()
+    const { searches, notifications } = settings()
     const counts = await perAccount('unread', listAccounts(), async (account) => {
       const unread = await mail.unread(account)
       // Once the inbox is all in the copy, each split of it counts its own (splits.js), '' the inbox's own list, and
@@ -149,7 +150,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const noisy = noisyOf(searches, account.id, identities.addressesOf(account))
       return { accountId: account.id, unread, splits, loud: noisy ? cache.unseen(account.id, 'INBOX', noisy) : unread }
     })
-    const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
+    // A shared mailbox left out of notifications is left out of the Dock's count too: its mail is the team's.
+    const quiet = new Set(listAccounts().filter((a) => a.via && notifications?.left?.includes(a.id)).map((a) => a.id))
+    const total = counts.reduce((sum, c) => sum + (quiet.has(c.accountId) ? 0 : (c.loud ?? 0)), 0)
     onBadge?.(badgeOf(settings(), total))
     withdrawRead()
     // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
@@ -268,6 +271,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Shows a Google or Microsoft account's tasks, once it allows Dispatch them; an IMAP account's come with its calendars.
   // `quietly`, unless they were shown or stopped while it asked.
   async function showTasks(account, { quietly = false } = {}) {
+    if (account.via) throw Object.assign(new Error(t('A shared mailbox has no tasks of its own in Dispatch.')), { status: 400 })
     if (account.kind === 'google') await gtasks.checkAccess(account)
     else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
     else throw Object.assign(new Error(t('An IMAP account’s tasks show with its calendars.')), { status: 400 })
@@ -643,6 +647,15 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(shown(account))
   })
 
+  // A Microsoft shared mailbox, added through this account as an account of its own; see shared.js.
+  app.post('/api/accounts/:id/shared', async (req, res) => {
+    const saved = await addShared(req.params.id, req.body.email, req.body.name)
+    await mail.forget(saved.id)
+    await sync.stop(saved.id)
+    synced.delete(saved.id)
+    res.json(shown(saved))
+  })
+
   // What Google or Microsoft allows the account besides its mail.
   app.get('/api/accounts/:id/permissions', async (req, res) => res.json(await permissions(getAccount(req.params.id))))
 
@@ -726,6 +739,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
 
   async function forgetAccount(id) {
+    // Its shared mailboxes open through it, and go with it.
+    for (const shared of sharedOf(id)) await forgetAccount(shared.id)
     await mail.forget(id)
     await sync.stop(id)
     synced.delete(id)
@@ -2607,11 +2622,12 @@ const couldNotDiscard = (saved) => (error) => log.warn('drafts: could not delete
 // account's tasks are.
 // With the addresses its S/MIME certificate and its PGP key are for, and whether they sign new mail, which the composer
 // starts from.
-const shown = ({ id, kind, name, email, label, color, calendar, tasks }) => {
+const shown = ({ id, kind, via, name, email, label, color, calendar, tasks }) => {
   const [smime, pgp] = [smimeInfo(id), pgpInfo(id)]
   return {
     id,
     kind,
+    ...(via && { via }),
     name,
     email,
     label,

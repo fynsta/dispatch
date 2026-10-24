@@ -14,6 +14,9 @@ together. What is built is in *Today*; the rest is designed, not built.
 - **Contact groups** from Google (labels) and CardDAV books ([server/groups.js](server/groups.js), `/api/groups`): suggested
   in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
   Read only, and without the *Move to Bcc* concern yet.
+- **Microsoft shared mailboxes** ([server/shared.js](server/shared.js)): added by address in a Microsoft account's
+  settings, as accounts of their own (`via` the account), as *Shared mailboxes* below says; not yet *Snooze for me*,
+  *by Name* on replies, or the retry on behalf of the mailbox.
 
 ## Three things, by who keeps the members
 
@@ -99,12 +102,14 @@ This is the case that matters most: at work and at universities, a team's addres
   goes through. It has no sign-in of its own: IMAP logs in with XOAUTH2 with the shared address as the user and the
   member's token, as Microsoft documents for shared mailboxes, and sending goes through Graph's
   `users/{address}/sendMail` (MIME, as Dispatch sends now), which keeps the copy in the shared mailbox's Sent Items. That
-  needs `Mail.Send.Shared`, which people may allow themselves, so adding the first shared mailbox signs in again for it;
-  and Exchange wants Full Access to the mailbox besides Send As or Send on Behalf.
+  needs `Mail.Send.Shared`, and Graph's folder list `Mail.Read.Shared` (with which Dispatch hides the calendars and
+  contacts Outlook's IMAP lists as folders), both of which people may allow themselves: the *shared* permission, so
+  adding the first shared mailbox signs in again for it. Exchange wants Full Access to the mailbox besides Send As or
+  Send on Behalf.
 - **Everything an account has works**: folders, search, Dispatch's filters, splits, signatures, send later, the person
   panel. Its auto-reply and Outlook's rules are not offered at first: they need the mailbox's own settings permission.
-- **Notifications and the Dock's badge are off at first** for it, with the account's own switch: a team inbox pings
-  for everything everyone handles.
+- **Notifications are off at first** for it, with the account's own switch in Settings → Notifications, and while they
+  are off its mail leaves the Dock's count alone: a team inbox pings for everything everyone handles.
 - **What others see.** Read, Done, moves and deletes are the mailbox's, so colleagues see them. Snoozing moves mail out
   of the shared Inbox for everyone; Dispatch offers *Snooze for me*, which leaves it there and brings it back to the
   top of the list on this Mac only.
@@ -135,7 +140,8 @@ checking against Dovecot with a shared namespace set up in the test servers.
 
 1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, read only;
    writing groups, *Add to group…* and *New group* follow.
-2. Microsoft shared mailboxes as accounts.
+2. Microsoft shared mailboxes as accounts. **Built**, but for *Snooze for me*, *by Name* and sending on behalf when Send
+   As is refused.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members.
 4. The *Move to Bcc* concern.

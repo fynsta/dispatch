@@ -5,6 +5,10 @@ export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
 // Signing in asks for these with mail.
 export const MAILBOX_SCOPES = 'https://graph.microsoft.com/MailboxSettings.ReadWrite https://graph.microsoft.com/Mail.ReadBasic'
+// Shared mailboxes (see GROUPS.md), opened and sent from through the account of someone with Full Access to them: their
+// folders read through Graph, and mail sent from them. People may allow both themselves; adding a shared mailbox asks.
+export const SHARED_READ_SCOPE = 'https://graph.microsoft.com/Mail.Read.Shared'
+export const SHARED_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send.Shared'
 // Colleagues' pictures, and their titles and departments, which only an organisation's admin may allow (see pictures.js).
 export const PHOTO_SCOPE = 'https://graph.microsoft.com/ProfilePhoto.Read.All'
 export const PROFILE_SCOPE = 'https://graph.microsoft.com/User.Read.All'
@@ -25,18 +29,25 @@ export const FILES_SCOPE = 'https://graph.microsoft.com/Files.Read.All'
 export const UPLOAD_SCOPE = 'https://graph.microsoft.com/Files.ReadWrite'
 
 /**
- * Sends `raw` MIME from the signed-in mailbox; Graph takes the recipients, Bcc included, from its headers and files a copy
- * in Sent Items. A From of another mailbox, such as a shared one, goes out as that mailbox where Exchange gives the user
- * Send As or Send on Behalf rights to it; the copy still goes to the user's own Sent Items.
+ * Sends `raw` MIME from the signed-in mailbox, or with `shared` from that shared mailbox; Graph takes the recipients, Bcc
+ * included, from its headers and files a copy in the Sent Items of the mailbox it went from. A From of another mailbox
+ * sent from the signed-in one goes out as that mailbox where Exchange gives the user Send As or Send on Behalf rights to
+ * it; the copy then goes to the user's own Sent Items.
  */
-export async function sendMime(token, raw) {
-  const response = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', {
+export async function sendMime(token, raw, shared) {
+  const from = shared ? `users/${encodeURIComponent(shared).replace('%40', '@')}` : 'me'
+  const response = await fetch(`https://graph.microsoft.com/v1.0/${from}/sendMail`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
     body: raw.toString('base64'),
   })
   if (response.ok) return
   const { error } = await response.json().catch(() => ({}))
-  if (error?.code === 'ErrorSendAsDenied') throw new Error(t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'))
+  if (error?.code === 'ErrorSendAsDenied')
+    throw new Error(
+      shared
+        ? t('Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: shared })
+        : t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'),
+    )
   throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
 }
