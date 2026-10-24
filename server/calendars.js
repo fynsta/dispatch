@@ -960,7 +960,8 @@ async function invitations(account, calendar, ics, uid, { guests, method = 'REQU
 
 /**
  * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), in the calendars shown, but
- * those called off or declined, and those already over.
+ * those called off or declined, and those over by `until`, as after the Mac slept through them; one begun and still on is
+ * told of, as it may still be joined.
  */
 export function due(since, until) {
   const skip = new Set(calendarChoices().hidden)
@@ -969,7 +970,7 @@ export function due(since, until) {
       `SELECT * FROM occurrences WHERE remind IS NOT NULL AND start_ms - remind > ? AND start_ms - remind <= ? AND end_ms > ?
        AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
     )
-    .all(since, until, since)
+    .all(since, until, until)
     .filter((o) => !skip.has(o.calendar))
     .map((o) => ({ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }))
 }

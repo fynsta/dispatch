@@ -608,13 +608,24 @@ describe('reminders', () => {
     expect(from('reminded', calendars.due(at(-11), at(-10)))).toEqual(['Standup'])
     expect(from('reminded', calendars.due(at(-10), at(89)))).toEqual([])
     expect(from('reminded', calendars.due(at(89), at(90)))).toEqual(['Early'])
-    expect(from('reminded', calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Standup', 'Early', 'Standup'])
+    expect(from('reminded', calendars.due(at(24 * 60 - 11), at(24 * 60 - 10)))).toEqual(['Standup'])
+  })
+
+  it('are not told of a meeting over by the time they would show, as after the Mac slept through it, but are of one still on', async () => {
+    saveAccount({ id: 'reminded', kind: 'password', email: 'reminded@example.com', name: 'Reminded', imap: {}, smtp: {} })
+    held = ics([standup], [])
+    await calendars.refreshNow()
+    // Asleep from before the first standup's reminder until after it ended, a quarter of an hour on.
+    expect(from('reminded', calendars.due(at(-11), at(16)))).toEqual([])
+    // Waking while it is still on.
+    expect(from('reminded', calendars.due(at(-11), at(5)))).toEqual(['Standup'])
   })
 
   it('come for a subscription’s event only when the feed gives it a VALARM', async () => {
     pages['/team.ics'] = { body: ics([standup, quiet, early, day]) }
     await calendars.subscribe(`${base}/team.ics`)
-    expect(from('subscription', calendars.due(at(-24 * 60), at(24 * 60)))).toEqual(['Early'])
+    expect(from('subscription', calendars.due(at(-11), at(0)))).toEqual([])
+    expect(from('subscription', calendars.due(at(89), at(90)))).toEqual(['Early'])
     const standupShown = calendars.between(soon, soon + HOUR).find((o) => o.summary === 'Standup' && calendars.list().find((c) => c.id === o.calendar)?.source === 'subscription')
     expect(calendars.event(standupShown.id)).toMatchObject({ summary: 'Standup', reminder: null })
   })
