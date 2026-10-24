@@ -9059,3 +9059,19 @@ button.tag.label:hover {
 .translation-note .link:hover {
   text-decoration: underline;
 }
+
+/* Settings → Notifications: the VIPs, a line each with its bin, and the field that adds one. */
+.settings-body .vips .vip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-body .vips .vip-add {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}

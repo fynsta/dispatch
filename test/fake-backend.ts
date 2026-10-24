@@ -607,7 +607,7 @@ export class FakeServer {
         writable: Boolean(calendar?.writable && calendar.source !== 'subscription'),
         kind: calendar?.source === 'subscription' ? 'subscription' : 'caldav',
         mine: !o.answer,
-        reminder: o.allDay ? null : 10,
+        reminders: null,
         timeZone: null,
         repeat: null,
         ...this.eventDetails[o.id],

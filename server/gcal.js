@@ -161,7 +161,7 @@ function veventOf(event) {
   for (const a of event.attendees ?? []) if (a.email) lines.push(`ATTENDEE;PARTSTAT=${PARTSTAT[a.responseStatus] ?? 'NEEDS-ACTION'}${name(a)}:mailto:${a.email}`)
   const meeting = event.hangoutLink ?? event.conferenceData?.entryPoints?.find((p) => p.entryPointType === 'video')?.uri
   if (meeting) lines.push(`X-GOOGLE-CONFERENCE:${meeting}`)
-  // The calendar's own reminders are Dispatch's ten minutes; those the event sets are its own, and none is none.
+  // The calendar's own reminders are those Settings → Notifications give; those the event sets are its own, and none is none.
   const reminders = event.reminders?.useDefault === false ? (event.reminders.overrides ?? []).filter((r) => r.method === 'popup') : null
   if (reminders && !reminders.length) lines.push(`${NO_ALARM}:TRUE`)
   for (const r of reminders ?? []) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${r.minutes}M`, 'END:VALARM')
@@ -190,9 +190,8 @@ function bodyOf(draft, account) {
   if (Array.isArray(draft.guests)) {
     body.attendees = draft.guests.filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase()).map((g) => ({ email: g.address, ...(g.name && { displayName: g.name }) }))
   }
-  if ('reminder' in draft) {
-    body.reminders = typeof draft.reminder === 'number' ? { useDefault: false, overrides: [{ method: 'popup', minutes: draft.reminder }] } : draft.reminder === 'none' ? { useDefault: false, overrides: [] } : { useDefault: true }
-  }
+  // Google reminds only before an event starts.
+  if (Array.isArray(draft.reminders)) body.reminders = { useDefault: false, overrides: draft.reminders.filter((m) => m >= 0).map((minutes) => ({ method: 'popup', minutes })) }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
   if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
   // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.

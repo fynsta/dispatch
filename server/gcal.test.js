@@ -178,7 +178,7 @@ describe('writing to Google calendars', () => {
   const calendar = { remote: 'me@gmail.com' }
 
   it('makes an event, in the zone it was given in, with its guests, its reminder and a Meet link, telling the guests', async () => {
-    await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminder: 15, meeting: true })
+    await gcal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: iso(soon), end: iso(soon + HOUR), timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }, { name: '', address: 'me@gmail.com' }], reminders: [15], meeting: true })
     const [made] = written
     expect(made).toMatchObject({ method: 'POST', path: '/calendars/me@gmail.com/events', params: { sendUpdates: 'all', conferenceDataVersion: '1' } })
     expect(made.body).toMatchObject({
@@ -289,9 +289,9 @@ describe('writing to Google calendars', () => {
     events['me@gmail.com'] = [{ ...lunch, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }, { method: 'email', minutes: 60 }] } }, { ...trip, reminders: { useDefault: false } }]
     await calendars.refreshNow()
     const shown = calendars.between(soon - HOUR, soon + 30 * 24 * HOUR)
-    expect(shown.map((o) => [o.summary, calendars.event(o.id).reminder])).toEqual([
-      ['Lunch; with Lena, Jonas', 30],
-      ['Trip', null],
+    expect(shown.map((o) => [o.summary, calendars.event(o.id).reminders])).toEqual([
+      ['Lunch; with Lena, Jonas', [30]],
+      ['Trip', []],
     ])
   })
 })

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 // Electron as main.js uses it: windows, notifications and the app, recorded so tests can look at them and click them.
 const fake = vi.hoisted(() => {
-  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
+  const fake = { broadcast: vi.fn(), tell: vi.fn(), toWindow: vi.fn(), move: vi.fn(async () => []), mailAction: vi.fn(async () => {}), snoozeReminder: vi.fn(), taskAction: vi.fn(async () => {}), shell: { openExternal: vi.fn() }, nativeTheme: { shouldUseDarkColors: false, themeSource: 'system' } }
   // The mocked module keeps these objects across fresh imports of main.js, so they are cleared rather than replaced.
   fake.app = {
     setName: vi.fn(),
@@ -52,14 +52,14 @@ const fake = vi.hoisted(() => {
     for (const fn of [fake.app.setBadgeCount, fake.app.setAppUserModelId, fake.app.requestSingleInstanceLock, fake.app.setLoginItemSettings]) fn.mockClear()
     fake.newPrinting()
     fake.app.isPackaged = true
-    const { broadcast, tell, toWindow, move, shell, app, Menu } = fake
-    for (const fn of [broadcast, tell, toWindow, move, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
+    const { broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell, app, Menu } = fake
+    for (const fn of [broadcast, tell, toWindow, move, mailAction, snoozeReminder, shell.openExternal, app.setName, app.quit, app.dock.hide, app.dock.setBadge, app.isDefaultProtocolClient, app.setAsDefaultProtocolClient, Menu.setApplicationMenu]) fn.mockClear()
   }
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
     fake.close = vi.fn(async () => {})
     fake.holding = vi.fn(() => false)
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, mailAction: fake.mailAction, snoozeReminder: fake.snoozeReminder, taskAction: fake.taskAction, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
   })
   return fake
 })
@@ -155,7 +155,7 @@ const message = (fields = {}) => ({
   ...fields,
 })
 const item = { accountId: 'a', folder: 'INBOX', uid: 1, messageId: '<1@test>' }
-const buttons = { actions: [{ type: 'button', text: 'Done' }], hasReply: true, replyPlaceholder: 'Reply' }
+const buttons = { actions: ['Done', 'Snooze', 'Delete'].map((text) => ({ type: 'button', text })), hasReply: true, replyPlaceholder: 'Reply' }
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform')
 
@@ -359,19 +359,28 @@ describe('spelling', () => {
 })
 
 describe('new mail notifications', () => {
-  it('shows one per message, by the sender’s name, address or the account', async () => {
+  it('shows one per message, by the sender’s name, address or the account, with the subject and a preview', async () => {
     await launch()
     fake.options.onNewMail(account, [
-      message(),
+      message({ preview: 'Shall we try the new place?' }),
       message({ id: 'a:INBOX:2', from: { address: 'ben@example.com' }, subject: '' }),
-      message({ id: 'a:INBOX:3', from: {}, subject: 'Hi' }),
+      message({ id: 'a:INBOX:3', from: {}, subject: 'Hi', vip: true }),
     ])
     expect(fake.notifications.map((n) => n.options)).toEqual([
-      { title: 'Anna', body: 'Lunch?', silent: false, ...buttons },
-      { title: 'ben@example.com', body: '(no subject)', silent: false, ...buttons },
-      { title: 'me@example.com', body: 'Hi', silent: false, ...buttons },
+      { title: 'Anna', subtitle: 'Lunch?', body: 'Shall we try the new place?', silent: false, ...buttons },
+      { title: 'ben@example.com', subtitle: '(no subject)', body: '', silent: false, ...buttons },
+      { title: '★ me@example.com', subtitle: 'Hi', body: '', silent: false, ...buttons },
     ])
     expect(fake.notifications.every((n) => n.shown)).toBe(true)
+  })
+
+  it('puts the subject above the preview where there are no subtitles', async () => {
+    await launch({ system: 'win32' })
+    fake.options.onNewMail(account, [message({ preview: 'Shall we try the new place?' }), message({ id: 'a:INBOX:2' })])
+    expect(fake.notifications.map((n) => [n.options.title, n.options.subtitle, n.options.body])).toEqual([
+      ['Anna', undefined, 'Lunch?\nShall we try the new place?'],
+      ['Anna', undefined, 'Lunch?'],
+    ])
   })
 
   it('speaks the language Settings picks', async () => {
@@ -380,7 +389,7 @@ describe('new mail notifications', () => {
     fake.options.onNewMail(account, [message({ subject: '' })])
     fake.options.onNewMail(account, [1, 2, 3, 4].map((n) => message({ id: `a:INBOX:${n}` })))
     expect(fake.notifications.map((n) => n.options)).toEqual([
-      { title: 'Anna', body: '(Kein Betreff)', silent: false, actions: [{ type: 'button', text: 'Erledigt' }], hasReply: true, replyPlaceholder: 'Antworten' },
+      { title: 'Anna', subtitle: '(Kein Betreff)', body: '', silent: false, actions: ['Erledigt', 'Zurückstellen', 'Löschen'].map((text) => ({ type: 'button', text })), hasReply: true, replyPlaceholder: 'Antworten' },
       { title: '4 neue E-Mails', body: 'me@example.com', silent: false },
     ])
   })
@@ -388,7 +397,7 @@ describe('new mail notifications', () => {
   it('comes quietly without a sound', async () => {
     await launch()
     fake.options.onNewMail(account, [message()], { sound: false })
-    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: 'Anna', body: 'Lunch?', silent: true, ...buttons }])
+    expect(fake.notifications.map((n) => n.options)).toEqual([{ title: 'Anna', subtitle: 'Lunch?', body: '', silent: true, ...buttons }])
   })
 
   it('shows one for all of them when more than three come at once', async () => {
@@ -447,23 +456,34 @@ describe('new mail notifications', () => {
     expect(fake.notifications[0].options.actions).toBeUndefined()
   })
 
-  it('marks the message done from its Done button, without the window', async () => {
+  it('marks the message done, snoozes it or deletes it from its buttons, without the window', async () => {
     await launch()
-    fake.options.onNewMail(account, [message()])
+    fake.options.onNewMail(account, [message({ threadId: 't1' })])
     fake.windows[0].show.mockClear()
-    fake.notifications[0].handlers.action({ actionIndex: 0 })
-    expect(fake.move).toHaveBeenCalledWith([item], 'archive')
-    await vi.waitFor(() => expect(fake.broadcast).toHaveBeenCalledWith({ type: 'mail', accountId: 'a' }))
+    for (const actionIndex of [0, 1, 2]) fake.notifications[0].handlers.action({ actionIndex })
+    expect(fake.mailAction.mock.calls).toEqual(['done', 'snooze', 'delete'].map((action) => [{ ...item, threadId: 't1' }, action]))
     expect(fake.windows[0].show).not.toHaveBeenCalled()
   })
 
-  it('says so when Done fails', async () => {
+  it('says so when a button’s action fails', async () => {
     await launch()
-    fake.move.mockRejectedValueOnce(new Error('Connection lost'))
+    fake.mailAction.mockRejectedValueOnce(new Error('Connection lost')).mockRejectedValueOnce(new Error('Connection lost'))
     fake.options.onNewMail(account, [message()])
     fake.notifications[0].handlers.action({ actionIndex: 0 })
-    await vi.waitFor(() => expect(fake.notifications[1]?.options).toEqual({ title: 'Dispatch', body: '“Lunch?” could not be marked done: Connection lost' }))
-    expect(fake.broadcast).not.toHaveBeenCalled()
+    fake.notifications[0].handlers.action({ actionIndex: 2 })
+    await vi.waitFor(() =>
+      expect(fake.notifications.slice(1).map((n) => n.options.body)).toEqual(['“Lunch?” could not be marked done: Connection lost', '“Lunch?” could not be deleted: Connection lost']),
+    )
+  })
+
+  it('takes a message’s notification back once it is read, and leaves the others', async () => {
+    await launch()
+    fake.options.onNewMail(account, [message(), message({ id: 'a:INBOX:2', uid: 2 })])
+    for (const n of fake.notifications) n.close = vi.fn(() => n.handlers.close())
+    fake.options.onRead('a', 1)
+    fake.options.onRead('a', 1)
+    fake.options.onRead('b', 2)
+    expect(fake.notifications.map((n) => n.close.mock.calls.length)).toEqual([1, 0])
   })
 
   it('hands a reply typed into it to the window, which sends it, and ignores an empty one', async () => {
@@ -484,6 +504,25 @@ describe('new mail notifications', () => {
     expect(notification).toBeInstanceOf(Notification)
     expect(notification.handlers.close).toBeTypeOf('function')
     notification.handlers.close()
+  })
+})
+
+describe('event reminders', () => {
+  const standup = { id: 'o1', summary: 'Standup', location: 'Room 2', start: new Date(Date.now() + 10 * 60_000 + 20_000).toISOString(), allDay: false, meeting: null }
+
+  it('say when it starts and where, with Snooze, and Join where it is held online', async () => {
+    await launch()
+    fake.options.onReminder(standup)
+    fake.options.onReminder({ ...standup, meeting: 'https://meet.example.com/abc' })
+    expect(fake.notifications.map((n) => [n.options.title, n.options.body.replace(/, .*?·/, ',·'), n.options.actions.map((a) => a.text)])).toEqual([
+      ['Standup', 'In 10 minutes,· Room 2', ['Snooze']],
+      ['Standup', 'In 10 minutes,· Room 2', ['Join', 'Snooze']],
+    ])
+    fake.notifications[1].handlers.action({ actionIndex: 0 })
+    expect(fake.shell.openExternal).toHaveBeenCalledWith('https://meet.example.com/abc')
+    fake.notifications[1].handlers.action({ actionIndex: 1 })
+    fake.notifications[0].handlers.action({ actionIndex: 0 })
+    expect(fake.snoozeReminder.mock.calls).toEqual([[{ ...standup, meeting: 'https://meet.example.com/abc' }], [standup]])
   })
 })
 

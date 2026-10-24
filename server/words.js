@@ -14,7 +14,10 @@ export const GERMAN = {
   '(no subject)': '(Kein Betreff)',
   Done: 'Erledigt',
   Reply: 'Antworten',
+  Snooze: 'Zurückstellen',
   '“{subject}” could not be marked done: {error}': '„{subject}“ konnte nicht als erledigt markiert werden: {error}',
+  '“{subject}” could not be snoozed: {error}': '„{subject}“ konnte nicht zurückgestellt werden: {error}',
+  '“{subject}” could not be deleted: {error}': '„{subject}“ konnte nicht gelöscht werden: {error}',
   // main.js: spelling, on a right-click.
   'No Guesses Found': 'Keine Vorschläge',
   'Learn Spelling': 'Schreibweise lernen',

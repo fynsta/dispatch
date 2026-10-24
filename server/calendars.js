@@ -35,8 +35,8 @@ import { t } from './words.js'
 
 // 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
 // the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
-// without summer time.
-const VERSION = 7
+// without summer time; 8 for every reminder an event has, where only the first was kept.
+const VERSION = 8
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,
@@ -54,9 +54,10 @@ const SCHEMA = `
     summary TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL,
     -- Whether it takes up the time (not TRANSPARENT, nor cancelled), and how the calendar's owner answered it, if invited.
     busy INTEGER NOT NULL, answer TEXT, repeats INTEGER NOT NULL,
-    -- How long before it starts to remind of it, in ms; null for never. Whether it is the calendar owner's own, which they
-    -- organize or nobody does, rather than an invitation, which only its organizer changes.
-    remind INTEGER, mine INTEGER NOT NULL DEFAULT 1,
+    -- How long before it starts to remind of it, in ms, each time, as JSON, '[]' for never; null for as Settings say. The
+    -- longest of them, to look for those due by. Whether it is the calendar owner's own, which they organize or nobody
+    -- does, rather than an invitation, which only its organizer changes.
+    alarms TEXT, lead INTEGER, mine INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (calendar, href, uid, key)
   );
   CREATE INDEX occurrences_by_time ON occurrences (start_ms, end_ms);
@@ -266,13 +267,13 @@ const owners = new Map()
 /** Works out a resource's occurrences in `window` and keeps them. */
 function store({ calendar, href, ics }, window) {
   const insert = db.prepare(
-    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, remind, mine)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO occurrences (calendar, href, uid, key, start, end, all_day, start_ms, end_ms, summary, location, status, busy, answer, repeats, alarms, lead, mine)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const source = data().prepare('SELECT source FROM calendars WHERE id = ?').get(calendar)?.source
   if (!owners.has(source)) owners.set(source, ownersOf(source))
   for (const o of occurrencesIn(ics, window.from, window.to, owners.get(source), source === SUBSCRIPTION)) {
-    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.remind, o.mine ? 1 : 0)
+    insert.run(calendar, href, o.uid, o.key, o.start, o.end, o.allDay ? 1 : 0, o.startMs, o.endMs, o.summary, o.location, o.status, o.busy ? 1 : 0, o.answer, o.repeats ? 1 : 0, o.alarms && JSON.stringify(o.alarms), o.alarms?.length ? Math.max(...o.alarms) : null, o.mine ? 1 : 0)
   }
 }
 
@@ -299,7 +300,7 @@ function occurrencesIn(ics, from, to, me = new Set(), subscribed = false) {
       busy: !transparent && status !== 'CANCELLED' && answer !== 'declined',
       answer,
       repeats: Boolean(first(o.event, 'RRULE') || first(o.event, 'RECURRENCE-ID')),
-      remind: reminderOf(o.event, o.allDay, subscribed),
+      alarms: alarmsOf(o.event, subscribed),
       mine: isMine(o.event, me),
     }
   })
@@ -311,24 +312,33 @@ const isMine = (event, me) => {
   return !organizer || me.has(organizer.value.replace(/^mailto:/i, '').toLowerCase())
 }
 
-// Without a reminder of its own, a timed event in an account's calendar reminds this long before it.
-export const REMINDER = 10 * 60_000
-
 /**
- * How long before an event starts to remind of it, in ms: its first VALARM that shows or sounds, as long before its start
- * as its TRIGGER says; null when it says it has none, or for a day or a subscription's event that says nothing (a feed of
- * holidays or a timetable would remind of every one); else Dispatch's ten minutes.
+ * How long before an event starts to remind of it, in ms, each time: as long before its start as each VALARM that shows
+ * or sounds says (less than nothing for after it starts, as an all-day event's on the day); [] when it says it has none,
+ * or for a subscription's event that says nothing (a feed of holidays or a timetable would remind of every one), and null
+ * when it says nothing, for Settings → Notifications to say (see `due`).
  */
-export function reminderOf(event, allDay, subscribed = false) {
-  if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return null
+export function alarmsOf(event, subscribed = false) {
+  if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return []
+  const alarms = []
   for (const valarm of event.children.filter((c) => c.name === 'VALARM')) {
     if (!['DISPLAY', 'AUDIO'].includes(text(valarm, 'ACTION').toUpperCase())) continue
     const trigger = first(valarm, 'TRIGGER')
     if (!trigger || trigger.params.VALUE === 'DATE-TIME' || trigger.params.RELATED === 'END') continue
     const before = duration(trigger.value)
-    if (before != null) return Math.max(0, -before)
+    if (before != null && !alarms.includes(-before)) alarms.push(-before)
   }
-  return allDay || subscribed ? null : REMINDER
+  return alarms.length ? alarms.sort((a, b) => b - a) : subscribed ? [] : null
+}
+
+// Without reminders of its own, a timed event reminds this many minutes before it, and an all-day one never, unless
+// Settings → Notifications say otherwise.
+export const DEFAULTS = { eventsBefore: 10, allDayBefore: null }
+
+/** The minutes before an event Settings → Notifications (`notifications`) have it remind, unless it says. */
+export const defaultReminders = (notifications = {}, allDay) => {
+  const minutes = allDay ? (notifications.allDayBefore ?? DEFAULTS.allDayBefore) : notifications.eventsBefore === undefined ? DEFAULTS.eventsBefore : notifications.eventsBefore
+  return minutes == null ? [] : [minutes]
 }
 
 /** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
@@ -508,7 +518,7 @@ export function event(id) {
   const me = ownersOf(source)
   const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
-  const remind = reminderOf(occurrence.event, occurrence.allDay, source === SUBSCRIPTION)
+  const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
   return {
     ...readEvent(occurrence.event, read.zones),
     // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
@@ -516,7 +526,8 @@ export function event(id) {
     kind: kindOf(source) ?? null,
     answer: own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null,
     mine: isMine(occurrence.event, me),
-    reminder: remind == null ? null : Math.round(remind / 60_000),
+    // The minutes before it starts it reminds, each time; null where it follows Settings → Notifications.
+    reminders: alarms && alarms.map((ms) => Math.round(ms / 60_000)),
     timeZone: knownZone(tzid) ? tzid : null,
     id,
     calendar: name.calendar,
@@ -972,18 +983,39 @@ async function invitations(account, calendar, ics, uid, { guests, method = 'REQU
 // --- Reminders
 
 /**
- * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), in the calendars shown, but
- * those called off or declined, and those over by `until`, as after the Mac slept through them; one begun and still on is
- * told of, as it may still be joined.
+ * When a reminder `ms` before an occurrence comes: for an all-day one, on the clock from its day's midnight, so that the
+ * day before at 9:00 is 9:00 also when the clocks change between; the SQL looking for them allows the hour that makes.
  */
-export function due(since, until) {
+function alarmAt(o, ms) {
+  if (!o.all_day) return o.start_ms - ms
+  const at = new Date(o.start_ms)
+  at.setMinutes(at.getMinutes() - Math.round(ms / 60_000))
+  return at.getTime()
+}
+
+/**
+ * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), by any of their reminders, in
+ * the calendars shown, but those called off or declined, and those over by `until`, as after the Mac slept through them;
+ * one begun and still on is told of, as it may still be joined. One that sets no reminders of its own reminds as Settings
+ * → Notifications (`notifications`) say.
+ */
+export function due(since, until, notifications = {}) {
   const skip = new Set(calendarChoices().hidden)
+  const lead = (allDay) => {
+    const minutes = defaultReminders(notifications, allDay)
+    return minutes.length ? minutes[0] * 60_000 : null
+  }
   return data()
     .prepare(
-      `SELECT * FROM occurrences WHERE remind IS NOT NULL AND start_ms - remind > ? AND start_ms - remind <= ? AND end_ms > ?
+      `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN ? ELSE ? END) <= ? + 3600000
        AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
     )
-    .all(since, until, until)
+    .all(until, lead(true), lead(false), until)
     .filter((o) => !skip.has(o.calendar))
-    .map((o) => ({ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }))
+    .flatMap((o) => {
+      const alarms = o.alarms ? JSON.parse(o.alarms) : [lead(Boolean(o.all_day))].filter((ms) => ms != null)
+      // Two of its reminders due at once remind once.
+      if (!alarms.some((ms) => alarmAt(o, ms) > since && alarmAt(o, ms) <= until)) return []
+      return [{ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }]
+    })
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeOf, toNotify } from './notifications.js'
+import { badgeOf, previewOf, snoozeUntil, toNotify } from './notifications.js'
 
 const account = { id: 'a1' }
 const anna = { from: { address: 'Anna@example.com' } }
@@ -36,6 +36,41 @@ describe('toNotify', () => {
     const james = { from: { address: 'james@example.com' } }
     const fynn = { from: { address: 'fynn@example.com' } }
     expect(toNotify({ searches: [mine] }, account, [james, fynn], writtenTo, ['fynn@example.com']).messages).toEqual([james])
+  })
+})
+
+describe('VIPs', () => {
+  const vips = (notifications) => ({ notifications: { vips: ['news@shop.example'], ...notifications } })
+
+  it('tell of a VIP’s mail whatever else keeps quiet, but not with notifications off', () => {
+    expect(toNotify(vips({ from: 'people' }), account, [anna, shop], writtenTo).messages).toEqual([anna, shop])
+    expect(toNotify(vips({ left: ['a1'] }), account, [anna, shop], writtenTo).messages).toEqual([shop])
+    const shopping = { id: 's1', name: 'Shopping', query: 'from:shop.example', split: true }
+    expect(toNotify({ ...vips(), searches: [shopping] }, account, [anna, shop], writtenTo).messages).toEqual([anna, { ...shop, split: 's1' }])
+    expect(toNotify(vips({ on: false }), account, [anna, shop], writtenTo).messages).toEqual([])
+  })
+
+  it('are all that notifies with Mail from VIPs', () => {
+    expect(toNotify(vips({ from: 'vips' }), account, [anna, shop], writtenTo).messages).toEqual([shop])
+    expect(toNotify({ notifications: { from: 'vips' } }, account, [anna, shop], writtenTo).messages).toEqual([])
+  })
+})
+
+describe('previewOf', () => {
+  it('shows the start of the text on one line, unless hidden', () => {
+    expect(previewOf({}, { snippet: '  Shall we\n\ntry   it? ' })).toBe('Shall we try it?')
+    expect(previewOf({}, { snippet: 'word '.repeat(60) })).toMatch(/^(word ){27}word…$/)
+    expect(previewOf({}, {})).toBe('')
+    expect(previewOf({ notifications: { preview: false } }, { snippet: 'Secret' })).toBe('')
+  })
+})
+
+describe('snoozeUntil', () => {
+  it('is three hours on, on the hour, while the day lasts, else tomorrow at eight', () => {
+    expect(snoozeUntil(new Date(2026, 9, 24, 13, 20))).toEqual(new Date(2026, 9, 24, 16))
+    expect(snoozeUntil(new Date(2026, 9, 24, 18, 59))).toEqual(new Date(2026, 9, 24, 21))
+    expect(snoozeUntil(new Date(2026, 9, 24, 19, 5))).toEqual(new Date(2026, 9, 25, 8))
+    expect(snoozeUntil(new Date(2026, 9, 31, 23, 30))).toEqual(new Date(2026, 10, 1, 8))
   })
 })
 

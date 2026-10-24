@@ -152,7 +152,7 @@ describe('Microsoft calendars', () => {
     expect(first).toMatchObject({ uid: 'planning@outlook', location: 'Room 2', repeats: true, answer: 'tentative', busy: true })
     expect(third).toMatchObject({ uid: 'planning@outlook', start: new Date(soon + 14 * 24 * HOUR).toISOString() })
     expect(changed.start).toBe(new Date(soon + 7 * 24 * HOUR).toISOString())
-    expect(calendars.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminder: 10, meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
+    expect(calendars.event(first.id)).toMatchObject({ description: 'Agenda in the drive.', reminders: [10], meeting: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting', organizer: { address: 'anna@northwind.test' } })
     // The series is asked for once a sync, and not again for occurrences with a title of their own.
     expect(asked.filter((a) => a.path === '/me/events/planning-series')).toHaveLength(1)
     expect(asked.filter((a) => a.path === '/me/events/planning-1')).toHaveLength(1)
@@ -208,7 +208,7 @@ describe('writing to Microsoft calendars', () => {
   const occurrence = (n) => ({ href: `standup-${n}`, key: new Date(soon + n * 7 * 24 * HOUR).toISOString(), was: { start: new Date(soon + n * 7 * 24 * HOUR).toISOString(), end: new Date(soon + n * 7 * 24 * HOUR + HOUR / 4).toISOString() }, repeats: true, ics: 'X-DISPATCH-SERIES:standup-series\r\n' })
 
   it('makes an event on the zone’s clock, with its guests, its reminder and a Teams link', async () => {
-    await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminder: 5, meeting: true })
+    await mscal.create(account, calendar, { summary: 'Lunch', location: 'Café Rosa', start: '2026-11-03T11:30:00.000Z', end: '2026-11-03T12:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@northwind.test' }], reminders: [5], meeting: true })
     expect(written[0]).toEqual({
       method: 'POST',
       path: '/me/calendars/AAMk-cal/events',
@@ -330,7 +330,7 @@ describe('writing to Microsoft calendars', () => {
     occurrences['AAMk-cal'] = [weekly(0, { seriesMasterId: 'standup-series', reminderMinutesBeforeStart: 15, isReminderOn: true }), { ...lunch, isReminderOn: false }]
     await calendars.refreshNow()
     const [standup, lunchShown] = calendars.between(soon - HOUR, soon + 24 * HOUR)
-    expect(calendars.event(standup.id).reminder).toBe(15)
-    expect(calendars.event(lunchShown.id).reminder).toBeNull()
+    expect(calendars.event(standup.id).reminders).toEqual([15])
+    expect(calendars.event(lunchShown.id).reminders).toEqual([])
   })
 })

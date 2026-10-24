@@ -303,11 +303,24 @@ export function usePeople({
       ...(!imagesAllowed(address, settings.imagesFrom ?? [])
         ? [{ id: 'person-images', ...named('Always show images from {name}', { name: first }), group, run: () => trust(address) }]
         : []),
+      vips.includes(address)
+        ? { id: 'person-vip', ...named('Remove {name} from VIPs', { name }), group, run: () => setVip(address, name, false) }
+        : { id: 'person-vip', ...named('Make {name} a VIP', { name }), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...named('Save {name} to contacts', { name }), group, run: () => chooseWhereToSave(person) }] : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', ...named('Unblock {name}', { name }), group, run: () => unblockPerson(address) }
         : { id: 'person-block', ...named('Block {name}', { name }), group, run: () => blockPerson(address, name) },
     ]
+  }
+
+  const vips = settings.notifications?.vips ?? []
+
+  /** Makes someone a VIP, whose mail always notifies (see Settings → Notifications), or no longer one. */
+  function setVip(address: string, name: string, on: boolean) {
+    const notifications = { ...settings.notifications, vips: on ? [...new Set([...vips, address])] : vips.filter((a) => a !== address) }
+    setSettings((s) => ({ ...s, notifications }))
+    api('settings', { notifications }).catch((e) => notify((e as Error).message))
+    notify(on ? t('{name} is a VIP: their mail always notifies', { name }) : t('{name} is no longer a VIP', { name }))
   }
 
   /**

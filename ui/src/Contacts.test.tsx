@@ -171,6 +171,7 @@ describe('what can be done with someone', () => {
       'Files with Anna Schmidt',
       'Copy anna@acme.example',
       'Always show images from Anna',
+      'Make Anna Schmidt a VIP',
       'Block Anna Schmidt',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy anna@acme.example' }))
@@ -184,6 +185,19 @@ describe('what can be done with someone', () => {
     press('.')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Files with Anna Schmidt' }))
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('with:anna@acme.example has:attachment'))
+  })
+
+  it('makes them a VIP, whose mail always notifies, and no longer one', async () => {
+    const server = await start()
+    await openContacts()
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('.')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Make Anna Schmidt a VIP' }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@acme.example'] } }))
+    expect(await screen.findByText('Anna Schmidt is a VIP: their mail always notifies')).toBeInTheDocument()
+    press('.')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove Anna Schmidt from VIPs' }))
+    await waitFor(() => expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: [] } }))
   })
 
   it('opens on a right-click on a contact, and on someone’s name in a conversation', async () => {

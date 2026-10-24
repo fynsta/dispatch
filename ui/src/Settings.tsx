@@ -1,4 +1,4 @@
-import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
+import { AtSign, Bell, BookUser, CalendarClock, CalendarDays, CircleCheck, Download, Keyboard, LayoutGrid, Palette, PenLine, Rss, Search, Send, Server, SlidersHorizontal, Sparkles, Trash2, Upload, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { api, settingsFileUrl, type Account, type Notifications, type Settings, type SettingsImported, type Updates } from './api'
 import type { Appearance } from './appearance'
@@ -68,8 +68,12 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Read receipts'), section: 'general', also: 'receipt disposition notification mdn return opened' },
   { label: phrase('Undo send'), section: 'general', also: 'seconds delay' },
   { label: phrase('Notify of new mail'), section: 'notifications', also: 'notification alerts banners' },
-  { label: phrase('Mail from'), section: 'notifications', also: 'people everyone' },
+  { label: phrase('Mail from'), section: 'notifications', also: 'people everyone vip' },
   { label: phrase('Play a sound'), section: 'notifications' },
+  { label: phrase('Show a preview'), section: 'notifications', also: 'subject text privacy' },
+  { label: phrase('VIPs'), section: 'notifications', also: 'important senders always notify' },
+  { label: phrase('Events remind'), section: 'notifications', also: 'calendar reminder alarm default' },
+  { label: phrase('All-day events remind'), section: 'notifications', also: 'calendar reminder alarm default' },
   { label: phrase('Tasks due today'), section: 'notifications', also: 'morning reminder' },
   { label: phrase('Theme'), section: 'appearance', also: 'light dark' },
   { label: phrase('Turn HTML mail dark in the dark theme'), section: 'appearance', also: 'dark mode' },
@@ -632,7 +636,7 @@ const LOGIN_ITEMS = {
 }
 const NOTIFICATIONS = {
   mac: phrase(
-    'While Dispatch is in the background, with Done and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.',
+    'While Dispatch is in the background, with Done, Snooze, Delete and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.',
   ),
   windows: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. Banners, sounds and Do not disturb: Settings → System → Notifications.'),
   linux: phrase('While Dispatch is in the background. Muted conversations and feeds never notify. How they show is your desktop’s.'),
@@ -674,12 +678,35 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             options={[
               ['everyone', t('Everyone')],
               ['people', t('People you’ve written to')],
+              ['vips', t('VIPs')],
             ]}
             onChange={(from) => set({ from })}
           />
           <Hint>{t('People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.')}</Hint>
 
           <Switch label={t('Play a sound')} checked={notifications.sound !== false} onChange={(sound) => set({ sound })} />
+          <Switch label={t('Show a preview')} checked={notifications.preview !== false} onChange={(preview) => set({ preview })} />
+          <Hint>{t('The subject and the start of the message. A notification goes away once its message is read, here or elsewhere.')}</Hint>
+
+          <Vips vips={notifications.vips ?? []} onChange={(vips) => set({ vips })} />
+
+          {settings.calendar !== false && (
+            <>
+              <Choice
+                label={t('Events remind')}
+                value={String(notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore)}
+                options={EVENTS_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
+                onChange={(m) => set({ eventsBefore: m === 'null' ? null : Number(m) })}
+              />
+              <Choice
+                label={t('All-day events remind')}
+                value={String(notifications.allDayBefore ?? null)}
+                options={ALL_DAY_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
+                onChange={(m) => set({ allDayBefore: m === 'null' ? null : Number(m) })}
+              />
+              <Hint>{t('Unless an event sets its own reminders, which it can have several of.')}</Hint>
+            </>
+          )}
 
           {settings.tasks !== false && (
             <>
@@ -703,6 +730,60 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
           )}
         </>
       )}
+    </div>
+  )
+}
+
+// When events remind unless they say, in minutes before they start: for all-day events, before the day's midnight.
+const EVENTS_BEFORE: [number | null, string][] = [
+  [null, phrase('Never')],
+  [0, phrase('When it starts')],
+  [5, phrase('5 minutes before')],
+  [10, phrase('10 minutes before')],
+  [15, phrase('15 minutes before')],
+  [30, phrase('30 minutes before')],
+  [60, phrase('1 hour before')],
+]
+const ALL_DAY_BEFORE: [number | null, string][] = [
+  [null, phrase('Never')],
+  [-540, phrase('On the day at 9:00')],
+  [900, phrase('The day before at 9:00')],
+  [2340, phrase('Two days before at 9:00')],
+]
+
+/** The VIPs, whose mail always notifies: removed with their bin, added by typing their address. */
+function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {
+  const [typed, setTyped] = useState('')
+  const address = typed.trim().toLowerCase()
+  const add = () => {
+    if (!/^[^\s@]+@[^\s@]+$/.test(address)) return
+    onChange([...new Set([...vips, address])])
+    setTyped('')
+  }
+  return (
+    <div className="stacked vips">
+      <span>{t('VIPs')}</span>
+      <div className="settings-card">
+        {vips.map((vip) => (
+          <div key={vip} className="vip-row">
+            <span>{vip}</span>
+            <button className="icon" title={t('Remove')} aria-label={t('Remove {address}', { address: vip })} onClick={() => onChange(vips.filter((v) => v !== vip))}>
+              <Trash2 size={15} />
+            </button>
+          </div>
+        ))}
+        <input
+          className="vip-add"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())}
+          onBlur={add}
+          placeholder={t('Add a VIP’s address')}
+          aria-label={t('Add a VIP’s address')}
+          spellCheck={false}
+        />
+      </div>
+      <Hint>{t('Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.')}</Hint>
     </div>
   )
 }

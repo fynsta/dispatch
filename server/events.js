@@ -10,10 +10,11 @@ import { t } from './words.js'
  * calendar of the event and the occurrences it changes, and keeps what it does not know of it as it came.
  *
  * What the user gives an event, a draft: { summary, location, description, start, end, allDay, timeZone, guests,
- * reminder, repeat }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after
- * its last; `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminder` is how many minutes
- * before it starts to be reminded, 'none' for never, and missing for Dispatch's own ten minutes; `repeat` is how it repeats,
- * an RRULE's value (see ruleOf), or null for not at all.
+ * reminders, repeat }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after
+ * its last; `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminders` are how many
+ * minutes before it starts to be reminded, each time (less than nothing for after it starts, as an all-day event's on the
+ * day), [] for never, and missing for as Settings → Notifications say; `repeat` is how it repeats, an RRULE's value (see
+ * ruleOf), or null for not at all.
  */
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
@@ -38,10 +39,10 @@ const guestLine = ({ name, address }, status = 'NEEDS-ACTION') =>
   `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${status}${status === 'NEEDS-ACTION' ? ';RSVP=TRUE' : ''}${cn(name)}:mailto:${address}`
 const addressOf = (l) => l.value.replace(/^mailto:/i, '').toLowerCase()
 
-/** The lines of a VALARM that reminds `minutes` before the start. */
+/** The lines of a VALARM that reminds `minutes` before the start, or after it when less than nothing. */
 const alarm = (minutes) => ({
   name: 'VALARM',
-  lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${Math.max(0, Math.round(minutes))}M`].map(line),
+  lines: ['ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:${minutes > 0 ? '-' : ''}PT${Math.abs(Math.round(minutes))}M`].map(line),
   children: [],
 })
 
@@ -101,10 +102,10 @@ function apply(event, calendar, patch, { organizer } = {}) {
     for (const guest of guests) event.lines.push(before.get(guest.address.toLowerCase()) ?? line(guestLine(guest)))
     if (!guests.length && organizer && first(event, 'ORGANIZER') && addressOf(first(event, 'ORGANIZER')) === own) set('ORGANIZER', null)
   }
-  if ('reminder' in patch) {
+  if (Array.isArray(patch.reminders)) {
     event.children = event.children.filter((c) => c.name !== 'VALARM')
-    set(NO_ALARM, patch.reminder === 'none' ? `${NO_ALARM}:TRUE` : null)
-    if (typeof patch.reminder === 'number') event.children.push(alarm(patch.reminder))
+    set(NO_ALARM, patch.reminders.length ? null : `${NO_ALARM}:TRUE`)
+    for (const minutes of patch.reminders) event.children.push(alarm(minutes))
   }
   const now = new Date()
   set('DTSTAMP', `DTSTAMP:${stamp(now)}`)
@@ -502,8 +503,9 @@ export function draftOf(body = {}) {
       .filter((g) => g && typeof g.address === 'string' && /^[^\s@]+@[^\s@]+$/.test(g.address.trim()))
       .map((g) => ({ name: typeof g.name === 'string' ? g.name.trim() : '', address: g.address.trim().toLowerCase() }))
   }
-  if ('reminder' in body) draft.reminder = body.reminder === 'none' ? 'none' : Number.isFinite(body.reminder) && body.reminder >= 0 ? Math.round(body.reminder) : undefined
-  if (draft.reminder === undefined) delete draft.reminder
+  // At most five, as Google keeps, from four weeks before it starts to a day after.
+  if (Array.isArray(body.reminders))
+    draft.reminders = [...new Set(body.reminders.filter((m) => Number.isFinite(m) && m >= -1440 && m <= 40320).map(Math.round))].sort((a, b) => a - b).slice(0, 5)
   if (body.meeting === true) draft.meeting = true
   if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
   return draft

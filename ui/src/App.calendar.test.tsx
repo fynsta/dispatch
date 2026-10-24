@@ -435,7 +435,7 @@ describe('making and changing events', () => {
     expect(within(editor).getByLabelText('End time')).toHaveValue('16:00')
     fireEvent.change(within(editor).getByRole('textbox', { name: 'Where' }), { target: { value: 'Room 4' } })
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Review', location: 'Room 4', reminder: 10, guests: [] }) }]))
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ calendar: 'c2', summary: 'Review', location: 'Room 4', reminders: [10], guests: [] }) }]))
   })
 
   it('makes events with C in the calendar; deletes one with # after asking, and not one in a subscription', async () => {
@@ -631,6 +631,46 @@ describe('making and changing events', () => {
     expect(within(deleting).getByRole('button', { name: /This and following/ })).toBeTruthy()
     fireEvent.keyDown(deleting, { key: 'f' })
     await waitFor(() => expect(server.changed.at(-1)).toEqual({ deleted: 'Yoga@' + at(0, 7), which: 'following' }))
+  })
+
+  it('gives an event several reminders, as Settings say until it is given its own', async () => {
+    const server = withHome()
+    server.settings.notifications = { eventsBefore: 30 }
+    await start(server)
+    await openAgenda()
+    pick('Dentist')
+    press('e')
+    const editor = await screen.findByRole('form', { name: 'Edit event' })
+    const reminders = () => within(editor).queryAllByRole('combobox', { name: /^Reminder/ }).map((s) => (s as HTMLSelectElement).selectedOptions[0].textContent)
+    expect(reminders()).toEqual(['30 minutes before'])
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add another' }))
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Reminder 2' }), { target: { value: '1440' } })
+    expect(reminders()).toEqual(['30 minutes before', '1 day before'])
+    fireEvent.click(within(editor).getByRole('button', { name: 'Remove reminder 1' }))
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', reminders: [1440] } }]))
+  })
+
+  it('reminds of an all-day event on the clock, and without any once they are all taken away', async () => {
+    const server = withHome()
+    server.settings.notifications = { allDayBefore: 900 }
+    await start(server)
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Offsite fri' } })
+    fireEvent.keyDown(input, { key: 'Tab' })
+    const editor = await screen.findByRole('form', { name: 'New event' })
+    // A day without a time is all day; made timed, its reminders are those of a timed event, and back.
+    const first = () => (within(editor).getByRole('combobox', { name: 'Reminder 1' }) as HTMLSelectElement).selectedOptions[0].textContent
+    expect(first()).toBe('The day before at 9:00')
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'All day' }))
+    expect(first()).toBe('10 minutes before')
+    fireEvent.click(within(editor).getByRole('checkbox', { name: 'All day' }))
+    expect(first()).toBe('The day before at 9:00')
+    fireEvent.click(within(editor).getByRole('button', { name: 'Remove reminder 1' }))
+    expect(within(editor).getByText('No reminder')).toBeInTheDocument()
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Offsite', allDay: true, reminders: [] }) }]))
   })
 
   it('opens the editor filled in, and the calendar at a day, from dispatch: links', async () => {

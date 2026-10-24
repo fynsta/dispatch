@@ -43,7 +43,7 @@ const second = { uid: 'standup@example.com', key: '2026-10-29T09:00:00.000Z', wa
 describe('a new event', () => {
   it('is written with its time in the zone it was given in, a VTIMEZONE for that zone, its guests and its reminder', () => {
     const { uid, ics } = newEvent(
-      { summary: 'Lunch, with Anna', location: 'Café Rosa', start: '2026-10-23T10:30:00.000Z', end: '2026-10-23T11:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }], reminder: 15 },
+      { summary: 'Lunch, with Anna', location: 'Café Rosa', start: '2026-10-23T10:30:00.000Z', end: '2026-10-23T11:30:00.000Z', timeZone: 'Europe/Berlin', guests: [{ name: 'Anna', address: 'anna@example.com' }], reminders: [15] },
       { organizer: me },
     )
     expect(ics).toContain('DTSTART;TZID=Europe/Berlin:20261023T123000')
@@ -66,10 +66,16 @@ describe('a new event', () => {
     const timed = newEvent({ summary: 'Alone', start: '2026-10-23T10:30:00.000Z', end: '2026-10-23T11:00:00.000Z', guests: [] }, { organizer: me }).ics
     expect(timed).toContain('DTSTART:20261023T103000Z')
     expect(timed).not.toMatch(/ORGANIZER|ATTENDEE|VTIMEZONE/)
-    const day = newEvent({ summary: 'Holiday', start: '2026-11-03', end: '2026-11-05', allDay: true, reminder: 'none' }).ics
+    const day = newEvent({ summary: 'Holiday', start: '2026-11-03', end: '2026-11-05', allDay: true, reminders: [] }).ics
     expect(day).toContain('DTSTART;VALUE=DATE:20261103')
     expect(day).toContain('DTEND;VALUE=DATE:20261105')
     expect(day).toContain('X-DISPATCH-NO-ALARM:TRUE')
+  })
+
+  it('has a VALARM for each reminder, an all-day one’s on the day after its start', () => {
+    const day = newEvent({ summary: 'Holiday', start: '2026-11-03', end: '2026-11-05', allDay: true, reminders: [-540, 900] }).ics
+    expect(day.match(/TRIGGER:.*/g)).toEqual(['TRIGGER:PT540M', 'TRIGGER:-PT900M'])
+    expect(day).not.toContain('X-DISPATCH-NO-ALARM')
   })
 })
 
@@ -209,16 +215,18 @@ describe('mailing guests', () => {
 
 describe('drafts', () => {
   it('takes what a draft has, and refuses times it cannot read', () => {
-    expect(draftOf({ summary: 'Lunch', start: '2026-10-23T12:30:00+02:00', end: '2026-10-23T13:30:00+02:00', timeZone: 'Europe/Berlin', guests: [{ address: ' Anna@Example.com ' }, { address: 'nobody' }], reminder: 10, extra: 1 })).toEqual({
+    expect(draftOf({ summary: 'Lunch', start: '2026-10-23T12:30:00+02:00', end: '2026-10-23T13:30:00+02:00', timeZone: 'Europe/Berlin', guests: [{ address: ' Anna@Example.com ' }, { address: 'nobody' }], reminders: [10], extra: 1 })).toEqual({
       summary: 'Lunch',
       allDay: false,
       start: '2026-10-23T10:30:00.000Z',
       end: '2026-10-23T11:30:00.000Z',
       timeZone: 'Europe/Berlin',
       guests: [{ name: '', address: 'anna@example.com' }],
-      reminder: 10,
+      reminders: [10],
     })
-    expect(draftOf({ start: '2026-11-03', end: '2026-11-04', allDay: true, reminder: 'none' })).toEqual({ allDay: true, start: '2026-11-03', end: '2026-11-04', reminder: 'none' })
+    expect(draftOf({ start: '2026-11-03', end: '2026-11-04', allDay: true, reminders: [] })).toEqual({ allDay: true, start: '2026-11-03', end: '2026-11-04', reminders: [] })
+    // Five at most, each once, from a day after it starts to four weeks before.
+    expect(draftOf({ reminders: [10, 10, 5, 'x', -2000, 50000, 0, 60, 1440, -540, 30] }).reminders).toEqual([-540, 0, 5, 10, 30])
     expect(() => draftOf({ start: 'soon' })).toThrow('That is not a time')
     expect(() => draftOf({ start: '2026-11-03T10:00:00Z', end: '2026-11-03T09:00:00Z' })).toThrow('cannot end before')
   })

@@ -79,14 +79,24 @@ export default {
   '{n} seconds': '{n} Sekunden',
   'How long {key} can take a message back after you send it, also a reply from a notification.': 'Wie lange {key} eine E-Mail nach dem Senden zurückholen kann, auch eine Antwort aus einer Mitteilung.',
   'Notify of new mail': 'Bei neuen E-Mails benachrichtigen',
-  'While Dispatch is in the background, with Done and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.':
-    'Solange Dispatch im Hintergrund ist, mit „Erledigt“ und „Antworten“. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Vorschauen und Fokus: Systemeinstellungen → Mitteilungen → Dispatch.',
+  'While Dispatch is in the background, with Done, Snooze, Delete and Reply. Muted conversations and feeds never notify. Banners, previews and Focus: System Settings → Notifications → Dispatch.':
+    'Solange Dispatch im Hintergrund ist, mit „Erledigt“, „Zurückstellen“, „Löschen“ und „Antworten“. Stummgeschaltete Unterhaltungen und Feeds melden sich nie. Banner, Vorschauen und Fokus: Systemeinstellungen → Mitteilungen → Dispatch.',
   'Mail from': 'E-Mails von',
   Everyone: 'Allen',
   'People you’ve written to': 'Personen, denen du geschrieben hast',
   'People you’ve written to leaves out newsletters, receipts and strangers. Their mail still comes in, silently.':
     '„Personen, denen du geschrieben hast“ lässt Newsletter, Belege und Fremde aus. Ihre E-Mails kommen trotzdem an, ohne Mitteilung.',
   'Play a sound': 'Ton abspielen',
+  'Show a preview': 'Vorschau zeigen',
+  'The subject and the start of the message. A notification goes away once its message is read, here or elsewhere.':
+    'Der Betreff und der Anfang der E-Mail. Eine Mitteilung verschwindet, sobald ihre E-Mail gelesen ist, hier oder anderswo.',
+  VIPs: 'VIPs',
+  'Add a VIP’s address': 'Adresse eines VIP hinzufügen',
+  'Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.':
+    'Ihre E-Mails melden sich immer, in jedem Account, auch wo alles andere still bleibt. Ein Rechtsklick auf jemanden macht ihn zum VIP.',
+  'Events remind': 'Ereignisse erinnern',
+  'All-day events remind': 'Ganztägige Ereignisse erinnern',
+  'Unless an event sets its own reminders, which it can have several of.': 'Außer ein Ereignis hat eigene Hinweise, auch mehrere.',
   Theme: 'Design',
   Light: 'Hell',
   Dark: 'Dunkel',

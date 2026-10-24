@@ -1,7 +1,7 @@
-import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video } from 'lucide-react'
+import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
-import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from './api'
+import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Notifications, type Person } from './api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { Confirm } from './Confirm'
@@ -42,16 +42,32 @@ export type EventActions = {
 }
 
 const LAST_CALENDAR = 'event-calendar'
-export const REMINDERS: [number | 'none', string][] = [
-  ['none', phrase('None')],
+export const REMINDERS: [number, string][] = [
   [0, phrase('When it starts')],
   [5, phrase('5 minutes before')],
   [10, phrase('10 minutes before')],
   [15, phrase('15 minutes before')],
   [30, phrase('30 minutes before')],
   [60, phrase('1 hour before')],
+  [120, phrase('2 hours before')],
   [1440, phrase('1 day before')],
+  [10080, phrase('1 week before')],
 ]
+// An all-day event's, by minutes before its day's midnight.
+export const DAY_REMINDERS: [number, string][] = [
+  [-540, phrase('On the day at 9:00')],
+  [900, phrase('The day before at 9:00')],
+  [2340, phrase('Two days before at 9:00')],
+  [9540, phrase('A week before at 9:00')],
+]
+// Google keeps five reminders, Microsoft one.
+const MOST_REMINDERS = 5
+
+/** The minutes before an event Settings → Notifications have it remind, unless it says. */
+export const defaultReminders = (notifications: Notifications = {}, allDay: boolean): number[] => {
+  const minutes = allDay ? (notifications.allDayBefore ?? null) : notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore
+  return minutes == null ? [] : [minutes]
+}
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
 // What the calendar asks before changing a repeating event, by what it is to do; how it repeats is never one's alone.
 const ASKS = {
@@ -235,7 +251,7 @@ type Fields = {
   endTime: string
   zone: string
   guests: string
-  reminder: number | 'none'
+  reminders: number[]
   meeting: boolean
   /** A meeting link given, kept as a "Join:" line atop the notes, which the event view's Join takes. */
   link: string
@@ -249,7 +265,7 @@ type Fields = {
 
 const KEPT = 'kept'
 
-function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
+function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null, notifications?: Notifications): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
   const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
   const source = event ?? draft
@@ -283,7 +299,7 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
       .filter((g) => g.address !== event?.organizer?.address || !event?.mine)
       .map((g) => formatPerson(g))
       .join(', '),
-    reminder: event ? (event.reminder ?? 'none') : (draft?.reminder ?? 10),
+    reminders: (event ? event.reminders : draft?.reminders) ?? defaultReminders(notifications, allDay),
     meeting: false,
     link: given ? event!.meeting! : '',
     repeat: rule ? withoutEnd(rule) : event?.repeats ? KEPT : '',
@@ -315,7 +331,7 @@ function draftFrom(fields: Fields): EventDraft {
     end,
     ...(!fields.allDay && { timeZone: fields.zone }),
     guests: peopleIn(fields.guests),
-    reminder: fields.reminder,
+    reminders: fields.reminders,
     ...(fields.meeting && { meeting: true }),
     ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),
   }
@@ -337,7 +353,7 @@ function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
     })
   }
   if (before.guests.map((g) => g.address).join() !== after.guests.map((g) => g.address).join()) patch.guests = after.guests
-  if (before.reminder !== after.reminder) patch.reminder = after.reminder
+  if (before.reminders?.join() !== after.reminders?.join()) patch.reminders = after.reminders
   if (after.meeting) patch.meeting = true
   if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
   return patch
@@ -355,6 +371,7 @@ export function EventEditor({
   draft,
   calendars,
   accounts,
+  notifications,
   onSave,
   onClose,
 }: {
@@ -362,11 +379,12 @@ export function EventEditor({
   draft: (Partial<EventDraft> & { calendar?: string }) | null
   calendars: CalendarInfo[]
   accounts: Account[]
+  notifications?: Notifications
   onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<void>
   onClose: () => void
 }) {
   const writable = writableOf(calendars)
-  const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
+  const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars), notifications), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -437,7 +455,20 @@ export function EventEditor({
       <div className="event-row-field">{control}</div>
     </div>
   )
-  const reminders = [...REMINDERS, ...(REMINDERS.some(([m]) => m === fields.reminder) ? [] : [[fields.reminder, tn(Number(fields.reminder), '{n} minute before', '{n} minutes before')] as [number, string]])]
+  // The reminders it can have, all day or not, and any other it has.
+  const choices = fields.allDay ? DAY_REMINDERS : REMINDERS
+  const reminderChoices = (minutes: number): [number, string][] =>
+    choices.some(([m]) => m === minutes)
+      ? choices
+      : [...choices, [minutes, minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before')]]
+  const most = kind === 'microsoft' ? 1 : MOST_REMINDERS
+  // All day or not, reminders as Settings give them become those of the other kind.
+  const allDay = (on: boolean) => {
+    set('allDay', on)
+    if (fields.reminders.join() === defaultReminders(notifications, !on).join()) set('reminders', defaultReminders(notifications, on))
+  }
+  const setReminder = (i: number, minutes: number) => set('reminders', fields.reminders.map((m, j) => (j === i ? minutes : m)))
+  const addReminder = () => set('reminders', [...fields.reminders, choices.find(([m]) => !fields.reminders.includes(m))?.[0] ?? choices[0][0]])
 
   return (
     <div className="scrim high" onMouseDown={onClose}>
@@ -479,7 +510,7 @@ export function EventEditor({
             </div>
             <div className="event-when-options">
               <label className="check">
-                <input type="checkbox" checked={fields.allDay} onChange={(e) => set('allDay', e.target.checked)} /> {t('All day')}
+                <input type="checkbox" checked={fields.allDay} onChange={(e) => allDay(e.target.checked)} /> {t('All day')}
               </label>
               {!fields.allDay && !otherDay && fields.endDate === fields.startDate && (
                 <button type="button" className="link" onClick={() => setOtherDay(true)}>
@@ -551,13 +582,28 @@ export function EventEditor({
         )}
         {row(
           <Bell size={16} />,
-          <select aria-label={t('Reminder')} value={String(fields.reminder)} onChange={(e) => set('reminder', e.target.value === 'none' ? 'none' : Number(e.target.value))}>
-            {reminders.map(([m, label]) => (
-              <option key={String(m)} value={String(m)}>
-                {m === 'none' ? t('No reminder') : t(label)}
-              </option>
+          <div className="event-reminders">
+            {fields.reminders.map((minutes, i) => (
+              <span key={i} className="event-reminder">
+                <select aria-label={t('Reminder {n}', { n: i + 1 })} value={String(minutes)} onChange={(e) => setReminder(i, Number(e.target.value))}>
+                  {reminderChoices(minutes).map(([m, label]) => (
+                    <option key={m} value={String(m)}>
+                      {t(label)}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" className="icon small" aria-label={t('Remove reminder {n}', { n: i + 1 })} title={t('Remove')} onClick={() => set('reminders', fields.reminders.filter((_, j) => j !== i))}>
+                  <X size={14} />
+                </button>
+              </span>
             ))}
-          </select>,
+            {!fields.reminders.length && <span className="muted">{t('No reminder')}</span>}
+            {fields.reminders.length < most && (
+              <button type="button" className="link" onClick={addReminder}>
+                {fields.reminders.length ? t('Add another') : t('Add a reminder')}
+              </button>
+            )}
+          </div>,
         )}
         {row(<AlignLeft size={16} />, <textarea aria-label={t('Notes')} placeholder={t('Add notes')} rows={3} value={fields.description} onChange={(e) => set('description', e.target.value)} />, 'event-row-notes')}
         {error && (
@@ -679,7 +725,7 @@ type Dialog =
  * What the calendar does to events, and the dialogs it asks in; `notify` says what was done, or what went wrong. The
  * calendar is fetched again by the server's news of the change.
  */
-export function useEventActions({ calendars, accounts, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void }) {
+export function useEventActions({ calendars, accounts, notifications, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notifications?: Notifications; notify: (text: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // The time a new event takes, drawn in the calendar while the editor is open and, once it is `made`, until the calendar
   // has loaded it and says so with `settle`, so that nothing goes missing in between, as when a drag over empty time is
@@ -740,7 +786,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
     allDay: event.allDay,
     ...(event.timeZone && { timeZone: event.timeZone }),
     guests: event.mine ? event.attendees.filter((a) => a.address !== event.organizer?.address) : [],
-    ...(event.reminder != null ? { reminder: event.reminder } : { reminder: 'none' as const }),
+    ...(event.reminders && { reminders: event.reminders }),
   })
   const organizerOf = (event: CalendarEvent) => event.organizer?.name || event.organizer?.address || t('its organizer')
   const opened = (id: string) => api<CalendarEvent>(`event?${query({ id })}`)
@@ -836,6 +882,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         draft={dialog.draft}
         calendars={calendars}
         accounts={accounts}
+        notifications={notifications}
         onClose={close}
         onSave={async (calendar, draft, patch) => {
           const event = dialog.event

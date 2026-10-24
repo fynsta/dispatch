@@ -953,3 +953,9 @@ function withWoke(accountId, messages) {
   const at = new Map(list.map((w) => [`${w.folder}\n${w.messageId}`, w.at]))
   return messages.map((m) => ({ ...m, woke: at.get(`${m.folder}\n${m.messageId}`) ?? null }))
 }
+
+/** Whether a message of a folder's copy is read: null when the copy has no such message. */
+export function seen(accountId, path, uid) {
+  const row = db?.prepare('SELECT seen FROM messages WHERE account = ? AND folder = ? AND uid = ?').get(accountId, path, uid)
+  return row ? Boolean(row.seen) : null
+}

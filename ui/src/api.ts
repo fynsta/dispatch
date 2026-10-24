@@ -110,16 +110,17 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   /** How the calendar's owner answered it, when invited; and whether it is their own, which they may change. */
   answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
   mine: boolean
-  /** Minutes before it starts that it reminds, or null for never; the zone its times were given in. */
-  reminder: number | null
+  /** Minutes before it starts that it reminds, each time, [] for never, or null for as Settings say; the zone its times were given in. */
+  reminders: number[] | null
   timeZone: string | null
   /** How its series repeats, as an RRULE's value; null when it doesn't, or Dispatch can't tell how. */
   repeat: string | null
 }
 /**
  * An event as made or changed: its times ISO instants, or days (YYYY-MM-DD) all day, the end the day after its last;
- * `reminder` minutes before, or 'none'; `meeting` asks Google or Microsoft for a Meet or Teams link; `repeat` an RRULE's
- * value, or null for not repeating.
+ * `reminders` minutes before, each time ([] for none; less than nothing for after an all-day event's midnight), and missing
+ * for as Settings say; `meeting` asks Google or Microsoft for a Meet or Teams link; `repeat` an RRULE's value, or null for
+ * not repeating.
  */
 export type EventDraft = {
   summary: string
@@ -130,7 +131,7 @@ export type EventDraft = {
   allDay: boolean
   timeZone?: string
   guests: Person[]
-  reminder?: number | 'none'
+  reminders?: number[]
   meeting?: boolean
   repeat?: string | null
 }
@@ -422,7 +423,20 @@ export type SavedSearch = { id: string; name: string; query: string; account?: s
  * Which new mail notifies: on, with a sound, from everyone, in every account but those `left` out, unless set otherwise;
  * with `from` 'people', only mail from someone the user has written to.
  */
-export type Notifications = { on?: boolean; sound?: boolean; from?: 'everyone' | 'people'; left?: string[]; tasksAt?: string | null }
+export type Notifications = {
+  on?: boolean
+  sound?: boolean
+  from?: 'everyone' | 'people' | 'vips'
+  left?: string[]
+  tasksAt?: string | null
+  /** Whether a notification shows the start of the message; on unless false. */
+  preview?: boolean
+  /** The addresses, lowercased, whose mail always notifies. */
+  vips?: string[]
+  /** How long before a timed event, and an all-day one, it reminds, in minutes, unless it says itself; null for never. */
+  eventsBefore?: number | null
+  allDayBefore?: number | null
+}
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
 export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }
 /**

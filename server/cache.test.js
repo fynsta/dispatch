@@ -124,6 +124,14 @@ describe('the copy of mail', () => {
     expect(cache.page('a', 'INBOX', 0, 50).map((m) => [m.uid, m.seen, m.starred])).toEqual([[2, true, false], [1, false, true]])
   })
 
+  it('says whether a message is read, as another app may have marked it, or that it is not there', () => {
+    cache.put('a', 'INBOX', [record({ uid: 1, seen: false })])
+    expect(cache.seen('a', 'INBOX', 1)).toBe(false)
+    cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Seen'])]]))
+    expect(cache.seen('a', 'INBOX', 1)).toBe(true)
+    expect(cache.seen('a', 'INBOX', 2)).toBeNull()
+  })
+
   it('keeps whether the user has answered or forwarded a message, from its flags', () => {
     cache.put('a', 'INBOX', [record({ uid: 1 }), record({ uid: 2, answered: true })])
     expect(cache.putFlags('a', 'INBOX', new Map([[1, new Set(['\\Answered', '$Forwarded'])], [2, new Set()]]))).toBe(2)

@@ -328,8 +328,11 @@ function bodyOf(draft, account) {
       .filter((g) => g.address && g.address.toLowerCase() !== account.email.toLowerCase())
       .map((g) => ({ emailAddress: { address: g.address, ...(g.name && { name: g.name }) }, type: 'required' }))
   }
-  if (typeof draft.reminder === 'number') Object.assign(body, { isReminderOn: true, reminderMinutesBeforeStart: draft.reminder })
-  else if (draft.reminder === 'none') body.isReminderOn = false
+  // Microsoft keeps one reminder, before it starts: the one nearest the start.
+  if (Array.isArray(draft.reminders)) {
+    const nearest = draft.reminders.filter((m) => m >= 0).sort((a, b) => a - b)[0]
+    Object.assign(body, nearest === undefined ? { isReminderOn: false } : { isReminderOn: true, reminderMinutesBeforeStart: nearest })
+  }
   if (draft.meeting) body.isOnlineMeeting = true
   // A series starts on the day its first occurrence is on, on the clock its times are given in.
   if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)

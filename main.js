@@ -245,37 +245,76 @@ function closeDraft(id) {
 }
 
 /**
- * A notification per new message while Dispatch is in the background; one for all of them when many come at once.
- * A message's has Done, and Reply, which writes the reply into a reply in the window and sends it as the composer
- * does, after the delay in which Z takes it back. Without `sound` it comes quietly, as Settings → Notifications may say.
+ * A notification per new message while Dispatch is in the background; one for all of them when many come at once. A
+ * message's shows its subject and the start of its text (on macOS the subject as its subtitle), and has Done, Snooze and
+ * Delete, and Reply, which writes the reply into a reply in the window and sends it as the composer does, after the delay
+ * in which Z takes it back. It goes once the message is read or leaves the inbox (`withdraw`). Without `sound` it comes
+ * quietly, as Settings → Notifications may say.
  */
 function notify(account, messages, { sound = true } = {}) {
   if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
   const shown =
     messages.length > 3
       ? [{ title: t('{n} new messages', { n: messages.length }), body: account.email }]
-      : messages.map((m) => ({ title: m.from.name || m.from.address || account.email, body: m.subject || t('(no subject)'), message: m }))
-  for (const { title, body, message } of shown) {
+      : messages.map((m) => {
+          const subject = m.subject || t('(no subject)')
+          const from = m.from.name || m.from.address || account.email
+          const title = m.vip ? `★ ${from}` : from
+          return mac ? { title, subtitle: subject, body: m.preview ?? '', message: m } : { title, body: [subject, m.preview].filter(Boolean).join('\n'), message: m }
+        })
+  for (const { title, subtitle, body, message } of shown) {
     const notification = new Notification({
       title,
+      ...(subtitle && { subtitle }),
       body,
       silent: !sound,
-      ...(message && { actions: [{ type: 'button', text: t('Done') }], hasReply: true, replyPlaceholder: t('Reply') }),
+      ...(message && { actions: MAIL_ACTIONS.map(({ text }) => ({ type: 'button', text: text() })), hasReply: true, replyPlaceholder: t('Reply') }),
     })
     const item = message && { accountId: message.accountId, folder: message.folder, uid: message.uid, messageId: message.messageId }
+    const subject = message && (message.subject || t('(no subject)'))
     // Clicking brings Dispatch forward and opens the message, in the split of the inbox it went to if any.
     notification.on('click', () => show(message && { type: 'open', id: message.id, accountId: message.accountId, messageId: message.messageId, ...(message.split && { split: message.split }) }))
-    notification.on('action', ({ actionIndex }) => actionIndex === 0 && markDone(account, item, body))
+    notification.on('action', ({ actionIndex }) => MAIL_ACTIONS[actionIndex] && mailAction({ ...item, threadId: message.threadId ?? null }, MAIL_ACTIONS[actionIndex], subject))
     notification.on('reply', ({ reply }) => reply.trim() && show({ type: 'reply', item, text: reply }))
-    notification.on('close', () => notifications.delete(notification))
+    notification.on('close', () => (notifications.delete(notification), mailNotifications.get(keyOf(item)) === notification && mailNotifications.delete(keyOf(item))))
     notifications.add(notification)
+    if (message) mailNotifications.set(keyOf(item), notification)
     notification.show()
+  }
+}
+
+// A mail notification's buttons, in order, and what each does to its message (see the server's `mailAction`).
+const MAIL_ACTIONS = [
+  { text: () => t('Done'), action: 'done', failed: (words) => t('“{subject}” could not be marked done: {error}', words) },
+  { text: () => t('Snooze'), action: 'snooze', failed: (words) => t('“{subject}” could not be snoozed: {error}', words) },
+  { text: () => t('Delete'), action: 'delete', failed: (words) => t('“{subject}” could not be deleted: {error}', words) },
+]
+
+// The notification shown for each message, by account and UID, to take back once it is read.
+const mailNotifications = new Map()
+const keyOf = (item) => item && `${item.accountId}/${item.uid}`
+
+/** Takes back the notification of a message read, here or anywhere else, or gone from the inbox. */
+function withdraw(accountId, uid) {
+  const notification = mailNotifications.get(keyOf({ accountId, uid }))
+  if (!notification) return
+  mailNotifications.delete(keyOf({ accountId, uid }))
+  notification.close()
+}
+
+/** Done, Snooze or Delete from a notification: without the window, which then shows the inbox without the message. */
+async function mailAction(item, { action, failed }, subject) {
+  try {
+    await server.mailAction(item, action)
+  } catch (e) {
+    alert(failed({ subject, error: e.message }))
   }
 }
 
 /**
  * A reminder of an event about to start, even with the window in front, as a meeting is worth looking up for. One held
- * online has Join, which opens its link; clicking it shows the event in the calendar.
+ * online has Join, which opens its link, and each has Snooze, which reminds again five minutes on; clicking it shows the
+ * event in the calendar.
  */
 function remind(occurrence, { sound = true } = {}) {
   if (!Notification.isSupported()) return
@@ -289,14 +328,15 @@ function remind(occurrence, { sound = true } = {}) {
       : minutes === 1
         ? t('In 1 minute, {time}', { time })
         : t('In {n} minutes, {time}', { n: minutes, time })
+  const buttons = [...(occurrence.meeting ? [{ text: t('Join'), run: () => shell.openExternal(occurrence.meeting) }] : []), { text: t('Snooze'), run: () => server.snoozeReminder(occurrence) }]
   const notification = new Notification({
     title: occurrence.summary || t('Untitled event'),
     body: [when, occurrence.location].filter(Boolean).join(' · '),
     silent: !sound,
-    ...(occurrence.meeting && { actions: [{ type: 'button', text: t('Join') }] }),
+    actions: buttons.map(({ text }) => ({ type: 'button', text })),
   })
   notification.on('click', () => show({ type: 'event', id: occurrence.id, start: occurrence.start }))
-  notification.on('action', ({ actionIndex }) => actionIndex === 0 && occurrence.meeting && shell.openExternal(occurrence.meeting))
+  notification.on('action', ({ actionIndex }) => buttons[actionIndex]?.run())
   notification.on('close', () => notifications.delete(notification))
   notifications.add(notification)
   notification.show()
@@ -342,16 +382,6 @@ function tasksDue(due, { sound = true } = {}) {
   notification.on('close', () => notifications.delete(notification))
   notifications.add(notification)
   notification.show()
-}
-
-/** Done from a notification: straight to the account's Done, without the window, which then shows the inbox without it. */
-async function markDone(account, item, subject) {
-  try {
-    await server.move([item], 'archive')
-    server.broadcast({ type: 'mail', accountId: account.id })
-  } catch (e) {
-    alert(t('“{subject}” could not be marked done: {error}', { subject, error: e.message }))
-  }
 }
 
 /** News that cannot wait for the window, such as mail that was not sent; in the window the UI shows it itself. */
@@ -748,6 +778,7 @@ app.whenReady().then(async () => {
     onBadge: badge,
     // Without a window there is nothing for a notification to bring forward.
     onNewMail: headless ? undefined : notify,
+    onRead: headless ? undefined : withdraw,
     onReminder: headless ? undefined : remind,
     onTaskReminder: headless ? undefined : remindTask,
     onTasksDue: headless ? undefined : tasksDue,

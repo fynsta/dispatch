@@ -84,7 +84,7 @@ const mocks = vi.hoisted(() => {
     pictures: { pictureOf: fn(async () => undefined), forget: fn() },
     identities: { identities: fn(async () => []), sender: fn(async (account) => ({ name: account.name, address: account.email })), forget: fn(), addressesOf: fn((account) => [account.email]) },
     unsubscribe: { unsubscribe: fn(async () => ({ how: 'none' })) },
-    caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onAlert: fn() },
+    caller: { openExternal: fn(), onBadge: fn(), onNewMail: fn(), onRead: fn(), onAlert: fn() },
     // Whether an account allows its calendars, tasks and contacts, which no test may ask a real server.
     calendarAccess: { find: fn(), google: fn(), microsoft: fn(), googleTasks: fn(), microsoftTasks: fn(), contacts: fn() },
   }
@@ -119,6 +119,7 @@ let server
 let broadcast
 let tell
 let move
+let mailAction
 let taskAction
 let scheduleEvents
 let shortcutsKey
@@ -136,6 +137,7 @@ beforeAll(async () => {
   broadcast = started.broadcast
   tell = started.tell
   move = started.move
+  mailAction = started.mailAction
   taskAction = started.taskAction
   shortcutsKey = started.shortcutsKey
   close = started.close
@@ -1504,7 +1506,7 @@ describe('events', () => {
     const messages = [{ id: `${one.id}:INBOX:5`, parents: [] }]
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, messages, { sound: true })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: true })
     expect(schedule.answered).toHaveBeenCalledWith(watched, messages)
     await vi.waitFor(() => expect(caller.onBadge).toHaveBeenCalledWith('2'))
     stream.close()
@@ -1525,8 +1527,47 @@ describe('events', () => {
     onNew(watched, messages)
     expect(await stream.next()).toEqual({ type: 'mail', accountId: one.id })
     expect(caller.onNewMail).toHaveBeenCalledTimes(1)
-    expect(caller.onNewMail).toHaveBeenCalledWith(watched, messages, { sound: false })
+    expect(caller.onNewMail).toHaveBeenCalledWith(watched, [{ ...messages[0], preview: '', vip: false }], { sound: false })
     stream.close()
+  })
+
+  it('tells of a VIP’s mail always, with a preview unless it is hidden', async () => {
+    const one = account('one@example.com')
+    mail.unread.mockResolvedValue(1)
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const anna = { id: `${one.id}:INBOX:5`, uid: 5, from: { address: 'Anna@example.com' }, snippet: 'Shall we   try the new place?', parents: [] }
+    const shop = { id: `${one.id}:INBOX:6`, uid: 6, from: { address: 'news@shop.example' }, snippet: 'Sale', parents: [] }
+    await api('settings', { notifications: { from: 'vips', vips: ['anna@example.com'] } })
+    await onNew(watched, [anna, shop])
+    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: 'Shall we try the new place?', vip: true }], { sound: true })
+    await api('settings', { notifications: { left: [one.id], preview: false, vips: ['anna@example.com'] } })
+    await onNew(watched, [anna, shop])
+    expect(caller.onNewMail).toHaveBeenLastCalledWith(watched, [{ ...anna, preview: '', vip: true }], { sound: true })
+  })
+
+  it('takes a notification back once its message is read or leaves the inbox, and does what its buttons do', async () => {
+    const one = account('one@example.com')
+    mail.unread.mockResolvedValue(3)
+    await api('accounts')
+    const [[watched, onNew]] = mail.watch.mock.calls
+    const item = (uid) => ({ accountId: one.id, folder: 'INBOX', uid, messageId: `<${uid}@x>` })
+    await onNew(watched, [5, 6, 7, 8].map((uid) => ({ id: `${one.id}:INBOX:${uid}`, ...item(uid), from: { address: 'anna@example.com' }, parents: [] })))
+    // Marked unread, or another message read, it stays.
+    await api('flag', { items: [item(5)], flag: 'seen', value: false })
+    await api('flag', { items: [item(9)], flag: 'seen', value: true })
+    expect(caller.onRead).not.toHaveBeenCalled()
+    await api('flag', { items: [item(5)], flag: 'seen', value: true })
+    expect(caller.onRead.mock.calls).toEqual([[one.id, 5]])
+    await api('move', { items: [item(6)], to: 'archive' })
+    expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 6)
+    await mailAction(item(7), 'delete')
+    expect(mail.move).toHaveBeenLastCalledWith(expect.objectContaining({ id: one.id }), 'INBOX', [item(7)], { role: 'trash' })
+    expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 7)
+    await mailAction({ ...item(8), threadId: 't8' }, 'snooze')
+    expect(schedule.snooze).toHaveBeenCalledWith([{ items: [item(8)], ids: ['<8@x>'], threadId: 't8' }], expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/))
+    expect(caller.onRead).toHaveBeenLastCalledWith(one.id, 8)
+    expect(caller.onRead).toHaveBeenCalledTimes(4)
   })
 
   it('passes on the schedule’s news, and its alerts to the caller', async () => {

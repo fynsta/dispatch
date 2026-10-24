@@ -547,7 +547,7 @@ describe('writing to an account’s calendar', () => {
 
   it('changes an occurrence with what it is: its resource, its key and when it was', async () => {
     const [first, , secondStandup] = calendars.between(soon, soon + 48 * HOUR)
-    expect(calendars.event(first.id)).toMatchObject({ writable: true, mine: true, answer: null, reminder: 10, kind: 'writing' })
+    expect(calendars.event(first.id)).toMatchObject({ writable: true, mine: true, answer: null, reminders: null, kind: 'writing' })
     await calendars.change(secondStandup.id, { summary: 'Later' }, { which: 'one' })
     expect(done).toEqual([['update', '/cal/home/standup.ics', secondStandup.start, { start: secondStandup.start, end: secondStandup.end }, { summary: 'Later' }, 'one']])
     await calendars.remove(first.id, { which: 'all' })
@@ -645,6 +645,26 @@ describe('reminders', () => {
     expect(from('subscription', calendars.due(at(-11), at(0)))).toEqual([])
     expect(from('subscription', calendars.due(at(89), at(90)))).toEqual(['Early'])
     const standupShown = calendars.between(soon, soon + HOUR).find((o) => o.summary === 'Standup' && calendars.list().find((c) => c.id === o.calendar)?.source === 'subscription')
-    expect(calendars.event(standupShown.id)).toMatchObject({ summary: 'Standup', reminder: null })
+    expect(calendars.event(standupShown.id)).toMatchObject({ summary: 'Standup', reminders: [] })
+  })
+
+  it('come as long before an event as each of its VALARMs says, and as Settings say without one', async () => {
+    saveAccount({ id: 'reminded', kind: 'password', email: 'reminded@example.com', name: 'Reminded', imap: {}, smtp: {} })
+    const twice = ['UID:twice', `DTSTART:${stamp(at(120))}`, `DTEND:${stamp(at(150))}`, 'SUMMARY:Twice', ...alarm, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', 'END:VALARM']
+    held = ics([standup, twice, day], [])
+    await calendars.refreshNow()
+    // Half an hour and a day before.
+    expect(from('reminded', calendars.due(at(89), at(90)))).toEqual(['Twice'])
+    expect(from('reminded', calendars.due(at(120 - 24 * 60 - 1), at(120 - 24 * 60)))).toEqual(['Twice'])
+    expect(calendars.event(calendars.between(at(119), at(121)).find((o) => o.summary === 'Twice').id).reminders).toEqual([1440, 30])
+    // Settings say when those without reminders of their own remind: the standup five minutes before, the day at nine.
+    const settings = { eventsBefore: 5, allDayBefore: -540 }
+    expect(from('reminded', calendars.due(at(-6), at(-5), settings))).toEqual(['Standup'])
+    expect(from('reminded', calendars.due(at(-11), at(-10), settings))).toEqual([])
+    // On the clock, also on a day the clocks change.
+    const nine = new Date(`${calendars.between(soon - 86_400_000, soon + 86_400_000).find((o) => o.summary === 'Day').start}T09:00:00`).getTime()
+    expect(from('reminded', calendars.due(nine - 1, nine, settings))).toEqual(['Day'])
+    expect(from('reminded', calendars.due(nine - 1, nine))).toEqual([])
+    expect(from('reminded', calendars.due(at(-11), at(-10), { eventsBefore: null }))).toEqual([])
   })
 })

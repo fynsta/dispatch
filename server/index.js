@@ -33,7 +33,8 @@ import * as mailbox from './mailbox.js'
 import { fileName, mboxEntry, messagesIn } from './mailfiles.js'
 import * as mute from './mute.js'
 import { notice } from './notice.js'
-import { badgeOf, toNotify } from './notifications.js'
+import { badgeOf, isVip, previewOf, snoozeUntil, toNotify } from './notifications.js'
+import * as notifiedMail from './notified.js'
 import * as outbox from './outbox.js'
 import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } from './oauth.js'
 import { upload } from './cloudfiles.js'
@@ -72,7 +73,10 @@ import { language, setLanguage, t } from './words.js'
 /**
  * Serves the UI and its API on 127.0.0.1, or on `host` where a server of its own says (standalone.js); every API call carries the token handed to the window that opens the UI.
  * New mail is announced to the UI, through `broadcast`, which the caller may use too, or `tell`, which holds what it says
- * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say; what the Dock
+ * until a window listens, and to `onNewMail(account, messages, { sound })` as Settings → Notifications say, each message with
+ * the `preview` its notification shows and whether it is from a `vip`; `onRead(accountId, uid)` once a message notified of
+ * is read or leaves the inbox, to take its notification back, and `mailAction(item, action)` does what one's buttons do;
+ * `snoozeReminder(occurrence)` has an event's reminder come again five minutes on; what the Dock
  * shows of unread mail, as Settings → General says, to `onBadge(text)`; `move(items, to)` moves messages as /api/move does;
  * news the user should hear of even with the window in the background, such as mail that could not be sent, to `onAlert`;
  * an event about to start, `onReminder(occurrence, { sound })`, as mail's notifications go (see calendars.js `due`); a task
@@ -95,7 +99,7 @@ import { language, setLanguage, t } from './words.js'
  * The UI is served from `staticDir`; without it, as a server of its own has unless DISPATCH_UI says otherwise, only the API
  * and the booking pages answer.
  */
-export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
+export async function startServer({ host = '127.0.0.1', anyHost = false, booking: bookingPages = false, port, token = randomBytes(24).toString('base64url'), staticDir, openExternal, onBadge, onNewMail, onRead, onReminder, onTaskReminder, onTasksDue, onAlert, desktop, keepLog, keepCache }) {
   const app = express()
   let listeningPort
   if (keepLog) log.openLog()
@@ -146,6 +150,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     })
     const total = counts.reduce((sum, c) => sum + (c.loud ?? 0), 0)
     onBadge?.(badgeOf(settings(), total))
+    withdrawRead()
     // What each account has in Drafts, which the sidebar counts beside it (drafts are never unread).
     const drafts = Object.fromEntries(await Promise.all(listAccounts().map(async (a) => [a.id, await mail.draftCount(a).catch(() => 0)])))
     // The conversations a draft answers, which the list marks as Gmail does.
@@ -196,8 +201,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   fetchTasks()
 
   // Events remind before they start, while the calendar is on and notifications are; what came due while Dispatch was
-  // closed is not told again.
+  // closed is not told again. A reminder snoozed comes again five minutes on, while Dispatch runs.
   let remindedTo = Date.now()
+  let snoozedReminders = []
+  const snoozeReminder = (occurrence, minutes = 5) => snoozedReminders.push({ occurrence, at: Date.now() + minutes * 60_000 })
   const reminders = setInterval(() => {
     const now = Date.now()
     const since = remindedTo
@@ -206,7 +213,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     if (notifications.on === false) return
     const sound = notifications.sound !== false
     try {
-      if (calendarOn()) for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound })
+      if (calendarOn()) {
+        for (const occurrence of calendars.due(since, now, notifications)) onReminder?.(occurrence, { sound })
+        for (const { occurrence } of snoozedReminders.filter((s) => s.at <= now)) onReminder?.(occurrence, { sound })
+        snoozedReminders = snoozedReminders.filter((s) => s.at > now)
+      }
     } catch (error) {
       log.warn('calendars: could not look for reminders', { error })
     }
@@ -341,10 +352,21 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     broadcast({ type: 'mail', accountId: account.id })
     calendarNews(account.id)
     const notified = toNotify(settings(), account, messages, writtenTo, identities.addressesOf(account))
-    if (notified.messages.length) onNewMail?.(account, notified.messages, { sound: notified.sound })
+    if (notified.messages.length && onNewMail) {
+      onNewMail(account, notified.messages.map((m) => ({ ...m, preview: previewOf(settings(), m), vip: isVip(settings(), m.from?.address) })), { sound: notified.sound })
+      notifiedMail.add(account.id, notified.messages)
+    }
     schedule.answered(account, messages)
   }
   watchAll()
+
+  // A notification of mail goes once its message is read, or has left the inbox: those `items` name, as they are read or
+  // moved here, and those the copy has read, or has not had for a while, as when another app read or moved them.
+  function withdrawRead(items = []) {
+    if (!onRead) return
+    const done = (n) => cache.isOpen() && (cache.seen(n.accountId, 'INBOX', n.uid) ?? Date.now() - n.at > 120_000)
+    for (const n of notifiedMail.withdraw({ items, done })) onRead(n.accountId, n.uid)
+  }
 
   // Drafts kept on this Mac that Drafts could not take, or that were open when Dispatch quit, go to Drafts once they can.
   kept.start(saveDraft, (saved) => {
@@ -899,6 +921,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const { account, folder, uid, peek } = req.query
     // Whom the user has written to tells mail that may not be from whom it says; see phishing.js.
     res.json(await sourceOf(account).message(folder, uid, { peek: peek === '1', writtenTo }))
+    if (peek !== '1') withdrawRead([{ accountId: account, folder, uid }])
   })
 
   // The files a message lists, with their content, for a forward of it to carry.
@@ -1229,6 +1252,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.post('/api/flag', async (req, res) => {
     await byFolder(req.body.items, (source, folder, items) => source.setFlag(folder, items.map((item) => item.uid), req.body.flag, req.body.value))
+    if (req.body.flag === 'seen' && req.body.value) withdrawRead(req.body.items)
     res.json({})
   })
 
@@ -1242,6 +1266,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       return moved
     })
     if (to.role === 'inbox' || to.path?.toUpperCase() === 'INBOX') mute.forget(items)
+    else withdrawRead(items)
     return moves.filter(Boolean)
   }
   app.post('/api/move', async (req, res) => res.json({ undo: await move(req.body.items, req.body.to) }))
@@ -2461,13 +2486,27 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     return { messageId, ...(unsaved && { warning: t('Sent, but its copy could not be saved to Sent ({error}).', { error: unsaved.message }) }) }
   }
 
+  /**
+   * What a mail notification's buttons do to its message, { accountId, folder, uid, messageId, threadId }: 'done' moves it
+   * to Done, 'delete' to the Trash, and 'snooze' snoozes it until later today or tomorrow morning (see `snoozeUntil`).
+   */
+  async function mailAction(item, action) {
+    if (action === 'snooze') {
+      const { threadId = null, ...message } = item
+      await schedule.snooze([{ items: [message], ids: message.messageId ? [message.messageId] : [], threadId }], snoozeUntil().toISOString())
+      withdrawRead([message])
+    } else await move([item], action === 'delete' ? 'trash' : 'archive')
+    broadcast({ type: 'mail', accountId: item.accountId })
+    unreadCounts().catch((error) => log.warn('unread: could not count', { error }))
+  }
+
   // As Dispatch quits, sends what was held for Undo, then logs out of every mail server: a connection only cut off is
   // counted against the account a while longer.
   const close = async () => {
     await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
     await Promise.all([sync.stopAll(), mail.closeAll()])
   }
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, taskAction, close, holding: schedule.holding }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, mailAction, snoozeReminder, taskAction, close, holding: schedule.holding }
 }
 
 let written = { at: 0, addresses: new Set() }
