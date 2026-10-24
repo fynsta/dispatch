@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recipientsIn } from '../../test/recipients'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
 import type { PersonInfo, Summary } from './api'
 import { App } from './App'
@@ -244,7 +245,7 @@ describe('the person panel', () => {
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     press('I', { shiftKey: true })
     press('c')
-    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@example.com>'))
+    await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>'))
   })
 
   it('searches all mail with them', async () => {
@@ -283,7 +284,7 @@ describe('the person panel beside the list', () => {
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     press('I', { shiftKey: true })
     press('c')
-    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@example.com>'))
+    await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>'))
   })
 
   it('stays out of a narrow window’s list until I shows it over the list, which Esc takes away', async () => {

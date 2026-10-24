@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, emit, mail } from '../../test/fake-backend'
 import { App } from './App'
-import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, sidebar, toasted } from '../../test/app'
+import { me, anna, ben, inbox, files, twoAccounts, start, picked, title, press, reading, paletteItems, field, recipientsIn, body, header, searchField, palette, item, command, typeInPalette, sidebarRow, sidebar, toasted } from '../../test/app'
 
 // What the Mac app hands the window, links and commands from the menu bar, and windows of their own in the app.
 
@@ -18,8 +18,8 @@ describe('from the Mac app', () => {
     await start(server)
     emit({ type: 'mailto', url: 'mailto:anna@example.com?cc=ben@example.com&subject=Lunch%3F&body=Hi%20Anna%2C' })
     await waitFor(() => expect(field('Subject')).toHaveValue('Lunch?'))
-    expect(field('To')).toHaveValue('anna@example.com')
-    expect(field('Cc')).toHaveValue('ben@example.com')
+    expect(recipientsIn('To')).toBe('anna@example.com')
+    expect(recipientsIn('Cc')).toBe('ben@example.com')
     expect(body()).toHaveValue('Hi Anna,\n\n-- \nMe')
   })
 
@@ -28,7 +28,7 @@ describe('from the Mac app', () => {
     server.install()
     render(<App />)
     emit({ type: 'mailto', url: 'mailto:anna@example.com' })
-    await waitFor(() => expect(field('To')).toHaveValue('anna@example.com'))
+    await waitFor(() => expect(recipientsIn('To')).toBe('anna@example.com'))
   })
 
   it('keeps the message being written when a mail link comes', async () => {
@@ -60,7 +60,7 @@ describe('from the Mac app', () => {
     await waitFor(() => expect(server.requests('GET identities')).toHaveLength(1))
     emit({ type: 'link', url: 'dispatch://compose?to=anna@example.com&subject=Plans&body=Hi&from=team@work.org' })
     await waitFor(() => expect(field('From')).toHaveValue('a2 team@work.org'))
-    expect(field('To')).toHaveValue('anna@example.com')
+    expect(recipientsIn('To')).toBe('anna@example.com')
     expect(field('Subject')).toHaveValue('Plans')
     expect(body()).toHaveValue('Hi\n\n-- \nThe team')
     // Only the composer opens: what is sent is still the user's to send.

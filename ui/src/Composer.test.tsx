@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recipientsIn } from '../../test/recipients'
 import { account, FakeServer, Refusal } from '../../test/fake-backend'
 import type { Attachment, Draft } from './api'
 import { Composer } from './Composer'
@@ -255,6 +256,13 @@ describe('sending', () => {
     expect(onSend).not.toHaveBeenCalled()
     type(field('To')!, 'anna@example.com, ben@example.com')
     expect(screen.queryByText(/email address/)).toBeNull()
+  })
+
+  it('takes addresses between semicolons, as Outlook lists them', async () => {
+    const { onSend } = open({ to: 'anna@example.com; ben@example.com', cc: 'carla@example.com;dora@example.com', subject: 'Hi' })
+    fireEvent.keyDown(body(), { key: 'Enter', metaKey: true })
+    expect(screen.queryByText(/email address/)).toBeNull()
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
   })
 
   it('takes a recipient in Bcc alone', async () => {
@@ -689,8 +697,8 @@ describe('fields', () => {
 
   it('shows Cc and Bcc at once when the draft has copies', () => {
     open({ cc: 'carla@example.com' })
-    expect(field('Cc')).toHaveValue('carla@example.com')
-    expect(field('Bcc')).toHaveValue('')
+    expect(recipientsIn('Cc')).toBe('carla@example.com')
+    expect(recipientsIn('Bcc')).toBe('')
     expect(screen.queryByRole('button', { name: 'Cc Bcc' })).toBeNull()
   })
 
@@ -813,8 +821,8 @@ describe('templates', () => {
     await userEvent.click(body())
     await userEvent.keyboard(';pri{Enter}')
     await waitFor(() => expect(body()).toHaveValue('Hi Anna,\n\nhere are our prices.\n\n-- \nMe'))
-    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
-    expect(field('Cc')).toHaveValue('boss@example.com')
+    expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
+    expect(recipientsIn('Cc')).toBe('boss@example.com')
     expect(field('Subject')).toHaveValue('Our prices')
     expect(document.querySelector('.composer .files')).toHaveTextContent('prices.pdf')
     await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
@@ -827,7 +835,7 @@ describe('templates', () => {
     await userEvent.click(body())
     await userEvent.keyboard(';pri{Enter}')
     await waitFor(() => expect(body()).toHaveValue('Hi Max,\n\nhere are our prices.'))
-    expect(field('To')).toHaveValue('max.weber@example.com')
+    expect(recipientsIn('To')).toBe('max.weber@example.com')
     expect(field('Subject')).toHaveValue('Prices for Max')
   })
 
@@ -1517,7 +1525,7 @@ describe('asking before sending', () => {
       const opened = vi.spyOn(window, 'open').mockReturnValue(null)
       fireEvent.click(screen.getByRole('button', { name: 'Open it to share it' }))
       expect(opened).toHaveBeenCalledWith(link, '_blank', 'noreferrer')
-      type(field('Cc')!, '')
+      fireEvent.click(screen.getByRole('button', { name: 'Remove mia@partner.de' }))
       await waitFor(() => expect(screen.queryByText(/isn’t shared with/)).toBeNull(), { timeout: 2000 })
     })
 

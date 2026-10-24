@@ -85,12 +85,11 @@ window.demo = (() => {
       }
       return
     }
-    const start = el.selectionStart ?? el.value.length
-    const before = el.value.slice(0, start)
-    const after = el.value.slice(el.selectionEnd ?? start)
-    for (let i = 1; i <= text.length; i++) {
-      setValue(el, before + text.slice(0, i) + after, before.length + i)
-      await sleep(text[i - 1] === '\n' ? 180 : speed)
+    // Each at the caret as it is by then: a field may take what was typed away, as a recipients field makes it a chip.
+    for (const c of text) {
+      const start = el.selectionStart ?? el.value.length
+      setValue(el, el.value.slice(0, start) + c + el.value.slice(el.selectionEnd ?? start), start + c.length)
+      await sleep(c === '\n' ? 180 : speed)
     }
   }
 
@@ -223,6 +222,15 @@ window.demo = (() => {
     const row = (re) => [...doc.querySelectorAll('.row')].find((r) => re.test(r.textContent))
     /** A composer field by its label: To, Cc, Bcc, Subject. */
     const field = (label) => [...doc.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === label)?.querySelector('input')
+    /** The recipients in To, Cc or Bcc as a line: each chip's name and address, then what is typed after them. */
+    const recipients = (label) => {
+      const input = field(label)
+      const chips = [...(input?.parentElement.querySelectorAll('.recipient') ?? [])].map((c) => {
+        const name = c.querySelector('.recipient-name').textContent
+        return name === c.title ? name : `${name} <${c.title}>`
+      })
+      return [...chips, input?.value].filter(Boolean).join(', ')
+    }
     /** The composer's text. */
     const body = () => $('.composer .rich-text')
     /** Puts the caret at the top of the composer's text, above the signature and any quote. */
@@ -248,9 +256,9 @@ window.demo = (() => {
         input.dispatchEvent(new view.Event('change', { bubbles: true }))
       }
     }
-    return { $, button, row, field, body, top, keyHere, pickFiles }
+    return { $, button, row, field, recipients, body, top, keyHere, pickFiles }
   }
-  const { button, row, field, body, top, keyHere, pickFiles } = scoped(document)
+  const { button, row, field, recipients, body, top, keyHere, pickFiles } = scoped(document)
 
   // Drafts' windows of their own, and more main windows, as the backend opens and closes them in a demo
   // (DISPATCH_WINDOWS=page): each shows over the app as the Mac would show it, with its title bar, and the page in it is the window's.
@@ -522,7 +530,7 @@ window.demo = (() => {
   const savedContacts = () => provider('/created')
 
   return {
-    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
+    ...{ sleep, $, shot, savedContacts, answered, guest, guestSaw, fileOf, fileRead, reminders, remindersRead, spotlight, spotlightRead, shortcut, shortcutRead, keydown, keyHere, setValue, paste, button, row, field, recipients, body, top, pickFiles, saved, nextPdf, network, networked, deliver, delivered, act, nextWindow, showing, inWindow },
     ...Object.fromEntries(Object.entries({ say, press, typeIn, reveal, pointAt, click, rightClick, drag, showPage, showWindow, consent, speak }).map(([name, fn]) => [name, act(fn)])),
   }
 })()

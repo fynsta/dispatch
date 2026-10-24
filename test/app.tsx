@@ -74,6 +74,7 @@ export const reading = () => document.querySelector('.reader')
 export const paletteItems = () => [...document.querySelectorAll('.palette-item > span:first-child')].map((s) => s.textContent)
 export const field = (name: string) =>
   [...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelector('input, select') as HTMLInputElement | undefined
+export { recipientsIn } from './recipients'
 export const body = () => screen.getByPlaceholderText(/Write your message/) as RichText
 export const chips = () => [...document.querySelectorAll<HTMLElement>('.composer .file')]
 export const itemsOf = (server: FakeServer, subject: string) =>

@@ -102,7 +102,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Documents linked to that some recipients may not open, said while writing and asked about before sending (the `files` permission) | `doclinks.js` (`closedTo`), `/api/links/access` | `Composer.tsx` (`closed`, `concern`) |
 | Replies, forwards, signatures in drafts | `/api/draft` | `drafts.ts` |
 | Sending, Undo: Gmail through its API, Microsoft through Graph, the rest over SMTP | `send.js`, `apis.js` (`sendGmail`), `graph.js` (`sendMime`), `/api/send` | `app/useCompose.ts` (`send`) |
-| Addresses and suggestions | `/api/contacts` | `AddressInput.tsx` |
+| Addresses and suggestions; recipients as chips, split at commas, semicolons and lines pasted | `/api/contacts` | `AddressInput.tsx` (`chipsEnd`, `type`, `paste`), `drafts.ts` (`recipients`) |
 | Send-as identities, signatures | `identities.js` | `Identities.tsx`, `Writing.tsx` |
 | Templates, snippets | `templates.js` | `Writing.tsx` |
 | Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |

@@ -1061,7 +1061,7 @@ export function Composer(props: Props) {
         )}
         <label className="field">
           <span>{t('To')}</span>
-          <AddressInput value={draft.to} onChange={setAddress('to')} autoFocus={!initial.to} />
+          <AddressInput label={t('To')} value={draft.to} onChange={setAddress('to')} autoFocus={!initial.to} />
           {!copies && (
             <button className="link" onClick={() => setCopies(true)}>
               {t('Cc Bcc')}
@@ -1072,11 +1072,11 @@ export function Composer(props: Props) {
           <>
             <label className="field">
               <span>{t('Cc')}</span>
-              <AddressInput value={draft.cc} onChange={setAddress('cc')} />
+              <AddressInput label={t('Cc')} value={draft.cc} onChange={setAddress('cc')} />
             </label>
             <label className="field">
               <span>{t('Bcc')}</span>
-              <AddressInput value={draft.bcc} onChange={setAddress('bcc')} />
+              <AddressInput label={t('Bcc')} value={draft.bcc} onChange={setAddress('bcc')} />
             </label>
           </>
         )}

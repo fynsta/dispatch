@@ -34,11 +34,11 @@ export function identityFor(message: Message, account: Account, identities: Iden
 }
 
 /**
- * The recipients in a To, Cc or Bcc line, as typed: split at commas, but not those in quotes, nor one in a name before its
- * <address>, as in Weber, Jonas <jonas@example.com>.
+ * The recipients in a To, Cc or Bcc line, as typed: split at commas and semicolons, but not those in quotes, nor one in a
+ * name before its <address>, as in Weber, Jonas <jonas@example.com>.
  */
 export function recipients(line: string) {
-  const parts = line.match(/(?:"[^"]*"|<[^>]*>|[^,])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
+  const parts = line.match(/(?:"[^"]*"|<[^>]*>|[^,;])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
   const found: string[] = []
   for (const part of parts) {
     const last = found.at(-1)

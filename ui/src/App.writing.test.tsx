@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import type { RichText } from './Editor'
 import { parse } from './times'
-import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, self, inbox, files, twoAccounts, start, rows, subjects, selected, toast, title, press, go, reading, paletteItems, field, recipientsIn, body, chips, itemsOf, inSentence, header, palette, item, command, typeInPalette, sidebar, openFolder, runCommand, toasted } from '../../test/app'
 
 // Writing and sending: the composer, Undo, drafts in windows of their own, templates, and mail sent offline.
 
@@ -49,7 +49,7 @@ describe('writing', () => {
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     const lunch3 = server.mail.find((m) => m.messageId === '<lunch-3@test>')!
     expect(server.requests('GET message').map((r) => r.params.get('uid'))).toContain(String(lunch3.uid))
-    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
     expect(body().value).toMatch(/wrote:\n> Text of Re: Lunch on Friday\?$/)
   })
 
@@ -59,15 +59,15 @@ describe('writing', () => {
     await start(server)
     press('a')
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Quarterly numbers'))
-    expect(field('To')).toHaveValue('Ben Okafor <ben@example.com>')
-    expect(field('Cc')).toHaveValue('Carla Gomez <carla@example.com>, David Lee <david@example.com>')
+    expect(recipientsIn('To')).toBe('Ben Okafor <ben@example.com>')
+    expect(recipientsIn('Cc')).toBe('Carla Gomez <carla@example.com>, David Lee <david@example.com>')
   })
 
   it('forwards with F', async () => {
     const server = await start()
     press('f')
     await waitFor(() => expect(field('Subject')).toHaveValue('Fwd: Quarterly numbers'))
-    expect(field('To')).toHaveValue('')
+    expect(recipientsIn('To')).toBe('')
     expect(body().value).toContain('---------- Forwarded message ----------\nFrom: Ben Okafor <ben@example.com>')
     expect(server.requests('GET attachments')).toHaveLength(0)
   })
@@ -148,7 +148,7 @@ describe('writing', () => {
     await waitFor(() => expect(field('Subject')).toHaveValue('Re: Lunch on Friday?'))
     expect(body().value).toMatch(/wrote:\n> See you at noon\.$/)
     // Answering my own message writes again to whom it went to.
-    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
   })
 
   it('carries on with a draft from Drafts', async () => {
@@ -162,7 +162,7 @@ describe('writing', () => {
     press('Enter')
     await waitFor(() => expect(field('Subject')).toHaveValue('Packing list'))
     expect(server.requests('GET draft')[0].params.toString()).toBe(`account=a1&folder=Drafts&uid=${draft.uid}`)
-    expect(field('To')).toHaveValue('Carla Gomez <carla@example.com>')
+    expect(recipientsIn('To')).toBe('Carla Gomez <carla@example.com>')
     expect(reading()).toBeNull()
   })
 
@@ -646,7 +646,7 @@ describe('templates', () => {
     command('New message from ;prices')
     await waitFor(() => expect(field('Subject')).toHaveValue('Our prices'))
     expect(field('From')).toHaveValue('a2 sales@work.org')
-    expect(field('To')).toHaveValue('Anna Schmidt <anna@example.com>')
+    expect(recipientsIn('To')).toBe('Anna Schmidt <anna@example.com>')
     expect(body()).toHaveValue('Hi Anna,\n\nhere they are.\n\n-- \nSales team')
     expect(chips().map((c) => c.textContent?.trim())).toEqual(['prices.pdf'])
   })

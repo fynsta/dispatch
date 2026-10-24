@@ -78,7 +78,8 @@ describe('ComposeWindow', () => {
   it('closes at once on Esc once emptied, leaving the copy in Drafts to the server to delete', async () => {
     const server = open({ draft: kept })
     await waitFor(() => expect(body()).toHaveValue('Friday?'))
-    for (const name of ['To', 'Subject']) fireEvent.change(screen.getByLabelText(name), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: '' } })
     fireEvent.change(body(), { target: { value: '' } })
     fireEvent.keyDown(body(), { key: 'Escape' })
     await waitFor(() => expect(server.closed.get('w1')).toEqual({}))

@@ -1,6 +1,6 @@
 // The person panel beside the list, following the selected conversation; the time where someone is; and recipients
 // suggested from all the mail on this Mac, an archived conversation's people too.
-async ({ sleep, $, say, press, keydown, typeIn, field, top }) => {
+async ({ sleep, $, say, press, keydown, typeIn, field, recipients, top }) => {
   const seen = []
   const shown = () => $('aside.person h2')?.textContent ?? 'nobody'
   const time = () => $('aside.person .their-time')?.textContent ?? 'no time'
@@ -39,13 +39,13 @@ async ({ sleep, $, say, press, keydown, typeIn, field, top }) => {
   await say('Priya only wrote in a conversation archived months ago', 2400)
   await press('↵', () => keydown(field('To'), 'Enter'))
   await sleep(600)
-  seen.push(`To: ${field('To').value}`)
+  seen.push(`To: ${recipients('To')}`)
   await typeIn(field('To'), 'k', 200)
   await sleep(1400)
   seen.push(`"k" suggests: ${suggestions().join(' | ') || 'nothing'}`)
   await press('↵', () => keydown(field('To'), 'Enter'))
   await sleep(1200)
-  seen.push(`To: ${field('To').value}`)
+  seen.push(`To: ${recipients('To')}`)
   await say('')
   return seen
 }

@@ -68,7 +68,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, button, field, t
   const first = await nextWindow()
   const one = await showWindow(first, { left: innerWidth * 0.06, top: innerHeight * 0.1, width: innerWidth * 0.42, height: innerHeight * 0.74 })
   const a = inWindow(one)
-  seen.push(`window 1: ${one.document.title}, to ${a.field('To').value}, files ${files(one.document)}, main composer ${$('.composer') ? 'open' : 'closed'}`)
+  seen.push(`window 1: ${one.document.title}, to ${a.recipients('To')}, files ${files(one.document)}, main composer ${$('.composer') ? 'open' : 'closed'}`)
   await say('…and the main window is free again', 1800)
   await say('⇧C writes a new message in another window, side by side')
   await press('⇧C', () => keydown(document.body, 'C', { shiftKey: true }))

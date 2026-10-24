@@ -41,9 +41,11 @@ function setup(initial = '') {
   }
   const { container } = render(<Field />)
   const input = within(container).getByRole('textbox')
+  // Each recipient shows as a chip with their name, or their address when they have none; what is typed after them stays in the field.
+  const chips = () => [...container.querySelectorAll('.recipient')].map((c) => c.querySelector('.recipient-name')?.textContent)
   const options = () => screen.queryAllByRole('option').map((o) => o.textContent)
   const selected = () => screen.queryAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')?.textContent
-  return { input, options, selected, changes, user: userEvent.setup() }
+  return { input, chips, container, options, selected, changes, user: userEvent.setup() }
 }
 
 beforeEach(async () => {
@@ -82,13 +84,15 @@ describe('AddressInput', () => {
     serve(people, [colleague('Anna Schmidt', 'anna@example.com'), colleague('Anneliese Brandt', 'a.brandt@example.com')])
     vi.resetModules()
     module = await import('./AddressInput')
-    const { input, options, user } = setup()
+    const { input, chips, changes, options, user } = setup()
     await user.type(input, 'ann')
     await screen.findByText('Anneliese Brandt')
     // Anna is known from mail already, and isn't suggested twice.
     expect(options()).toEqual(['Annabel Leeannabel@example.org', 'Anna Schmidtanna@example.com', 'hannah@example.net', 'Anneliese Brandta.brandt@example.com'])
     await user.keyboard('{ArrowUp}{Enter}')
-    expect(input).toHaveValue('Anneliese Brandt <a.brandt@example.com>, ')
+    expect(chips()).toEqual(['Anneliese Brandt'])
+    expect(changes.at(-1)).toBe('Anneliese Brandt <a.brandt@example.com>, ')
+    expect(input).toHaveValue('')
   })
 
   it('suggests six people at most', async () => {
@@ -108,27 +112,32 @@ describe('AddressInput', () => {
   })
 
   it('picks the selected person with Enter, adding a comma for the next', async () => {
-    const { input, options, changes, user } = setup()
+    const { input, chips, options, changes, user } = setup()
     await user.type(input, 'an{Enter}')
-    expect(input).toHaveValue('Annabel Lee <annabel@example.org>, ')
+    expect(chips()).toEqual(['Annabel Lee'])
     expect(changes.at(-1)).toBe('Annabel Lee <annabel@example.org>, ')
+    expect(input).toHaveValue('')
     expect(options()).toEqual([])
   })
 
   it('picks after the addresses already there', async () => {
-    const { input, user } = setup('x@example.com,')
+    const { input, chips, changes, user } = setup('x@example.com,')
     await user.type(input, 'car{Tab}')
-    expect(input).toHaveValue('x@example.com, Carla <carla@example.com>, ')
+    expect(chips()).toEqual(['x@example.com', 'Carla'])
+    expect(changes.at(-1)).toBe('x@example.com, Carla <carla@example.com>, ')
+    expect(input).toHaveValue('')
   })
 
   it('writes a person without a name as the address alone', async () => {
-    const { input, user } = setup()
+    const { input, chips, changes, user } = setup()
     await user.type(input, 'hann{Enter}')
-    expect(input).toHaveValue('hannah@example.net, ')
+    expect(chips()).toEqual(['hannah@example.net'])
+    expect(changes.at(-1)).toBe('hannah@example.net, ')
+    expect(input).toHaveValue('')
   })
 
   it('moves through the suggestions with the arrows, round from either end', async () => {
-    const { input, selected, user } = setup()
+    const { input, chips, selected, user } = setup()
     await user.type(input, 'an')
     expect(selected()).toBe('Annabel Leeannabel@example.org')
     await user.keyboard('{ArrowUp}')
@@ -136,14 +145,15 @@ describe('AddressInput', () => {
     await user.keyboard('{ArrowDown}')
     expect(selected()).toBe('Annabel Leeannabel@example.org')
     await user.keyboard('{ArrowDown}{Enter}')
-    expect(input).toHaveValue('Anna Schmidt <anna@example.com>, ')
+    expect(chips()).toEqual(['Anna Schmidt'])
   })
 
   it('picks a person clicked', async () => {
-    const { input, user } = setup()
+    const { input, chips, user } = setup()
     await user.type(input, 'ben')
     await user.click(screen.getByText('Ben Anders'))
-    expect(input).toHaveValue('Ben Anders <ben@example.com>, ')
+    expect(chips()).toEqual(['Ben Anders'])
+    expect(input).toHaveValue('')
   })
 
   it('closes the suggestions on Escape and when the field loses focus', async () => {
@@ -162,6 +172,72 @@ describe('AddressInput', () => {
     expect(fireEvent.keyDown(input, { key: 'Enter', metaKey: true })).toBe(true)
     expect(input).toHaveValue('an')
     expect(options()).toHaveLength(3)
+  })
+
+  it('shows each recipient before the last comma as a chip, by name, with the address on hover', () => {
+    const { input, chips, container } = setup('"Weber, Jonas" <jonas@example.com>, anna@example.com, be')
+    act(() => input.focus())
+    expect(chips()).toEqual(['Weber, Jonas', 'anna@example.com'])
+    expect(container.querySelector('.recipient')).toHaveAttribute('title', 'jonas@example.com')
+    expect(input).toHaveValue('be')
+  })
+
+  it('shows what was typed as a chip too while the field is away from focus, leaving the recipients as they are', () => {
+    const { input, chips, changes } = setup('anna@example.com, be')
+    expect(chips()).toEqual(['anna@example.com', 'be'])
+    expect(input).toHaveValue('')
+    act(() => input.focus())
+    expect(chips()).toEqual(['anna@example.com'])
+    expect(input).toHaveValue('be')
+    expect(changes).toEqual([])
+  })
+
+  it('makes a chip of the address typed when a comma or semicolon follows it', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.type(input, 'x@example.com;y@example.com,')
+    expect(chips()).toEqual(['x@example.com', 'y@example.com'])
+    expect(changes.at(-1)).toBe('x@example.com, y@example.com, ')
+    expect(input).toHaveValue('')
+  })
+
+  it('makes a chip of each address pasted, between semicolons, commas or lines', async () => {
+    const { input, chips, changes, user } = setup('anna@example.com, ')
+    await user.click(input)
+    await user.paste('x@example.com; "Weber; Jonas" <jonas@example.com>;\ny@example.com\nz@example.com')
+    expect(chips()).toEqual(['anna@example.com', 'x@example.com', 'Weber; Jonas', 'y@example.com', 'z@example.com'])
+    expect(changes.at(-1)).toBe('anna@example.com, x@example.com, "Weber; Jonas" <jonas@example.com>, y@example.com, z@example.com, ')
+    expect(input).toHaveValue('')
+  })
+
+  it('makes a chip of what is typed on Enter with nobody suggested', async () => {
+    const { input, chips, changes, user } = setup()
+    await user.type(input, 'x@example.com{Enter}')
+    expect(chips()).toEqual(['x@example.com'])
+    expect(changes.at(-1)).toBe('x@example.com, ')
+    expect(input).toHaveValue('')
+  })
+
+  it('marks a chip that isn’t an address', () => {
+    const { container } = setup('anna, ben@example.com, ')
+    expect([...container.querySelectorAll('.recipient')].map((c) => c.getAttribute('aria-invalid'))).toEqual(['true', null])
+  })
+
+  it('takes the last chip away with Backspace in the empty field, and any with its ×', async () => {
+    const { input, chips, changes, user } = setup('anna@example.com, Ben <ben@example.com>, carla@example.com, ')
+    await user.click(input)
+    await user.keyboard('{Backspace}')
+    expect(chips()).toEqual(['anna@example.com', 'Ben'])
+    await user.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
+    expect(chips()).toEqual(['Ben'])
+    expect(changes.at(-1)).toBe('Ben <ben@example.com>, ')
+  })
+
+  it('takes a chip back into the field to change it when it is double-clicked', async () => {
+    const { input, chips, user } = setup('anna@example.com, ben@exmaple.com, ')
+    await user.dblClick(screen.getByText('ben@exmaple.com'))
+    expect(chips()).toEqual(['anna@example.com'])
+    expect(input).toHaveValue('ben@exmaple.com')
+    expect(input).toHaveFocus()
   })
 
   it('suggests nobody when the people cannot be fetched', async () => {

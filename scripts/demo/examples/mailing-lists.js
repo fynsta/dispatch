@@ -1,6 +1,6 @@
 // Mail that came through a mailing list says which after its sender; ⇧L replies to the list rather than the sender, and
 // ⌘K mutes the whole list: its mail leaves the inbox, and what it sends later goes straight to Done.
-async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top, setValue, deliver }) => {
+async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, recipients, top, setValue, deliver }) => {
   const seen = []
   const rows = () => [...document.querySelectorAll('.row .subject')].map((s) => s.textContent)
   const via = () => $('.reader .who .via')?.textContent ?? 'nothing'
@@ -21,7 +21,7 @@ async ({ sleep, $, say, press, keydown, keyHere, typeIn, click, row, field, top,
   await press('⇧L', () => keydown(document.body, 'L', { shiftKey: true }))
   await until(() => field('To'))
   await sleep(700)
-  seen.push(`reply to: ${field('To')?.value ?? $('.composer .field input')?.value}`)
+  seen.push(`reply to: ${recipients('To')}`)
   await typeIn(top(), 'Moved our scheduler over last week, works well!', 38)
   await say('Sent to the list’s address')
   await press('⌘↵', () => keyHere('Enter', { metaKey: true }))

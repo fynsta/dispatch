@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
 import { describe as describeTime, parse } from './times'
-import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, itemsOf, inSentence, header, palette, searchField, item, command, typeInPalette, sidebarRow, sidebar, folderItems, dragTo, openFolder, runCommand, toasted } from '../../test/app'
+import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, recipientsIn, itemsOf, inSentence, header, palette, searchField, item, command, typeInPalette, sidebarRow, sidebar, folderItems, dragTo, openFolder, runCommand, toasted } from '../../test/app'
 
 // Acting on mail: done, deleted, picked, snoozed, mailing lists replied to and muted, unsubscribed from, moved into folders, printed, imported and exported.
 
@@ -426,7 +426,7 @@ describe('mailing lists', () => {
     await readSale(inbox())
     await within(reading() as HTMLElement).findByText('via Shop Talk')
     press('L', { shiftKey: true })
-    await waitFor(() => expect(field('To')?.value).toBe('Shop Talk <talk@shop.example>'))
+    await waitFor(() => expect(recipientsIn('To')).toBe('Shop Talk <talk@shop.example>'))
     expect(field('Subject')?.value).toBe('Re: Autumn sale')
   })
 

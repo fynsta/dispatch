@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recipientsIn } from '../../test/recipients'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
 import type { Correspondent, PersonInfo } from './api'
 import { App } from './App'
@@ -133,7 +134,7 @@ describe('contacts', () => {
     expect(screen.queryByRole('form', { name: 'New contact' })).toBeNull()
     await waitFor(() => expect(shown()).toBe('Ben Okafor'))
     fireEvent.click(within(panel()!).getByRole('button', { name: /^Write/ }))
-    await waitFor(() => expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Ben Okafor <ben@gmail.com>'))
+    await waitFor(() => expect(recipientsIn('To')).toBe('Ben Okafor <ben@gmail.com>'))
   })
 
   it('makes a new contact with the button at the header’s end too, named New contact there', async () => {

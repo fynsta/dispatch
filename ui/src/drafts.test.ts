@@ -200,6 +200,11 @@ describe('recipients', () => {
     expect(recipients('')).toEqual([])
   })
 
+  it('splits at semicolons too, as Outlook writes a list of addresses', () => {
+    expect(recipients('anna@example.com; Ben <ben@example.com>;carla@example.com')).toEqual(['anna@example.com', 'Ben <ben@example.com>', 'carla@example.com'])
+    expect(recipients('"Weber; Jonas" <jonas@example.com>; Weber, Jonas <jonas@example.com>')).toEqual(['"Weber; Jonas" <jonas@example.com>', 'Weber, Jonas <jonas@example.com>'])
+  })
+
   it('takes an address alone or after a name, and nothing else', () => {
     expect(['anna@example.com', 'Anna <anna@example.com>', '"Weber, Jonas" <jonas@test>'].every(isAddress)).toBe(true)
     expect(['Anna', 'anna@', '@example.com', 'Anna <>', 'anna @example.com'].some(isAddress)).toBe(false)
