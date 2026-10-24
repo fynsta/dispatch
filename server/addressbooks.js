@@ -263,9 +263,9 @@ export async function writable() {
 /** Makes a group of no one yet in the first address book of `id` that may be written to; returns its ID, as `groups` gives it. */
 export async function newGroup(id, name) {
   const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error('That address book is no longer there.')
+  if (!book) throw new Error(t('That address book is no longer there.'))
   const into = (await contactsOf(book)).books.find((b) => b.writable)
-  if (!into) throw new Error(`${book.name} has no address book Dispatch may add to.`)
+  if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
   const uid = await carddav.addGroup(book, into.remote, name)
   forget(id)
   return groupId(book, { uid })
@@ -277,10 +277,10 @@ export async function newGroup(id, name) {
  */
 export async function changeGroup(id, group, { add, remove }) {
   const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error('That address book is no longer there.')
+  if (!book) throw new Error(t('That address book is no longer there.'))
   const { contacts, groups: found } = await contactsOf(book)
   const target = found.find((g) => groupId(book, g) === group)
-  if (!target) throw new Error('That group is no longer there.')
+  if (!target) throw new Error(t('That group is no longer there.'))
   const cards = (address) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
   if (add) {
     const address = String(add.address).trim().toLowerCase()

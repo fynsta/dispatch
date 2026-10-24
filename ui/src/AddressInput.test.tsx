@@ -280,11 +280,11 @@ describe('AddressInput', () => {
     })
 
     it('suggests a group address nobody has written to yet, saying what it is, and puts in the address itself', async () => {
-      const { input, options, user } = setup()
+      const { input, changes, options, user } = setup()
       await user.type(input, 'all')
       expect(options()).toEqual(['All staffDistribution list · allstaff@example.com'])
       await user.keyboard('{Enter}')
-      expect(input).toHaveValue('All staff <allstaff@example.com>, ')
+      expect(changes.at(-1)).toBe('All staff <allstaff@example.com>, ')
     })
 
     it('marks a known address that is a group, with how many are in it', async () => {
@@ -329,15 +329,15 @@ describe('AddressInput', () => {
     })
 
     it('puts in every member on Enter, those without a name as their address', async () => {
-      const { input, user } = setup()
+      const { input, changes, user } = setup()
       await user.type(input, 'boa{Enter}')
-      expect(input).toHaveValue('Anna Schmidt <anna@example.com>, treasurer@example.org, Ben Anders <ben@example.com>, ')
+      expect(changes.at(-1)).toBe('Anna Schmidt <anna@example.com>, treasurer@example.org, Ben Anders <ben@example.com>, ')
     })
 
     it('leaves out members already in the field, and a group with all of them in', async () => {
-      const { input, options, user } = setup('Ben Anders <ben@example.com>, ')
+      const { input, changes, options, user } = setup('Ben Anders <ben@example.com>, ')
       await user.type(input, 'boa{Enter}')
-      expect(input).toHaveValue('Ben Anders <ben@example.com>, Anna Schmidt <anna@example.com>, treasurer@example.org, ')
+      expect(changes.at(-1)).toBe('Ben Anders <ben@example.com>, Anna Schmidt <anna@example.com>, treasurer@example.org, ')
       await user.type(input, 'boa')
       expect(options()).toEqual([])
     })

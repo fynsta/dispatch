@@ -253,7 +253,7 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
       await sendMime(await accessToken(member, GRAPH_SEND_SCOPE), raw)
     } catch (error) {
       if (error.code === 'ErrorSendAsDenied') sendRefused(account, true)
-      throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(`Your organisation hasn’t let you send from ${account.email}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.`), { code: error.code }) : error
+      throw error.code === 'ErrorSendAsDenied' ? Object.assign(new Error(t('Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.', { address: account.email })), { code: error.code }) : error
     }
     sendRefused(account, false, { onBehalf: true })
     return log.info('send: sent', { account: account.id, via: 'graph', shared: true, onBehalf: true, recipients: recipients.length })

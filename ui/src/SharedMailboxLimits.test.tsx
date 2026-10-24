@@ -22,13 +22,13 @@ afterEach(() => vi.unstubAllGlobals())
 describe('a shared mailbox', () => {
   it('shows its calendars as its account does', async () => {
     render(<CalendarSettings accounts={[work, info]} onSubscribe={() => {}} onChanged={() => {}} />)
-    expect(await screen.findAllByRole('button', { name: /Show its calendars/ })).toHaveLength(2)
+    expect(await screen.findAllByRole('button', { name: /Access its calendars/ })).toHaveLength(2)
   })
 
   it('says Microsoft keeps its tasks from apps, and its account has them', async () => {
     render(<TaskListSettings accounts={[work, info]} onChanged={() => {}} onManageCalendars={() => {}} />)
     expect(await screen.findByText('Microsoft doesn’t let apps reach a shared mailbox’s tasks.')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Show its tasks from/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /Access its tasks/ })).toHaveLength(1)
   })
 
   it('says where its auto-reply is set', async () => {

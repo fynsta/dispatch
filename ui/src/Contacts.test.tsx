@@ -201,7 +201,7 @@ describe('groups', () => {
     press('k')
     press('Enter')
     await waitFor(() =>
-      expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Anna Schmidt <anna@acme.example>, Treasurer <treasurer@club.example>'),
+      expect([...document.querySelectorAll('.composer .recipient')].map((c) => c.getAttribute('title'))).toEqual(['anna@acme.example', 'treasurer@club.example']),
     )
   })
 
@@ -215,7 +215,8 @@ describe('groups', () => {
     await openContacts()
     // Ben, in Family, can go in Board.
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add Ben Okafor to group…' }))
+    // In a menu opened on him, it is plain whom it is for.
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to group…' }))
     const field = await screen.findByPlaceholderText('Add to group…')
     expect([...document.querySelectorAll('.palette-item')].map((o) => o.textContent)).toEqual([expect.stringMatching(/^Board/)])
     await userEvent.type(field, 'board{Enter}')
@@ -224,7 +225,7 @@ describe('groups', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
     await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
     fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove Anna Schmidt from Board' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from Board' }))
     await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
 
     press('k', { metaKey: true })

@@ -1,4 +1,5 @@
 export default {
+  'Remove from {group}': 'Aus {group} entfernen',
   'New group': 'Neue Gruppe',
   'Put {name} in {group}': '{name} ist jetzt in {group}',
   'Add to group…': 'Zu Gruppe hinzufügen …',

@@ -4,6 +4,7 @@ import * as cache from './cache.js'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from './graph.js'
 import { identities } from './identities.js'
 import * as log from './log.js'
+import { t } from './words.js'
 import { accessToken, mayUse } from './oauth.js'
 import { googleGroups } from './pictures.js'
 import { changeGoogleGroup, newGoogleGroup } from './save-contact.js'
@@ -34,20 +35,20 @@ export async function contactGroups() {
  */
 export async function newGroup(place, name) {
   name = String(name ?? '').trim()
-  if (!name) throw new Error('A group needs a name.')
+  if (!name) throw new Error(t('A group needs a name.'))
   return place?.book ? addressBooks.newGroup(String(place.book), name) : newGoogleGroup(googleAccount(place), name)
 }
 
 /** Puts someone in a contact group (`add`, { address, name }) or takes whoever has an address out of it (`remove`). */
 export async function changeGroup(place, id, change) {
   const address = change.add?.address ?? change.remove
-  if (!/^[^\s@]+@[^\s@]+$/.test(String(address ?? '').trim())) throw new Error('That isn’t an address.')
+  if (!/^[^\s@]+@[^\s@]+$/.test(String(address ?? '').trim())) throw new Error(t('That isn’t an address.'))
   return place?.book ? addressBooks.changeGroup(String(place.book), String(id), change) : changeGoogleGroup(googleAccount(place), String(id), change)
 }
 
 function googleAccount(place) {
   const account = getAccount(place?.account)
-  if (account.kind !== 'google') throw new Error('Only Google accounts and CardDAV address books keep groups Dispatch can change.')
+  if (account.kind !== 'google') throw new Error(t('Only Google accounts and CardDAV address books keep groups Dispatch can change.'))
   return account
 }
 

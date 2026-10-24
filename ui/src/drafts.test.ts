@@ -109,13 +109,13 @@ describe('replyDraft', () => {
 
   it('replies to the group address it came through where no mailing list takes replies', () => {
     const team = { name: 'Team', address: 'team@example.com' }
-    const draft = replyDraft('list', message({ to: [team], cc: [carla] }), account, undefined, undefined, { group: team })
+    const draft = replyDraft('list', message({ to: [team], cc: [carla] }), account, undefined, undefined, undefined, [], { group: team })
     expect(draft).toMatchObject({ to: 'Team <team@example.com>', cc: '' })
   })
 
   it('leaves out on reply all those known to be in a group address it goes to', () => {
     const team = { name: 'Team', address: 'team@example.com' }
-    const draft = replyDraft('all', message({ to: [team, ben], cc: [carla] }), account, undefined, undefined, { members: new Set(['ben@example.com']) })
+    const draft = replyDraft('all', message({ to: [team, ben], cc: [carla] }), account, undefined, undefined, undefined, [], { members: new Set(['ben@example.com']) })
     expect(draft.cc).toBe('Team <team@example.com>, carla@example.com')
   })
 

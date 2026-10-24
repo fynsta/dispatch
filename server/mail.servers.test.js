@@ -204,7 +204,7 @@ describe('mail against Dovecot', () => {
   })
 
   it('says when there is no folder for a role', async () => {
-    await expect(mail.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no all folder.`)
+    await expect(mail.move(account, 'INBOX', [{ uid: 1, messageId: null }], { role: 'all' })).rejects.toThrow(`${account.email} has no All Mail folder.`)
   })
 
   it('makes a Snoozed folder the first time, and finds it after', async () => {

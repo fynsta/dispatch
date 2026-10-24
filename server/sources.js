@@ -98,8 +98,8 @@ function mailSource(account) {
       const list = listOf((parsed.headerLines ?? []).map((l) => l.line).join('\n'))
       const from = people(parsed.from)[0] ?? {}
       // Whoever sent it for the address it is from, as a member of a shared mailbox does on its behalf (Sender:).
-      const sender = people(parsed.headers.get('sender'))[0]
-      const by = sender?.address && from.address && sender.address.toLowerCase() !== from.address.toLowerCase() ? sender : null
+      const onBehalf = people(parsed.headers.get('sender'))[0]
+      const by = onBehalf?.address && from.address && onBehalf.address.toLowerCase() !== from.address.toLowerCase() ? onBehalf : null
       return {
         subject: parsed.subject ?? '',
         from,

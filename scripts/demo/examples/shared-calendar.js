@@ -35,7 +35,7 @@ async ({ sleep, $, say, press, keydown, typeIn, click, consent }) => {
   const section = () => [...document.querySelectorAll('.calendar-group')].find((s) => s.textContent.includes('sales@northwind.test'))
   await until('Calendars', () => section())
   await sleep(1000)
-  await click([...section().querySelectorAll('button')].find((b) => /Show its calendars/.test(b.textContent)))
+  await click([...section().querySelectorAll('button')].find((b) => /Access its calendars/.test(b.textContent)))
   await until('the offer to allow it', () => [...section().querySelectorAll('button')].some((b) => /Sign in to Microsoft again/.test(b.textContent)))
   await sleep(1400)
   seen.push(`asked: ${section().querySelector('.allow-access')?.innerText.replace(/\s+/g, ' ')}`)

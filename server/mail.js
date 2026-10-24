@@ -364,7 +364,7 @@ export async function folderFor(account, role) {
 }
 
 // What Done, Delete and Spam call the folders they move to, in what is said when another user shares none.
-const ROLE_WORDS = { inbox: 'inbox', archive: 'Done folder', trash: 'Trash', spam: 'Spam folder' }
+const ROLE_WORDS = { inbox: phrase('inbox'), archive: phrase('Done folder'), trash: phrase('Trash'), spam: phrase('Spam folder') }
 
 /**
  * Where mail in `path` goes for `role`: for mail in a folder another user shares, their folder of that role, which they
@@ -375,7 +375,7 @@ export async function destinationFor(account, path, role) {
   const from = list.find((f) => f.path === path)
   if (!from?.shared) return (await folderFor(account, role)) ?? (role === 'archive' ? await folderFor(account, 'all') : undefined)
   const theirs = list.find((f) => f.shared && f.shared.owner === from.shared.owner && f.shared.role === role)?.path
-  if (!theirs) throw new Error(`${from.shared.owner ?? 'Its owner'} doesn’t share their ${ROLE_WORDS[role] ?? role} with you, so this mail stays where it is.`)
+  if (!theirs) throw new Error(t('{owner} doesn’t share their {folder} with you, so this mail stays where it is.', { owner: from.shared.owner ?? t('Its owner'), folder: ROLE_WORDS[role] ? t(ROLE_WORDS[role]) : role }))
   return theirs
 }
 

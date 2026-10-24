@@ -644,6 +644,26 @@ export const GERMAN = {
   'Whisper stopped ({code}).': 'Whisper wurde beendet ({code}).',
   'Whisper couldn’t start: {error}': 'Whisper konnte nicht starten: {error}',
   'Whisper took too long to start.': 'Whisper hat zu lange zum Starten gebraucht.',
+  // Groups and shared mailboxes (see GROUPS.md).
+  'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account.': 'Microsoft hat Dispatch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
+  'Microsoft hasn’t allowed Dispatch to open shared mailboxes for this account yet.': 'Microsoft hat Dispatch noch nicht erlaubt, für dieses Konto geteilte Postfächer zu öffnen.',
+  'Your organisation hasn’t let you send from {address}. An Exchange admin can give you Send As or Send on Behalf rights to it.': 'Deine Organisation lässt dich nicht von {address} senden. Ein Exchange-Admin kann dir dafür „Senden als“ oder „Senden im Auftrag von“ erlauben.',
+  'Your organisation hasn’t let you send from {address}, as it or on its behalf. An Exchange admin can give you Send As or Send on Behalf rights to it.': 'Deine Organisation lässt dich weder als {address} noch in seinem Auftrag senden. Ein Exchange-Admin kann dir dafür „Senden als“ oder „Senden im Auftrag von“ erlauben.',
+  'Your organisation hasn’t given you access to {address}.': 'Deine Organisation hat dir keinen Zugriff auf {address} gegeben.',
+  'Your organisation hasn’t given you access to {address}, or there is no such mailbox. An Exchange admin can give you Full Access to it.': 'Deine Organisation hat dir keinen Zugriff auf {address} gegeben, oder es gibt dieses Postfach nicht. Ein Exchange-Admin kann dir Vollzugriff darauf geben.',
+  'Shared mailboxes are added through a Microsoft account.': 'Geteilte Postfächer werden über ein Microsoft-Konto hinzugefügt.',
+  '{address} is this account’s own mailbox.': '{address} ist das eigene Postfach dieses Kontos.',
+  '{address} is in Dispatch already.': '{address} ist schon in Dispatch.',
+  'That group is no longer there.': 'Diese Gruppe gibt es nicht mehr.',
+  'A group needs a name.': 'Eine Gruppe braucht einen Namen.',
+  'Only Google accounts and CardDAV address books keep groups Dispatch can change.': 'Nur Google-Konten und CardDAV-Adressbücher haben Gruppen, die Dispatch ändern kann.',
+  '{owner} doesn’t share their {folder} with you, so this mail stays where it is.': '{owner} teilt den Ordner {folder} nicht mit dir, darum bleibt diese E-Mail, wo sie ist.',
+  'Its owner': 'Der Besitzer',
+  'inbox': 'Posteingang',
+  'Done folder': 'Erledigt',
+  'Spam folder': 'Spam',
+  'Dispatch may not read shared mailboxes’ calendars yet. Signing in to the account it opens through again allows it.': 'Dispatch darf die Kalender geteilter Postfächer noch nicht lesen. Melde dich dafür erneut bei dem Konto an, über das es geöffnet wird.',
+  'A shared mailbox has no tasks of its own in Dispatch.': 'Ein geteiltes Postfach hat in Dispatch keine eigenen Aufgaben.',
 }
 
 const TABLES = { en: {}, de: GERMAN }

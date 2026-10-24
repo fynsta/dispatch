@@ -26,18 +26,23 @@ describe('a contact group’s people in To and Cc', () => {
   const club = { id: 'g1', name: 'Book club', where: 'me@example.com', place: { account: 'a1' }, members: Array.from({ length: 12 }, (_, i) => ({ name: `Reader ${i + 1}`, address: `reader${i + 1}@example.com` })) }
   const line = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => `${m.name} <${m.address}>`).join(', ')
   const exposed = () => document.querySelector('.note.exposed')
+  // Who a field's chips name, by address; away from the field, what was typed in it shows as one too.
+  const addressesIn = (name: string) =>
+    [...([...document.querySelectorAll('.composer .field')].find((f) => f.querySelector('span')?.textContent === name)?.querySelectorAll('.recipient') ?? [])].map((c) => c.getAttribute('title'))
+  const addresses = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => m.address)
 
   it('says when more than ten would see each other’s addresses, and moves them to Bcc, leaving the others', async () => {
     const onExposed = vi.fn()
     open({ to: `Anna <anna@example.com>, ${line(8)}`, cc: line(3, 8) }, { onExposed }, (s) => (s.groups = [club]))
     await waitFor(() => expect(exposed()).toHaveTextContent('11 people from Book club will see each other’s addresses.'))
-    expect(onExposed).toHaveBeenLastCalledWith(true)
+    // Said from an effect, which runs after the note shows.
+    await waitFor(() => expect(onExposed).toHaveBeenLastCalledWith(true))
     fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Move to Bcc' }))
-    expect(field('To')!.value).toBe('Anna <anna@example.com>')
-    expect(field('Cc')!.value).toBe('')
-    expect(field('Bcc')!.value).toBe(`${line(8)}, ${line(3, 8)}`)
+    expect(addressesIn('To')).toEqual(['anna@example.com'])
+    expect(addressesIn('Cc')).toEqual([])
+    expect(addressesIn('Bcc')).toEqual(addresses(11))
     expect(exposed()).toBeNull()
-    expect(onExposed).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(onExposed).toHaveBeenLastCalledWith(false))
   })
 
   it('moves them as ⌘K asks', async () => {
@@ -46,8 +51,8 @@ describe('a contact group’s people in To and Cc', () => {
     const { rerender } = render(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} />)
     await waitFor(() => expect(exposed()).not.toBeNull())
     rerender(<Composer draft={{ ...blank, to: line(11) }} accounts={[me]} signatures={{}} snippets={[]} {...props} bccRequest={1} />)
-    expect(field('To')!.value).toBe('')
-    expect(field('Bcc')!.value).toBe(line(11))
+    expect(addressesIn('To')).toEqual([])
+    expect(addressesIn('Bcc')).toEqual(addresses(11))
   })
 
   it('says nothing for ten, and nothing more once left as they are', async () => {
@@ -58,7 +63,7 @@ describe('a contact group’s people in To and Cc', () => {
     await waitFor(() => expect(exposed()).toHaveTextContent('12 people'))
     fireEvent.click(within(exposed() as HTMLElement).getByRole('button', { name: 'Leave them' }))
     expect(exposed()).toBeNull()
-    expect(field('To')!.value).toBe(line(12))
+    expect(new Set(addressesIn('To'))).toEqual(new Set(addresses(12)))
   })
 })
 

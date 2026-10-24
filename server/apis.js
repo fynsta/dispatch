@@ -88,7 +88,7 @@ export async function graph(account, path, { method = 'GET', body, headers } = {
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
   // For a shared mailbox, Exchange refusing is the organisation's doing, which signing in again can't change.
-  if (response.status === 403 && shared) throw new Error(`Your organisation hasn’t given you access to ${account.email}.`)
+  if (response.status === 403 && shared) throw new Error(t('Your organisation hasn’t given you access to {address}.', { address: account.email }))
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MAILBOX_SETTINGS)
   throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
