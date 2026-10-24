@@ -107,7 +107,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | Settings drawn: a choice shown as drawings of what each value does (Open mail, Messages in a conversation, Conversations in the list) | | `Settings.tsx` (`PictureChoice`), `Schematics.tsx` |
 | Send and mark done (⌘⌥↵): the conversation a reply answers marked done as it goes, Z taking back both | | `Composer.tsx` (`onSendAndDone`), `App.tsx` (`sendAndDone`), `app/useTriage.ts` (`move`'s `undoneBy`) |
 | Sending, Undo: Gmail through its API, Microsoft through Graph, the rest over SMTP; held for Undo's seconds by the schedule, which sends it as Dispatch quits | `send.js`, `apis.js` (`sendGmail`), `graph.js` (`sendMime`), `/api/send` (`sendNow`), `schedule.js` (`hold`, `sendHeld`, `leaving`), `main.js` (`will-quit`) | `app/useCompose.ts` (`send`) |
-| Addresses and suggestions; recipients as chips, split at commas, semicolons and lines pasted | `/api/contacts` | `AddressInput.tsx` (`chipsEnd`, `type`, `paste`), `drafts.ts` (`recipients`) |
+| Addresses and suggestions, contact groups among them (puts in each member); recipients as chips, split at commas, semicolons and lines pasted | `/api/contacts`, `/api/groups` | `AddressInput.tsx` (`chipsEnd`, `type`, `paste`, `suggestGroups`), `drafts.ts` (`recipients`) |
 | Send-as identities, signatures; replies from the address mail went to, reply all copying none of them | `identities.js` | `Identities.tsx`, `Writing.tsx`, `drafts.ts` (`identityFor`, `replyAs`, `replyDraft`) |
 | Templates, snippets | `templates.js` | `Writing.tsx` |
 | Drafts in their own window | `/api/windows` | `ComposeWindow.tsx`, `main.js` (`openDraft`) |
@@ -126,7 +126,8 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | --- | --- | --- |
 | Person panel (see [PERSON.md](PERSON.md)) | `person.js`, `/api/person` | `PersonPanel.tsx`, `app/usePeople.tsx` (`personCommands`, `onPersonKey`) |
 | Pictures of people | `pictures.js` | `Reader.tsx` (`Avatar`) |
-| People / Contacts view: its head (count, find, All or Saved, address books) | `person.js` (`contactsOf`), `pictures.js` (`savedContacts`: Google's and every Outlook contact folder, read again each quarter hour) | `Contacts.tsx`, `app/usePeople.tsx` (`onContactsKey`, `contactsShown`) |
+| Contact groups (see [GROUPS.md](GROUPS.md)): Google's labels and CardDAV books' groups, in the suggestions and People's Groups | `groups.js` (`contactGroups`), `pictures.js` (`googleGroups`), `addressbooks.js` (`groups`), `vcard.js` (`readGroups`), `/api/groups` | `AddressInput.tsx`, `Contacts.tsx` (`groupRows`), `app/usePeople.tsx` (`writeToGroup`) |
+| People / Contacts view: its head (count, find, All, Saved or Groups, address books) | `person.js` (`contactsOf`), `pictures.js` (`savedContacts`: Google's and every Outlook contact folder, read again each quarter hour) | `Contacts.tsx`, `app/usePeople.tsx` (`onContactsKey`, `contactsShown`) |
 | Save to contacts (Google, Outlook, CardDAV) | `save-contact.js`, `/api/contacts/save`, `oauth.js` (`save-contacts` in `PERMISSIONS`) | `app/usePeople.tsx` (`savable`, `chooseWhereToSave`, `saveToContacts`, `saved`), `SaveContact.tsx` (asking for the permission) |
 | New contact, typed in (C in People, the header's button there, ⌘K) | as Save to contacts | `NewContact.tsx` (`NewContactSheet`), `app/usePeople.tsx` (`contactPlaces`, `newContact`, `saveNewContact`) |
 | The header's button: Compose, or what C makes in the calendar, Tasks and People | | `App.tsx` (`fresh`) |

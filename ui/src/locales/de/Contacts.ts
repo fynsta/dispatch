@@ -18,4 +18,9 @@ export default {
   'The contacts saved in your accounts and address books': 'Die Kontakte, die in deinen Accounts und Adressbüchern gesichert sind',
   'No saved contacts yet.': 'Noch keine gesicherten Kontakte.',
   'Manage address books': 'Adressbücher verwalten',
+  Groups: 'Gruppen',
+  'The groups kept among your contacts': 'Die Gruppen, die du unter deinen Kontakten führst',
+  'The groups you keep among your contacts show here.': 'Hier erscheinen die Gruppen, die du unter deinen Kontakten führst.',
+  '{n} group': '{n} Gruppe',
+  '{n} groups': '{n} Gruppen',
 } satisfies Record<string, string>

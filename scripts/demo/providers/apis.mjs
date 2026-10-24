@@ -28,8 +28,9 @@ const idToken = (email) => ['e30', Buffer.from(JSON.stringify({ email, name: '' 
 
 /**
  * The providers for `accounts` ({ kind, name, email } each), with `contacts` (by account address: { saved, other }, each a
- * list of { name, email, organization }), `allowed` (by account address: PERMISSIONS ids granted besides sign-in's) and
- * `denied` (by account address: those of sign-in's it didn't allow).
+ * list of { name, email, organization }, a saved one with the names of the Google `groups` (labels) it is in), `allowed`
+ * (by account address: PERMISSIONS ids granted besides sign-in's) and `denied` (by account address: those of sign-in's it
+ * didn't allow).
  * `taskLists` (by account address: lists as test/fake-tasks.js takes them, Google's or Microsoft's by the account's kind)
  * and `threads` (Gmail thread ID → the Message-ID of its last message) give Google Tasks and To Do theirs. `files` (by
  * account address: [{ link, name, shared }]) are the documents its Drive or OneDrive has, which their links are named by;
@@ -87,7 +88,9 @@ export function providers({ accounts, contacts = {}, allowed = {}, denied = {}, 
     emailAddresses: [{ value: c.email }],
     ...(c.photo && { photos: [{ url: c.photo }] }),
     ...(c.organization && { organizations: [{ name: c.organization, ...(c.title && { title: c.title }), metadata: { primary: true } }] }),
+    memberships: ['myContacts', ...(c.groups ?? [])].map((g) => ({ contactGroupMembership: { contactGroupResourceName: groupName(g) } })),
   })
+  const groupName = (label) => `contactGroups/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
   // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
   const outlook = new Map(accounts.filter((a) => a.kind === 'microsoft').map((a) => [a.email, { rules: [], reply: { status: 'disabled', externalAudience: 'all', internalReplyMessage: '', externalReplyMessage: '' } }]))
@@ -150,6 +153,16 @@ export function providers({ accounts, contacts = {}, allowed = {}, denied = {}, 
     const { name } = byEmail.get(email)
     if (path === 'people/me') return answer({ names: [{ displayName: name }], emailAddresses: [{ value: email }] })
     if (path === 'people/me/connections') return has(email, GOOGLE_READ_CONTACTS) ? answer({ connections: book.get(email).saved.map(googlePerson) }) : scopeShort(403)
+    if (path === 'contactGroups') {
+      if (!has(email, GOOGLE_READ_CONTACTS)) return scopeShort(403)
+      const labels = [...new Set(book.get(email).saved.flatMap((c) => c.groups ?? []))]
+      return answer({
+        contactGroups: [
+          { resourceName: 'contactGroups/myContacts', name: 'myContacts', formattedName: 'My Contacts', groupType: 'SYSTEM_CONTACT_GROUP' },
+          ...labels.map((label) => ({ resourceName: groupName(label), name: label, formattedName: label, groupType: 'USER_CONTACT_GROUP' })),
+        ],
+      })
+    }
     if (path === 'otherContacts') return answer({ otherContacts: book.get(email).other.map(googlePerson) })
     if (path === 'people:createContact' && init?.method === 'POST') {
       if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)

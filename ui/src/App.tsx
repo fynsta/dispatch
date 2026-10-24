@@ -2225,6 +2225,7 @@ export function App() {
               onFilter={people.filterContacts}
               onSelect={people.pickContact}
               onOpen={(c) => people.searchWith(`with:${c.address}`)}
+              onWriteGroup={people.writeToGroup}
               onMenu={(c, at) => people.openPersonMenu({ name: c.name, address: c.address }, at)}
             />
           ) : besideList ? (

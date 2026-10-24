@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { api, formatPerson, type Contact, type DirectoryPerson } from './api'
+import { api, formatPerson, type Contact, type ContactGroup, type DirectoryPerson } from './api'
 import { isAddress, recipients } from './drafts'
-import { t } from './i18n'
+import { t, tn } from './i18n'
 
 /** Where the recipients that show as chips end: just after the last comma, semicolon or line break outside quotes and <…>. */
 function chipsEnd(line: string) {
@@ -27,13 +27,20 @@ function chipOf(entry: string) {
   return named?.[1] ? { name: named[1], address: named[2].trim() } : { name: entry, address: named?.[2].trim() ?? entry }
 }
 
-// The people to suggest, fetched once and again after ten minutes.
+// The people and the contact groups to suggest, each fetched once and again after ten minutes.
 let contacts: { at: number; list: Promise<Contact[]> } | null = null
 function loadContacts() {
   if (!contacts || contacts.at < Date.now() - 10 * 60_000) {
     contacts = { at: Date.now(), list: api<Contact[]>('contacts').catch(() => ((contacts = null), [])) }
   }
   return contacts.list
+}
+let groups: { at: number; list: Promise<ContactGroup[]> } | null = null
+function loadGroups() {
+  if (!groups || groups.at < Date.now() - 10 * 60_000) {
+    groups = { at: Date.now(), list: api<ContactGroup[]>('groups').catch(() => ((groups = null), [])) }
+  }
+  return groups.list
 }
 
 /** People whose name has a word starting with `text`, or whose address does; names and addresses that start with it come first. */
@@ -54,9 +61,30 @@ export function suggest(list: Contact[], text: string, taken: string) {
     .map(({ c }) => c)
 }
 
+/** Contact groups with a word of their name starting with `text`, those starting with it first, leaving out those whose members are all in already. */
+export function suggestGroups(list: ContactGroup[], text: string, taken: string) {
+  const term = text.trim().toLowerCase()
+  if (!term) return []
+  const rank = (g: ContactGroup) => {
+    const name = g.name.toLowerCase()
+    if (name.startsWith(term)) return 0
+    return name.split(/[\s.,'-]+/).some((word) => word.startsWith(term)) ? 1 : -1
+  }
+  return list
+    .map((g) => ({ g, rank: rank(g) }))
+    .filter(({ g, rank }) => rank >= 0 && g.members.some((m) => !taken.includes(m.address)))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 3)
+    .map(({ g }) => g)
+}
+
+type Suggestion = { kind: 'person'; person: Contact } | { kind: 'group'; group: ContactGroup }
+const keyOf = (s: Suggestion) => (s.kind === 'person' ? s.person.address : `group ${s.group.id}`)
+
 /**
- * A recipients field: comma-separated addresses, each before the last comma shown as a chip, with people suggested as you
- * type, and then whom the company directories have. A semicolon or a line pasted separates them as a comma does.
+ * A recipients field: comma-separated addresses, each before the last comma shown as a chip, with people and contact
+ * groups suggested as you type, and then whom the company directories have. Picking a group puts in each of its members
+ * not in already. A semicolon or a line pasted separates them as a comma does.
  */
 export function AddressInput({
   value,
@@ -72,6 +100,7 @@ export function AddressInput({
   placeholder?: string
 }) {
   const [people, setPeople] = useState<Contact[]>([])
+  const [groupList, setGroupList] = useState<ContactGroup[]>([])
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
@@ -79,6 +108,7 @@ export function AddressInput({
 
   useEffect(() => {
     loadContacts().then(setPeople)
+    loadGroups().then(setGroupList)
   }, [])
 
   const cut = chipsEnd(value)
@@ -105,12 +135,19 @@ export function AddressInput({
   }, [open, term])
   const taken = value.slice(0, cut).toLowerCase()
   const known = open ? suggest(people, typed, taken) : []
-  const matches = open
-    ? [...known, ...(found.term === term ? found.people.filter((p) => !taken.includes(p.address) && !known.some((k) => k.address === p.address)) : [])].slice(0, 8)
-    : []
+  const others = open && found.term === term ? found.people.filter((p) => !taken.includes(p.address) && !known.some((k) => k.address === p.address)) : []
+  // A group whose name starts with what was typed comes before the people; one with a later word of it, after them.
+  const named = open ? suggestGroups(groupList, typed, taken) : []
+  const first = named.filter((g) => g.name.toLowerCase().startsWith(term.toLowerCase()))
+  const matches: Suggestion[] = [
+    ...first.map((group) => ({ kind: 'group' as const, group })),
+    ...[...known, ...others].map((person) => ({ kind: 'person' as const, person })),
+    ...named.filter((g) => !first.includes(g)).map((group) => ({ kind: 'group' as const, group })),
+  ].slice(0, 8)
 
-  function pick(c: Contact) {
-    onChange(listed([...chips, formatPerson(c)]))
+  function pick(s: Suggestion) {
+    const added = s.kind === 'person' ? [s.person] : s.group.members.filter((m) => !taken.includes(m.address))
+    onChange(listed([...chips, ...added.map(formatPerson)]))
     setOpen(false)
   }
 
@@ -189,18 +226,29 @@ export function AddressInput({
       />
       {matches.length > 0 && (
         <span className="suggestions" role="listbox">
-          {matches.map((c, i) => (
+          {matches.map((s, i) => (
             <span
-              key={c.address}
+              key={keyOf(s)}
               role="option"
               aria-selected={i === index}
               className="suggestion"
               data-selected={i === index || undefined}
-              onMouseDown={(e) => (e.preventDefault(), pick(c))}
+              onMouseDown={(e) => (e.preventDefault(), pick(s))}
               onMouseEnter={() => setIndex(i)}
             >
-              <span>{c.name || c.address}</span>
-              {c.name && <span className="muted">{c.address}</span>}
+              {s.kind === 'person' ? (
+                <>
+                  <span>{s.person.name || s.person.address}</span>
+                  {s.person.name && <span className="muted">{s.person.address}</span>}
+                </>
+              ) : (
+                <>
+                  <span>{s.group.name}</span>
+                  <span className="muted">
+                    {tn(s.group.members.length, '{n} person', '{n} people')} · {s.group.where}
+                  </span>
+                </>
+              )}
             </span>
           ))}
         </span>

@@ -9,6 +9,7 @@ import {
   query,
   type Account,
   type AddressBook,
+  type ContactGroup,
   type Correspondent,
   type DirectoryPerson,
   type Draft,
@@ -22,7 +23,7 @@ import {
   type Summary,
 } from '../api'
 import type { Bodies } from '../bodies'
-import { filterContacts, type ContactsShown } from '../Contacts'
+import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../Contacts'
 import { blankDraft } from '../drafts'
 import type { ContactPlace, NewContactFields } from '../NewContact'
 import { t, tn } from '../i18n'
@@ -122,6 +123,8 @@ export function usePeople({
   const [contacts, setContacts] = useState<Correspondent[] | null>(null)
   const [contactFilter, setContactFilter] = useState('')
   const [contactsShown, setContactsShown] = useState<ContactsShown>('all')
+  // The contact groups, Google's labels and CardDAV books' groups, for People's Groups; null until /api/groups answers.
+  const [groups, setGroups] = useState<ContactGroup[] | null>(null)
   // Whom the company directories have for what People is filtered by, and the address books, which Save to contacts may add to.
   const [directory, setDirectory] = useState<Correspondent[]>([])
   const [addressBooks, setAddressBooks] = useState<AddressBook[]>([])
@@ -139,6 +142,9 @@ export function usePeople({
     api<Correspondent[]>('people')
       .then((list) => current && setContacts(list))
       .catch((e) => notify((e as Error).message))
+    api<ContactGroup[]>('groups')
+      .then((list) => current && setGroups(list))
+      .catch(() => current && setGroups([]))
     return () => {
       current = false
     }
@@ -196,11 +202,13 @@ export function usePeople({
   ]
   const focusedHere = focusedMessage && readList.some((m) => m.id === focusedMessage.id) ? focusedMessage : null
   // In Contacts, the panel shows the contact picked, always.
-  const shownContacts = useMemo(() => {
+  // In Groups, each group's head, then its members.
+  const shownContacts = useMemo((): ContactRow[] => {
+    if (contactsShown === 'groups') return groupRows(groups ?? [], contacts ?? [], contactFilter)
     const listed = filterContacts((contacts ?? []).filter((c) => contactsShown === 'all' || c.saved), contactFilter)
     const known = new Set(contacts?.map((c) => c.address))
     return [...listed, ...(contactsShown === 'all' ? directory.filter((c) => !known.has(c.address)) : [])]
-  }, [contacts, contactFilter, contactsShown, directory])
+  }, [contacts, contactFilter, contactsShown, directory, groups])
   const contactAt = Math.min(contactIndex, Math.max(shownContacts.length - 1, 0))
   // Someone just saved as a new contact, picked once People lists them.
   const pickWhenListed = useRef<string | null>(null)
@@ -208,7 +216,10 @@ export function usePeople({
     const at = shownContacts.findIndex((c) => c.address === pickWhenListed.current)
     if (at >= 0) (setContactIndex(at), (pickWhenListed.current = null))
   }, [shownContacts])
-  const pickedContact = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
+  const pickedRow = inContacts && !elsewhere ? shownContacts[contactAt] : undefined
+  // A group's head picked shows no one in the panel.
+  const pickedGroup = pickedRow?.group
+  const pickedContact = pickedGroup ? undefined : pickedRow
   const shownPerson: Person | undefined = pickedContact
     ? { name: pickedContact.name, address: pickedContact.address }
     : (peopleHere.find((p) => p.address!.toLowerCase() === personPicked) ??
@@ -277,6 +288,13 @@ export function usePeople({
     if (!person?.address || !id) return
     const address = person.address.toLowerCase()
     showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: formatPerson({ name: people[address]?.name || person.name, address }) } })
+  }
+
+  /** A new message to every member of a group, from the account it is kept in where it is kept in one. */
+  function writeToGroup(group: ContactGroup) {
+    const id = accounts?.find((a) => a.email === group.where)?.id ?? writingAccount()
+    if (!id) return
+    showDraft({ draft: { ...blankDraft(id, settings.signatures?.[id]), to: group.members.map(formatPerson).join(', ') } })
   }
 
   /** Searches all accounts for mail with someone, from wherever this is, the panel going with it. */
@@ -479,7 +497,8 @@ export function usePeople({
         return true
       case 'Enter':
       case 'o':
-        if (pickedContact) searchWith(`with:${pickedContact.address}`)
+        if (pickedGroup) writeToGroup(pickedGroup)
+        else if (pickedContact) searchWith(`with:${pickedContact.address}`)
         return true
       case 'c':
         newContact()
@@ -604,7 +623,8 @@ export function usePeople({
     quickLookPersonFile,
     copyAddress,
     addressBooksChanged,
-    contacts: contacts && shownContacts,
+    contacts: contacts && (contactsShown !== 'groups' || groups) ? shownContacts : null,
+    writeToGroup,
     contactFilter,
     filterContacts: (text: string) => (setContactFilter(text), setContactIndex(0)),
     contactsShown,

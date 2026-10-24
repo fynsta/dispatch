@@ -40,6 +40,7 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } fro
 import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
+import { contactGroups } from './groups.js'
 import * as pictures from './pictures.js'
 import { withTasks } from './query.js'
 import * as reach from './reach.js'
@@ -1917,6 +1918,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Everyone you have mail with, and your saved contacts, for Contacts; see person.js.
   app.get('/api/people', async (req, res) => res.json(await contactsOf()))
+
+  // The groups kept among the contacts, Google's labels and CardDAV books' groups, to write to all at once; see groups.js.
+  app.get('/api/groups', async (req, res) => res.json(await contactGroups()))
 
   // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.
   app.post('/api/contacts/save', async (req, res) => {

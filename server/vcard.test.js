@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readCards, writeCard } from './vcard.js'
+import { readCards, readGroups, writeCard } from './vcard.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -47,6 +47,21 @@ describe('reading vCards', () => {
       crlf(['BEGIN:VCARD', 'VERSION:3.0', 'FN:No Mail', 'TEL:123', 'END:VCARD', 'BEGIN:VCARD', 'VERSION:3.0', 'FN:B', 'EMAIL:b@example.com', 'EMAIL:not an address', 'END:VCARD']),
     )
     expect(cards.map((c) => [c.name, c.addresses])).toEqual([['B', ['b@example.com']]])
+  })
+})
+
+describe('reading groups', () => {
+  it('reads vCard 4’s groups and Apple’s, their members by UID or address, and no cards that aren’t groups', () => {
+    const text = crlf([
+      'BEGIN:VCARD', 'VERSION:4.0', 'KIND:group', 'UID:g1', 'FN:Board', 'MEMBER:urn:uuid:anna', 'MEMBER:mailto:Ben@example.com', 'END:VCARD',
+      'BEGIN:VCARD', 'VERSION:3.0', 'X-ADDRESSBOOKSERVER-KIND:group', 'UID:g2', 'N:Family;;;;', 'FN:Family', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:CARL', 'END:VCARD',
+      'BEGIN:VCARD', 'VERSION:3.0', 'UID:anna', 'FN:Anna', 'EMAIL:anna@example.com', 'END:VCARD',
+    ])
+    expect(readGroups(text)).toEqual([
+      { uid: 'g1', name: 'Board', members: [{ uid: 'anna' }, { address: 'ben@example.com' }] },
+      { uid: 'g2', name: 'Family', members: [{ uid: 'CARL' }] },
+    ])
+    expect(readCards(text).map((c) => c.uid)).toEqual(['anna'])
   })
 })
 

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Contact, DirectoryPerson } from './api'
+import type { Contact, ContactGroup, DirectoryPerson } from './api'
 
 type Module = typeof import('./AddressInput')
 
@@ -16,10 +16,13 @@ const people: Contact[] = [
 
 let module: Module
 let fetch: ReturnType<typeof vi.fn>
+const fetchesOf = (url: string) => fetch.mock.calls.filter(([asked]) => asked === url).length
 
-// The directories answer whom they have for what was typed: none, unless a test gives them people.
-function serve(list: Contact[] | Error, directory: DirectoryPerson[] = []) {
+// The directories answer whom they have for what was typed: none, unless a test gives them people; and there are no
+// contact groups unless a test gives some.
+function serve(list: Contact[] | Error, directory: DirectoryPerson[] = [], groups: ContactGroup[] = []) {
   fetch = vi.fn(async (url: string) => {
+    if (url === '/api/groups') return { ok: true, status: 200, statusText: 'OK', json: async () => groups }
     if (url.startsWith('/api/directory?q=')) {
       const q = decodeURIComponent(url.slice('/api/directory?q='.length)).toLowerCase()
       return { ok: true, status: 200, statusText: 'OK', json: async () => directory.filter((p) => p.name.toLowerCase().includes(q)) }
@@ -63,7 +66,7 @@ describe('AddressInput', () => {
   it('suggests nobody until something is typed', async () => {
     const { options } = setup()
     await act(async () => {})
-    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetchesOf('/api/contacts')).toBe(1)
     expect(options()).toEqual([])
   })
 
@@ -255,11 +258,61 @@ describe('AddressInput', () => {
     await act(async () => {})
     const second = setup()
     await act(async () => {})
-    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetchesOf('/api/contacts')).toBe(1)
+    expect(fetchesOf('/api/groups')).toBe(1)
     vi.setSystemTime(new Date(2026, 9, 21, 10, 11))
     setup()
     await act(async () => {})
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetchesOf('/api/contacts')).toBe(2)
+    expect(fetchesOf('/api/groups')).toBe(2)
     expect(first.input).not.toBe(second.input)
+  })
+
+  describe('contact groups', () => {
+    const board: ContactGroup = {
+      id: 'contactGroups/board',
+      name: 'Board',
+      where: 'me@gmail.com',
+      members: [
+        { name: 'Anna Schmidt', address: 'anna@example.com' },
+        { name: '', address: 'treasurer@example.org' },
+        { name: 'Ben Anders', address: 'ben@example.com' },
+      ],
+    }
+    const family: ContactGroup = { id: 'book-1 fam', name: 'The Family', where: 'iCloud', members: [{ name: 'Carla', address: 'carla@example.com' }] }
+    beforeEach(async () => {
+      serve(people, [], [board, family])
+      vi.resetModules()
+      module = await import('./AddressInput')
+    })
+
+    it('suggests a group by its name, with how many are in it and where it is kept', async () => {
+      const { input, options, user } = setup()
+      await user.type(input, 'bo')
+      expect(options()).toEqual(['Board3 people · me@gmail.com'])
+    })
+
+    it('puts a group whose name starts with the text before the people, and one with a later word after them', async () => {
+      const { input, options, user } = setup()
+      await user.type(input, 'b')
+      expect(options()[0]).toBe('Board3 people · me@gmail.com')
+      await user.clear(input)
+      await user.type(input, 'fam')
+      expect(options()).toEqual(['The Family1 person · iCloud'])
+    })
+
+    it('puts in every member on Enter, those without a name as their address', async () => {
+      const { input, user } = setup()
+      await user.type(input, 'boa{Enter}')
+      expect(input).toHaveValue('Anna Schmidt <anna@example.com>, treasurer@example.org, Ben Anders <ben@example.com>, ')
+    })
+
+    it('leaves out members already in the field, and a group with all of them in', async () => {
+      const { input, options, user } = setup('Ben Anders <ben@example.com>, ')
+      await user.type(input, 'boa{Enter}')
+      expect(input).toHaveValue('Ben Anders <ben@example.com>, Anna Schmidt <anna@example.com>, treasurer@example.org, ')
+      await user.type(input, 'boa')
+      expect(options()).toEqual([])
+    })
   })
 })

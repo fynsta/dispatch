@@ -5,6 +5,7 @@ import { CARDDAV, LDAP, PASSWORD, serversReady, testAccount } from '../test/mail
 import { addressBooks, saveAddressBooks } from './accounts.js'
 import * as books from './addressbooks.js'
 import { pictureOf, profileOf, savedContacts } from './pictures.js'
+import { contactGroups } from './groups.js'
 import { saveContact } from './save-contact.js'
 
 beforeAll(() => serversReady())
@@ -93,6 +94,23 @@ describe('CardDAV', () => {
     books.removeFor(account.id)
     expect(books.list()).toEqual([])
     expect((await savedContacts()).has('cara@example.com')).toBe(false)
+  })
+
+  it('has the groups in its books, Apple’s and vCard 4’s, their members by UID or address', async () => {
+    const path = await makeBook('Contacts')
+    await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
+    await put(path, 'b', card('b', 'Ben', 'ben@example.com'))
+    await put(path, 'n', crlf(['BEGIN:VCARD', 'VERSION:3.0', 'UID:n', 'FN:No Address', 'END:VCARD']))
+    await put(path, 'g1', crlf(['BEGIN:VCARD', 'VERSION:3.0', 'UID:g1', 'FN:Board', 'N:Board;;;;', 'X-ADDRESSBOOKSERVER-KIND:group', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:n', 'X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:b', 'END:VCARD']))
+    await put(path, 'g2', crlf(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'MEMBER:mailto:desk@paper.example', 'MEMBER:urn:uuid:a', 'END:VCARD']))
+    await put(path, 'g3', crlf(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g3', 'FN:Empty', 'KIND:group', 'MEMBER:urn:uuid:n', 'END:VCARD']))
+    const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
+    // The groups are no people: the count is the contacts' addresses.
+    expect(book.count).toBe(2)
+    expect(await contactGroups()).toEqual([
+      { id: `${book.id} g1`, name: 'Board', where: user, members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Ben', address: 'ben@example.com' }] },
+      { id: `${book.id} g2`, name: 'Press', where: user, members: [{ name: '', address: 'desk@paper.example' }, { name: 'Anna Weber', address: 'anna@acme.de' }] },
+    ])
   })
 
   it('says so when the server has no address books for the sign-in, and keeps nothing', async () => {

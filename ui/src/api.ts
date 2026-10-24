@@ -325,6 +325,11 @@ export type Saved = { accountId: string; folder: string; uid: number | null }
 export type Moved = { accountId: string; from: string; to: string; messages: { was: number; uid?: number; messageId: string | null }[] }
 export type Contact = { name: string; address: string; weight: number }
 /**
+ * A group kept among the contacts, a Google label or a CardDAV book's group, as /api/groups lists them: `where` is the
+ * account's address or the book's name it is kept in, and its members those with an address.
+ */
+export type ContactGroup = { id: string; name: string; where: string; members: { name: string; address: string }[] }
+/**
  * An address book beside the accounts' contacts: a CardDAV one, whose people count as saved contacts, signing in with its
  * own username or a password account's (`account`); or a company's LDAP directory, searched as names are typed. Once read,
  * how many people it has, whether Save to contacts may add to it, or what went wrong.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
 import { CONTACTS_SCOPE } from './graph.js'
-import { accountContacts, forget, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
+import { accountContacts, forget, googleGroups, PHOTO_SCOPE, pictureOf, PROFILE_SCOPE, profileOf, readContactsAgain, savedContacts } from './pictures.js'
 
 // Google's token is the one for mail; Microsoft's for pictures and profiles are refused to the addresses in `refused`
 // (by scope, in `refused` too), as before an admin allows them. Outlook contacts are allowed only to the addresses in
@@ -23,7 +23,7 @@ const tokenFor = async (account, scope) => {
 }
 vi.mock('./oauth.js', () => oauth)
 
-// What Google's People API knows, by the address of the account asking: { me, connections, otherContacts }, or a refusal for a path.
+// What Google's People API knows, by the address of the account asking: { me, connections, contactGroups, otherContacts }, or a refusal for a path.
 let people
 let requests
 // What Microsoft Graph has, by the address of the account asking and the path of the person: a picture { type, text },
@@ -48,7 +48,7 @@ const fetch = vi.fn(async (url, init) => {
   const known = people[asker] ?? {}
   const refusal = known.refuse?.[path]
   if (refusal) return { ok: false, status: refusal.status, json: async () => ({ error: refusal.error }) }
-  const body = { 'people/me': known.me ?? {}, 'people/me/connections': known.connections ?? {}, otherContacts: known.otherContacts ?? {} }[path]
+  const body = { 'people/me': known.me ?? {}, 'people/me/connections': known.connections ?? {}, contactGroups: known.contactGroups ?? {}, otherContacts: known.otherContacts ?? {} }[path]
   const page = body[searchParams.get('pageToken') ?? 'first'] ?? body
   return { ok: true, status: 200, json: async () => page }
 })
@@ -98,9 +98,10 @@ describe('pictures from Google', () => {
     google('me@gmail.com')
     await pictureOf('anna@example.com')
     const asked = Object.fromEntries(requests.map((r) => [r.path, r.params]))
-    expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'otherContacts'])
+    expect(Object.keys(asked)).toEqual(['people/me', 'people/me/connections', 'contactGroups', 'otherContacts'])
     expect(asked['people/me'].get('personFields')).toBe('names,emailAddresses,photos,organizations')
-    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations')
+    expect(asked['people/me/connections'].get('personFields')).toBe('names,emailAddresses,photos,organizations,memberships')
+    expect(asked.contactGroups.get('groupFields')).toBe('name,groupType')
     expect(asked['people/me/connections'].get('pageSize')).toBe('1000')
     expect(asked.otherContacts.get('readMask')).toBe('names,emailAddresses,photos')
     expect(asked.otherContacts.getAll('sources')).toEqual(['READ_SOURCE_TYPE_CONTACT', 'READ_SOURCE_TYPE_PROFILE'])
@@ -218,6 +219,52 @@ describe('pictures from Google', () => {
     expect(await urlOf('anna@example.com')).toBeUndefined()
     forget(me.id)
     expect(await urlOf('anna@example.com')).toBe('https://photos/anna')
+  })
+})
+
+describe('Google’s labels', () => {
+  const member = (name, address, ...labels) => ({
+    names: [{ displayName: name }],
+    emailAddresses: [{ value: address }],
+    memberships: labels.map((contactGroupResourceName) => ({ contactGroupMembership: { contactGroupResourceName } })),
+  })
+
+  it('has each label the account made, with its contacts’ first addresses, and none of Google’s own', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = {
+      connections: {
+        connections: [
+          member('Anna Berg', 'Anna@example.com', 'contactGroups/board', 'contactGroups/myContacts'),
+          member('Ben Kurz', 'ben@example.com', 'contactGroups/board', 'contactGroups/starred'),
+          { names: [{ displayName: 'No Address' }], memberships: [{ contactGroupMembership: { contactGroupResourceName: 'contactGroups/board' } }] },
+        ],
+      },
+      contactGroups: {
+        contactGroups: [
+          { resourceName: 'contactGroups/board', name: 'Board', formattedName: 'Board', groupType: 'USER_CONTACT_GROUP' },
+          { resourceName: 'contactGroups/myContacts', name: 'myContacts', formattedName: 'My Contacts', groupType: 'SYSTEM_CONTACT_GROUP' },
+          { resourceName: 'contactGroups/starred', name: 'starred', formattedName: 'Starred', groupType: 'SYSTEM_CONTACT_GROUP' },
+        ],
+      },
+    }
+    const [account] = (await import('./accounts.js')).listAccounts()
+    expect(await googleGroups()).toEqual([
+      {
+        id: 'contactGroups/board',
+        name: 'Board',
+        account: account.id,
+        members: [
+          { name: 'Anna Berg', address: 'anna@example.com' },
+          { name: 'Ben Kurz', address: 'ben@example.com' },
+        ],
+      },
+    ])
+  })
+
+  it('has none when the sign-in may not read contacts', async () => {
+    google('me@gmail.com')
+    people['me@gmail.com'] = { refuse: { 'people/me/connections': NO_CONTACTS } }
+    expect(await googleGroups()).toEqual([])
   })
 })
 

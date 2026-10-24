@@ -1,7 +1,7 @@
 # Groups, lists and shared mailboxes
 
 A design for writing to many people at once, for mail that reaches you through a group, and for mailboxes a team reads
-together. Nothing of it is built yet, beyond what *Today* lists.
+together. What is built is in *Today*; the rest is designed, not built.
 
 ## Today
 
@@ -11,7 +11,9 @@ together. Nothing of it is built yet, beyond what *Today* lists.
   by hand for any account, a Microsoft shared mailbox among them. A reply goes from the address the mail came to
   (`identityFor` in `ui/src/drafts.ts`).
 - **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
-  Groups in any of these are left out.
+- **Contact groups** from Google (labels) and CardDAV books ([server/groups.js](server/groups.js), `/api/groups`): suggested
+  in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
+  Read only, and without the *Move to Bcc* concern yet.
 
 ## Three things, by who keeps the members
 
@@ -40,8 +42,10 @@ draft and goes once taken up or dismissed. Group addresses never raise it: their
 
 **Where group addresses come from.** Mail you have exchanged with them, as today; LDAP groups with a `mail` attribute
 (`groupOfNames`, Active Directory's `group`); and for Microsoft accounts, the groups and distribution lists Graph's
-`/me/people` returns (`personType.class: Group`), with `People.Read`, which people may allow themselves: a new
-permission, *Suggest your organisation's groups*. Google has no list of a Workspace's groups without its Admin SDK, so
+`/me/people` returns (`personType.class: Group`; Microsoft's example shows the subclass `UnifiedGroup`, and lists no
+others), with `People.Read`, which people may allow themselves: a new permission, *Suggest your organisation's groups*.
+Microsoft keeps that API in maintenance mode and points to `POST /search/query` with `entityTypes: ["person"]`, which
+should be tried first. Google has no list of a Workspace's groups without its Admin SDK, so
 Google Groups come only from mail.
 
 ## Mail that came through a group
@@ -66,17 +70,20 @@ Google Groups come only from mail.
   Save to contacts saves, and on a person *Add Name to group…* (`named`, both).
 - The **person panel of a group address** says what it is (distribution list, Microsoft 365 group, Google Group,
   mailing list), whether you are in it, its members and owners where they can be read, and your conversations with it,
-  which `personOf` finds already. Reading a Microsoft group's members needs `GroupMember.Read.All`, which only an admin
-  may allow, so it is a permission marked `admin`, as colleagues' pictures are.
+  which `personOf` finds already. Reading a Microsoft group's members needs `GroupMember.ReadBasic.All` at least, which only
+  an admin may allow, and groups whose members are hidden `Member.Read.Hidden` too, so it is a permission marked `admin`, as colleagues' pictures are.
 
 Sources of contact groups:
 
-- **Google**: contact labels, `contactGroups` in the People API, readable with the `contacts.readonly` scope accounts
-  already have; written with `contacts`.
+- **Google**: contact labels, `contactGroups` in the People API (those of `groupType: USER_CONTACT_GROUP`), readable with
+  the `contacts.readonly` scope accounts already have, their members from each contact's `memberships`, since listing the
+  groups gives none; written with `contacts`.
 - **CardDAV**: vCard 4's `KIND:group` with `MEMBER`, and Apple's `X-ADDRESSBOOKSERVER-KIND:group` with
   `X-ADDRESSBOOKSERVER-MEMBER`, as iCloud keeps them.
 - **LDAP**: `groupOfNames` and `group` entries, by their `member` DNs.
-- **Outlook contact lists** can't be read: Graph has no API for them. Address books says so beside Outlook's contacts.
+- **Outlook contact lists** have no API in Graph's v1.0. Its beta has `GET /me/distributionLists`, with the
+  `Contacts.Read` accounts may already allow, but Microsoft doesn't support beta APIs in apps people rely on: worth
+  taking once it reaches v1.0.
 - **Apple Contacts** groups on the Mac aren't read today; a helper like `native/reminders.swift` could, later.
 
 ## Shared mailboxes
@@ -91,8 +98,9 @@ This is the case that matters most: at work and at universities, a team's addres
 - **It becomes an account** of its own in the sidebar and in All accounts, marked as shared and naming the account it
   goes through. It has no sign-in of its own: IMAP logs in with XOAUTH2 with the shared address as the user and the
   member's token, as Microsoft documents for shared mailboxes, and sending goes through Graph's
-  `users/{address}/sendMail`, which keeps the copy in the shared mailbox's Sent Items. That needs `Mail.Send.Shared`,
-  which people may allow themselves, so adding the first shared mailbox signs in again for it.
+  `users/{address}/sendMail` (MIME, as Dispatch sends now), which keeps the copy in the shared mailbox's Sent Items. That
+  needs `Mail.Send.Shared`, which people may allow themselves, so adding the first shared mailbox signs in again for it;
+  and Exchange wants Full Access to the mailbox besides Send As or Send on Behalf.
 - **Everything an account has works**: folders, search, Dispatch's filters, splits, signatures, send later, the person
   panel. Its auto-reply and Outlook's rules are not offered at first: they need the mailbox's own settings permission.
 - **Notifications and the Dock's badge are off at first** for it, with the account's own switch: a team inbox pings
@@ -102,7 +110,8 @@ This is the case that matters most: at work and at universities, a team's addres
   top of the list on this Mac only.
 - **Who answered.** Mail sent on behalf of the mailbox carries a `Sender:`; the conversation shows *by Name* after the
   mailbox's name where it differs, so a team sees who replied. Send As leaves no trace, and Dispatch can't add one.
-- **Errors in words.** Without Full Access the login fails: *Your organisation hasn't given you access to info@…*.
+- **Errors in words.** Graph refuses with `ErrorSendAsDenied` (403) where Exchange won't let you send. Without Full
+  Access the login fails: *Your organisation hasn't given you access to info@…*.
   Without Send As, sending tries again on behalf of the mailbox (From the mailbox, Sender you), and says so once; with
   neither, *Your organisation hasn't let you send from info@…*.
 - **Removing the Microsoft account** removes its shared mailboxes with it, which removing it says.
@@ -124,7 +133,8 @@ checking against Dovecot with a shared namespace set up in the test servers.
 
 ## Order to build
 
-1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission.
+1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, read only;
+   writing groups, *Add to group…* and *New group* follow.
 2. Microsoft shared mailboxes as accounts.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members.
@@ -135,7 +145,7 @@ Each step updates the reference, the shortcut tables and the palette list, and M
 
 ## Not offered
 
-Outlook contact lists (no API), Gmail delegation and collaborative inboxes (no API), changing who is in a distribution
+Outlook contact lists (no API but a beta), Gmail delegation and collaborative inboxes (no API), changing who is in a distribution
 list or Microsoft 365 group (the admin's, in Exchange), and Google Groups' members (the Admin SDK). Assigning mail in a
 shared mailbox to someone would need what Outlook's categories or a Dispatch server could hold, and waits for a design
 of its own.

@@ -3174,6 +3174,30 @@ a.file:hover {
   opacity: 0;
 }
 
+/* In Groups, a group's head, then its members set in under it. */
+.row.contact.group-head {
+  grid-template-columns: auto minmax(0, 1fr) max-content;
+  margin-top: var(--s2);
+}
+
+.row.contact.group-head:first-child {
+  margin-top: 0;
+}
+
+.group-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--fg);
+}
+
+.row.contact.in-group {
+  padding-left: calc(var(--s3) + 24px);
+}
+
 .row.contact:hover .more,
 .row.contact[data-selected] .more {
   opacity: 1;

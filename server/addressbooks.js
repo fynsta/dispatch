@@ -123,7 +123,7 @@ function contactsOf(book) {
         fresh.until = Date.now() + RETRY
         status.set(book.id, { checked: new Date().toISOString(), error: error.message })
         log.failing(failures, 'address books: could not read one', { book: book.id, error })
-        return { books: [], contacts: [] }
+        return { books: [], contacts: [], groups: [] }
       },
     ),
   }
@@ -154,6 +154,29 @@ export async function saved() {
     }
   }
   return people
+}
+
+/**
+ * The groups in CardDAV books, each { id, name, book, members: [{ name, address }] }: a member named by its card's UID is
+ * that card's first address, one named by its address is that address. Members with no address are left out.
+ */
+export async function groups() {
+  const found = []
+  for (const book of cardBooks()) {
+    const { contacts, groups = [] } = await contactsOf(book)
+    const byUid = new Map(contacts.filter((c) => c.uid).map((c) => [`${c.book} ${c.uid}`, c]))
+    for (const group of groups) {
+      const members = group.members
+        .map((m) => {
+          if (m.address) return { name: contacts.find((c) => c.addresses.includes(m.address))?.name ?? '', address: m.address }
+          const card = byUid.get(`${group.book} ${m.uid}`)
+          return card && { name: card.name, address: card.addresses[0] }
+        })
+        .filter(Boolean)
+      found.push({ id: `${book.id} ${group.uid ?? group.name}`, name: group.name, book: book.id, members })
+    }
+  }
+  return found
 }
 
 // Pictures are asked for by every row of a list: a directory is asked a few at a time, not by a connection for each.

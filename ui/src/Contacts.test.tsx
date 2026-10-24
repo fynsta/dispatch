@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { recipientsIn } from '../../test/recipients'
 import { account, day, FakeServer, mail } from '../../test/fake-backend'
-import type { Correspondent, PersonInfo } from './api'
+import type { ContactGroup, Correspondent, PersonInfo } from './api'
 import { App } from './App'
-import { filterContacts } from './Contacts'
+import { filterContacts, groupRows } from './Contacts'
 
 const me = account('a1', 'me@example.com', 'Me')
 const anna = { name: 'Anna Schmidt', address: 'anna@acme.example' }
@@ -154,6 +154,54 @@ describe('contacts', () => {
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('hello'))
     expect(document.querySelector('.contacts')).toBeNull()
     await waitFor(() => expect([...document.querySelectorAll('.row .subject')].map((n) => n.textContent)).toEqual(['Hello']))
+  })
+})
+
+describe('groups', () => {
+  const board: ContactGroup = {
+    id: 'contactGroups/board',
+    name: 'Board',
+    where: 'me@example.com',
+    members: [
+      { name: 'Anna Schmidt', address: 'anna@acme.example' },
+      { name: 'Treasurer', address: 'treasurer@club.example' },
+    ],
+  }
+  const family: ContactGroup = { id: 'book-1 fam', name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
+
+  it('lists each group, then its members, as People knows them', () => {
+    const listed = groupRows([board, family], people, '')
+    expect(listed.map((r) => (r.group ? `[${r.name}]` : r.name))).toEqual(['[Board]', 'Anna Schmidt', 'Treasurer', '[Family]', 'Ben Okafor'])
+    expect(listed[1]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
+    expect(listed[2]).toMatchObject({ address: 'treasurer@club.example', saved: true, count: 0 })
+  })
+
+  it('filters a group by its name whole, and others down to the members who match', () => {
+    expect(groupRows([board, family], people, 'fam').map((r) => r.name)).toEqual(['Family', 'Ben Okafor'])
+    expect(groupRows([board, family], people, 'acme').map((r) => r.name)).toEqual(['Board', 'Anna Schmidt'])
+    expect(groupRows([board, family], people, 'nobody')).toEqual([])
+  })
+
+  it('shows the groups under Groups, ↵ on one writing to all its members, and a member in the panel', async () => {
+    await start({}, [me], (server) => server.on('GET groups', () => [board, family]))
+    await openContacts()
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
+    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
+    expect(document.querySelector('.contacts-head h1')?.textContent).toBe('People 2 groups')
+    press('j')
+    await waitFor(() => expect(shown()).toBe('Anna Schmidt'))
+    press('k')
+    press('Enter')
+    await waitFor(() =>
+      expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Anna Schmidt <anna@acme.example>, Treasurer <treasurer@club.example>'),
+    )
+  })
+
+  it('says where groups show when there are none', async () => {
+    await start({}, [me], (server) => server.on('GET groups', () => []))
+    await openContacts()
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
+    await waitFor(() => expect(screen.getByText('The groups you keep among your contacts show here.')).toBeTruthy())
   })
 })
 

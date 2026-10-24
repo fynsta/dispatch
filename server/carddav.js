@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount, getSecret } from './accounts.js'
 import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, textOf, writable, xml } from './dav.js'
-import { readCards, writeCard } from './vcard.js'
+import { readCards, readGroups, writeCard } from './vcard.js'
 import { t } from './words.js'
 
 /*
@@ -91,10 +91,14 @@ export async function books(book) {
     .map((r) => ({ remote: absolute(r.href, url), name: nameOf(r.props, r.href, url), writable: writable(r.props) }))
 }
 
-/** Everyone in every address book in the home: { books, contacts }, each contact as vcard.js reads it, with the `book` it is in. */
+/**
+ * Everyone in every address book in the home: { books, contacts, groups }, each contact and group as vcard.js reads it,
+ * with the `book` it is in.
+ */
 export async function contacts(book) {
   const found = await books(book)
   const contacts = []
+  const groups = []
   for (const { remote } of found) {
     const listing = xml('<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>')
     const { text } = await request(book, remote, { depth: 1, body: listing })
@@ -109,10 +113,14 @@ export async function contacts(book) {
           .join('')}
       </c:addressbook-multiget>`)
       const answer = await request(book, remote, { method: 'REPORT', depth: 1, body })
-      for (const r of responses(answer.text, 'contacts')) for (const card of readCards(textOf(r.props['address-data']))) contacts.push({ ...card, book: remote })
+      for (const r of responses(answer.text, 'contacts')) {
+        const text = textOf(r.props['address-data'])
+        for (const card of readCards(text)) contacts.push({ ...card, book: remote })
+        for (const group of readGroups(text)) groups.push({ ...group, book: remote })
+      }
     }
   }
-  return { books: found, contacts }
+  return { books: found, contacts, groups }
 }
 
 /** Adds someone to an address book as a new card, named by its UID; never over a card already there. */

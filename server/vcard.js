@@ -40,6 +40,27 @@ function readCard(card) {
   }
 }
 
+/**
+ * The groups in vCard text, each as { uid, name, members }: vCard 4's KIND:group with MEMBER, or Apple's
+ * X-ADDRESSBOOKSERVER-KIND:group with X-ADDRESSBOOKSERVER-MEMBER, as iCloud keeps them. A member is the UID of another
+ * card (`urn:uuid:…`) or an address (`mailto:…`): `members` keeps each as { uid } or { address }.
+ */
+export function readGroups(text) {
+  return components(text)
+    .filter((c) => c.name === 'VCARD')
+    .map((card) => card.lines.map((l) => ({ ...l, name: l.name.slice(l.name.lastIndexOf('.') + 1) })))
+    .filter((lines) => lines.some((l) => (l.name === 'KIND' || l.name === 'X-ADDRESSBOOKSERVER-KIND') && l.value.trim().toLowerCase() === 'group'))
+    .map((lines) => {
+      const value = (name) => unescape(lines.find((l) => l.name === name)?.value ?? '').trim()
+      const members = lines
+        .filter((l) => l.name === 'MEMBER' || l.name === 'X-ADDRESSBOOKSERVER-MEMBER')
+        .map((l) => l.value.trim())
+        .map((v) => (/^mailto:/i.test(v) ? { address: v.slice(7).toLowerCase() } : { uid: v.replace(/^urn:uuid:/i, '') }))
+      return { uid: value('UID') || null, name: value('FN') || value('N').replace(/;+$/, ''), members }
+    })
+    .filter((g) => g.name)
+}
+
 /** A structured value's parts, split at unescaped semicolons. */
 const parts = (value) => value.split(/(?<!\\);/).map((p) => unescape(p).trim())
 

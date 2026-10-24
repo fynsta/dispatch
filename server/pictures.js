@@ -95,6 +95,13 @@ export async function savedContacts() {
   return saved
 }
 
+/** The labels of every Google account, each { id, name, account, members: [{ name, address }] }. */
+export async function googleGroups() {
+  const accounts = listAccounts().filter((a) => a.kind === 'google')
+  const found = await Promise.all(accounts.map(googlePeople))
+  return accounts.flatMap((account, i) => (found[i].groups ?? []).map((g) => ({ ...g, account: account.id })))
+}
+
 const kept = new Map() // `${what} ${account id}…` → { value: Promise, until }, `until` set once the value is in
 // How each account's contacts were last read, for the Address books sheet: { count, error, allowed, checked } by account id.
 const read = new Map()
@@ -164,7 +171,7 @@ const googlePeople = (account) =>
           throw error
         },
       ),
-    { pictures: new Map(), profiles: new Map() },
+    { pictures: new Map(), profiles: new Map(), groups: [] },
     true,
   )
 
@@ -214,8 +221,19 @@ async function contacts(account) {
   const fields = 'names,emailAddresses,photos,organizations'
   add(await get('people/me', [['personFields', fields]]))
   let allowed = true
+  // The account's labels, and who is in each: the first address of each contact in it, with their name.
+  const groups = []
   try {
-    for (const person of await all('people/me/connections', [['personFields', fields]], 'connections')) add(person, true)
+    const connections = await all('people/me/connections', [['personFields', `${fields},memberships`]], 'connections')
+    for (const person of connections) add(person, true)
+    const labels = (await all('contactGroups', [['groupFields', 'name,groupType']], 'contactGroups')).filter((g) => g.groupType === 'USER_CONTACT_GROUP')
+    for (const label of labels) {
+      const members = connections
+        .filter((p) => p.memberships?.some((m) => m.contactGroupMembership?.contactGroupResourceName === label.resourceName))
+        .map((p) => ({ name: p.names?.[0]?.displayName ?? '', address: p.emailAddresses?.[0]?.value?.toLowerCase() }))
+        .filter((m) => m.address)
+      groups.push({ id: label.resourceName, name: label.formattedName || label.name, members })
+    }
     // With the profile as a source too, other contacts carry the picture of the person's Google profile.
     const sources = [['sources', 'READ_SOURCE_TYPE_CONTACT'], ['sources', 'READ_SOURCE_TYPE_PROFILE']]
     for (const person of await all('otherContacts', [['readMask', 'names,emailAddresses,photos'], ...sources], 'otherContacts')) add(person)
@@ -225,8 +243,8 @@ async function contacts(account) {
     allowed = false
     log.info('pictures: no access to contacts, only to the account’s own picture; signing in again allows it', { account: account.id })
   }
-  log.info('pictures: looked up', { account: account.id, found: pictures.size, people: profiles.size })
-  return { pictures, profiles, allowed }
+  log.info('pictures: looked up', { account: account.id, found: pictures.size, people: profiles.size, groups: groups.length })
+  return { pictures, profiles, groups, allowed }
 }
 
 async function microsoftPicture(account, address) {
