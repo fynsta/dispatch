@@ -57,6 +57,7 @@ export default {
   'Close an event': 'Ereignis schließen',
   Day: 'Tag',
   Week: 'Woche',
+  Month: 'Monat',
   Agenda: 'Agenda',
   'Edit an event': 'Ereignis bearbeiten',
   'Delete an event': 'Ereignis löschen',

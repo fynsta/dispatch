@@ -328,8 +328,8 @@ export function planningTour({ kb, calendar, tasks, live, addCalendar, reminders
           },
           {
             target: '.calendar-head .segmented',
-            title: t('Day, week, agenda'),
-            text: keyed(tx('{day}, {week} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.', { day: kb('calendar-day'), week: kb('calendar-week'), agenda: kb('calendar-agenda'), back: kb('calendar-back'), ahead: kb('calendar-ahead'), today: kb('calendar-today') })),
+            title: t('Day, week, month, agenda'),
+            text: keyed(tx('{day}, {week}, {month} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.', { day: kb('calendar-day'), week: kb('calendar-week'), month: kb('calendar-month'), agenda: kb('calendar-agenda'), back: kb('calendar-back'), ahead: kb('calendar-ahead'), today: kb('calendar-today') })),
             optional: true,
             watch: () => {
               const was = view()

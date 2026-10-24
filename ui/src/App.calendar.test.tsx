@@ -136,6 +136,57 @@ describe('the calendar', () => {
     expect(fromOf(2)).toBe(fromOf(0))
   })
 
+  it('shows the month with ⌘4, what is on each day, opens a day by its date, and moves an event to another day by dragging it', async () => {
+    const server = withCalendar()
+    server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
+    server.occurrences.push(occurrence('Dentist', at(0, 16), at(0, 17), { calendar: 'c2' }))
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('4', { metaKey: true })
+    await waitFor(() => expect(document.querySelector('.month')).toBeTruthy())
+    expect(document.querySelector('.calendar-head h1')!.textContent).toBe(new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(today))
+    const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
+    const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
+    await waitFor(() => expect(cell(0).textContent).toContain('Planning'))
+    expect(cell(0).classList.contains('today')).toBe(true)
+    expect([...cell(0).querySelectorAll('.event-title')].map((n) => n.textContent)).toEqual(['Standup', 'Planning', 'Dentist'])
+    // A day before today, in this month's grid whatever day it is.
+    const other = today.getDate() > 1 ? -1 : 1
+    const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    const dentist = [...cell(0).querySelectorAll('.month-event')].find((e) => e.textContent?.includes('Dentist'))!
+    expect(dentist.getAttribute('draggable')).toBe('true')
+    fireEvent.dragStart(dentist, { dataTransfer })
+    fireEvent.dragOver(cell(other), { dataTransfer })
+    fireEvent.drop(cell(other), { dataTransfer })
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', start: at(other, 16), end: at(other, 17), allDay: false } }]))
+    fireEvent.click(screen.getByRole('button', { name: long(today) }))
+    await waitFor(() => expect(document.querySelector('.week.days-1')).toBeTruthy())
+  })
+
+  it('asks which occurrences a repeating event dragged to another day of the month moves, and moves those', async () => {
+    const server = withCalendar()
+    server.calendars.push({ id: 'c2', source: 'a1', name: 'Home', color: '#ff2968', writable: true, hidden: false, error: null, checked: null })
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+    await start(server)
+    go('c')
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    press('4', { metaKey: true })
+    const long = (d: Date) => new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' }).format(d)
+    const cell = (days: number) => screen.getByRole('button', { name: long(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days)) }).closest('.month-day') as HTMLElement
+    await waitFor(() => expect(cell(0).textContent).toContain('Yoga'))
+    const other = today.getDate() > 1 ? -1 : 1
+    const dataTransfer = { types: ['application/x-dispatch-event'], setData: () => {}, effectAllowed: '', dropEffect: '' }
+    fireEvent.dragStart([...cell(0).querySelectorAll('.month-event')].find((e) => e.textContent?.includes('Yoga'))!, { dataTransfer })
+    fireEvent.dragOver(cell(other), { dataTransfer })
+    fireEvent.drop(cell(other), { dataTransfer })
+    const asked = await screen.findByRole('alertdialog', { name: 'Move “Yoga”?' })
+    expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel Esc', 'All events A', 'This and following F', 'This event T'])
+    expect(server.changed).toEqual([])
+    fireEvent.keyDown(asked, { key: 'f' })
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Yoga@' + at(0, 7), which: 'following', start: at(other, 7), end: at(other, 8), allDay: false } }]))
+  })
+
   it('loads again when the server says the calendars changed', async () => {
     const server = await start()
     go('c')
@@ -513,6 +564,55 @@ describe('making and changing events', () => {
     fireEvent.change(within(editor).getByRole('textbox', { name: 'Title' }), { target: { value: 'Dentist, Dr. Weber' } })
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', summary: 'Dentist, Dr. Weber' } }]))
+  })
+
+  it('makes a repeating event from one line, and in the editor with how often and until when', async () => {
+    const server = await start(withHome())
+    press('b')
+    const input = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(input, { target: { value: 'Yoga every week 7am' } })
+    expect(document.querySelector('.quick-event-read')!.textContent).toMatch(/Every week on \w+day/)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Yoga', repeat: 'FREQ=WEEKLY' }) }]))
+    press('b')
+    const again = await screen.findByRole('textbox', { name: 'New event' })
+    fireEvent.change(again, { target: { value: 'Review fri 3pm' } })
+    fireEvent.keyDown(again, { key: 'Tab' })
+    const editor = await screen.findByRole('form', { name: 'New event' })
+    const repeat = within(editor).getByRole('combobox', { name: 'Repeat' })
+    expect(repeat).toHaveValue('')
+    fireEvent.change(repeat, { target: { value: 'FREQ=WEEKLY;INTERVAL=2' } })
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Ends' }), { target: { value: 'after' } })
+    fireEvent.change(within(editor).getByRole('spinbutton', { name: 'Times' }), { target: { value: '6' } })
+    fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
+    await waitFor(() => expect(server.changed[1]).toEqual({ made: expect.objectContaining({ summary: 'Review', repeat: 'FREQ=WEEKLY;INTERVAL=2;COUNT=6' }) }))
+  })
+
+  it('changes a repeating event from one occurrence on, or deletes those, after asking', async () => {
+    const server = withHome()
+    server.occurrences.push(occurrence('Yoga', at(0, 7), at(0, 8), { calendar: 'c2', repeats: true }))
+    server.eventDetails['Yoga@' + at(0, 7)] = { repeat: 'FREQ=DAILY;COUNT=10' }
+    await start(server)
+    await openAgenda()
+    pick('Yoga')
+    await waitFor(() => expect(document.querySelector('.event-detail-repeats')?.textContent).toContain('Every day, 10 times'))
+    press('e')
+    const editor = await screen.findByRole('form', { name: 'Edit event' })
+    expect(within(editor).getByRole('combobox', { name: 'Repeat' })).toHaveValue('FREQ=DAILY')
+    expect(within(editor).getByRole('spinbutton', { name: 'Times' })).toHaveValue(10)
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Repeat' }), { target: { value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' } })
+    fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
+    // How it repeats is never one occurrence's alone.
+    const asked = await screen.findByRole('alertdialog', { name: 'Change how “Yoga” repeats?' })
+    expect(within(asked).queryByRole('button', { name: /This event/ })).toBeNull()
+    fireEvent.keyDown(asked, { key: 'f' })
+    await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Yoga@' + at(0, 7), which: 'following', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=10' } }]))
+    pick('Yoga')
+    press('#')
+    const deleting = await screen.findByRole('alertdialog', { name: 'Delete “Yoga”?' })
+    expect(within(deleting).getByRole('button', { name: /This and following/ })).toBeTruthy()
+    fireEvent.keyDown(deleting, { key: 'f' })
+    await waitFor(() => expect(server.changed.at(-1)).toEqual({ deleted: 'Yoga@' + at(0, 7), which: 'following' }))
   })
 
   it('opens the editor filled in, and the calendar at a day, from dispatch: links', async () => {

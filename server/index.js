@@ -1787,8 +1787,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/clashes', (req, res) => res.json(calendars.clashes(String(req.query.start), String(req.query.end), { uid: req.query.uid })))
 
   // Events made, changed, deleted and answered in the calendars Dispatch can write to; see calendars.js. A draft is as
-  // events.js has it; `which` says whether a change to a repeating event is to this occurrence ('one') or all of them.
+  // events.js has it; `which` says whether a change to a repeating event is to this occurrence ('one'), this one and those
+  // after it ('following'), or all of them.
   app.get('/api/calendars/writable', (req, res) => res.json(calendars.writable()))
+  const WHICH = ['one', 'following', 'all']
 
   app.post('/api/event', async (req, res) => {
     const { calendar, ...fields } = req.body
@@ -1802,7 +1804,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const { id, which, ...fields } = req.body
     // Moved, an occurrence goes by another ID.
     const owner = ownerOfEvent(id)
-    const { mail } = await calendars.change(id, draftOf(fields), { which: which === 'one' ? 'one' : 'all' })
+    const { mail } = await calendars.change(id, draftOf(fields), { which: WHICH.includes(which) ? which : 'all' })
     await mailGuests(owner, mail)
     broadcast({ type: 'calendar' })
     res.json({})
@@ -1811,7 +1813,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.delete('/api/event', async (req, res) => {
     const { id, which } = req.query
     const owner = ownerOfEvent(id)
-    const { mail } = await calendars.remove(String(id), { which: which === 'one' ? 'one' : 'all' })
+    const { mail } = await calendars.remove(String(id), { which: WHICH.includes(which) ? which : 'all' })
     await mailGuests(owner, mail)
     broadcast({ type: 'calendar' })
     res.json({})

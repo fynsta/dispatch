@@ -31,7 +31,7 @@ export default {
   'Back / ahead': 'Zurück / vor',
   'Next / previous event, also ↓ / ↑': 'Nächstes / vorheriges Ereignis, auch ↓ / ↑',
   'Open / close an event, also ↵ / Esc': 'Ereignis öffnen / schließen, auch ↵ / Esc',
-  'Day / week / agenda': 'Tag / Woche / Agenda',
+  'Day / week / month / agenda': 'Tag / Woche / Monat / Agenda',
   'Search for': 'Suchen nach',
   'From, also to: cc: subject:': 'Absender, auch to: cc: subject:',
   '"two words"': '"zwei Wörter"',

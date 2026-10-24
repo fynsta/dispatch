@@ -2201,7 +2201,7 @@ export function App() {
             {hint(t('Back, ahead'), 'calendar-back', 'calendar-ahead')}
             {hint(t('Today'), 'calendar-today')}
             {hint(t('Events'), 'calendar-next', 'calendar-previous')}
-            {hint(t('Day, week, agenda'), 'calendar-day', 'calendar-week', 'calendar-agenda')}
+            {hint(t('Day, week, month, agenda'), 'calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda')}
             {hint(t('New event'), 'calendar-new')}
             {hint(t('Shortcuts'), 'shortcuts')}
           </footer>

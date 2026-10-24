@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerIn, changeEvent, draftOf, guestsOf, newEvent, organizes, withoutOccurrence } from './events.js'
+import { answerIn, changeEvent, draftOf, endingBefore, guestsOf, newEvent, organizes, ruleOf, splitEvent, untilFor, withoutOccurrence } from './events.js'
 import { calendarOf, readEvent } from './ical.js'
 import { requestFor } from './invite.js'
 import { expand } from './recur.js'
@@ -206,5 +206,99 @@ describe('drafts', () => {
     expect(draftOf({ start: '2026-11-03', end: '2026-11-04', allDay: true, reminder: 'none' })).toEqual({ allDay: true, start: '2026-11-03', end: '2026-11-04', reminder: 'none' })
     expect(() => draftOf({ start: 'soon' })).toThrow('That is not a time')
     expect(() => draftOf({ start: '2026-11-03T10:00:00Z', end: '2026-11-03T09:00:00Z' })).toThrow('cannot end before')
+  })
+})
+
+describe('repeating', () => {
+  const third = { uid: 'standup@example.com', key: '2026-11-05T09:00:00.000Z', was: { start: '2026-11-05T09:00:00.000Z', end: '2026-11-05T09:30:00.000Z' } }
+  const starts = (ics) => occurrences(ics).map((o) => [o.start, o.summary])
+
+  it('makes a new event repeat as its rule says, after its times', () => {
+    const { ics } = newEvent({ summary: 'Yoga', start: '2026-10-21T16:00:00.000Z', end: '2026-10-21T17:00:00.000Z', timeZone: 'Europe/Berlin', repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(ics).toMatch(/DTEND;TZID=Europe\/Berlin:20261021T190000\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\n/)
+    expect(occurrences(ics).map((o) => o.start)).toEqual(['2026-10-21T16:00:00.000Z', '2026-10-28T17:00:00.000Z', '2026-11-04T17:00:00.000Z'])
+  })
+
+  it('reads a rule from a draft in its usual order, and refuses what is not one', () => {
+    expect(draftOf({ repeat: 'rrule:count=10;freq=weekly;byday=MO,WE' })).toEqual({ repeat: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10' })
+    expect(draftOf({ repeat: null })).toEqual({ repeat: null })
+    expect(ruleOf('')).toBeNull()
+    for (const bad of ['FREQ=HOURLY', 'FREQ=DAILY;COUNT=2;UNTIL=20261231', 'FREQ=DAILY;X-NAME=1', 'FREQ=DAILY;INTERVAL=0', 'FREQ=DAILY;UNTIL=soon', 'FREQ=DAILY\r\nSUMMARY:x']) {
+      expect(() => ruleOf(bad)).toThrow('not a way an event can repeat')
+    }
+  })
+
+  it('ends a rule on a day as the event gives times: a day for one all day, else the end of that day where it is, in UTC', () => {
+    expect(untilFor('FREQ=DAILY;UNTIL=20261231', { allDay: false, zone: 'Europe/Berlin' })).toBe('FREQ=DAILY;UNTIL=20261231T225959Z')
+    expect(untilFor('FREQ=DAILY;UNTIL=20261231T225959Z', { allDay: true })).toBe('FREQ=DAILY;UNTIL=20261231')
+    expect(untilFor('FREQ=DAILY;COUNT=3', { allDay: false, zone: 'Europe/Berlin' })).toBe('FREQ=DAILY;COUNT=3')
+  })
+
+  it('makes an event repeat, changes its rule, and makes it happen once, without the occurrences changed apart', () => {
+    const once = newEvent({ summary: 'Review', start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z', timeZone: 'Europe/Berlin' }, { uid: 'review@dispatch' }).ics
+    const at = { uid: 'review@dispatch', key: '2026-10-22T08:00:00.000Z', was: { start: '2026-10-22T08:00:00.000Z', end: '2026-10-22T09:00:00.000Z' } }
+    const daily = changeEvent(once, at, { repeat: 'FREQ=DAILY;COUNT=2' }).ics
+    expect(occurrences(daily).map((o) => o.start)).toEqual(['2026-10-22T08:00:00.000Z', '2026-10-23T08:00:00.000Z'])
+    const fortnightly = changeEvent(weekly, second, { repeat: 'FREQ=WEEKLY;INTERVAL=2' }, { which: 'all' }).ics
+    expect(fortnightly).toContain('RRULE:FREQ=WEEKLY;INTERVAL=2')
+    expect(fortnightly).toContain('SEQUENCE:3')
+    const changed = changeEvent(weekly, second, { summary: 'Once' }, { which: 'one' }).ics
+    const single = changeEvent(changed, second, { summary: 'Standup, once', repeat: null }, { which: 'all' }).ics
+    expect(single).not.toContain('RRULE')
+    expect(single).not.toContain('RECURRENCE-ID')
+    expect(starts(single)).toEqual([['2026-10-22T08:00:00.000Z', 'Standup, once']])
+    // Asked of one occurrence, how it repeats stays the event's.
+    expect(changeEvent(weekly, second, { summary: 'Once', repeat: null }, { which: 'one' }).ics).toContain('RRULE:FREQ=WEEKLY;COUNT=4')
+  })
+
+  it('changes an occurrence and those after it as an event of their own, which the event ends before', () => {
+    const changed = changeEvent(weekly, { ...second, key: '2026-11-12T09:00:00.000Z', was: { start: '2026-11-12T09:00:00.000Z', end: '2026-11-12T09:30:00.000Z' } }, { summary: 'Last' }, { which: 'one' }).ics
+    const split = splitEvent(changed, third, { summary: 'Standup, later', start: '2026-11-05T10:00:00.000Z', end: '2026-11-05T10:30:00.000Z' }, { organizer: me, newUid: 'later@dispatch' })
+    expect(split.ics).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261105T085959Z')
+    expect(split.ics).toContain('SEQUENCE:3')
+    expect(starts(split.ics)).toEqual([
+      ['2026-10-22T08:00:00.000Z', 'Standup'],
+      ['2026-10-29T09:00:00.000Z', 'Standup'],
+    ])
+    // Of four, two are left, from the third on an hour later, the one changed apart with them; guests and all else it said go too.
+    expect(split.made.uid).toBe('later@dispatch')
+    expect(split.made.ics).toContain('RRULE:FREQ=WEEKLY;COUNT=2')
+    expect(split.made.ics).toContain('DTSTART;TZID=Europe/Berlin:20261105T110000')
+    expect(split.made.ics).toContain('ATTENDEE;PARTSTAT=TENTATIVE;CN=Anna:mailto:anna@example.com')
+    expect(split.made.ics).toContain('X-UNKNOWN-TO-DISPATCH:kept')
+    expect(split.made.ics).not.toContain('standup@example.com')
+    expect(starts(split.made.ics)).toEqual([
+      ['2026-11-05T10:00:00.000Z', 'Standup, later'],
+      ['2026-11-12T10:00:00.000Z', 'Standup, later'],
+    ])
+    expect(splitEvent(weekly, { ...second, key: '2026-10-22T08:00:00.000Z' }, { summary: 'All' })).toBeNull()
+  })
+
+  it('keeps the occurrences left out after the split with the event that takes them on', () => {
+    const left = withoutOccurrence(weekly, { uid: 'standup@example.com', key: '2026-11-12T09:00:00.000Z' })
+    const split = splitEvent(left, third, { summary: 'Later' }, { newUid: 'later@dispatch' })
+    expect(split.ics).not.toContain('EXDATE')
+    expect(starts(split.made.ics)).toEqual([['2026-11-05T09:00:00.000Z', 'Later']])
+  })
+
+  it('ends an event before an occurrence, taking away those after it, and leaves nothing from its first', () => {
+    const ended = endingBefore(weekly, third)
+    expect(starts(ended)).toEqual([
+      ['2026-10-22T08:00:00.000Z', 'Standup'],
+      ['2026-10-29T09:00:00.000Z', 'Standup'],
+    ])
+    expect(endingBefore(weekly, { ...third, key: '2026-10-22T08:00:00.000Z' })).toBeNull()
+  })
+
+  it('splits an event all day at a day', () => {
+    const { ics } = newEvent({ summary: 'Trip', start: '2026-10-23', end: '2026-10-24', allDay: true, repeat: 'FREQ=DAILY;COUNT=5' }, { uid: 'trip@dispatch' })
+    const split = splitEvent(ics, { uid: 'trip@dispatch', key: '2026-10-25', was: { start: '2026-10-25', end: '2026-10-26' } }, { summary: 'Trip, on' }, { newUid: 'on@dispatch' })
+    expect(split.ics).toContain('UNTIL=20261024')
+    expect(split.made.ics).toContain('DTSTART;VALUE=DATE:20261025')
+    expect(starts(split.made.ics)).toEqual([
+      ['2026-10-25', 'Trip, on'],
+      ['2026-10-26', 'Trip, on'],
+      ['2026-10-27', 'Trip, on'],
+    ])
   })
 })

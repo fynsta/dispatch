@@ -1,6 +1,6 @@
 import { needsAccess } from './apis.js'
-import { block, components, first, fold, stamp, wallIn } from './ical.js'
-import { NO_ALARM } from './events.js'
+import { block, calendarOf, components, first, fold, stamp, wallIn } from './ical.js'
+import { NO_ALARM, splitRule } from './events.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
 
 /*
@@ -168,6 +168,8 @@ function veventOf(event) {
 
 // --- Writing
 
+const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
 /** A draft's time as Google has one: a day, or an instant with the zone it was given in. */
 const timeOf = (at, allDay, zone) => (allDay ? { date: at.slice(0, 10), dateTime: null } : { dateTime: new Date(at).toISOString(), timeZone: zone || undefined, date: null })
 
@@ -189,6 +191,9 @@ function bodyOf(draft, account) {
     body.reminders = typeof draft.reminder === 'number' ? { useDefault: false, overrides: [{ method: 'popup', minutes: draft.reminder }] } : draft.reminder === 'none' ? { useDefault: false, overrides: [] } : { useDefault: true }
   }
   if (draft.meeting) body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+  if ('repeat' in draft) body.recurrence = draft.repeat ? [`RRULE:${draft.repeat}`] : []
+  // Google keeps the times of an event that repeats in a zone, which says when each comes round: this Mac's, unless given.
+  if (draft.repeat) for (const at of [body.start, body.end]) if (at?.dateTime && !at.timeZone) at.timeZone = here()
   return body
 }
 
@@ -206,15 +211,25 @@ export async function create(account, calendar, draft) {
 }
 
 /**
- * Changes the occurrence `key` of the event `href` (see calendars.js), or with `which` 'all' the event and every occurrence,
- * moved by as much as this one is from `was` ({ start, end }).
+ * Changes the occurrence `key` of the event `href` (see calendars.js); or with `which` 'all' the event and every occurrence,
+ * moved by as much as this one is from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
  */
-export async function update(account, calendar, { href, key, was, repeats }, draft, { which = 'all' } = {}) {
+export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
+  const { href, key, was, repeats } = resource
+  if (repeats && which === 'following' && (await following(account, calendar, resource, draft))) return
   const one = repeats && which === 'one'
-  const body = bodyOf(draft, account)
+  // How it repeats is the event's, not an occurrence's.
+  const { repeat: _, ...alone } = draft
+  const body = bodyOf(one ? alone : draft, account)
+  const master = repeats && !one && ((draft.start && was) || 'repeat' in draft) ? await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`) : null
+  // A new rule keeps the dates the event leaves out; an event made to repeat has its times given in a zone.
+  if (master && draft.repeat) body.recurrence.push(...(master.recurrence ?? []).filter((l) => !/^RRULE:/i.test(l)))
+  if (!repeats && draft.repeat && !draft.start && was) {
+    const allDay = was.start.length === 10
+    Object.assign(body, { start: timeOf(was.start, allDay, here()), end: timeOf(was.end, allDay, here()) })
+  }
   if (repeats && !one && draft.start && was) {
     // The event's own start moves by as much, in its own zone.
-    const master = await google(account, `${eventsOf(calendar)}/${encodeURIComponent(href)}`)
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const from = master.start?.dateTime ?? master.start?.date
@@ -227,11 +242,54 @@ export async function update(account, calendar, { href, key, was, repeats }, dra
   await google(account, `${eventsOf(calendar)}/${encodeURIComponent(id)}`, TELL, { method: 'PATCH', body })
 }
 
+/** What a new event takes of a Google event it carries on from: all it says, but what Google gives it of its own. */
+function carried(event) {
+  const kept = ['summary', 'description', 'location', 'transparency', 'visibility', 'colorId', 'reminders', 'conferenceData', 'guestsCanModify', 'guestsCanInviteOthers', 'guestsCanSeeOtherGuests']
+  const body = Object.fromEntries(kept.filter((k) => event[k] !== undefined).map((k) => [k, event[k]]))
+  if (event.attendees) body.attendees = event.attendees.map(({ email, displayName, optional, responseStatus, resource }) => ({ email, displayName, optional, responseStatus, resource }))
+  return body
+}
+
+/**
+ * Changes the occurrence `key` of a repeating event and those after it, as Google itself does: the event's rule ends before
+ * it, and a new event repeats from it on as the rest did, changed as `draft` says. False when it is the event's first,
+ * where changing all of them is the same.
+ */
+async function following(account, calendar, { href, key, was, ics }, draft) {
+  const read = calendarOf(ics)
+  const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
+  const split = master && splitRule(master, read.zones, key)
+  if (!split) return false
+  const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
+  const series = await google(account, path)
+  const others = (series.recurrence ?? []).filter((l) => !/^RRULE:/i.test(l))
+  await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } })
+  const allDay = draft.allDay ?? was.start.length === 10
+  const zone = draft.timeZone ?? series.start?.timeZone ?? here()
+  const body = { ...carried(series), ...bodyOf(draft, account) }
+  body.start = timeOf(draft.start ?? was.start, allDay, zone)
+  body.end = timeOf(draft.end ?? was.end, allDay, zone)
+  body.recurrence = draft.repeat === null ? [] : [`RRULE:${draft.repeat ?? split.after}`, ...others]
+  await google(account, eventsOf(calendar), TELL, { method: 'POST', body })
+  return true
+}
+
 /**
  * Deletes the occurrence `key` of the event `href`, or the event, telling its guests but those `untold`. Google mails every
  * guest an event has, so they are taken off it first without a word, and nobody is told when no one else is left.
  */
-export async function remove(account, calendar, { href, key, repeats }, { which = 'all', untold = [] } = {}) {
+export async function remove(account, calendar, { href, key, repeats, ics }, { which = 'all', untold = [] } = {}) {
+  if (repeats && which === 'following') {
+    // From an occurrence on, the event's rule ends before it.
+    const read = calendarOf(ics)
+    const master = read?.events.find((e) => !first(e, 'RECURRENCE-ID'))
+    const split = master && splitRule(master, read.zones, key)
+    if (split) {
+      const path = `${eventsOf(calendar)}/${encodeURIComponent(href)}`
+      const others = ((await google(account, path)).recurrence ?? []).filter((l) => !/^RRULE:/i.test(l))
+      return void (await google(account, path, TELL, { method: 'PATCH', body: { recurrence: [`RRULE:${split.before}`, ...others] } }))
+    }
+  }
   const id = repeats && which === 'one' ? instanceId(href, key) : href
   const path = `${eventsOf(calendar)}/${encodeURIComponent(id)}`
   let tell = true

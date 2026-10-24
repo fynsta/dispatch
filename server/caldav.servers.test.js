@@ -160,6 +160,23 @@ describe('writing', () => {
     expect((await dav(`${path}standup.ics`, 'GET')).status).toBe(404)
   })
 
+  it('makes a repeating event, then changes one occurrence and those after it, as an event of their own, and deletes those', async () => {
+    await calendars.create(calendarId, { summary: 'Yoga', start: new Date(soon).toISOString(), end: new Date(soon + HOUR).toISOString(), repeat: 'FREQ=DAILY;COUNT=4' })
+    expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga', 'Yoga', 'Yoga'])
+    const [first, , third] = shown()
+    expect(calendars.event(first.id)).toMatchObject({ repeats: true, repeat: 'FREQ=DAILY;COUNT=4' })
+    await calendars.change(third.id, { summary: 'Yoga, later', start: new Date(soon + 49 * HOUR).toISOString(), end: new Date(soon + 50 * HOUR).toISOString() }, { which: 'following' })
+    expect(shown().map((o) => [o.summary, o.start])).toEqual([
+      ['Yoga', new Date(soon).toISOString()],
+      ['Yoga', new Date(soon + 24 * HOUR).toISOString()],
+      ['Yoga, later', new Date(soon + 49 * HOUR).toISOString()],
+      ['Yoga, later', new Date(soon + 73 * HOUR).toISOString()],
+    ])
+    expect(calendars.event(shown()[2].id).repeat).toBe('FREQ=DAILY;COUNT=2')
+    await calendars.remove(shown()[1].id, { which: 'following' })
+    expect(shown().map((o) => o.summary)).toEqual(['Yoga', 'Yoga, later', 'Yoga, later'])
+  })
+
   it('answers an invitation in the calendar, and leaves telling its organizer to Dispatch', async () => {
     await put(path, 'party', event('party', 'Party', soon, ['ORGANIZER;CN=Anna:mailto:anna@test.local', `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${account.email}`]))
     await calendars.refreshNow(account.id)

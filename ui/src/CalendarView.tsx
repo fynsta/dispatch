@@ -1,7 +1,7 @@
 import { AlignLeft, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, MapPin, Pencil, Plus, Repeat, Settings2, Trash2, UserRound, Users, Video, X } from 'lucide-react'
 import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { api, query, type Account, type CalendarEvent, type CalendarInfo, type Task } from './api'
-import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
+import { addDays, daysOf, isAllDay, layoutDay, meetingName, minutesOfDay, msOf, onDay, ruleText, sameDay, spanOf, startOfDay, step, titleOf, whenOf, type Mode, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { dayDraft, rangeDraft, slotDraft, writableOf, type EventActions, type Pending } from './Events'
 import { locale, phrase, t, tn } from './i18n'
@@ -19,7 +19,7 @@ const OPENS_AT = 8
 const ANSWERS: Record<string, string> = { accepted: phrase('Going'), tentative: phrase('Maybe'), declined: phrase('Not going'), 'needs-action': phrase('Not answered yet') }
 
 // The views' names, by their modes.
-const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), agenda: phrase('Agenda') }
+const MODES: Record<Mode, string> = { day: phrase('Day'), week: phrase('Week'), month: phrase('Month'), agenda: phrase('Agenda') }
 
 /** The occurrences of the calendars shown in a span, loaded again when `version` says something changed. */
 export function useOccurrences(from: Date, to: Date, version: number) {
@@ -432,6 +432,151 @@ function AllDay({
   )
 }
 
+// A month's day holds as many rows of what is on it as its height has room for, each this tall, under its date.
+const MONTH_ROW = 20
+const MONTH_DATE = 28
+const DRAGGED = 'application/x-dispatch-event'
+
+/**
+ * A month as its weeks, the days that begin and end them from the months beside it: on each day what is on it, all-day
+ * events and tasks first, as many as fit, and how many more, which open the day as its date does. An event is dragged to
+ * another day, at the same time; double-clicking a day makes an event on it.
+ */
+function MonthGrid({
+  days,
+  month,
+  occurrences,
+  colors,
+  selected,
+  onOpen,
+  onShowDay,
+  onNew,
+  onMove,
+  onMenu,
+  movable,
+  tasks,
+  accounts,
+}: {
+  days: Date[]
+  month: number
+  occurrences: Occurrence[]
+  colors: (o: Occurrence) => string
+  selected: string | null
+  onOpen: (o: Occurrence) => void
+  onShowDay: (day: Date) => void
+  onNew?: (day: Date) => void
+  onMove: (o: Occurrence, start: Date, end: Date, allDay: boolean) => void
+  onMenu: (o: Occurrence, x: number, y: number) => void
+  movable: (o: Occurrence) => boolean
+  tasks?: CalendarTasks
+  accounts: Account[]
+}) {
+  const grid = useRef<HTMLDivElement>(null)
+  const [rows, setRows] = useState(3)
+  const [over, setOver] = useState<number | null>(null)
+  // The day an event was taken from, which says how many days on it goes.
+  const from = useRef<{ id: string; day: Date } | null>(null)
+  const weeks = days.length / 7
+  useLayoutEffect(() => {
+    const element = grid.current
+    if (!element) return
+    // Before it is laid out it has no height, and keeps the rows it had.
+    const fit = () => element.clientHeight && setRows(Math.max(1, Math.floor((element.clientHeight / weeks - MONTH_DATE) / MONTH_ROW)))
+    fit()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(fit)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [weeks])
+  const now = new Date()
+  const time = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' })
+
+  function drop(day: Date) {
+    const taken = from.current
+    from.current = null
+    setOver(null)
+    const o = taken && occurrences.find((x) => x.id === taken.id)
+    const by = o ? Math.round((startOfDay(day).getTime() - startOfDay(taken.day).getTime()) / 86_400_000) : 0
+    if (!o || !by) return
+    const shift = (at: string) => {
+      const d = new Date(msOf(at))
+      const moved = addDays(d, by)
+      moved.setHours(d.getHours(), d.getMinutes(), 0, 0)
+      return moved
+    }
+    onMove(o, shift(o.start), shift(o.end), o.allDay)
+  }
+
+  return (
+    <div className="month">
+      <div className="month-head">
+        {days.slice(0, 7).map((day) => (
+          <span key={day.getDay()}>{new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(day)}</span>
+        ))}
+      </div>
+      <div className="month-grid" ref={grid} style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}>
+        {days.map((day, i) => {
+          const events = occurrences.filter((o) => onDay(o, day)).sort((a, b) => Number(isAllDay(b, day)) - Number(isAllDay(a, day)))
+          const dayTasks = tasks ? tasksOnDay(tasks.data?.tasks ?? [], day, now).length : 0
+          // With more than fit, the last row says how many more.
+          const room = Math.max(0, rows - dayTasks)
+          const shown = events.length > room ? events.slice(0, Math.max(0, room - 1)) : events
+          return (
+            <div
+              key={day.getTime()}
+              className={['month-day', day.getMonth() !== month && 'other', sameDay(day, now) && 'today', over === i && 'over'].filter(Boolean).join(' ')}
+              onDoubleClick={(e) => e.target === e.currentTarget && onNew?.(day)}
+              onDragOver={(e) => {
+                if (!from.current) return
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'move'
+                setOver(i)
+              }}
+              onDragLeave={(e) => e.currentTarget === e.target && setOver((o) => (o === i ? null : o))}
+              onDrop={(e) => (e.preventDefault(), drop(day))}
+            >
+              <button className="month-date" aria-label={new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)} onClick={() => onShowDay(day)}>
+                {day.getDate()}
+              </button>
+              {tasks && <DayTasks day={day} data={tasks.data} accounts={accounts} actions={tasks.actions} onOpen={tasks.onOpen} />}
+              {shown.map((o) => {
+                const allDay = isAllDay(o, day)
+                return (
+                  <button
+                    key={o.id}
+                    className={['event', 'month-event', allDay ? 'all-day-event' : 'timed', o.id === selected && 'selected', o.answer === 'declined' && 'declined', o.answer === 'tentative' && allDay && 'tentative', o.status === 'cancelled' && 'cancelled']
+                      .filter(Boolean)
+                      .join(' ')}
+                    style={eventStyle(colors(o))}
+                    title={[o.summary || t('Untitled event'), whenOf(o, day), o.location].filter(Boolean).join('\n')}
+                    draggable={movable(o)}
+                    onDragStart={(e) => {
+                      from.current = { id: o.id, day }
+                      e.dataTransfer.setData(DRAGGED, o.id)
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    onDragEnd={() => ((from.current = null), setOver(null))}
+                    onClick={() => onOpen(o)}
+                    onContextMenu={(e) => (e.preventDefault(), onMenu(o, e.clientX, e.clientY))}
+                  >
+                    {!allDay && <span className="event-when">{time.format(new Date(Math.max(msOf(o.start), startOfDay(day).getTime())))}</span>}
+                    <span className="event-title">{o.summary || t('Untitled event')}</span>
+                  </button>
+                )
+              })}
+              {shown.length < events.length && (
+                <button className="month-more" onClick={() => onShowDay(day)}>
+                  {t('{n} more', { n: events.length - shown.length })}
+                </button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** One occurrence in full, beside the calendar or in the day panel. */
 export function EventDetail({ id, color, version, actions, onClose }: { id: string; color: string; version?: number; actions?: EventActions; onClose: () => void }) {
   const [event, setEvent] = useState<CalendarEvent | null>(null)
@@ -485,7 +630,7 @@ export function EventDetail({ id, color, version, actions, onClose }: { id: stri
               {whenOf({ start: event.start, end: event.end ?? event.start, allDay: event.allDay }, at)}
               {event.repeats && (
                 <span className="event-detail-repeats">
-                  <Repeat size={12} /> {t('Repeats')}
+                  <Repeat size={12} /> {event.repeat ? ruleText(event.repeat, at) : t('Repeats')}
                 </span>
               )}
             </p>
@@ -697,7 +842,7 @@ export type CalendarHandle = {
 }
 
 /**
- * The calendar: a week, a day or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
+ * The calendar: a week, a day, a month or a fortnight's agenda of the calendars shown, the one in the middle of the view's period
  * to move back and ahead from, and the event opened beside it.
  */
 /** Tasks as the calendar shows them on their days: all of them, what changes them, and showing one in Tasks. */
@@ -815,6 +960,7 @@ export const CalendarView = forwardRef<
           return true
         case 'calendar-day':
         case 'calendar-week':
+        case 'calendar-month':
         case 'calendar-agenda':
           changeMode(id.slice('calendar-'.length) as Mode)
           return true
@@ -871,7 +1017,7 @@ export const CalendarView = forwardRef<
           </button>
         </div>
         <div className="segmented" role="group" aria-label={t('View')}>
-          {(['day', 'week', 'agenda'] as Mode[]).map((m) => (
+          {(['day', 'week', 'month', 'agenda'] as Mode[]).map((m) => (
             <button key={m} aria-pressed={mode === m} title={titled(t(MODES[m]), key(`calendar-${m}`))} onClick={() => changeMode(m)}>
               {t(MODES[m])}
             </button>
@@ -901,7 +1047,23 @@ export const CalendarView = forwardRef<
         </div>
       ) : (
         <div className="calendar-body">
-          {mode === 'agenda' ? (
+          {mode === 'month' ? (
+            <MonthGrid
+              days={days}
+              month={anchor.getMonth()}
+              occurrences={list}
+              colors={colors}
+              selected={selected}
+              onOpen={openOne}
+              onShowDay={(day) => (setAnchor(startOfDay(day)), changeMode('day'))}
+              onNew={writable.size ? (day) => actions.create(dayDraft(day), true) : undefined}
+              onMove={(o, start, end, allDay) => void actions.move(o, start, end, allDay)}
+              onMenu={(o, x, y) => (setSelected(o.id), setMenu({ occurrence: o, x, y }))}
+              movable={movable}
+              tasks={tasks}
+              accounts={accounts}
+            />
+          ) : mode === 'agenda' ? (
             <div className="agenda" role="list">
               {days.map((day) => {
                 const events = list.filter((o) => onDay(o, day))

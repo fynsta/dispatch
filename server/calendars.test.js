@@ -537,6 +537,21 @@ describe('writing to an account’s calendar', () => {
     expect(summaries(calendars.between(soon, soon + 48 * HOUR))).toEqual(['Lunch'])
   })
 
+  it('says how an event repeats, asks to change one and those after it only of one that repeats, and ends a rule as its times are given', async () => {
+    const [first, lunchShown] = calendars.between(soon, soon + 24 * HOUR)
+    expect(calendars.event(first.id)).toMatchObject({ repeats: true, repeat: 'FREQ=DAILY;COUNT=3' })
+    expect(calendars.event(lunchShown.id)).toMatchObject({ repeats: false, repeat: null })
+    await calendars.change(first.id, { summary: 'Later' }, { which: 'following' })
+    await calendars.create(calendars.writable()[0].id, { summary: 'Dentist', start: new Date(soon + 6 * HOUR).toISOString(), end: new Date(soon + 7 * HOUR).toISOString(), repeat: 'FREQ=WEEKLY;UNTIL=20991231' })
+    const dentist = calendars.between(soon, soon + 24 * HOUR).find((o) => o.summary === 'Dentist')
+    await calendars.change(dentist.id, { repeat: 'FREQ=MONTHLY;UNTIL=20991231' }, { which: 'following' })
+    expect(done).toEqual([
+      ['update', '/cal/home/standup.ics', first.start, expect.anything(), { summary: 'Later' }, 'following'],
+      ['create', expect.objectContaining({ repeat: expect.stringMatching(/^FREQ=WEEKLY;UNTIL=20991231T\d{6}Z$/) })],
+      ['update', '/cal/home/Dentist.ics', dentist.start, expect.anything(), { repeat: expect.stringMatching(/^FREQ=MONTHLY;UNTIL=20991231T\d{6}Z$/) }, 'all'],
+    ])
+  })
+
   it('answers an invitation in the calendar, found by its UID as an invitation in mail names it', async () => {
     const id = calendars.inCalendar('writer', 'lunch')
     expect(calendars.event(id)).toMatchObject({ summary: 'Lunch', mine: false, answer: 'needs-action' })

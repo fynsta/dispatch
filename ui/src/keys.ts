@@ -124,6 +124,7 @@ export const SHORTCUTS: Shortcut[] = [
   calendar('calendar-close', phrase('Close an event'), 'U'),
   calendar('calendar-day', phrase('Day'), 'D', '⌘1'),
   calendar('calendar-week', phrase('Week'), 'W', '⌘2'),
+  calendar('calendar-month', phrase('Month'), '⌘4'),
   calendar('calendar-agenda', phrase('Agenda'), 'A', '⌘3'),
   calendar('calendar-new', phrase('New event'), 'C'),
   calendar('calendar-edit', phrase('Edit an event'), 'E'),

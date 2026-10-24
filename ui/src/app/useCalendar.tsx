@@ -96,6 +96,7 @@ export function useCalendar({ accounts, settings, notify, setOverlay, openSettin
           { id: 'calendar-today', label: t('Today'), group: t('Calendar'), keys: k('calendar-today'), run: () => calendarView.current?.today() },
           { id: 'calendar-day', label: t('Day'), group: t('Calendar'), keys: k('calendar-day'), run: () => calendarView.current?.setMode('day') },
           { id: 'calendar-week', label: t('Week'), group: t('Calendar'), keys: k('calendar-week'), run: () => calendarView.current?.setMode('week') },
+          { id: 'calendar-month', label: t('Month'), group: t('Calendar'), keys: k('calendar-month'), run: () => calendarView.current?.setMode('month') },
           { id: 'calendar-agenda', label: t('Agenda'), group: t('Calendar'), keys: k('calendar-agenda'), run: () => calendarView.current?.setMode('agenda') },
         ]
       : [{ id: 'day-panel', label: dayShown ? t('Hide the day') : t('Show the day'), group: t('Calendar'), keys: k('day-panel'), run: () => toggleDay(threadId) }]),

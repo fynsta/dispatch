@@ -101,7 +101,8 @@ To show your change:
 3. Run it, then check the result before sending anything: read the printed driver result and the Mailpit list, and
    look at the contact sheet (one image, readable with your image viewer) for wrong states, leftover popups or
    captions out of step. Fix and run again until it is right.
-4. Send the user the `.mp4` and say in a line what it shows.
+4. Send the user the `.mp4` in the chat itself, as a file they can play there (where you can send files, such as with
+   `SendUserFile`), not only its path, and say in a line what it shows.
 
 For stills instead, such as the screenshots on the website, a driver calls `shot('<name>')` and `SHOTS=<folder>` saves
 each as `<name>.png`; `THEME=light` or `dark` and `SCALE=2` (Retina) set how they look, and `MEDIA=prefers-contrast:more` or `forced-colors:active` films them as with the system's contrast settings (`contrast.js`). Stills are

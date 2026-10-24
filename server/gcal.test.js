@@ -60,6 +60,7 @@ afterAll(() => server.close())
 const HOUR = 3600_000
 const soon = Math.ceil(Date.now() / HOUR) * HOUR + 24 * HOUR
 const iso = (ms) => new Date(ms).toISOString()
+const crlf = (lines) => lines.join('\r\n') + '\r\n'
 const account = { id: 'g1', kind: 'google', email: 'me@gmail.com', name: 'Me', calendar: { url: 'https://www.googleapis.com/calendar/v3' }, imap: {}, smtp: {} }
 
 // A weekly standup, in UTC so that its weeks are whole weeks of ms, with one occurrence moved and one cancelled, a lunch,
@@ -198,6 +199,36 @@ describe('writing to Google calendars', () => {
     expect(written[0]).toMatchObject({ method: 'PATCH', path: `/calendars/me@gmail.com/events/standup_${new Date(key).toISOString().replace(/[-:]/g, '').replace('.000', '')}`, body: { summary: 'Once' } })
     await gcal.update(account, calendar, resource, { start: iso(soon + 7 * 24 * HOUR + HOUR), end: iso(soon + 7 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'all' })
     expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { start: { dateTime: iso(soon + HOUR), timeZone: 'UTC' }, end: { dateTime: iso(soon + 2 * HOUR), timeZone: 'UTC' } } })
+  })
+
+  it('makes an event repeat, its times in a zone, and changes how one repeats keeping the dates it leaves out', async () => {
+    await gcal.create(account, calendar, { summary: 'Yoga', start: iso(soon), end: iso(soon + HOUR), allDay: false, repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(written[0].body).toMatchObject({ recurrence: ['RRULE:FREQ=WEEKLY;COUNT=3'], start: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } })
+    events['me@gmail.com'] = [{ ...standup, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=4', 'EXDATE:20300101T000000Z'] }]
+    const key = iso(soon + 7 * 24 * HOUR)
+    await gcal.update(account, calendar, { href: 'standup', key, was: { start: key, end: key }, repeats: true }, { repeat: 'FREQ=DAILY' }, { which: 'all' })
+    expect(written[1]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', body: { recurrence: ['RRULE:FREQ=DAILY', 'EXDATE:20300101T000000Z'] } })
+    await gcal.update(account, calendar, { href: 'standup', key, was: { start: key, end: key }, repeats: true }, { summary: 'Once', repeat: null }, { which: 'one' })
+    expect(written[2].body).toEqual({ summary: 'Once' })
+  })
+
+  it('changes an occurrence and those after it as Google does: the rule ends before it, and a new event repeats from it on', async () => {
+    const stamp = (ms) => iso(ms).replace(/[-:]/g, '').replace('.000', '')
+    const ics = crlf(['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:standup@google.com', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + HOUR / 4)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'END:VEVENT', 'END:VCALENDAR'])
+    const key = iso(soon + 14 * 24 * HOUR)
+    const resource = { href: 'standup', key, was: { start: key, end: iso(soon + 14 * 24 * HOUR + HOUR / 4) }, repeats: true, ics }
+    await gcal.update(account, calendar, resource, { summary: 'Standup, later', start: iso(soon + 14 * 24 * HOUR + HOUR), end: iso(soon + 14 * 24 * HOUR + 2 * HOUR), allDay: false }, { which: 'following' })
+    expect(written[0]).toMatchObject({ method: 'PATCH', path: '/calendars/me@gmail.com/events/standup', params: { sendUpdates: 'all' }, body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    expect(written[1]).toMatchObject({
+      method: 'POST',
+      path: '/calendars/me@gmail.com/events',
+      body: { summary: 'Standup, later', start: { dateTime: iso(soon + 14 * 24 * HOUR + HOUR), timeZone: 'UTC' }, recurrence: ['RRULE:FREQ=WEEKLY;COUNT=2'], attendees: [{ email: 'anna@example.com' }, { email: 'me@gmail.com' }] },
+    })
+    // Deleting them ends the rule before it, and from the first, the event goes.
+    await gcal.remove(account, calendar, resource, { which: 'following' })
+    expect(written[2]).toMatchObject({ method: 'PATCH', body: { recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${stamp(soon + 14 * 24 * HOUR - 1000)}`] } })
+    await gcal.remove(account, calendar, { ...resource, key: iso(soon) }, { which: 'following' })
+    expect(written[3]).toMatchObject({ method: 'DELETE', path: '/calendars/me@gmail.com/events/standup' })
   })
 
   it('deletes an occurrence or the event, and answers as the account, telling the organizer', async () => {

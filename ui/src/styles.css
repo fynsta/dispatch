@@ -5608,6 +5608,141 @@ summary {
   padding: 1px 6px;
 }
 
+/* A month: its weeks share the height, and each day shows what is on it, as much as fits. */
+.month {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.month-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+
+.month-head span {
+  padding: var(--s2) var(--s2) var(--s1);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.month-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.month-day {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px 4px;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.month-day:nth-child(7n + 1) {
+  border-left: 0;
+}
+
+/* The days its weeks take from the months beside it. */
+.month-day.other {
+  background: color-mix(in srgb, var(--chip) 45%, transparent);
+}
+
+.month-day.over {
+  background: var(--hover);
+}
+
+.month-date {
+  flex: none;
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: var(--pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.month-day.other .month-date {
+  color: var(--faint);
+}
+
+.month-date:hover {
+  background: var(--hover);
+}
+
+.month-day.today .month-date {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.month-event {
+  position: static;
+  flex: none;
+  width: 100%;
+  height: 18px;
+  padding: 0 6px;
+}
+
+/* A timed event is its time and title after a dot of its calendar's color; one all day, a bar of it. */
+.month-event.timed {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  padding-left: 2px;
+  border-left: 0;
+  background: none;
+}
+
+.month-event.timed:hover {
+  background: var(--hover);
+}
+
+.month-event.timed::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--event);
+}
+
+.month-event.timed .event-title {
+  font-weight: 500;
+}
+
+.month-event.timed .event-when {
+  flex: none;
+}
+
+.month-event[draggable='true'] {
+  cursor: grab;
+}
+
+.month-more {
+  flex: none;
+  align-self: flex-start;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.month-more:hover {
+  color: var(--fg);
+}
+
 .agenda {
   flex: 1;
   min-width: 0;
@@ -7405,6 +7540,25 @@ button.tag.label:hover {
   gap: var(--s3);
 }
 
+/* Which occurrences of a repeating event: the choices one under another, the first to pick on top and Cancel last, each
+   as wide as the sheet with its key at the end. */
+.sheet.confirm.which .confirm-actions {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: var(--s2);
+}
+
+.sheet.confirm.which .confirm-actions button {
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.sheet.confirm.which .confirm-actions .ghost {
+  border-color: var(--line);
+}
+
 /* Making and changing events: the line that reads a new one, the editor, and what the event view and the grid add. */
 .quick-event-read {
   display: flex;
@@ -7572,6 +7726,46 @@ button.tag.label:hover {
 .event-editor textarea {
   resize: vertical;
   min-height: 64px;
+}
+
+.event-repeat-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s1);
+}
+
+.event-editor .event-repeat-line :is(select, input) {
+  padding: 7px var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.event-editor .event-repeat-line > select:first-child {
+  margin-left: calc(-1 * var(--s2));
+}
+
+.event-editor .event-repeat-line :is(select, input):hover {
+  background: var(--chip);
+}
+
+.event-editor .event-repeat-line :is(select, input):focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.event-repeat-count {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.event-editor .event-repeat-count input {
+  width: 64px;
 }
 
 .event-when-line {

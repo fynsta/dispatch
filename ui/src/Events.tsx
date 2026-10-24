@@ -1,8 +1,8 @@
-import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Users, Video } from 'lucide-react'
+import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
 import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from './api'
-import { addDays, dayKey, hereZone, instantIn, linkOf, meetingName, msOf, startOfDay, wallOf, whenOf, type Occurrence } from './calendar'
+import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { Confirm } from './Confirm'
 import { locale, phrase, t, tn, tx } from './i18n'
@@ -13,12 +13,15 @@ import { parseEvent, type EventLine } from './times'
 /*
  * Making and changing events: a line that reads what it is given ("Lunch with Anna tomorrow 12:30 at Café Rosa"), the
  * whole editor, and what the calendar asks before changing or deleting, such as whether a change to a repeating event is
- * to this one or all of them. `useEventActions` holds the dialogs, for the calendar, the day beside the mail and the
- * palette to share.
+ * to this one, this one and those after it, or all of them. `useEventActions` holds the dialogs, for the calendar, the
+ * day beside the mail and the palette to share.
  */
 
 /** A new event's time, drawn while it is being made; `made` once it is, until the calendar shows it. */
 export type Pending = { start: string; end: string; made: boolean }
+
+/** Which occurrences of a repeating event a change is to: this one, this one and those after it, or all of them. */
+export type Which = 'one' | 'following' | 'all'
 
 export type EventActions = {
   /** A new event, from a line, or in the editor with what `draft` fills in. */
@@ -30,8 +33,8 @@ export type EventActions = {
    */
   remove: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, how?: { now?: boolean; then?: () => void }) => void
   answer: (o: Pick<Occurrence, 'id' | 'summary' | 'repeats'>, answer: 'accepted' | 'tentative' | 'declined') => void
-  /** Moves an occurrence, or changes how long it is, by dragging it. */
-  move: (o: Occurrence, start: Date, end: Date) => Promise<boolean>
+  /** Moves an occurrence, or changes how long it is, by dragging it; `allDay` to other days, all day still. */
+  move: (o: Occurrence, start: Date, end: Date, allDay?: boolean) => Promise<boolean>
   /** A copy of an event at another time, by dragging it with ⌥ held: once, in its calendar if it can have events. */
   copy: (o: Pick<Occurrence, 'id'>, start: Date, end: Date) => Promise<boolean>
   /** The editor, with a copy of an event filled in. */
@@ -50,11 +53,12 @@ export const REMINDERS: [number | 'none', string][] = [
   [1440, phrase('1 day before')],
 ]
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
-// What the calendar asks before changing a repeating event, by what it is to do.
+// What the calendar asks before changing a repeating event, by what it is to do; how it repeats is never one's alone.
 const ASKS = {
-  delete: [phrase('Delete {event}?'), phrase('It repeats. Delete this event alone, or every one of them?')],
-  move: [phrase('Move {event}?'), phrase('It repeats. Move this event alone, or every one of them?')],
-  change: [phrase('Change {event}?'), phrase('It repeats. Change this event alone, or every one of them?')],
+  delete: [phrase('Delete {event}?'), phrase('It repeats. Delete this event alone, this and the ones after it, or every one of them?')],
+  move: [phrase('Move {event}?'), phrase('It repeats. Move this event alone, this and the ones after it, or every one of them?')],
+  change: [phrase('Change {event}?'), phrase('It repeats. Change this event alone, this and the ones after it, or every one of them?')],
+  repeat: [phrase('Change how {event} repeats?'), phrase('Change it from this event on, or for every one of them?')],
 }
 
 /** The calendars events can be made in: an account's that it may write to, those shown first. */
@@ -98,7 +102,7 @@ export function peopleIn(text: string): Person[] {
     .filter((p) => /^[^\s@]+@[^\s@]+$/.test(p.address))
 }
 
-/** A line read as a draft: an hour, or the day, from its start. */
+/** A line read as a draft: an hour, or the day, from its start, and how it repeats. */
 function draftOf(line: EventLine): Partial<EventDraft> {
   if (!line.start || !line.end) return { summary: line.summary, location: line.location }
   return {
@@ -107,6 +111,7 @@ function draftOf(line: EventLine): Partial<EventDraft> {
     allDay: line.allDay,
     start: line.allDay ? dayKey(line.start) : line.start.toISOString(),
     end: line.allDay ? dayKey(line.end) : line.end.toISOString(),
+    ...(line.repeat && { repeat: line.repeat }),
   }
 }
 
@@ -190,6 +195,11 @@ export function QuickEvent({
                     <MapPin size={12} /> {line.location}
                   </span>
                 )}
+                {line.repeat && line.start && (
+                  <span className="muted">
+                    <Repeat size={12} /> {ruleText(line.repeat, line.start)}
+                  </span>
+                )}
               </div>
               {error ? (
                 <div className="palette-item danger" role="alert">
@@ -229,7 +239,15 @@ type Fields = {
   meeting: boolean
   /** A meeting link given, kept as a "Join:" line atop the notes, which the event view's Join takes. */
   link: string
+  /** How it repeats, without its end: '' for not at all, KEPT for a way the editor can't show, kept as it is. */
+  repeat: string
+  ends: 'never' | 'on' | 'after'
+  /** The last day it repeats on, and how many times, as `ends` says. */
+  until: string
+  count: number
 }
+
+const KEPT = 'kept'
 
 function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
@@ -240,6 +258,8 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
   const notes = given ? (source!.description ?? '').replace(joinLine(event!.meeting!), '').trim() : (source?.description ?? '')
   const allDay = Boolean(source?.allDay)
   const start = source?.start ? new Date(msOf(source.start)) : nextHour
+  const rule = event ? event.repeat : (draft?.repeat ?? null)
+  const ending = rule ? endOf(rule) : null
   const end = source?.end ? new Date(msOf(source.end)) : allDay ? addDays(start, 1) : new Date(start.getTime() + 3600_000)
   // An all-day event ends the day after its last, which the editor shows as its last day.
   const [from, to] = allDay
@@ -266,7 +286,19 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
     reminder: event ? (event.reminder ?? 'none') : (draft?.reminder ?? 10),
     meeting: false,
     link: given ? event!.meeting! : '',
+    repeat: rule ? withoutEnd(rule) : event?.repeats ? KEPT : '',
+    ends: ending ? ('count' in ending ? 'after' : 'on') : 'never',
+    until: ending && 'until' in ending ? ending.until : dayKey(addDays(start, 28)),
+    count: ending && 'count' in ending ? ending.count : 10,
   }
+}
+
+/** How the fields repeat, as a rule with its end; null for not at all, and undefined when it is kept as it was. */
+function ruleFrom(fields: Fields) {
+  if (fields.repeat === KEPT) return undefined
+  if (!fields.repeat) return null
+  const end = fields.ends === 'on' ? `;UNTIL=${fields.until.replace(/-/g, '')}` : fields.ends === 'after' ? `;COUNT=${Math.max(1, Math.round(fields.count) || 1)}` : ''
+  return `${fields.repeat}${end}`
 }
 
 /** The fields as a draft: the times as instants, or days all day. */
@@ -285,6 +317,7 @@ function draftFrom(fields: Fields): EventDraft {
     guests: peopleIn(fields.guests),
     reminder: fields.reminder,
     ...(fields.meeting && { meeting: true }),
+    ...(ruleFrom(fields) !== undefined && { repeat: ruleFrom(fields) }),
   }
 }
 
@@ -306,6 +339,7 @@ function changes(before: EventDraft, after: EventDraft): Partial<EventDraft> {
   if (before.guests.map((g) => g.address).join() !== after.guests.map((g) => g.address).join()) patch.guests = after.guests
   if (before.reminder !== after.reminder) patch.reminder = after.reminder
   if (after.meeting) patch.meeting = true
+  if (before.repeat !== after.repeat && after.repeat !== undefined) patch.repeat = after.repeat
   return patch
 }
 
@@ -354,6 +388,7 @@ export function EventEditor({
     if (fields.link.trim() && !linkOf(fields.link)) return setError(t('The meeting link is not a web address.'))
     const after = draftFrom(fields)
     if (msOf(after.end) < msOf(after.start)) return setError(t('The event ends before it starts.'))
+    if (fields.repeat && fields.repeat !== KEPT && fields.ends === 'on' && fields.until < fields.startDate) return setError(t('It stops repeating before it starts.'))
     setBusy(true)
     setError(null)
     try {
@@ -484,6 +519,7 @@ export function EventEditor({
           </>,
           'event-row-when',
         )}
+        {row(<Repeat size={16} />, <RepeatField fields={fields} onChange={(changed) => (setFields((f) => ({ ...f, ...changed })), setError(null))} />, 'event-row-repeat')}
         {row(<MapPin size={16} />, <input aria-label={t('Where')} placeholder={t('Add a place or link')} value={fields.location} onChange={(e) => set('location', e.target.value)} />)}
         {(!event || event.mine) && row(<Users size={16} />, <AddressInput label={t('Guests')} placeholder={t('Add guests')} value={fields.guests} onChange={(v) => set('guests', v)} />)}
         {row(
@@ -542,36 +578,91 @@ export function EventEditor({
   )
 }
 
-/** Asks whether to change or delete this occurrence of a repeating event or all of them: T this one, A all, Esc neither. */
-export function Which({ title, question, onPick, onClose }: { title: string; question: string; onPick: (which: 'one' | 'all') => void; onClose: () => void }) {
-  const one = useRef<HTMLButtonElement>(null)
-  useEffect(() => one.current?.focus(), [])
+/** The editor's row for how an event repeats: how often, from its start, and until when. */
+function RepeatField({ fields, onChange }: { fields: Fields; onChange: (changed: Partial<Fields>) => void }) {
+  const start = new Date(`${fields.startDate}T00:00:00`)
+  const choices = repeatChoices(start)
+  // A rule the choices say too shows as that choice, one they don't as itself.
+  const chosen = choices.find(([rule]) => fields.repeat && fields.repeat !== KEPT && sameRule(rule, fields.repeat, start))?.[0] ?? fields.repeat
+  const own = chosen && chosen !== KEPT && !choices.some(([rule]) => rule === chosen) ? [[chosen, ruleText(chosen, start)] as [string, string]] : []
+  return (
+    <div className="event-repeat-line">
+      <select aria-label={t('Repeat')} value={chosen} onChange={(e) => onChange({ repeat: e.target.value })}>
+        <option value="">{t('Doesn’t repeat')}</option>
+        {fields.repeat === KEPT && <option value={KEPT}>{t('Repeats as set elsewhere')}</option>}
+        {[...choices, ...own].map(([rule, label]) => (
+          <option key={rule} value={rule}>
+            {label}
+          </option>
+        ))}
+      </select>
+      {fields.repeat && fields.repeat !== KEPT && (
+        <>
+          <select aria-label={t('Ends')} value={fields.ends} onChange={(e) => onChange({ ends: e.target.value as Fields['ends'] })}>
+            <option value="never">{t('Forever')}</option>
+            <option value="on">{t('Until')}</option>
+            <option value="after">{t('For')}</option>
+          </select>
+          {fields.ends === 'on' && <input type="date" aria-label={t('Last day')} value={fields.until} min={fields.startDate} onChange={(e) => e.target.value && onChange({ until: e.target.value })} />}
+          {fields.ends === 'after' && (
+            <label className="event-repeat-count">
+              <input type="number" aria-label={t('Times')} min={1} max={999} value={fields.count} onChange={(e) => onChange({ count: Number(e.target.value) })} /> {tn(fields.count, 'time', 'times')}
+            </label>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Asks which occurrences of a repeating event to change or delete: T this one, F this one and those after it, A all of
+ * them, Esc none; `offered` leaves some out, as how it repeats is never one occurrence's alone.
+ */
+export function Which({
+  title,
+  question,
+  offered = ['one', 'following', 'all'],
+  onPick,
+  onClose,
+}: {
+  title: string
+  question: string
+  offered?: Which[]
+  onPick: (which: Which) => void
+  onClose: () => void
+}) {
+  const first = useRef<HTMLButtonElement>(null)
+  useEffect(() => first.current?.focus(), [])
   // Picked before it closes, which would otherwise say neither was.
-  const pick = (which: 'one' | 'all') => (onPick(which), onClose())
+  const pick = (which: Which) => (onPick(which), onClose())
+  const KEYS: Record<string, Which> = { t: 'one', f: 'following', a: 'all' }
   function onKeyDown(e: KeyboardEvent) {
-    const key = e.key.toLowerCase()
+    const which = KEYS[e.key.toLowerCase()]
     if (e.key === 'Escape') onClose()
-    else if (key === 't') pick('one')
-    else if (key === 'a') pick('all')
+    else if (which && offered.includes(which)) pick(which)
     else return
     e.preventDefault()
     e.stopPropagation()
   }
+  const button = (which: Which, label: string, key: string) =>
+    offered.includes(which) && (
+      <button ref={which === offered[0] ? first : undefined} className={which === offered[0] ? 'primary' : 'ghost'} onClick={() => pick(which)}>
+        {label} <kbd>{key}</kbd>
+      </button>
+    )
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <div className="sheet confirm" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className="sheet confirm which" role="alertdialog" aria-label={title} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <h2>{title}</h2>
         <p className="muted">{question}</p>
         <div className="confirm-actions">
           <button className="ghost" onClick={onClose}>
             {t('Cancel')} <kbd>Esc</kbd>
           </button>
-          <button className="ghost" onClick={() => pick('all')}>
-            {t('All events')} <kbd>A</kbd>
-          </button>
-          <button ref={one} className="primary" onClick={() => pick('one')}>
-            {t('This event')} <kbd>T</kbd>
-          </button>
+          {button('all', t('All events'), 'A')}
+          {button('following', t('This and following'), 'F')}
+          {button('one', t('This event'), 'T')}
         </div>
       </div>
     </div>
@@ -581,7 +672,7 @@ export function Which({ title, question, onPick, onClose }: { title: string; que
 type Dialog =
   | { name: 'quick' }
   | { name: 'editor'; event: CalendarEvent | null; draft: (Partial<EventDraft> & { calendar?: string }) | null }
-  | { name: 'which'; title: string; question: string; onPick: (which: 'one' | 'all') => void; onCancel: () => void }
+  | { name: 'which'; title: string; question: string; offered?: Which[]; onPick: (which: Which) => void; onCancel: () => void }
   | { name: 'confirm'; title: string; detail: string; confirm: string; onConfirm: () => void }
 
 /**
@@ -608,11 +699,21 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
   const named = (o: { summary: string }) => t('“{summary}”', { summary: o.summary || t('Untitled event') })
   const failed = (what: string) => (e: unknown) => notify(`${what}: ${(e as Error).message}`)
 
-  /** Runs `act` for this occurrence or all, asking first for a repeating one; what `act` does, or false when not asked to. */
-  const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: 'one' | 'all') => T): Promise<T | false> =>
+  /**
+   * Runs `act` for this occurrence, those from it on, or all, asking first for a repeating one; what `act` does, or false
+   * when not asked to. A change to how it repeats is from this one on or to all.
+   */
+  const which = <T,>(o: { summary: string; repeats: boolean }, ask: keyof typeof ASKS, act: (which: Which) => T): Promise<T | false> =>
     o.repeats
       ? new Promise((resolve) =>
-          setDialog({ name: 'which', title: t(ASKS[ask][0], { event: named(o) }), question: t(ASKS[ask][1]), onPick: (w) => resolve(act(w)), onCancel: () => resolve(false) }),
+          setDialog({
+            name: 'which',
+            title: t(ASKS[ask][0], { event: named(o) }),
+            question: t(ASKS[ask][1]),
+            ...(ask === 'repeat' && { offered: ['following', 'all'] as Which[] }),
+            onPick: (w) => resolve(act(w)),
+            onCancel: () => resolve(false),
+          }),
         )
       : Promise.resolve(act('all'))
 
@@ -676,7 +777,7 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
             })
           }
           const guests = event.mine && event.attendees.some((a) => a.address !== event.organizer?.address)
-          const go = (w: 'one' | 'all') =>
+          const go = (w: Which) =>
             api(`event?${query({ id: o.id, which: w })}`, undefined, 'DELETE')
               .then(() => {
                 notify(guests ? t('Deleted {event}, and told its guests', { event: named(event) }) : t('Deleted {event}', { event: named(event) }))
@@ -698,10 +799,14 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
       api('event/answer', { id: o.id, answer })
         .then(() => notify(t(SAID[answer], { event: named(o) })))
         .catch(failed(t('The invitation was not answered'))),
-    move: (o, start, end) =>
+    move: (o, start, end, allDay = false) =>
       which(o, 'move', (w) =>
-        api('event', { id: o.id, which: w, start: start.toISOString(), end: end.toISOString(), allDay: false }, 'PATCH')
-          .then(() => (notify(t('Moved {event} to {when}', { event: named(o), when: new Intl.DateTimeFormat(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start) })), true))
+        api('event', { id: o.id, which: w, ...(allDay ? { start: dayKey(start), end: dayKey(end) } : { start: start.toISOString(), end: end.toISOString() }), allDay }, 'PATCH')
+          .then(() => {
+            const when = new Intl.DateTimeFormat(locale(), allDay ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start)
+            notify(t('Moved {event} to {when}', { event: named(o), when }))
+            return true
+          })
           .catch((e) => (failed(t('The event was not moved'))(e), false)),
       ).then(Boolean),
     copy: (o, start, end) =>
@@ -714,7 +819,11 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
         .catch((e) => (failed(t('The event was not copied'))(e), false)),
     duplicate: (id) =>
       opened(id)
-        .then((event) => (writableOf(calendars).length ? setDialog({ name: 'editor', event: null, draft: copyOf(event) }) : notify(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.'))))
+        .then((event) =>
+          writableOf(calendars).length
+            ? setDialog({ name: 'editor', event: null, draft: { ...copyOf(event), ...(event.repeat && { repeat: event.repeat }) } })
+            : notify(t('No calendar can have events yet: ⌘K → Manage calendars shows an account’s.')),
+        )
         .catch(failed(t('The event could not be opened'))),
   }
 
@@ -732,17 +841,17 @@ export function useEventActions({ calendars, accounts, notify }: { calendars: Ca
           const event = dialog.event
           if (!event) return make(calendar, draft)
           if (!Object.keys(patch).length) return
-          const save = (w: 'one' | 'all') =>
+          const save = (w: Which) =>
             api('event', { id: event.id, which: w, ...patch }, 'PATCH')
               .then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
               .catch(failed(t('The event was not saved')))
           // Asked once the editor has closed, since it closes on saving.
-          if (event.repeats) setTimeout(() => which(event, 'change', save))
+          if (event.repeats) setTimeout(() => which(event, 'repeat' in patch ? 'repeat' : 'change', save))
           else await api('event', { id: event.id, which: 'all', ...patch }, 'PATCH').then(() => notify(t('Saved {event}', { event: named({ summary: draft.summary }) })))
         }}
       />
     ) : dialog?.name === 'which' ? (
-      <Which title={dialog.title} question={dialog.question} onPick={dialog.onPick} onClose={() => (dialog.onCancel(), close())} />
+      <Which title={dialog.title} question={dialog.question} offered={dialog.offered} onPick={dialog.onPick} onClose={() => (dialog.onCancel(), close())} />
     ) : dialog?.name === 'confirm' ? (
       <Confirm title={dialog.title} detail={dialog.detail} confirm={dialog.confirm} cancel={t('Cancel')} danger onConfirm={dialog.onConfirm} onClose={close} />
     ) : null

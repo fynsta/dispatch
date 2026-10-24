@@ -7,7 +7,7 @@ import { calendarChoices, listAccounts, saveCalendarChoices } from './accounts.j
 import * as caldav from './caldav.js'
 import * as gcal from './gcal.js'
 import * as mscal from './mscal.js'
-import { answerIn, changeEvent, guestsOf, newEvent, NO_ALARM, organizes, withoutOccurrence } from './events.js'
+import { answerIn, changeEvent, endingBefore, guestsOf, newEvent, NO_ALARM, organizes, splitEvent, untilFor, withoutOccurrence } from './events.js'
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import { replyTo, requestFor } from './invite.js'
 import * as log from './log.js'
@@ -519,6 +519,8 @@ export function event(id) {
     end: occurrence.end,
     allDay: occurrence.allDay,
     repeats: Boolean(first(occurrence.event, 'RRULE') || first(occurrence.event, 'RECURRENCE-ID')),
+    // How it repeats: its series' rule, or the one Graph gives a series, which mscal.js keeps with each occurrence.
+    repeat: first(read.events.find((e) => text(e, 'UID') === name.uid && !first(e, 'RECURRENCE-ID')) ?? occurrence.event, 'RRULE')?.value ?? (text(occurrence.event, mscal.RULE) || null),
     url: text(occurrence.event, 'URL') || null,
     meeting: meetingLink(occurrence.event),
   }
@@ -764,7 +766,7 @@ export const writable = () => list().filter((c) => c.writable && c.source !== SU
  */
 export async function create(calendarId, draft) {
   const { calendar, account, writer } = writerFor(calendarId)
-  const result = await writer.create(account, calendar, draft)
+  const result = await writer.create(account, calendar, ruled(draft, draft))
   log.info('calendars: event made', { calendar: calendarId })
   await refresh(calendarId)
   const made = data()
@@ -800,19 +802,27 @@ export function occurrenceOf(calendarId, uid) {
 /** Whether a calendar was fetched the last time it was asked for: one that failed has its error kept. */
 export const fetched = (id) => Boolean(calendarRow(id)?.checked) && !calendarRow(id)?.error
 
-/** Changes an occurrence, `which` 'one' or 'all' of a repeating event's; returns { mail }. */
+/** A draft whose rule ends as its times are given (see untilFor), those of `event` where the draft gives none. */
+const ruled = (draft, event) =>
+  draft.repeat ? { ...draft, repeat: untilFor(draft.repeat, { allDay: draft.allDay ?? event.allDay, zone: draft.timeZone ?? event.timeZone }) } : draft
+
+/**
+ * Changes an occurrence: of a repeating event's, `which` 'one' changes it alone, 'following' it and those after it, 'all'
+ * every one; returns { mail }.
+ */
 export async function change(id, patch, { which = 'all' } = {}) {
   const resource = resourceFor(id)
+  const read = event(id)
   // As in Google and Outlook, only its organizer changes an event; a guest answers it.
-  if (!event(id).mine) throw new Error('Only its organizer can change this event. You can answer it, or copy it into your own calendar.')
+  if (!read.mine) throw new Error('Only its organizer can change this event. You can answer it, or copy it into your own calendar.')
   const { calendar, account, writer } = writerFor(resource.calendar)
-  const result = await writer.update(account, calendar, resource, patch, { which })
+  const result = await writer.update(account, calendar, resource, ruled(patch, read), { which: resource.repeats ? which : 'all' })
   log.info('calendars: event changed', { calendar: calendar.id, which })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
 }
 
-/** Deletes an occurrence, or all of a repeating event's; returns { mail }. */
+/** Deletes an occurrence; of a repeating event's, `which` as `change` has it; returns { mail }. */
 export async function remove(id, { which = 'all', untold = [] } = {}) {
   const resource = resourceFor(id)
   // An invitation is declined rather than deleted, as Google and Outlook do, unless it was called off.
@@ -820,7 +830,7 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
   if (!read.mine && !read.cancelled) throw new Error('Only its organizer can delete this event. Answer No to decline it.')
   const { calendar, account, writer } = writerFor(resource.calendar)
   // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
-  const result = await writer.remove(account, calendar, resource, { which, untold })
+  const result = await writer.remove(account, calendar, resource, { which: resource.repeats ? which : 'all', untold })
   log.info('calendars: event deleted', { calendar: calendar.id, which, untold: untold.length })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
@@ -885,6 +895,20 @@ async function davCreate(account, calendar, draft) {
 }
 
 async function davUpdate(account, calendar, resource, patch, { which }) {
+  // From an occurrence on, the event ends before it and another takes over, made beside it, whose guests are asked to it.
+  const split = which === 'following' && splitEvent(resource.ics, resource, patch, { organizer: meOf(account) })
+  if (split) {
+    await caldav.put(account, absoluteHref(calendar, resource.href), split.ics, { etag: resource.etag, create: false })
+    await caldav.put(account, caldav.hrefFor(calendar.remote, split.made.uid), split.made.ics)
+    if (!organizes(split.ics, resource.uid, account.email)) return { mail: [] }
+    return {
+      mail: [
+        ...(await invitations(account, calendar, split.ics, resource.uid, { guests: guestsOf(split.ics, resource.uid, account.email) })),
+        ...(await invitations(account, calendar, split.made.ics, split.made.uid, { guests: guestsOf(split.made.ics, split.made.uid, account.email) })),
+      ],
+    }
+  }
+  if (which === 'following') which = 'all'
   const before = guestsOf(resource.ics, resource.uid, account.email)
   const { ics, moved } = changeEvent(resource.ics, resource, patch, { which, organizer: meOf(account) })
   await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
@@ -897,6 +921,13 @@ async function davUpdate(account, calendar, resource, patch, { which }) {
 }
 
 async function davRemove(account, calendar, resource, { which, untold = [] }) {
+  // From an occurrence on, the event ends before it; guests hear of it as a change to the event, as it is.
+  const ended = which === 'following' && endingBefore(resource.ics, resource)
+  if (ended) {
+    await caldav.put(account, absoluteHref(calendar, resource.href), ended, { etag: resource.etag, create: false })
+    if (!organizes(ended, resource.uid, account.email)) return { mail: [] }
+    return { mail: await invitations(account, calendar, ended, resource.uid, { guests: guestsOf(ended, resource.uid, account.email).filter((g) => !untold.includes(g.address)) }) }
+  }
   const ics = resource.repeats && which === 'one' ? withoutOccurrence(resource.ics, resource) : null
   if (ics) await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   else await caldav.remove(account, absoluteHref(calendar, resource.href), { etag: resource.etag, create: false })

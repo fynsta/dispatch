@@ -5,6 +5,7 @@ export default {
   'Not answered yet': 'Noch nicht geantwortet',
   Day: 'Tag',
   Week: 'Woche',
+  Month: 'Monat',
   Agenda: 'Agenda',
   'Untitled event': 'Ereignis ohne Titel',
   'Invitation: {summary}': 'Einladung: {summary}',
@@ -38,4 +39,5 @@ export default {
   'Edit…': 'Bearbeiten…',
   'Duplicate…': 'Duplizieren…',
   'Get a booking link': 'Buchungslink holen',
+  '{n} more': '{n} weitere',
 }

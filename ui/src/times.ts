@@ -193,8 +193,8 @@ export function describe(date: Date, now = new Date()) {
   return `${date.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year })}, ${time}`
 }
 
-/** A new event as a line types it: what, when, for how long and where. */
-export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean }
+/** A new event as a line types it: what, when, for how long, where, and how it repeats (see repeatIn), or null. */
+export type EventLine = { summary: string; location: string; start: Date | null; end: Date | null; allDay: boolean; repeat: string | null }
 
 // In German as well: "für 1 Std", "für eine halbe Stunde", "von 10 bis 11:30 Uhr", "ganztägig", "um 12", "bei Rosa".
 const LENGTH = / (?:for|für) (\d+(?:[.,]\d+)?|an?|half an?|(?:eine )?halbe|eine[mnr]?) ?(m|min\.?|mins?|minutes?|minuten?|h|hrs?|hours?|std\.?|stunden?|d|days?|tage?n?)(?= |$)/
@@ -210,7 +210,11 @@ const PLACES = new Set(['at', 'bei'])
  * time of day it is all day; without a length an hour, or the day. Its start is null until the line gives a time.
  */
 export function parseEvent(input: string, now = new Date()): EventLine {
-  let text = ` ${input.replace(/\s+/g, ' ').trim()} `
+  const typed = input.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  // "Every week" makes it repeat; "Daily standup" is its name.
+  const found = repeatIn(typed)
+  const repeat = found.repeat && !(found.rest.length === typed.length - 1 && found.rest.join(' ') === typed.slice(1).join(' ') && !EVERY_WORD.test(typed[0].toLowerCase())) ? found.repeat : null
+  let text = ` ${(repeat ? found.rest : typed).join(' ')} `
   let length: number | null = null
   let until: string | null = null
   let allDay = false
@@ -254,7 +258,7 @@ export function parseEvent(input: string, now = new Date()): EventLine {
   const at = rest.findLastIndex((w, i) => i > 0 && (PLACES.has(w.toLowerCase()) || w === '@' || (w.startsWith('@') && w.length > 1)))
   const place = at < 0 ? [] : rest[at].length > 1 && rest[at].startsWith('@') ? [rest[at].slice(1), ...rest.slice(at + 1)] : rest.slice(at + 1)
   const what = at < 0 ? rest : rest.slice(0, at)
-  return { summary: what.join(' '), location: place.join(' '), start, end, allDay }
+  return { summary: what.join(' '), location: place.join(' '), start, end, allDay, repeat }
 }
 
 /**

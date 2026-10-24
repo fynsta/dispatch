@@ -83,7 +83,7 @@ const GROUPS: [string, Line[], 'typed'?][] = [
       [['calendar-today'], phrase('Today')],
       [['calendar-next', 'calendar-previous'], phrase('Next / previous event, also ↓ / ↑')],
       [['calendar-open', 'calendar-close'], phrase('Open / close an event, also ↵ / Esc')],
-      [['calendar-day', 'calendar-week', 'calendar-agenda'], phrase('Day / week / agenda')],
+      [['calendar-day', 'calendar-week', 'calendar-month', 'calendar-agenda'], phrase('Day / week / month / agenda')],
     ],
   ],
   [

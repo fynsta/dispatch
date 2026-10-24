@@ -13,7 +13,7 @@ import type { TaskMode } from './tasks'
  *   dispatch://open?account=…&folder=…                           an inbox or folder; without either, every inbox
  *   dispatch://message?id=…&account=…                            the conversation of the message with that Message-ID
  *   dispatch://people                                            People
- *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week or agenda
+ *   dispatch://calendar?date=…&view=…                            the calendar, at a day (today without one): day, week, month or agenda
  *   dispatch://event?title=…&start=…&end=…&location=…&notes=…    the editor, with a new event filled in
  *   dispatch://tasks?view=…                                      Tasks: today, upcoming, anytime or lists (today without one)
  *   dispatch://task?title=…&due=…&notes=…&list=…                 the line that makes a task, filled in
@@ -78,7 +78,7 @@ export function parseLink(url: string): AppLink | null {
   if (action.toLowerCase() === 'people') return { action: 'people' }
   if (action.toLowerCase() === 'calendar') {
     const view = params.get('view')?.toLowerCase()
-    return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'agenda' ? view : null }
+    return { action: 'calendar', date: dayOf(params.get('date') ?? ''), view: view === 'day' || view === 'week' || view === 'month' || view === 'agenda' ? view : null }
   }
   if (action.toLowerCase() === 'event') return { action: 'event', draft: eventDraft(params) }
   if (action.toLowerCase() === 'tasks') {

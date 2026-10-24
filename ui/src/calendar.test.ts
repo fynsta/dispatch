@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysOf, dayKey, firstDayOfWeek, instantIn, isAllDay, layoutDay, onDay, step, titleOf, wallOf, whenOf, type Occurrence } from './calendar'
+import { daysOf, dayKey, endOf, firstDayOfWeek, instantIn, isAllDay, layoutDay, onDay, repeatChoices, ruleText, sameRule, step, titleOf, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 
 // The tests keep this Mac in Berlin.
 const at = (local: string) => new Date(local).toISOString()
@@ -44,6 +44,61 @@ describe('days', () => {
   it('titles each view', () => {
     expect(titleOf('day', [day])).toMatch(/Thursday, (22 October|October 22), 2026/)
     expect(titleOf('week', daysOf('week', day, 1))).toMatch(/19.*25.*2026/)
+  })
+})
+
+describe('months', () => {
+  it('shows the whole weeks a month is in, and moves a month at a time, keeping the day or the month’s last', () => {
+    const october = daysOf('month', day, 1)
+    expect(october).toHaveLength(35)
+    expect([dayKey(october[0]), dayKey(october.at(-1)!)]).toEqual(['2026-09-28', '2026-11-01'])
+    // February 2027 starts on a Monday and has four whole weeks.
+    expect(daysOf('month', new Date(2027, 1, 10), 1)).toHaveLength(28)
+    expect(daysOf('month', new Date(2026, 7, 10), 1)).toHaveLength(42)
+    expect(dayKey(step('month', new Date(2027, 0, 31), 1))).toBe('2027-02-28')
+    expect(dayKey(step('month', day, -1))).toBe('2026-09-22')
+    expect(titleOf('month', october)).toBe('October 2026')
+  })
+})
+
+describe('repeating', () => {
+  const thursday = new Date(2026, 9, 22)
+
+  it('offers the usual ways from the start: its weekday, its day of the month, its weekday that month', () => {
+    expect(repeatChoices(thursday)).toEqual([
+      ['FREQ=DAILY', 'Every day'],
+      ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'Every weekday'],
+      ['FREQ=WEEKLY', 'Every week on Thursday'],
+      ['FREQ=WEEKLY;INTERVAL=2', 'Every 2 weeks on Thursday'],
+      ['FREQ=MONTHLY', 'Every month on day 22'],
+      ['FREQ=MONTHLY;BYDAY=4TH', 'Every month on the fourth Thursday'],
+      ['FREQ=YEARLY', 'Every year on October 22'],
+    ])
+    expect(repeatChoices(new Date(2026, 9, 29))[5]).toEqual(['FREQ=MONTHLY;BYDAY=-1TH', 'Every month on the last Thursday'])
+  })
+
+  it('knows a rule that says what the start says already, however it ends', () => {
+    expect(sameRule('FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=TH;INTERVAL=1;WKST=MO;COUNT=4', thursday)).toBe(true)
+    expect(sameRule('FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=MO', thursday)).toBe(false)
+    expect(sameRule('FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR', thursday)).toBe(true)
+    expect(sameRule('FREQ=MONTHLY', 'FREQ=MONTHLY;BYMONTHDAY=22', thursday)).toBe(true)
+  })
+
+  it('says a rule in words, with how it ends', () => {
+    expect(ruleText('FREQ=WEEKLY;COUNT=10', thursday)).toBe('Every week on Thursday, 10 times')
+    expect(ruleText('FREQ=WEEKLY;BYDAY=MO,WE', thursday)).toBe('Every week on Monday and Wednesday')
+    expect(ruleText('FREQ=WEEKLY;INTERVAL=3;BYDAY=FR', thursday)).toBe('Every 3 weeks on Friday')
+    expect(ruleText('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630', thursday)).toBe('Every month on the second Tuesday, until Jun 30, 2027')
+    expect(ruleText('FREQ=DAILY;INTERVAL=2;COUNT=1', thursday)).toBe('Every 2 days, once')
+    expect(ruleText('FREQ=YEARLY;INTERVAL=2', thursday)).toBe('Every 2 years')
+  })
+
+  it('reads how a rule ends, a time in UTC as its day here', () => {
+    expect(endOf('FREQ=DAILY;COUNT=3')).toEqual({ count: 3 })
+    expect(endOf('FREQ=DAILY;UNTIL=20261231')).toEqual({ until: '2026-12-31' })
+    expect(endOf('FREQ=DAILY;UNTIL=20261231T225959Z')).toEqual({ until: '2026-12-31' })
+    expect(endOf('FREQ=DAILY')).toBeNull()
+    expect(withoutEnd('FREQ=DAILY;UNTIL=20261231;INTERVAL=2')).toBe('FREQ=DAILY;INTERVAL=2')
   })
 })
 

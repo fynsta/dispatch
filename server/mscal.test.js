@@ -22,6 +22,8 @@ let asked
 let base
 // Events Graph gives by their ID, as /me/events/<id>: series, and occurrences changed alone.
 let stored
+// The occurrences of the standup series, as /instances lists them.
+let instances = []
 // Writes are kept in `written`, as { method, path, body }, and answered as Graph does.
 let written = []
 const server = createServer(async (req, res) => {
@@ -37,6 +39,7 @@ const server = createServer(async (req, res) => {
   asked.push({ path: url.pathname, params: Object.fromEntries(url.searchParams), prefer: req.headers.prefer, auth: req.headers.authorization })
   const byId = url.pathname.match(/^\/me\/events\/([^/]+)$/)
   if (byId && stored[decodeURIComponent(byId[1])]) return send(200, stored[decodeURIComponent(byId[1])])
+  if (url.pathname === '/me/events/standup-series/instances') return send(200, { value: instances })
   if (url.pathname === '/me/events/standup-series')
     return send(200, { id: 'standup-series', start: graphTime(soon), end: graphTime(soon + HOUR / 4), recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon), numberOfOccurrences: 4 } } })
   if (url.pathname === '/me/calendars') return send(200, { value: list })
@@ -254,6 +257,57 @@ describe('writing to Microsoft calendars', () => {
       { method: 'DELETE', path: '/me/events/standup-series', body: null },
       { method: 'POST', path: '/me/events/standup-series/tentativelyAccept', body: { sendResponse: true } },
     ])
+  })
+
+  it('makes a series from a rule, and gives a series’ rule back as one', () => {
+    expect(mscal.recurrenceOf('FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261231T225959Z', '2026-11-02', 'Europe/Berlin')).toEqual({
+      pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday'], firstDayOfWeek: 'monday' },
+      range: { type: 'endDate', startDate: '2026-11-02', endDate: '2026-12-31', recurrenceTimeZone: 'Europe/Berlin' },
+    })
+    expect(mscal.recurrenceOf('FREQ=MONTHLY;BYDAY=-1FR;COUNT=6', '2026-11-27', 'UTC')).toEqual({
+      pattern: { type: 'relativeMonthly', interval: 1, daysOfWeek: ['friday'], index: 'last' },
+      range: { type: 'numbered', startDate: '2026-11-27', numberOfOccurrences: 6, recurrenceTimeZone: 'UTC' },
+    })
+    expect(mscal.recurrenceOf('FREQ=YEARLY;INTERVAL=2', '2026-03-14', 'UTC').pattern).toEqual({ type: 'absoluteYearly', interval: 2, dayOfMonth: 14, month: 3 })
+    expect(mscal.ruleFrom({ pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday'] }, range: { type: 'noEnd', startDate: '2026-11-02' } })).toBe('FREQ=WEEKLY;INTERVAL=2')
+    expect(mscal.ruleFrom({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'friday'] }, range: { type: 'numbered', startDate: '2026-11-02', numberOfOccurrences: 8 } })).toBe('FREQ=WEEKLY;BYDAY=MO,FR;COUNT=8')
+    expect(mscal.ruleFrom({ pattern: { type: 'relativeMonthly', interval: 1, daysOfWeek: ['tuesday'], index: 'second' }, range: { type: 'endDate', startDate: '2026-11-10', endDate: '2027-06-30' } })).toBe('FREQ=MONTHLY;BYDAY=2TU;UNTIL=20270630')
+    expect(mscal.ruleFrom({ pattern: { type: 'absoluteMonthly', interval: 1, dayOfMonth: 10 }, range: { type: 'noEnd', startDate: '2026-11-10' } })).toBe('FREQ=MONTHLY')
+  })
+
+  it('keeps how a series repeats with each of its occurrences', async () => {
+    stored['planning-series'] = { ...weekly(0, { id: 'planning-series', type: 'seriesMaster', subject: 'Planning' }), recurrence: { pattern: { type: 'weekly', interval: 2, daysOfWeek: ['monday', 'thursday'] }, range: { type: 'noEnd', startDate: day(soon) } } }
+    occurrences['AAMk-cal'] = [{ id: 'planning-0', type: 'occurrence', seriesMasterId: 'planning-series', start: graphTime(soon), end: graphTime(soon + HOUR) }]
+    await calendars.refreshNow()
+    const [found] = calendars.between(soon - HOUR, soon + 2 * HOUR)
+    expect(calendars.event(found.id)).toMatchObject({ summary: 'Planning', repeats: true, repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH' })
+  })
+
+  it('makes an event repeat, and changes the rule of a series', async () => {
+    await mscal.create(account, calendar, { summary: 'Yoga', start: '2026-11-03T17:00:00.000Z', end: '2026-11-03T18:00:00.000Z', timeZone: 'Europe/Berlin', repeat: 'FREQ=WEEKLY;COUNT=3' })
+    expect(written[0].body.recurrence).toEqual({ pattern: { type: 'weekly', interval: 1, daysOfWeek: ['tuesday'], firstDayOfWeek: 'monday' }, range: { type: 'numbered', startDate: '2026-11-03', numberOfOccurrences: 3, recurrenceTimeZone: 'Europe/Berlin' } })
+    await mscal.update(account, calendar, occurrence(1), { repeat: 'FREQ=DAILY' }, { which: 'all' })
+    expect(written[1]).toEqual({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { pattern: { type: 'daily', interval: 1 }, range: { type: 'noEnd', startDate: day(soon) } } } })
+    await mscal.update(account, calendar, occurrence(1), { repeat: null }, { which: 'all' })
+    expect(written[2].body).toEqual({ recurrence: null })
+    await mscal.update(account, calendar, occurrence(1), { summary: 'Once', repeat: null }, { which: 'one' })
+    expect(written[3].body).toEqual({ subject: 'Once' })
+  })
+
+  it('changes an occurrence and those after it: the series ends the day before, and a new one counts what is left', async () => {
+    instances = [0, 1].map((n) => ({ id: `standup-${n}`, originalStart: new Date(soon + n * 7 * 24 * HOUR).toISOString() }))
+    await mscal.update(account, calendar, occurrence(2), { summary: 'Standup, later', start: new Date(soon + 14 * 24 * HOUR + HOUR).toISOString(), end: new Date(soon + 14 * 24 * HOUR + 2 * HOUR).toISOString(), allDay: false }, { which: 'following' })
+    expect(written[0]).toEqual({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'endDate', startDate: day(soon), numberOfOccurrences: 4, endDate: day(soon + 13 * 24 * HOUR) } } } })
+    expect(written[1]).toMatchObject({
+      method: 'POST',
+      path: '/me/calendars/AAMk-cal/events',
+      body: { subject: 'Standup, later', isAllDay: false, recurrence: { pattern: { type: 'weekly', interval: 1 }, range: { type: 'numbered', startDate: day(soon + 14 * 24 * HOUR + HOUR), numberOfOccurrences: 2 } } },
+    })
+    await mscal.remove(account, calendar, occurrence(2), { which: 'following' })
+    expect(written[2]).toMatchObject({ method: 'PATCH', path: '/me/events/standup-series', body: { recurrence: { range: { type: 'endDate', endDate: day(soon + 13 * 24 * HOUR) } } } })
+    // From its first, they are all of them.
+    await mscal.remove(account, calendar, occurrence(0), { which: 'following' })
+    expect(written[3]).toEqual({ method: 'DELETE', path: '/me/events/standup-series', body: null })
   })
 
   it('names an occurrence’s series, and keeps its reminder, or none', async () => {

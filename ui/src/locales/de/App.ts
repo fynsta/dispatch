@@ -186,6 +186,7 @@ export default {
   Today: 'Heute',
   Day: 'Tag',
   Week: 'Woche',
+  Month: 'Monat',
   Agenda: 'Agenda',
   'Hide the day': 'Tag ausblenden',
   'Show the day': 'Tag einblenden',
@@ -355,7 +356,7 @@ export default {
   'Open the selected conversation here': 'Ausgewählte Konversation hier öffnen',
   'Back, ahead': 'Zurück, vor',
   Events: 'Termine',
-  'Day, week, agenda': 'Tag, Woche, Agenda',
+  'Day, week, month, agenda': 'Tag, Woche, Monat, Agenda',
   Shortcuts: 'Kurzbefehle',
   Find: 'Finden',
   Select: 'Auswählen',
@@ -604,8 +605,8 @@ export default {
     'Kalender hinzufügen',
   'There is no calendar to make events in yet. Add your account’s, from Google, Microsoft or its CalDAV server, and come back here.':
     'Es gibt noch keinen Kalender für Termine. Füg den deines Kontos hinzu, von Google, Microsoft oder seinem CalDAV-Server, und komm hierher zurück.',
-  '{day}, {week} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.':
-    '{day}, {week} und {agenda} wechseln die Ansicht, {back} und {ahead} gehen zurück und vor, und {today} kommt zu heute zurück. Wechsle jetzt die Ansicht.',
+  '{day}, {week}, {month} and {agenda} switch the view, {back} and {ahead} go back and ahead, and {today} comes back to today. Switch the view now.':
+    '{day}, {week}, {month} und {agenda} wechseln die Ansicht, {back} und {ahead} gehen zurück und vor, und {today} kommt zu heute zurück. Wechsle jetzt die Ansicht.',
   '{key}, from anywhere, makes an event from one line, read as you type. Press it now.':
     '{key} macht von überall aus einen Termin aus einer Zeile, gelesen, während du tippst. Drück es jetzt.',
   'Say when':

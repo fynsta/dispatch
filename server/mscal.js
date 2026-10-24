@@ -2,7 +2,7 @@ import { needsAccess } from './apis.js'
 import { CALENDAR_SCOPE } from './graph.js'
 import { NO_ALARM } from './events.js'
 import { htmlToText } from './format.js'
-import { calendarOf, fold, stamp, text, wallIn } from './ical.js'
+import { calendarOf, fold, knownZone, stamp, text, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
 
 /*
@@ -22,8 +22,9 @@ const DAY = 86_400_000
 const BEHIND = 183 * DAY
 const AHEAD = 548 * DAY
 const AGAIN = 30 * DAY
-// The line that names, in an occurrence's iCalendar, the series it is one of.
+// The lines that name, in an occurrence's iCalendar, the series it is one of, and how that series repeats, as an RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
+export const RULE = 'X-DISPATCH-RRULE'
 const NO_ACCESS = 'Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.'
 
 /** Where Graph is asked, for the tests' stand-in. */
@@ -129,16 +130,19 @@ const SERIES_ONLY = new Set(['id', 'type', 'start', 'end', 'recurrence', 'series
 /**
  * An event as the delta gives it, with what it leaves out of an occurrence of a series: no more than its ID, times, type
  * and series, without a title. A plain occurrence takes the rest from its series, fetched once a sync (`series`); one
- * changed alone, an exception, is fetched itself, as its title or place may be its own. A series gone since keeps it as it came.
+ * changed alone, an exception, is fetched itself, as its title or place may be its own. A series gone since keeps it as it
+ * came. Each takes how its series repeats, as `seriesRecurrence`.
  */
 async function filledIn(account, event, series) {
-  if (!event.seriesMasterId || 'subject' in event) return event
+  if (!event.seriesMasterId) return event
   const read = (id) => graph(account, `me/events/${encodeURIComponent(id)}`).catch((error) => (error.status === 404 ? null : Promise.reject(error)))
-  if (event.type === 'exception') return { ...(await read(event.id)), ...event }
   if (!series.has(event.seriesMasterId)) series.set(event.seriesMasterId, read(event.seriesMasterId))
   const master = await series.get(event.seriesMasterId)
+  const repeats = master?.recurrence && { seriesRecurrence: master.recurrence }
+  if ('subject' in event) return { ...event, ...repeats }
+  if (event.type === 'exception') return { ...(await read(event.id)), ...event, ...repeats }
   if (!master) return event
-  return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event }
+  return { ...Object.fromEntries(Object.entries(master).filter(([key]) => !SERIES_ONLY.has(key))), ...event, ...repeats }
 }
 
 const escape = (text = '') => text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
@@ -186,6 +190,8 @@ function icsOf(account, event) {
   if (meeting) lines.push(`URL:${meeting}`)
   // An occurrence names its series, which changes all of them; and whether, and when, it reminds.
   if (event.seriesMasterId) lines.push(`${SERIES}:${event.seriesMasterId}`)
+  const rule = event.seriesRecurrence && ruleFrom(event.seriesRecurrence)
+  if (rule) lines.push(`${RULE}:${rule}`)
   if (event.isReminderOn === false) lines.push(`${NO_ALARM}:TRUE`)
   else if (Number.isFinite(event.reminderMinutesBeforeStart)) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', `TRIGGER:-PT${event.reminderMinutesBeforeStart}M`, 'END:VALARM')
   lines.push('END:VEVENT', 'END:VCALENDAR')
@@ -200,6 +206,98 @@ function notesOf(event) {
   const { content, contentType } = event.body ?? {}
   if (!content) return event.bodyPreview ?? ''
   return (contentType?.toLowerCase() === 'html' ? htmlToText(content) : content).replace(/\r\n?/g, '\n').trim()
+}
+
+// --- Repeating
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const INDEXES = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', '-1': 'last' }
+const partsOf = (rule) => Object.fromEntries(rule.split(';').filter(Boolean).map((p) => p.split('=')))
+const dateOf = (digits) => `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
+const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay()
+
+/**
+ * A rule (see events.js) as Graph's recurrence, for a series whose first occurrence is on `startDate` (YYYY-MM-DD) on the
+ * clock in `zone`: its pattern and its range, which ends on a day, after a number of times, or never.
+ */
+export function recurrenceOf(rule, startDate, zone) {
+  const parts = partsOf(rule)
+  const interval = Number(parts.INTERVAL ?? 1)
+  const byDay = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)
+  const daysOfWeek = byDay.length ? byDay.map(([, , d]) => WEEKDAYS[CODES.indexOf(d)]) : [WEEKDAYS[weekdayOf(startDate)]]
+  const index = INDEXES[byDay[0]?.[1] ?? parts.BYSETPOS ?? '']
+  const dayOfMonth = Number(parts.BYMONTHDAY ?? startDate.slice(8, 10))
+  const month = Number(parts.BYMONTH ?? startDate.slice(5, 7))
+  const pattern = {
+    DAILY: byDay.length ? { type: 'weekly', interval, daysOfWeek } : { type: 'daily', interval },
+    WEEKLY: { type: 'weekly', interval, daysOfWeek, firstDayOfWeek: WEEKDAYS[Math.max(0, CODES.indexOf(parts.WKST ?? 'MO'))] },
+    MONTHLY: index && byDay.length ? { type: 'relativeMonthly', interval, daysOfWeek, index } : { type: 'absoluteMonthly', interval, dayOfMonth },
+    YEARLY: index && byDay.length ? { type: 'relativeYearly', interval, daysOfWeek, index, month } : { type: 'absoluteYearly', interval, dayOfMonth, month },
+  }[parts.FREQ]
+  const timeZone = knownZone(zone) ? { recurrenceTimeZone: zone } : {}
+  if (parts.COUNT) return { pattern, range: { type: 'numbered', startDate, numberOfOccurrences: Number(parts.COUNT), ...timeZone } }
+  if (!parts.UNTIL) return { pattern, range: { type: 'noEnd', startDate, ...timeZone } }
+  const utc = parts.UNTIL.endsWith('Z') && Date.parse(`${dateOf(parts.UNTIL)}T${parts.UNTIL.slice(9, 11)}:${parts.UNTIL.slice(11, 13)}:${parts.UNTIL.slice(13, 15)}Z`)
+  return { pattern, range: { type: 'endDate', startDate, endDate: dateOf((utc && knownZone(zone) && wallIn(utc, zone)) || parts.UNTIL), ...timeZone } }
+}
+
+/** Graph's recurrence as a rule (see events.js), without what its first day says already; null for none. */
+export function ruleFrom({ pattern, range } = {}) {
+  if (!pattern) return null
+  const start = range?.startDate
+  const days = (pattern.daysOfWeek ?? []).map((d) => CODES[WEEKDAYS.indexOf(d)]).filter(Boolean)
+  const nth = { first: 1, second: 2, third: 3, fourth: 4, last: -1 }[pattern.index] ?? 1
+  const onStart = days.length === 1 && start && CODES[weekdayOf(start)] === days[0]
+  const relative = days.length > 1 ? [`BYDAY=${days.join(',')}`, `BYSETPOS=${nth}`] : [`BYDAY=${nth}${days[0]}`]
+  const day = start && Number(start.slice(8, 10)) === pattern.dayOfMonth ? [] : [`BYMONTHDAY=${pattern.dayOfMonth}`]
+  const month = start && Number(start.slice(5, 7)) === pattern.month ? [] : [`BYMONTH=${pattern.month}`]
+  const parts = {
+    daily: ['FREQ=DAILY'],
+    weekly: ['FREQ=WEEKLY', ...(onStart ? [] : [`BYDAY=${days.join(',')}`])],
+    absoluteMonthly: ['FREQ=MONTHLY', ...day],
+    relativeMonthly: ['FREQ=MONTHLY', ...relative],
+    absoluteYearly: ['FREQ=YEARLY', ...month, ...day],
+    relativeYearly: ['FREQ=YEARLY', `BYMONTH=${pattern.month}`, ...relative],
+  }[pattern.type]
+  if (!parts) return null
+  if (pattern.interval > 1) parts.splice(1, 0, `INTERVAL=${pattern.interval}`)
+  if (range?.type === 'numbered') parts.push(`COUNT=${range.numberOfOccurrences}`)
+  if (range?.type === 'endDate' && range.endDate) parts.push(`UNTIL=${range.endDate.replace(/-/g, '')}`)
+  return parts.join(';')
+}
+
+/** A pattern for a series moved from the day `from` to `to`: a week's one weekday, or a month's one day, moves with it. */
+function moved(pattern, from, to) {
+  if (pattern.type === 'weekly' && pattern.daysOfWeek?.length === 1 && pattern.daysOfWeek[0] === WEEKDAYS[weekdayOf(from)]) return { ...pattern, daysOfWeek: [WEEKDAYS[weekdayOf(to)]] }
+  if (/^absolute/.test(pattern.type) && pattern.dayOfMonth === Number(from.slice(8, 10))) return { ...pattern, dayOfMonth: Number(to.slice(8, 10)), ...(pattern.type === 'absoluteYearly' && { month: Number(to.slice(5, 7)) }) }
+  return pattern
+}
+
+const dayBefore = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
+
+/** The day an occurrence of a series would start on, by its key (see recur.js), on the clock in the series' zone. */
+const dayOfKey = (key, zone) => (key.length === 10 ? key : dateOf(wallIn(Date.parse(key), knownZone(zone) ? zone : here())))
+
+/** How many times a series happens before the occurrence `key`, as a range that counts them does. */
+async function countBefore(account, series, startDate, key) {
+  const before = key.length === 10 ? `${key}T00:00:00Z` : key
+  const span = new URLSearchParams({ startDateTime: `${dayBefore(startDate)}T00:00:00Z`, endDateTime: before, $select: 'id,originalStart' })
+  let count = 0
+  for (let url = `me/events/${encodeURIComponent(series)}/instances?${span}`; url; ) {
+    const page = await graph(account, url)
+    count += (page.value ?? []).filter((o) => !o.originalStart || Date.parse(o.originalStart) < Date.parse(before)).length
+    url = page['@odata.nextLink']
+  }
+  return count
+}
+
+/** What a new series takes of the one it carries on from: all it says, but what Graph gives it of its own. */
+function carried(master) {
+  const kept = ['subject', 'body', 'location', 'locations', 'showAs', 'sensitivity', 'importance', 'categories', 'isReminderOn', 'reminderMinutesBeforeStart', 'isOnlineMeeting', 'onlineMeetingProvider', 'responseRequested']
+  const body = Object.fromEntries(kept.filter((k) => master[k] !== undefined && master[k] !== null).map((k) => [k, master[k]]))
+  if (master.attendees) body.attendees = master.attendees.map(({ emailAddress, type }) => ({ emailAddress, type }))
+  return body
 }
 
 // --- Writing
@@ -233,6 +331,9 @@ function bodyOf(draft, account) {
   if (typeof draft.reminder === 'number') Object.assign(body, { isReminderOn: true, reminderMinutesBeforeStart: draft.reminder })
   else if (draft.reminder === 'none') body.isReminderOn = false
   if (draft.meeting) body.isOnlineMeeting = true
+  // A series starts on the day its first occurrence is on, on the clock its times are given in.
+  if (draft.repeat && body.start) body.recurrence = recurrenceOf(draft.repeat, body.start.dateTime.slice(0, 10), body.start.timeZone)
+  else if (draft.repeat === null) body.recurrence = null
   return body
 }
 
@@ -245,33 +346,81 @@ export async function create(account, calendar, draft) {
   return { href: made.id }
 }
 
+/** The day an instant or a day (YYYY-MM-DD) is on, on the clock in `zone`. */
+const dayIn = (at, zone) => (at.length === 10 ? at : dateOf(wallIn(Date.parse(at), knownZone(zone) ? zone : here())))
+
 /**
- * Changes an occurrence (a resource of its own here), or with `which` 'all' its series, moved by as much as this one is
- * from `was` ({ start, end }).
+ * Changes an occurrence (a resource of its own here); or with `which` 'all' its series, moved by as much as this one is
+ * from `was` ({ start, end }); or with 'following', it and those after it (see `following`).
  */
 export async function update(account, calendar, resource, draft, { which = 'all' } = {}) {
   const { href, was, repeats } = resource
+  if (repeats && which === 'following' && (await following(account, calendar, resource, draft))) return
   const body = bodyOf(draft, account)
   // Notes as they were stay as Outlook has them, in HTML with a meeting's join block, rather than as their text.
   const event = resource.ics && calendarOf(resource.ics)?.events[0]
   if (body.body && event && body.body.content === text(event, 'DESCRIPTION')) delete body.body
+  // How it repeats is the series', not an occurrence's; an event made to repeat does from its own day.
+  if (repeats && which === 'one') delete body.recurrence
+  if (!repeats && draft.repeat && !body.start && was) body.recurrence = recurrenceOf(draft.repeat, dayIn(was.start, draft.timeZone), draft.timeZone ?? here())
   if (!repeats || which === 'one') return void (await graph(account, `me/events/${encodeURIComponent(href)}`, { method: 'PATCH', body }))
   const series = seriesOf(resource)
+  const master = (draft.start && was) || 'repeat' in draft ? await graph(account, `me/events/${encodeURIComponent(series)}`) : null
+  const range = master?.recurrence?.range
   if (draft.start && was) {
-    const master = await graph(account, `me/events/${encodeURIComponent(series)}`)
     const by = Date.parse(draft.start) - Date.parse(was.start)
     const length = Date.parse(draft.end ?? draft.start) - Date.parse(draft.start)
     const begins = Date.parse(`${master.start.dateTime.replace(/\.\d+$/, '')}Z`) + by
     body.start = timeOf(new Date(begins).toISOString(), draft.allDay, draft.timeZone)
     body.end = timeOf(new Date(begins + length).toISOString(), draft.allDay, draft.timeZone)
-    // The series starts on the day its first occurrence now does, on the clock its start is given in.
-    if (master.recurrence?.range) body.recurrence = { ...master.recurrence, range: { ...master.recurrence.range, startDate: body.start.dateTime.slice(0, 10) } }
-  }
+    // The series starts on the day its first occurrence now does, on the clock its start is given in, and a week's one
+    // day moves with it.
+    const startDate = body.start.dateTime.slice(0, 10)
+    if (range && !draft.repeat && draft.repeat !== null) body.recurrence = { pattern: moved(master.recurrence.pattern, range.startDate, startDate), range: { ...range, startDate } }
+    if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
+  } else if (draft.repeat && range) body.recurrence = recurrenceOf(draft.repeat, range.startDate, range.recurrenceTimeZone || master.originalStartTimeZone)
   await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body })
 }
 
-/** Deletes an occurrence, or its series; Graph tells the guests. */
+/**
+ * Changes an occurrence of a series and those after it, as Outlook does: the series ends the day before, and a new one
+ * repeats from it on as the rest did, changed as `draft` says. False when it is the series' first, where changing all of
+ * them is the same.
+ */
+async function following(account, calendar, resource, draft) {
+  const { key, was } = resource
+  const series = seriesOf(resource)
+  const master = await graph(account, `me/events/${encodeURIComponent(series)}`)
+  const { pattern, range } = master.recurrence ?? {}
+  const zone = range?.recurrenceTimeZone || master.originalStartTimeZone
+  const from = range && dayOfKey(key, zone)
+  if (!range || from <= range.startDate) return false
+  const left = range.type === 'numbered' ? range.numberOfOccurrences - (await countBefore(account, series, range.startDate, key)) : null
+  await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { pattern, range: { ...range, type: 'endDate', endDate: dayBefore(from) } } } })
+  const allDay = draft.allDay ?? was.start.length === 10
+  const body = { ...carried(master), ...bodyOf(draft, account), isAllDay: allDay }
+  const given = knownZone(draft.timeZone) ? draft.timeZone : knownZone(zone) ? zone : here()
+  body.start = timeOf(draft.start ?? was.start, allDay, given)
+  body.end = timeOf(draft.end ?? was.end, allDay, given)
+  const startDate = body.start.dateTime.slice(0, 10)
+  if (draft.repeat) body.recurrence = recurrenceOf(draft.repeat, startDate, body.start.timeZone)
+  else if (draft.repeat !== null) body.recurrence = { pattern: moved(pattern, from, startDate), range: { ...range, startDate, ...(left != null && { numberOfOccurrences: Math.max(1, left) }) } }
+  else delete body.recurrence
+  await graph(account, `me/calendars/${encodeURIComponent(calendar.remote)}/events`, { method: 'POST', body })
+  return true
+}
+
+/** Deletes an occurrence, or its series, or with `which` 'following' it and those after it; Graph tells the guests. */
 export async function remove(account, calendar, resource, { which = 'all' } = {}) {
+  if (resource.repeats && which === 'following') {
+    const series = seriesOf(resource)
+    const { recurrence } = await graph(account, `me/events/${encodeURIComponent(series)}`)
+    const from = recurrence?.range && dayOfKey(resource.key, recurrence.range.recurrenceTimeZone)
+    if (from && from > recurrence.range.startDate) {
+      const range = { ...recurrence.range, type: 'endDate', endDate: dayBefore(from) }
+      return void (await graph(account, `me/events/${encodeURIComponent(series)}`, { method: 'PATCH', body: { recurrence: { ...recurrence, range } } }))
+    }
+  }
   const id = resource.repeats && which !== 'one' ? seriesOf(resource) : resource.href
   await graph(account, `me/events/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

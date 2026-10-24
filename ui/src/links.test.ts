@@ -45,7 +45,8 @@ describe('dispatch: links', () => {
   it('reads calendar, at a day and in a view, or today as it was', () => {
     expect(parseLink('dispatch://calendar?date=2026-11-03&view=Agenda')).toEqual({ action: 'calendar', date: new Date(2026, 10, 3), view: 'agenda' })
     expect(parseLink('dispatch://calendar')).toEqual({ action: 'calendar', date: null, view: null })
-    expect(parseLink('dispatch://calendar?date=soon&view=month')).toEqual({ action: 'calendar', date: null, view: null })
+    expect(parseLink('dispatch://calendar?date=2026-11-03&view=month')).toEqual({ action: 'calendar', date: new Date(2026, 10, 3), view: 'month' })
+    expect(parseLink('dispatch://calendar?date=soon&view=year')).toEqual({ action: 'calendar', date: null, view: null })
   })
 
   it('reads event as a new event to fill in: timed, an hour without an end, or all day by days', () => {

@@ -126,7 +126,7 @@ describe('starting', () => {
     runCommand('Tour: Calendar & Tasks')
     expect(await card('Your calendar')).toHaveTextContent('G C, or Calendar here')
     go('c')
-    expect(await card('Day, week, agenda')).toHaveTextContent('Switch the view now.')
+    expect(await card('Day, week, month, agenda')).toHaveTextContent('Switch the view now.')
     press('a')
     expect(await card('An event from a line')).toHaveTextContent('B, from anywhere, makes an event from one line')
     press('b')

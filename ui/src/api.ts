@@ -113,10 +113,13 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   /** Minutes before it starts that it reminds, or null for never; the zone its times were given in. */
   reminder: number | null
   timeZone: string | null
+  /** How its series repeats, as an RRULE's value; null when it doesn't, or Dispatch can't tell how. */
+  repeat: string | null
 }
 /**
  * An event as made or changed: its times ISO instants, or days (YYYY-MM-DD) all day, the end the day after its last;
- * `reminder` minutes before, or 'none'; `meeting` asks Google or Microsoft for a Meet or Teams link.
+ * `reminder` minutes before, or 'none'; `meeting` asks Google or Microsoft for a Meet or Teams link; `repeat` an RRULE's
+ * value, or null for not repeating.
  */
 export type EventDraft = {
   summary: string
@@ -129,6 +132,7 @@ export type EventDraft = {
   guests: Person[]
   reminder?: number | 'none'
   meeting?: boolean
+  repeat?: string | null
 }
 /** What following the feeds of an OPML file did. */
 export type Imported = { added: number; known: number; failed: { url: string; title: string; error: string }[] }

@@ -585,6 +585,7 @@ export class FakeServer {
         mine: !o.answer,
         reminder: o.allDay ? null : 10,
         timeZone: null,
+        repeat: null,
         ...this.eventDetails[o.id],
         answer: (o.answer as CalendarEvent['answer']) ?? null,
       }

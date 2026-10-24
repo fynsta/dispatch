@@ -252,6 +252,7 @@ describe('parseEvent', () => {
       start: at(10, 22, 12, 30).getTime(),
       end: at(10, 22, 13, 30).getTime(),
       allDay: false,
+      repeat: null,
     })
   })
 
@@ -282,6 +283,7 @@ describe('parseEvent', () => {
       start: at(10, 22, 12, 30).getTime(),
       end: at(10, 22, 13, 30).getTime(),
       allDay: false,
+      repeat: null,
     })
     expect(event('Ben anrufen um 15 Uhr')).toMatchObject({ summary: 'Ben anrufen', start: at(10, 21, 15).getTime(), end: at(10, 21, 16).getTime() })
     expect(event('Standup am Freitag 9:30 für 15 Minuten')).toMatchObject({ summary: 'Standup', start: at(10, 23, 9, 30).getTime(), end: at(10, 23, 9, 45).getTime() })
@@ -290,7 +292,7 @@ describe('parseEvent', () => {
     expect(event('Planung Donnerstag von 9 bis 11')).toMatchObject({ summary: 'Planung', start: at(10, 22, 9).getTime(), end: at(10, 22, 11).getTime() })
     expect(event('Konferenz in Lissabon nächste Woche für 3 Tage')).toMatchObject({ summary: 'Konferenz in Lissabon', allDay: true, start: at(10, 26, 0).getTime(), end: at(10, 29, 0).getTime() })
     expect(event('Klausur morgen ganztägig')).toMatchObject({ summary: 'Klausur', allDay: true, start: at(10, 22, 0).getTime() })
-    expect(event('Abendessen bei Rosa')).toEqual({ summary: 'Abendessen', location: 'Rosa', start: null, end: null, allDay: false })
+    expect(event('Abendessen bei Rosa')).toEqual({ summary: 'Abendessen', location: 'Rosa', start: null, end: null, allDay: false, repeat: null })
   })
 
   it('reads "9 am" as a time, not as German "am"', () => {
@@ -298,7 +300,15 @@ describe('parseEvent', () => {
   })
 
   it('has no start until the line gives a time', () => {
-    expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false })
+    expect(event('Dinner at Rosa')).toEqual({ summary: 'Dinner', location: 'Rosa', start: null, end: null, allDay: false, repeat: null })
+  })
+
+  it('repeats as "every" says, leaving a weekday for its start, while a name may begin with "Daily"', () => {
+    expect(event('Yoga every monday 7am')).toMatchObject({ summary: 'Yoga', repeat: 'FREQ=WEEKLY', start: parseEvent('Yoga monday 7am', now).start!.getTime() })
+    expect(event('Team lunch every 2 weeks fri 12:00')).toMatchObject({ summary: 'Team lunch', repeat: 'FREQ=WEEKLY;INTERVAL=2' })
+    expect(event('Laufen jeden Tag 7 Uhr')).toMatchObject({ summary: 'Laufen', repeat: 'FREQ=DAILY' })
+    expect(event('Standup daily 9:30')).toMatchObject({ summary: 'Standup', repeat: 'FREQ=DAILY' })
+    expect(event('Daily standup 9:30')).toMatchObject({ summary: 'Daily standup', repeat: null })
   })
 })
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
+import { occurrencesOf } from './recur.js'
 
 /*
  * Events written as iCalendar, for the calendars kept that way (CalDAV's, see caldav.js): a new one, one changed, an
@@ -7,9 +8,10 @@ import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, f
  * calendar of the event and the occurrences it changes, and keeps what it does not know of it as it came.
  *
  * What the user gives an event, a draft: { summary, location, description, start, end, allDay, timeZone, guests,
- * reminder }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after its last;
- * `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminder` is how many minutes before it
- * starts to be reminded, 'none' for never, and missing for Dispatch's own ten minutes.
+ * reminder, repeat }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after
+ * its last; `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminder` is how many minutes
+ * before it starts to be reminded, 'none' for never, and missing for Dispatch's own ten minutes; `repeat` is how it repeats,
+ * an RRULE's value (see ruleOf), or null for not at all.
  */
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'
@@ -114,6 +116,7 @@ export function newEvent(draft, { organizer, uid = `${randomUUID()}@dispatch` } 
   const [calendar] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', `UID:${uid}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))
   const event = calendar.children[0]
   apply(event, calendar, { summary: '', location: '', description: '', ...draft }, { organizer })
+  if (draft.repeat) repeatAs(calendar, event, draft.repeat)
   event.lines.splice(1, 0, line('SEQUENCE:0'))
   // A time zone goes before the events, as servers expect.
   calendar.children.sort((a, b) => Number(b.name === 'VTIMEZONE') - Number(a.name === 'VTIMEZONE'))
@@ -189,10 +192,19 @@ function retimed(l, start, zones, by) {
  * RECURRENCE-ID names it, `was` its { start, end }), 'all' the event and every occurrence, moved by as much as this one
  * is. Returns { ics, moved }.
  */
-export function changeEvent(ics, { uid, key, was }, patch, { which = 'all', organizer } = {}) {
+export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { which = 'all', organizer } = {}) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
   if (!calendar) throw new Error('That event can no longer be read.')
   const { zones, master, changes, repeats } = partsOf(calendar, uid)
+  // How it repeats is the event's, said for all of its occurrences, after they have moved with this one.
+  if (repeat !== undefined && which === 'all' && master) {
+    const { ics: moved, ...rest } = changeEvent(ics, { uid, key, was }, patch, { which, organizer })
+    const [after] = components(moved).filter((c) => c.name === 'VCALENDAR')
+    const { master: event } = partsOf(after, uid)
+    repeatAs(after, event, repeat)
+    if (first(event, 'SEQUENCE')) event.lines = event.lines.map((l) => (l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
+    return { ...rest, ics: write(after), moved: true }
+  }
   let target = changes.get(key) ?? (which === 'one' && repeats ? null : master)
   if (!target && which === 'one' && master) {
     // An occurrence changed apart is the event once, at its own time, named by when its rule would have it start.
@@ -253,6 +265,157 @@ export function changeEvent(ics, { uid, key, was }, patch, { which = 'all', orga
     for (const other of [master, ...changes.values()]) if (other && other !== target) apply(other, calendar, said, { organizer })
   }
   return { ics: write(calendar), moved }
+}
+
+// --- Repeats
+
+const RULE_PARTS = ['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYSETPOS', 'COUNT', 'UNTIL', 'WKST']
+const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']
+const partsOfRule = (value) => Object.fromEntries(value.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1)]))
+const ruleText = (parts) => Object.entries(parts).map(([k, v]) => `${k}=${v}`).join(';')
+
+/**
+ * A rule as the UI sends one, with the parts Dispatch repeats by (those of RULE_PARTS) in their usual order: null for none;
+ * throws for what is not a rule.
+ */
+export function ruleOf(value) {
+  if (value == null || value === '') return null
+  const parts = String(value).replace(/^RRULE:/i, '').toUpperCase().split(';').filter(Boolean).map((p) => p.split('='))
+  const NOT = 'That is not a way an event can repeat.'
+  if (parts.some(([k, v, more]) => !RULE_PARTS.includes(k) || !v || more !== undefined || !/^[A-Z0-9,+-]+$/.test(v))) throw new Error(NOT)
+  const rule = Object.fromEntries(parts)
+  if (!FREQUENCIES.includes(rule.FREQ) || (rule.COUNT && rule.UNTIL)) throw new Error(NOT)
+  if (['INTERVAL', 'COUNT'].some((k) => k in rule && !(/^\d{1,4}$/.test(rule[k]) && +rule[k] > 0))) throw new Error(NOT)
+  if (rule.UNTIL && !/^\d{8}(T\d{6}Z?)?$/.test(rule.UNTIL)) throw new Error(NOT)
+  return RULE_PARTS.filter((k) => k in rule).map((k) => `${k}=${rule[k]}`).join(';')
+}
+
+/**
+ * A rule whose UNTIL is written as the event's start gives times, as RFC 5545 asks: a day, for an event all day; else an
+ * instant in UTC, a day alone being until its end on the clock in `zone` (or this Mac's).
+ */
+export function untilFor(rule, { allDay, zone }) {
+  const until = rule && partsOfRule(rule).UNTIL
+  if (!until) return rule
+  let value = until.slice(0, 8)
+  if (!allDay && until.endsWith('Z')) value = until
+  else if (!allDay) {
+    const read = wallTime({ name: 'UNTIL', params: knownZone(zone) ? { TZID: zone } : {}, value: until.length === 8 ? `${until}T235959` : until })
+    value = stamp(new Date(read.instant(read.wall)))
+  }
+  return ruleText({ ...partsOfRule(rule), UNTIL: value })
+}
+
+/** Makes an event repeat as `rule` says, after its times; or, with none, happen once, without the occurrences it changed. */
+function repeatAs(calendar, event, rule) {
+  event.lines = event.lines.filter((l) => l.name !== 'RRULE' && (rule || !['RDATE', 'EXDATE'].includes(l.name)))
+  if (rule) {
+    const after = Math.max(event.lines.findIndex((l) => l.name === 'DTEND' || l.name === 'DURATION'), event.lines.findIndex((l) => l.name === 'DTSTART'))
+    event.lines.splice(after + 1, 0, line(`RRULE:${rule}`))
+  } else {
+    const uid = text(event, 'UID')
+    calendar.children = calendar.children.filter((c) => !(c !== event && c.name === 'VEVENT' && text(c, 'UID') === uid))
+  }
+}
+
+/** How many times an event's rule has it happen before the occurrence `key`, as COUNT counts them: those left out too. */
+function countBefore(master, zones, key) {
+  const bare = { ...master, lines: master.lines.filter((l) => !['EXDATE', 'RDATE'].includes(l.name)) }
+  const start = time(first(master, 'DTSTART'), zones)
+  return occurrencesOf(bare, zones, ms(start.at) - DAY, ms(key) + 2 * DAY).filter((o) => o.key < key).length
+}
+
+/**
+ * An event's rule cut at its occurrence `key`: `before`, which ends before it, and `after`, for those from it on, fewer by
+ * as many as came before when the rule counts them. Null when `key` is its first, or it has no rule.
+ */
+export function splitRule(master, zones, key) {
+  const rrule = first(master, 'RRULE')
+  const start = time(first(master, 'DTSTART'), zones)
+  if (!rrule || !start || key <= start.at) return null
+  const { COUNT, UNTIL: _, ...rest } = partsOfRule(rrule.value)
+  const until = start.allDay ? day(ms(key) - DAY).replace(/-/g, '') : stamp(new Date(ms(key) - 1000))
+  return {
+    before: ruleText({ ...rest, UNTIL: until }),
+    after: COUNT ? ruleText({ ...rest, COUNT: Math.max(1, Number(COUNT) - countBefore(master, zones, key)) }) : rrule.value,
+  }
+}
+
+/** The key of an EXDATE's value: when the occurrence it leaves out starts, as an ISO instant or a day. */
+function keyOf(l, zones, value) {
+  const read = wallTime(l, zones, value.trim())
+  return !read ? '' : read.allDay ? day(read.wall) : new Date(read.instant(read.wall)).toISOString()
+}
+
+/**
+ * Ends a repeating event before its occurrence `key`, in a resource read as `calendar`: its rule, the occurrences it leaves
+ * out from then on, and those changed apart, which are returned as { changes, exdates } for an event to take on from there.
+ * Null when `key` is its first.
+ */
+function cut(calendar, uid, key) {
+  const { zones, master, changes } = partsOf(calendar, uid)
+  const split = master && splitRule(master, zones, key)
+  if (!split) return null
+  const later = (k) => (k.length === 10 || key.length === 10 ? k.slice(0, 10) >= key.slice(0, 10) : k >= key)
+  const exdates = []
+  master.lines = master.lines.flatMap((l) => {
+    if (l.name === 'RRULE') return [line(`RRULE:${split.before}`)]
+    if (l.name !== 'EXDATE') return [l]
+    const values = l.value.split(',')
+    const [gone, kept] = [values.filter((v) => later(keyOf(l, zones, v))), values.filter((v) => !later(keyOf(l, zones, v)))]
+    const params = Object.entries(l.params).map(([k, v]) => `;${k}=${/[;:,]/.test(v) ? `"${v}"` : v}`).join('')
+    if (gone.length) exdates.push(line(`EXDATE${params}:${gone.join(',')}`))
+    return kept.length ? [line(`EXDATE${params}:${kept.join(',')}`)] : []
+  })
+  const moving = [...changes].filter(([k]) => later(k)).map(([, c]) => c)
+  calendar.children = calendar.children.filter((c) => !moving.includes(c))
+  const now = stamp(new Date())
+  master.lines = master.lines.map((l) => (l.name === 'DTSTAMP' ? line(`DTSTAMP:${now}`) : l.name === 'SEQUENCE' ? line(`SEQUENCE:${(Number(l.value) || 0) + 1}`) : l))
+  return { split, changes: moving, exdates, master, zones }
+}
+
+/**
+ * Changes an occurrence of a repeating event and those after it: the event ends before it, and a new one (`made`, whose
+ * UID is `newUid`) repeats from it on as the event did, with the occurrences after it that were changed apart or left out,
+ * changed as `patch` says, as changing all of them would. Returns { ics, made: { uid, ics }, moved }; null when the
+ * occurrence is the event's first, where changing all of them is the same.
+ */
+export function splitEvent(ics, { uid, key, was }, patch, { organizer, newUid = `${randomUUID()}@dispatch` } = {}) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  if (!calendar) throw new Error('That event can no longer be read.')
+  const found = cut(calendar, uid, key)
+  if (!found) return null
+  const { split, changes, exdates, master, zones } = found
+  const start = time(first(master, 'DTSTART'), zones)
+  const end = time(first(master, 'DTEND'), zones)
+  const length = end ? ms(end.at) - ms(start.at) : 0
+  const ends = key.length === 10 ? day(ms(key) + length) : new Date(ms(key) + length).toISOString()
+  const renamed = (l) => (l.name === 'UID' ? line(`UID:${newUid}`) : l)
+  // From the occurrence on, it is the event as it was, starting then.
+  const fresh = {
+    name: 'VEVENT',
+    lines: master.lines.flatMap((l) => {
+      if (l.name === 'DTSTART') return [line(likeStart('DTSTART', master, key))]
+      if (l.name === 'DTEND') return [line(likeStart('DTEND', master, ends))]
+      if (l.name === 'RRULE') return [line(`RRULE:${split.after}`), ...exdates]
+      if (l.name === 'SEQUENCE') return [line('SEQUENCE:0')]
+      return l.name === 'EXDATE' ? [] : [renamed(l)]
+    }),
+    children: master.children.map((c) => ({ ...c })),
+  }
+  const [made] = components(['BEGIN:VCALENDAR', 'VERSION:2.0', PRODID, 'CALSCALE:GREGORIAN', 'END:VCALENDAR'].join('\r\n'))
+  made.children = [...zones, fresh, ...changes.map((c) => ({ ...c, lines: c.lines.map(renamed) }))]
+  const changed = changeEvent(write(made), { uid: newUid, key, was }, patch, { which: 'all', organizer })
+  return { ics: write(calendar), made: { uid: newUid, ics: changed.ics }, moved: true }
+}
+
+/**
+ * Ends a repeating event before its occurrence `key`, without the occurrences it changed from then on; null when that is
+ * its first, which leaves nothing of it.
+ */
+export function endingBefore(ics, { uid, key }) {
+  const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
+  return calendar && cut(calendar, uid, key) ? write(calendar) : null
 }
 
 /**
@@ -331,5 +494,6 @@ export function draftOf(body = {}) {
   if ('reminder' in body) draft.reminder = body.reminder === 'none' ? 'none' : Number.isFinite(body.reminder) && body.reminder >= 0 ? Math.round(body.reminder) : undefined
   if (draft.reminder === undefined) delete draft.reminder
   if (body.meeting === true) draft.meeting = true
+  if ('repeat' in body) draft.repeat = ruleOf(body.repeat)
   return draft
 }

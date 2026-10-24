@@ -1,4 +1,4 @@
-import { locale, t } from './i18n'
+import { locale, phrase, t, tn } from './i18n'
 
 // Days, weeks and where events go in them, for the calendar's views. Times are this Mac's; an all-day event's start and end
 // are days (YYYY-MM-DD), its end the day after its last, as iCalendar has them.
@@ -20,7 +20,7 @@ export type Occurrence = {
   mine: boolean
 }
 
-export type Mode = 'day' | 'week' | 'agenda'
+export type Mode = 'day' | 'week' | 'month' | 'agenda'
 
 const DAY = 86_400_000
 // The agenda lists this many days.
@@ -48,15 +48,22 @@ export function firstDayOfWeek(locale?: string): number {
 
 export const startOfWeek = (date: Date, first = firstDayOfWeek()) => addDays(startOfDay(date), -((date.getDay() - first + 7) % 7))
 
-/** The days a view shows around `anchor`: one, the week it is in, or the fortnight from it. */
+/** The days a view shows around `anchor`: one, the week it is in, the whole weeks its month is in, or the fortnight from it. */
 export function daysOf(mode: Mode, anchor: Date, first = firstDayOfWeek()): Date[] {
+  if (mode === 'month') {
+    const start = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1), first)
+    const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
+    const weeks = Math.ceil((Math.round((last.getTime() - start.getTime()) / DAY) + 1) / 7)
+    return Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
+  }
   const start = mode === 'week' ? startOfWeek(anchor, first) : startOfDay(anchor)
   const count = mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS
   return Array.from({ length: count }, (_, i) => addDays(start, i))
 }
 
-/** Where `anchor` goes when the view moves a period back (-1) or ahead (1). */
+/** Where `anchor` goes when the view moves a period back (-1) or ahead (1): a month on keeps its day, or the month's last. */
 export function step(mode: Mode, anchor: Date, by: number) {
+  if (mode === 'month') return new Date(anchor.getFullYear(), anchor.getMonth() + by, Math.min(anchor.getDate(), new Date(anchor.getFullYear(), anchor.getMonth() + by + 1, 0).getDate()))
   return addDays(anchor, by * (mode === 'day' ? 1 : mode === 'week' ? 7 : AGENDA_DAYS))
 }
 
@@ -126,10 +133,12 @@ export function whenOf(o: Pick<Occurrence, 'start' | 'end' | 'allDay'>, day?: Da
   return end.getTime() > start.getTime() ? `${time.format(start)} – ${time.format(end)}` : time.format(start)
 }
 
-/** The title of a view: the day, the week's days, or the fortnight's. */
+/** The title of a view: the day, the week's days, the month, or the fortnight's days. */
 export function titleOf(mode: Mode, days: Date[]) {
   const [first, last] = [days[0], days.at(-1)!]
   if (mode === 'day') return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(first)
+  // A month's weeks begin and end in the months beside it; its third week is its own.
+  if (mode === 'month') return new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(days[14])
   return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(first, last)
 }
 
@@ -195,4 +204,101 @@ export function linkOf(typed: string) {
   } catch {
     return null
   }
+}
+
+// --- Repeating
+
+/*
+ * How an event repeats is an RRULE's value, as iCalendar has it: "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=10". The editor offers the
+ * ways people usually want, made from the event's start, so that "every week" is on the weekday it starts on; a rule made
+ * elsewhere is said in words as near as they go.
+ */
+
+const CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const WORKDAYS = 'MO,TU,WE,TH,FR'
+
+/** A rule's parts, by name. */
+export const ruleParts = (rule: string): Record<string, string> => Object.fromEntries(rule.split(';').filter(Boolean).map((p) => [p.slice(0, p.indexOf('=')).toUpperCase(), p.slice(p.indexOf('=') + 1).toUpperCase()]))
+const ruleOfParts = (parts: Record<string, string>) => Object.entries(parts).map(([k, v]) => `${k}=${v}`).join(';')
+
+/** A rule without its end, COUNT or UNTIL: how often, as the editor picks it. */
+export const withoutEnd = (rule: string) => ruleOfParts(Object.fromEntries(Object.entries(ruleParts(rule)).filter(([k]) => k !== 'COUNT' && k !== 'UNTIL')))
+
+/** How a rule ends: after so many times, on a day (YYYY-MM-DD, here), or never. */
+export function endOf(rule: string): { count: number } | { until: string } | null {
+  const { COUNT, UNTIL } = ruleParts(rule)
+  if (COUNT) return { count: Number(COUNT) }
+  if (!UNTIL) return null
+  const at = UNTIL.length > 8 ? new Date(Date.UTC(+UNTIL.slice(0, 4), +UNTIL.slice(4, 6) - 1, +UNTIL.slice(6, 8), +UNTIL.slice(9, 11), +UNTIL.slice(11, 13), +UNTIL.slice(13, 15))) : null
+  return { until: at && UNTIL.endsWith('Z') ? dayKey(at) : `${UNTIL.slice(0, 4)}-${UNTIL.slice(4, 6)}-${UNTIL.slice(6, 8)}` }
+}
+
+/** A rule as plainly as it goes for an event starting `start`: what its start says already left out. */
+function plain(rule: string, start: Date) {
+  const { INTERVAL, WKST: _, ...parts } = ruleParts(withoutEnd(rule))
+  if (INTERVAL && INTERVAL !== '1') parts.INTERVAL = INTERVAL
+  if (parts.FREQ === 'DAILY' && parts.BYDAY === WORKDAYS && !parts.INTERVAL) parts.FREQ = 'WEEKLY'
+  if (parts.FREQ === 'WEEKLY' && parts.BYDAY === CODES[start.getDay()]) delete parts.BYDAY
+  if ((parts.FREQ === 'MONTHLY' || parts.FREQ === 'YEARLY') && parts.BYMONTHDAY === String(start.getDate())) delete parts.BYMONTHDAY
+  if (parts.FREQ === 'YEARLY' && parts.BYMONTH === String(start.getMonth() + 1)) delete parts.BYMONTH
+  return Object.keys(parts).sort().map((k) => `${k}=${parts[k]}`).join(';')
+}
+
+/** Whether two rules repeat an event starting `start` alike, however they end. */
+export const sameRule = (a: string, b: string, start: Date) => plain(a, start) === plain(b, start)
+
+const weekdayName = (code: string) => new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2026, 10, 1 + CODES.indexOf(code)))
+const NTH = {
+  1: phrase('Every month on the first {weekday}'),
+  2: phrase('Every month on the second {weekday}'),
+  3: phrase('Every month on the third {weekday}'),
+  4: phrase('Every month on the fourth {weekday}'),
+  [-1]: phrase('Every month on the last {weekday}'),
+} as Record<number, string>
+
+/**
+ * The ways an event starting `start` can repeat, as the editor offers them: [rule, how it is said]. Every month on its nth
+ * weekday is offered as the last one when it is that.
+ */
+export function repeatChoices(start: Date): [string, string][] {
+  const code = CODES[start.getDay()]
+  const weekday = weekdayName(code)
+  const nth = start.getDate() + 7 > new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() && start.getDate() > 28 ? -1 : Math.ceil(start.getDate() / 7)
+  return [
+    ['FREQ=DAILY', t('Every day')],
+    [`FREQ=WEEKLY;BYDAY=${WORKDAYS}`, t('Every weekday')],
+    ['FREQ=WEEKLY', t('Every week on {weekday}', { weekday })],
+    ['FREQ=WEEKLY;INTERVAL=2', t('Every 2 weeks on {weekday}', { weekday })],
+    ['FREQ=MONTHLY', t('Every month on day {n}', { n: start.getDate() })],
+    [`FREQ=MONTHLY;BYDAY=${nth}${code}`, t(NTH[nth > 4 ? -1 : nth], { weekday })],
+    ['FREQ=YEARLY', t('Every year on {date}', { date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(start) })],
+  ]
+}
+
+/** How an event starting `start` repeats, in words: "Every week on Monday and Wednesday, 10 times". */
+export function ruleText(rule: string, start: Date) {
+  const parts = ruleParts(plain(rule, start))
+  const n = Number(parts.INTERVAL ?? 1)
+  const days = (parts.BYDAY ?? '').split(',').filter(Boolean)
+  const list = (codes: string[]) => new Intl.ListFormat(locale(), { type: 'conjunction' }).format(codes.map(weekdayName))
+  const chosen = repeatChoices(start).find(([r]) => sameRule(r, rule, start))?.[1]
+  const how =
+    chosen ??
+    (parts.FREQ === 'DAILY'
+      ? tn(n, 'Every day', 'Every {n} days')
+      : parts.FREQ === 'WEEKLY'
+        ? days.length
+          ? tn(n, 'Every week on {days}', 'Every {n} weeks on {days}', { days: list(days) })
+          : tn(n, 'Every week', 'Every {n} weeks')
+        : parts.FREQ === 'MONTHLY'
+          ? days.length === 1 && /^-?\d/.test(days[0]) && NTH[Number(days[0].slice(0, -2))]
+            ? t(NTH[Number(days[0].slice(0, -2))], { weekday: weekdayName(days[0].slice(-2)) })
+            : parts.BYMONTHDAY
+              ? tn(n, 'Every month on day {day}', 'Every {n} months on day {day}', { day: parts.BYMONTHDAY })
+              : tn(n, 'Every month', 'Every {n} months')
+          : tn(n, 'Every year', 'Every {n} years'))
+  const end = endOf(rule)
+  if (!end) return how
+  if ('count' in end) return tn(end.count, '{repeat}, once', '{repeat}, {n} times', { repeat: how })
+  return t('{repeat}, until {date}', { repeat: how, date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${end.until}T00:00:00`)) })
 }
