@@ -72,11 +72,17 @@ if (seed.feeds?.length || seed.feedFolders?.length) {
 }
 
 // Times in the seed are as the video is made: `day` days from today, at `at` (HH:MM) here, for `minutes`; or all day.
+// `"midweek": true` counts the days of events and calendars' tasks from this week's Wednesday instead (the week as the
+// calendar shows it, Sunday to Saturday), so a week view holds the days -3 to 3 whatever day it is filmed on.
+function dayZero() {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + (seed.midweek ? 3 - now.getDay() : 0))
+}
 const pad = (n) => String(n).padStart(2, '0')
 const stamp = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 const dayOf = (date) => `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`
 function when({ day = 0, at, minutes = 60, days = 1 }) {
-  const today = new Date()
+  const today = dayZero()
   if (!at) return [`DTSTART;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + day))}`, `DTEND;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + day + days))}`]
   const [h, m] = at.split(':').map(Number)
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + day, h, m)
@@ -98,7 +104,7 @@ function vevent(e, method) {
 
 /** A task as iCalendar: { summary, day, at, important, done, notes } as the events above have their time; no day, no DUE. */
 function vtodo(t) {
-  const today = new Date()
+  const today = dayZero()
   const lines = [`UID:${crypto.randomUUID()}`, `DTSTAMP:${stamp(new Date())}`, `CREATED:${stamp(new Date())}`, `SUMMARY:${escape(t.summary)}`]
   if (t.day !== undefined && !t.at) lines.push(`DUE;VALUE=DATE:${dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() + t.day))}`)
   if (t.at) {

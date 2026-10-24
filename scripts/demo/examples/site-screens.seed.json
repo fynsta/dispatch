@@ -4,6 +4,7 @@
     "email": "mila@test.local"
   },
   "signature": "Mila",
+  "midweek": true,
   "calendars": [
     {
       "name": "Work",
@@ -77,7 +78,7 @@
         },
         {
           "summary": "Mum’s birthday",
-          "day": 4
+          "day": 3
         },
         {
           "summary": "Climbing",

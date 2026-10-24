@@ -85,6 +85,9 @@ async ({ sleep, $, keydown, keyHere, typeIn, click, row, field, top, shot }) => 
   key('g')
   key('c')
   await sleep(1500)
+  // The week opens at the hour it is filmed, which at night is before the day's events.
+  $('.week-grid').scrollTop = 8 * 48 - 12
+  await sleep(300)
   seen.push(`calendar: ${document.querySelectorAll('.week .event').length} events`)
   await shot('calendar')
   const planning = [...document.querySelectorAll('.week .event')].find((e) => /Design review/.test(e.textContent))
