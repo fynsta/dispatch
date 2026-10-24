@@ -393,18 +393,31 @@ describe('a message', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('opens a menu on a right-click on the title of a feed’s item, to open its page in front or behind Dispatch, or copy it', async () => {
+  it('opens a menu on a right-click on the title of a feed’s item, to open its page as a click does, behind Dispatch, or copy it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
-    const onOpenBehind = vi.fn()
-    open([mail({ subject: 'Senate splits', link: 'https://www.natesilver.net/p/splits' })], { onOpenBehind })
+    const onOpenLink = vi.fn()
+    const onOpenAs = vi.fn()
+    open([mail({ subject: 'Senate splits', link: 'https://www.natesilver.net/p/splits' })], { onOpenLink, onOpenAs })
     fireEvent.contextMenu(await screen.findByRole('link', { name: 'Senate splits' }))
     expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Open behind Dispatch', 'Copy link'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open behind Dispatch' }))
-    expect(onOpenBehind).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
+    expect(onOpenAs).toHaveBeenCalledWith('https://www.natesilver.net/p/splits', true)
+    fireEvent.contextMenu(screen.getByRole('link', { name: 'Senate splits' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open link' }))
+    expect(onOpenLink).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
     fireEvent.contextMenu(screen.getByRole('link', { name: 'Senate splits' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith('https://www.natesilver.net/p/splits')
+  })
+
+  it('offers Open in front in place of Open behind Dispatch where pages open behind it', async () => {
+    const onOpenAs = vi.fn()
+    open([mail({ subject: 'Senate splits', link: 'https://www.natesilver.net/p/splits' })], { onOpenLink: vi.fn(), onOpenAs, opensBehind: true })
+    fireEvent.contextMenu(await screen.findByRole('link', { name: 'Senate splits' }))
+    expect(screen.getAllByRole('menuitem').map((b) => b.firstChild?.textContent)).toEqual(['Open link', 'Open in front', 'Copy link'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in front' }))
+    expect(onOpenAs).toHaveBeenCalledWith('https://www.natesilver.net/p/splits', false)
   })
 
   it('offers no Open behind Dispatch where the browser can’t be kept behind', async () => {

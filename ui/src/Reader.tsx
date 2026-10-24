@@ -91,8 +91,13 @@ type Props = {
   onUnsubscribe?: () => void
   /** A feed's item's page to open, as ⇧O does; without it, the link opens as any other. */
   onOpenLink?: (url: string) => void
-  /** A link to open in the browser behind Dispatch, from its right-click menu, where the browser can be kept behind. */
-  onOpenBehind?: (url: string) => void
+  /**
+   * A link to open in the browser behind Dispatch or in front, from its right-click menu, where the browser can be kept
+   * behind; the menu offers the way a click doesn't, which `opensBehind` says.
+   */
+  onOpenAs?: (url: string, behind: boolean) => void
+  /** Whether a click opens a page behind Dispatch (Settings → Feeds). */
+  opensBehind?: boolean
   /** An invitation's title clicked, to show its day in the calendar; without it, the title is only text. */
   onShowInvite?: (invite: Invite) => void
   /** Remove from calendar clicked on a called-off invitation whose event is still there. */
@@ -111,7 +116,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
+export function Reader({ thread, conversation, account, aliases = [], bodies, imagesFrom, dismissed = [], trustedSenders = [], onDismiss, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onOpenAs, opensBehind, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested, startAt }: Props) {
   // The right-click menu of the item's title, a link to its page.
   const [menu, setMenu] = useState<{ x: number; y: number; items: Command[] } | null>(null)
   const key = useKey()
@@ -366,7 +371,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
               rel="noopener noreferrer"
               title={titled(t('Open in the browser'), key('browser'))}
               onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(thread.latest.link!))}
-              onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: linkCommands(thread.latest.link!, onOpenBehind) }))}
+              onContextMenu={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, items: linkCommands(thread.latest.link!, onOpenLink, onOpenAs, opensBehind) }))}
             >
               {thread.subject || t('(no subject)')}
             </a>
@@ -532,7 +537,7 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                       onShown={() => finding.open && setChanged((n) => n + 1)}
-                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenBehind={onOpenBehind} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
+                      isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onOpenAs={onOpenAs} opensBehind={opensBehind} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
                         <button className="primary" onClick={() => onDraft(m, false)}>
@@ -581,13 +586,17 @@ export function Reader({ thread, conversation, account, aliases = [], bodies, im
  * Who signed a message and that it was encrypted, in a quiet line while all holds; what doesn't hold, a signature or what
  * couldn't be decrypted, as a caution.
  */
-/** A link's right-click menu: open it, in the browser's front or behind Dispatch, or copy it, or the address of a mailto: link. */
-function linkCommands(url: string, onOpenBehind?: (url: string) => void): Command[] {
+/**
+ * A link's right-click menu: open it as a click does, or the other way where the browser can be kept behind (behind
+ * Dispatch, or in front where pages open behind it), or copy it, or the address of a mailto: link.
+ */
+function linkCommands(url: string, onOpenLink?: (url: string) => void, onOpenAs?: (url: string, behind: boolean) => void, opensBehind = false): Command[] {
   const group = t('Link')
   const address = /^mailto:/i.test(url) ? decodeURIComponent(url.slice(7).split('?')[0]) : ''
+  const other = opensBehind ? { id: 'link-front', label: t('Open in front') } : { id: 'link-behind', label: t('Open behind Dispatch') }
   return [
-    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => void window.open(url, '_blank', 'noreferrer') }]),
-    ...(address || !onOpenBehind ? [] : [{ id: 'link-behind', label: t('Open behind Dispatch'), group, run: () => onOpenBehind(url) }]),
+    ...(address ? [] : [{ id: 'link-open', label: t('Open link'), group, run: () => (onOpenLink ? onOpenLink(url) : void window.open(url, '_blank', 'noreferrer')) }]),
+    ...(address || !onOpenAs ? [] : [{ ...other, group, run: () => onOpenAs(url, !opensBehind) }]),
     { id: 'link-copy', label: address ? t('Copy address') : t('Copy link'), group, run: () => void navigator.clipboard?.writeText(address || url).catch(() => {}) },
   ]
 }
@@ -646,7 +655,8 @@ function MessageBody({
   onQuickLook,
   onSaveAll,
   onOpenLink,
-  onOpenBehind,
+  onOpenAs,
+  opensBehind,
   onShowInvite,
   onRemoveInvite,
   calendarVersion,
@@ -671,7 +681,8 @@ function MessageBody({
   onQuickLook: Props['onQuickLook']
   onSaveAll: Props['onSaveAll']
   onOpenLink: Props['onOpenLink']
-  onOpenBehind: Props['onOpenBehind']
+  onOpenAs: Props['onOpenAs']
+  opensBehind: Props['opensBehind']
   onShowInvite: Props['onShowInvite']
   onRemoveInvite: Props['onRemoveInvite']
   calendarVersion: Props['calendarVersion']
@@ -747,7 +758,7 @@ function MessageBody({
   }
 
   function linkMenu(url: string, x: number, y: number) {
-    setMenu({ x, y, items: linkCommands(url, onOpenBehind) })
+    setMenu({ x, y, items: linkCommands(url, onOpenLink, onOpenAs, opensBehind) })
   }
 
   /** An image left off: show it alone, or copy its address; and the link it is in, if it is in one. */
@@ -759,7 +770,7 @@ function MessageBody({
       items: [
         { id: 'image-show', label: t('Show image'), group, run: () => showOne(src) },
         { id: 'image-copy', label: t('Copy image address'), group, run: () => void navigator.clipboard?.writeText(src).catch(() => {}) },
-        ...(link ? linkCommands(link, onOpenBehind) : []),
+        ...(link ? linkCommands(link, onOpenLink, onOpenAs, opensBehind) : []),
       ],
     })
   }
