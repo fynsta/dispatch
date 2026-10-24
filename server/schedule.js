@@ -465,11 +465,15 @@ async function unsure(job) {
   changed()
 }
 
-/** A message whose account was removed stays on the schedule, told of once, for the user to take off and send from another. */
+/**
+ * A message whose account was removed stays on the schedule, told of once, for the user to take off and send from another.
+ * `orphaned` marks one told of; an earlier Dispatch knew it by its error, in English.
+ */
 function orphaned(job, name) {
-  const error = 'its account was removed from Dispatch'
-  update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error } : j)))
-  if (job.error !== error) {
+  const told = job.orphaned || job.error === 'its account was removed from Dispatch'
+  const error = t('its account was removed from Dispatch')
+  update((list) => list.map((j) => (j.id === job.id ? { ...j, retry: new Date(Date.now() + RETRY).toISOString(), error, orphaned: true } : j)))
+  if (!told) {
     log.warn('schedule: not sent, its account was removed', { job: job.id, account: job.draft.accountId })
     emit({ type: 'notice', text: t('{name} was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', { name }), alert: true })
   }

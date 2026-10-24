@@ -12,6 +12,7 @@ vi.mock('./send.js', () => smtp)
 import * as outbox from './outbox.js'
 import * as reach from './reach.js'
 import * as schedule from './schedule.js'
+import { setLanguage } from './words.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 const iso = (ms) => new Date(NOW.getTime() + ms).toISOString()
@@ -74,6 +75,7 @@ afterEach(async () => {
   vi.clearAllTimers()
   vi.useRealTimers()
   resetData()
+  setLanguage('en')
 })
 
 describe('list', () => {
@@ -380,10 +382,31 @@ describe('sending what is due', () => {
     expect(smtp.send).not.toHaveBeenCalled()
     const told = { type: 'notice', text: '“Hi” was not sent: its account was removed from Dispatch. It is kept: edit it to send it from another account.', alert: true }
     expect(events).toContainEqual(told)
-    expect(jobs()).toEqual([{ ...sendJob({}, { accountId: 'removed' }), retry: iso(MINUTE), error: 'its account was removed from Dispatch' }])
+    expect(jobs()).toEqual([{ ...sendJob({}, { accountId: 'removed' }), retry: iso(MINUTE), error: 'its account was removed from Dispatch', orphaned: true }])
     await vi.advanceTimersByTimeAsync(80_000)
     expect(events.filter((e) => e.type === 'notice')).toEqual([told])
     expect(schedule.unschedule('send-1')).toMatchObject({ accountId: 'removed', subject: 'Hi' })
+  })
+
+  it('says why in the language Dispatch shows, and still once', async () => {
+    setLanguage('de')
+    await begin([sendJob({}, { accountId: 'removed' })])
+    const told = {
+      type: 'notice',
+      text: '„Hi“ wurde nicht gesendet: Ihr Konto wurde aus Dispatch entfernt. Sie bleibt erhalten: Bearbeite sie, um sie von einem anderen Konto zu senden.',
+      alert: true,
+    }
+    expect(events).toContainEqual(told)
+    expect(schedule.list().sends[0].error).toBe('ihr Konto wurde aus Dispatch entfernt')
+    await vi.advanceTimersByTimeAsync(80_000)
+    expect(events.filter((e) => e.type === 'notice')).toEqual([told])
+  })
+
+  // Kept by an earlier Dispatch, which knew it had told by the English of its error.
+  it('does not tell again of a message it told of before', async () => {
+    await begin([sendJob({ retry: iso(-1000), error: 'its account was removed from Dispatch' }, { accountId: 'removed' })])
+    expect(events.filter((e) => e.type === 'notice')).toEqual([])
+    expect(jobs()).toEqual([expect.objectContaining({ orphaned: true })])
   })
 
   it('does not send again a message found being sent when Dispatch starts, but puts it in Drafts and says it may have gone', async () => {

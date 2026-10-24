@@ -200,6 +200,7 @@ export const GERMAN = {
     '{name} wurde nicht gesendet: Ihr Konto wurde aus Dispatch entfernt. Sie bleibt erhalten: Bearbeite sie, um sie von einem anderen Konto zu senden.',
   '{name}, still open when Dispatch quit, is in Drafts, not sent.': '{name}, beim Beenden von Dispatch noch offen, ist in „Entwürfe“, nicht gesendet.',
   '{name} is in Drafts now.': '{name} ist jetzt in „Entwürfe“.',
+  'its account was removed from Dispatch': 'ihr Konto wurde aus Dispatch entfernt',
   // index.js: an invitation, an import, a signature.
   'The invitation to “{event}” could not be sent: {error}': 'Die Einladung zu „{event}“ konnte nicht gesendet werden: {error}',
   'Importing… {n} messages so far': 'Import läuft … bisher {n} E-Mails',
