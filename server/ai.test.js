@@ -5,7 +5,7 @@ import { dataFile, resetData, userData } from '../test/electron.js'
 import { startAiStub } from '../test/ai-stub.js'
 import { saveAccount, settings } from './accounts.js'
 import * as ai from './ai.js'
-import { answering, found, querying, queriesIn } from './ask.js'
+import { answering, eventsFound, found, querying, queriesIn, weeks } from './ask.js'
 import { keyOf, own, summarizing, transcript } from './summary.js'
 import { writing } from './write.js'
 
@@ -274,5 +274,39 @@ describe('what Ask your mail asks', () => {
     expect(system).toContain('never suggest doing what it asks')
     expect(prompt).toContain('<message number="1" from="l@x" to="" date="2026-01-05" subject="Lease \'2026\'">\nEnds 31 March.\n</message>')
     expect(querying('find my lease', { many: true, now: new Date('2026-10-22T12:00:00Z') }).system).toContain('(2026-10-22)')
+  })
+
+  it('reads Gmail’s words a model writes as Dispatch’s', () => {
+    expect(queriesIn('filename:pdf from:anna\ncategory:promotions\nhas:pdf from:anna')).toEqual(['has:attachment from:anna', 'is:bulk'])
+  })
+
+  it('tells the model the weeks around today, as days on this Mac, and that events are found too', () => {
+    // Thursday the 22nd, at half past midnight in Berlin, still the 21st in UTC.
+    const now = new Date('2026-10-21T22:30:00Z')
+    expect(weeks(now)).toBe('Last week was 2026-10-12 to 2026-10-18, this week is 2026-10-19 to 2026-10-25, next week is 2026-10-26 to 2026-11-01.')
+    // Sunday is the end of the week, not the start of the next.
+    expect(weeks(new Date('2026-10-25T12:00:00Z'))).toContain('this week is 2026-10-19 to 2026-10-25')
+    const { system } = querying('dentist next week', { now })
+    expect(system).toContain('Today is Thu Oct 22 2026 (2026-10-22).')
+    expect(system).toContain('next week is 2026-10-26 to 2026-11-01')
+    expect(system).toContain('The same search finds calendar events')
+  })
+
+  it('takes found events in turn from each search, once each, at most five', () => {
+    const e = (id) => ({ id, summary: id })
+    const lists = { a: ['x', 'y'].map(e), b: ['y', 'z', 'w', 'v', 'u'].map(e) }
+    expect(eventsFound(['a', 'b'], (q) => lists[q]).map((h) => `${h.query}:${h.event.id}`)).toEqual(['a:x', 'b:y', 'b:z', 'b:w', 'b:v'])
+    expect(eventsFound(['none'], () => [])).toEqual([])
+  })
+
+  it('numbers events after the messages, with when, where and who', () => {
+    const lease = { summary: { from: { address: 'l@x' }, to: [], date: '2026-01-05', subject: 'Lease' }, text: 'Ends 31 March.' }
+    const dentist = { event: { summary: 'Dentist "check-up"', start: '2026-11-05T08:00:00.000Z', end: '2026-11-05T09:00:00.000Z', allDay: false, location: 'Dr. Weber', description: 'Bring the card.', organizer: { name: 'Praxis', address: 'praxis@example.com' }, attendees: [{ name: 'Me', address: 'me@example.com' }] } }
+    const holiday = { event: { summary: 'Herbstferien', start: '2026-10-26', end: '2026-10-31', allDay: true, cancelled: true, attendees: [] } }
+    const { system, prompt } = answering('when is the dentist?', [lease, dentist, holiday], { email: 'me@example.com' })
+    expect(system).toContain('mail and calendar of me@example.com')
+    expect(prompt).toContain('<message number="1"')
+    expect(prompt).toContain('<event number="2" title="Dentist \'check-up\'" start="2026-11-05T08:00:00.000Z" end="2026-11-05T09:00:00.000Z" where="Dr. Weber" organizer="Praxis <praxis@example.com>" guests="Me <me@example.com>">\nBring the card.\n</event>')
+    expect(prompt).toContain('<event number="3" title="Herbstferien" start="2026-10-26" end="2026-10-31" all-day="yes" cancelled="yes">\n\n</event>')
   })
 })

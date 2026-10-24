@@ -1,6 +1,7 @@
 import { CalendarDays, Check, ChevronDown, CircleCheck, Play, Sparkles } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, apiStream, type Account, type AiProvider, type AiState, type Summary, type VoiceState } from './api'
+import { msOf, type Occurrence } from './calendar'
 import { DictationStrip, useSpokenLine } from './Dictation'
 import { locale, phrase, t, tn, tx } from './i18n'
 import { shown } from './keys'
@@ -677,7 +678,14 @@ export function SuggestedTasks({ items, subject, onMake, onEdit, onClose }: { it
   )
 }
 
-export type Found = { summary: Summary; query: string }
+/** What Ask your mail answered from: a message, or an event in the calendar. */
+export type Found = { summary: Summary; query: string } | { event: Occurrence; query: string }
+
+/** What Ask your mail says while the answer is written: the messages it reads, or the events where it found no mail. */
+function reading(sources: Found[]) {
+  const messages = sources.filter((s) => 'summary' in s).length
+  return messages ? tn(messages, 'Reading {n} message…', 'Reading {n} messages…') : tn(sources.length, 'Reading {n} event…', 'Reading {n} events…')
+}
 
 /**
  * ⌘J from the list: a question to all the mail, answered from what its searches find, with the messages it read below,
@@ -740,7 +748,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
         </label>
         <DictationStrip d={d} voice={voice} onVoice={() => {}} />
         <div className="palette-list">
-          {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail on this Mac; only what they find goes to the model.'))}</div>}
+          {!asked && <div className="palette-item muted">{computer(t('Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.'))}</div>}
           {asked && queries === null && !error && (
             <div className="palette-item muted">
               <span className="spinner inline" /> {t('Searching…')}
@@ -761,7 +769,7 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
           {queries && !sources.length && !running && !error && <div className="palette-item">{t('Nothing in your mail matched.')}</div>}
           {(answer || (running && sources.length > 0)) && (
             <div className="ask-answer" aria-busy={running || undefined}>
-              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">{tn(sources.length, 'Reading {n} message…', 'Reading {n} messages…')}</span>}
+              {answer ? <Cited text={answer} count={sources.length} onCite={(i) => onOpen(sources[i])} /> : <span className="muted">{reading(sources)}</span>}
             </div>
           )}
           {error && (
@@ -770,11 +778,23 @@ export function AskMail({ onOpen, onClose, voice }: { onOpen: (found: Found) => 
             </div>
           )}
           {sources.map((s, i) => (
-            <button key={s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
+            <button key={'event' in s ? s.event.id : s.summary.id} className="palette-item ask-source" aria-selected={i === picked} data-selected={i === picked || undefined} onMouseEnter={() => setPicked(i)} onClick={() => onOpen(s)}>
               <span className="ask-number">{i + 1}</span>
-              <strong>{s.summary.from.name || s.summary.from.address}</strong>
-              <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
-              <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+              {'event' in s ? (
+                <>
+                  <strong>
+                    <CalendarDays size={14} aria-label={t('Event')} />
+                  </strong>
+                  <span className="ask-subject">{s.event.summary || t('Untitled event')}</span>
+                  <time className="muted small">{new Date(msOf(s.event.start)).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+                </>
+              ) : (
+                <>
+                  <strong>{s.summary.from.name || s.summary.from.address}</strong>
+                  <span className="ask-subject">{s.summary.subject || t('(no subject)')}</span>
+                  <time className="muted small">{new Date(s.summary.date).toLocaleDateString(locale(), { dateStyle: 'medium' })}</time>
+                </>
+              )}
             </button>
           ))}
         </div>

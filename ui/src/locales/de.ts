@@ -20,6 +20,7 @@ import Editor from './de/Editor'
 import DayPanel from './de/DayPanel'
 import Events from './de/Events'
 import Feeds from './de/Feeds'
+import FoundEvents from './de/FoundEvents'
 import Identities from './de/Identities'
 import Invite from './de/Invite'
 import KeySettings from './de/KeySettings'
@@ -82,6 +83,7 @@ export const TABLES: Record<string, Record<string, string>> = {
   Editor: Editor,
   DayPanel: DayPanel,
   Events: Events,
+  FoundEvents: FoundEvents,
   Feeds: Feeds,
   Identities: Identities,
   Invite: Invite,

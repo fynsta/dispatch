@@ -64,13 +64,17 @@ export default {
   '{key} closes': '{key} schließt',
   'Ask your mail': 'Frag deine E-Mails',
   'Ask your mail: when does my lease end?': 'Frag deine E-Mails: Wann endet mein Mietvertrag?',
-  'Your question becomes searches of the mail on this Mac; only what they find goes to the model.':
-    'Aus deiner Frage werden Suchen in den E-Mails auf diesem Mac; nur was sie finden, geht ans Modell.',
+  'Your question becomes searches of the mail and calendars on this Mac; only what they find goes to the model.':
+    'Aus deiner Frage werden Suchen in den E-Mails und Kalendern auf diesem Mac; nur was sie finden, geht ans Modell.',
   'Searching…': 'Suchen …',
   'Searched for {queries}': 'Gesucht nach {queries}',
   'Nothing in your mail matched.': 'Nichts in deinen E-Mails passte.',
   'Reading {n} message…': 'Liest {n} Nachricht …',
   'Reading {n} messages…': 'Liest {n} Nachrichten …',
+  'Reading {n} event…': 'Liest {n} Termin …',
+  'Reading {n} events…': 'Liest {n} Termine …',
+  Event: 'Ereignis',
+  'Untitled event': 'Ereignis ohne Titel',
   '(no subject)': '(kein Betreff)',
   // Tasks the AI suggests from a conversation.
   'Suggest tasks': 'Aufgaben vorschlagen',

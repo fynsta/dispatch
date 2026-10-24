@@ -46,6 +46,8 @@ type Props = {
   emptyKind?: EmptyKind
   /** A line over the rows, such as Trash's Clear Trash. */
   banner?: ReactNode
+  /** What a search found beside the mail, such as events: over the rows, and over the line saying none were found. */
+  found?: ReactNode
   onOpen: (index: number) => void
   /** A right-click on a conversation, at the pointer's place. */
   onMenu?: (index: number, x: number, y: number) => void
@@ -66,7 +68,7 @@ type Props = {
 /** The page the newest message of a conversation that names one points to, as Gmail shows beside it in the list. */
 export const actionOf = (thread: Thread) => [...thread.messages].reverse().find((m) => m.action)?.action ?? null
 
-export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
+export function MessageList({ threads, index, checked, selecting, isOwn, accountTag, folderLabel, labels, onLabel, feedIcon, wake, drafted, answered, forwarded, size, task, loading, hasMore, empty, emptyKind = 'folder', banner, found, onOpen, onMenu, onHover, onCheck, onDrag, onDragEnd, onMore, onDone, doneless, onStar, onDelete }: Props) {
   const key = useKey()
   // Comfortable rows show who wrote with their picture, over the subject and the start of the newest message.
   const roomy = (useAppearance().density ?? 'comfortable') === 'comfortable'
@@ -86,7 +88,15 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   }, [hasMore, onMore])
 
   if (!threads.length && loading) return <div className="empty"><span className="spinner" /></div>
-  if (!threads.length && !hasMore) return <Empty kind={emptyKind}>{empty}</Empty>
+  if (!threads.length && !hasMore)
+    return found ? (
+      <div className="list">
+        {found}
+        <Empty kind={emptyKind}>{empty}</Empty>
+      </div>
+    ) : (
+      <Empty kind={emptyKind}>{empty}</Empty>
+    )
 
   // What VoiceOver says of a row, its words in the order they show, as the keys stay on the page and never on the row.
   const spokenOf = (thread: Thread) =>
@@ -104,6 +114,7 @@ export function MessageList({ threads, index, checked, selecting, isOwn, account
   return (
     <div className={['list', roomy && 'roomy', selecting && 'selecting'].filter(Boolean).join(' ')} ref={list}>
       {banner}
+      {found}
       <div className="rows" role="listbox" aria-label={t('Conversations')} aria-multiselectable={selecting || undefined}>
         {threads.map((thread, i) => {
           const wakes = wake?.(thread)

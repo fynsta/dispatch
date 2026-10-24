@@ -157,6 +157,64 @@ describe('the calendar', () => {
   })
 })
 
+describe('events in search', () => {
+  const field = () => screen.getByRole('combobox', { name: 'Search' }) as HTMLInputElement
+  const search = (text: string) => {
+    press('/')
+    fireEvent.change(field(), { target: { value: text } })
+    fireEvent.submit(field().closest('form')!)
+  }
+  const found = () => screen.queryByRole('region', { name: 'Events' })
+
+  it('shows the events a search finds over the mail it finds, and opens one in the calendar', async () => {
+    const server = await start()
+    search('planning')
+    const events = await screen.findByRole('region', { name: 'Events' })
+    expect(server.requests('GET occurrences/search').at(-1)!.params.get('q')).toBe('planning')
+    expect(events).toHaveTextContent('1 event')
+    expect(events).toHaveTextContent('Planning')
+    expect(events).toHaveTextContent('Room 4')
+    await waitFor(() => expect(screen.getByText('Nothing matches.')).toBeInTheDocument())
+    fireEvent.click(within(events).getByRole('button', { name: /Planning/ }))
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    // The event's details come after its panel.
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(detail).toHaveTextContent('Room 4'))
+  })
+
+  it('shows them over mail found too, three at first, and none where the search finds none or the calendar is off', async () => {
+    const server = withCalendar()
+    server.mail.push(mail({ subject: 'Lunch planning', from: anna }))
+    server.occurrences.push(
+      occurrence('Planning poker', at(2, 10), at(2, 11)),
+      occurrence('Release planning', at(3, 10), at(3, 11)),
+      occurrence('Planning retro', at(4, 10), at(4, 11)),
+    )
+    await start(server)
+    search('planning')
+    const events = await screen.findByRole('region', { name: 'Events' })
+    await waitFor(() => expect(document.querySelector('.row')).toHaveTextContent('Lunch planning'))
+    expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(3)
+    fireEvent.click(within(events).getByRole('button', { name: 'Show 1 more' }))
+    expect(within(events).getAllByRole('button', { name: /planning|Planning/ })).toHaveLength(4)
+    expect(within(events).getByRole('button', { name: 'Show fewer' })).toBeInTheDocument()
+
+    fireEvent.change(field(), { target: { value: 'quarterly' } })
+    fireEvent.submit(field().closest('form')!)
+    await waitFor(() => expect(found()).toBeNull())
+  })
+
+  it('asks for no events with the calendar off', async () => {
+    const server = withCalendar()
+    server.settings = { calendar: false }
+    await start(server)
+    search('planning')
+    await waitFor(() => expect(server.requests('GET messages').at(-1)?.params.get('q')).toBe('planning'))
+    expect(server.requests('GET occurrences/search')).toEqual([])
+    expect(found()).toBeNull()
+  })
+})
+
 describe('managing calendars', () => {
   it('shows a Google account’s calendars, signing in again first when Google has not allowed them', async () => {
     const google = { ...account('g1', 'me@gmail.com', 'Me'), kind: 'google' as const }

@@ -11,6 +11,7 @@ import { answerIn, changeEvent, guestsOf, newEvent, NO_ALARM, organizes, without
 import { calendarOf, duration, first, knownZone, readEvent, text } from './ical.js'
 import { replyTo, requestFor } from './invite.js'
 import * as log from './log.js'
+import { matchesEvent } from './query.js'
 import { expand } from './recur.js'
 
 /*
@@ -382,6 +383,75 @@ export function clashes(start, end, { uid } = {}) {
   const [from, to] = [Date.parse(start), Date.parse(end)]
   if (!(from < to)) return []
   return between(from, to).filter((o) => !o.allDay && o.busy && o.uid !== uid && msOf(o.start) < to && msOf(o.end) > from)
+}
+
+// --- Searching
+
+// How many events a search finds at most, and how far either side of now it looks for those outside the kept span.
+const FOUND = 20
+const LOOKED = 5 * 12 * MONTH
+
+/** Who an ORGANIZER or ATTENDEE line names, as { name, address }. */
+const personOf = (line) => ({ name: line.params.CN?.replace(/^"|"$/g, '') ?? '', address: line.value.replace(/^mailto:/i, '') })
+
+// What each resource's events say, read once for as long as the resource stays the same.
+const described = new Map()
+function eventsOf({ calendar, href, ics }) {
+  const known = described.get(`${calendar}\n${href}`)
+  if (known?.ics === ics) return known.events
+  const byUid = new Map()
+  for (const e of calendarOf(ics)?.events ?? []) {
+    const uid = text(e, 'UID')
+    const organizer = first(e, 'ORGANIZER')
+    const one = byUid.get(uid) ?? { uid, summary: [], location: [], description: [], organizer: organizer ? personOf(organizer) : null, attendees: [] }
+    one.summary.push(text(e, 'SUMMARY'))
+    one.location.push(text(e, 'LOCATION'))
+    one.description.push(text(e, 'DESCRIPTION'))
+    one.attendees.push(...e.lines.filter((l) => l.name === 'ATTENDEE').map(personOf))
+    byUid.set(uid, one)
+  }
+  // A repeating event's changed occurrences count with it: what any of them says finds it.
+  const joined = (list) => [...new Set(list)].join(' ')
+  const events = [...byUid.values()].map((e) => ({ ...e, summary: joined(e.summary), location: joined(e.location), description: joined(e.description) }))
+  described.set(`${calendar}\n${href}`, { ics, events })
+  return events
+}
+
+// Whether a query says when, so that an event may be found at one occurrence and not at another.
+const timed = (query) => /(^|\s)-?(before|after|since|older_than|newer_than):/i.test(query)
+
+/**
+ * The events of the shown calendars a search finds, in query.js's words (`matchesEvent`): of each, its next occurrence
+ * the search finds, else its last one; those to come first, soonest first, then those past, latest first.
+ */
+export function search(query, now = new Date()) {
+  if (!query.trim()) return []
+  const window = kept(now.getTime())
+  const skip = new Set(calendarChoices().hidden)
+  const occurrences = Map.groupBy(data().prepare('SELECT * FROM occurrences ORDER BY start_ms').all(), (o) => `${o.calendar}\n${o.href}\n${o.uid}`)
+  const sources = Object.fromEntries(data().prepare('SELECT id, source FROM calendars').all().map((c) => [c.id, c.source]))
+  const finds = (event, o) => matchesEvent(query, { ...event, start: o.start, allDay: Boolean(o.all_day ?? o.allDay) }, now)
+  const coming = []
+  const past = []
+  for (const resource of data().prepare('SELECT calendar, href, ics FROM resources').all()) {
+    if (skip.has(resource.calendar)) continue
+    for (const event of eventsOf(resource)) {
+      // Those outside the kept span, worked out a few years either side.
+      const all =
+        occurrences.get(`${resource.calendar}\n${resource.href}\n${event.uid}`) ??
+        occurrencesIn(resource.ics, Math.min(window.from, now.getTime() - LOOKED), Math.max(window.to, now.getTime() + LOOKED), ownersOf(sources[resource.calendar]))
+          .filter((o) => o.uid === event.uid)
+          .map((o) => ({ ...o, calendar: resource.calendar, href: resource.href }))
+      if (!all.length) continue
+      // Without a time, an event is found at every occurrence or at none.
+      const hits = timed(query) ? all.filter((o) => finds(event, o)) : finds(event, all[0]) ? all : []
+      const next = hits.find((o) => (o.end_ms ?? o.endMs) > now.getTime())
+      if (next) coming.push(next)
+      else if (hits.length) past.push(hits.at(-1))
+    }
+  }
+  const startOf = (o) => o.start_ms ?? o.startMs
+  return [...coming.sort((a, b) => startOf(a) - startOf(b)), ...past.sort((a, b) => startOf(b) - startOf(a))].slice(0, FOUND).map(shape)
 }
 
 /**

@@ -5,7 +5,8 @@ import { once } from 'node:events'
 import { basename } from 'node:path'
 import { getAccount, jobs, listAccounts, saveCalendarChoices, pgpInfo, pgpIdentity, removeAccount, removePgp, removeSmime, saveAccount, saveAnswer, saveLocalRules, saveReceipt, saveMuted, saveOauthClients, savePgp, saveSmime, setPgpSigning, setSecret, setSmimeSigning, settings, smimeInfo, updateAccount, updateSettings } from './accounts.js'
 import * as ai from './ai.js'
-import { answering, found, querying, queriesIn } from './ask.js'
+import { answering, eventsFound, found, querying, queriesIn } from './ask.js'
+import { understood } from './said.js'
 import * as cache from './cache.js'
 import * as addressBooks from './addressbooks.js'
 import * as caldav from './caldav.js'
@@ -1665,6 +1666,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(calendars.between(from, to))
   })
 
+  // The events a search finds, as the search field shows them above the mail it finds.
+  app.get('/api/occurrences/search', (req, res) => res.json(calendarOn() ? calendars.search(String(req.query.q ?? '')) : []))
+
   app.get('/api/event', (req, res) => {
     const event = calendars.event(req.query.id)
     if (!event) return res.status(404).json({ error: 'That event is no longer in the calendar.' })
@@ -2091,22 +2095,29 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     await streamed(res, 'ask', async (signal, say) => {
       const queries = queriesIn(await ai.answer({ ...querying(question, { many: true }), feature: 'ask: search', quick: true, maxTokens: 300 }, signal))
       const hits = await found(queries, search)
-      say({ queries, sources: hits.map((h) => ({ summary: h.summary, query: h.query })) })
-      if (!hits.length) return
-      const sources = await Promise.all(hits.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))
+      // The events the same searches find, after the mail, as the answer numbers them.
+      const events = calendarOn() ? eventsFound(queries, (query) => calendars.search(query)) : []
+      say({ queries, sources: [...hits.map((h) => ({ summary: h.summary, query: h.query })), ...events.map((e) => ({ event: e.event, query: e.query }))] })
+      if (!hits.length && !events.length) return
+      const sources = [
+        ...(await Promise.all(hits.map(async (h) => ({ summary: h.summary, text: await textOf(sourceOf(h.summary.accountId), h.summary).catch(() => h.summary.snippet) })))),
+        ...events.map((e) => ({ event: calendars.event(e.event.id) ?? e.event })),
+      ]
       for await (const text of ai.ask({ ...answering(question, sources, me), feature: 'ask' }, signal)) say({ text })
     })
   })
 
   // Search as you'd say it: `?` and words in the search field, as one search in Dispatch's words; nothing of the mail goes.
+  // With AI off, or when its provider can't be reached, said.js reads the words on this Mac instead.
   app.post('/api/ai/query', async (req, res) => {
     const text = String(req.body?.text ?? '')
+    if (!ai.state().ready) return res.json({ query: understood(text).query, by: 'words' })
     try {
-      ai.allow()
       const [query] = queriesIn(await ai.answer({ ...querying(text), feature: 'search', quick: true, maxTokens: 200 }), false)
-      res.json({ query: query ?? text })
+      res.json({ query: query ?? understood(text).query, by: 'ai' })
     } catch (error) {
-      refuse(res, error)
+      log.warn('ai: could not turn words into a search', { error })
+      res.json({ query: understood(text).query, by: 'words' })
     }
   })
 

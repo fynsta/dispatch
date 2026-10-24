@@ -81,6 +81,8 @@ import { folderName, inOrder, roleName } from './folders'
 import { parseLink, resolveLink } from './links'
 import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
+import { msOf, type Occurrence } from './calendar'
+import { FoundEvents } from './FoundEvents'
 import { MessageList } from './MessageList'
 import { Confirm } from './Confirm'
 import { named, Palette, type Command } from './Palette'
@@ -1077,11 +1079,15 @@ export function App() {
     setSearchText(search)
   }
 
-  /** A message Ask your mail answered from: its conversation, found by the search that found it, so U goes back to that. */
-  function openFound({ summary, query }: Found) {
+  /** A message Ask your mail answered from: its conversation, found by the search that found it, so U goes back to that; an event, in the calendar. */
+  function openFound(found: Found) {
     setOverlay(null)
-    openFrom(summary, query)
+    if ('event' in found) return openEvent(found.event)
+    openFrom(found.summary, found.query)
   }
+
+  /** An event a search found, open in the calendar on its day. */
+  const openEvent = (o: Occurrence) => calendar.showEvent(new Date(msOf(o.start)), o.id)
 
   /** A message's conversation, found by the search `query` from All accounts, so U goes back to that. */
   function openFrom(summary: Summary, query: string) {
@@ -1097,6 +1103,8 @@ export function App() {
       const { query } = await api<{ query: string }>('ai/query', { text })
       leaveContacts()
       searchFor(query)
+      // As after ↵ on a search typed: the keys go to what it found, and / changes it.
+      ;(document.activeElement as HTMLElement | null)?.closest('.search') && (document.activeElement as HTMLElement).blur()
     } catch (e) {
       notify((e as Error).message)
     } finally {
@@ -1410,6 +1418,19 @@ export function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   })
+
+  // The events the search finds too, over the mail it finds; none for feeds and people, which have none.
+  const [foundEvents, setFoundEvents] = useState<Occurrence[]>([])
+  const eventsSearched = search && !leavingSearch && calendar.calendarOn && !inFeeds && !inContacts ? search : ''
+  useEffect(() => {
+    if (!eventsSearched) return setFoundEvents([])
+    let gone = false
+    api<Occurrence[]>(`occurrences/search?${new URLSearchParams({ q: eventsSearched })}`).then(
+      (events) => !gone && setFoundEvents(events),
+      () => !gone && setFoundEvents([]),
+    )
+    return () => void (gone = true)
+  }, [eventsSearched, calendar.calendarVersion])
 
   if (!accounts) return <div className="app"><div className="empty"><span className="spinner" /></div></div>
   if (!accounts.length)
@@ -1750,6 +1771,7 @@ export function App() {
       // “All done.” is for an inbox cleared by acting on it; Sent or Spam being empty is nothing to congratulate.
       empty={search ? t('Nothing matches.') : viewRole === 'inbox' && !inFeeds ? t('All done. {folder} is empty.', { folder: title }) : t('{folder} is empty.', { folder: title })}
       emptyKind={search ? 'search' : inFeeds ? 'folder' : emptyKindOf(viewRole)}
+      found={searching && foundEvents.length > 0 && <FoundEvents events={foundEvents} calendars={calendar.calendars} onOpen={openEvent} />}
       banner={
         <>
           {splitShown && !search && (
@@ -1965,14 +1987,15 @@ export function App() {
               text={searchText}
               onText={setSearchText}
               asking={asking}
-              placeholder={settings.ai?.ready ? t('Search, as in Gmail: from:, is:unread… or ? and words') : t('Search, as in Gmail: from:, is:unread, is:other…')}
+              placeholder={t('Search, as in Gmail: from:, is:unread… or ? and words')}
               searches={searches}
               recent={settings.recentSearches ?? []}
               shown={shownSaved}
               savable={!shownSaved && !inFeeds && !inContacts && Boolean(search || searchText.trim())}
               saveKey={k('save-search')}
               onSubmit={(text = searchText) => {
-                const said = settings.ai?.ready && text.trim().match(/^\?\s*(.+)/)?.[1]
+                // Without AI, the words are read on this Mac.
+                const said = text.trim().match(/^\?\s*(.+)/)?.[1]
                 if (said) return void searchAsSaid(said)
                 searchTyped(text.trim())
                 ;(document.activeElement as HTMLElement)?.blur()

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { account, day, emit, FakeServer, FOLDERS, mail, Refusal } from '../../test/fake-backend'
+import { account, day, emit, FakeServer, FOLDERS, mail, occurrence, Refusal } from '../../test/fake-backend'
 import { applyAppearance } from './appearance'
 import { me, anna, ben, shop, inbox, files, twoAccounts, start, rows, subjects, selected, picked, toast, title, press, go, reading, paletteItems, field, body, header, searchField, palette, item, command, sheet, sidebar, folderItems, dragTo, openFolder, runCommand, toasted, typeInPalette } from '../../test/app'
 
@@ -1263,6 +1263,31 @@ describe('AI', () => {
     expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('quarterly')
   })
 
+  it('answers from events too, and opens one the answer names in the calendar', async () => {
+    const server = ready(inbox())
+    const today = new Date()
+    const at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, hour).toISOString()
+    server.calendars = [{ id: 'c1', source: 'subscription', name: 'Health', color: '#1badf8', writable: false, hidden: false, error: null, checked: null }]
+    const dentist = occurrence('Dentist', at(9), at(10), { location: 'Dr. Weber' })
+    server.occurrences = [dentist]
+    await start(server)
+    const numbers = server.mail.find((m) => m.subject === 'Quarterly numbers')!
+    server.on('POST ai/ask', () => lines({ queries: ['dentist'], sources: [{ summary: numbers, query: 'dentist' }, { event: dentist, query: 'dentist' }] }, { text: 'Tomorrow at 9 [2].' }))
+    press('j', { metaKey: true })
+    const sheet = await screen.findByRole('dialog', { name: 'Ask your mail' })
+    fireEvent.change(within(sheet).getByRole('textbox', { name: 'Ask your mail' }), { target: { value: 'when is the dentist?' } })
+    fireEvent.keyDown(within(sheet).getByRole('textbox', { name: 'Ask your mail' }), { key: 'Enter' })
+    expect(await within(sheet).findByText(/Tomorrow at 9/)).toBeInTheDocument()
+    expect(within(sheet).getByText('Dentist').closest('button')).toHaveTextContent('2')
+
+    fireEvent.click(within(sheet).getByRole('button', { name: '2' }))
+    expect(screen.queryByRole('dialog', { name: 'Ask your mail' })).toBeNull()
+    await waitFor(() => expect(document.querySelector('.calendar')).toBeTruthy())
+    // The event's details come after its panel.
+    const detail = await screen.findByRole('complementary', { name: 'Event' })
+    await waitFor(() => expect(detail).toHaveTextContent('Dr. Weber'))
+  })
+
   it('summarizes the conversation read, then answers questions about it', async () => {
     const server = ready(inbox())
     await start(server)
@@ -1302,5 +1327,19 @@ describe('AI', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('from:ben numbers'))
     expect(server.requests('POST ai/query')[0].body).toEqual({ text: 'the numbers Ben sent' })
     await waitFor(() => expect(server.requests('GET messages').at(-1)!.params.get('q')).toBe('from:ben numbers'))
+  })
+
+  it('turns ? and words into a search without AI too, which this Mac reads', async () => {
+    const server = await start(inbox())
+    server.on('POST ai/query', () => ({ query: 'from:Ben newer_than:1w', by: 'words' }))
+    press('/')
+    const field = screen.getByRole('combobox', { name: 'Search' })
+    expect(field).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread… or ? and words')
+    fireEvent.change(field, { target: { value: '?from Ben in the past week' } })
+    fireEvent.submit(field.closest('form')!)
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).toHaveValue('from:Ben newer_than:1w'))
+    expect(server.requests('POST ai/query')[0].body).toEqual({ text: 'from Ben in the past week' })
+    // Done, as after a search typed: nothing completes over what it found.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).not.toHaveFocus())
   })
 })

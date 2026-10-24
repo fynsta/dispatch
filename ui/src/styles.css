@@ -6150,6 +6150,78 @@ summary {
   text-decoration: underline;
 }
 
+/* The events a search finds, over the mail it finds (FoundEvents.tsx). */
+.found-events {
+  display: flex;
+  flex-direction: column;
+  margin: var(--s1) var(--s2) var(--s2);
+  padding: var(--s1);
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.found-events-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.found-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--s2);
+  align-items: center;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.found-event:hover,
+.found-event:focus-visible {
+  background: var(--selected);
+}
+
+.found-event-color {
+  grid-row: span 2;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+}
+
+.found-event-what,
+.found-event-when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found-event-what {
+  font-weight: 600;
+}
+
+.found-event-when {
+  font-size: var(--text-sm);
+}
+
+.found-event.past .found-event-what {
+  color: var(--muted);
+}
+
+.found-event.cancelled .found-event-what {
+  text-decoration: line-through;
+}
+
+.found-events-more {
+  align-self: flex-start;
+  padding: var(--s1) var(--s2);
+  font-size: var(--text-sm);
+}
+
 /* The splits of an inbox above its list (Splits.tsx): Inbox, what none of them has, then each, with what is unread. */
 .splits {
   position: sticky;

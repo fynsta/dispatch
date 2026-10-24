@@ -80,10 +80,11 @@ describe('search and the palette', () => {
     expect(await screen.findByText('Nothing matches.')).toBeInTheDocument()
   })
 
-  it("suggests Gmail's syntax, and Dispatch's own terms", async () => {
+  it("suggests Gmail's syntax, and ? and words", async () => {
     await start()
     press('/')
-    expect(searchField()).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread, is:other…')
+    // ? and words work with AI off too.
+    expect(searchField()).toHaveAttribute('placeholder', 'Search, as in Gmail: from:, is:unread… or ? and words')
   })
 
   it('ignores keys typed in a field', async () => {

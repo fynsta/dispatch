@@ -230,3 +230,56 @@ export function matches(text, message, now = new Date()) {
   }
   return clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
 }
+
+// What only mail has: an event never has it, and has it turned around always.
+const MAIL_ONLY = new Set(['cc', 'bcc', 'has', 'is', 'rfc822msgid'])
+
+/**
+ * Whether an event ({ summary, location, description, organizer, attendees, start, allDay }, people as { name, address })
+ * is one the query finds: words and "phrases" in what it says, where and who, a word also as the start of a longer one;
+ * from: whoever organizes it, to: whoever is invited, with: either, subject: its title, and before:, after:, older_than:
+ * and newer_than: by when it starts. What only mail has (is:unread, has:attachment, cc:…) it never matches, and a query
+ * naming folders with in:, but for in:anywhere, finds no events.
+ */
+export function matchesEvent(text, event, now = new Date()) {
+  const { places } = scope(text)
+  if (places && !places.every((p) => p === 'anywhere')) return false
+  const organizer = named(event.organizer ? [event.organizer] : [])
+  const attendees = named(event.attendees ?? [])
+  const all = folded([event.summary, event.location, event.description, organizer, attendees].join(' \n '))
+  const known = [...new Set(all.match(/[\p{L}\p{N}]+/gu) ?? [])]
+  const has = (haystack, needle) => folded(haystack).includes(folded(needle).replace(/^"|"$/g, ''))
+  const words = (raw) => {
+    const phrase = raw.replace(/^-/, '')
+    const list = folded(phrase).match(/[\p{L}\p{N}]+/gu) ?? []
+    if (phrase.startsWith('"')) return (all.match(/[\p{L}\p{N}]+/gu) ?? []).join(' ').includes(list.join(' '))
+    return list.every((w) => known.some((k) => k.startsWith(w)))
+  }
+  const start = new Date(event.allDay || event.start.length === 10 ? `${event.start.slice(0, 10)}T00:00:00` : event.start)
+  const one = ({ key, value, raw }) => {
+    if (!value) return words(raw)
+    switch (key) {
+      case null:
+        return words(raw)
+      case 'from':
+        return has(organizer, value)
+      case 'to':
+        return has(attendees, value)
+      case 'with':
+        return has(`${organizer} ${attendees}`, value)
+      case 'subject':
+        return has(event.summary, value)
+      case 'before':
+      case 'after':
+      case 'since':
+      case 'older_than':
+      case 'newer_than': {
+        const date = key.endsWith('_than') ? ago(value, now) : day(value)
+        if (!date) return words(raw)
+        return key === 'before' || key === 'older_than' ? start < date : start >= date
+      }
+    }
+    return MAIL_ONLY.has(key) ? false : words(raw)
+  }
+  return clauses(text).every((group) => group.some((token) => one(token) !== token.negated))
+}

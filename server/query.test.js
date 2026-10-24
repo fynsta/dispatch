@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clauses, criteria, day, forGmail, matches, scope, tokens, withTasks } from './query.js'
+import { clauses, criteria, day, forGmail, matches, matchesEvent, scope, tokens, withTasks } from './query.js'
 
 const NOW = new Date('2026-10-21T10:00:00Z')
 
@@ -199,5 +199,90 @@ describe('has:task', () => {
 
   it('leaves alone a query without it, and words that only start so', () => {
     expect(withTasks('has:attachment has:tasklist', ids)).toBe('has:attachment has:tasklist')
+  })
+})
+
+describe('matchesEvent', () => {
+  const at = (local) => new Date(local).toISOString()
+  // A week of events around Wednesday 21 October, as calendars.js reads them.
+  const EVENTS = {
+    standup: { summary: 'Daily standup', start: at('2026-10-21T09:30'), organizer: { name: 'Ben Okafor', address: 'ben@example.com' }, attendees: [{ name: 'Me', address: 'me@example.com' }, { name: 'Anna Schmidt', address: 'anna@northwind.com' }] },
+    review: { summary: 'Q3 review', start: at('2026-10-22T14:00'), location: 'Room Moon', description: 'Bring the quarterly numbers.\nJoin: https://meet.example.com/q3', organizer: { name: 'Anna Schmidt', address: 'anna@northwind.com' }, attendees: [{ name: 'Carla', address: 'carla@lawfirm.it' }] },
+    holiday: { summary: 'Herbstferien', start: '2026-10-26', allDay: true },
+    cafe: { summary: 'Kaffee mit Jörg', start: at('2026-10-19T15:00'), location: 'Café Größenwahn' },
+    party: { summary: 'Leaving party', start: at('2026-09-30T18:00'), description: 'For Dana, who moves to Lisbon.', attendees: [{ name: '', address: 'dana@example.com' }] },
+  }
+  const found = (query) =>
+    Object.entries(EVENTS)
+      .filter(([, e]) => matchesEvent(query, e, NOW))
+      .map(([name]) => name)
+
+  it.each([
+    // Words: each, in the title, place, notes or people, also as the start of a longer word, without accents
+    ['standup', ['standup']],
+    ['stand', ['standup']],
+    ['review moon', ['review']],
+    ['quarterly', ['review']],
+    ['meet.example.com', ['review']],
+    ['joerg', []],
+    ['jorg', ['cafe']],
+    ['grossenwahn', []],
+    ['größenwahn', ['cafe']],
+    ['groß', ['cafe']],
+    ['kaffee', ['cafe']],
+    ['lisbon', ['party']],
+    ['dana', ['party']],
+    ['anna', ['standup', 'review']],
+    ['northwind', ['standup', 'review']],
+    ['"quarterly numbers"', ['review']],
+    ['"numbers quarterly"', []],
+    ['"room moon"', ['review']],
+    ['nothing here', []],
+    // Who
+    ['from:ben', ['standup']],
+    ['from:anna', ['review']],
+    ['from:anna@northwind.com', ['review']],
+    ['to:anna', ['standup']],
+    ['to:carla', ['review']],
+    ['with:anna', ['standup', 'review']],
+    ['with:"Anna Schmidt"', ['standup', 'review']],
+    ['with:@lawfirm.it', ['review']],
+    ['with:dana', ['party']],
+    ['from:dana', []],
+    ['subject:review', ['review']],
+    ['subject:moon', []],
+    // When it starts
+    ['after:2026-10-21', ['standup', 'review', 'holiday']],
+    ['after:2026-10-22 before:2026-10-23', ['review']],
+    ['before:2026-10-01', ['party']],
+    ['after:2026-10-26 before:2026-10-27', ['holiday']],
+    ['newer_than:3d', ['standup', 'review', 'holiday', 'cafe']],
+    ['older_than:2w', ['party']],
+    // A date it can't read is words, as in mail
+    ['after:tomorrow', []],
+    // Turned around, and either
+    ['-standup after:2026-10-19', ['review', 'holiday', 'cafe']],
+    ['-with:anna before:2026-10-25', ['cafe', 'party']],
+    ['standup OR kaffee', ['standup', 'cafe']],
+    ['from:ben OR from:anna', ['standup', 'review']],
+    // What only mail has finds no events, and turned around finds all of them
+    ['is:unread', []],
+    ['is:starred review', []],
+    ['has:attachment', []],
+    ['cc:anna', []],
+    ['rfc822msgid:x@y', []],
+    ['-is:bulk review', ['review']],
+    ['-has:attachment', ['standup', 'review', 'holiday', 'cafe', 'party']],
+    // Folders: none for a folder, all of them anywhere
+    ['in:sent review', []],
+    ['in:inbox', []],
+    ['in:anywhere review', ['review']],
+    ['-in:spam review', ['review']],
+    // Unknown terms are words, all of them
+    ['label:work', []],
+    ['foo:review', []],
+    ['review:', ['review']],
+  ])('%s finds %j', (query, names) => {
+    expect(found(query)).toEqual(names)
   })
 })

@@ -1612,8 +1612,12 @@ describe('calendars', () => {
     expect((await api(`event?id=${found[0].id}`)).body).toMatchObject({ summary: 'Planning', calendarName: 'Team' })
     const clash = new URLSearchParams({ start: new Date(+tomorrow + 1800_000).toISOString(), end: new Date(+tomorrow + 5400_000).toISOString() })
     expect((await api(`clashes?${clash}`)).body.map((o) => o.summary)).toEqual(['Planning'])
+    // A search finds it as the search field shows it, beside the mail.
+    expect((await api('occurrences/search?q=plan')).body).toEqual([expect.objectContaining({ id: found[0].id, summary: 'Planning' })])
+    expect((await api('occurrences/search?q=plan is:unread')).body).toEqual([])
     expect((await api(`calendars/${calendar.id}`, { hidden: true }, 'PATCH')).body).toMatchObject({ hidden: true })
     expect((await api(`occurrences?${span}`)).body).toEqual([])
+    expect((await api('occurrences/search?q=plan')).body).toEqual([])
     expect((await api(`calendars/${calendar.id}`, undefined, 'DELETE')).status).toBe(200)
     expect((await api('calendars')).body).toEqual([])
   })
@@ -2186,9 +2190,16 @@ describe('AI', () => {
   it('turns words as people say them into one search', async () => {
     await api('ai', { on: true, provider: 'other', model: 'big-2', url: stub.url }, 'PUT')
     stub.reply = () => '```\nsubject:invoice has:attachment after:2026/3/1\n```'
-    expect((await api('ai/query', { text: 'invoices since march with a pdf' })).body).toEqual({ query: 'subject:invoice has:attachment after:2026/3/1' })
+    expect((await api('ai/query', { text: 'invoices since march with a pdf' })).body).toEqual({ query: 'subject:invoice has:attachment after:2026/3/1', by: 'ai' })
+    // What it answers in Gmail's words Dispatch doesn't read is put in its own.
+    stub.reply = () => 'filename:pdf category:promotions older:2026/1/1'
+    expect((await api('ai/query', { text: 'old promo pdfs' })).body).toEqual({ query: 'has:attachment is:bulk before:2026/1/1', by: 'ai' })
+    // Unreachable, or off: the words are read on this Mac.
+    stub.fail = { status: 500, message: 'overloaded' }
+    expect((await api('ai/query', { text: 'unread from Anna with attachments' })).body).toEqual({ query: 'is:unread from:Anna has:attachment', by: 'words' })
+    stub.fail = null
     await api('ai', { on: false }, 'PUT')
-    expect(await api('ai/query', { text: 'x' })).toEqual({ status: 409, body: { error: 'AI is off. Settings → AI turns it on.' } })
+    expect((await api('ai/query', { text: 'starred newsletters' })).body).toEqual({ query: 'is:starred is:bulk', by: 'words' })
   })
 
   it('says why it cannot write, before or while it does', async () => {

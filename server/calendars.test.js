@@ -188,6 +188,71 @@ describe('occurrences', () => {
   })
 })
 
+describe('searching events', () => {
+  const DAY = 24 * HOUR
+  const day = (ms) => new Date(ms).toLocaleDateString('sv')
+  // Tomorrow's standup, three days running; a weekly sync that has ended; lunch with Anna; a yoga class moved outdoors
+  // once; a dinner long past, beyond the kept span; and a party called off.
+  const sync = ['UID:sync', `DTSTART:${stamp(soon - 21 * DAY)}`, `DTEND:${stamp(soon - 21 * DAY + HOUR)}`, 'RRULE:FREQ=WEEKLY;COUNT=2', 'SUMMARY:Team sync']
+  const withAnna = [...lunch, 'ORGANIZER;CN=Anna Schmidt:mailto:anna@northwind.com', 'ATTENDEE;CN=Ben Okafor:mailto:ben@example.com', 'DESCRIPTION:Table for two by the window.']
+  const yoga = ['UID:yoga', `DTSTART:${stamp(soon + 2 * DAY)}`, `DTEND:${stamp(soon + 2 * DAY + HOUR)}`, 'RRULE:FREQ=WEEKLY;COUNT=4', 'SUMMARY:Yoga', 'LOCATION:Studio 3']
+  const outdoors = ['UID:yoga', `RECURRENCE-ID:${stamp(soon + 9 * DAY)}`, `DTSTART:${stamp(soon + 9 * DAY)}`, `DTEND:${stamp(soon + 9 * DAY + HOUR)}`, 'SUMMARY:Yoga', 'LOCATION:Grüneburgpark']
+  const dinner = ['UID:dinner', `DTSTART:${stamp(soon - 3 * 365 * DAY)}`, `DTEND:${stamp(soon - 3 * 365 * DAY + 2 * HOUR)}`, 'SUMMARY:Anniversary dinner', 'LOCATION:Lisbon']
+  const party = ['UID:party', `DTSTART:${stamp(soon + 5 * DAY)}`, `DTEND:${stamp(soon + 5 * DAY + 3 * HOUR)}`, 'SUMMARY:Leaving party', 'STATUS:CANCELLED']
+  const starts = (list) => list.map((o) => [o.summary, o.start])
+  let team
+  beforeEach(async () => {
+    pages['/team.ics'] = { body: ics([standup, sync, withAnna, yoga, outdoors, dinner, party]) }
+    team = await calendars.subscribe(`${base}/team.ics`)
+  })
+
+  it('finds each event once, at its next occurrence, those to come soonest first and then those past, latest first', () => {
+    expect(starts(calendars.search('standup'))).toEqual([['Standup', new Date(soon).toISOString()]])
+    expect(starts(calendars.search('team sync'))).toEqual([['Team sync', new Date(soon - 14 * DAY).toISOString()]])
+    // Everything but what says nothing there is.
+    expect(summaries(calendars.search('-nothing'))).toEqual(['Standup', 'Lunch', 'Yoga', 'Leaving party', 'Team sync', 'Anniversary dinner'])
+  })
+
+  it('finds an event by its place, its notes and its people, and one long past', () => {
+    expect(summaries(calendars.search('window'))).toEqual(['Lunch'])
+    expect(summaries(calendars.search('rosa'))).toEqual(['Lunch'])
+    expect(summaries(calendars.search('with:anna'))).toEqual(['Lunch'])
+    expect(summaries(calendars.search('from:anna to:ben'))).toEqual(['Lunch'])
+    expect(summaries(calendars.search('from:ben'))).toEqual([])
+    expect(starts(calendars.search('lisbon'))).toEqual([['Anniversary dinner', new Date(soon - 3 * 365 * DAY).toISOString()]])
+  })
+
+  it('finds a repeating event by what one changed occurrence says', () => {
+    expect(summaries(calendars.search('grüneburgpark'))).toEqual(['Yoga'])
+    expect(summaries(calendars.search('studio'))).toEqual(['Yoga'])
+  })
+
+  it('finds the occurrence a time names', () => {
+    expect(starts(calendars.search(`standup after:${day(soon + DAY)}`))).toEqual([['Standup', new Date(soon + DAY).toISOString()]])
+    expect(starts(calendars.search(`yoga after:${day(soon + 15 * DAY)}`))).toEqual([['Yoga', new Date(soon + 16 * DAY).toISOString()]])
+    expect(calendars.search(`standup before:${day(soon)}`)).toEqual([])
+    expect(summaries(calendars.search(`after:${day(soon + 4 * DAY)} before:${day(soon + 6 * DAY)}`))).toEqual(['Leaving party'])
+  })
+
+  it('says an event found was called off', () => {
+    expect(calendars.search('party')).toEqual([expect.objectContaining({ summary: 'Leaving party', status: 'cancelled' })])
+  })
+
+  it('finds nothing for an empty search, mail’s own terms or a folder, nor in a hidden calendar', () => {
+    expect(calendars.search('  ')).toEqual([])
+    expect(calendars.search('lunch is:unread')).toEqual([])
+    expect(calendars.search('lunch in:sent')).toEqual([])
+    expect(summaries(calendars.search('lunch -has:attachment'))).toEqual(['Lunch'])
+    calendars.update(team.id, { hidden: true })
+    expect(calendars.search('lunch')).toEqual([])
+  })
+
+  it('opens what it finds as the calendar shows it', () => {
+    const [found] = calendars.search('lunch')
+    expect(calendars.event(found.id)).toMatchObject({ summary: 'Lunch', location: 'Café Rosa', organizer: { name: 'Anna Schmidt', address: 'anna@northwind.com' } })
+  })
+})
+
 describe('the event whose invitation came back', () => {
   const guest = (address) => `ATTENDEE;CN=Test;PARTSTAT=NEEDS-ACTION:mailto:${address}`
   const booked = (server) => [...lunch, guest('Test@Test.com'), `DESCRIPTION:To cancel: ${server}/book/cancel/abcdefghjk`]

@@ -1,0 +1,43 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "calendars": [
+    {
+      "name": "Work",
+      "color": "#1BADF8",
+      "events": [
+        { "summary": "Standup", "day": -3, "at": "09:30", "minutes": 15, "rrule": "FREQ=DAILY;COUNT=12" },
+        {
+          "summary": "Q4 planning",
+          "day": 2,
+          "at": "10:00",
+          "minutes": 90,
+          "location": "Room 2.01",
+          "description": "Agenda: goals, budget, hiring.",
+          "organizer": "lena@test.local",
+          "attendees": [
+            { "name": "Lena Vogel", "address": "lena@test.local", "status": "ACCEPTED" },
+            { "name": "Mila Krause", "address": "mila@test.local", "status": "ACCEPTED" }
+          ]
+        },
+        { "summary": "Lunch with Lena", "day": 3, "at": "12:30", "minutes": 60, "location": "Café Rosa", "attendees": [{ "name": "Lena Vogel", "address": "lena@test.local", "status": "ACCEPTED" }] },
+        { "summary": "Budget review", "day": -9, "at": "15:00", "minutes": 60, "location": "Room 4.12", "attendees": [{ "name": "Jonas Weber", "address": "jonas@test.local", "status": "ACCEPTED" }] }
+      ]
+    },
+    {
+      "name": "Personal",
+      "color": "#34C759",
+      "events": [
+        { "summary": "Dentist", "day": 1, "at": "16:00", "minutes": 45, "location": "Dr. Weber, Ahornstr. 12" },
+        { "summary": "Climbing", "day": 1, "at": "18:30", "minutes": 120, "transparent": true }
+      ]
+    }
+  ],
+  "messages": [
+    { "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite planning", "text": "Hi Mila,\n\nthree options for the offsite are below. Which week works for you?\n\nLena", "minutesAgo": 240, "seen": true },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Q3 numbers", "text": "Hi Mila,\n\nhere are the Q3 numbers.\n\nJonas", "attachments": [{ "filename": "Q3 numbers.csv", "text": "quarter,revenue\nQ3,1200000\n" }], "minutesAgo": 60 },
+    { "from": "Jonas Weber <jonas@test.local>", "subject": "Lunch?", "text": "Hi Mila,\n\nlunch on Thursday?\n\nJonas", "minutesAgo": 30, "seen": true },
+    { "from": "Stadtwerke <rechnung@stadtwerke.test>", "subject": "Ihre Rechnung Oktober", "text": "Guten Tag,\n\nanbei Ihre Rechnung als PDF.\n\nIhre Stadtwerke", "attachments": [{ "filename": "Rechnung-Oktober.pdf", "text": "Rechnung" }], "minutesAgo": 1500 },
+    { "from": "Northwind News <news@northwind.test>", "subject": "This week at Northwind", "text": "The news of the week.", "minutesAgo": 600 }
+  ]
+}

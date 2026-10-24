@@ -513,6 +513,12 @@ export class FakeServer {
       const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
       return this.occurrences.filter((o) => !hidden.has(o.calendar) && msOf(o.start) < to && Math.max(msOf(o.end), msOf(o.start) + 1) > from)
     },
+    // A search's events, here by words in the title or place alone (calendars.js `search` reads the whole query).
+    'GET occurrences/search': ({ params }) => {
+      const words = (params.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+      const hidden = new Set(this.calendars.filter((c) => c.hidden).map((c) => c.id))
+      return this.occurrences.filter((o) => !hidden.has(o.calendar) && words.length && words.every((w) => `${o.summary} ${o.location}`.toLowerCase().includes(w)))
+    },
     'GET clashes': ({ params }) => {
       const [from, to] = [Date.parse(params.get('start')!), Date.parse(params.get('end')!)]
       return this.occurrences.filter((o) => !o.allDay && o.busy && o.uid !== params.get('uid') && msOf(o.start) < to && msOf(o.end) > from)

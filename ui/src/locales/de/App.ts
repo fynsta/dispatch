@@ -347,7 +347,6 @@ export default {
   'Hide person': 'Person ausblenden',
   'Show person': 'Person einblenden',
   'Search, as in Gmail: from:, is:unread… or ? and words': 'Suchen wie in Gmail: from:, is:unread … oder ? und Wörter',
-  'Search, as in Gmail: from:, is:unread, is:other…': 'Suchen wie in Gmail: from:, is:unread, is:other …',
   Close: 'Schließen',
   'Open the selected conversation here': 'Ausgewählte Konversation hier öffnen',
   'Back, ahead': 'Zurück, vor',
