@@ -16,6 +16,7 @@ export default {
   'Page down, reading': 'Seite nach unten, beim Lesen',
   'Page up, reading': 'Seite nach oben, beim Lesen',
   'Open or fold all, reading': 'Alle öffnen oder einklappen, beim Lesen',
+  'Find in the conversation, reading': 'In der Konversation finden, beim Lesen',
   Search: 'Suchen',
   'Commands and folders': 'Befehle und Ordner',
   'Show / hide the sidebar': 'Seitenleiste ein-/ausblenden',

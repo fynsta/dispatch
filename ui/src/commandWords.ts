@@ -33,6 +33,7 @@ const ALSO: Record<string, string> = {
   refresh: 'reload fetch sync check new mail',
   undo: 'revert oops',
   search: 'find look filter suchen',
+  'find-in': 'search look text word page suchen wort',
   'select-all': 'everything all',
   ai: 'summary summarize ask question chat assistant ki',
   'ai-settings': 'model key anthropic openai ollama',

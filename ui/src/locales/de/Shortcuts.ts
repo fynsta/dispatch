@@ -61,4 +61,5 @@ export default {
   'Tabs of a split inbox: Inbox, then each split': 'Tabs eines geteilten Posteingangs: Posteingang, dann jeder Bereich',
   'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',
   'Ask for a read receipt / don’t': 'Um Lesebestätigung bitten / nicht',
+  'Find in the conversation, reading; then ↵ / ⇧↵ next / previous': 'In der Konversation finden, beim Lesen; dann ↵ / ⇧↵ nächster / vorheriger Treffer',
 } satisfies Record<string, string>

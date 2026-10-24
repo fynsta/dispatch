@@ -58,4 +58,5 @@ export default {
   'Reply all to this message': 'Allen auf diese Nachricht antworten',
   'Forward this message': 'Diese Nachricht weiterleiten',
   'to {name}': 'an {name}',
+  'Find in the conversation': 'In der Konversation finden',
 } satisfies Record<string, string>

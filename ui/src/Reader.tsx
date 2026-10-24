@@ -1,5 +1,5 @@
-import { ArrowUpRight, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, Trash2 } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { ArrowUpRight, CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, TextSearch, Trash2, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
@@ -16,7 +16,8 @@ import { MessageInvite } from './Invite'
 import { Label, shortDate } from './MessageList'
 import type { Thread } from './threads'
 import { locale, t, tn, tx } from './i18n'
-import { titled, useKey } from './keys'
+import { findIn, mark, reveal, unmark, type PageMatch } from './findInPage'
+import { shown as shownKey, titled, useKey } from './keys'
 import { trimQuote, trimTextQuote } from './quotes'
 import { imagesOff, trackersBy, trackersIn, withoutTrackers } from './images'
 
@@ -170,10 +171,101 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
     setToggled(new Map(list.map((m, i) => [m.id, !all || i === focused])))
   }
 
+  // ⌘F: find in the conversation, in every message: those folded open as soon as something is looked for. What was looked
+  // for stays for the next time it opens.
+  const [finding, setFinding] = useState({ open: false, query: '', matchCase: false })
+  const [matches, setMatches] = useState<PageMatch[]>([])
+  const [match, setMatch] = useState(-1)
+  // Counted up as what shows changes, a message loading or opening, for find to look again.
+  const [changed, setChanged] = useState(0)
+  const [asked, setAsked] = useState(0)
+  const conversationBox = useRef<HTMLDivElement>(null)
+  const findField = useRef<HTMLInputElement>(null)
+  const looked = useRef('')
+
+  function openFind() {
+    setFinding((f) => ({ ...f, open: true }))
+    if (finding.query) setToggled(new Map(list.map((m) => [m.id, true])))
+    setAsked((n) => n + 1)
+  }
+
+  function look(change: Partial<typeof finding>) {
+    const next = { ...finding, ...change }
+    setFinding(next)
+    if (next.query) setToggled(new Map(list.map((m) => [m.id, true])))
+  }
+
+  /** ↵ and ⌘G go to the next match, ⇧↵ and ⇧⌘G to the one before, round again at the ends. */
+  function goFind(step: 1 | -1) {
+    if (matches.length) setMatch((match + step + matches.length) % matches.length)
+  }
+
+  function closeFind() {
+    setFinding((f) => ({ ...f, open: false }))
+    setMatches([])
+    setMatch(-1)
+  }
+
+  function onFindKey(e: KeyEvent<HTMLInputElement>) {
+    const command = e.metaKey || e.ctrlKey
+    const letter = e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
+    if (e.key === 'Enter' && !command) goFind(e.shiftKey ? -1 : 1)
+    else if (command && letter === 'g') goFind(e.shiftKey ? -1 : 1)
+    else if (command && letter === 'f') e.currentTarget.select()
+    else if (e.key === 'Escape') closeFind()
+    // The app's other keys still work from here.
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  useEffect(() => {
+    if (finding.open) (findField.current?.focus(), findField.current?.select())
+  }, [asked])
+
+  // Looks again as what is looked for changes, and as what shows does: from the first match for something new, else from
+  // the one gone to.
+  useEffect(() => {
+    const where = conversationBox.current
+    if (!finding.open || !where) return
+    const found = findIn(where, finding.query, finding.matchCase)
+    const what = `${finding.matchCase} ${finding.query}`
+    setMatches(found)
+    setMatch((at) => (!found.length ? -1 : looked.current !== what ? 0 : Math.min(Math.max(at, 0), found.length - 1)))
+    looked.current = what
+  }, [finding, changed])
+
+  // What shows changes as messages load and open; the frames say when their mail is in.
+  useEffect(() => {
+    const where = conversationBox.current
+    if (!finding.open || !where) return
+    let soon: ReturnType<typeof setTimeout> | undefined
+    const again = () => (clearTimeout(soon), (soon = setTimeout(() => setChanged((n) => n + 1), 60)))
+    const observer = new MutationObserver(again)
+    observer.observe(where, { childList: true, subtree: true, characterData: true })
+    return () => (observer.disconnect(), clearTimeout(soon))
+  }, [finding.open])
+
+  useEffect(() => {
+    const where = conversationBox.current
+    if (!where || !finding.open) return
+    mark(where, matches, match)
+    return () => unmark(where)
+  }, [finding.open, matches, match])
+
+  // The match gone to scrolls into sight, once each time it is gone to.
+  useEffect(() => {
+    const scroller = root.current?.parentElement
+    if (finding.open && matches[match] && scroller) reveal(matches[match], scroller)
+  }, [match, finding.query, finding.matchCase, matches.length > 0])
+
   if (control) control.current = {
     act(id) {
       if (id === 'next-message' || id === 'previous-message') go(id === 'next-message' ? 1 : -1)
       else if (id === 'open-all') openAll()
+      else if (id === 'find') openFind()
+      // Esc closes find first, before it leaves the conversation.
+      else if (id === 'close-find' && finding.open) closeFind()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
       else if (id === 'translate' && translate && list[focused]) {
@@ -278,7 +370,30 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
         {suggesting && onSuggested && (
           <SuggestedTasks items={list.filter((m) => !m.draft)} subject={thread.subject} onMake={onSuggested.make} onEdit={onSuggested.edit} onClose={() => setSuggesting(false)} />
         )}
-        <div className="conversation">
+        {finding.open && (
+          <div className="find-bar reader-find" role="search" aria-label={t('Find')}>
+            <TextSearch size={15} />
+            <input ref={findField} value={finding.query} onChange={(e) => look({ query: e.target.value })} onKeyDown={onFindKey} placeholder={t('Find in the conversation')} aria-label={t('Find')} spellCheck={false} />
+            <span className="muted small nowrap" aria-live="polite">
+              {finding.query && (matches.length ? t('{n} of {count}', { n: match + 1, count: matches.length }) : t('Not found'))}
+            </span>
+            <span className="find-actions">
+              <button className="icon small" aria-pressed={finding.matchCase} aria-label={t('Match case')} title={t('Match case')} onMouseDown={(e) => e.preventDefault()} onClick={() => look({ matchCase: !finding.matchCase })}>
+                <CaseSensitive size={15} />
+              </button>
+              <button className="icon small" aria-label={t('Previous match')} title={`${t('Previous match')}  ${shownKey('⌘⇧G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => goFind(-1)}>
+                <ChevronUp size={15} />
+              </button>
+              <button className="icon small" aria-label={t('Next match')} title={`${t('Next match')}  ${shownKey('⌘G')}`} disabled={!matches.length} onMouseDown={(e) => e.preventDefault()} onClick={() => goFind(1)}>
+                <ChevronDown size={15} />
+              </button>
+              <button className="icon small" aria-label={t('Close')} title={`${t('Close')}  Esc`} onClick={closeFind}>
+                <X size={14} />
+              </button>
+            </span>
+          </div>
+        )}
+        <div className="conversation" ref={conversationBox}>
           {list.map((m, i) => {
             // The marker for N and P shows where there is more than one message to go between.
             const marks = {
@@ -364,6 +479,7 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                       onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
                       translated={translated.has(m.id)}
                       onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
+                      onShown={() => finding.open && setChanged((n) => n + 1)}
                       isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                     {m.draft && !going && onDraft && (
                       <div className="draft-actions">
@@ -468,6 +584,7 @@ function MessageBody({
   calendarVersion,
   onFindMail,
   onShowEvent,
+  onShown,
 }: {
   summary: Summary
   bodies: Bodies
@@ -488,6 +605,8 @@ function MessageBody({
   calendarVersion: Props['calendarVersion']
   onFindMail: Props['onFindMail']
   onShowEvent: Props['onShowEvent']
+  /** The mail in a frame is in, for find to look in it. */
+  onShown?: () => void
 }) {
   const key = useKey()
   const [message, setMessage] = useState<Message | null>(() => bodies.ready(summary) ?? null)
@@ -649,7 +768,7 @@ function MessageBody({
         </Translation>
       ) : html ? (
         <div className="mail-frame">
-          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} />
+          <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} onReady={onShown} />
           {dark && (
             <button className="colours" title={original ? t('Dark colors') : t('Original colors')} aria-label={original ? t('Dark colors') : t('Original colors')} onClick={() => setOriginal(!original)}>
               {original ? <Moon size={14} /> : <Sun size={14} />}
@@ -769,6 +888,9 @@ const frameStyle = (dark: boolean, size: number) => {
   /* An image left off keeps its place as a box, shown on a click. */
   img[data-blocked-src] { display: inline-block; min-width: 24px; min-height: 24px; border-radius: 4px; background: color-mix(in srgb, ${ink} 7%, transparent) url("data:image/svg+xml,${IMAGE_OFF(muted)}") center / 16px no-repeat; vertical-align: middle; cursor: pointer; }
   a { color: ${link}; }
+  /* What ⌘F found, and the match gone to (findInPage.ts). */
+  ::highlight(find) { background-color: ${link}38; }
+  ::highlight(find-current) { background-color: ${link}80; }
   blockquote { margin: 0 0 0 .5em; padding-left: 1em; border-left: 2px solid ${line}; color: ${muted}; }
   /* Mail wider than the frame scrolls under the app's thumb (styles.css). */
   ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
@@ -801,6 +923,7 @@ export function MailFrame({
   onLink,
   onImage,
   onShowImage,
+  onReady,
 }: {
   html: string
   remote: boolean
@@ -809,6 +932,8 @@ export function MailFrame({
   onLink?: (url: string, x: number, y: number) => void
   onImage?: (src: string, x: number, y: number, link?: string) => void
   onShowImage?: (src: string) => void
+  /** The mail is in the frame, to be looked in. */
+  onReady?: () => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(240)
@@ -868,6 +993,7 @@ export function MailFrame({
       const image = target?.closest?.('img[data-blocked-src]')?.getAttribute('data-blocked-src')
       if (image && onShowImage && !target!.closest('a[href]')) (e.preventDefault(), onShowImage(image))
     }
+    onReady?.()
   }
 
   return (

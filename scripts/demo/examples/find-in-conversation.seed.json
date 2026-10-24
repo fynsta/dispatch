@@ -1,0 +1,30 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "messages": [
+    {
+      "id": "venue",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Offsite venue",
+      "html": "<div style='font-family:Arial;max-width:560px'><h2 style='color:#0f766e'>Three venues for the offsite</h2><p><b>Seehaus Eltville</b>: on the Rhine, room for 30, the budget fits with the boat trip.</p><p><b>Kloster Eberbach</b>: quiet, wine tasting in the evening, a little over budget.</p><p><b>Villa Rothschild</b>: the nicest rooms, but the budget would need to grow by a third.</p><p>Which one shall I book?</p><p>Lena</p></div>",
+      "minutesAgo": 900,
+      "seen": true
+    },
+    {
+      "id": "venue-2",
+      "replyTo": "venue",
+      "from": "Jonas Weber <jonas@test.local>",
+      "subject": "Re: Offsite venue",
+      "text": "Seehaus gets my vote. I can stretch the budget a little for the boat if the weather holds.\n\nJonas",
+      "minutesAgo": 300,
+      "seen": true
+    },
+    {
+      "id": "venue-3",
+      "replyTo": "venue-2",
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Re: Offsite venue",
+      "text": "Great, then I'll hold Seehaus for the 14th. Mila, can you confirm the budget by Friday?\n\nLena",
+      "minutesAgo": 60
+    }
+  ]
+}

@@ -50,6 +50,7 @@ export const SHORTCUTS: Shortcut[] = [
   reading('page-down', phrase('Page down, reading'), 'Space'),
   reading('page-up', phrase('Page up, reading'), '⇧Space'),
   reading('open-all', phrase('Open or fold all, reading'), 'O'),
+  reading('find-in', phrase('Find in the conversation, reading'), '⌘F'),
   // In Tasks, / finds tasks.
   shortcut(phrase('Move around'), ['list', 'reading', 'calendar'])('search', phrase('Search'), '/'),
   anywhere('palette', phrase('Commands and folders'), '⌘K'),

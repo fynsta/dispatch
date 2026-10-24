@@ -111,6 +111,22 @@ describe('reading', () => {
     expect(open()).toBe(1)
   })
 
+  it('finds in the conversation with ⌘F, and Esc closes find before it leaves the conversation', async () => {
+    await start()
+    press('j')
+    press('j')
+    press('Enter')
+    await waitFor(() => expect(document.querySelectorAll('.message')).toHaveLength(3))
+    press('f', { metaKey: true, code: 'KeyF' })
+    const field = screen.getByRole('textbox', { name: 'Find' })
+    expect(field).toHaveFocus()
+    fireEvent.change(field, { target: { value: 'offsite' } })
+    await waitFor(() => expect(screen.getByRole('search', { name: 'Find' })).toHaveTextContent('1 of 3'))
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(screen.queryByRole('search', { name: 'Find' })).toBeNull()
+    expect(document.querySelectorAll('.message')).toHaveLength(3)
+  })
+
   it('shows a message as it came', async () => {
     const server = await start()
     await command('original{Enter}')

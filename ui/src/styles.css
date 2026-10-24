@@ -4532,6 +4532,24 @@ summary {
   padding-left: 25px;
 }
 
+/* ⌘F reading: the bar stays at the top as the conversation scrolls under it. */
+.reader-find {
+  position: sticky;
+  top: var(--s2);
+  z-index: 2;
+  margin: 0 0 var(--s4);
+  background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+
+/* What ⌘F found in the conversation, and the match gone to (findInPage.ts); mail in frames has its own, in Reader.tsx. */
+::highlight(find) {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+::highlight(find-current) {
+  background-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
 .composer .files,
 .composer .error,
 .composer .unencryptable {

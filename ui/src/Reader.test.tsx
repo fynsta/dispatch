@@ -681,3 +681,69 @@ describe('signed and encrypted mail', () => {
     expect(document.querySelector('.secured')).toBeNull()
   })
 })
+
+describe('find', () => {
+  /** The CSS Custom Highlight API, as Chromium has it and jsdom doesn't, in `view`: what is marked, by name. */
+  function highlights(view: Window = window) {
+    const marked = new Map<string, Set<Range>>()
+    const own = (view as Window & { CSS?: typeof CSS }).CSS
+    const css = { ...own, escape: own?.escape ?? ((s: string) => s), highlights: marked }
+    if (view === window) vi.stubGlobal('CSS', css)
+    else Object.assign(view, { CSS: css })
+    Object.assign(view, {
+      Highlight: class extends Set<Range> {
+        constructor(...ranges: Range[]) {
+          super(ranges)
+        }
+      },
+    })
+    return (name: string) => [...(marked.get(name) ?? [])].map((r) => r.toString())
+  }
+  const bar = () => screen.queryByRole('search', { name: 'Find' })
+  const field = () => screen.getByRole('textbox', { name: 'Find' }) as HTMLInputElement
+  const count = () => bar()!.querySelector('[aria-live]')!.textContent
+  const key = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(field(), { key, ...init })
+
+  it('finds in every message of the conversation, folded ones too, marking each and going between them', async () => {
+    const marked = highlights()
+    const c = { current: null as ReaderControl | null }
+    open(conversation(), { control: c })
+    expect(bar()).toBeNull()
+    act(() => void c.current!.act('find'))
+    expect(field()).toHaveFocus()
+    fireEvent.change(field(), { target: { value: 'lunch' } })
+    // The folded message opens, so what it says is found too.
+    await waitFor(() => expect(folded()).toHaveLength(0))
+    await waitFor(() => expect(count()).toBe('1 of 3'))
+    expect(marked('find-current')).toEqual(['Lunch'])
+    expect(marked('find')).toEqual(['Lunch', 'Lunch'])
+    key('Enter')
+    expect(count()).toBe('2 of 3')
+    key('Enter', { shiftKey: true })
+    key('Enter', { shiftKey: true })
+    expect(count()).toBe('3 of 3')
+    key('g', { metaKey: true })
+    expect(count()).toBe('1 of 3')
+    fireEvent.change(field(), { target: { value: 'nowhere' } })
+    expect(count()).toBe('Not found')
+    expect(marked('find-current')).toEqual([])
+    key('Escape')
+    expect(bar()).toBeNull()
+    expect(marked('find')).toEqual([])
+  })
+
+  it('finds in HTML mail, in its frame', async () => {
+    highlights()
+    const message = mail({ messageId: '<html@test>' })
+    const c = { current: null as ReaderControl | null }
+    open([message], { control: c }, { '<html@test>': { html: '<p>The <b>budget</b> is attached.</p>' } })
+    await waitFor(() => expect(frame()).toBeInTheDocument())
+    // jsdom shows no srcdoc: the frame is given what Chromium would show of it.
+    frame().contentDocument!.body.innerHTML = '<p>The <b>budget</b> is attached.</p><style>.budget {}</style>'
+    const marked = highlights(frame().contentWindow!)
+    act(() => void c.current!.act('find'))
+    fireEvent.change(field(), { target: { value: 'budget' } })
+    await waitFor(() => expect(count()).toBe('1 of 1'))
+    expect(marked('find-current')).toEqual(['budget'])
+  })
+})

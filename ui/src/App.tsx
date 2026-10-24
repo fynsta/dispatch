@@ -1242,6 +1242,8 @@ export function App() {
         if (!openThread) open(index)
         return true
       case 'back':
+        // Esc closes find in the conversation before it leaves it.
+        if (openThread && reader.current?.act('close-find')) return true
         if (lone) window.close()
         else if (openThread) setReading(false)
         else if (search) closeSearch()
@@ -1253,6 +1255,8 @@ export function App() {
       case 'page-up':
       case 'open-all':
         return Boolean(openThread && reader.current?.act(id))
+      case 'find-in':
+        return Boolean(openThread && reader.current?.act('find'))
       case 'palette':
         setOverlay((o) => (o?.name === 'palette' ? null : { name: 'palette' }))
         return true
@@ -1594,6 +1598,7 @@ export function App() {
           { id: 'spam', label: viewRole === 'spam' ? t('Not spam') : t('Mark as spam'), group: t('Actions'), keys: k('spam'), run: () => spam(targets()) },
         ]
       : []),
+    ...(openThread ? [{ id: 'find-in', label: t('Find in the conversation'), group: t('Actions'), keys: k('find-in'), run: () => reader.current?.act('find') }] : []),
     ...(openThread && desktop.print
       ? [
           { id: 'print', label: t('Print'), group: t('Actions'), keys: k('print'), run: () => print('print') },
