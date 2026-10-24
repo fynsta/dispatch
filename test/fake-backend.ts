@@ -114,6 +114,10 @@ export class FakeServer {
   /** Drafts deleted, by the token that undoes it. */
   discarded = new Map<string, Summary[]>()
   scheduledDrafts = new Map<string, Draft>()
+  /** Messages held for Undo, as the server holds them, by the ID the app sent them with: their draft, and how to let them go. */
+  held = new Map<string, { draft: Draft; release: (sent: boolean) => void }>()
+  /** Every message the app handed over to send, held for Undo or not, as it asked. */
+  handed: Call[] = []
   /** Sent messages that come back if nobody answers them. */
   reminders: Reminder[] = []
   muted: Muted[] = []
@@ -262,6 +266,19 @@ export class FakeServer {
   async fetch(input: string, init: RequestInit = {}) {
     const url = new URL(input, 'http://localhost')
     const call: Call = { method: init.method ?? 'GET', path: url.pathname.replace(/^\/api\//, ''), params: url.searchParams, body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body }
+    // A message sent with Undo's seconds is held until then, as the server holds it, and only then is it sent: what it
+    // went as is the POST send a test sees, without the seconds and ID it was held by. Taken back, it is never sent.
+    if (call.method === 'POST' && call.path === 'send' && call.body?.after !== undefined) {
+      this.handed.push(call)
+      const { id, after, ...draft } = call.body as Draft & { id: string; after: number }
+      const sent = await new Promise<boolean>((release) => {
+        this.held.set(id, { draft, release })
+        setTimeout(() => release(true), after)
+      })
+      this.held.delete(id)
+      if (!sent) return answer(200, { undone: true })
+      call.body = draft
+    } else if (call.method === 'POST' && call.path === 'send') this.handed.push(call)
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
     // A route may end in :id, for any ID.
@@ -850,6 +867,11 @@ export class FakeServer {
       return { id }
     },
     'POST unschedule': ({ body }) => {
+      const held = this.held.get(body.id)
+      if (held) {
+        held.release(false)
+        return held.draft
+      }
       const draft = this.scheduledDrafts.get(body.id)
       if (!draft) throw new Refusal('That message has been sent already.', 404)
       this.scheduledDrafts.delete(body.id)

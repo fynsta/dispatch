@@ -97,6 +97,8 @@ export DISPATCH_KEYCHAIN_HELPER=$PWD/test/fake-keychain.js DISPATCH_FAKE_KEYCHAI
 # the backend's data folder, which the Shortcuts actions read, for spotlight() and shortcut() in helpers.js.
 export DISPATCH_SPOTLIGHT_HELPER=$PWD/test/fake-spotlight.js DISPATCH_FAKE_SPOTLIGHT=$work/spotlight.json DISPATCH_SHORTCUTS=1 DEMO_SHORTCUTS=$work/data/shortcuts.json
 
+# The page runs SPEED times as fast as real time (record.cjs): the backend holds a message sent for Undo's seconds as the page counts them.
+export DISPATCH_TIME_SCALE=${SPEED:-3}
 echo "Starting a headless backend on $port…"
 if [[ $fake == 1 ]]; then
   mkdir -p "$work/data"

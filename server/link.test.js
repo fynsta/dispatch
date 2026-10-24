@@ -87,11 +87,12 @@ describe('where passwords may go', () => {
 })
 
 describe('what the server can run', () => {
-  it('leaves a message to sign or encrypt, one being sent, and a snooze moved offline to this Mac', () => {
+  it('leaves a message to sign or encrypt, one being sent or held for Undo, and a snooze moved offline to this Mac', () => {
     expect(link.handable(send())).toBe(true)
     expect(link.handable(send({ draft: { sign: true } }))).toBe(false)
     expect(link.handable(send({ draft: { encrypt: true } }))).toBe(false)
     expect(link.handable(send({ sending: '2026-10-21T10:00:00Z' }))).toBe(false)
+    expect(link.handable(send({ held: true }))).toBe(false)
     expect(link.handable(snooze(11))).toBe(true)
     expect(link.handable(snooze(-5))).toBe(false)
     expect(link.handable({ id: 'r', kind: 'remind' })).toBe(true)

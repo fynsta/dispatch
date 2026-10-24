@@ -7,11 +7,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startAiStub } from '../test/ai-stub.js'
 import { remindersFile } from '../test/fake-reminders.js'
 import { dataFile, resetData } from '../test/electron.js'
-import { getSecret, listAccounts, saveAccount, saveAddressBooks, setSecret, settings } from './accounts.js'
+import { getSecret, listAccounts, saveAccount, saveAddressBooks, saveJobs, setSecret, settings } from './accounts.js'
 import * as booking from './booking.js'
 import * as cache from './cache.js'
 import * as calendars from './calendars.js'
 import * as feeds from './feeds.js'
+import * as keptHere from './kept.js'
 import * as tasks from './tasks.js'
 import { startServer } from './index.js'
 
@@ -46,6 +47,7 @@ const mocks = vi.hoisted(() => {
       deleteFolder: fn(),
       reconnect: fn(async () => {}),
       sources: fn(),
+      closeAll: fn(async () => {}),
     },
     smtp: { verify: fn(async () => {}), compose: fn(async () => Buffer.from('raw message')), send: fn(async () => {}) },
     schedule: {
@@ -59,6 +61,10 @@ const mocks = vi.hoisted(() => {
       resume: fn(),
       messageIdFor: fn(() => '<chosen@example.com>'),
       remind: fn(),
+      hold: fn(async () => ({ messageId: '<chosen@example.com>' })),
+      release: fn(),
+      leaving: fn(async () => {}),
+      holding: fn(() => false),
     },
     oauth: {
       finishSignIn: fn(async () => ({})),
@@ -113,6 +119,8 @@ let move
 let taskAction
 let scheduleEvents
 let shortcutsKey
+let close
+let sendHeld
 
 beforeAll(async () => {
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Dispatch</title>')
@@ -127,7 +135,9 @@ beforeAll(async () => {
   move = started.move
   taskAction = started.taskAction
   shortcutsKey = started.shortcutsKey
+  close = started.close
   scheduleEvents = schedule.start.mock.calls[0][0]
+  sendHeld = schedule.start.mock.calls[0][1].send
   expect(started.url).toBe(`${base}/?token=${token}`)
 })
 
@@ -1204,6 +1214,43 @@ describe('sending', () => {
     schedule.unschedule.mockReturnValue({ accountId: one.id, to: 'a@example.com' })
     expect((await api('unschedule', { id: 'job-7' })).body).toEqual({ accountId: one.id, to: 'a@example.com' })
     expect(schedule.unschedule).toHaveBeenCalledWith('job-7')
+  })
+
+  it('holds a message sent with Undo’s seconds for the schedule to send, and answers once it went', async () => {
+    const draft = { accountId: one.id, kept: 'k9', saved: { accountId: one.id, folder: 'Drafts', uid: 4 }, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] }
+    const before = Date.now()
+    const { body } = await api('send', { ...draft, id: 'h1', after: 5000 })
+    expect(body).toEqual({ messageId: '<chosen@example.com>' })
+    expect(schedule.hold).toHaveBeenCalledWith('h1', draft, expect.any(String))
+    expect(Date.parse(schedule.hold.mock.calls[0][2]) - before).toBeGreaterThanOrEqual(5000)
+    expect(Date.parse(schedule.hold.mock.calls[0][2]) - before).toBeLessThan(6000)
+    expect(smtp.send).not.toHaveBeenCalled()
+    expect((await api('send', { ...draft, id: 'h2', after: 'soon' })).status).toBe(400)
+    // A demo's page, three times as fast, counts its seconds faster.
+    vi.stubEnv('DISPATCH_TIME_SCALE', '3')
+    await api('send', { ...draft, id: 'h3', after: 6000 })
+    vi.unstubAllEnvs()
+    expect(Date.parse(schedule.hold.mock.calls[1][2]) - Date.now()).toBeLessThan(2100)
+  })
+
+  it('has the schedule send what it held as a message sent at once', async () => {
+    const saved = { accountId: one.id, folder: 'Drafts', uid: 4 }
+    expect(await sendHeld({ accountId: one.id, saved, to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [] })).toEqual({ messageId: '<chosen@example.com>' })
+    expect(smtp.send).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), { to: 'a@example.com', subject: 'Hi', text: 'Hello', attachments: [], messageId: '<chosen@example.com>' })
+    expect(mail.discardDraft).toHaveBeenCalledWith(expect.objectContaining({ id: one.id }), saved)
+  })
+
+  it('keeps nothing on this Mac of a message held for Undo, which would go to Drafts after a quit', async () => {
+    saveJobs([{ id: 'h1', kind: 'send', at: '2026-10-21T10:00:05.000Z', held: true, draft: { accountId: one.id, kept: 'k9', to: 'a@example.com' } }])
+    await api('kept', { id: 'k9', draft: { accountId: one.id, to: 'a@example.com' } })
+    expect(keptHere.list().map((k) => k.id)).not.toContain('k9')
+    saveJobs([])
+  })
+
+  it('sends what is held for Undo as Dispatch quits, before logging out', async () => {
+    await close()
+    expect(schedule.leaving).toHaveBeenCalled()
+    expect(schedule.leaving.mock.invocationCallOrder[0]).toBeLessThan(mail.closeAll.mock.invocationCallOrder[0])
   })
 
   it('says when the message has gone already', async () => {

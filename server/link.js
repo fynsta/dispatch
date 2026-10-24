@@ -214,7 +214,8 @@ async function call(method, path, body, { url = base(), token = getSecret(TOKEN)
 
 /** Whether the server could do `job` without this Mac. */
 export function handable(job) {
-  if (job.kind === 'send') return !job.sending && !job.draft.sign && !job.draft.encrypt
+  // One held for Undo is this Mac's to send, or take back.
+  if (job.kind === 'send') return !job.sending && !job.held && !job.draft.sign && !job.draft.encrypt
   if (job.kind === 'snooze') return job.messages.every((m) => m.uid > 0)
   return true
 }

@@ -17,6 +17,11 @@ import * as smtp from './send.js'
  *     server could not be reached, which goes as soon as it can, and waits for that rather than going back to Drafts.
  *     `sending` says since when it is being sent: it leaves the schedule only once it went or is back in Drafts. One found
  *     still so when Dispatch starts again may have gone or not, so it is not sent again but put in Drafts, and told of.
+ *   { id, kind: 'send', at, draft, held: true }
+ *     a message sent with Undo's seconds to take it back in (`hold`), kept here rather than in the app so that it goes
+ *     though Dispatch quits meanwhile: at once as it quits, or else as soon as it starts again. The app asked for it with
+ *     the ID it knows it by, and hears what became of it; one nobody waits for any more is told of, and if it could not
+ *     be sent, put in Drafts.
  *   { id, kind: 'remind', at, accountId, messageId, subject, to }
  *     a message sent with "remind me if no reply", which comes back to the inbox at `at` unless someone has answered it.
  * A job that fails is tried again a minute later.
@@ -24,6 +29,10 @@ import * as smtp from './send.js'
 
 const RETRY = 60_000
 let emit = () => {}
+// How a held message is sent, as /api/send sends one at once: what it answers, the app hears.
+let deliver = null
+// Who waits to hear what became of each held message: { resolve, reject } by its ID.
+const waiting = new Map()
 // Jobs left for another to run, as for the Dispatch server this Mac is linked to (link.js), which hands them over.
 let elsewhere = () => false
 
@@ -35,11 +44,12 @@ const matches = (items) => (m) => items.some((i) => (i.uid != null && i.uid === 
 
 /**
  * Starts doing what is due; `onEvent` hears of every change, of mail woken in a folder, and of mail sent or not. Jobs
- * `leave(job)` says another runs wait here until they are handed over.
+ * `leave(job)` says another runs wait here until they are handed over. `send(draft)` sends a held message.
  */
-export function start(onEvent, { leave } = {}) {
+export function start(onEvent, { leave, send: sender } = {}) {
   emit = onEvent
   elsewhere = leave ?? (() => false)
+  deliver = sender ?? null
   outbox.onSettled(settled)
   setInterval(run, 20_000)
   run()
@@ -51,8 +61,9 @@ export function list(all = jobs()) {
     snoozed: all
       .filter((j) => j.kind === 'snooze')
       .map((j) => ({ id: j.id, at: j.at, accountId: j.accountId, folder: j.from, messages: j.messages.map(({ uid, messageId }) => ({ uid, messageId })) })),
+    // A message held for Undo shows as sending, in the app that sent it.
     sends: all
-      .filter((j) => j.kind === 'send')
+      .filter((j) => j.kind === 'send' && !j.held)
       .map((j) => ({ id: j.id, at: j.at, accountId: j.draft.accountId, to: j.draft.to, subject: j.draft.subject, error: j.error ?? null, soon: Boolean(j.soon) })),
   }
 }
@@ -169,12 +180,43 @@ export function sendLater(draft, at, { soon = false } = {}) {
   return id
 }
 
+/**
+ * Holds `draft` to send at `at`, once Undo's seconds are up, by the ID the app knows it by, and answers what became of it:
+ * what sending it answered, or { undone: true } once it is taken off again.
+ */
+export function hold(id, draft, at) {
+  const answer = new Promise((resolve, reject) => waiting.set(id, { resolve, reject }))
+  update((list) => [...list.filter((j) => j.id !== id), { id, kind: 'send', at, draft, held: true }])
+  log.info('schedule: held for Undo', { job: id, account: draft.accountId, at })
+  setTimeout(run, Math.max(0, Date.parse(at) - Date.now()))
+  return answer
+}
+
+/** Nobody waits any more to hear what became of a held message, as when its window closed: it goes all the same. */
+export const release = (id) => waiting.delete(id)
+
+/** Whether a message is held for Undo. */
+export const holding = () => jobs().some((j) => j.held)
+
+/** Sends at once what is held for Undo, as Dispatch quits; answers once it has gone, or could not. */
+export async function leaving() {
+  const held = (j) => j.held && !j.sending && !j.retry
+  if (!jobs().some(held)) return
+  const now = new Date().toISOString()
+  update((list) => list.map((j) => (held(j) ? { ...j, at: now } : j)))
+  log.info('schedule: sending what was held for Undo, as Dispatch quits')
+  // A run under way may have looked for what is due just before.
+  for (let i = 0; i < 3 && jobs().some(held); i++) await run()
+}
+
 /** Takes a message off the schedule and returns it, to be written on; null once it has gone, or while it is being sent. */
 export function unschedule(id) {
   const job = jobs().find((j) => j.id === id && j.kind === 'send')
-  if (!job || job.id === sendingNow) return null
+  if (!job || job.id === sendingNow || job.sending) return null
   update((list) => list.filter((j) => j.id !== id))
-  log.info('schedule: taken off to write on', { job: id })
+  log.info(job.held ? 'schedule: undone' : 'schedule: taken off to write on', { job: id })
+  waiting.get(id)?.resolve({ undone: true })
+  waiting.delete(id)
   changed()
   return job.draft
 }
@@ -200,7 +242,7 @@ export function give(id) {
   return job
 }
 
-let running = false
+let running = null // the run under way
 let sendingNow = null // the ID of the message being sent now
 
 /** Sends at once what waited for an account that was offline and answers again, and puts what may have gone in Drafts. */
@@ -211,23 +253,21 @@ export function resume(accountId) {
   run()
 }
 
-async function run() {
-  if (running) return
-  running = true
-  try {
+function run() {
+  if (running) return running
+  running = (async () => {
     for (;;) {
       const now = Date.now()
-      // What waits for an offline account goes once it answers, which runs this again.
-      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)) && !elsewhere(j))
+      // What waits for an offline account goes once it answers, which runs this again. A message held for Undo is this Mac's.
+      const job = jobs().find((j) => Date.parse(j.retry ?? j.at) <= now && !((j.soon || j.sending) && reach.isDown(j.draft.accountId)) && (j.held || !elsewhere(j)))
       if (!job) break
-      await (job.sending ? unsure(job) : { send, snooze: wake, remind: followUp }[job.kind](job))
+      await (job.sending ? unsure(job) : job.held && deliver ? sendHeld(job) : { send, snooze: wake, remind: followUp }[job.kind](job))
     }
-  } catch (error) {
+  })()
     // Nothing is left to hear of it otherwise; the next run, 20 seconds on, tries again.
-    log.error('schedule: run failed', { error })
-  } finally {
-    running = false
-  }
+    .catch((error) => log.error('schedule: run failed', { error }))
+    .finally(() => (running = null))
+  return running
 }
 
 /** Moves a snoozed conversation back, its newest message unread, as new mail would be; offline, once the server answers. */
@@ -354,6 +394,52 @@ async function send(job) {
 }
 
 /**
+ * Sends a message held for Undo as the app would have, and tells the app that waits what became of it. With nobody
+ * waiting, as after a quit, it is told of; one that could not go is put in Drafts, unless its copy there is still there.
+ */
+async function sendHeld(job) {
+  const { draft } = job
+  const name = draft.subject ? `“${draft.subject}”` : 'A message without a subject'
+  const asking = waiting.get(job.id)
+  waiting.delete(job.id)
+  const sending = new Date().toISOString()
+  const remove = () => update((list) => list.filter((j) => j.id !== job.id))
+  update((list) => list.map((j) => (j.id === job.id ? { ...j, sending } : j)))
+  sendingNow = job.id
+  try {
+    const result = await deliver(draft)
+    remove()
+    log.info('schedule: sent what was held for Undo', { job: job.id, account: draft.accountId, queued: Boolean(result?.queued) })
+    if (asking) asking.resolve(result)
+    else if (!result?.queued) emit({ type: 'notice', text: result?.warning ? `Sent ${name}. ${result.warning}` : `Sent ${name}` })
+  } catch (e) {
+    if (asking) {
+      remove()
+      return asking.reject(e)
+    }
+    const gone = mayHaveGone(e)
+    try {
+      if (listAccounts().some((a) => a.id === draft.accountId) && !draft.saved) {
+        const account = getAccount(draft.accountId)
+        await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+      }
+      remove()
+      log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
+      const text = gone
+        ? `${name} may or may not have been sent: the connection broke while it was (${reason(e)}). It is in Drafts; look in Sent before sending it again.`
+        : `${name} was not sent (${reason(e)}). It is in Drafts.`
+      emit({ type: 'notice', text, alert: true })
+    } catch (drafts) {
+      update((list) => list.map((j) => (j.id === job.id ? { ...j, sending: gone ? sending : undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))
+      log.error('schedule: what was held for Undo was not sent, nor put in Drafts', { job: job.id, account: draft.accountId, error: e, drafts })
+    }
+  } finally {
+    sendingNow = null
+    changed()
+  }
+}
+
+/**
  * A message found being sent, as when Dispatch quit or crashed while it was: it may have gone or not, so rather than send
  * it again it goes back to Drafts, and the user is told to look in Sent; until it can, it stays as it is.
  */
@@ -363,7 +449,8 @@ async function unsure(job) {
   if (!listAccounts().some((a) => a.id === draft.accountId)) return orphaned(job, name)
   const account = getAccount(draft.accountId)
   try {
-    await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
+    // Held for Undo, its copy in Drafts is there still.
+    if (!(job.held && draft.saved)) await mail.saveDraft(account, await smtp.compose(account, draft, { forDrafts: true }))
     update((list) => list.filter((j) => j.id !== job.id))
     log.warn('schedule: was being sent when Dispatch stopped, put back in Drafts', { job: job.id, account: account.id, since: job.sending })
     emit({ type: 'notice', text: `${name} may or may not have been sent: Dispatch stopped while sending it. It is in Drafts; look in Sent before sending it again.`, alert: true })

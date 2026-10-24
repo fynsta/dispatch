@@ -272,10 +272,12 @@ export function useCompose({
   /**
    * Sends after a few seconds, as many as Settings has, in which Z brings the message back to the composer, or to
    * `back`, as to the window of its own it was sent from; one that was not sent goes back there too. `saving` is the
-   * copy in Drafts the composer was still saving as it closed, for the send to remove.
+   * copy in Drafts the composer was still saving as it closed, for the send to remove. The server holds it for those
+   * seconds, so that it goes though Dispatch quits or the window closes meanwhile; Z takes it back from there.
    */
   function send(draft: Draft, back = (draft: Draft, error?: string) => showDraft({ draft, error }), saving?: Promise<Saved | undefined>) {
     const delay = (settings.undoSend ?? 5) * 1000
+    const started = Date.now()
     // The conversation the draft is in shows it on its way, and once sent as sent: the copy it was saved as, or the one of
     // the open conversation that answers what it answers, as Gmail's All Mail has it while Drafts has another.
     const { saved, inReplyTo } = draft
@@ -286,20 +288,35 @@ export function useCompose({
       setOutgoing((list) => (change ? list.map((o) => (o.key === going.key ? { ...o, ...change } : o)) : list.filter((o) => o.key !== going.key)))
     setOutgoing((list) => [...list, going])
     const settled = saving ? saving.then((saved) => ({ ...draft, saved })) : Promise.resolve(draft)
+    // Undone before the server had it, it never gets it.
+    let undone = false
+    let handed: Promise<unknown> | null = null
     const undo: Undo = {
-      run: () => {
+      run: async () => {
         clearTimeout(timer)
+        undone = true
+        try {
+          if (handed) await api('unschedule', { id: going.key })
+        } catch (e) {
+          // It has gone already.
+          return notify((e as Error).message)
+        }
         update(null)
         settled.then((draft) => back(draft))
         notify(t('Sending undone'))
       },
     }
-    const timer = setTimeout(async () => {
-      forget(undo)
-      const sending = await settled
+    // Z takes it back while the seconds last.
+    const timer = setTimeout(() => forget(undo), delay)
+    settled.then(async (sending) => {
+      if (undone) return
       try {
+        // What is left of the seconds, once a save under way has finished.
+        handed = api('send', { ...sending, id: going.key, after: Math.max(0, started + delay - Date.now()) })
         // A warning, such as its copy missing from Sent, still means it went out: the composer stays closed.
-        const { warning, queued, messageId } = await api<{ warning?: string; queued?: boolean; messageId?: string }>('send', sending)
+        const { warning, queued, messageId, undone: takenBack } = (await handed) as { warning?: string; queued?: boolean; messageId?: string; undone?: boolean }
+        if (takenBack) return
+        forget(undo)
         if (queued) update({ state: 'waiting' })
         else {
           update({ state: 'sent', messageId, at: new Date().toISOString() })
@@ -323,10 +340,11 @@ export function useCompose({
         // Its draft has gone, and with it the conversation's mark.
         if (draft.saved) refreshUnread()
       } catch (e) {
+        forget(undo)
         update(null)
         back(sending, (e as Error).message)
       }
-    }, delay)
+    })
     remember(undo)
     notify(t('Sending…'), true, delay)
   }

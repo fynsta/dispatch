@@ -346,7 +346,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   kept.start(saveDraft, (saved) => {
     broadcast({ type: 'kept' })
     const name = saved.draft.subject ? `“${saved.draft.subject}”` : 'A message without a subject'
-    // Left open as Dispatch quit, it may have been on its way out, in the seconds Undo has: it was not sent.
+    // Left open as Dispatch quit, it was being written: what was sent in Undo's seconds is the schedule's, and goes.
     tell({ type: 'notice', text: saved.quit ? `${name}, still open when Dispatch quit, is in Drafts, not sent.` : `${name} is in Drafts now.` })
   })
 
@@ -358,7 +358,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       if (event.alert) onAlert?.(event.text)
       if (event.type === 'scheduled') link.soon()
     },
-    { leave: (job) => link.linked() && link.handable(job) },
+    { leave: (job) => link.linked() && link.handable(job), send: (draft) => sendNow(draft) },
   )
   // What the server says, mail it sent or couldn't, is told here as if this Mac had done it. A booking made or cancelled
   // there is in the calendar at once.
@@ -1036,6 +1036,8 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   )
   app.post('/api/kept', (req, res) => {
     const { id, draft, open } = req.body
+    // Sent meanwhile, it is the schedule's until Undo's seconds are up: kept here too, it would go to Drafts after a quit.
+    if (jobs().some((j) => j.held && j.draft.kept === id)) return res.json({})
     kept.keep(id, { ...draft, kept: id }, { open: open !== false })
     if (open === false) broadcast({ type: 'kept' })
     res.json({})
@@ -1299,53 +1301,25 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json({ restored })
   })
 
+  // Sends a message; with `after`, once Undo's seconds are up, so many milliseconds on, held by the schedule under `id`,
+  // which /api/unschedule takes back, so that it goes though Dispatch quits meanwhile. Answers once it went, or is waiting
+  // for its server.
   app.post('/api/send', async (req, res) => {
-    const { accountId, saved, remind, kept: keptAs, ...draft } = req.body
-    if (remind && !isTime(remind)) return res.status(400).json({ error: 'That is not a time.' })
-    const account = getAccount(accountId)
-    // Once sent, or kept to send, the draft it was saved as goes, even when its copy is missing from Sent, and so does
-    // what this Mac kept of it.
-    const discard = async () => {
-      kept.forget(keptAs)
-      const copy = await newestCopy(keptAs, saved)
-      if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
-    }
-    // Without its server, it waits with what is sent later, and goes as soon as the server answers.
-    const later = async () => {
-      schedule.sendLater({ accountId, ...draft, ...(remind && { remind }) }, new Date().toISOString(), { soon: true })
-      await discard()
-      res.json({ queued: true })
-    }
-    if (reach.isDown(account.id)) return later()
-    // It goes with a Message-ID chosen here, by which replies to a message to be reminded of are known, and by which the
-    // conversation open in the app knows its copy in Sent from the draft it was.
-    const messageId = schedule.messageIdFor(account)
-    let unsaved
-    try {
-      unsaved = await smtp.send(account, { ...draft, messageId })
-    } catch (error) {
-      if (reach.unreachable(error)) return later()
-      throw error
-    }
-    if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
-    if (draft.inReplyTo) {
-      await outbox.markOriginal(account, draft.inReplyTo)
-      // Its copy in Sent, or Gmail's All Mail, comes into the copy on this Mac before the answer, so the conversation counts it.
-      await mail
-        .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
-        .then((path) => path && sync.soon(account, path))
-        .catch(() => {})
-    }
-    if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
-    await discard()
-    // The copy takes its copy in Sent, All Mail on Gmail, soon, for the conversation open in the app to show it.
-    mail
-      .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
-      .then((path) => path && sync.soon(account, path))
-      .catch(() => {})
-    res.json({ messageId, ...(unsaved && { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` }) })
+    const { id, after, ...draft } = req.body
+    if (draft.remind && !isTime(draft.remind)) return res.status(400).json({ error: 'That is not a time.' })
+    getAccount(draft.accountId)
+    if (after === undefined) return res.json(await sendNow(draft))
+    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) return res.status(400).json({ error: 'That is not a time.' })
+    // A demo's page runs DISPATCH_TIME_SCALE times as fast as this clock (scripts/demo/run.sh), and its seconds are the page's.
+    const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
+    // The schedule has it now: what this Mac kept of it would only go to Drafts beside it, after a quit.
+    kept.forget(draft.kept)
+    const going = schedule.hold(id, draft, at)
+    res.on('close', () => res.writableFinished || schedule.release(id))
+    res.json(await going)
   })
 
+  // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
   // What waits for servers that cannot be reached, and which accounts are offline; see outbox.js.
   app.get('/api/outbox', (req, res) => res.json(outbox.list()))
 
@@ -2429,9 +2403,59 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     broadcast({ type: 'tasks' })
   }
 
-  // Logs out of every mail server, as Dispatch quits: a connection only cut off is counted against the account a while longer.
-  const close = () => Promise.all([sync.stopAll(), mail.closeAll()])
-  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, taskAction, close }
+  /** Sends a message at once, as /api/send does; without its server, it waits with what is sent later. */
+  async function sendNow({ accountId, saved, remind, kept: keptAs, ...draft }) {
+    const account = getAccount(accountId)
+    // Once sent, or kept to send, the draft it was saved as goes, even when its copy is missing from Sent, and so does
+    // what this Mac kept of it.
+    const discard = async () => {
+      kept.forget(keptAs)
+      const copy = await newestCopy(keptAs, saved)
+      if (copy) await outbox.discard(getAccount(copy.accountId), copy).catch(couldNotDiscard(copy))
+    }
+    // Without its server, it waits with what is sent later, and goes as soon as the server answers.
+    const later = async () => {
+      schedule.sendLater({ accountId, ...draft, ...(remind && { remind }) }, new Date().toISOString(), { soon: true })
+      await discard()
+      return { queued: true }
+    }
+    if (reach.isDown(account.id)) return later()
+    // It goes with a Message-ID chosen here, by which replies to a message to be reminded of are known, and by which the
+    // conversation open in the app knows its copy in Sent from the draft it was.
+    const messageId = schedule.messageIdFor(account)
+    let unsaved
+    try {
+      unsaved = await smtp.send(account, { ...draft, messageId })
+    } catch (error) {
+      if (reach.unreachable(error)) return later()
+      throw error
+    }
+    if (remind) schedule.remind(account, { messageId, subject: draft.subject, to: draft.to }, remind)
+    if (draft.inReplyTo) {
+      await outbox.markOriginal(account, draft.inReplyTo)
+      // Its copy in Sent, or Gmail's All Mail, comes into the copy on this Mac before the answer, so the conversation counts it.
+      await mail
+        .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
+        .then((path) => path && sync.soon(account, path))
+        .catch(() => {})
+    }
+    if (draft.forwarding) await outbox.markOriginal(account, draft.forwarding, '$Forwarded')
+    await discard()
+    // The copy takes its copy in Sent, All Mail on Gmail, soon, for the conversation open in the app to show it.
+    mail
+      .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
+      .then((path) => path && sync.soon(account, path))
+      .catch(() => {})
+    return { messageId, ...(unsaved && { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` }) }
+  }
+
+  // As Dispatch quits, sends what was held for Undo, then logs out of every mail server: a connection only cut off is
+  // counted against the account a while longer.
+  const close = async () => {
+    await schedule.leaving().catch((error) => log.error('schedule: could not send what was held, as Dispatch quit', { error }))
+    await Promise.all([sync.stopAll(), mail.closeAll()])
+  }
+  return { url: `http://127.0.0.1:${listeningPort}/?token=${token}`, shortcutsKey, broadcast, tell, toWindow, move, taskAction, close, holding: schedule.holding }
 }
 
 let written = { at: 0, addresses: new Set() }

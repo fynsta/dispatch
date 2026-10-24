@@ -58,7 +58,8 @@ const fake = vi.hoisted(() => {
   fake.startServer = vi.fn(async (options) => {
     fake.options = options
     fake.close = vi.fn(async () => {})
-    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close, shortcutsKey: 'shortcuts-key' }
+    fake.holding = vi.fn(() => false)
+    return { url: 'http://127.0.0.1:5555/?token=t', broadcast: fake.broadcast, tell: (event, to) => ((fake.toldTo = to), fake.tell(event)), toWindow: fake.toWindow, move: fake.move, taskAction: fake.taskAction, close: fake.close, holding: fake.holding, shortcutsKey: 'shortcuts-key' }
   })
   return fake
 })
@@ -912,6 +913,21 @@ describe('Quick Look', () => {
     const again = { preventDefault: vi.fn() }
     fake.appHandlers['will-quit'](again)
     expect(again.preventDefault).not.toHaveBeenCalled()
+  })
+  it('waits longer while a message sent in Undo’s seconds goes, than to log out alone', async () => {
+    await launch()
+    vi.useFakeTimers()
+    try {
+      fake.close.mockReturnValue(new Promise(() => {}))
+      fake.holding.mockReturnValue(true)
+      fake.appHandlers['will-quit']({ preventDefault() {} })
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(fake.app.quit).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(fake.app.quit).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

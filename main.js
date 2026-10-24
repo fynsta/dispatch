@@ -720,8 +720,9 @@ function forgetShortcuts() {
   } catch {}
 }
 
-// Quick Look's files go; and it logs out of the mail servers before it goes, for at most three seconds, as they count a
-// connection only cut off against the account a while longer (Gmail allows 15, for every app).
+// Quick Look's files go; what was sent in Undo's seconds goes now, rather than when Dispatch opens again; and it logs out
+// of the mail servers before it goes, for at most three seconds, as they count a connection only cut off against the
+// account a while longer (Gmail allows 15, for every app). Sending has fifteen: one cut off is in Drafts at the next start.
 let loggedOut = false
 app.on('will-quit', (event) => {
   if (previews) rmSync(previews, { recursive: true, force: true })
@@ -729,7 +730,8 @@ app.on('will-quit', (event) => {
   if (loggedOut || !server) return
   event.preventDefault()
   loggedOut = true
-  Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, 3000))]).finally(() => app.quit())
+  const longest = server.holding() ? 15_000 : 3000
+  Promise.race([server.close(), new Promise((resolve) => setTimeout(resolve, longest))]).finally(() => app.quit())
 })
 
 app.whenReady().then(async () => {

@@ -445,6 +445,31 @@ describe('sending', () => {
     await toasted('Sent')
   })
 
+  it('hands the message to the server at once, which holds it for Undo, so that it goes though Dispatch quits meanwhile', async () => {
+    const server = await replyAndSend()
+    await waitFor(() => expect(server.handed).toHaveLength(1))
+    const { id, after } = server.handed[0].body as { id: string; after: number }
+    expect(after).toBeGreaterThan(4000)
+    expect(after).toBeLessThanOrEqual(5000)
+    // Z takes it back from the server.
+    press('z')
+    await toasted('Sending undone')
+    expect(server.requests('POST unschedule').map((c) => c.body)).toEqual([{ id }])
+    await act(() => vi.advanceTimersByTimeAsync(6000))
+    expect(server.requests('POST send')).toHaveLength(0)
+  })
+
+  it('says so when Z comes too late, as the server has sent the message', async () => {
+    const server = await replyAndSend()
+    await waitFor(() => expect(server.handed).toHaveLength(1))
+    server.on('POST unschedule', () => {
+      throw new Refusal('That message has been sent already.', 404)
+    })
+    press('z')
+    await toasted('That message has been sent already.')
+    expect(field('Subject')).toBeUndefined()
+  })
+
   it('marks the conversation answered once the reply has gone', async () => {
     await replyAndSend()
     const numbers = () => rows().find((r) => r.textContent?.includes('Quarterly numbers'))!

@@ -596,3 +596,82 @@ describe('handed over', () => {
     expect(schedule.reminders(all).map((r) => r.id)).toEqual(['r'])
   })
 })
+
+describe('held for Undo', () => {
+  const draft = () => ({ accountId: account.id, to: 'anna@example.com', subject: 'Hi', text: 'Hello', attachments: [] })
+  let deliver
+  async function holding(list = [], leave = undefined) {
+    saveJobs(list)
+    deliver = vi.fn(async () => ({ messageId: '<sent@x>' }))
+    schedule.start((event) => events.push(event), { leave, send: deliver })
+    await settle()
+  }
+
+  it('sends once Undo’s seconds are up, and answers what sending answered', async () => {
+    await holding()
+    const answer = schedule.hold('h1', draft(), iso(5000))
+    // Kept with the rest, but not shown as scheduled: the app shows it as sending.
+    expect(jobs()).toMatchObject([{ id: 'h1', kind: 'send', held: true, at: iso(5000) }])
+    expect(schedule.list().sends).toEqual([])
+    await vi.advanceTimersByTimeAsync(4900)
+    expect(deliver).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(100)
+    await settle()
+    expect(deliver).toHaveBeenCalledWith(draft())
+    expect(await answer).toEqual({ messageId: '<sent@x>' })
+    expect(jobs()).toEqual([])
+  })
+
+  it('takes it back, which answers that it was undone', async () => {
+    await holding()
+    const answer = schedule.hold('h1', draft(), iso(5000))
+    expect(schedule.unschedule('h1')).toEqual(draft())
+    expect(await answer).toEqual({ undone: true })
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(deliver).not.toHaveBeenCalled()
+  })
+
+  it('sends at once as Dispatch quits', async () => {
+    await holding()
+    schedule.hold('h1', draft(), iso(5000))
+    expect(schedule.holding()).toBe(true)
+    await schedule.leaving()
+    expect(deliver).toHaveBeenCalledWith(draft())
+    expect(jobs()).toEqual([])
+    expect(schedule.holding()).toBe(false)
+  })
+
+  it('sends what a quit cut off as Dispatch starts again, rather than put it in Drafts', async () => {
+    await holding([{ id: 'h1', kind: 'send', at: iso(-1000), draft: draft(), held: true }])
+    expect(deliver).toHaveBeenCalledWith(draft())
+    expect(mail.saveDraft).not.toHaveBeenCalled()
+    expect(events).toContainEqual({ type: 'notice', text: 'Sent “Hi”' })
+    expect(jobs()).toEqual([])
+  })
+
+  it('tells the app that waits why it was not sent, and with nobody waiting puts it in Drafts', async () => {
+    await holding()
+    const answer = schedule.hold('h1', draft(), iso(1000))
+    answer.catch(() => {})
+    deliver.mockRejectedValueOnce(new Error('Mailbox full'))
+    await vi.advanceTimersByTimeAsync(1000)
+    await expect(answer).rejects.toThrow('Mailbox full')
+    expect(mail.saveDraft).not.toHaveBeenCalled()
+
+    schedule.hold('h2', draft(), iso(2000))
+    schedule.release('h2')
+    deliver.mockRejectedValueOnce(new Error('Mailbox full'))
+    await vi.advanceTimersByTimeAsync(1000)
+    await settle()
+    expect(mail.saveDraft).toHaveBeenCalledTimes(1)
+    expect(events).toContainEqual({ type: 'notice', text: '“Hi” was not sent (Mailbox full). It is in Drafts.', alert: true })
+    expect(jobs()).toEqual([])
+  })
+
+  it('stays on this Mac, though another runs what is scheduled', async () => {
+    await holding([], () => true)
+    schedule.hold('h1', draft(), iso(1000))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(deliver).toHaveBeenCalled()
+  })
+})
