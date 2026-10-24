@@ -157,6 +157,8 @@ export async function saved() {
   return people
 }
 
+const groupId = (book, group) => `${book.id} ${group.uid ?? group.name}`
+
 /**
  * The groups in CardDAV books, each { id, name, book, members: [{ name, address }] }: a member named by its card's UID is
  * that card's first address, one named by its address is that address. Members with no address are left out.
@@ -174,7 +176,7 @@ export async function groups() {
           return card && { name: card.name, address: card.addresses[0] }
         })
         .filter(Boolean)
-      found.push({ id: `${book.id} ${group.uid ?? group.name}`, name: group.name, book: book.id, members })
+      found.push({ id: groupId(book, group), name: group.name, book: book.id, members })
     }
   }
   return found
@@ -258,6 +260,40 @@ export async function writable() {
 }
 
 /** Adds someone to the book's first address book that may be written to, then reads it again. */
+/** Makes a group of no one yet in the first address book of `id` that may be written to; returns its ID, as `groups` gives it. */
+export async function newGroup(id, name) {
+  const book = cardBooks().find((b) => b.id === id)
+  if (!book) throw new Error('That address book is no longer there.')
+  const into = (await contactsOf(book)).books.find((b) => b.writable)
+  if (!into) throw new Error(`${book.name} has no address book Dispatch may add to.`)
+  const uid = await carddav.addGroup(book, into.remote, name)
+  forget(id)
+  return groupId(book, { uid })
+}
+
+/**
+ * Puts someone in a group (`add`, { address, name }), adding them to its address book first if they aren't in it, or takes
+ * whoever has an address out of it (`remove`).
+ */
+export async function changeGroup(id, group, { add, remove }) {
+  const book = cardBooks().find((b) => b.id === id)
+  if (!book) throw new Error('That address book is no longer there.')
+  const { contacts, groups: found } = await contactsOf(book)
+  const target = found.find((g) => groupId(book, g) === group)
+  if (!target) throw new Error('That group is no longer there.')
+  const cards = (address) => contacts.filter((c) => c.book === target.book && c.uid && c.addresses.includes(address))
+  if (add) {
+    const address = String(add.address).trim().toLowerCase()
+    const uid = cards(address)[0]?.uid ?? (await carddav.add(book, target.book, { address, name: add.name ?? '' }))
+    await carddav.changeGroup(book, target, { add: `urn:uuid:${uid}` })
+  }
+  if (remove) {
+    const address = String(remove).trim().toLowerCase()
+    await carddav.changeGroup(book, target, { remove: [`mailto:${address}`, ...cards(address).map((c) => `urn:uuid:${c.uid}`)] })
+  }
+  forget(id)
+}
+
 export async function addContact(id, person) {
   const book = cardBooks().find((b) => b.id === id)
   if (!book) throw new Error(t('That address book is no longer there.'))

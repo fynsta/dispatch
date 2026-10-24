@@ -37,6 +37,9 @@ function loadContacts() {
   return contacts.list
 }
 let groups: { at: number; list: Promise<ContactGroup[]> } | null = null
+/** Forgets the contact groups, as after one changed: the next suggestions ask again. */
+export const forgetGroups = () => void (groups = null)
+
 /** The contact groups, fetched once and again after ten minutes. */
 export function loadGroups() {
   if (!groups || groups.at < Date.now() - 10 * 60_000) {

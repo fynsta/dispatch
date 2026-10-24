@@ -23,7 +23,7 @@ function open(draft: Partial<Draft> = {}, props: Partial<ComponentProps<typeof C
 }
 
 describe('a contact group’s people in To and Cc', () => {
-  const club = { id: 'g1', name: 'Book club', where: 'me@example.com', members: Array.from({ length: 12 }, (_, i) => ({ name: `Reader ${i + 1}`, address: `reader${i + 1}@example.com` })) }
+  const club = { id: 'g1', name: 'Book club', where: 'me@example.com', place: { account: 'a1' }, members: Array.from({ length: 12 }, (_, i) => ({ name: `Reader ${i + 1}`, address: `reader${i + 1}@example.com` })) }
   const line = (n: number, from = 0) => club.members.slice(from, from + n).map((m) => `${m.name} <${m.address}>`).join(', ')
   const exposed = () => document.querySelector('.note.exposed')
 

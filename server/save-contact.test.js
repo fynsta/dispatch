@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetData } from '../test/electron.js'
 import { saveAccount } from './accounts.js'
 import { CONTACTS_WRITE_SCOPE } from './graph.js'
-import { saveContact } from './save-contact.js'
+import { changeGoogleGroup, newGoogleGroup, saveContact } from './save-contact.js'
 
 // Google grants the accounts in `googleAllowed` the contacts scope; Microsoft gives a token for Contacts.ReadWrite to
 // those in `microsoftAllowed`, and refuses the rest as before they allow it.
@@ -16,10 +16,16 @@ let microsoftAllowed
 // What Google's People API and Graph were sent, and what they answer: a status and body by host, else a contact made.
 let requests
 let answers
+// The Google account's contacts, as its connections list them, a page at a time.
+let connections
 const fetch = vi.fn(async (url, init) => {
   const { host, pathname, searchParams } = new URL(url)
-  requests.push({ host, path: pathname, params: searchParams, token: init.headers.authorization, method: init.method, body: JSON.parse(init.body) })
-  const [status, body] = answers[host] ?? [200, { resourceName: 'people/c1' }]
+  requests.push({ host, path: pathname, params: searchParams, token: init.headers.authorization, method: init.method, body: init.body && JSON.parse(init.body) })
+  if (pathname === '/v1/people/me/connections') {
+    const page = Number(searchParams.get('pageToken') ?? 0)
+    return Response.json({ connections: connections[page] ?? [], ...(connections[page + 1] && { nextPageToken: String(page + 1) }) })
+  }
+  const [status, body] = answers[host] ?? [200, { resourceName: pathname === '/v1/contactGroups' ? 'contactGroups/new1' : 'people/c1' }]
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 })
 
@@ -28,6 +34,7 @@ let google
 let microsoft
 
 beforeEach(() => {
+  connections = []
   googleAllowed = new Set()
   microsoftAllowed = new Set()
   requests = []
@@ -125,5 +132,36 @@ describe('what it never does', () => {
     googleAllowed.add(google.id)
     await expect(saveContact(google, { address: 'not an address' })).rejects.toThrow('That isn’t an address to save.')
     expect(requests).toEqual([])
+  })
+})
+
+describe('Google labels', () => {
+  const sent = (path) => requests.filter((r) => r.path === path).map((r) => r.body)
+
+  it('makes one, once the account may change its contacts', async () => {
+    await expect(newGoogleGroup(google, 'Book club')).rejects.toMatchObject({ access: 'google', permission: 'save-contacts' })
+    googleAllowed.add(google.id)
+    expect(await newGoogleGroup(google, 'Book club')).toBe('contactGroups/new1')
+    expect(sent('/v1/contactGroups')).toEqual([{ contactGroup: { name: 'Book club' } }])
+    expect(pictures.forget).toHaveBeenCalledWith(google.id)
+  })
+
+  it('puts a contact in, found among every page of contacts by address, and saves someone who isn’t one first', async () => {
+    googleAllowed.add(google.id)
+    connections = [[{ resourceName: 'people/anna', emailAddresses: [{ value: 'other@x.de' }] }], [{ resourceName: 'people/ben', emailAddresses: [{ value: 'Ben@x.de' }] }]]
+    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'ben@x.de', name: 'Ben' } })
+    expect(sent('/v1/contactGroups/club/members:modify')).toEqual([{ resourceNamesToAdd: ['people/ben'] }])
+    await changeGoogleGroup(google, 'contactGroups/club', { add: { address: 'mara@x.de', name: 'Mara Klein' } })
+    expect(sent('/v1/people:createContact')).toEqual([{ names: [{ unstructuredName: 'Mara Klein' }], emailAddresses: [{ value: 'mara@x.de' }] }])
+    expect(sent('/v1/contactGroups/club/members:modify').at(-1)).toEqual({ resourceNamesToAdd: ['people/c1'] })
+  })
+
+  it('takes out every contact with an address, and asks nothing of Google for one who isn’t a contact', async () => {
+    googleAllowed.add(google.id)
+    connections = [[{ resourceName: 'people/ben', emailAddresses: [{ value: 'ben@x.de' }] }, { resourceName: 'people/ben2', emailAddresses: [{ value: 'BEN@x.de' }] }]]
+    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'ben@x.de' })
+    expect(sent('/v1/contactGroups/club/members:modify')).toEqual([{ resourceNamesToRemove: ['people/ben', 'people/ben2'] }])
+    await changeGoogleGroup(google, 'contactGroups/club', { remove: 'nobody@x.de' })
+    expect(sent('/v1/contactGroups/club/members:modify')).toHaveLength(1)
   })
 })

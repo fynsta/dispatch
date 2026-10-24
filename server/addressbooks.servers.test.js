@@ -5,7 +5,7 @@ import { CARDDAV, LDAP, PASSWORD, serversReady, testAccount } from '../test/mail
 import { addressBooks, saveAddressBooks } from './accounts.js'
 import * as books from './addressbooks.js'
 import { pictureOf, profileOf, savedContacts } from './pictures.js'
-import { contactGroups } from './groups.js'
+import { changeGroup, contactGroups, newGroup } from './groups.js'
 import { saveContact } from './save-contact.js'
 
 beforeAll(() => serversReady())
@@ -108,9 +108,33 @@ describe('CardDAV', () => {
     // The groups are no people: the count is the contacts' addresses.
     expect(book.count).toBe(2)
     expect(await contactGroups()).toEqual([
-      { id: `${book.id} g1`, name: 'Board', where: user, members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Ben', address: 'ben@example.com' }] },
-      { id: `${book.id} g2`, name: 'Press', where: user, members: [{ name: '', address: 'desk@paper.example' }, { name: 'Anna Weber', address: 'anna@acme.de' }] },
+      { id: `${book.id} g1`, name: 'Board', where: user, place: { book: book.id }, members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Ben', address: 'ben@example.com' }] },
+      // One of no one with an address is kept, to put people in.
+      { id: `${book.id} g3`, name: 'Empty', where: user, place: { book: book.id }, members: [] },
+      { id: `${book.id} g2`, name: 'Press', where: user, place: { book: book.id }, members: [{ name: '', address: 'desk@paper.example' }, { name: 'Anna Weber', address: 'anna@acme.de' }] },
     ])
+  })
+
+  it('makes a group, puts people in it, saving one who isn’t a card yet, and takes one out, as other apps read it', async () => {
+    const path = await makeBook('Contacts')
+    await put(path, 'a', card('a', 'Anna Weber', 'anna@acme.de'))
+    const book = await books.add({ kind: 'carddav', url: CARDDAV, username: user, password: PASSWORD })
+    const place = { book: book.id }
+    const id = await newGroup(place, 'Book club')
+    await changeGroup(place, id, { add: { address: 'Anna@acme.de', name: 'Anna Weber' } })
+    await changeGroup(place, id, { add: { address: 'mara@example.test', name: 'Mara Klein' } })
+    // Twice is once.
+    await changeGroup(place, id, { add: { address: 'mara@example.test', name: 'Mara Klein' } })
+    expect((await contactGroups()).find((g) => g.id === id)).toMatchObject({ name: 'Book club', members: [{ name: 'Anna Weber', address: 'anna@acme.de' }, { name: 'Mara Klein', address: 'mara@example.test' }] })
+    await changeGroup(place, id, { remove: 'anna@acme.de' })
+    expect((await contactGroups()).find((g) => g.id === id).members).toEqual([{ name: 'Mara Klein', address: 'mara@example.test' }])
+    // On the server: the group as Apple's Contacts keeps one, naming Mara's new card, and Anna's card still there.
+    const listing = await (await dav(path, 'PROPFIND', undefined, { depth: '1' })).text()
+    expect(listing.match(/\.vcf/g)).toHaveLength(3)
+    const groupCard = await (await dav(`${path}${id.split(' ')[1]}.vcf`, 'GET')).text()
+    expect(groupCard).toMatch(/X-ADDRESSBOOKSERVER-KIND:group/)
+    expect(groupCard.match(/X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:/g)).toHaveLength(1)
+    await expect(changeGroup(place, `${book.id} gone`, { remove: 'mara@example.test' })).rejects.toThrow('That group is no longer there.')
   })
 
   it('says so when the server has no address books for the sign-in, and keeps nothing', async () => {

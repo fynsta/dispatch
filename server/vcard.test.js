@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readCards, readGroups, writeCard } from './vcard.js'
+import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.js'
 
 const crlf = (lines) => lines.join('\r\n') + '\r\n'
 
@@ -75,5 +75,22 @@ describe('writing a vCard', () => {
 
   it('names someone without a name by their address', () => {
     expect(readCards(writeCard({ address: 'x@example.com' }))[0].name).toBe('x@example.com')
+  })
+})
+
+describe('writing groups', () => {
+  it('makes one as Apple’s Contacts does, and puts members in and takes them out as the card names them', () => {
+    const made = writeGroup({ uid: 'g1', name: 'Book club' })
+    expect(readGroups(made)).toEqual([{ uid: 'g1', name: 'Book club', members: [] }])
+    const one = withMember(made, { add: 'urn:uuid:a' })
+    expect(one).toMatch(/X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a\r\nEND:VCARD\r\n$/)
+    expect(withMember(one, { add: 'URN:UUID:A' })).toBe(one)
+    expect(readGroups(withMember(one, { remove: ['urn:uuid:a'] }))[0].members).toEqual([])
+  })
+
+  it('keeps vCard 4’s MEMBER for a vCard 4 group, and the rest of the card as it was', () => {
+    const card = ['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'NOTE:Long note that goes on', 'MEMBER:mailto:desk@paper.example', 'END:VCARD', ''].join('\r\n')
+    const changed = withMember(card, { add: 'urn:uuid:b', remove: ['mailto:DESK@paper.example'] })
+    expect(changed).toBe(['BEGIN:VCARD', 'VERSION:4.0', 'UID:g2', 'FN:Press', 'KIND:group', 'NOTE:Long note that goes on', 'MEMBER:urn:uuid:b', 'END:VCARD', ''].join('\r\n'))
   })
 })

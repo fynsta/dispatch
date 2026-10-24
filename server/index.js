@@ -40,7 +40,7 @@ import { finishSignIn, PERMISSIONS, permissions, signInStatus, startSignIn } fro
 import { upload } from './cloudfiles.js'
 import { closedTo, documentName } from './doclinks.js'
 import { contactsOf, personOf, suggestionsOf } from './person.js'
-import { contactGroups, forgetGroupAddresses, groupAddresses, groupMembers } from './groups.js'
+import { changeGroup, contactGroups, forgetGroupAddresses, groupAddresses, groupMembers, newGroup } from './groups.js'
 import { addShared, onAccountsChanged, sharedOf } from './shared.js'
 import * as pictures from './pictures.js'
 import { withGroups, withTasks } from './query.js'
@@ -1954,6 +1954,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Addresses the mail server sends on to many, Microsoft's groups and distribution lists and directories' groups, and
   // who is in one where a directory says; see groups.js.
   app.get('/api/group-addresses', async (req, res) => res.json(await groupAddresses()))
+  // A new contact group, and who is in one changed; see groups.js.
+  app.post('/api/groups', async (req, res) => res.json({ id: await newGroup(req.body.place, req.body.name) }))
+  app.post('/api/groups/members', async (req, res) => (await changeGroup(req.body.place, req.body.id, { add: req.body.add, remove: req.body.remove }), res.json({ changed: true })))
   app.get('/api/group-members', async (req, res) => res.json({ members: await groupMembers(req.query.address) }))
 
   // Save to contacts: adds someone to a Google or Microsoft account's contacts, or to a CardDAV address book; see save-contact.js.

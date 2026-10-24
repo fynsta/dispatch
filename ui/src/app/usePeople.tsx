@@ -22,6 +22,7 @@ import {
   type Settings,
   type Summary,
 } from '../api'
+import { forgetGroups, loadGroups } from '../AddressInput'
 import type { Bodies } from '../bodies'
 import { filterContacts, groupRows, type ContactRow, type ContactsShown } from '../Contacts'
 import { blankDraft } from '../drafts'
@@ -131,7 +132,8 @@ export function usePeople({
   const [contactIndex, setContactIndex] = useState(0)
   const contactField = useRef<HTMLInputElement>(null)
   // What can be done with someone, as a click on their profile or a right-click on them opens it.
-  const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person } | null>(null)
+  // The person whose menu is open, with the group their row is under in People's Groups.
+  const [personMenu, setPersonMenu] = useState<{ x: number; y: number; person: Person & { inGroup?: string } } | null>(null)
 
   // Contacts are looked up each time they are shown, as mail with someone new may have come since, and start unfiltered.
   useEffect(() => {
@@ -311,13 +313,15 @@ export function usePeople({
    * What can be done with someone: what a click on their profile, a right-click on them, . and ⌘K offer. ⌘K's say whom
    * (`named`); a menu opened on them, `inMenu`, doesn't, since it is plain whom it is for.
    */
-  function personCommands(person: Person, inMenu = false): Command[] {
+  function personCommands(person: Person & { inGroup?: string }, inMenu = false): Command[] {
     const address = person.address?.toLowerCase()
     if (!address) return []
     const name = people[address]?.name || displayName(person)
     const first = name.split(/\s+/)[0]
     const group = t('People')
     const says = (short: string, long: ReturnType<typeof named>) => (inMenu ? { label: short } : long)
+    // On a member's row in People's Groups: the group it is under.
+    const inGroup = (groups ?? []).find((g) => g.id === person.inGroup)
     return [
       // C writes to them except in People, where it makes a new contact.
       { id: 'person-write', ...says(t('Write a message'), named('Write to {name}', { name })), group, keys: inContacts ? undefined : 'C', run: () => writeToPerson(person) },
@@ -331,6 +335,10 @@ export function usePeople({
         ? { id: 'person-vip', ...says(t('Remove from VIPs'), named('Remove {name} from VIPs', { name })), group, run: () => setVip(address, name, false) }
         : { id: 'person-vip', ...says(t('Make a VIP'), named('Make {name} a VIP', { name })), group, run: () => setVip(address, name, true) },
       ...(savable(address).length ? [{ id: 'person-save', ...says(t('Save to contacts'), named('Save {name} to contacts', { name })), group, run: () => chooseWhereToSave(person) }] : []),
+      ...(groupPlaces().length ? [{ id: 'person-group', ...says(t('Add to group…'), named('Add {name} to group…', { name })), group, run: () => void addToGroup({ name, address }) }] : []),
+      ...(inGroup
+        ? [{ id: 'person-ungroup', ...says(t('Remove from {group}', { group: inGroup.name }), named('Remove {name} from {group}', { name, group: inGroup.name })), group, run: () => void changeGroup(inGroup, { remove: address }, t('Removed {name} from {group}', { name, group: inGroup.name })) }]
+        : []),
       settings.blocked?.[address]
         ? { id: 'person-unblock', ...says(t('Unblock'), named('Unblock {name}', { name })), group, run: () => unblockPerson(address) }
         : { id: 'person-block', ...says(t('Block'), named('Block {name}', { name })), group, run: () => blockPerson(address, name) },
@@ -360,6 +368,77 @@ export function usePeople({
 
   /** Where a contact can be saved at all: Google and Microsoft accounts, and the CardDAV address books that may be written to. */
   const contactPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind !== 'password'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+
+  /** Where a contact group may be kept: Google accounts' labels and the CardDAV books that may be written to. */
+  const groupPlaces = (): ContactPlace[] => [...(accounts ?? []).filter((a) => a.kind === 'google'), ...addressBooks.filter((b) => b.kind === 'carddav' && b.writable)]
+  const placeOf = (place: ContactPlace) => ('email' in place ? { account: place.id } : { book: place.id })
+  const placeName = (place: ContactPlace) => ('email' in place ? place.email : place.name)
+
+  /** The contact groups changed: suggestions and People's Groups ask for them again. */
+  function groupsChanged() {
+    forgetGroups()
+    api<ContactGroup[]>('groups')
+      .then(setGroups)
+      .catch(() => {})
+  }
+
+  /**
+   * ⌘K New group: where to keep it, where there is a choice, then its name; with `person`, they go in it. A permission the
+   * account hasn't given says so.
+   */
+  function newGroup(person?: Person) {
+    const places = groupPlaces()
+    if (!places.length) return notify(t('Groups are kept in Google accounts and CardDAV address books, and you have neither.'))
+    const nameIn = (place: ContactPlace) =>
+      setOverlay({
+        name: 'palette',
+        commands: [],
+        placeholder: t('Name of the new group…'),
+        typed: (name: string) => ({ id: 'group-new', ...named('New group {name}', { name }), group: placeName(place), run: () => void makeGroup(place, name, person) }),
+      })
+    if (places.length === 1) return nameIn(places[0])
+    setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => nameIn(p) })), placeholder: t('Keep the new group in…') })
+  }
+
+  async function makeGroup(place: ContactPlace, name: string, person?: Person) {
+    try {
+      const { id } = await api<{ id: string }>('groups', { place: placeOf(place), name })
+      if (person?.address) await api('groups/members', { place: placeOf(place), id, add: { address: person.address, name: displayName(person) } })
+      notify(person ? t('Put {name} in the new group {group}', { name: displayName(person), group: name }) : t('Made the group {group}', { group: name }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+    groupsChanged()
+  }
+
+  /** Add Name to group…: the contact groups to put them in, or a new one by the name typed. */
+  async function addToGroup(person: Person) {
+    const known = await loadGroups()
+    const theirs = (g: ContactGroup) => g.members.some((m) => m.address === person.address)
+    setOverlay({
+      name: 'palette',
+      commands: known.filter((g) => !theirs(g)).map((g) => ({ id: `group ${g.id}`, label: g.name, group: g.where, run: () => void changeGroup(g, { add: { address: person.address!, name: displayName(person) } }, t('Put {name} in {group}', { name: displayName(person), group: g.name })) })),
+      placeholder: t('Add to group…'),
+      typed: (name: string) => (known.some((g) => g.name.toLowerCase() === name.toLowerCase()) ? null : { id: 'group-new', ...named('New group {name}', { name }), group: t('Groups'), run: () => newGroupNamed(name, person) }),
+    })
+  }
+
+  /** A new group by a name already typed: kept where there is no choice, else where picked next. */
+  function newGroupNamed(name: string, person: Person) {
+    const places = groupPlaces()
+    if (places.length === 1) return void makeGroup(places[0], name, person)
+    setOverlay({ name: 'palette', commands: places.map((p) => ({ id: `group-place ${p.id}`, label: placeName(p), group: t('Keep the new group in'), run: () => void makeGroup(p, name, person) })), placeholder: t('Keep the new group in…') })
+  }
+
+  async function changeGroup(group: ContactGroup, change: { add?: { address: string; name: string }; remove?: string }, done: string) {
+    try {
+      await api('groups/members', { place: group.place, id: group.id, ...change })
+      notify(done)
+    } catch (e) {
+      notify((e as Error).message)
+    }
+    groupsChanged()
+  }
 
   /** New contact, typed in: in People, what its find field holds starts it. */
   function newContact() {
@@ -479,7 +558,7 @@ export function usePeople({
   }
 
   /** The menu of what can be done with someone, at `at`, or with . under their name in the panel, else the contact picked. */
-  function openPersonMenu(person: Person | undefined, at?: { x: number; y: number }) {
+  function openPersonMenu(person: (Person & { inGroup?: string }) | undefined, at?: { x: number; y: number }) {
     if (!person?.address) return
     const under = document.querySelector('.contacts [data-selected] .more') ?? document.querySelector('.person h2')
     const box = under?.getBoundingClientRect()
@@ -612,6 +691,7 @@ export function usePeople({
     writeToPerson,
     searchWith,
     personCommands,
+    newGroup: () => newGroup(),
     saveToContacts,
     contactPlaces,
     newContact,

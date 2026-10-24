@@ -75,6 +75,7 @@ const ALSO: Record<string, string> = {
   'booking-links': 'calendly schedule meeting',
   'share-availability': 'free busy times calendly',
   'move-to-bcc': 'blind copy hide recipients addresses privacy',
+  'new-group': 'contact group label list team club',
   calendar: 'events meetings schedule',
   'new-event': 'meeting appointment create',
   'new-event-editor': 'meeting appointment create',

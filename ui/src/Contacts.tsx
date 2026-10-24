@@ -36,7 +36,8 @@ export function groupRows(groups: ContactGroup[], contacts: Correspondent[], fil
     const members = group.members.map((m): ContactRow => ({ ...(known.get(m.address) ?? { ...nobody, address: m.address, name: m.name }), inGroup: group.id }))
     const whole = words.every((w) => group.name.toLowerCase().includes(w))
     const shown = whole ? members : filterContacts(members, filter)
-    if (shown.length) rows.push({ ...nobody, address: '', name: group.name, group }, ...shown)
+    // A group of no one yet shows by its name, to put people in.
+    if (shown.length || (whole && !members.length)) rows.push({ ...nobody, address: '', name: group.name, group }, ...shown)
   }
   return rows
 }
@@ -58,7 +59,8 @@ type Props = {
   /** ↵ or a double click on a group's head: a message to all of it. */
   onWriteGroup: (group: ContactGroup) => void
   /** A right-click or the … on a row: what can be done with them, at the pointer. */
-  onMenu: (contact: Correspondent, at: { x: number; y: number }) => void
+  /** A row's menu: a member's under a group says which, as `inGroup`. */
+  onMenu: (contact: ContactRow, at: { x: number; y: number }) => void
 }
 
 /**
@@ -83,7 +85,7 @@ export function Contacts({ contacts, filter, shown, index, field, onFilter, onSh
     e.stopPropagation()
   }
   const open = (row: ContactRow) => (row.group ? onWriteGroup(row.group) : onOpen(row))
-  const menu = (contact: Correspondent, i: number) => (e: MouseEvent<HTMLElement>) => {
+  const menu = (contact: ContactRow, i: number) => (e: MouseEvent<HTMLElement>) => {
     e.preventDefault()
     e.stopPropagation()
     onSelect(i)

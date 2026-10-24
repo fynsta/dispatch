@@ -160,6 +160,7 @@ describe('contacts', () => {
 describe('groups', () => {
   const board: ContactGroup = {
     id: 'contactGroups/board',
+    place: { account: 'a1' },
     name: 'Board',
     where: 'me@example.com',
     members: [
@@ -167,13 +168,20 @@ describe('groups', () => {
       { name: 'Treasurer', address: 'treasurer@club.example' },
     ],
   }
-  const family: ContactGroup = { id: 'book-1 fam', name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
+  const family: ContactGroup = { id: 'book-1 fam', place: { book: 'book-1' }, name: 'Family', where: 'iCloud', members: [{ name: 'Ben', address: 'ben@gmail.com' }] }
 
   it('lists each group, then its members, as People knows them', () => {
     const listed = groupRows([board, family], people, '')
     expect(listed.map((r) => (r.group ? `[${r.name}]` : r.name))).toEqual(['[Board]', 'Anna Schmidt', 'Treasurer', '[Family]', 'Ben Okafor'])
     expect(listed[1]).toMatchObject({ organization: 'Acme GmbH', count: 42, inGroup: 'contactGroups/board' })
     expect(listed[2]).toMatchObject({ address: 'treasurer@club.example', saved: true, count: 0 })
+  })
+
+  it('lists a group of no one yet by its name, unless the filter leaves it out', () => {
+    const hiking: ContactGroup = { id: 'contactGroups/hiking', place: { account: 'a1' }, name: 'Hiking', where: 'me@example.com', members: [] }
+    expect(groupRows([hiking], people, '').map((r) => r.name)).toEqual(['Hiking'])
+    expect(groupRows([hiking], people, 'hik').map((r) => r.name)).toEqual(['Hiking'])
+    expect(groupRows([hiking], people, 'anna')).toEqual([])
   })
 
   it('filters a group by its name whole, and others down to the members who match', () => {
@@ -195,6 +203,35 @@ describe('groups', () => {
     await waitFor(() =>
       expect((document.querySelector('.composer input') as HTMLInputElement)?.value).toBe('Anna Schmidt <anna@acme.example>, Treasurer <treasurer@club.example>'),
     )
+  })
+
+  it('puts someone in a group, takes a member out, and makes a new one, where Google keeps them', async () => {
+    const work = { ...account('a1', 'me@work.example'), kind: 'google' as const }
+    const server = await start({}, [work], (server) => {
+      server.on('GET groups', () => [board, family])
+      server.on('POST groups', () => ({ id: 'contactGroups/new' }))
+      server.on('POST groups/members', () => ({ changed: true }))
+    })
+    await openContacts()
+    // Ben, in Family, can go in Board.
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add Ben Okafor to group…' }))
+    const field = await screen.findByPlaceholderText('Add to group…')
+    expect([...document.querySelectorAll('.palette-item')].map((o) => o.textContent)).toEqual([expect.stringMatching(/^Board/)])
+    await userEvent.type(field, 'board{Enter}')
+    await waitFor(() => expect(server.requests('POST groups/members')[0]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', add: { address: 'ben@gmail.com', name: 'Ben Okafor' } }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }))
+    await waitFor(() => expect(rows()).toEqual(['Board', 'Anna Schmidt', 'Treasurer', 'Family', 'Ben Okafor']))
+    fireEvent.contextMenu(document.querySelectorAll('.row.contact')[1], { clientX: 300, clientY: 200 })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove Anna Schmidt from Board' }))
+    await waitFor(() => expect(server.requests('POST groups/members')[1]?.body).toEqual({ place: { account: 'a1' }, id: 'contactGroups/board', remove: 'anna@acme.example' }))
+
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'new group{Enter}')
+    await userEvent.type(await screen.findByPlaceholderText('Name of the new group…'), 'Book club{Enter}')
+    await waitFor(() => expect(server.requests('POST groups')[0]?.body).toEqual({ place: { account: 'a1' }, name: 'Book club' }))
+    expect(server.requests('GET groups').length).toBeGreaterThan(2)
   })
 
   it('says where groups show when there are none', async () => {

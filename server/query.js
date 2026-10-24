@@ -95,7 +95,8 @@ export function withGroups(text, groups) {
   return text.replace(/(^|\s)(-?)(from|to|cc|bcc|with):("[^"]*"?|\S+)/gi, (all, space, minus, key, value) => {
     const name = value.replace(/^"|"$/g, '')
     const group = !name.includes('@') && byName.get(folded(name))
-    if (!group) return all
+    // A group of no one with an address stands for nobody: the name stays as typed.
+    if (!group || !group.members.length) return all
     return space + group.members.map((m) => `${minus}${key}:${m.address}`).join(minus ? ' ' : ' OR ')
   })
 }

@@ -297,6 +297,7 @@ describe('AddressInput', () => {
   describe('contact groups', () => {
     const board: ContactGroup = {
       id: 'contactGroups/board',
+    place: { account: 'a1' },
       name: 'Board',
       where: 'me@gmail.com',
       members: [
@@ -305,7 +306,7 @@ describe('AddressInput', () => {
         { name: 'Ben Anders', address: 'ben@example.com' },
       ],
     }
-    const family: ContactGroup = { id: 'book-1 fam', name: 'The Family', where: 'iCloud', members: [{ name: 'Carla', address: 'carla@example.com' }] }
+    const family: ContactGroup = { id: 'book-1 fam', place: { book: 'book-1' }, name: 'The Family', where: 'iCloud', members: [{ name: 'Carla', address: 'carla@example.com' }] }
     beforeEach(async () => {
       serve(people, [], [board, family])
       vi.resetModules()

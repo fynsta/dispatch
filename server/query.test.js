@@ -58,6 +58,8 @@ describe('withGroups', () => {
   it('leaves addresses, names no group has, and other terms as they are', () => {
     expect(withGroups('from:board@example.com subject:Board from:Nobody', [board])).toBe('from:board@example.com subject:Board from:Nobody')
     expect(withGroups('from:Board', [])).toBe('from:Board')
+    // A group of no one yet stands for nobody.
+    expect(withGroups('from:Hiking', [{ name: 'Hiking', members: [] }])).toBe('from:Hiking')
   })
 })
 

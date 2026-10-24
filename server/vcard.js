@@ -95,3 +95,32 @@ export function writeCard({ uid = randomUUID(), name = '', address, organization
   ]
   return lines.map(fold).join('\r\n') + '\r\n'
 }
+
+/**
+ * A new group's vCard, as iCloud and Apple's Contacts make them (version 3.0 with X-ADDRESSBOOKSERVER-KIND), which other
+ * apps read too; its members come later, by `withMember`.
+ */
+export function writeGroup({ uid = randomUUID(), name }) {
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', 'PRODID:-//Dispatch//Dispatch//EN', `UID:${uid}`, `FN:${escapeText(name)}`, `N:${escapeText(name)};;;;`, 'X-ADDRESSBOOKSERVER-KIND:group', 'END:VCARD']
+  return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+/**
+ * A group's vCard `text` with a member put in (`add`, `urn:uuid:<uid>` or `mailto:<address>`) or taken out (`remove`, any
+ * of those values), each as the card already names its members: vCard 4's MEMBER or Apple's X-ADDRESSBOOKSERVER-MEMBER.
+ * The rest of the card stays as it was.
+ */
+export function withMember(text, { add = null, remove = [] }) {
+  const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
+  const local = (line) => line.split(':')[0].split(';')[0].replace(/^[^.]*\./, '').toUpperCase()
+  const isMember = (line) => local(line) === 'MEMBER' || local(line) === 'X-ADDRESSBOOKSERVER-MEMBER'
+  const valueOf = (line) => line.slice(line.indexOf(':') + 1).trim().toLowerCase()
+  const gone = remove.map((r) => r.toLowerCase())
+  const kept = lines.filter((l) => !(isMember(l) && gone.includes(valueOf(l))))
+  if (add && !kept.some((l) => isMember(l) && valueOf(l) === add.toLowerCase())) {
+    const four = kept.some((l) => local(l) === 'KIND')
+    kept.splice(kept.findLastIndex((l) => l.trim().toUpperCase() === 'END:VCARD'), 0, `${four ? 'MEMBER' : 'X-ADDRESSBOOKSERVER-MEMBER'}:${add}`)
+  }
+  while (kept.at(-1) === '') kept.pop()
+  return kept.map(fold).join('\r\n') + '\r\n'
+}

@@ -1,15 +1,16 @@
-import { listAccounts } from './accounts.js'
+import { getAccount, listAccounts } from './accounts.js'
 import * as addressBooks from './addressbooks.js'
 import { GROUP_MEMBERS_SCOPES, PEOPLE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken, mayUse } from './oauth.js'
 import { googleGroups } from './pictures.js'
+import { changeGoogleGroup, newGoogleGroup } from './save-contact.js'
 
 /*
  * Contact groups (see GROUPS.md): the groups people keep among their contacts, Google's labels and CardDAV books' groups,
  * to write to all their members at once. Each is { id, name, where, members: [{ name, address }] }, `where` the account's
- * address or the book's name, so two groups of one name can be told apart. Groups without a member with an address are
- * left out: there is no one to write to.
+ * address or the book's name, so two groups of one name can be told apart. A group without a member with an address is
+ * kept, to put people in: suggestions and search pass it by, as there is no one to write to.
  */
 
 /** Every contact group of every Google account and CardDAV book, by name. */
@@ -18,12 +19,34 @@ export async function contactGroups() {
   const books = new Map(addressBooks.list().map((b) => [b.id, b]))
   const [google, cards] = await Promise.all([googleGroups().catch(() => []), addressBooks.groups().catch(() => [])])
   return [
-    ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '' })),
-    ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '' })),
+    ...google.map(({ account, ...g }) => ({ ...g, where: accounts.get(account)?.email ?? '', place: { account } })),
+    ...cards.map(({ book, ...g }) => ({ ...g, where: books.get(book)?.name ?? '', place: { book } })),
   ]
     .map((g) => ({ ...g, members: g.members.filter((m, i, all) => all.findIndex((o) => o.address === m.address) === i) }))
-    .filter((g) => g.members.length)
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * Makes a contact group of no one yet named `name` where `place` says: a Google account's labels ({ account }) or a
+ * CardDAV book ({ book }), as Save to contacts saves there; returns its ID.
+ */
+export async function newGroup(place, name) {
+  name = String(name ?? '').trim()
+  if (!name) throw new Error('A group needs a name.')
+  return place?.book ? addressBooks.newGroup(String(place.book), name) : newGoogleGroup(googleAccount(place), name)
+}
+
+/** Puts someone in a contact group (`add`, { address, name }) or takes whoever has an address out of it (`remove`). */
+export async function changeGroup(place, id, change) {
+  const address = change.add?.address ?? change.remove
+  if (!/^[^\s@]+@[^\s@]+$/.test(String(address ?? '').trim())) throw new Error('That isn’t an address.')
+  return place?.book ? addressBooks.changeGroup(String(place.book), String(id), change) : changeGoogleGroup(googleAccount(place), String(id), change)
+}
+
+function googleAccount(place) {
+  const account = getAccount(place?.account)
+  if (account.kind !== 'google') throw new Error('Only Google accounts and CardDAV address books keep groups Dispatch can change.')
+  return account
 }
 
 /*

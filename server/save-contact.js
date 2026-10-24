@@ -76,3 +76,67 @@ async function outlookContact(account, { address, name, organization }) {
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
   throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
+
+/*
+ * Contact groups written: a Google account's labels, made and changed with the same permission as Save to contacts.
+ * Someone put in a label who isn't a contact yet is saved as one first, as a label holds only contacts.
+ */
+
+/** Asks Google's People API, with the permission to change contacts. */
+async function googleWrite(account, path, init = {}) {
+  if (!(await hasScope(account, GOOGLE_CONTACTS_WRITE_SCOPE))) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  const response = await fetch(`https://people.googleapis.com/v1/${path}`, {
+    ...init,
+    headers: { authorization: `Bearer ${await accessToken(account)}`, ...(init.body && { 'content-type': 'application/json' }) },
+  })
+  const answer = await response.json().catch(() => ({}))
+  if (response.ok) return answer
+  if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
+  throw new Error(answer.error?.message ?? `Google answered ${response.status}.`)
+}
+
+/** A new label of no one yet in a Google account's contacts; returns its ID, as contact groups give it. */
+export async function newGoogleGroup(account, name) {
+  const made = await googleWrite(account, 'contactGroups', { method: 'POST', body: JSON.stringify({ contactGroup: { name } }) })
+  forget(account.id)
+  log.info('contacts: made a label', { account: account.id })
+  return made.resourceName
+}
+
+/** The account's contacts with `address`, by Google's names for them. */
+async function contactsWith(account, address) {
+  const found = []
+  let pageToken = ''
+  do {
+    const page = await googleWrite(account, `people/me/connections?personFields=emailAddresses&pageSize=1000${pageToken && `&pageToken=${encodeURIComponent(pageToken)}`}`)
+    for (const person of page.connections ?? []) if (person.emailAddresses?.some((e) => e.value?.toLowerCase() === address)) found.push(person.resourceName)
+    pageToken = page.nextPageToken ?? ''
+  } while (pageToken)
+  return found
+}
+
+/**
+ * Puts someone in a Google label (`add`, { address, name }), saving them as a contact first if they aren't one, or takes
+ * whoever has an address out of it (`remove`).
+ */
+export async function changeGoogleGroup(account, group, { add, remove }) {
+  if (add) {
+    const address = String(add.address).trim().toLowerCase()
+    let [contact] = await contactsWith(account, address)
+    if (!contact) {
+      const name = String(add.name ?? '').trim()
+      const made = await googleWrite(account, 'people:createContact?personFields=names,emailAddresses', {
+        method: 'POST',
+        body: JSON.stringify({ ...(name && { names: [{ unstructuredName: name }] }), emailAddresses: [{ value: address }] }),
+      })
+      contact = made.resourceName
+    }
+    await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToAdd: [contact] }) })
+  }
+  if (remove) {
+    const contacts = await contactsWith(account, String(remove).trim().toLowerCase())
+    if (contacts.length) await googleWrite(account, `${group}/members:modify`, { method: 'POST', body: JSON.stringify({ resourceNamesToRemove: contacts }) })
+  }
+  forget(account.id)
+  log.info('contacts: changed who is in a label', { account: account.id })
+}

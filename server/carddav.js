@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getAccount, getSecret } from './accounts.js'
 import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, textOf, writable, xml } from './dav.js'
-import { readCards, readGroups, writeCard } from './vcard.js'
+import { readCards, readGroups, withMember, writeCard, writeGroup } from './vcard.js'
 import { t } from './words.js'
 
 /*
@@ -116,16 +116,36 @@ export async function contacts(book) {
       for (const r of responses(answer.text, 'contacts')) {
         const text = textOf(r.props['address-data'])
         for (const card of readCards(text)) contacts.push({ ...card, book: remote })
-        for (const group of readGroups(text)) groups.push({ ...group, book: remote })
+        // A group keeps where its card is, its ETag and its text, to change who is in it.
+        for (const group of readGroups(text)) groups.push({ ...group, book: remote, href: absolute(r.href, answer.url), etag: textOf(r.props.getetag) || null, card: text })
       }
     }
   }
   return { books: found, contacts, groups }
 }
 
-/** Adds someone to an address book as a new card, named by its UID; never over a card already there. */
+/** Adds someone to an address book as a new card, named by its UID; never over a card already there. Returns the UID. */
 export async function add(book, remote, person) {
   const uid = randomUUID()
   const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
   await request(book, href, { method: 'PUT', body: writeCard({ ...person, uid }), headers: { 'content-type': 'text/vcard; charset=utf-8', 'if-none-match': '*' } })
+  return uid
+}
+
+/** Adds a group of no one yet to an address book, as a card of its own; returns its UID. */
+export async function addGroup(book, remote, name) {
+  const uid = randomUUID()
+  const href = new URL(`${uid}.vcf`, remote.endsWith('/') ? remote : `${remote}/`).href
+  await request(book, href, { method: 'PUT', body: writeGroup({ uid, name }), headers: { 'content-type': 'text/vcard; charset=utf-8', 'if-none-match': '*' } })
+  return uid
+}
+
+/**
+ * Changes who is in a group (as `contacts` read it: its `href`, `etag` and `card`), adding `add` and taking out `remove`
+ * (see vcard.js `withMember`), only if nobody changed the card meanwhile.
+ */
+export async function changeGroup(book, group, change) {
+  const body = withMember(group.card, change)
+  const headers = { 'content-type': 'text/vcard; charset=utf-8', ...(group.etag && { 'if-match': group.etag }) }
+  await davRequest({ ...signIn(book), thing: group.name }, group.href, { method: 'PUT', body, headers })
 }

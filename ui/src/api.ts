@@ -340,7 +340,9 @@ export type Contact = { name: string; address: string; weight: number }
  * A group kept among the contacts, a Google label or a CardDAV book's group, as /api/groups lists them: `where` is the
  * account's address or the book's name it is kept in, and its members those with an address.
  */
-export type ContactGroup = { id: string; name: string; where: string; members: { name: string; address: string }[] }
+export type ContactGroup = { id: string; name: string; where: string; members: { name: string; address: string }[]; place: GroupPlace }
+/** Where a contact group is kept: a Google account's labels, or a CardDAV book. */
+export type GroupPlace = { account: string } | { book: string }
 /**
  * An address the mail server sends on to many, as /api/group-addresses lists them: a Microsoft 365 group, an Exchange
  * distribution list, or a group in a company directory; `size` how many are in it, where known.

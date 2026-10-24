@@ -97,6 +97,9 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     memberships: ['myContacts', ...(c.groups ?? [])].map((g) => ({ contactGroupMembership: { contactGroupResourceName: groupName(g) } })),
   })
   const groupName = (label) => `contactGroups/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+  // Labels made in the demo, which no contact is in yet, by account.
+  const labelsMade = new Map()
+  const labelsOf = (email) => [...new Set([...book.get(email).saved.flatMap((c) => c.groups ?? []), ...(labelsMade.get(email) ?? [])])]
 
   // Gmail's settings, which keep what is written to them, and the calendars, as the seed gives them.
   const outlook = new Map(accounts.filter((a) => a.kind === 'microsoft').map((a) => [a.email, { rules: [], reply: { status: 'disabled', externalAudience: 'all', internalReplyMessage: '', externalReplyMessage: '' } }]))
@@ -161,13 +164,32 @@ export function providers({ groups = {}, shared = [], outlookMail, accounts, con
     if (path === 'people/me/connections') return has(email, GOOGLE_READ_CONTACTS) ? answer({ connections: book.get(email).saved.map(googlePerson) }) : scopeShort(403)
     if (path === 'contactGroups') {
       if (!has(email, GOOGLE_READ_CONTACTS)) return scopeShort(403)
-      const labels = [...new Set(book.get(email).saved.flatMap((c) => c.groups ?? []))]
+      if (init?.method === 'POST') {
+        if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+        const { name: label } = JSON.parse(init.body).contactGroup
+        labelsMade.set(email, [...(labelsMade.get(email) ?? []), label])
+        return answer({ resourceName: groupName(label), name: label, formattedName: label, groupType: 'USER_CONTACT_GROUP' })
+      }
+      const labels = labelsOf(email)
       return answer({
         contactGroups: [
           { resourceName: 'contactGroups/myContacts', name: 'myContacts', formattedName: 'My Contacts', groupType: 'SYSTEM_CONTACT_GROUP' },
           ...labels.map((label) => ({ resourceName: groupName(label), name: label, formattedName: label, groupType: 'USER_CONTACT_GROUP' })),
         ],
       })
+    }
+    // Who is in a label, changed by the contacts' names for them, people/<address>.
+    const modify = path.match(/^(contactGroups\/[^/]+)\/members:modify$/)
+    if (modify && init?.method === 'POST') {
+      if (!has(email, [GOOGLE_CONTACTS])) return scopeShort(403)
+      const label = labelsOf(email).find((l) => groupName(l) === modify[1])
+      const { resourceNamesToAdd = [], resourceNamesToRemove = [] } = JSON.parse(init.body)
+      for (const c of book.get(email).saved) {
+        const named = `people/${c.email}`
+        if (resourceNamesToAdd.includes(named)) c.groups = [...new Set([...(c.groups ?? []), label])]
+        if (resourceNamesToRemove.includes(named)) c.groups = (c.groups ?? []).filter((g) => g !== label)
+      }
+      return answer({})
     }
     if (path === 'otherContacts') return answer({ otherContacts: book.get(email).other.map(googlePerson) })
     if (path === 'people:createContact' && init?.method === 'POST') {

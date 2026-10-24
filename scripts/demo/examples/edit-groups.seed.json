@@ -1,0 +1,20 @@
+{
+  "account": { "kind": "google", "name": "Mila Krause", "email": "mila@gmail.com" },
+  "signature": "Mila",
+  "contacts": {
+    "mila@gmail.com": {
+      "saved": [
+        { "name": "Lena Vogel", "email": "lena@northwind.test", "organization": "Northwind", "groups": ["Board"] },
+        { "name": "Jonas Weber", "email": "jonas@acme.test", "organization": "Acme", "groups": ["Board", "Book club"] },
+        { "name": "Anna Schmidt", "email": "anna@studio-schmidt.test", "groups": ["Board"] },
+        { "name": "Mara Klein", "email": "mara@example.test", "groups": ["Book club"] },
+        { "name": "Tom Berger", "email": "tom@example.test", "groups": ["Book club"] }
+      ]
+    }
+  },
+  "messages": [
+    { "from": "Lena Vogel <lena@northwind.test>", "subject": "Agenda for Thursday", "text": "Hi Mila,\n\nshall we go through the budget first?\n\nLena", "minutesAgo": 400, "seen": true },
+    { "from": "Jonas Weber <jonas@acme.test>", "subject": "Minutes of the last meeting", "text": "Hi Mila,\n\nthe minutes are attached in the shared folder.\n\nJonas", "minutesAgo": 200, "seen": true },
+    { "from": "Mara Klein <mara@example.test>", "subject": "Next book?", "text": "Hi Mila,\n\nwhat are we reading next month?\n\nMara", "minutesAgo": 60 }
+  ]
+}

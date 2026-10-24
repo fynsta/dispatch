@@ -13,7 +13,9 @@ together. What is built is in *Today*; the rest is designed, not built.
 - **Contacts** come from Google, Outlook, CardDAV and LDAP; the recipients field suggests people one address at a time.
 - **Contact groups** from Google (labels) and CardDAV books ([server/groups.js](server/groups.js), `/api/groups`): suggested
   in the recipients field, putting in every member, and listed in People's **Groups**, where ↵ on one writes to all of it.
-  Read only. More than ten of one in To and Cc say so in the composer, with *Move to Bcc* (also in ⌘K): `Composer.tsx`
+  Written too: ⌘K *New group*, *Add Name to group…* and *Remove Name from Group* (`groups.js` `newGroup`, `changeGroup`;
+  Google labels in `save-contact.js`, CardDAV group cards in `addressbooks.js` and `carddav.js`, Apple's kind, as iCloud
+  writes them). A group of no one yet is listed, to put people in. More than ten of one in To and Cc say so in the composer, with *Move to Bcc* (also in ⌘K): `Composer.tsx`
   (`exposed`, `moveToBcc`).
 - **Group addresses** ([server/groups.js](server/groups.js), `/api/group-addresses`, `/api/group-members`): Microsoft's
   groups and distribution lists from Graph's `/me/people` (the *groups* permission, `People.Read`) and directories'
@@ -164,8 +166,8 @@ a folder you may only read has no Done, move or delete. **Built** ([server/mail.
 
 ## Order to build
 
-1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, read only;
-   writing groups, *Add to group…* and *New group* follow.
+1. Contact groups in suggestions and People, from Google and CardDAV: daily use, no new permission. **Built**, with
+   writing groups, *Add to group…* and *New group*.
 2. Microsoft shared mailboxes as accounts. **Built**, with *by Name*, sending on behalf and *Snooze for me*.
 3. Group addresses: their kinds, *to Team*, ⇧L, Reply all without duplicates, `from:Board`; then Microsoft's group
    suggestions and members. **Built**, Microsoft's members too, once an admin allows them.
