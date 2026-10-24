@@ -1609,8 +1609,14 @@ export function App() {
     // Off, AI's commands give way to the one that turns it on.
     ...(settings.ai?.ready
       ? openThread && !isFeed(openThread)
-        ? [{ id: 'ai', label: t('Summarize this conversation'), group: t('Actions'), keys: k('ai'), run: () => reader.current?.act('ai') }]
-        : [{ id: 'ai', label: t('Ask your mail'), group: t('Actions'), keys: k('ai'), run: () => setOverlay({ name: 'ask' }) }]
+        ? [
+            { id: 'ai', label: t('Summarize this conversation'), group: t('Actions'), keys: k('ai'), run: () => reader.current?.act('ai') },
+            { id: 'translate', label: t('Translate this message'), group: t('Actions'), run: () => reader.current?.act('translate') },
+          ]
+        : [
+            ...(openThread ? [{ id: 'translate', label: t('Translate this item'), group: t('Actions'), run: () => reader.current?.act('translate') }] : []),
+            { id: 'ai', label: t('Ask your mail'), group: t('Actions'), keys: k('ai'), run: () => setOverlay({ name: 'ask' }) },
+          ]
       : []),
     settings.ai?.on
       ? { id: 'ai-settings', label: t('AI settings'), group: t('Settings'), run: () => openSettings('ai') }
@@ -2059,6 +2065,7 @@ export function App() {
               labels={shownLabels(openThread.accountId, labelsOn(openConversation ?? openThread.messages))}
               onLabel={(path) => showLabel(openThread.accountId, path)}
               ai={settings.ai?.ready === true && !isFeed(openThread)}
+              translate={settings.ai?.ready === true}
               voice={settings.voice}
               control={reader}
               // Fetched without being marked read, a message is marked read as it shows, later or not at all as Settings → General say.

@@ -1315,6 +1315,30 @@ describe('AI', () => {
     expect(reading()).not.toBeNull()
   })
 
+  it('translates the message read in place of its text, until Show original', async () => {
+    const server = ready(inbox())
+    await start(server)
+    server.on('POST ai/translate', () => lines({ text: 'Does 1pm ' }, { text: 'work for you?' }))
+    fireEvent.click(rows().find((r) => r.textContent?.includes('Lunch on Friday?'))!)
+    await waitFor(() => expect(reading()).not.toBeNull())
+    expect(await screen.findByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+
+    runCommand('Translate this message')
+    expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Translated into English')
+    const asked = server.requests('POST ai/translate')[0].body as { item: { messageId: string }; language: string }
+    expect(asked).toMatchObject({ item: { messageId: '<lunch-3@test>' }, language: 'en' })
+    expect(screen.queryByText('Text of Re: Lunch on Friday?')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show original' }))
+    expect(screen.queryByText('Does 1pm work for you?')).toBeNull()
+    expect(screen.getByText('Text of Re: Lunch on Friday?')).toBeInTheDocument()
+    // Shown again, it is the translation made, without asking again.
+    runCommand('Translate this message')
+    expect(await screen.findByText('Does 1pm work for you?')).toBeInTheDocument()
+    expect(server.requests('POST ai/translate')).toHaveLength(1)
+  })
+
   it('turns ? and words in search into a search in Dispatch’s words', async () => {
     const server = ready(inbox())
     await start(server)

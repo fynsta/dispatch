@@ -85,5 +85,9 @@ export default {
   'Tasks to make': 'Aufgaben zum Anlegen',
   'Made': 'Angelegt',
   '{enter} makes it, linked to this conversation · {tab} changes it first · {esc} closes': '{enter} legt sie an, mit dieser Konversation verknüpft · {tab} ändert sie zuerst · {esc} schließt',
+  // A message translated.
+  'Translating into {language}…': 'Übersetzt auf {language} …',
+  'Translated into {language}': 'Auf {language} übersetzt',
+  'Show original': 'Original anzeigen',
   'Tidying up what you dictated': 'Räumt auf, was du diktiert hast',
 } satisfies Record<string, string>

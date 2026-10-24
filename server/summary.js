@@ -17,18 +17,18 @@ const CONVERSATION_LIMIT = 120_000
  * A message's own text, from the copy where it is kept, else from its source, read without being marked read: its plain
  * text or its HTML as text, without the earlier messages it quotes below.
  */
-export async function textOf(source, { accountId, folder, uid }) {
+export async function textOf(source, { accountId, folder, uid }, limit = MESSAGE_LIMIT) {
   const kept = cache.kept(accountId, folder, Number(uid))
-  if (kept?.body) return own(kept.body)
+  if (kept?.body) return own(kept.body, limit)
   const message = await source.message(folder, uid, { peek: true })
-  return own(message.text?.trim() ? message.text : htmlToText(message.html ?? ''))
+  return own(message.text?.trim() ? message.text : htmlToText(message.html ?? ''), limit)
 }
 
 // Where a reply's quote of the message before starts, in English, German, Outlook's and Apple Mail's words.
 const QUOTE_START = /^(On .{4,200}wrote:|Am .{4,200}schrieb .{1,200}:|-{2,} ?Original Message ?-{2,}|-{2,} ?Ursprüngliche Nachricht ?-{2,}|_{10,}|From: .+\n(Sent|Date): .+)\s*$/im
 
-/** The text a message adds, without the quote of earlier ones and its lines that start with >. */
-export function own(text) {
+/** The text a message adds, without the quote of earlier ones and its lines that start with >; at most `limit` of it. */
+export function own(text, limit = MESSAGE_LIMIT) {
   const at = text.search(QUOTE_START)
   const kept = (at > 0 ? text.slice(0, at) : text)
     .split('\n')
@@ -36,7 +36,7 @@ export function own(text) {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-  return kept.length > MESSAGE_LIMIT ? `${kept.slice(0, MESSAGE_LIMIT)} […]` : kept
+  return kept.length > limit ? `${kept.slice(0, limit)} […]` : kept
 }
 
 /** What a conversation is kept by: its account and the Message-IDs, or else UIDs, of its messages. */

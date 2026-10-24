@@ -57,6 +57,26 @@ export function setLanguage(language: Language | 'system' | undefined) {
 
 export const language = () => current
 
+/**
+ * The language the user reads, by its tag, for what is translated for them: the one Settings → General picks, or else
+ * the system's first, which may be one the app isn't shown in. Its region is left out (German, not German (Germany)),
+ * but for Chinese, whose writing it decides.
+ */
+export function readingLanguage(): string {
+  if (chosen !== 'system') return chosen
+  const tag = (typeof navigator === 'undefined' ? undefined : (navigator.languages?.[0] ?? navigator.language)) || current
+  return /^zh\b/i.test(tag) ? tag : tag.split('-')[0].toLowerCase()
+}
+
+/** A language's name, from its tag, in the language shown: `de` is “German”, or “Deutsch” in German. */
+export function languageName(tag: string): string {
+  try {
+    return new Intl.DisplayNames([current], { type: 'language' }).of(tag) ?? tag
+  } catch {
+    return tag
+  }
+}
+
 /** The tag dates and numbers are written for: the language picked, or the system's own way where it follows the system. */
 export const locale = (): string | undefined => (chosen === 'system' ? undefined : current)
 

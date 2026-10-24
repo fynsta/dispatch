@@ -1,6 +1,6 @@
 # AI, with your own key
 
-Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the five features below are built; *Later* and the open questions are what is left. ⌘K → Tour: AI shows each of them where it is.
+Dispatch writes, rewrites, summarises and answers questions about your mail with a language model, using a key you bring: Anthropic, OpenAI, Google, or any server that speaks OpenAI's API, such as Ollama or LM Studio on this Mac. There is no Dispatch server and no Dispatch account; the key goes from this Mac to the provider you picked, and nowhere else. Settings → AI and the six features below are built; *Later* and the open questions are what is left. ⌘K → Tour: AI shows each of them where it is.
 
 ## What it changes about privacy
 
@@ -64,7 +64,11 @@ Nothing the model says is run but the searches, and those only read. Not built y
 
 Below the summary, *Suggest tasks* (or ⌘K → Suggest tasks from this conversation) asks the quick model what the conversation asks of you and you haven't done: at most six lines to do, each with the day or time it is due when the conversation says, as JSON that `summary.js` (`suggestingTasks`, `tasksIn`) checks, leaving out what it gives wrongly. `↵` makes the one picked, linked to the conversation, in its account's own list (see [TASKS.md](TASKS.md)); `Tab` opens it in the line that makes a task first, to change it; nothing is made unless you make it. What goes is what a summary sends. `POST /api/ai/tasks` answers at once, not streamed.
 
-### 5. Search as you'd say it
+### 5. Translate (reading, ⌘K → Translate this message)
+
+The message read, or a feed's item, in the language the user reads: the one Settings → General picks, or else the system's first, which may be one Dispatch isn't shown in. Its own text goes, without what it quotes, as a summary sends it but up to 40,000 characters, to the quick model, and its translation streams in place of its text, as plain text, under a line that says into which language, with *Show original*. A translation is kept while Dispatch is open, so showing it again asks nothing. `translate.js`, `POST /api/ai/translate`.
+
+### 6. Search as you'd say it
 
 Typed into `/` with a leading `?` — "? invoices from last spring with a PDF" — the quick model turns it into operators (`subject:invoice after:2026/3/1 before:2026/6/1 has:attachment`), which replace what you typed so you see and can change them. One small request, with nothing from your mail in it.
 

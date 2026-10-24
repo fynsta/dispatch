@@ -1,0 +1,27 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "ai": {
+    "replies": [
+      {
+        "when": "You translate email",
+        "text": "Dear Mr Krause,\n\nyour lease for the flat at Ahornstraße 12 runs until 31 March 2027. If you would like to extend it, please let us know by 31 December.\n\nWe would also like to replace the windows in the stairwell in the week of 17 November. Please make sure the caretaker can get into your cellar compartment then.\n\nKind regards\nHausverwaltung Main"
+      }
+    ]
+  },
+  "messages": [
+    {
+      "from": "Lena Vogel <lena@test.local>",
+      "subject": "Team offsite in May",
+      "text": "Hi Mila,\n\nwhich week works for you for the offsite?\n\nLena",
+      "seen": true,
+      "minutesAgo": 3000
+    },
+    {
+      "from": "Hausverwaltung Main <info@hv-main.test.local>",
+      "subject": "Ihr Mietvertrag: Verlängerung",
+      "text": "Sehr geehrter Herr Krause,\n\nIhr Mietvertrag für die Wohnung Lindenweg 7 läuft bis zum 31. März 2027. Wenn Sie ihn verlängern möchten, geben Sie uns bitte bis zum 31. Dezember Bescheid.\n\nAußerdem möchten wir in der Woche ab dem 17. November die Fenster im Treppenhaus erneuern. Bitte sorgen Sie dafür, dass der Hausmeister dann in Ihr Kellerabteil kann.\n\nMit freundlichen Grüßen\nHausverwaltung Main",
+      "minutesAgo": 40
+    }
+  ]
+}

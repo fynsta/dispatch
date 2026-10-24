@@ -2164,6 +2164,26 @@ describe('AI', () => {
     expect(stub.requests[0].body.messages[1].content).toContain('List what Me has to do because of this conversation')
   })
 
+  it('translates a message’s own text, without what it quotes, into the language asked for', async () => {
+    const me = account('me@example.com', { name: 'Me' })
+    await api('ai', { on: true, provider: 'other', model: 'big-2', quick: 'small-1', url: stub.url }, 'PUT')
+    stub.requests = []
+    stub.reply = () => 'Does 1pm work for you?'
+    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', 'Passt dir 13 Uhr?\r\n\r\nOn Mon, Me wrote:\r\n> Lunch on Friday?'))
+    const item = { accountId: me.id, folder: 'INBOX', uid: 7 }
+    expect(textIn(await streamOf('ai/translate', { item, subject: 'Mittag', language: 'en' }))).toBe('Does 1pm work for you?')
+    expect(mail.message).toHaveBeenCalledWith(expect.objectContaining({ id: me.id }), 'INBOX', 7, { peek: true })
+    const [request] = stub.requests
+    expect(request.body.model).toBe('small-1')
+    expect(request.body.messages[0].content).toContain('into English')
+    expect(request.body.messages[1].content).toContain('Passt dir 13 Uhr?')
+    expect(request.body.messages[1].content).not.toContain('Lunch on Friday?')
+
+    mail.message.mockResolvedValue(await mailFrom('Anna <anna@example.com>', ''))
+    expect(await streamOf('ai/translate', { item, language: 'en' })).toEqual([{ error: 'This message has no text to translate.' }])
+    expect(await streamOf('ai/translate', { language: 'en' })).toMatchObject({ status: 400 })
+  })
+
   it('answers a question from the mail its searches find, naming each message it read', async () => {
     const me = account('me@example.com', { name: 'Me' })
     const work = account('me@work.org')

@@ -1,7 +1,7 @@
 import { ArrowUpRight, Download, Ellipsis, Eye, FileLock, ImageOff, Lock, Moon, Paperclip, Pencil, Send, ShieldAlert, ShieldCheck, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
-import { ConversationAsk, SuggestedTasks, type Suggestion } from './Ai'
+import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
 import { useAppearance, useDarkScheme } from './appearance'
 import type { Bodies } from './bodies'
 import { ContextMenu } from './ContextMenu'
@@ -46,6 +46,8 @@ type Props = {
   onLabel?: (path: string) => void
   /** Whether ⌘J asks AI about the conversation: Settings → AI has it on and ready. */
   ai?: boolean
+  /** Whether ⌘K → Translate this message translates the one read, as AI is ready, feeds' items too. */
+  translate?: boolean
   /** Dictation, for ⌘D in the line that asks about the conversation. */
   voice?: VoiceState
   control?: RefObject<ReaderControl | null>
@@ -88,7 +90,7 @@ type Props = {
   onSuggested?: { make: (s: Suggestion) => Promise<void>; edit: (s: Suggestion) => void }
 }
 
-export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested }: Props) {
+export function Reader({ thread, conversation, account, bodies, imagesFrom, muted, labels = [], onLabel, ai = false, translate = false, voice, control, onLoaded, onTrust, onReply, onDraft, onDiscard, sending, onQuickLook, onSaveAll, onFocused, onPerson, onPersonMenu, onUnsubscribe, onOpenLink, onFindMail, onShowEvent, onShowInvite, onRemoveInvite, calendarVersion, strip, onSuggested }: Props) {
   const key = useKey()
   const list = conversation ?? thread.messages
   // Unread messages and the newest one start open; the others show as a line each, opened by a click.
@@ -109,6 +111,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
   // ⌘J: what AI says about the conversation, at its top.
   const [asking, setAsking] = useState(false)
   const [suggesting, setSuggesting] = useState(false)
+  // Messages shown translated, in place of their own text, until Show original.
+  const [translated, setTranslated] = useState(new Set<string>())
   // Messages that came through a list, which offer to unsubscribe beside their sender once loaded, as Gmail does.
   const [listed, setListed] = useState(new Set<string>())
   // The names of the mailing lists messages came through, by message, said after their sender.
@@ -140,6 +144,12 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
       else if (id === 'open-all') openAll()
       else if (id === 'ai' && ai) setAsking((open) => !open)
       else if (id === 'ai-tasks' && ai && onSuggested) (setAsking(false), setSuggesting(true))
+      else if (id === 'translate' && translate && list[focused]) {
+        const m = list[focused]
+        setTranslated((ids) => new Set(ids).add(m.id))
+        setToggled((was) => new Map(was).set(m.id, true))
+        scrollTo.current = m.id
+      }
       // Space pages through the conversation, ⇧Space back.
       else if (id === 'page-down' || id === 'page-up') root.current?.parentElement?.scrollBy({ top: (id === 'page-up' ? -0.85 : 0.85) * root.current.parentElement.clientHeight, behavior: 'smooth' })
       else return false
@@ -261,6 +271,8 @@ export function Reader({ thread, conversation, account, bodies, imagesFrom, mute
                   imagesFrom={imagesFrom}
                   imagesShown={imagesShown.has(m.id)}
                   onShowImages={() => setImagesShown((s) => new Set(s).add(m.id))}
+                  translated={translated.has(m.id)}
+                  onOriginal={() => setTranslated((ids) => new Set([...ids].filter((id) => id !== m.id)))}
                   isOwn={own} onLoaded={loaded} onTrust={onTrust} onQuickLook={onQuickLook} onSaveAll={onSaveAll} onOpenLink={onOpenLink} onShowInvite={onShowInvite} onRemoveInvite={onRemoveInvite} calendarVersion={calendarVersion} onFindMail={onFindMail} onShowEvent={onShowEvent} />
                 {m.draft && !going && onDraft && (
                   <div className="draft-actions">
@@ -350,6 +362,8 @@ function MessageBody({
   imagesFrom,
   imagesShown,
   onShowImages,
+  translated,
+  onOriginal,
   isOwn,
   onLoaded,
   onTrust,
@@ -367,6 +381,9 @@ function MessageBody({
   imagesFrom: string[]
   imagesShown: boolean
   onShowImages: () => void
+  /** Whether it shows translated, and what goes back to the message as it came. */
+  translated: boolean
+  onOriginal: () => void
   isOwn: (p: Person) => boolean
   onLoaded: Props['onLoaded']
   onTrust: Props['onTrust']
@@ -533,7 +550,11 @@ function MessageBody({
           </div>
         )
       )}
-      {html ? (
+      {translated ? (
+        <Translation summary={summary} onOriginal={onOriginal}>
+          {linkify}
+        </Translation>
+      ) : html ? (
         <div className="mail-frame">
           <MailFrame html={(!whole && trimmed) || html} remote={trusted} shown={shownOne} dark={dark && !original} onLink={linkMenu} onImage={imageMenu} onShowImage={showOne} />
           {dark && (
@@ -553,7 +574,7 @@ function MessageBody({
           {linkify((!whole && trimmed) || message.text)}
         </div>
       )}
-      {trimmed && (
+      {trimmed && !translated && (
         <button className="trimmed" title={whole ? t('Hide quoted text') : t('Show quoted text')} aria-label={whole ? t('Hide quoted text') : t('Show quoted text')} aria-expanded={whole} onClick={() => setWhole(!whole)}>
           <Ellipsis size={16} />
         </button>

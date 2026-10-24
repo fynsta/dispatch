@@ -40,6 +40,7 @@ export const WORDS: string[][] = [
   ['task', 'tasks', 'todo', 'todos', 'reminder', 'reminders', 'aufgabe', 'aufgaben', 'erinnerung'],
   ['feed', 'feeds', 'rss', 'atom', 'news', 'blog', 'newsletter'],
   ['ai', 'summarize', 'summary', 'ask', 'assistant', 'chatgpt', 'claude', 'llm', 'ki', 'zusammenfassen', 'zusammenfassung', 'fragen'],
+  ['translate', 'translation', 'language', 'übersetzen', 'übersetzung'],
   ['dictate', 'dictation', 'voice', 'speech', 'speak', 'microphone', 'diktieren', 'diktat', 'sprache', 'sprechen', 'mikrofon'],
   ['vacation', 'away', 'autoreply', 'auto-reply', 'out-of-office', 'abwesenheit', 'urlaub', 'abwesend'],
   ['account', 'accounts', 'mailbox', 'login', 'konto', 'konten'],

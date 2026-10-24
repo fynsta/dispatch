@@ -62,6 +62,7 @@ import * as templates from './templates.js'
 import { exportSettings, importSettings, PORTABLE } from './settings-file.js'
 import { unsubscribe } from './unsubscribe.js'
 import { keyOf, suggestingTasks, summarizing, tasksIn, textOf } from './summary.js'
+import { TRANSLATE_LIMIT, translating } from './translate.js'
 import * as voice from './voice.js'
 import * as whisper from './whisper.js'
 import { writing } from './write.js'
@@ -2057,6 +2058,23 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
         say({ text: part })
       }
       if (!question.trim() && text.trim() && !signal.aborted) cache.saveSummary(owner.id, key, text.trim())
+    })
+  })
+
+  // A message in the language the user reads, ⌘K → Translate this message: its own text, without what it quotes; see
+  // translate.js.
+  app.post('/api/ai/translate', async (req, res) => {
+    const { item, subject = '', language = 'en' } = req.body ?? {}
+    if (!item) return res.status(400).json({ error: 'There is no message to translate.' })
+    try {
+      ai.allow(String(item.accountId))
+    } catch (error) {
+      return refuse(res, error)
+    }
+    await streamed(res, 'translate', async (signal, say) => {
+      const text = await textOf(sourceOf(item.accountId), item, TRANSLATE_LIMIT)
+      if (!text.trim()) return say({ error: 'This message has no text to translate.' })
+      for await (const part of ai.ask({ ...translating({ text, subject, language }), feature: 'translate', quick: true }, signal)) say({ text: part })
     })
   })
 

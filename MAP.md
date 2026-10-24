@@ -140,6 +140,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
 | AI providers, keys, models named by family ("Opus"), the month's use and its cost (see [AI.md](AI.md)) | `ai.js` (`resolve`, `catalog`, `PRICES`, `costOf`, `count`), `/api/ai/check` | `Ai.tsx` (`AiSettings`, `ModelField`, `Usage`) |
 | Write / rewrite with AI | `write.js`, `/api/ai/write` | `Ai.tsx` (`WriteBar`) |
 | Summaries, asking a conversation | `summary.js`, `/api/ai/summary` | `Ai.tsx` (`ConversationAsk`) |
+| Translating a message, ⌘K → Translate this message, into the language the user reads | `translate.js`, `/api/ai/translate` | `Ai.tsx` (`Translation`), `Reader.tsx` (`translated`), `i18n.ts` (`readingLanguage`, `languageName`) |
 | Asking all mail and the calendars, AI search: searches tried, then kept from what they found, told of the user's mail | `ask.js` (`contextOf`, `querying`, `refining`, `weeks`, `found`, `eventsFound`, `answering`), `index.js` (`searchesFor`, `searchContext`, `searchMail`, `forAi`), `/api/ai/ask`, `/api/ai/query` | `Ai.tsx` (`AskMail`, `Found`) |
 
 ## Keys, palette, settings, look
