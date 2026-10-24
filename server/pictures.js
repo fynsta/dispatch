@@ -3,6 +3,7 @@ import * as addressBooks from './addressbooks.js'
 import { CONTACTS_SCOPE, PHOTO_SCOPE, PROFILE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken } from './oauth.js'
+import { t } from './words.js'
 
 // Pictures of people, by address, as Gmail and Outlook show them, and who they are, as the person panel shows it.
 // What one account knows shows in every account's mail.
@@ -175,7 +176,7 @@ async function contacts(account) {
     const body = await response.json().catch(() => ({}))
     if (response.ok) return body
     const scope = body.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')
-    throw Object.assign(new Error(body.error?.message ?? `Google answered ${response.status}.`), { scope })
+    throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status })), { scope })
   }
   const all = async (path, params, field) => {
     const people = []
@@ -283,7 +284,7 @@ async function graphPicture(account, address) {
   if (response.status === 404 || response.status === 400) return
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({}))
-    throw new Error(error?.message ?? `Microsoft answered ${response.status}.`)
+    throw new Error(error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
   }
   return { type: response.headers.get('content-type') ?? 'image/jpeg', data: Buffer.from(await response.arrayBuffer()) }
 }
@@ -300,7 +301,7 @@ async function graphContacts(account) {
     while (url) {
       const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+      if (!response.ok) throw new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
       found.push(...(body.value ?? []))
       url = body['@odata.nextLink']
     }
@@ -341,7 +342,7 @@ async function graphProfile(account, address) {
     const response = await fetch(url, { headers: { authorization: `Bearer ${token}` } })
     if (response.status === 404 || response.status === 400) return
     const body = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(body.error?.message ?? `Microsoft answered ${response.status}.`)
+    if (!response.ok) throw new Error(body.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
     return body
   }
   // As for pictures, by the name they sign in with; else by their address, which may differ from it.

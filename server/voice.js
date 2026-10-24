@@ -8,6 +8,7 @@ import * as log from './log.js'
 import { phrases, RATE, wav } from './phrases.js'
 import * as speech from './speech.js'
 import * as whisper from './whisper.js'
+import { t } from './words.js'
 
 /*
  * Dictation: what the page hears from the microphone, as 16 kHz mono PCM, turned into text by one of three engines, behind
@@ -63,8 +64,8 @@ function run(args, onLine = () => {}, { input, signal } = {}) {
   let said = ''
   child.stderr.on('data', (chunk) => (said = (said + chunk).slice(-2000)))
   const done = new Promise((resolve, reject) => {
-    child.once('error', (error) => reject(new Error(`Speech recognition couldn’t start: ${error.message}`)))
-    child.once('exit', (code) => (code && !signal?.aborted && !last?.error ? (log.warn('voice: the helper stopped', { code, said }), reject(new Error('Dictation stopped.'))) : resolve(last)))
+    child.once('error', (error) => reject(new Error(t('Speech recognition couldn’t start: {error}', { error: error.message }))))
+    child.once('exit', (code) => (code && !signal?.aborted && !last?.error ? (log.warn('voice: the helper stopped', { code, said }), reject(new Error(t('Dictation stopped.')))) : resolve(last)))
   })
   done.catch(() => {})
   return { child, done }
@@ -141,7 +142,7 @@ export function change({ key, ...changes }) {
   if (changes.tidy === 'ask' || changes.tidy === 'always') next.tidy = changes.tidy
   if (Array.isArray(changes.languages)) next.languages = [...new Set(changes.languages.filter((l) => LOCALES[l]))].slice(0, 2)
   if (changes.provider !== undefined && changes.provider !== next.provider) {
-    if (!speech.PROVIDERS[changes.provider]) throw new Error('Dispatch doesn’t know that speech provider.')
+    if (!speech.PROVIDERS[changes.provider]) throw new Error(t('Dispatch doesn’t know that speech provider.'))
     next.provider = changes.provider
     next.providerModel = null
   }
@@ -158,7 +159,7 @@ export const providerModels = () => speech.models(providerOf(config()))
 /** Downloads Whisper's model, or Apple's for a language, telling `onProgress(fraction)`. */
 export async function download({ model, language }, onProgress, signal) {
   if (model) return whisper.download(model, (done, total) => onProgress(done / total), signal)
-  if (!helper() || !LOCALES[language]) throw new Error('There is nothing to download for that.')
+  if (!helper() || !LOCALES[language]) throw new Error(t('There is nothing to download for that.'))
   const last = await run(['install', '--locale', LOCALES[language]], (line) => line.progress !== undefined && onProgress(line.progress), { signal }).done
   if (last?.error) throw new Error(last.error)
   await appleStatus()
@@ -274,10 +275,10 @@ const sessions = new Map()
  */
 export function listen({ language, names = [] }, say) {
   const c = config()
-  if (c.on === false) throw Object.assign(new Error('Dictation is off. Settings → Writing turns it on.'), { status: 409 })
+  if (c.on === false) throw Object.assign(new Error(t('Dictation is off. Settings → Writing turns it on.')), { status: 409 })
   const missing = needs(c)
   if (missing) {
-    const why = { choice: 'Pick how Dispatch hears you first.', download: 'The speech model isn’t downloaded yet.', helper: 'Whisper doesn’t come with this copy of Dispatch.', provider: speech.readiness(providerOf(c)) }[missing]
+    const why = { choice: t('Pick how Dispatch hears you first.'), download: t('The speech model isn’t downloaded yet.'), helper: t('Whisper doesn’t come with this copy of Dispatch.'), provider: speech.readiness(providerOf(c)) }[missing]
     throw Object.assign(new Error(why), { status: 409, needs: missing })
   }
   const engine = engineOf(c)
@@ -285,11 +286,11 @@ export function listen({ language, names = [] }, say) {
   // Apple's recognition hears a language only once its model is on this Mac for Dispatch: asked for as the microphone is.
   const model = engine === 'apple' ? apple?.locales?.[LOCALES[spoken]] : undefined
   if (model && model !== 'installed') {
-    const name = { en: 'English', de: 'German' }[spoken]
+    const name = { en: t('English'), de: t('German') }[spoken]
     const why = {
-      unsupported: `macOS can’t hear ${name} on this Mac.`,
-      settings: `${name} needs a download in System Settings → Keyboard → Dictation.`,
-    }[model] ?? `${name} needs a download, once, before this Mac can hear it.`
+      unsupported: t('macOS can’t hear {language} on this Mac.', { language: name }),
+      settings: t('{language} needs a download in System Settings → Keyboard → Dictation.', { language: name }),
+    }[model] ?? t('{language} needs a download, once, before this Mac can hear it.', { language: name })
     throw Object.assign(new Error(why), { status: 409, needs: model === 'downloadable' || model === 'downloading' ? 'language' : model })
   }
   const prompt = [...new Set(names.map(String).map((n) => n.trim()).filter(Boolean))].slice(0, 40).join(', ')

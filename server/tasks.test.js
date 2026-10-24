@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { calendarOf, readTodo } from './ical.js'
 import * as tasks from './tasks.js'
 import { changeTodo, midOf, newTodo } from './todos.js'
+import { setLanguage } from './words.js'
 
 let dir
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-tasks-'))
   tasks.open(dir)
 })
-afterEach(() => tasks.close())
+afterEach(() => (tasks.close(), setLanguage('en')))
 
 const titles = (list) => list.map((t) => t.title)
 
@@ -76,6 +77,12 @@ describe('hiding a list', () => {
     tasks.changeList('local', { hidden: false })
     expect(titles(tasks.all())).toEqual(['Book the table'])
     expect(() => tasks.changeList('gone', { hidden: true })).toThrow('That list no longer exists.')
+  })
+  // The window shows what the server says as it comes.
+  it('says why it can’t in the language Dispatch shows', async () => {
+    setLanguage('de')
+    expect(() => tasks.changeList('gone', { hidden: true })).toThrow('Diese Liste gibt es nicht mehr.')
+    await expect(tasks.create('local', { title: '' })).rejects.toThrow('Gib der Aufgabe einen Namen.')
   })
 })
 

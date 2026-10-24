@@ -15,6 +15,7 @@ import { accessToken } from './oauth.js'
 import * as pgp from './pgp.js'
 import { coverNote, protect } from './protect.js'
 import * as smime from './smime.js'
+import { phrase, t } from './words.js'
 
 const addresses = (text) => addressparser(text ?? '', { flatten: true }).map((entry) => entry.address).filter(Boolean)
 
@@ -175,9 +176,9 @@ function gossipTo(found, sender, lists) {
  */
 async function encryptingTo(account, recipients) {
   const own = { smime: smimeIdentity(account.id), pgp: pgpIdentity(account.id) }
-  if (!own.smime && !own.pgp) throw new Error(`${account.email} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Advanced, or send it unencrypted.`)
+  if (!own.smime && !own.pgp) throw new Error(t('{account} has no certificate or PGP key, which encrypted mail needs so you can read it later. Add one in Settings → Advanced, or send it unencrypted.', { account: account.email }))
   const { method, keys, found, problem } = await encryptionTo(recipients, { smime: Boolean(own.smime), pgp: Boolean(own.pgp) })
-  if (problem) throw new Error(`It can’t be encrypted. ${problem} Send it unencrypted, or without them.`)
+  if (problem) throw new Error(t('It can’t be encrypted. {problem} Send it unencrypted, or without them.', { problem }))
   return { method, keys: [method === 'smime' ? own.smime.certificates[0] : own.pgp.publicKey, ...keys], found }
 }
 
@@ -190,9 +191,25 @@ function signingWith(account, address, method) {
     { method: 'smime', noun: 'certificate', identity: smimeIdentity(account.id) },
     { method: 'pgp', noun: 'PGP key', identity: pgpIdentity(account.id) },
   ].filter((w) => w.identity && (!method || w.method === method))
-  if (!ways.length) throw new Error(`${account.email} has no ${method === 'pgp' ? 'PGP key' : method === 'smime' ? 'certificate' : 'certificate or PGP key'} to sign with. Add one in Settings → Advanced, or send it unsigned.`)
+  if (!ways.length) {
+    const vars = { account: account.email }
+    throw new Error(
+      method === 'pgp'
+        ? t('{account} has no PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.', vars)
+        : method === 'smime'
+          ? t('{account} has no certificate to sign with. Add one in Settings → Advanced, or send it unsigned.', vars)
+          : t('{account} has no certificate or PGP key to sign with. Add one in Settings → Advanced, or send it unsigned.', vars),
+    )
+  }
   const way = ways.find((w) => w.identity.addresses.includes(address.toLowerCase()))
-  if (!way) throw new Error(`The ${ways[0].noun} is for ${ways[0].identity.addresses.join(', ')}, so it can’t sign mail from ${address}. Send it unsigned.`)
+  if (!way) {
+    const vars = { addresses: ways[0].identity.addresses.join(', '), address }
+    throw new Error(
+      ways[0].method === 'pgp'
+        ? t('The PGP key is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.', vars)
+        : t('The certificate is for {addresses}, so it can’t sign mail from {address}. Send it unsigned.', vars),
+    )
+  }
   return way
 }
 
@@ -202,7 +219,7 @@ function signingWith(account, address, method) {
  */
 export async function send(account, draft) {
   const recipients = [draft.to, draft.cc, draft.bcc].flatMap(addresses)
-  if (!recipients.length) throw new Error('Add at least one recipient.')
+  if (!recipients.length) throw new Error(t('Add at least one recipient.'))
   // Microsoft's Graph and Gmail's API read the recipients, Bcc included, from the message itself.
   const raw = await compose(account, draft, { keepBcc: account.kind === 'microsoft' || account.kind === 'google' })
   // Bounces go to the address it is from, as other mail clients do.
@@ -219,7 +236,7 @@ export async function deliver(account, raw, { from, recipients, inReplyTo, toSen
   if (account.kind === 'microsoft') {
     const token = await accessToken(account, GRAPH_SEND_SCOPE).catch((error) => {
       // AADSTS65001 and the like: the organisation's admin approved reading mail, not sending it.
-      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', 'Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.', 'send') : error
+      throw /AADSTS\d+/.test(error.message) ? needsAccess('microsoft', phrase('Microsoft hasn’t allowed Dispatch to send from this account. Its settings in Dispatch ask again.'), 'send') : error
     })
     await sendMime(token, raw)
     return log.info('send: sent', { account: account.id, via: 'graph', recipients: recipients.length })

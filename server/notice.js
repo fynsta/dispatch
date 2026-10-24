@@ -1,3 +1,5 @@
+import { language } from './words.js'
+
 /*
  * The page the browser shows when Google or Microsoft sends it back after signing in: whether that worked, what the
  * provider left out, and to go back to Dispatch. In Dispatch's colours and type (ui/src/styles.css), with its stamp
@@ -68,7 +70,7 @@ const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;
  * `footer`. `failed`: the sign-in did not work.
  */
 export const notice = ({ title, text = '', list = [], footer = '', failed = false }) =>
-  `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dispatch</title><style>${STYLE}</style>` +
+  `<!doctype html><html lang="${language()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dispatch</title><style>${STYLE}</style>` +
   `<body><main class="${failed ? 'failed' : ''}"><div class="stamp">${STAMP}<span class="badge">${failed ? CROSS : CHECK}</span></div>` +
   `<h1>${escape(title)}</h1>${text && `<p>${escape(text)}</p>`}` +
   `${list.length ? `<ul>${list.map((what) => `<li>${CROSS}<span>${escape(what)}</span></li>`).join('')}</ul>` : ''}` +

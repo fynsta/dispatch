@@ -4,6 +4,7 @@ import { NO_ALARM, splitRule } from './events.js'
 import { addressesOf } from './identities.js'
 import { accessToken, GOOGLE_CALENDAR_SCOPES, hasScope } from './oauth.js'
 import { movedRule } from './recur.js'
+import { phrase, t } from './words.js'
 
 /*
  * The calendars of Google accounts, through the Google Calendar API with the token the account signed in with: the
@@ -17,7 +18,7 @@ import { movedRule } from './recur.js'
 
 let API = 'https://www.googleapis.com/calendar/v3'
 const TIMEOUT = 30_000
-const NO_ACCESS = 'Dispatch may not read this account’s calendars yet. Sign in again to allow it.'
+const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it.')
 
 /** Where the API is asked, for the tests' stand-in. */
 export const useApi = (url) => (API = url)
@@ -40,7 +41,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Google Calendar took too long to answer.' : 'Could not reach Google Calendar.')
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Google Calendar' }) : t('Could not reach {host}.', { host: 'Google Calendar' }))
   })
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
@@ -48,7 +49,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
   if (method === 'DELETE' && response.status === 410) return {}
   const reasons = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d) => d.reason)
   if (reasons.some((r) => r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'calendars')
-  throw Object.assign(new Error(answer.error?.message ?? `Google Calendar answered ${response.status}.`), { status: response.status })
+  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Calendar', status: response.status })), { status: response.status })
 }
 
 /** Every page of a listing, and the sync token its last page gives. */
@@ -371,6 +372,6 @@ export async function respond(account, calendar, { href }, answer) {
   const me = (a) => a.self || mine.includes(a.email?.toLowerCase())
   const status = { accepted: 'accepted', tentative: 'tentative', declined: 'declined' }[answer]
   const attendees = (event.attendees ?? []).map((a) => (me(a) ? { ...a, responseStatus: status } : a))
-  if (!attendees.some((a) => a.responseStatus === status && me(a))) throw new Error('You are not invited to that event.')
+  if (!attendees.some((a) => a.responseStatus === status && me(a))) throw new Error(t('You are not invited to that event.'))
   await google(account, path, { sendUpdates: 'all' }, { method: 'PATCH', body: { attendees } })
 }

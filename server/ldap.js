@@ -1,6 +1,7 @@
 import { Client } from 'ldapts'
 import { getSecret, hasSecret } from './accounts.js'
 import { hostOf } from './dav.js'
+import { t } from './words.js'
 
 /*
  * A company's LDAP directory (RFC 4511), as OpenLDAP and Active Directory keep one: searched as recipients are typed and as
@@ -48,12 +49,12 @@ async function connected(book, work) {
 /** An LDAP error in words. */
 function explain(error, url) {
   const host = hostOf(url.replace(/^ldaps?/i, 'http'))
-  if (error.code === 49 || error.name === 'InvalidCredentialsError') return Object.assign(new Error(`${host} did not accept that sign-in.`), { status: 401 })
-  if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/.test(error.code ?? error.message)) return new Error(`Could not reach ${host}.`)
-  if (/timeout/i.test(error.message) || error.name === 'TimeoutError') return new Error(`${host} took too long to answer.`)
-  if (/certificate|self.signed|SSL|TLS/i.test(error.message)) return new Error(`${host}’s certificate isn’t trusted: ${error.message}`)
-  if (error.code === 32) return new Error(`${host} has no entries under that base.`)
-  return new Error(`${host}: ${error.message}`)
+  if (error.code === 49 || error.name === 'InvalidCredentialsError') return Object.assign(new Error(t('{host} did not accept that sign-in.', { host })), { status: 401 })
+  if (/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH/.test(error.code ?? error.message)) return new Error(t('Could not reach {host}.', { host }))
+  if (/timeout/i.test(error.message) || error.name === 'TimeoutError') return new Error(t('{host} took too long to answer.', { host }))
+  if (/certificate|self.signed|SSL|TLS/i.test(error.message)) return new Error(t('{host}’s certificate isn’t trusted: {error}', { host, error: error.message }))
+  if (error.code === 32) return new Error(t('{host} has no entries under that base.', { host }))
+  return new Error(t('{host}: {error}', { host, error: error.message }))
 }
 
 /** Where people are searched for: the base given, else the first naming context the server names. */
@@ -62,7 +63,7 @@ async function baseOf(client, book) {
   const { searchEntries } = await client.search('', { scope: 'base', filter: '(objectClass=*)', attributes: ['namingContexts', 'defaultNamingContext'] })
   const root = searchEntries[0] ?? {}
   const base = [root.defaultNamingContext, root.namingContexts].flat().find(Boolean)
-  if (!base) throw new Error('The directory names no base to search under; give one.')
+  if (!base) throw new Error(t('The directory names no base to search under; give one.'))
   return String(base)
 }
 

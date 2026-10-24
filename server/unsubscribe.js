@@ -3,6 +3,7 @@ import { request } from 'node:https'
 import { BlockList, isIP } from 'node:net'
 import * as log from './log.js'
 import * as smtp from './send.js'
+import { t } from './words.js'
 
 /** The ways a message's List-Unsubscribe header offers, from its raw headers. */
 export function offers(headers) {
@@ -57,7 +58,7 @@ for (const [address, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0',
 for (const [address, prefix] of [['::', 127], ['fc00::', 7], ['fe80::', 10]]) PRIVATE.addSubnet(address, prefix, 'ipv6')
 
 const isPrivate = (address, family) => PRIVATE.check(address, String(family).endsWith('6') ? 'ipv6' : 'ipv4')
-const refusal = () => Object.assign(new Error('Its unsubscribe link points into your own network, so Dispatch did not follow it.'), { code: 'PRIVATE' })
+const refusal = () => Object.assign(new Error(t('Its unsubscribe link points into your own network, so Dispatch did not follow it.')), { code: 'PRIVATE' })
 
 /** Looks up a host as usual, and refuses it if any of its addresses is private; checked as the connection is made, so DNS cannot change it after. */
 function publicOnly(hostname, options, callback) {
@@ -85,9 +86,9 @@ function post(url) {
     req.on('response', (res) => {
       res.resume()
       if (res.statusCode < 400) resolve()
-      else reject(new Error(`The sender refused the unsubscribe (${res.statusCode}).`))
+      else reject(new Error(t('The sender refused the unsubscribe ({status}).', { status: res.statusCode })))
     })
-    req.on('timeout', () => req.destroy(new Error('The sender did not answer the unsubscribe.')))
+    req.on('timeout', () => req.destroy(new Error(t('The sender did not answer the unsubscribe.'))))
     req.on('error', reject)
     req.end(body)
   })

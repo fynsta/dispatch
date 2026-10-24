@@ -65,4 +65,27 @@ describe('words', () => {
     )
     expect(bare).toEqual([])
   })
+
+  // An Error's message, and the error a route answers with, reach the window: the UI shows them as they come, so they are
+  // said through t too. What is written as it stands is a sentence or a phrase with a space in it; a single word is a code
+  // (`{ error: 'taken' }`). The few left in English are listed here, with why.
+  const INTERNAL = new Set([
+    // Startup errors of the Docker image's server, for whoever runs it, in its log.
+    'no-electron.js: No key to seal passwords with',
+    'no-electron.js: The key is ${bytes.length} bytes',
+    // What ImapFlow says for a connection gone, which reach.js knows it by.
+    'mail.js: Connection not available',
+    // Caught where it is thrown.
+    'smime.js: not signed data',
+    // The page people book through asks for its times; bookpage.js speaks to them, in their browser's language.
+    'index.js: This link is closed.',
+  ])
+  it('words every error the server gives through t', () => {
+    const bare = SOURCES.flatMap(([file, source]) =>
+      [...source.matchAll(/(?:\bnew Error\(|\b(?:error|problem|warning): |\bproblem\()\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1/g)]
+        .filter((m) => /\s|^\$\{/.test(m[2]) && ![...INTERNAL].some((known) => `${file}: ${m[2]}`.startsWith(known)))
+        .map((m) => `${file}: ${m[2].slice(0, 80)}`),
+    )
+    expect(bare).toEqual([])
+  })
 })

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { archiveKind, archiveMessages } from './archives.js'
+import { t } from './words.js'
 
 const NL = 10
 
@@ -97,7 +98,7 @@ export async function* messagesIn(chunks) {
   }
   if (!all.toString('latin1').trim()) return
   // A message starts with a header, a name and a colon.
-  if (!/^[\x21-\x39\x3b-\x7e]+:/.test(all.toString('latin1', 0, 200))) throw Object.assign(new Error('This isn’t a file of mail: Dispatch imports .eml, .emlx, mbox, .pst and .olm files.'), { status: 400 })
+  if (!/^[\x21-\x39\x3b-\x7e]+:/.test(all.toString('latin1', 0, 200))) throw Object.assign(new Error(t('This isn’t a file of mail: Dispatch imports .eml, .emlx, mbox, .pst and .olm files.')), { status: 400 })
   yield described(crlf(all))
 }
 

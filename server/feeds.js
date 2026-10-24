@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import * as log from './log.js'
 import { ago, clauses, day } from './query.js'
 import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFromHtml, toOpml } from './rss.js'
+import { t } from './words.js'
 
 /*
  * The feeds followed, and what they brought, in feeds.db in the app data folder. Unlike the copy of mail in cache.js this is
@@ -130,7 +131,7 @@ export function open(dir = app.getPath('userData')) {
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > VERSION) {
     close()
-    throw new Error('The feeds were saved by a newer Dispatch.')
+    throw new Error(t('The feeds were saved by a newer Dispatch.'))
   }
   if (version < VERSION) {
     inTransaction(() => {
@@ -194,7 +195,7 @@ export async function subscribe(address, { title, first = FIRST, folder } = {}) 
   if (!found) throw failure
   const { feed, fetched } = found
   const known = data().prepare('SELECT title FROM feeds WHERE url = ?').get(fetched.url)
-  if (known) throw new Error(`You already follow ${known.title}.`)
+  if (known) throw Object.assign(new Error(t('You already follow {name}.', { name: known.title })), { known: true })
   const id = randomUUID()
   inTransaction(() => {
     db.prepare('INSERT INTO feeds (id, url, title, site_url, etag, last_modified, checked, added, folder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
@@ -236,7 +237,7 @@ export async function importOpml(text) {
         result.added++
       } catch (error) {
         // A feed that moved may turn out to be one followed under its new address.
-        if (/^You already follow/.test(error.message)) result.known++
+        if (error.known) result.known++
         else result.failed.push({ url: next.url, title: next.title, error: error.message })
       }
     }
@@ -286,7 +287,7 @@ export function unsubscribe(id) {
 
 export function rename(id, title) {
   const name = String(title ?? '').trim()
-  if (!name) throw new Error('A feed needs a name.')
+  if (!name) throw new Error(t('A feed needs a name.'))
   data().prepare('UPDATE feeds SET title = ? WHERE id = ?').run(name, id)
 }
 
@@ -308,18 +309,18 @@ function keepFolder(name) {
 /** Makes an empty folder of feeds. Returns its name. */
 export function addFolder(name) {
   const named = folderName(name)
-  if (!named) throw new Error('A folder needs a name.')
-  if (data().prepare('SELECT 1 FROM folders WHERE name = ?').get(named)) throw new Error(`There is already a folder named ${named}.`)
+  if (!named) throw new Error(t('A folder needs a name.'))
+  if (data().prepare('SELECT 1 FROM folders WHERE name = ?').get(named)) throw new Error(t('There is already a folder named {name}.', { name: named }))
   return inTransaction(() => keepFolder(named))
 }
 
 /** Renames a folder of feeds, its feeds going with it; to the name of another, the two become one. Returns the new name. */
 export function renameFolder(from, to) {
   const named = folderName(to)
-  if (!named) throw new Error('A folder needs a name.')
+  if (!named) throw new Error(t('A folder needs a name.'))
   return inTransaction(() => {
     const was = db.prepare('SELECT name FROM folders WHERE name = ?').get(from)?.name
-    if (!was) throw new Error(`There is no folder named ${from}.`)
+    if (!was) throw new Error(t('There is no folder named {name}.', { name: from }))
     // Only another letter's case changed: the same folder, by the new spelling.
     if (was.toLowerCase() === named.toLowerCase()) db.prepare('UPDATE folders SET name = ? WHERE name = ?').run(named, was)
     else db.prepare('DELETE FROM folders WHERE name = ?').run(was)
@@ -345,10 +346,10 @@ function addressesOf(address) {
   try {
     urls = bare ? [new URL(`https://${text}`), new URL(`http://${text}`)] : [new URL(text)]
   } catch {
-    throw new Error('That is not a web address.')
+    throw new Error(t('That is not a web address.'))
   }
-  if (urls.some((url) => url.protocol !== 'http:' && url.protocol !== 'https:')) throw new Error('Feeds come from http and https addresses only.')
-  if (bare && !urls[0].hostname.includes('.') && urls[0].hostname !== 'localhost') throw new Error('That is not a web address.')
+  if (urls.some((url) => url.protocol !== 'http:' && url.protocol !== 'https:')) throw new Error(t('Feeds come from http and https addresses only.'))
+  if (bare && !urls[0].hostname.includes('.') && urls[0].hostname !== 'localhost') throw new Error(t('That is not a web address.'))
   return urls.map((url) => url.href)
 }
 
@@ -364,7 +365,7 @@ async function findFeed(url) {
     const found = fetched && readFeed(fetched.body, fetched.url)
     if (found) return { feed: found, fetched }
   }
-  throw new Error(`There is no feed at ${hostOf(url)}.`)
+  throw new Error(t('There is no feed at {host}.', { host: hostOf(url) }))
 }
 
 // --- Fetching
@@ -376,23 +377,23 @@ async function get(url, { etag, lastModified, accept = ACCEPT } = {}) {
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    const message = error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`
+    const message = error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) })
     // Not an answer, which a later try may get.
     throw Object.assign(new Error(message), { unreachable: true })
   })
   if (res.status === 304) return { unchanged: true, url: res.url || url, etag, lastModified }
-  if (!res.ok) throw new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`)
+  if (!res.ok) throw new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
   const bytes = await capped(res)
   return { body: decode(bytes, res.headers.get('content-type')), url: res.url || url, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') }
 }
 
 async function capped(res, largest = LARGEST) {
-  if (Number(res.headers.get('content-length')) > largest) throw new Error('The feed is too large.')
+  if (Number(res.headers.get('content-length')) > largest) throw new Error(t('The feed is too large.'))
   const chunks = []
   let size = 0
   for await (const chunk of res.body ?? []) {
     size += chunk.length
-    if (size > largest) throw new Error('The feed is too large.')
+    if (size > largest) throw new Error(t('The feed is too large.'))
     chunks.push(chunk)
   }
   return Buffer.concat(chunks)
@@ -464,7 +465,7 @@ async function fetchFeed(id) {
   try {
     const fetched = await get(feed.url, { etag: feed.etag, lastModified: feed.last_modified })
     const read = fetched.unchanged ? null : readFeed(fetched.body, fetched.url)
-    if (!fetched.unchanged && !read) throw new Error(`${hostOf(feed.url)} no longer sends a feed.`)
+    if (!fetched.unchanged && !read) throw new Error(t('{host} no longer sends a feed.', { host: hostOf(feed.url) }))
     const shown = read ? inTransaction(() => save(id, read.items)) : 0
     data()
       .prepare('UPDATE feeds SET etag = ?, last_modified = ?, checked = ?, failures = 0, error = NULL, site_url = coalesce(?, site_url) WHERE id = ?')
@@ -701,7 +702,7 @@ function summary(row, path) {
 export async function message(uid, { peek = false } = {}) {
   const find = () => data().prepare(`${SELECT} WHERE uid = ? AND gone = 0`).get(Number(uid))
   let row = find()
-  if (!row) throw new Error('This item is gone.')
+  if (!row) throw new Error(t('This item is gone.'))
   if (row.link && !row.article_checked) {
     await fetchArticle(row)
     row = find() ?? row
@@ -770,7 +771,7 @@ function fetchArticle(row) {
 /** Sets `seen` or `starred` on items. */
 export function setFlag(uids, flag, value) {
   const column = { seen: 'seen', starred: 'starred' }[flag]
-  if (!column) throw new Error('Feeds have no such flag.')
+  if (!column) throw new Error(t('Feeds have no such flag.'))
   const update = data().prepare(`UPDATE items SET ${column} = ? WHERE uid = ?`)
   inTransaction(() => uids.forEach((uid) => update.run(value ? 1 : 0, Number(uid))))
 }
@@ -780,7 +781,7 @@ export function setFlag(uids, flag, value) {
  * Returns how to undo it, as mail.move does; their UIDs stay as they are.
  */
 export function move(path, items, to) {
-  if (to.role !== 'trash') throw new Error('Feed items can only be marked read or deleted.')
+  if (to.role !== 'trash') throw new Error(t('Feed items can only be marked read or deleted.'))
   const update = data().prepare('UPDATE items SET gone = 1 WHERE uid = ?')
   inTransaction(() => items.forEach((item) => update.run(Number(item.uid))))
   return { accountId: ID, from: 'trash', to: path, messages: items.map((item) => ({ was: item.uid, uid: item.uid, messageId: item.messageId ?? null })) }

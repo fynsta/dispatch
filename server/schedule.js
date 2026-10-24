@@ -430,8 +430,8 @@ async function sendHeld(job) {
       remove()
       log.warn('schedule: what was held for Undo was not sent, it is in Drafts', { job: job.id, account: draft.accountId, error: e })
       const text = gone
-        ? `${name} may or may not have been sent: the connection broke while it was (${reason(e)}). It is in Drafts; look in Sent before sending it again.`
-        : `${name} was not sent (${reason(e)}). It is in Drafts.`
+        ? t('{name} may or may not have been sent: the connection broke while it was ({error}). It is in Drafts; look in Sent before sending it again.', { name, error: reason(e) })
+        : t('{name} was not sent ({error}). It is in Drafts.', { name, error: reason(e) })
       emit({ type: 'notice', text, alert: true })
     } catch (drafts) {
       update((list) => list.map((j) => (j.id === job.id ? { ...j, sending: gone ? sending : undefined, retry: new Date(Date.now() + RETRY).toISOString(), error: reason(e) } : j)))

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { saveTemplates, templates } from './accounts.js'
+import { t } from './words.js'
 
 /*
  * Templates, kept in templates.json as { id, name, accountId?, from?, to, cc, bcc, subject, text, attachments }: a message
@@ -22,7 +23,7 @@ export const get = (id) => templates().find((t) => t.id === id)
 /** Saves `draft` as the template `name`, in place of one of that name; returns it, as `list` lists it. */
 export function save(name, draft) {
   const named = nameOf(name)
-  if (!named) throw new Error('A template needs a name.')
+  if (!named) throw new Error(t('A template needs a name.'))
   const all = templates()
   const before = all.find((t) => same(t.name, named))
   const template = {
@@ -41,8 +42,8 @@ export function save(name, draft) {
 export function rename(id, name) {
   const named = nameOf(name)
   const all = templates()
-  if (!named) throw new Error('A template needs a name.')
-  if (all.some((t) => t.id !== id && same(t.name, named))) throw new Error(`There is a template called ;${named} already.`)
+  if (!named) throw new Error(t('A template needs a name.'))
+  if (all.some((t) => t.id !== id && same(t.name, named))) throw new Error(t('There is a template called ;{name} already.', { name: named }))
   saveTemplates(all.map((t) => (t.id === id ? { ...t, name: named } : t)))
 }
 

@@ -4,6 +4,7 @@ import * as carddav from './carddav.js'
 import { hostOf } from './dav.js'
 import * as ldap from './ldap.js'
 import * as log from './log.js'
+import { t } from './words.js'
 
 /*
  * Address books beside the accounts' own contacts: CardDAV ones (iCloud, Fastmail, Nextcloud…), whose people count as saved
@@ -39,9 +40,9 @@ export async function add({ kind, url = '', username = '', password = '', base =
   url = String(url).trim()
   username = String(username).trim()
   base = String(base).trim()
-  if (kind !== 'carddav' && kind !== 'ldap') throw new Error('An address book is CardDAV or LDAP.')
-  if (kind === 'ldap' && !url) throw new Error('Give the directory’s server, such as ldaps://ldap.example.com.')
-  if (kind === 'carddav' && !account && !(username && password)) throw new Error('Give the username and password the contacts server signs in with.')
+  if (kind !== 'carddav' && kind !== 'ldap') throw new Error(t('An address book is CardDAV or LDAP.'))
+  if (kind === 'ldap' && !url) throw new Error(t('Give the directory’s server, such as ldaps://ldap.example.com.'))
+  if (kind === 'carddav' && !account && !(username && password)) throw new Error(t('Give the username and password the contacts server signs in with.'))
   if (kind === 'ldap' && !/^ldaps?:\/\//i.test(url)) url = `ldaps://${url}`
   const owner = account ? getAccount(account) : null
   // The same sign-in at a CardDAV host, or the same directory, is the same book.
@@ -89,7 +90,7 @@ export function removeFor(accountId) {
 /** Reads a book again now: a CardDAV book's people, or whether a directory answers. */
 export async function refresh(id) {
   const book = addressBooks().find((b) => b.id === id)
-  if (!book) throw new Error('That address book is no longer there.')
+  if (!book) throw new Error(t('That address book is no longer there.'))
   forget(id)
   if (book.kind === 'carddav') await contactsOf(book)
   else
@@ -209,9 +210,9 @@ export async function writable() {
 /** Adds someone to the book's first address book that may be written to, then reads it again. */
 export async function addContact(id, person) {
   const book = cardBooks().find((b) => b.id === id)
-  if (!book) throw new Error('That address book is no longer there.')
+  if (!book) throw new Error(t('That address book is no longer there.'))
   const into = (await contactsOf(book)).books.find((b) => b.writable)
-  if (!into) throw new Error(`${book.name} has no address book Dispatch may add to.`)
+  if (!into) throw new Error(t('{name} has no address book Dispatch may add to.', { name: book.name }))
   await carddav.add(book, into.remote, person)
   forget(id)
 }

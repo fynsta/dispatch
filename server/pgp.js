@@ -4,6 +4,7 @@ import addressparser from 'nodemailer/lib/addressparser'
 import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as openpgp from 'openpgp'
 import { contentOf, crlf as crlfBytes, decoded, entity, nameOf, partsOf, signedParts, valueOf, withContent } from './mime.js'
+import { t } from './words.js'
 
 /**
  * OpenPGP: the user's own key, made here or brought from another app, which signs what they send and opens mail
@@ -43,14 +44,14 @@ export async function readIdentity(armored, passphrase) {
   try {
     key = await openpgp.readPrivateKey({ armoredKey: armored.trim() })
   } catch {
-    if (/BEGIN PGP PUBLIC KEY/.test(armored)) throw new Error('This is a public key: it can’t sign or open mail. Export the secret key from your other app.')
-    throw new Error('This isn’t a PGP secret key Dispatch can read.')
+    if (/BEGIN PGP PUBLIC KEY/.test(armored)) throw new Error(t('This is a public key: it can’t sign or open mail. Export the secret key from your other app.'))
+    throw new Error(t('This isn’t a PGP secret key Dispatch can read.'))
   }
   if (!key.isDecrypted()) {
     try {
       key = await openpgp.decryptKey({ privateKey: key, passphrase: passphrase ?? '' })
     } catch {
-      throw new Error('That passphrase doesn’t unlock this key.')
+      throw new Error(t('That passphrase doesn’t unlock this key.'))
     }
   }
   return identityOf(key)
@@ -88,7 +89,7 @@ export async function unusable(armored) {
     await key.getEncryptionKey()
     return null
   } catch (error) {
-    return /expired/i.test(error.message) ? 'has expired' : /revoked/i.test(error.message) ? 'was revoked' : 'can’t be encrypted to'
+    return /expired/i.test(error.message) ? t('has expired') : /revoked/i.test(error.message) ? t('was revoked') : t('can’t be encrypted to')
   }
 }
 
@@ -131,12 +132,14 @@ async function checked(signatures, from, senders) {
     await signature.verified
   } catch (error) {
     const problem = /signing key|no key|Could not find/i.test(error.message)
-      ? `It was signed with a PGP key Dispatch doesn’t have${from ? ` for ${from}` : ''}.`
+      ? from
+        ? t('It was signed with a PGP key Dispatch doesn’t have for {from}.', { from })
+        : t('It was signed with a PGP key Dispatch doesn’t have.')
       : /expired/i.test(error.message)
-        ? 'Its key had expired when it was signed.'
+        ? t('Its key had expired when it was signed.')
         : /revoked/i.test(error.message)
-          ? 'Its key has been revoked.'
-          : 'It was changed after it was signed.'
+          ? t('Its key has been revoked.')
+          : t('It was changed after it was signed.')
     return { result: { address: from ?? null, name: null, ok: false, problem } }
   }
   const id = signature.keyID.toHex()
@@ -183,19 +186,19 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
 
   /** Decrypts `armored`, checking the signature inside it, if any: the content, or why there is none. */
   async function decrypt(armored, format) {
-    if (!own.length) return { problem: 'It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.' }
+    if (!own.length) return { problem: t('It was encrypted with PGP, for a key Dispatch doesn’t have: add yours in Settings → Advanced.') }
     let message
     try {
       message = await openpgp.readMessage({ armoredMessage: armored })
     } catch {
-      return { problem: 'It couldn’t be decrypted.' }
+      return { problem: t('It couldn’t be decrypted.') }
     }
     try {
       const opened = await openpgp.decrypt({ message, decryptionKeys: own, verificationKeys: senders, format, expectSigned: false })
       if (opened.signatures.length) security.signed ??= (await checked(opened.signatures, from, senders)).result
       return { content: opened.data }
     } catch (error) {
-      return { problem: /decryption key|Session key decryption failed|No decryption key/i.test(error.message) ? 'It was encrypted for a PGP key that isn’t in Dispatch.' : 'It couldn’t be decrypted.' }
+      return { problem: /decryption key|Session key decryption failed|No decryption key/i.test(error.message) ? t('It was encrypted for a PGP key that isn’t in Dispatch.') : t('It couldn’t be decrypted.') }
     }
   }
 
@@ -226,7 +229,7 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
           })
           security.signed = (await checked(verified.signatures, from, senders)).result
         } catch {
-          security.signed = { address: from ?? null, name: null, ok: false, problem: 'Its signature can’t be read.' }
+          security.signed = { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
         }
       }
       raw = withContent(headers, parts.content)
@@ -247,7 +250,7 @@ export async function open(source, { keys = [], keysFor = () => [] } = {}) {
           security.signed ??= (await checked(verified.signatures, from, senders)).result
           raw = withContent(headers, plainPart(text.replace(block[0], () => message.getText())))
         } catch {
-          security.signed ??= { address: from ?? null, name: null, ok: false, problem: 'Its signature can’t be read.' }
+          security.signed ??= { address: from ?? null, name: null, ok: false, problem: t('Its signature can’t be read.') }
         }
       }
       // What was inline was the whole of its part; nothing in it is opened again.

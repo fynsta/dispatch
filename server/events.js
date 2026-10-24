@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { movedRule } from './recur.js'
 import { block, calendarOf, cn, components, contentLine, DAY, day, escapeText, first, fold, knownZone, stamp, text, time, wallIn, wallMs, wallTime, zoneBlock } from './ical.js'
 import { occurrencesOf } from './recur.js'
+import { t } from './words.js'
 
 /*
  * Events written as iCalendar, for the calendars kept that way (CalDAV's, see caldav.js): a new one, one changed, an
@@ -201,7 +202,7 @@ function retimed(l, start, zones, by) {
  */
 export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { which = 'all', organizer } = {}) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
-  if (!calendar) throw new Error('That event can no longer be read.')
+  if (!calendar) throw new Error(t('That event can no longer be read.'))
   const { zones, master, changes, repeats } = partsOf(calendar, uid)
   // How it repeats is the event's, said for all of its occurrences, after they have moved with this one.
   if (repeat !== undefined && which === 'all' && master) {
@@ -221,7 +222,7 @@ export function changeEvent(ics, { uid, key, was }, { repeat, ...patch }, { whic
     apply(target, calendar, { start: was.start, end: was.end, allDay })
     calendar.children.push(target)
   }
-  if (!target) throw new Error('That event is no longer in the calendar.')
+  if (!target) throw new Error(t('That event is no longer in the calendar.'))
   if (which === 'all' && repeats && target === master && patch.start && was) {
     // The rule moves with the occurrence, and so do the occurrences it changes and leaves out.
     const by = ms(patch.start) - ms(was.start)
@@ -392,7 +393,7 @@ function cut(calendar, uid, key) {
  */
 export function splitEvent(ics, { uid, key, was }, patch, { organizer, newUid = `${randomUUID()}@dispatch` } = {}) {
   const [calendar] = components(ics).filter((c) => c.name === 'VCALENDAR')
-  if (!calendar) throw new Error('That event can no longer be read.')
+  if (!calendar) throw new Error(t('That event can no longer be read.'))
   const found = cut(calendar, uid, key)
   if (!found) return null
   const { split, changes, exdates, master, zones } = found
@@ -490,10 +491,10 @@ export function draftOf(body = {}) {
   for (const field of ['summary', 'location', 'description']) if (typeof body[field] === 'string') draft[field] = body[field].slice(0, 20_000)
   if (body.start != null) {
     draft.allDay = Boolean(body.allDay)
-    if (!isTime(body.start, draft.allDay) || (body.end != null && !isTime(body.end, draft.allDay))) throw new Error('That is not a time an event can have.')
+    if (!isTime(body.start, draft.allDay) || (body.end != null && !isTime(body.end, draft.allDay))) throw new Error(t('That is not a time an event can have.'))
     draft.start = draft.allDay ? body.start : new Date(body.start).toISOString()
     if (body.end != null) draft.end = draft.allDay ? body.end : new Date(body.end).toISOString()
-    if (draft.end && ms(draft.end) < ms(draft.start)) throw new Error('An event cannot end before it starts.')
+    if (draft.end && ms(draft.end) < ms(draft.start)) throw new Error(t('An event cannot end before it starts.'))
     if (typeof body.timeZone === 'string' && knownZone(body.timeZone)) draft.timeZone = body.timeZone
   }
   if (Array.isArray(body.guests)) {

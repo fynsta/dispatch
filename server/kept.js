@@ -4,6 +4,7 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, r
 import { join } from 'node:path'
 import * as log from './log.js'
 import * as reach from './reach.js'
+import { t } from './words.js'
 
 /*
  * Drafts kept on this Mac: what is being written, a moment after each change, in a file of its own per draft
@@ -59,7 +60,7 @@ export function list() {
 
 /** Keeps `draft` as it is now, while its composer is open or, with `open` false, until Drafts takes it. */
 export function keep(id, draft, { open = true } = {}) {
-  if (!valid(id)) throw new Error('A kept draft needs an ID.')
+  if (!valid(id)) throw new Error(t('A kept draft needs an ID.'))
   writeWhole(file(id), JSON.stringify({ id, draft, open, at: new Date().toISOString(), version: randomUUID() }))
   if (!open) settleSoon()
 }

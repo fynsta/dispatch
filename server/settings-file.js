@@ -1,4 +1,5 @@
 import { calendarChoices, listAccounts, localRules, saveCalendarChoices, saveLocalRules, saveTemplates, settings, templates, updateAccount, updateSettings } from './accounts.js'
+import { t } from './words.js'
 
 /*
  * Settings to take to another Mac, as a file: Settings → Advanced → Export settings and Import settings. The file holds
@@ -81,10 +82,10 @@ export function importSettings(text) {
   try {
     file = JSON.parse(text)
   } catch {
-    throw new Error('This isn’t a settings file Dispatch exported.')
+    throw new Error(t('This isn’t a settings file Dispatch exported.'))
   }
-  if (file?.kind !== KIND) throw new Error('This isn’t a settings file Dispatch exported.')
-  if (file.version > VERSION) throw new Error('This file is from a newer Dispatch. Update Dispatch to import it.')
+  if (file?.kind !== KIND) throw new Error(t('This isn’t a settings file Dispatch exported.'))
+  if (file.version > VERSION) throw new Error(t('This file is from a newer Dispatch. Update Dispatch to import it.'))
 
   const accounts = listAccounts()
   const here = new Map(accounts.map((a) => [a.email.toLowerCase(), a.id]))

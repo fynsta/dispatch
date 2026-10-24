@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import * as feeds from './feeds.js'
+import { setLanguage } from './words.js'
 
 // A web server for feeds: each path answers with what `pages` says, and counts how often it was asked and with what.
 let pages
@@ -32,7 +33,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'dispatch-feeds-'))
   feeds.open(dir)
 })
-afterEach(() => feeds.close())
+afterEach(() => (feeds.close(), setLanguage('en')))
 
 /** An RSS feed with items numbered `from` to `to`, the newest first, a day apart. */
 function rss(to, from = 1, title = 'Example') {
@@ -516,6 +517,18 @@ describe('OPML', () => {
     // The folder the file puts a feed in comes with it; one followed already stays where it was.
     expect(a.folder).toBe('News')
     expect(feeds.list().find((f) => f.id === known.id)?.folder).toBeNull()
+  })
+
+  // It knew a feed followed already by the English of its error; the error is in German now where Dispatch is.
+  it('counts a feed followed already as known, whatever language Dispatch shows', async () => {
+    setLanguage('de')
+    pages['/b.xml'] = { body: rss(2, 1, 'B') }
+    await feeds.subscribe(`${base}/b.xml`)
+    await expect(feeds.subscribe(`${base}/b.xml`)).rejects.toThrow('Du folgst B schon.')
+    // Listed by its page, it turns out to be the feed followed already.
+    pages['/b.html'] = { type: 'text/html', body: `<html><head><link rel="alternate" type="application/rss+xml" href="${base}/b.xml"></head></html>` }
+    const opml = `<opml version="2.0"><body><outline type="rss" text="B again" xmlUrl="${base}/b.html"/></body></opml>`
+    expect(await feeds.importOpml(opml)).toEqual({ added: 0, known: 1, failed: [] })
   })
 
   it('gives the feeds followed as OPML', async () => {

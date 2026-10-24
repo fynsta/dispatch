@@ -1,4 +1,5 @@
 import { block, calendarOf, components, first, fold, readEvent, stamp, text, wallIn } from './ical.js'
+import { t } from './words.js'
 
 /*
  * Calendar invitations as mail carries them (iMIP, RFC 6047): an iCalendar part whose METHOD is REQUEST for an invitation,
@@ -26,7 +27,7 @@ export function readInvite(ics) {
 export function replyTo(ics, me, answer, now = new Date()) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   const event = calendar?.children.filter((c) => c.name === 'VEVENT').find((e) => !first(e, 'RECURRENCE-ID'))
-  if (!event || !ANSWERS[answer]) throw new Error('There is no invitation to answer.')
+  if (!event || !ANSWERS[answer]) throw new Error(t('There is no invitation to answer.'))
   const kept = event.lines.filter((l) => ['UID', 'SEQUENCE', 'DTSTART', 'DTEND', 'DURATION', 'RRULE', 'SUMMARY', 'ORGANIZER'].includes(l.name))
   const used = new Set(kept.map((l) => l.params.TZID).filter(Boolean))
   const zones = calendar.children.filter((z) => z.name === 'VTIMEZONE' && used.has(text(z, 'TZID')))
@@ -63,7 +64,7 @@ export function inviteText(attachments) {
 export function requestFor(ics, uid, { method = 'REQUEST', key = null } = {}) {
   const calendar = components(ics).find((c) => c.name === 'VCALENDAR')
   const events = (calendar?.children ?? []).filter((c) => c.name === 'VEVENT' && text(c, 'UID') === uid)
-  if (!events.length) throw new Error('There is no event to invite to.')
+  if (!events.length) throw new Error(t('There is no event to invite to.'))
   const zones = calendar.children.filter((c) => c.name === 'VTIMEZONE')
   const head = ['BEGIN:VCALENDAR', 'PRODID:-//Dispatch//Dispatch//EN', 'VERSION:2.0', `METHOD:${method}`, ...zones.flatMap(block)]
   let body

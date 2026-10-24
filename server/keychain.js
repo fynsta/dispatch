@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { t } from './words.js'
 
 /*
  * S/MIME identities in the macOS Keychain, where Apple's Mail finds them, through the Security framework:
@@ -36,20 +37,20 @@ function run(command, given) {
       // The time allows for the Keychain's own question, which waits for the user.
       child = spawn(script ? process.execPath : path, script ? [path, command] : [command], { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT, env: script ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env })
     } catch (error) {
-      return reject(new Error(`Could not ask the Keychain: ${error.message}`))
+      return reject(new Error(t('Could not ask the Keychain: {error}', { error: error.message })))
     }
     let out = ''
     child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(`Could not ask the Keychain: ${error.message}`)))
+    child.on('error', (error) => reject(new Error(t('Could not ask the Keychain: {error}', { error: error.message }))))
     child.on('close', (status) => {
       let answer
       try {
         answer = JSON.parse(out)
       } catch {
-        return reject(new Error(status === null ? 'The Keychain took too long to answer.' : 'The Keychain gave no answer.'))
+        return reject(new Error(status === null ? t('The Keychain took too long to answer.') : t('The Keychain gave no answer.')))
       }
       if (status === 0) return resolve(answer)
-      reject(Object.assign(new Error(answer.error ?? 'The Keychain refused.'), { keychain: answer.code ?? 'failed' }))
+      reject(Object.assign(new Error(answer.error ?? t('The Keychain refused.')), { keychain: answer.code ?? 'failed' }))
     })
     child.stdin.on('error', () => {})
     child.stdin.end(given === undefined ? '' : JSON.stringify(given))

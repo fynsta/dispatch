@@ -6,6 +6,7 @@ import { htmlToText } from './format.js'
 import { calendarOf, fold, knownZone, stamp, text, wallIn } from './ical.js'
 import { accessToken } from './oauth.js'
 import { movedRule, parseRule } from './recur.js'
+import { phrase, t } from './words.js'
 
 /*
  * The calendars of Microsoft accounts, through Microsoft Graph with a token for CALENDAR_SCOPE of their own, so that the
@@ -27,7 +28,7 @@ const AGAIN = 30 * DAY
 // The lines that name, in an occurrence's iCalendar, the series it is one of, and how that series repeats, as an RRULE.
 export const SERIES = 'X-DISPATCH-SERIES'
 export const RULE = 'X-DISPATCH-RRULE'
-const NO_ACCESS = 'Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.'
+const NO_ACCESS = phrase('Dispatch may not read this account’s calendars yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 
 /** Where Graph is asked, for the tests' stand-in. */
 export const useGraph = (url) => (GRAPH = url)
@@ -60,13 +61,13 @@ async function graph(account, url, { method = 'GET', body } = {}) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.')
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Microsoft' }) : t('Could not reach {host}.', { host: 'Microsoft' }))
   })
   const answer = response.status === 202 || response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (method === 'DELETE' && response.status === 404) return {}
   if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'calendars')
-  throw Object.assign(new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`), { status: response.status, code: answer.error?.code })
+  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
 }
 
 /** The account's calendars: [{ remote, name, color, writable }]. */

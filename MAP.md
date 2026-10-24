@@ -171,7 +171,7 @@ it (`x.test.js`, `X.test.tsx`; `x.servers.test.js` against Dovecot and Mailpit).
   (`toNotify`, `badgeOf`), shown by `main.js` (`notify`, `badge`); opening at login: `main.js` (`login`).
   Saved by `server/accounts.js` (`settings`, `updateSettings`) through `/api/settings`.
 - Languages: `i18n.ts` (`t`, `tn`, `tx`, `phrase`, `locale`), the German in `locales/de/` (one table per file it
-  translates, checked by `i18n.test.ts`), the menu's and notifications', and what the server says itself (sign-in errors, password notes, notices), in `server/words.js` (`t`, `phrase`, checked by `words.test.js`; the server speaks the language Settings picks, `speak` in `index.js`); Exchange's own folders'
+  translates, checked by `i18n.test.ts`), the menu's and notifications', and what the server says itself (sign-in errors, password notes, notices, and every error it answers the window with), in `server/words.js` (`t`, `phrase`, checked by `words.test.js`, which fails on an error or notice given in English alone; the server speaks the language Settings picks, `speak` in `index.js`); Exchange's own folders'
   names: `server/mail.js` (`isExchange`, `exchangeOwn`), shown by `folders.ts` (`folderName`). Picked in Settings → General.
 - VoiceOver: the list a listbox of options named by `spoken` and a status reading the selected row (`MessageList.tsx`);
   messages named by `heard`, and a status for N and P (`Reader.tsx`); ⌘K a combobox over a listbox (`Palette.tsx`).

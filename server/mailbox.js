@@ -6,6 +6,7 @@ import { identities } from './identities.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as sieve from './sieve.js'
+import { t } from './words.js'
 
 /*
  * The mailbox's own settings, kept where the account's mail is, so they work with Dispatch closed and in every other app:
@@ -71,7 +72,7 @@ export async function autoReply(account) {
 /** Sets the account's auto-reply, as `autoReply` gives it, and returns it as the host now has it. */
 export async function setAutoReply(account, value) {
   const can = (await capabilities(account)).autoReply
-  if (!can) throw new Error(`${account.email}’s host has no auto-reply Dispatch can set; its website may have one.`)
+  if (!can) throw new Error(t('{account}’s host has no auto-reply Dispatch can set; its website may have one.', { account: account.email }))
   const reply = cleanReply(value, can)
   await { google: setGmailVacation, microsoft: setGraphReplies, sieve: setSieveVacation }[can.where](account, reply)
   log.info('mailbox: set the auto-reply', { account: account.id, where: can.where, enabled: reply.enabled })
@@ -90,8 +91,8 @@ function cleanReply(value, can) {
     end: can.schedule ? day(value?.end) : null,
     audience: can.audiences.includes(value?.audience) ? value.audience : 'all',
   }
-  if (reply.enabled && !reply.text.trim()) throw new Error('Write what the auto-reply says.')
-  if (reply.start && reply.end && reply.end < reply.start) throw new Error('The auto-reply ends before it starts.')
+  if (reply.enabled && !reply.text.trim()) throw new Error(t('Write what the auto-reply says.'))
+  if (reply.start && reply.end && reply.end < reply.start) throw new Error(t('The auto-reply ends before it starts.'))
   return reply
 }
 
@@ -208,14 +209,14 @@ async function cleanRule(account, rule, can) {
   )
   const sender = text(rule?.when?.sender).toLowerCase()
   if (sender) {
-    if (!/^[^\s@]+@[^\s@]+$/.test(sender)) throw new Error(`“${sender}” is no address.`)
+    if (!/^[^\s@]+@[^\s@]+$/.test(sender)) throw new Error(t('“{address}” is no address.', { address: sender }))
     // The address says more than part of one.
     delete when.from
     when.sender = sender
   }
   const then = Object.fromEntries(can.then.flatMap((k) => (k === 'folder' ? (text(rule?.then?.folder) ? [[k, text(rule.then.folder)]] : []) : rule?.then?.[k] ? [[k, true]] : [])))
-  if (!Object.keys(when).length) throw new Error('Say which mail the filter is for.')
-  if (!Object.keys(then).length) throw new Error('Say what the filter does with that mail.')
+  if (!Object.keys(when).length) throw new Error(t('Say which mail the filter is for.'))
+  if (!Object.keys(then).length) throw new Error(t('Say what the filter does with that mail.'))
   // One place to go: deleting wins over a folder, a folder over archiving.
   if (then.trash) {
     delete then.folder
@@ -224,8 +225,8 @@ async function cleanRule(account, rule, can) {
   if (then.folder) {
     delete then.archive
     const folder = (await mail.folders(account)).find((f) => f.path === then.folder)
-    if (!folder) throw new Error(`${account.email} has no folder “${then.folder}”.`)
-    if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role)) throw new Error('A filter moves mail to a folder of your own, Archive or Trash.')
+    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: then.folder }))
+    if (['inbox', 'drafts', 'sent', 'trash', 'spam', 'all', 'starred'].includes(folder.role)) throw new Error(t('A filter moves mail to a folder of your own, Archive or Trash.'))
   }
   return { when, then }
 }
@@ -303,7 +304,7 @@ function describeGmail({ criteria = {}, action = {} }, byId) {
 async function saveGmailFilter(account, { when, then }, id) {
   const byName = new Map((await labels(account, { fresh: true })).map((l) => [l.name, l]))
   const label = then.folder && byName.get(then.folder)
-  if (then.folder && !label) throw new Error(`Gmail has no label “${then.folder}”.`)
+  if (then.folder && !label) throw new Error(t('Gmail has no label “{label}”.', { label: then.folder }))
   const body = {
     criteria: {
       ...((when.sender || when.from) && { from: when.sender ?? when.from }),
@@ -369,7 +370,7 @@ function fromGraph({ id, conditions = {}, actions = {}, exceptions, isEnabled },
 async function saveGraphRule(account, { when, then }, id) {
   const folders = await graphFolders(account)
   const folderId = then.folder ? folders.byPath.get(then.folder.toLowerCase()) : then.archive ? folders.archive : null
-  if ((then.folder || then.archive) && !folderId) throw new Error(`Outlook has no folder “${then.folder ?? 'Archive'}”.`)
+  if ((then.folder || then.archive) && !folderId) throw new Error(then.folder ? t('Outlook has no folder “{folder}”.', { folder: then.folder }) : t('Outlook has no Archive folder.'))
   const existing = id ? null : (await graph(account, 'me/mailFolders/inbox/messageRules')).value ?? []
   const body = {
     displayName: describe({ when, then }),
@@ -491,7 +492,7 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
     ].filter(Boolean)
     const flags = [then.read && '\\\\Seen', then.star && '\\\\Flagged'].filter(Boolean)
     const to = then.trash ? paths.trash : then.folder ?? (then.archive ? paths.archive : null)
-    if ((then.trash || then.archive) && !to) throw new Error(`There is no ${then.trash ? 'Trash' : 'Archive'} folder to move mail to.`)
+    if ((then.trash || then.archive) && !to) throw new Error(then.trash ? t('There is no Trash folder to move mail to.') : t('There is no Archive folder to move mail to.'))
     const actions = []
     if (flags.length) needs.add('imap4flags')
     if (to) {
@@ -507,7 +508,7 @@ export function sieveScript({ rules = [], autoReply = null, include = null }, { 
     blocks.push(`include :personal ${str(include)};`)
   }
   const missing = [...needs].filter((n) => !extensions.includes(n))
-  if (missing.length) throw new Error(`The mail server’s Sieve lacks ${missing.join(', ')}.`)
+  if (missing.length) throw new Error(t('The mail server’s Sieve lacks {extensions}.', { extensions: missing.join(', ') }))
   return [
     '# Dispatch’s filters and auto-reply, which Dispatch writes whole from the line below: changes made here go when it next saves.',
     `# dispatch: ${JSON.stringify({ rules, autoReply, include })}`,
@@ -566,10 +567,10 @@ export async function folderColors(account) {
 /** Sets a folder's color, one of FOLDER_COLORS or null for none: in Gmail for a label, else in Dispatch. */
 export async function setFolderColor(account, path, color) {
   const choice = FOLDER_COLORS.find((c) => c.color === color)
-  if (color !== null && !choice) throw new Error('That is not one of the colors a folder can have.')
+  if (color !== null && !choice) throw new Error(t('That is not one of the colors a folder can have.'))
   if (account.kind === 'google') {
     const label = (await labels(account, { fresh: true })).find((l) => l.name === path && l.type === 'user')
-    if (!label) throw new Error('Only labels of your own have colors in Gmail.')
+    if (!label) throw new Error(t('Only labels of your own have colors in Gmail.'))
     // Gmail takes a label's color away when it is sent without one.
     await gmail(account, `labels/${encodeURIComponent(label.id)}`, { method: 'PATCH', body: { color: choice ? { backgroundColor: choice.color, textColor: choice.text } : { backgroundColor: null, textColor: null } } })
     labelCache.delete(account.id)

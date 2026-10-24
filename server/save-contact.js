@@ -4,6 +4,7 @@ import { CONTACTS_WRITE_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken, GOOGLE_CONTACTS_WRITE_SCOPE, hasScope } from './oauth.js'
 import { forget, savedContacts } from './pictures.js'
+import { phrase, t } from './words.js'
 
 // Save to contacts: someone you have mail with, added as a new contact to a Google account's contacts or a Microsoft
 // account's Outlook, so the address book your phone uses has them too. It writes their name, their address and, where
@@ -11,8 +12,8 @@ import { forget, savedContacts } from './pictures.js'
 // `save-contacts` permission in oauth.js), which signing in doesn't ask for. A CardDAV address book (addressbooks.js) takes
 // them too, as a new card in its first address book that may be written to. Password accounts have no contacts of their own.
 
-const NO_GOOGLE = 'Google hasn’t allowed Dispatch to add to this account’s contacts.'
-const NO_MICROSOFT = 'Microsoft hasn’t allowed Dispatch to add to this account’s contacts.'
+const NO_GOOGLE = phrase('Google hasn’t allowed Dispatch to add to this account’s contacts.')
+const NO_MICROSOFT = phrase('Microsoft hasn’t allowed Dispatch to add to this account’s contacts.')
 
 /**
  * Adds whoever has `address` to the account's contacts, or to the address book `{ book }` names, as `name` at `organization`,
@@ -22,10 +23,10 @@ export async function saveContact(account, { address, name = '', organization = 
   address = String(address ?? '').trim().toLowerCase()
   name = String(name ?? '').trim()
   organization = String(organization ?? '').trim()
-  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error('That isn’t an address to save.')
-  if (!account.book && account.kind !== 'google' && account.kind !== 'microsoft') throw new Error('Only Google and Microsoft accounts have contacts Dispatch can add to.')
+  if (!/^[^\s@]+@[^\s@]+$/.test(address)) throw new Error(t('That isn’t an address to save.'))
+  if (!account.book && account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts have contacts Dispatch can add to.'))
   // Someone saved in any account is saved: a second contact would only be a duplicate to merge.
-  if ((await savedContacts()).has(address)) throw new Error(`${name || address} is among your contacts already.`)
+  if ((await savedContacts()).has(address)) throw new Error(t('{name} is among your contacts already.', { name: name || address }))
   if (account.book) {
     await addressBooks.addContact(account.book, { address, name, organization })
     log.info('contacts: saved someone to an address book')
@@ -52,7 +53,7 @@ async function googleContact(account, { address, name, organization }) {
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return
   if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GOOGLE, 'save-contacts')
-  throw new Error(answer.error?.message ?? `Google answered ${response.status}.`)
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google', status: response.status }))
 }
 
 /** Microsoft Graph, `POST /me/contacts`; Outlook shows a contact by its given name and surname, so the name is split too. */
@@ -73,5 +74,5 @@ async function outlookContact(account, { address, name, organization }) {
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MICROSOFT, 'save-contacts')
-  throw new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`)
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }

@@ -200,20 +200,20 @@ describe('finishSignIn', () => {
   it('says plainly that no access was given when the user cancelled or an admin has not approved yet', async () => {
     const { state } = startSignIn('microsoft', '', 4517)
     await finishSignIn({ state, error: 'access_denied' })
-    const plain = "Microsoft hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved."
+    const plain = 'Microsoft hasn’t given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it’s approved.'
     await expect(finishSignIn({ state, error: 'access_denied', error_description: 'AADSTS65004: User declined to consent to access the app.' })).rejects.toThrow(plain)
     expect(signInStatus(state)).toMatchObject({ status: 'failed', error: plain })
     expect(fetch).not.toHaveBeenCalled()
     expect(listAccounts()).toEqual([])
 
     const google = startSignIn('google', '', 4517)
-    await expect(finishSignIn({ state: google.state, error: 'access_denied' })).rejects.toThrow("Google hasn't given Dispatch access.")
+    await expect(finishSignIn({ state: google.state, error: 'access_denied' })).rejects.toThrow('Google hasn’t given Dispatch access.')
   })
 
   it('says what a refused sign-in for more meant, and asks for nothing less then', async () => {
     const { state } = startSignIn('microsoft', 'me@work.org', 4517, ['settings'])
     await expect(finishSignIn({ state, error: 'access_denied' })).rejects.toThrow(
-      "Microsoft hasn't allowed it. At work or school, your organisation's admin may have to approve it first.",
+      'Microsoft hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.',
     )
   })
 

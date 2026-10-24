@@ -2,6 +2,7 @@
 // DISPATCH_DATA, and secrets sealed with a key the server is given, as the Keychain's key seals them on the Mac.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { t } from './words.js'
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const data = process.env.DISPATCH_DATA || '/data'
@@ -33,7 +34,7 @@ export const safeStorage = {
   },
   decryptString(sealed) {
     key ??= keyOf()
-    if (sealed[0] !== VERSION) throw new Error('A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.')
+    if (sealed[0] !== VERSION) throw new Error(t('A password was sealed elsewhere, as on a Mac, and doesn’t open here: add the account again.'))
     const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(1, 13))
     decipher.setAuthTag(sealed.subarray(13, 29))
     return Buffer.concat([decipher.update(sealed.subarray(29)), decipher.final()]).toString('utf8')

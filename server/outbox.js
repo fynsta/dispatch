@@ -123,7 +123,7 @@ export async function move(account, path, messages, to) {
     return inInbox.length ? move(account, 'INBOX', inInbox, to) : null
   }
   const destination = to.path ?? (await mail.folderFor(account, to.role)) ?? (to.role === 'archive' ? await mail.folderFor(account, 'all') : undefined)
-  if (!destination) throw new Error(`${account.email} has no ${to.role} folder.`)
+  if (!destination) throw mail.noFolder(account, to.role)
   const uids = messages.map((m) => m.uid)
   const subjects = subjectsOf(account, path, uids)
   const id = randomUUID()
@@ -469,7 +469,7 @@ async function unchanged(check, action) {
   const folder = uidFolder(action)
   if (!folder || !action.uidvalidity) return
   const now = await check.of(folder)
-  if (now && now !== String(action.uidvalidity)) throw new Error(`“${nameIn(folder)}” was made anew on the server since, so its messages are no longer the ones you chose`)
+  if (now && now !== String(action.uidvalidity)) throw new Error(t('“{folder}” was made anew on the server since, so its messages are no longer the ones you chose', { folder: nameIn(folder) }))
 }
 
 /** The folder paths an action acts on or in. */

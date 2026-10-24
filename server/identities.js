@@ -2,6 +2,7 @@ import { settings, updateSettings } from './accounts.js'
 import { gmail } from './apis.js'
 import { htmlToMarkdown, markdownToHtml } from './format.js'
 import * as log from './log.js'
+import { t } from './words.js'
 
 // An identity is a name and address an account sends from: { name, email, source: 'account' | 'google' | 'manual' }.
 // The account's own comes first. Google accounts add Gmail's "Send mail as" addresses; any account adds addresses
@@ -33,7 +34,7 @@ export function addressesOf(account) {
 export async function sender(account, address) {
   if (!address || address.toLowerCase() === account.email) return { name: account.name, address: account.email }
   const identity = (await identities(account)).find((i) => i.email === address.toLowerCase())
-  if (!identity) throw new Error(`${address} is not an address ${account.email} can send from.`)
+  if (!identity) throw new Error(t('{address} is not an address {account} can send from.', { address, account: account.email }))
   return { name: identity.name, address: identity.email }
 }
 

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { Readability } from '@mozilla/readability'
 import { XMLParser } from 'fast-xml-parser'
 import { parseHTML } from 'linkedom'
+import { t } from './words.js'
 
 // Reads feeds as RSS 2.0 (and RSS 1.0), Atom and JSON Feed write them, into one shape:
 // { title, siteUrl, icon, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
@@ -141,9 +142,9 @@ export function readOpml(text) {
   try {
     doc = parser.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error('That is not an OPML file.')
+    throw new Error(t('That is not an OPML file.'))
   }
-  if (!doc.opml?.body) throw new Error('That is not an OPML file.')
+  if (!doc.opml?.body) throw new Error(t('That is not an OPML file.'))
   const found = new Map()
   // Titles here are plain text, not HTML as in some feeds.
   const titleOf = (o) => String(o['@title'] ?? o['@text'] ?? '').replace(/\s+/g, ' ').trim()

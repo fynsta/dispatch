@@ -258,7 +258,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   async function showTasks(account, { quietly = false } = {}) {
     if (account.kind === 'google') await gtasks.checkAccess(account)
     else if (account.kind === 'microsoft') await mstodo.checkAccess(account)
-    else throw Object.assign(new Error('An IMAP account’s tasks show with its calendars.'), { status: 400 })
+    else throw Object.assign(new Error(t('An IMAP account’s tasks show with its calendars.')), { status: 400 })
     const now = getAccount(account.id)
     if (quietly && now.tasks !== undefined) return now
     const saved = saveAccount({ ...now, tasks: true })
@@ -527,14 +527,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       const missing = await leftOut(signIn)
       res.send(
         notice({
-          title: 'You are signed in',
-          text: missing.length ? 'Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:' : '',
+          title: t('You are signed in'),
+          text: missing.length ? t('Not everything Dispatch asked for was allowed. The account’s settings in Dispatch list what is missing, and ask for it again:') : '',
           list: missing,
-          footer: 'Close this tab and go back to Dispatch.',
+          footer: t('Close this tab and go back to Dispatch.'),
         }),
       )
     } catch (e) {
-      res.status(400).send(notice({ title: 'Not signed in', text: e.message, failed: true }))
+      res.status(400).send(notice({ title: t('Not signed in'), text: e.message, failed: true }))
     }
   })
 
@@ -546,7 +546,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   const shortcutsKey = randomBytes(24).toString('base64url')
   const fromShortcuts = (req) => req.method === 'GET' && req.path.startsWith('/shortcuts/') && req.get('x-dispatch-shortcuts') === shortcutsKey
   app.use('/api', (req, res, next) =>
-    (req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: 'Not authorised.' }),
+    (req.get('x-dispatch-token') ?? req.query.token) === token || asFile(req) || fromShortcuts(req) ? next() : res.status(401).json({ error: t('Not authorised.') }),
   )
   // A draft comes with its files in base64: 200 MB of JSON is 150 MB of them, as much as any server takes, so the server
   // says so rather than this.
@@ -630,7 +630,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/accounts/:id/smime', async (req, res) => {
     const account = getAccount(req.params.id)
     const identity = req.body.keychain ? await keychainIdentity(String(req.body.keychain)) : readIdentity(Buffer.from(req.body.file ?? '', 'base64'), req.body.password ?? '')
-    if (!identity.addresses.length) return res.status(400).json({ error: 'This certificate isn’t for an email address, so it can’t sign mail.' })
+    if (!identity.addresses.length) return res.status(400).json({ error: t('This certificate isn’t for an email address, so it can’t sign mail.') })
     log.info('smime: added', { account: account.id, expires: identity.expires })
     res.json(saveSmime(account.id, identity))
   })
@@ -651,7 +651,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/accounts/:id/pgp', async (req, res) => {
     const account = getAccount(req.params.id)
     const key = req.body.generate ? await pgp.generate({ name: account.name, address: account.email }) : await pgp.readIdentity(String(req.body.key ?? ''), req.body.passphrase)
-    if (!key.addresses.length) return res.status(400).json({ error: 'This key isn’t for an email address, so it can’t sign mail.' })
+    if (!key.addresses.length) return res.status(400).json({ error: t('This key isn’t for an email address, so it can’t sign mail.') })
     log.info('pgp: added', { account: account.id, generated: Boolean(req.body.generate) })
     res.json(savePgp(account.id, key))
   })
@@ -783,12 +783,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/folders/empty', async (req, res) => {
     const account = getAccount(req.body.accountId)
     const trash = await mail.folderFor(account, 'trash')
-    if (!trash || trash !== req.body.path) throw Object.assign(new Error('Only Trash can be cleared.'), { status: 400 })
+    if (!trash || trash !== req.body.path) throw Object.assign(new Error(t('Only Trash can be cleared.')), { status: 400 })
     // What waits for the account goes first, as other actions wait behind it: a message on its way out of Trash, or
     // brought back by undoing its delete, would otherwise be deleted for good with the rest. While anything still waits,
     // as offline, Trash is not cleared.
     await outbox.ready(account.id).catch(() => {})
-    if (outbox.waits(account.id)) return res.status(409).json({ error: `What you did offline in ${account.email} waits to be done first. Clear Trash once it is.` })
+    if (outbox.waits(account.id)) return res.status(409).json({ error: t('What you did offline in {account} waits to be done first. Clear Trash once it is.', { account: account.email }) })
     res.json({ deleted: await mail.emptyFolder(account, trash) })
   })
 
@@ -916,7 +916,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const parsed = await mail.message(account, folder, uid)
     const ics = inviteText(parsed.attachments)
     const invite = ics && readInvite(ics)
-    if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: 'There is no invitation to answer here.' })
+    if (!invite?.organizer?.address || invite.cancelled) return res.status(400).json({ error: t('There is no invitation to answer here.') })
     // In the account's calendar, it is answered there, which marks it in the calendar too and tells the organizer.
     const inCalendar = calendarOn() && calendars.inCalendar(account.id, invite.uid)
     if (inCalendar) {
@@ -944,7 +944,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     })
     saveAnswer(`${account.id} ${invite.uid}`, { answer, calendar: calendars.answerOf(account.id, invite.uid) })
     log.info('rsvp: answered', { account: account.id, answer })
-    res.json(unsaved ? { answer, warning: `Answered, but the answer could not be saved to Sent (${unsaved.message}).` } : { answer })
+    res.json(unsaved ? { answer, warning: t('Answered, but the answer could not be saved to Sent ({error}).', { error: unsaved.message }) } : { answer })
   })
 
   // Answers a message's request for a read receipt: with `send`, the receipt goes to where it asks, from the user's address
@@ -955,7 +955,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const account = getAccount(accountId)
     const parsed = await mail.message(account, folder, uid, { peek: true })
     const asked = askedBy(parsed)
-    if (!asked) return res.status(400).json({ error: 'This message asks for no read receipt.' })
+    if (!asked) return res.status(400).json({ error: t('This message asks for no read receipt.') })
     if (send) {
       const own = new Set(ownAddresses().map((a) => a.toLowerCase()))
       const to = [parsed.to, parsed.cc].flat().filter(Boolean).flatMap((a) => a.value).find((p) => own.has(p.address?.toLowerCase()))?.address?.toLowerCase()
@@ -1056,7 +1056,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Opened again in a composer, which saves it from then on.
   app.post('/api/kept/:id/open', (req, res) => {
     const found = kept.list().find((k) => k.id === req.params.id)
-    if (!found) return res.status(404).json({ error: 'That draft is in Drafts by now.' })
+    if (!found) return res.status(404).json({ error: t('That draft is in Drafts by now.') })
     kept.keep(found.id, found.draft)
     broadcast({ type: 'kept' })
     res.json(found.draft)
@@ -1090,7 +1090,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
   app.post('/api/drafts/undelete', async (req, res) => {
     const held = discarded.get(req.body.undo)
-    if (!held) return res.status(404).json({ error: 'That can’t be undone.' })
+    if (!held) return res.status(404).json({ error: t('That can’t be undone.') })
     discarded.delete(req.body.undo)
     const restored = []
     for (const { accountId, raw } of held) {
@@ -1106,7 +1106,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/templates', (req, res) => res.json(templates.list()))
   app.get('/api/templates/:id', (req, res) => {
     const template = templates.get(req.params.id)
-    if (!template) return res.status(404).json({ error: 'That template no longer exists.' })
+    if (!template) return res.status(404).json({ error: t('That template no longer exists.') })
     res.json(template)
   })
   app.post('/api/templates', (req, res) => res.json(templates.save(req.body.name, req.body.draft ?? {})))
@@ -1117,7 +1117,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // hands what it sends to the main window, which sends it as its own composer does, with the time to undo it.
   const windows = new Map()
   app.post('/api/windows', (req, res) => {
-    if (!desktop?.windows) return res.status(404).json({ error: 'Drafts open in windows of their own only in the app.' })
+    if (!desktop?.windows) return res.status(404).json({ error: t('Drafts open in windows of their own only in the app.') })
     const id = randomUUID()
     // With the ID it is kept by, by which what it leaves to do as it closes is done here.
     windows.set(id, { draft: { ...req.body.draft, kept: req.body.draft?.kept ?? randomUUID() }, error: req.body.error })
@@ -1127,7 +1127,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Another main window, going where the dispatch: link `link` says: a conversation, a folder, the calendar, Tasks, People;
   // there it shows that alone. Without a link, the whole app.
   app.post('/api/windows/main', (req, res) => {
-    if (!desktop?.windows?.view) return res.status(404).json({ error: 'New windows open only in the app.' })
+    if (!desktop?.windows?.view) return res.status(404).json({ error: t('New windows open only in the app.') })
     const id = randomUUID()
     const link = req.body.link && String(req.body.link)
     if (link) tell({ type: 'link', url: link }, id)
@@ -1136,7 +1136,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
   app.get('/api/windows/:id', (req, res) => {
     const opened = windows.get(req.params.id)
-    if (!opened) return res.status(404).json({ error: 'This draft is no longer open here.' })
+    if (!opened) return res.status(404).json({ error: t('This draft is no longer open here.') })
     res.json(opened)
   })
   // Closed, with the draft kept in Drafts, sent, or to be sent at `at`.
@@ -1162,7 +1162,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const { account, folder, uid } = req.query
     let source
     for await (const m of mail.sources(getAccount(account), folder, [Number(uid)])) source = m.source
-    if (!source) return res.status(404).json({ error: 'This message is gone; it may have been moved.' })
+    if (!source) return res.status(404).json({ error: t('This message is gone; it may have been moved.') })
     // The subject from the headers alone, which may be in another charset or encoded.
     const end = source.indexOf('\r\n\r\n')
     const headers = end === -1 ? source : source.subarray(0, end + 4)
@@ -1216,7 +1216,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/attachment', async (req, res) => {
     const { account, folder, uid, index } = req.query
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
-    if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
+    if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
     res.attachment(attachment.filename ?? 'attachment').type(attachment.contentType).send(attachment.content)
   })
 
@@ -1276,14 +1276,14 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Snoozes conversations, { items, ids, threadId } each, until `at`; answers like /api/move.
   app.post('/api/snooze', async (req, res) => {
-    if (!isTime(req.body.at)) return res.status(400).json({ error: 'That is not a time.' })
+    if (!isTime(req.body.at)) return res.status(400).json({ error: t('That is not a time.') })
     res.json({ undo: await schedule.snooze(req.body.threads, req.body.at) })
   })
 
   // Sends a message at `at` instead of now; the draft it was saved as goes, as when it is sent.
   app.post('/api/schedule', async (req, res) => {
     const { draft, at } = req.body
-    if (!isTime(at)) return res.status(400).json({ error: 'That is not a time.' })
+    if (!isTime(at)) return res.status(400).json({ error: t('That is not a time.') })
     const { saved, kept: keptAs, ...message } = draft
     getAccount(message.accountId)
     const id = schedule.sendLater(message, at)
@@ -1296,7 +1296,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Takes a message off the schedule and returns it as a draft to write on.
   app.post('/api/unschedule', async (req, res) => {
     const draft = schedule.unschedule(req.body.id) ?? (await link.take(req.body.id))?.draft
-    if (!draft) return res.status(404).json({ error: 'That message has been sent already.' })
+    if (!draft) return res.status(404).json({ error: t('That message has been sent already.') })
     res.json(draft)
   })
 
@@ -1317,10 +1317,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // for its server.
   app.post('/api/send', async (req, res) => {
     const { id, after, ...draft } = req.body
-    if (draft.remind && !isTime(draft.remind)) return res.status(400).json({ error: 'That is not a time.' })
+    if (draft.remind && !isTime(draft.remind)) return res.status(400).json({ error: t('That is not a time.') })
     getAccount(draft.accountId)
     if (after === undefined) return res.json(await sendNow(draft))
-    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) return res.status(400).json({ error: 'That is not a time.' })
+    if (!(Number.isFinite(after) && after >= 0 && after <= 60_000) || typeof id !== 'string' || !id) return res.status(400).json({ error: t('That is not a time.') })
     // A demo's page runs DISPATCH_TIME_SCALE times as fast as this clock (scripts/demo/run.sh), and its seconds are the page's.
     const at = new Date(Date.now() + after / (Number(process.env.DISPATCH_TIME_SCALE) || 1)).toISOString()
     // The schedule has it now: what this Mac kept of it would only go to Drafts beside it, after a quit.
@@ -1336,7 +1336,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Calls off something that waits; the copy goes back to how it was before it.
   app.post('/api/outbox/cancel', (req, res) => {
-    if (!outbox.cancel(req.body.id)) return res.status(404).json({ error: 'That is done already.' })
+    if (!outbox.cancel(req.body.id)) return res.status(404).json({ error: t('That is done already.') })
     res.json({})
   })
 
@@ -1348,7 +1348,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
 
   app.post('/api/unremind', async (req, res) => {
-    if (!schedule.unremind(req.body.id) && !(await link.take(req.body.id))) return res.status(404).json({ error: 'That reminder has gone already.' })
+    if (!schedule.unremind(req.body.id) && !(await link.take(req.body.id))) return res.status(404).json({ error: t('That reminder has gone already.') })
     res.json({})
   })
 
@@ -1427,7 +1427,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/link', (req, res) => res.json({ dispatch: true, accounts: listAccounts().length, jobs: jobs().length }))
   app.put('/api/link/accounts/:id', async (req, res) => {
     const { account, secret } = req.body
-    if (!account?.email || !account.kind || typeof secret !== 'string') return res.status(400).json({ error: 'An account comes with its address, kind and secret.' })
+    if (!account?.email || !account.kind || typeof secret !== 'string') return res.status(400).json({ error: t('An account comes with its address, kind and secret.') })
     const known = listAccounts().find((a) => a.id === req.params.id)
     if (known && known.email !== account.email) await forgetAccount(known.id)
     const saved = saveAccount({ ...account, id: req.params.id })
@@ -1461,7 +1461,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.post('/api/link/jobs', (req, res) => res.json({ taken: schedule.take(Array.isArray(req.body.jobs) ? req.body.jobs : []) }))
   app.delete('/api/link/jobs/:id', (req, res) => {
     const job = schedule.give(req.params.id)
-    if (!job) return res.status(404).json({ error: 'That has gone already, or is being sent.' })
+    if (!job) return res.status(404).json({ error: t('That has gone already, or is being sent.') })
     res.json({ job })
   })
   app.put('/api/link/calendars', (req, res) => {
@@ -1476,7 +1476,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
   app.get('/api/link/booking/links', (req, res) => res.json(booking.openLinks()))
   app.post('/api/link/booking/links', (req, res) => {
-    if (req.body.calendar && !calendars.writable().some((c) => c.id === req.body.calendar)) return res.status(400).json({ error: 'That calendar can’t be booked into from here.' })
+    if (req.body.calendar && !calendars.writable().some((c) => c.id === req.body.calendar)) return res.status(400).json({ error: t('That calendar can’t be booked into from here.') })
     res.json(booking.makeLink(req.body))
   })
   app.delete('/api/link/booking/links/:id', (req, res) => (booking.closeLink(req.params.id), res.json({})))
@@ -1486,7 +1486,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       res.json({ gone: (await booking.cancel(req.params.token, Date.now(), { untold, owner: true })).gone })
     } catch (error) {
       if (!error.refused) throw error
-      res.status(404).json({ error: 'This booking has been cancelled already, or is over.' })
+      res.status(404).json({ error: t('This booking has been cancelled already, or is over.') })
     }
   })
   app.get('/api/link/booking/free', (req, res) => res.json(booking.free(Number(req.query.length), Date.now(), req.query.calendar ? String(req.query.calendar) : undefined)))
@@ -1503,7 +1503,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   const shortcutsAccount = (name) => {
     if (!name) return null
     const account = accountNamed(listAccounts(), String(name))
-    if (!account) throw Object.assign(new Error(`Dispatch has no account named ${name}.`), { status: 404 })
+    if (!account) throw Object.assign(new Error(t('Dispatch has no account named {name}.', { name })), { status: 404 })
     return account
   }
   app.get('/api/shortcuts/accounts', (req, res) => res.json({ accounts: shortcutsAccountsOf(listAccounts()) }))
@@ -1515,7 +1515,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   app.get('/api/shortcuts/find', async (req, res) => {
     const account = shortcutsAccount(req.query.account)
     const q = String(req.query.q ?? '').trim()
-    if (!q) return res.status(400).json({ error: 'Say what to search for.' })
+    if (!q) return res.status(400).json({ error: t('Say what to search for.') })
     const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 100)
     const results = await perAccount('search', account ? [account] : listAccounts(), async (a) => ({ account: a, messages: (await sourceOf(a.id).search('INBOX', withTaskMail(q), false)).messages }))
     res.json({ messages: shortcutsFound(results.filter((r) => r.messages), limit) })
@@ -1614,9 +1614,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Shows Apple's Reminders, once macOS has asked the user and they allowed it, and no longer. Refused, `privacy` says so:
   // macOS asks only once, and after that only System Settings allows it, which /api/tasks/reminders/privacy opens.
   app.post('/api/tasks/reminders', async (req, res) => {
-    if (!appleReminders.available()) return res.status(400).json({ error: 'Apple’s Reminders show only on a Mac.' })
+    if (!appleReminders.available()) return res.status(400).json({ error: t('Apple’s Reminders show only on a Mac.') })
     if ((await appleReminders.ask()) !== 'full') {
-      return res.status(403).json({ error: 'Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.', privacy: true })
+      return res.status(403).json({ error: t('Dispatch may not see your Reminders. Allow it in System Settings → Privacy & Security → Reminders.'), privacy: true })
     }
     updateSettings({ reminders: true })
     log.info('tasks: Reminders shown')
@@ -1664,7 +1664,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.get('/api/tasks/files/:file', async (req, res) => {
     const file = await tasks.file(req.params.file)
-    if (!file) return res.status(404).json({ error: 'That file is no longer there.' })
+    if (!file) return res.status(404).json({ error: t('That file is no longer there.') })
     res.attachment(file.name).type(file.type).send(file.content)
   })
 
@@ -1676,7 +1676,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   // Takes back a delete: what DELETE answered with.
   app.post('/api/tasks/restore', async (req, res) => {
-    if (!Array.isArray(req.body.gone) || !req.body.gone.length) return res.status(400).json({ error: 'There is nothing to make again.' })
+    if (!Array.isArray(req.body.gone) || !req.body.gone.length) return res.status(400).json({ error: t('There is nothing to make again.') })
     const task = await tasks.restore(req.body.gone)
     broadcast({ type: 'tasks' })
     res.json(withMail(task))
@@ -1755,7 +1755,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // What happens from `from` to `to` (ISO instants) in the calendars shown, one occurrence in full, and what clashes with a time.
   app.get('/api/occurrences', (req, res) => {
     const [from, to] = [Date.parse(req.query.from), Date.parse(req.query.to)]
-    if (!(from < to)) return res.status(400).json({ error: 'That is not a span of time.' })
+    if (!(from < to)) return res.status(400).json({ error: t('That is not a span of time.') })
     res.json(calendars.between(from, to))
   })
 
@@ -1764,7 +1764,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.get('/api/event', (req, res) => {
     const event = calendars.event(req.query.id)
-    if (!event) return res.status(404).json({ error: 'That event is no longer in the calendar.' })
+    if (!event) return res.status(404).json({ error: t('That event is no longer in the calendar.') })
     res.json(event)
   })
 
@@ -1880,7 +1880,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Who someone is and what you have to do with each other, for the person panel; see person.js.
   app.get('/api/person', async (req, res) => {
     const address = String(req.query.address ?? '')
-    if (!address.includes('@')) return res.status(400).json({ error: 'That is no address.' })
+    if (!address.includes('@')) return res.status(400).json({ error: t('That is no address.') })
     res.json(await personOf(address))
   })
 
@@ -1976,38 +1976,38 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   })
 
   app.post('/api/desktop/mail-app', (req, res) => {
-    if (!desktop?.mailApp) return res.status(404).json({ error: 'Only the app can open mail links.' })
+    if (!desktop?.mailApp) return res.status(404).json({ error: t('Only the app can open mail links.') })
     desktop.mailApp.makeDefault()
     res.json({ mailApp: mailApp() })
   })
 
   app.post('/api/desktop/login', (req, res) => {
-    if (!desktop?.login) return res.status(404).json({ error: 'Only the app can open at login.' })
+    if (!desktop?.login) return res.status(404).json({ error: t('Only the app can open at login.') })
     desktop.login.set(req.body.on === true)
     res.json({ login: desktop.login.on() })
   })
 
   // Settings → General and ⌘K: look for an update now ('check'), or restart into the one downloaded ('install').
   app.post('/api/desktop/updates', async (req, res) => {
-    if (!desktop?.updates) return res.status(404).json({ error: 'Only the app updates itself.' })
+    if (!desktop?.updates) return res.status(404).json({ error: t('Only the app updates itself.') })
     if (req.body.action === 'install') return res.json({ installing: desktop.updates.install(), updates: desktop.updates.state() })
     res.json({ updates: await desktop.updates.check({ manual: true }) })
   })
 
   // A web page opened in the browser, `behind` Dispatch, without bringing the browser forward, as a feed's item's page can.
   app.post('/api/open', (req, res) => {
-    if (!desktop?.open) return res.status(404).json({ error: 'Only the app opens pages behind it.' })
+    if (!desktop?.open) return res.status(404).json({ error: t('Only the app opens pages behind it.') })
     const url = String(req.body.url ?? '')
-    if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'Only web pages open in the browser.' })
+    if (!/^https?:\/\//i.test(url)) return res.status(400).json({ error: t('Only web pages open in the browser.') })
     desktop.open(url, { behind: req.body.behind === true })
     res.json({})
   })
 
   app.post('/api/quicklook', async (req, res) => {
-    if (!desktop?.quickLook) return res.status(404).json({ error: 'Quick Look is only in the app on a Mac.' })
+    if (!desktop?.quickLook) return res.status(404).json({ error: t('Quick Look is only in the app on a Mac.') })
     const { account, folder, uid, index } = req.body
     const attachment = (await mail.message(getAccount(account), folder, uid)).attachments[Number(index)]
-    if (!attachment) return res.status(404).json({ error: 'No such attachment.' })
+    if (!attachment) return res.status(404).json({ error: t('No such attachment.') })
     await desktop.quickLook(attachment.filename ?? `attachment-${Number(index) + 1}`, attachment.content)
     res.json({})
   })
@@ -2015,10 +2015,10 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // Save all: every attachment of a message, written into the folder the Mac app asks the user for, with names that
   // clash numbered rather than written over. Cancelled, nothing is saved and `files` is empty.
   app.post('/api/attachments/save', async (req, res) => {
-    if (!desktop?.chooseFolder) return res.status(404).json({ error: 'Saving all attachments at once is only in the app.' })
+    if (!desktop?.chooseFolder) return res.status(404).json({ error: t('Saving all attachments at once is only in the app.') })
     const { account, folder, uid } = req.body
     const { attachments } = await mail.message(getAccount(account), folder, uid)
-    if (!attachments.length) return res.status(404).json({ error: 'This message has no attachments.' })
+    if (!attachments.length) return res.status(404).json({ error: t('This message has no attachments.') })
     const into = await desktop.chooseFolder()
     if (!into) return res.json({ files: [] })
     res.json({ folder: basename(into), files: await saveFiles(into, attachments) })
@@ -2027,12 +2027,12 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // A page to print, or to save as a PDF, as print.ts in the UI makes it.
   const page = (body) => [String(body.html ?? ''), (Array.isArray(body.allowed) ? body.allowed : []).map(String)]
   app.post('/api/print', async (req, res) => {
-    if (!desktop?.print) return res.status(404).json({ error: 'Printing is only in the app.' })
+    if (!desktop?.print) return res.status(404).json({ error: t('Printing is only in the app.') })
     await desktop.print(...page(req.body), String(req.body.title ?? 'Message'))
     res.json({})
   })
   app.post('/api/pdf', async (req, res) => {
-    if (!desktop?.pdf) return res.status(404).json({ error: 'Saving as PDF is only in the app.' })
+    if (!desktop?.pdf) return res.status(404).json({ error: t('Saving as PDF is only in the app.') })
     res.type('application/pdf').send(await desktop.pdf(...page(req.body)))
   })
 
@@ -2138,7 +2138,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // kept, and said again, `kept`, until the conversation has another message.
   app.post('/api/ai/summary', async (req, res) => {
     const { items = [], subject = '', question = '', before = [] } = req.body ?? {}
-    if (!items.length) return res.status(400).json({ error: 'There is no conversation to summarize.' })
+    if (!items.length) return res.status(400).json({ error: t('There is no conversation to summarize.') })
     try {
       for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
     } catch (error) {
@@ -2163,7 +2163,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // translate.js.
   app.post('/api/ai/translate', async (req, res) => {
     const { item, subject = '', language = 'en' } = req.body ?? {}
-    if (!item) return res.status(400).json({ error: 'There is no message to translate.' })
+    if (!item) return res.status(400).json({ error: t('There is no message to translate.') })
     try {
       ai.allow(String(item.accountId))
     } catch (error) {
@@ -2171,7 +2171,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     }
     await streamed(res, 'translate', async (signal, say) => {
       const text = await textOf(sourceOf(item.accountId), item, TRANSLATE_LIMIT)
-      if (!text.trim()) return say({ error: 'This message has no text to translate.' })
+      if (!text.trim()) return say({ error: t('This message has no text to translate.') })
       for await (const part of ai.ask({ ...translating({ text, subject, language }), feature: 'translate', quick: true }, signal)) say({ text: part })
     })
   })
@@ -2179,7 +2179,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // The tasks a conversation gives the user, ⌘J → Suggest tasks: [{ title, due }], for them to make or not; see summary.js.
   app.post('/api/ai/tasks', async (req, res) => {
     const { items = [], subject = '' } = req.body ?? {}
-    if (!items.length) return res.status(400).json({ error: 'There is no conversation to find tasks in.' })
+    if (!items.length) return res.status(400).json({ error: t('There is no conversation to find tasks in.') })
     try {
       for (const id of new Set(items.map((m) => String(m.accountId)))) ai.allow(id)
     } catch (error) {
@@ -2195,7 +2195,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // naming them by number; see ask.js. Accounts left out of AI are not searched.
   app.post('/api/ai/ask', async (req, res) => {
     const question = String(req.body?.question ?? '')
-    if (!question.trim()) return res.status(400).json({ error: 'Ask something.' })
+    if (!question.trim()) return res.status(400).json({ error: t('Ask something.') })
     try {
       ai.allow()
     } catch (error) {
@@ -2370,7 +2370,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
 
   app.post('/api/voice/:id/audio', express.raw({ type: () => true, limit: '4mb' }), (req, res) => {
     const session = voice.sessionOf(req.params.id)
-    if (!session) return res.status(404).json({ error: 'Dictation has stopped.' })
+    if (!session) return res.status(404).json({ error: t('Dictation has stopped.') })
     if (Buffer.isBuffer(req.body) && req.body.length) session.write(req.body)
     res.json({})
   })
@@ -2391,7 +2391,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     // `access`: the provider has not allowed `permission` (see oauth.js), as for an account added before Dispatch asked for
     // it, or one whose owner or admin left it out; signing in again may allow it.
     // A connection refused on every address a host has comes without a message of its own.
-    const message = error.message || (reach.unreachable(error) ? 'The server can’t be reached.' : 'Something went wrong.')
+    const message = error.message || (reach.unreachable(error) ? t('The server can’t be reached.') : t('Something went wrong.'))
     res.status(error.access ? 403 : 500).json({ error: message, ...(error.access && { access: error.access, permission: error.permission }) })
   })
 
@@ -2458,7 +2458,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       .folderFor(account, account.kind === 'google' ? 'all' : 'sent')
       .then((path) => path && sync.soon(account, path))
       .catch(() => {})
-    return { messageId, ...(unsaved && { warning: `Sent, but its copy could not be saved to Sent (${unsaved.message}).` }) }
+    return { messageId, ...(unsaved && { warning: t('Sent, but its copy could not be saved to Sent ({error}).', { error: unsaved.message }) }) }
   }
 
   // As Dispatch quits, sends what was held for Undo, then logs out of every mail server: a connection only cut off is
@@ -2477,9 +2477,9 @@ let written = { at: 0, addresses: new Set() }
 async function keychainIdentity(id) {
   const [found, others] = await Promise.all([keychain.identities(), keychain.certificates()])
   const leaf = found.find((der) => createHash('sha256').update(der).digest('hex') === id)
-  if (!leaf) throw Object.assign(new Error('That certificate isn’t in the Keychain any more.'), { status: 404 })
+  if (!leaf) throw Object.assign(new Error(t('That certificate isn’t in the Keychain any more.')), { status: 404 })
   const problem = keychainProblem(leaf)
-  if (problem) throw Object.assign(new Error(`That certificate ${problem}.`), { status: 400 })
+  if (problem) throw Object.assign(new Error(t('That certificate {problem}.', { problem })), { status: 400 })
   return { certificates: [leaf, ...chainFrom(leaf, others)], key: null, ...describeCertificate(leaf) }
 }
 

@@ -5,6 +5,7 @@ import { peopleKeys, savePeopleKeys } from './accounts.js'
 import * as log from './log.js'
 import { readPublicKey, readPublicKeys, unusable as unusableKey } from './pgp.js'
 import { addressesOf, unusable } from './smime.js'
+import { t } from './words.js'
 
 /**
  * Other people's certificates and PGP keys, which mail to them is encrypted with.
@@ -111,7 +112,7 @@ async function keyFor(address) {
   return problem ? { problem } : { key: known.key }
 }
 
-const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
+const listed = (items) => (items.length < 2 ? items.join('') : t('{list} and {last}', { list: items.slice(0, -1).join(', '), last: items.at(-1) }))
 
 /**
  * How mail to `addresses` can be encrypted, with S/MIME, PGP or either, as the account has a certificate, a key or both:
@@ -133,7 +134,7 @@ export async function encryptionTo(addresses, { smime = true, pgp = false } = {}
     }),
   )
   const best = tried.find((t) => !t.missing.length) ?? [...tried].sort((a, b) => a.missing.length - b.missing.length)[0]
-  if (!best) return { method: null, keys: [], found: [], missing: unique, problem: 'There is no certificate or PGP key to encrypt with.' }
+  if (!best) return { method: null, keys: [], found: [], missing: unique, problem: t('There is no certificate or PGP key to encrypt with.') }
   if (best.missing.length) log.info('keys: cannot encrypt', { method: best.method, recipients: unique.length, missing: best.missing.length })
   return { method: best.method, keys: best.found.map(best.pick), found: best.found.map((f) => ({ address: f.address, key: best.pick(f) })), missing: best.missing.map((m) => m.address), problem: problemOf(best, tried) }
 }
@@ -143,15 +144,33 @@ function problemOf(best, tried) {
   if (!best.missing.length) return null
   const reachedOtherwise = (address) => tried.some((t) => t !== best && t.found.some((f) => f.address === address))
   const unknown = best.missing.filter((m) => !m.problem && !reachedOtherwise(m.address)).map((m) => m.address)
-  const noun = tried.length > 1 ? 'certificate or PGP key' : best.noun
-  const how = tried.some((t) => t.method === 'pgp')
-    ? 'it keeps the ones their mail comes with, and can look for theirs.'
-    : 'it keeps the one signed mail from them comes with.'
+  const people = listed(unknown)
+  const none =
+    tried.length > 1
+      ? t('Dispatch has no certificate or PGP key for {people}: it keeps the ones their mail comes with, and can look for theirs.', { people })
+      : best.method === 'pgp'
+        ? t('Dispatch has no PGP key for {people}: it keeps the ones their mail comes with, and can look for theirs.', { people })
+        : t('Dispatch has no certificate for {people}: it keeps the one signed mail from them comes with.', { people })
+  const elsewhere = best.missing.filter((m) => reachedOtherwise(m.address)).map((m) => m.address)
+  const other = { people: listed(elsewhere) }
+  const onlyOther =
+    tried.find((w) => w !== best)?.method === 'pgp'
+      ? elsewhere.length > 1
+        ? t('It can’t be encrypted the same way to everyone: {people} have only a PGP key.', other)
+        : t('It can’t be encrypted the same way to everyone: {people} has only a PGP key.', other)
+      : elsewhere.length > 1
+        ? t('It can’t be encrypted the same way to everyone: {people} have only a certificate.', other)
+        : t('It can’t be encrypted the same way to everyone: {people} has only a certificate.', other)
   return [
-    unknown.length && `Dispatch has no ${noun} for ${listed(unknown)}: ${how}`,
-    ...best.missing.filter((m) => m.problem && !reachedOtherwise(m.address)).map((m) => `The ${best.noun} for ${m.address} ${m.problem}.`),
-    best.missing.some((m) => reachedOtherwise(m.address)) &&
-      `It can’t be encrypted the same way to everyone: ${listed(best.missing.filter((m) => reachedOtherwise(m.address)).map((m) => m.address))} ${best.missing.length > 1 ? 'have' : 'has'} only a ${tried.find((t) => t !== best).noun}.`,
+    unknown.length && none,
+    ...best.missing
+      .filter((m) => m.problem && !reachedOtherwise(m.address))
+      .map((m) =>
+        best.method === 'pgp'
+          ? t('The PGP key for {address} {problem}.', { address: m.address, problem: m.problem })
+          : t('The certificate for {address} {problem}.', { address: m.address, problem: m.problem }),
+      ),
+    elsewhere.length && onlyOther,
   ]
     .filter(Boolean)
     .join(' ')

@@ -1,5 +1,6 @@
 import { gmail, needsAccess } from './apis.js'
 import { accessToken, GOOGLE_TASKS_SCOPE, hasScope } from './oauth.js'
+import { phrase, t } from './words.js'
 
 /*
  * The tasks of Google accounts, through the Google Tasks API with the token the account signed in with, once it allows
@@ -15,7 +16,7 @@ import { accessToken, GOOGLE_TASKS_SCOPE, hasScope } from './oauth.js'
 
 const API = 'https://tasks.googleapis.com/tasks/v1'
 const TIMEOUT = 30_000
-const NO_ACCESS = 'Dispatch may not see this account’s tasks yet. Sign in again to allow it.'
+const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it.')
 // Changes are asked for since a little before the last time, so none made while it was asked are missed.
 const OVERLAP = 2 * 60_000
 
@@ -39,7 +40,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Google Tasks took too long to answer.' : 'Could not reach Google Tasks.', { cause: error })
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Google Tasks' }) : t('Could not reach {host}.', { host: 'Google Tasks' }), { cause: error })
   })
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
@@ -47,7 +48,7 @@ async function google(account, path, params = {}, { method = 'GET', body } = {})
   if (method === 'DELETE' && [404, 410].includes(response.status)) return {}
   const reasons = [...(answer.error?.details ?? []), ...(answer.error?.errors ?? [])].map((d) => d.reason)
   if (response.status === 403 && reasons.some((r) => r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || r === 'insufficientPermissions')) throw needsAccess('google', NO_ACCESS, 'tasks')
-  throw Object.assign(new Error(answer.error?.message ?? `Google Tasks answered ${response.status}.`), { status: response.status })
+  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Google Tasks', status: response.status })), { status: response.status })
 }
 
 /** Every page of a listing. */

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { repeatOf } from './ical.js'
+import { t } from './words.js'
 
 /*
  * Apple's Reminders, on a Mac, through EventKit: native/reminders.swift, built into the app as dispatch-reminders, which
@@ -53,20 +54,20 @@ export function run(command, given) {
     try {
       child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
     } catch (error) {
-      return reject(new Error(`Could not ask Reminders: ${error.message}`))
+      return reject(new Error(t('Could not ask Reminders: {error}', { error: error.message })))
     }
     let out = ''
     child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(`Could not ask Reminders: ${error.message}`)))
+    child.on('error', (error) => reject(new Error(t('Could not ask Reminders: {error}', { error: error.message }))))
     child.on('close', (status) => {
       let answer
       try {
         answer = JSON.parse(out)
       } catch {
-        return reject(new Error(status === null ? 'Reminders took too long to answer.' : 'Reminders gave no answer.'))
+        return reject(new Error(status === null ? t('Reminders took too long to answer.') : t('Reminders gave no answer.')))
       }
       if (status === 0) return resolve(answer)
-      reject(Object.assign(new Error(answer.error ?? 'Reminders refused.'), { reminders: answer.code ?? 'failed', status: answer.code === 'missing' ? 404 : answer.code === 'access' ? 403 : undefined }))
+      reject(Object.assign(new Error(answer.error ?? t('Reminders refused.')), { reminders: answer.code ?? 'failed', status: answer.code === 'missing' ? 404 : answer.code === 'access' ? 403 : undefined }))
     })
     child.stdin.on('error', () => {})
     child.stdin.end(given === undefined ? '' : JSON.stringify(given))

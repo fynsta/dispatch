@@ -19,6 +19,7 @@ import { identities } from './identities.js'
 import { serversOnly, tokens } from './query.js'
 import * as reach from './reach.js'
 import * as sync from './sync.js'
+import { t } from './words.js'
 
 /*
  * Where messages come from: each mail account, through mail.js and the copy of its mail in cache.js, and the feeds,
@@ -72,7 +73,7 @@ function mailSource(account) {
       let parsed
       try {
         // A stand-in for a message moved offline has no UID on the server yet.
-        if (reach.isDown(account.id) || Number(uid) < 0) throw Object.assign(new Error(`${account.email} can’t be reached.`), { code: 'ENOTFOUND' })
+        if (reach.isDown(account.id) || Number(uid) < 0) throw Object.assign(new Error(t('{account} can’t be reached.', { account: account.email })), { code: 'ENOTFOUND' })
         parsed = await mail.message(account, path, uid, { peek })
       } catch (error) {
         // The copy, while the server can't be reached, or answers with an error but the copy has the message's text or HTML.

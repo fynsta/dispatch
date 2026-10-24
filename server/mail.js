@@ -11,6 +11,7 @@ import { accessToken } from './oauth.js'
 import { forGmail, criteria as toCriteria, scope } from './query.js'
 import * as pgp from './pgp.js'
 import * as smime from './smime.js'
+import { phrase, t } from './words.js'
 
 const PAGE = 50
 const HTML_MOST = 1024 * 1024 // the most HTML a message's copy keeps, as encoded
@@ -66,12 +67,18 @@ export function failedWhy(account, error) {
     .trim()
   const words = (text) => Object.assign(new Error(text), { code: error.code })
   if (/too many simultaneous connections/i.test(said))
-    return words(`${who} has too many connections open for ${account.email} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.`)
-  if (/temporary|try again later/i.test(said)) return words(`${who} has a passing problem and didn’t send this message. Try again in a few minutes.`)
-  if (error.code === 'NoConnection') return words(`${who} broke off the connection before it sent this message. Try again in a moment.`)
-  if (said) return words(`${who} wouldn’t send this message: “${said.replace(/[.\s]+$/, '')}.”`)
+    return words(t('{host} has too many connections open for {account} just now, from Dispatch and the other apps and devices that read it. Try again in a few minutes.', { host: who, account: account.email }))
+  if (/temporary|try again later/i.test(said)) return words(t('{host} has a passing problem and didn’t send this message. Try again in a few minutes.', { host: who }))
+  if (error.code === 'NoConnection') return words(t('{host} broke off the connection before it sent this message. Try again in a moment.', { host: who }))
+  if (said) return words(t('{host} wouldn’t send this message: “{said}.”', { host: who, said: said.replace(/[.\s]+$/, '') }))
   return error
 }
+
+/** The folders mail goes to by itself, by their roles, as the sidebar names them. */
+const ROLE_NAMES = { inbox: phrase('Inbox'), archive: phrase('Archive'), trash: phrase('Trash'), spam: phrase('Spam'), sent: phrase('Sent'), drafts: phrase('Drafts'), all: phrase('All Mail') }
+
+/** The error for an account without a folder of the `role`. */
+export const noFolder = (account, role) => new Error(t('{account} has no {folder} folder.', { account: account.email, folder: ROLE_NAMES[role] ? t(ROLE_NAMES[role]) : role }))
 
 async function credentials(account) {
   return account.kind === 'password'
@@ -342,7 +349,7 @@ export async function snoozeFolder(account) {
       return made.path
     }
   }
-  throw new Error(`${account.email} would not let Dispatch make a Snoozed folder.`)
+  throw new Error(t('{account} would not let Dispatch make a Snoozed folder.', { account: account.email }))
 }
 
 /** Whether `path` is the folder `folder` or one inside it, folders being separated by `delimiter`. */
@@ -375,8 +382,8 @@ export function keepFolders(account, list) {
 /** A folder's name as typed, which must say something and may not have the delimiter in it, as that would make it two. */
 function nameOf(name, delimiter) {
   const clean = String(name ?? '').trim()
-  if (!clean) throw new Error('A folder needs a name.')
-  if (clean.includes(delimiter)) throw new Error(`A folder’s name can’t have “${delimiter}” in it.`)
+  if (!clean) throw new Error(t('A folder needs a name.'))
+  if (clean.includes(delimiter)) throw new Error(t('A folder’s name can’t have “{delimiter}” in it.', { delimiter }))
   return clean
 }
 
@@ -386,8 +393,8 @@ function nameOf(name, delimiter) {
  */
 function ownFolder(account, { list, delimiter }, path) {
   const folder = list.find((f) => f.path === path)
-  if (!folder) throw new Error(`${account.email} has no folder “${path}”.`)
-  if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(`${folder.name} is one of the folders mail goes to by itself, so it stays as it is.`)
+  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: path }))
+  if (list.some((f) => f.role && within(f.path, path, delimiter))) throw new Error(t('{folder} is one of the folders mail goes to by itself, so it stays as it is.', { folder: folder.name }))
   return folder
 }
 
@@ -395,8 +402,9 @@ function ownFolder(account, { list, delimiter }, path) {
 function parentOf(account, { list }, parent) {
   if (parent == null || parent === '') return null
   const folder = list.find((f) => f.path === parent)
-  if (!folder) throw new Error(`${account.email} has no folder “${parent}”.`)
-  if (folder.role && (folder.role !== 'inbox' || account.kind === 'google')) throw new Error(`Folders can’t go in ${folder.role === 'inbox' ? 'the inbox here' : folder.name}.`)
+  if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: parent }))
+  if (folder.role && (folder.role !== 'inbox' || account.kind === 'google'))
+    throw new Error(folder.role === 'inbox' ? t('Folders can’t go in the inbox here.') : t('Folders can’t go in {folder}.', { folder: folder.name }))
   return folder.path
 }
 
@@ -405,7 +413,7 @@ export function newFolder(account, tree, name, parent = null) {
   const inside = parentOf(account, tree, parent)
   const clean = nameOf(name, tree.delimiter)
   const path = [inside, clean].filter(Boolean).join(tree.delimiter)
-  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(`There is a folder “${path}” already.`)
+  if (tree.list.some((f) => f.path.toLowerCase() === path.toLowerCase())) throw new Error(t('There is a folder “{folder}” already.', { folder: path }))
   return { path, name: clean, role: null, parent: inside }
 }
 
@@ -431,12 +439,12 @@ export function renamedFolder(account, tree, path, { name, parent } = {}) {
   const { list, delimiter } = tree
   const folder = ownFolder(account, tree, path)
   const inside = parent === undefined ? (folder.parent ?? null) : parentOf(account, tree, parent)
-  if (inside && within(inside, path, delimiter)) throw new Error('A folder can’t go inside itself.')
+  if (inside && within(inside, path, delimiter)) throw new Error(t('A folder can’t go inside itself.'))
   const clean = nameOf(name ?? folder.name, delimiter)
   const to = [inside, clean].filter(Boolean).join(delimiter)
   if (to === path) return { path, name: folder.name, parent: folder.parent ?? null, moved: [] }
   // Only the case may change, as when “clients” becomes “Clients”.
-  if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(`There is a folder “${to}” already.`)
+  if (list.some((f) => f.path.toLowerCase() === to.toLowerCase() && f.path !== path)) throw new Error(t('There is a folder “{folder}” already.', { folder: to }))
   const moved = list.filter((f) => within(f.path, path, delimiter)).map((f) => ({ from: f.path, to: to + f.path.slice(path.length) }))
   return { path: to, name: clean, parent: inside, moved }
 }
@@ -513,7 +521,7 @@ export async function deleteFoldersOnServer(account, paths, gone = () => {}) {
     for (const p of paths) {
       await client.mailboxDelete(p).catch((error) => {
         // Exchange answers so for a folder with others in it that it doesn't list, such as Teams' in its own folders.
-        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(`${account.email}’s server won’t delete ${p}: it holds folders the server doesn’t show.`)
+        if (/inferiors/i.test(error.responseText ?? '')) throw new Error(t('{account}’s server won’t delete {folder}: it holds folders the server doesn’t show.', { account: account.email, folder: p }))
         throw error
       })
       gone(p)
@@ -611,7 +619,7 @@ export async function searchFolders(account, path, query, { wide = false } = {})
     if (google && place === 'archive') return [{ path: named('all')?.path, also: '-in:inbox', outOf: 'INBOX' }]
     if (place === 'anywhere') return [...kept, ...binned].map((f) => ({ path: f.path }))
     const folder = named(place)
-    if (!folder) throw new Error(`${account.email} has no folder “${place}”.`)
+    if (!folder) throw new Error(t('{account} has no folder “{folder}”.', { account: account.email, folder: place }))
     return [{ path: folder.path }]
   })
   const ruledOut = new Set(without.map((place) => named(place)?.path))
@@ -902,7 +910,7 @@ const PARSING = { keepDeliveryStatus: true }
 export function message(account, path, uid, { peek = false } = {}) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true })
-    if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
+    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
     if (!peek && !fetched.flags?.has('\\Seen')) {
       await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
       cache.setFlag(account.id, path, [Number(uid)], '\\Seen', true)
@@ -934,7 +942,7 @@ async function withKeys(parsed) {
 export function source(account, path, uid) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { source: true }, { uid: true })
-    if (!fetched?.source) throw new Error('This message is gone; it may have been moved.')
+    if (!fetched?.source) throw new Error(t('This message is gone; it may have been moved.'))
     return fetched.source.toString('utf8')
   })
 }
@@ -1027,13 +1035,13 @@ export async function importInto(account, path, messages, { onProgress, name } =
       }
       try {
         const flags = [m.seen && '\\Seen', m.flagged && '\\Flagged'].filter(Boolean)
-        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error('The server did not take it.')
+        if (!(await client.append(folder, m.raw, flags, m.date))) throw new Error(t('The server did not take it.'))
         if (m.messageId) ids.add(m.messageId)
         into.set(folder, (into.get(folder) ?? 0) + 1)
         counts.imported++
         onProgress?.(counts.imported)
       } catch (error) {
-        if (!client.usable) throw Object.assign(new Error(`${counts.imported} messages were imported before ${account.email} could no longer be reached.`), counts)
+        if (!client.usable) throw Object.assign(new Error(t('{n} messages were imported before {account} could no longer be reached.', { n: counts.imported, account: account.email })), counts)
         counts.failed++
         log.warn('import: a message was refused', { ...about(account), error })
       }
@@ -1053,7 +1061,7 @@ export async function importInto(account, path, messages, { onProgress, name } =
 export function listHeaders(account, path, uid) {
   return inMailbox(account, path, async (client) => {
     const fetched = await client.fetchOne(String(uid), { headers: ['list-unsubscribe', 'list-unsubscribe-post'] }, { uid: true })
-    if (!fetched) throw new Error('This message is gone; it may have been moved.')
+    if (!fetched) throw new Error(t('This message is gone; it may have been moved.'))
     return fetched.headers?.toString() ?? ''
   })
 }
@@ -1084,7 +1092,7 @@ export async function move(account, path, messages, to) {
   }
   // Gmail has no Archive folder: moving to All Mail removes the Inbox label, which is how Gmail archives.
   const destination = to.path ?? (await folderFor(account, to.role)) ?? (to.role === 'archive' ? await folderFor(account, 'all') : undefined)
-  if (!destination) throw new Error(`${account.email} has no ${to.role} folder.`)
+  if (!destination) throw noFolder(account, to.role)
   const uids = pack(messages.map((m) => m.uid))
   return inMailbox(account, path, async (client) => {
     if (destination === path) {
@@ -1124,9 +1132,9 @@ export async function emptyFolder(account, path) {
  * gets them, as Gmail labels a conversation. A label taken off takes the conversation out of that label's folder.
  */
 export async function label(account, conversations, { add = [], remove = [] }) {
-  if (account.kind !== 'google') throw new Error(`${account.email} has folders, not labels.`)
+  if (account.kind !== 'google') throw new Error(t('{account} has folders, not labels.', { account: account.email }))
   const all = await folderFor(account, 'all')
-  if (!all) throw new Error(`${account.email} has no All Mail.`)
+  if (!all) throw new Error(t('{account} has no All Mail.', { account: account.email }))
   await inMailbox(account, all, async (client) => {
     const uids = []
     for (const { threadId, ids = [] } of conversations) {
@@ -1176,11 +1184,11 @@ export async function restore(account, { from, to, messages }) {
 async function moveOn(client, uids, destination) {
   if (has(client, 'MOVE')) {
     const result = answered(client, await client.messageMove(uids, destination, { uid: true }))
-    if (result === false) throw new Error('The server would not move the messages.')
+    if (result === false) throw new Error(t('The server would not move the messages.'))
     return result ?? {}
   }
   const copied = answered(client, await client.messageCopy(uids, destination, { uid: true }))
-  if (!copied) throw new Error('The server would not move the messages.')
+  if (!copied) throw new Error(t('The server would not move the messages.'))
   await expunge(client, uids)
   return copied
 }
@@ -1191,7 +1199,7 @@ async function moveOn(client, uids, destination) {
  * another app marked and has yet to expunge itself: those lose the mark while it runs, and get it back after.
  */
 async function expunge(client, uids) {
-  const refused = () => new Error('The server would not delete the messages.')
+  const refused = () => new Error(t('The server would not delete the messages.'))
   if (has(client, 'UIDPLUS')) {
     if (answered(client, await client.messageDelete(typeof uids === 'string' ? uids : pack(uids), { uid: true })) === false) throw refused()
     return
@@ -1287,7 +1295,7 @@ export async function saveToSent(account, raw) {
 /** Saves a draft to the Drafts folder, in place of its earlier version `previous` ({ folder, uid }), and returns where it is. */
 export async function saveDraft(account, raw, previous) {
   const folder = await folderFor(account, 'drafts')
-  if (!folder) throw new Error(`${account.email} has no Drafts folder.`)
+  if (!folder) throw noFolder(account, 'drafts')
   const { uid } = await (await imap(account)).append(folder, raw, ['\\Draft', '\\Seen'])
   if (previous) await discardDraft(account, previous).catch((error) => log.warn('drafts: could not delete the earlier version', { ...about(account), error }))
   return { folder, uid: uid ?? null }

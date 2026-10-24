@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser'
+import { t } from './words.js'
 
 /*
  * WebDAV as CalDAV (caldav.js) and CardDAV (carddav.js) servers speak it: requests signed in with a username and password,
@@ -43,19 +44,33 @@ export async function request({ user, password, what, whose = 'the', thing = 'It
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`, { cause: error })
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) }), { cause: error })
   })
-  if (res.status === 401) throw Object.assign(new Error(`${hostOf(url)} did not accept ${whose} password for its ${what}.`), { status: 401 })
+  if (res.status === 401) {
+    const host = hostOf(url)
+    const said =
+      whose === 'the account’s'
+        ? what === 'contacts'
+          ? t('{host} did not accept the account’s password for its contacts.', { host })
+          : t('{host} did not accept the account’s password for its calendars.', { host })
+        : what === 'contacts'
+          ? t('{host} did not accept the password for its contacts.', { host })
+          : t('{host} did not accept the password.', { host })
+    throw Object.assign(new Error(said), { status: 401 })
+  }
   // What changed meanwhile elsewhere no longer has the ETag it was changed from.
-  if (res.status === 412) throw Object.assign(new Error(`${thing} was changed elsewhere meanwhile. Try again once it has been fetched.`), { status: 412 })
-  if (!res.ok) throw Object.assign(new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`), { status: res.status })
+  if (res.status === 412) {
+    const said = thing === 'The event' ? t('The event was changed elsewhere meanwhile. Try again once it has been fetched.') : t('It was changed elsewhere meanwhile. Try again once it has been fetched.')
+    throw Object.assign(new Error(said), { status: 412 })
+  }
+  if (!res.ok) throw Object.assign(new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` })), { status: res.status })
   return { url: res.url || url, text: await res.text(), headers: res.headers }
 }
 
 /** A multistatus as [{ href, status, props }]: each response's props that came back 200, by their local names. */
 export function responses(text, what = 'calendar') {
   const read = parser.parse(text)?.multistatus
-  if (!read) throw new Error(`The server answered with something that is not a ${what} listing.`)
+  if (!read) throw new Error(what === 'contacts' ? t('The server answered with something that is not a contacts listing.') : t('The server answered with something that is not a calendar listing.'))
   const list = (read.response ?? []).map((r) => {
     const ok = (r.propstat ?? []).filter((p) => /\s200\s/.test(p.status ?? ''))
     return { href: textOf([r.href].flat()[0]), status: r.status ?? null, props: Object.assign({}, ...ok.map((p) => p.prop ?? {})) }

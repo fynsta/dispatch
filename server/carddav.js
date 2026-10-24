@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getAccount, getSecret } from './accounts.js'
 import { absolute, escape, hostOf, hrefOf, nameOf, request as davRequest, responses, textOf, writable, xml } from './dav.js'
 import { readCards, writeCard } from './vcard.js'
+import { t } from './words.js'
 
 /*
  * Address books on a CardDAV server (RFC 6352), as iCloud, Fastmail, Nextcloud, mailbox.org and Posteo keep contacts: found
@@ -50,10 +51,10 @@ async function homeAt(book, url) {
   const home = hrefOf(here?.props['addressbook-home-set'])
   if (home) return absolute(home, first.url)
   const principal = hrefOf(here?.props['current-user-principal'])
-  if (!principal) throw new Error(`${hostOf(url)} keeps no contacts for this sign-in.`)
+  if (!principal) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
   const second = await request(book, absolute(principal, first.url), { depth: 0, body: ask('<c:addressbook-home-set/>') })
   const found = hrefOf(responses(second.text, 'contacts')[0]?.props['addressbook-home-set'])
-  if (!found) throw new Error(`${hostOf(url)} keeps no contacts for this sign-in.`)
+  if (!found) throw new Error(t('{host} keeps no contacts for this sign-in.', { host: hostOf(url) }))
   return absolute(found, second.url)
 }
 
@@ -66,12 +67,12 @@ export async function find(book, given) {
   const email = account?.email ?? book.username
   let failure
   const tried = candidates(email, given, account?.imap?.host)
-  if (!tried.length) throw new Error('Give the address of the contacts server: Dispatch can’t tell it from that username.')
+  if (!tried.length) throw new Error(t('Give the address of the contacts server: Dispatch can’t tell it from that username.'))
   for (const url of tried) {
     try {
       const home = await homeAt(book, url)
       if ((await books({ ...book, url: home })).length) return home
-      failure ??= new Error(`${hostOf(url)} has no address books for this sign-in.`)
+      failure ??= new Error(t('{host} has no address books for this sign-in.', { host: hostOf(url) }))
     } catch (error) {
       // A wrong password says so, wherever it was tried.
       if (error.status === 401) throw error

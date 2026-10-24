@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app } from 'electron'
 import * as log from './log.js'
+import { t } from './words.js'
 
 /*
  * Whisper on this computer, through whisper.cpp's server: the engine on Windows and Linux, and on the Mac for German and
@@ -64,7 +65,7 @@ export function remove(name) {
  */
 export async function download(name, onProgress, signal, source = process.env.DISPATCH_MODELS ?? SOURCE) {
   const model = MODELS[name]
-  if (!model) throw new Error('Dispatch doesn’t know that model.')
+  if (!model) throw new Error(t('Dispatch doesn’t know that model.'))
   if (has(name)) return
   mkdirSync(folder(), { recursive: true })
   const partial = `${pathOf(name)}.part`
@@ -73,9 +74,9 @@ export async function download(name, onProgress, signal, source = process.env.DI
     response = await fetch(`${source}/${model.file}`, { signal })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new Error('The speech model can’t be downloaded. Is this computer online?')
+    throw new Error(t('The speech model can’t be downloaded. Is this computer online?'))
   }
-  if (!response.ok) throw new Error(`The speech model can’t be downloaded: Hugging Face answered ${response.status}.`)
+  if (!response.ok) throw new Error(t('The speech model can’t be downloaded: {name} answered {status}.', { name: 'Hugging Face', status: response.status }))
   const hash = createHash('sha256')
   const out = createWriteStream(partial)
   let done = 0
@@ -94,7 +95,7 @@ export async function download(name, onProgress, signal, source = process.env.DI
   }
   if (hash.digest('hex') !== model.sha256) {
     rmSync(partial, { force: true })
-    throw new Error('The speech model came changed on the way, and was not kept. Try again.')
+    throw new Error(t('The speech model came changed on the way, and was not kept. Try again.'))
   }
   renameSync(partial, pathOf(name))
   log.info('whisper: model downloaded', { model: name, bytes: done })
@@ -115,14 +116,14 @@ const freePort = () =>
 /** The address of whisper.cpp's server with `name`'s model, started if it isn't, and kept while it is used. */
 export async function serve(name) {
   const given = program()
-  if (!given) throw new Error('Whisper doesn’t come with this copy of Dispatch.')
+  if (!given) throw new Error(t('Whisper doesn’t come with this copy of Dispatch.'))
   clearTimeout(idle)
   idle = setTimeout(stop, IDLE)
   idle.unref?.()
   if (running(given)) return given.replace(/\/+$/, '')
   if (server?.model === name) return server.ready
   stop()
-  if (!has(name)) throw new Error('The speech model isn’t downloaded yet.')
+  if (!has(name)) throw new Error(t('The speech model isn’t downloaded yet.'))
   const port = await freePort()
   const threads = String(Math.max(1, Math.min(8, cpus().length - 1)))
   const child = spawn(given, ['-m', pathOf(name), '--host', '127.0.0.1', '--port', String(port), '-t', threads], { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -133,10 +134,10 @@ export async function serve(name) {
   current.ready = new Promise((resolve, reject) => {
     child.once('exit', (code) => {
       if (server === current) server = null
-      reject(new Error(`Whisper stopped (${code}).`))
+      reject(new Error(t('Whisper stopped ({code}).', { code })))
       if (code) log.warn('whisper: server stopped', { code, said })
     })
-    child.once('error', (error) => reject(new Error(`Whisper couldn’t start: ${error.message}`)))
+    child.once('error', (error) => reject(new Error(t('Whisper couldn’t start: {error}', { error: error.message }))))
     // Loading a model takes a few seconds; it answers once it has.
     const started = Date.now()
     const poll = async () => {
@@ -146,7 +147,7 @@ export async function serve(name) {
       } catch {
         // Not yet.
       }
-      if (Date.now() - started > 90_000) return reject(new Error('Whisper took too long to start.'))
+      if (Date.now() - started > 90_000) return reject(new Error(t('Whisper took too long to start.')))
       setTimeout(poll, 250)
     }
     poll()

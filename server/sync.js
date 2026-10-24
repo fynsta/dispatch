@@ -3,6 +3,7 @@ import * as cache from './cache.js'
 import * as log from './log.js'
 import * as mail from './mail.js'
 import * as outbox from './outbox.js'
+import { t } from './words.js'
 
 /*
  * Keeps the copy of mail on this Mac (cache.js) in step with the servers, one folder at a time per account, over a
@@ -385,7 +386,7 @@ async function compared(account, client, path, state, box, modseq) {
  */
 async function searched(client, query) {
   const uids = await client.search(query, { uid: true })
-  if (!Array.isArray(uids)) throw new Error('The server would not search the folder.')
+  if (!Array.isArray(uids)) throw new Error(t('The server would not search the folder.'))
   return uids
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { block, calendarOf, components, contentLine, escapeText, fileId, first, fold, stamp, text } from './ical.js'
+import { t } from './words.js'
 
 /*
  * Tasks written as iCalendar VTODOs, for the task lists kept on CalDAV servers (see tasks.js): a new one, and one changed,
@@ -88,7 +89,7 @@ export function newTodo(fields, { uid = `${randomUUID()}@dispatch`, now = new Da
 export function changeTodo(ics, uid, patch, { now = new Date() } = {}) {
   const read = calendarOf(ics)
   const todo = read?.todos.find((t) => text(t, 'UID') === uid)
-  if (!todo) throw new Error('That task is no longer in its list.')
+  if (!todo) throw new Error(t('That task is no longer in its list.'))
   apply(todo, patch, now)
   return write(read.calendar)
 }

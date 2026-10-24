@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { getSecret, hasSecret, listAccounts, removeSecret, setSecret, settings, updateSettings } from './accounts.js'
 import * as log from './log.js'
-import { here } from './system.js'
+import { computer } from './system.js'
+import { phrase, t } from './words.js'
 
 /*
  * A language model, with the user's own key: Anthropic's, OpenAI's, Google's, or any server that speaks OpenAI's API, such as
@@ -18,7 +19,7 @@ export const PROVIDERS = {
   anthropic: { name: 'Anthropic', model: 'Sonnet', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', families: {} },
   gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta', families: { Pro: null, Flash: null, 'Flash-Lite': null } },
-  other: { name: 'the server', families: {} },
+  other: { name: phrase('the server'), families: {} },
 }
 
 /**
@@ -56,11 +57,11 @@ const baseOf = ({ provider, url }) => (url?.trim() || PROVIDERS[provider]?.url |
 
 /** Whether AI can be asked: on, with a provider, a model, and a key or, for another server, its address. */
 function readiness(c = config()) {
-  if (!c.on) return 'AI is off. Settings → AI turns it on.'
-  if (!PROVIDERS[c.provider]) return 'Pick a provider in Settings → AI.'
-  if (c.provider === 'other' && !c.url?.trim()) return 'Settings → AI needs the address of the server.'
-  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return `Settings → AI needs your ${PROVIDERS[c.provider].name} key.`
-  if (!c.model?.trim()) return 'Pick a model in Settings → AI.'
+  if (!c.on) return t('AI is off. Settings → AI turns it on.')
+  if (!PROVIDERS[c.provider]) return t('Pick a provider in Settings → AI.')
+  if (c.provider === 'other' && !c.url?.trim()) return t('Settings → AI needs the address of the server.')
+  if (c.provider !== 'other' && !hasSecret(secretId(c.provider))) return t('Settings → AI needs your {name} key.', { name: PROVIDERS[c.provider].name })
+  if (!c.model?.trim()) return t('Pick a model in Settings → AI.')
   return null
 }
 
@@ -111,7 +112,7 @@ export function change({ key, ...changes }) {
   const next = { ...before }
   if (typeof changes.on === 'boolean') next.on = changes.on
   if (changes.provider !== undefined && changes.provider !== before.provider) {
-    if (!PROVIDERS[changes.provider]) throw new Error('Dispatch doesn’t know that provider.')
+    if (!PROVIDERS[changes.provider]) throw new Error(t('Dispatch doesn’t know that provider.'))
     next.provider = changes.provider
     next.model = PROVIDERS[changes.provider].model ?? null
     next.quick = PROVIDERS[changes.provider].quick ?? null
@@ -133,8 +134,8 @@ export function allow(accountId) {
   const why = readiness()
   if (why) throw Object.assign(new Error(why), { status: 409 })
   if (accountId && config().left?.includes(accountId)) {
-    const email = listAccounts().find((a) => a.id === accountId)?.email ?? 'This account'
-    throw Object.assign(new Error(`${email} is left out of AI in Settings → AI.`), { status: 409 })
+    const email = listAccounts().find((a) => a.id === accountId)?.email ?? t('This account')
+    throw Object.assign(new Error(t('{account} is left out of AI in Settings → AI.', { account: email })), { status: 409 })
   }
 }
 
@@ -224,9 +225,9 @@ const LISTED_FOR = 6 * 60 * 60 * 1000
 const listKey = (c) => `${c.provider} ${baseOf(c)}`
 
 async function listed(c, fresh = false) {
-  if (!PROVIDERS[c.provider]) throw new Error('Pick a provider first.')
+  if (!PROVIDERS[c.provider]) throw new Error(t('Pick a provider first.'))
   const key = keyOf(c.provider)
-  if (c.provider !== 'other' && !key) throw new Error(`Add your ${PROVIDERS[c.provider].name} key first.`)
+  if (c.provider !== 'other' && !key) throw new Error(t('Add your {name} key first.', { name: PROVIDERS[c.provider].name }))
   const kept = lists.get(listKey(c))
   if (kept && !fresh && Date.now() - kept.at < LISTED_FOR) return kept.models
   const base = baseOf(c)
@@ -324,7 +325,7 @@ const STREAMS = {
       for await (const event of stream) if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield { text: event.delta.text }
       const message = await stream.finalMessage()
       yield { usage: { input: message.usage.input_tokens, output: message.usage.output_tokens } }
-      if (message.stop_reason === 'refusal') throw new Error('The model declined to write this.')
+      if (message.stop_reason === 'refusal') throw new Error(t('The model declined to write this.'))
     } catch (error) {
       throw anthropicError(error)
     }
@@ -408,29 +409,29 @@ async function reach(provider, base, url, init) {
     return await fetch(url, init)
   } catch (error) {
     if (init.signal?.aborted) throw error
-    throw new Error(provider === 'other' ? `Nothing answers at ${base}. Is the server running?` : `${PROVIDERS[provider].name} can’t be reached. Is ${here} online?`)
+    throw new Error(provider === 'other' ? t('Nothing answers at {address}. Is the server running?', { address: base }) : computer(t('{name} can’t be reached. Is this Mac online?', { name: PROVIDERS[provider].name })))
   }
 }
 
 /** What a provider's refusal means, in words for the user. */
 async function refused(provider, response) {
-  const name = PROVIDERS[provider].name
+  const name = t(PROVIDERS[provider].name)
   const body = await response.json().catch(() => ({}))
   const said = body.error?.message ?? (typeof body.error === 'string' ? body.error : '')
-  if (response.status === 401 || (response.status === 403 && provider !== 'gemini') || /api key not valid/i.test(said)) return new Error(`${capital(name)} didn’t accept the key.`)
-  if (response.status === 429) return new Error(`${capital(name)} says to slow down, or the key has no credit left.${said ? ` (${said})` : ''}`)
-  if (response.status === 404) return new Error(`${capital(name)} doesn’t know that model.${said ? ` (${said})` : ''}`)
-  return new Error(`${capital(name)} answered ${response.status}${said ? `: ${said}` : '.'}`)
+  if (response.status === 401 || (response.status === 403 && provider !== 'gemini') || /api key not valid/i.test(said)) return new Error(t('{name} didn’t accept the key.', { name: capital(name) }))
+  if (response.status === 429) return new Error(t('{name} says to slow down, or the key has no credit left.', { name: capital(name) }) + (said ? ` (${said})` : ''))
+  if (response.status === 404) return new Error(t('{name} doesn’t know that model.', { name: capital(name) }) + (said ? ` (${said})` : ''))
+  return new Error(said ? t('{name} answered {status}: {said}', { name: capital(name), status: response.status, said }) : t('{name} answered {status}.', { name: capital(name), status: response.status }))
 }
 
 function anthropicError(error) {
   if (error instanceof Anthropic.APIUserAbortError) return error
-  if (error instanceof Anthropic.AuthenticationError) return new Error('Anthropic didn’t accept the key.')
-  if (error instanceof Anthropic.PermissionDeniedError) return new Error(`Anthropic didn’t allow this key: ${error.error?.error?.message ?? error.message}`)
-  if (error instanceof Anthropic.NotFoundError) return new Error('Anthropic doesn’t know that model.')
-  if (error instanceof Anthropic.RateLimitError) return new Error('Anthropic says to slow down. Try again in a moment.')
-  if (error instanceof Anthropic.APIConnectionError) return new Error(`Anthropic can’t be reached. Is ${here} online?`)
-  if (error instanceof Anthropic.APIError) return new Error(`Anthropic: ${error.error?.error?.message ?? error.message}`)
+  if (error instanceof Anthropic.AuthenticationError) return new Error(t('Anthropic didn’t accept the key.'))
+  if (error instanceof Anthropic.PermissionDeniedError) return new Error(t('Anthropic didn’t allow this key: {error}', { error: error.error?.error?.message ?? error.message }))
+  if (error instanceof Anthropic.NotFoundError) return new Error(t('Anthropic doesn’t know that model.'))
+  if (error instanceof Anthropic.RateLimitError) return new Error(t('Anthropic says to slow down. Try again in a moment.'))
+  if (error instanceof Anthropic.APIConnectionError) return new Error(computer(t('{name} can’t be reached. Is this Mac online?', { name: 'Anthropic' })))
+  if (error instanceof Anthropic.APIError) return new Error(t('Anthropic: {error}', { error: error.error?.error?.message ?? error.message }))
   return error
 }
 

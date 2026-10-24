@@ -919,7 +919,7 @@ describe('move', () => {
   it('says when there is no folder for the role', async () => {
     host = new FakeHost('imap.example.com', { folders: IMAP_FOLDERS.filter((f) => f.path !== 'Junk') })
     const messages = host.add('INBOX', [{}])
-    await expect(mail.move(imapAccount(), 'INBOX', items(messages), { role: 'spam' })).rejects.toThrow('me@example.com has no spam folder.')
+    await expect(mail.move(imapAccount(), 'INBOX', items(messages), { role: 'spam' })).rejects.toThrow('me@example.com has no Spam folder.')
   })
 
   it('says when the host refuses the move', async () => {

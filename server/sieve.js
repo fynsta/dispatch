@@ -3,6 +3,7 @@ import { connect as tls } from 'node:tls'
 import { getSecret } from './accounts.js'
 import * as log from './log.js'
 import { isLocal } from './mail.js'
+import { t } from './words.js'
 
 /*
  * ManageSieve (RFC 5804), through which hosts that filter mail with Sieve, as Dovecot's do, take scripts of filters and
@@ -76,7 +77,7 @@ class Session {
     let capabilities = await s.response()
     // Any host but this Mac must upgrade to TLS before the password goes.
     if (!isLocal(host)) {
-      if (!capabilities.lines.some(([name]) => name.toUpperCase() === 'STARTTLS')) throw new Error(`${host} offers no TLS for Sieve.`)
+      if (!capabilities.lines.some(([name]) => name.toUpperCase() === 'STARTTLS')) throw new Error(t('{host} offers no TLS for Sieve.', { host }))
       await s.command('STARTTLS')
       s.attach(await connected(tls({ socket: s.socket, servername: host }), 'secureConnect'))
       capabilities = await s.response()
@@ -99,13 +100,13 @@ class Session {
     this.socket?.removeAllListeners('data')
     this.socket = socket
     this.buffer = Buffer.alloc(0)
-    socket.setTimeout(TIMEOUT, () => socket.destroy(new Error('The Sieve server stopped answering.')))
+    socket.setTimeout(TIMEOUT, () => socket.destroy(new Error(t('The Sieve server stopped answering.'))))
     socket.on('data', (chunk) => {
       this.buffer = Buffer.concat([this.buffer, chunk])
       this.waiting?.()
     })
     socket.on('error', (error) => (this.failed = error, this.waiting?.()))
-    socket.on('close', () => (this.failed ??= new Error('The Sieve server closed the connection.'), this.waiting?.()))
+    socket.on('close', () => (this.failed ??= new Error(t('The Sieve server closed the connection.')), this.waiting?.()))
   }
 
   /** The next whole response: the lines before it and how it ends, OK, NO or BYE, with its text. */
@@ -126,7 +127,7 @@ class Session {
   async command(line, literal) {
     this.socket.write(literal === undefined ? `${line}\r\n` : `${line} {${Buffer.byteLength(literal)}+}\r\n${literal}\r\n`)
     const answer = await this.response()
-    if (answer.status !== 'OK') throw Object.assign(new Error(answer.text || `The Sieve server answered ${answer.status}.`), { code: answer.code })
+    if (answer.status !== 'OK') throw Object.assign(new Error(answer.text || t('The Sieve server answered {status}.', { status: answer.status })), { code: answer.code })
     return answer
   }
 
@@ -150,7 +151,7 @@ class Session {
 
 function connected(socket, event = 'connect') {
   return new Promise((resolve, reject) => {
-    socket.setTimeout(TIMEOUT, () => socket.destroy(new Error('The Sieve server did not answer.')))
+    socket.setTimeout(TIMEOUT, () => socket.destroy(new Error(t('The Sieve server did not answer.'))))
     socket.once(event, () => (socket.removeAllListeners('error'), resolve(socket)))
     socket.once('error', reject)
   })

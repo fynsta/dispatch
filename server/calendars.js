@@ -14,6 +14,7 @@ import { replyTo, requestFor } from './invite.js'
 import * as log from './log.js'
 import { matchesEvent } from './query.js'
 import { expand } from './recur.js'
+import { t } from './words.js'
 
 /*
  * The calendars Dispatch shows, and a copy of their events in cache/calendars.db: subscriptions it fetches itself (an .ics
@@ -154,7 +155,7 @@ export function list() {
 
 /** Names, colors or hides a calendar, in Dispatch alone: `name` '' gives back the server's name, `color` null its color. */
 export function update(id, { name, color, hidden }) {
-  if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id)) throw new Error('That calendar no longer exists.')
+  if (!data().prepare('SELECT 1 FROM calendars WHERE id = ?').get(id)) throw new Error(t('That calendar no longer exists.'))
   const choices = calendarChoices()
   const changes = {}
   if (typeof name === 'string') {
@@ -175,10 +176,11 @@ export async function subscribe(address, { name } = {}) {
   const url = addressOf(address)
   const { subscriptions } = calendarChoices()
   const known = subscriptions.find((s) => s.url === url)
-  if (known) throw new Error(`You already follow ${list().find((c) => c.id === known.id)?.name ?? 'that calendar'}.`)
+  const followed = list().find((c) => c.id === known?.id)?.name
+  if (known) throw new Error(followed ? t('You already follow {name}.', { name: followed }) : t('You already follow that calendar.'))
   const fetched = await get(url)
   const read = calendarOf(fetched.body)
-  if (!read) throw new Error(`There is no calendar at ${hostOf(url)}.`)
+  if (!read) throw new Error(t('There is no calendar at {host}.', { host: hostOf(url) }))
   const subscription = { id: randomUUID(), url, added: new Date().toISOString() }
   saveCalendarChoices({ subscriptions: [...subscriptions, subscription] })
   subscriptionRows([...subscriptions, subscription])
@@ -674,7 +676,7 @@ async function subscriptionChanges(subscription, calendar) {
   const fetched = await get(subscription.url, { etag: calendar.cursor })
   if (fetched.unchanged) return { cursor: calendar.cursor }
   const read = calendarOf(fetched.body)
-  if (!read) throw new Error(`${hostOf(subscription.url)} no longer sends a calendar.`)
+  if (!read) throw new Error(t('{host} no longer sends a calendar.', { host: hostOf(subscription.url) }))
   return { ...fromFile(fetched, read), cursor: fetched.etag }
 }
 
@@ -691,10 +693,10 @@ function addressOf(address) {
   try {
     url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`)
   } catch {
-    throw new Error('That is not a web address.')
+    throw new Error(t('That is not a web address.'))
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Calendars come from https, http and webcal addresses only.')
-  if (!url.hostname.includes('.') && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') throw new Error('That is not a web address.')
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error(t('Calendars come from https, http and webcal addresses only.'))
+  if (!url.hostname.includes('.') && url.hostname !== 'localhost' && url.hostname !== '127.0.0.1') throw new Error(t('That is not a web address.'))
   return url.href
 }
 
@@ -713,16 +715,16 @@ async function get(url, { etag } = {}) {
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? `${hostOf(url)} took too long to answer.` : `Could not reach ${hostOf(url)}.`)
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: hostOf(url) }) : t('Could not reach {host}.', { host: hostOf(url) }))
   })
   if (res.status === 304) return { unchanged: true }
-  if (!res.ok) throw new Error(`${hostOf(url)} answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.`)
-  if (Number(res.headers.get('content-length')) > LARGEST) throw new Error('The calendar is too large.')
+  if (!res.ok) throw new Error(t('{host} answered {status}.', { host: hostOf(url), status: `${res.status}${res.statusText ? ` ${res.statusText}` : ''}` }))
+  if (Number(res.headers.get('content-length')) > LARGEST) throw new Error(t('The calendar is too large.'))
   const chunks = []
   let size = 0
   for await (const chunk of res.body ?? []) {
     size += chunk.length
-    if (size > LARGEST) throw new Error('The calendar is too large.')
+    if (size > LARGEST) throw new Error(t('The calendar is too large.'))
     chunks.push(chunk)
   }
   return { body: new TextDecoder().decode(Buffer.concat(chunks)), etag: res.headers.get('etag') }
@@ -747,10 +749,10 @@ const writerOf = (kind) => writers[kind] ?? (kinds[kind]?.create ? kinds[kind] :
 /** The account a calendar belongs to, and how to write to it; throws for one Dispatch cannot write to. */
 function writerFor(calendarId) {
   const calendar = calendarRow(calendarId)
-  if (!calendar) throw new Error('That calendar no longer exists.')
+  if (!calendar) throw new Error(t('That calendar no longer exists.'))
   const kind = kindOf(calendar.source)
   const account = calendar.source !== SUBSCRIPTION && ownerOf(calendar.source)
-  if (!account || !writerOf(kind) || !calendar.writable) throw new Error(`${calendar.name} cannot be changed from Dispatch.`)
+  if (!account || !writerOf(kind) || !calendar.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: calendar.name }))
   return { calendar, account, kind, writer: writerOf(kind) }
 }
 
@@ -759,7 +761,7 @@ function resourceFor(id) {
   const name = fromId(id)
   const row = name && data().prepare('SELECT ics, etag FROM resources WHERE calendar = ? AND href = ?').get(name.calendar, name.href)
   const occurrence = row && event(id)
-  if (!occurrence) throw new Error('That event is no longer in the calendar.')
+  if (!occurrence) throw new Error(t('That event is no longer in the calendar.'))
   return { ...name, was: { start: occurrence.start, end: occurrence.end ?? occurrence.start }, repeats: occurrence.repeats, ics: row.ics, etag: row.etag }
 }
 
@@ -820,7 +822,7 @@ export async function change(id, patch, { which = 'all' } = {}) {
   const resource = resourceFor(id)
   const read = event(id)
   // As in Google and Outlook, only its organizer changes an event; a guest answers it.
-  if (!read.mine) throw new Error('Only its organizer can change this event. You can answer it, or copy it into your own calendar.')
+  if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   const result = await writer.update(account, calendar, resource, ruled(patch, read), { which: resource.repeats ? which : 'all' })
   log.info('calendars: event changed', { calendar: calendar.id, which })
@@ -833,7 +835,7 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
   const resource = resourceFor(id)
   // An invitation is declined rather than deleted, as Google and Outlook do, unless it was called off.
   const read = event(id)
-  if (!read.mine && !read.cancelled) throw new Error('Only its organizer can delete this event. Answer No to decline it.')
+  if (!read.mine && !read.cancelled) throw new Error(t('Only its organizer can delete this event. Answer No to decline it.'))
   const { calendar, account, writer } = writerFor(resource.calendar)
   // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
   const result = await writer.remove(account, calendar, resource, { which: resource.repeats ? which : 'all', untold })
@@ -844,12 +846,12 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
 
 /** Answers an invitation in a calendar: accepted, tentative or declined; returns { mail }. */
 export async function respond(id, answer) {
-  if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error('That is not an answer.')
+  if (!['accepted', 'tentative', 'declined'].includes(answer)) throw new Error(t('That is not an answer.'))
   const resource = resourceFor(id)
   const calendar = calendarRow(resource.calendar)
   const account = calendar && ownerOf(calendar.source)
   const writer = writerOf(kindOf(calendar?.source))
-  if (!account || calendar.source === SUBSCRIPTION || !writer) throw new Error('That invitation cannot be answered from its calendar.')
+  if (!account || calendar.source === SUBSCRIPTION || !writer) throw new Error(t('That invitation cannot be answered from its calendar.'))
   const result = await writer.respond(account, calendar, resource, answer)
   log.info('calendars: invitation answered', { calendar: calendar.id, answer })
   await refresh(calendar.id)
@@ -946,7 +948,7 @@ async function davRemove(account, calendar, resource, { which, untold = [] }) {
 async function davRespond(account, calendar, resource, answer) {
   const mine = new Set(addressesOf(account))
   const ics = answerIn(resource.ics, resource.uid, mine, answer)
-  if (!ics) throw new Error('You are not invited to that event.')
+  if (!ics) throw new Error(t('You are not invited to that event.'))
   await caldav.put(account, absoluteHref(calendar, resource.href), ics, { etag: resource.etag, create: false })
   const read = readEvent(calendarOf(ics).events.find((e) => text(e, 'UID') === resource.uid), calendarOf(ics).zones)
   const organizer = read?.organizer

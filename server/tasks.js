@@ -209,9 +209,9 @@ export function makeList(given = {}) {
 /** Shows or hides a list in the views, in Dispatch alone; and one on this Mac takes another name or color. */
 export function changeList(id, given) {
   const list = listRow(id)
-  if (!list) throw new Error('That list no longer exists.')
+  if (!list) throw new Error(t('That list no longer exists.'))
   if (typeof given.hidden === 'boolean') data().prepare('UPDATE lists SET hidden = ? WHERE id = ?').run(given.hidden ? 1 : 0, id)
-  if (('name' in given || 'color' in given) && list.source !== LOCAL) throw new Error(`${list.name} is named where it is kept.`)
+  if (('name' in given || 'color' in given) && list.source !== LOCAL) throw new Error(t('{list} is named where it is kept.', { list: list.name }))
   if ('name' in given) data().prepare('UPDATE lists SET name = ? WHERE id = ?').run(nameOf(given.name), id)
   if ('color' in given) data().prepare('UPDATE lists SET color = ? WHERE id = ?').run(colorOf(given.color), id)
   return lists().find((l) => l.id === id) ?? null
@@ -220,8 +220,8 @@ export function changeList(id, given) {
 /** Deletes a list on this Mac and the tasks in it, but the last; returns how many tasks went with it. */
 export function deleteList(id) {
   const list = listRow(id)
-  if (!list) throw new Error('That list no longer exists.')
-  if (list.source !== LOCAL) throw new Error(`${list.name} is deleted where it is kept.`)
+  if (!list) throw new Error(t('That list no longer exists.'))
+  if (list.source !== LOCAL) throw new Error(t('{list} is deleted where it is kept.', { list: list.name }))
   if (data().prepare('SELECT count(*) AS n FROM lists WHERE source = ?').get(LOCAL).n < 2) throw new Error(computer(t('The last list on this Mac can’t be deleted.')))
   const { n } = data().prepare('SELECT count(*) AS n FROM tasks WHERE list = ? AND parent IS NULL').get(id)
   drop(id)
@@ -231,7 +231,7 @@ export function deleteList(id) {
 
 function nameOf(name) {
   const named = typeof name === 'string' ? name.trim() : ''
-  if (!named) throw new Error('Give the list a name.')
+  if (!named) throw new Error(t('Give the list a name.'))
   return named.slice(0, 200)
 }
 
@@ -239,7 +239,7 @@ function nameOf(name) {
 function colorOf(color) {
   if (color == null || color === '') return null
   if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase()
-  throw new Error('That is not a color.')
+  throw new Error(t('That is not a color.'))
 }
 
 /**
@@ -247,14 +247,14 @@ function colorOf(color) {
  * keep theirs. Every task gets a place first, those never moved after the others as they were made, which is how they show.
  */
 export function order(ids) {
-  if (!Array.isArray(ids) || !ids.length) throw new Error('There is nothing to put in order.')
+  if (!Array.isArray(ids) || !ids.length) throw new Error(t('There is nothing to put in order.'))
   inTransaction(() => {
     let last = db.prepare('SELECT max(position) AS last FROM positions').get().last ?? 0
     for (const { id } of db.prepare('SELECT id FROM tasks WHERE id NOT IN (SELECT task FROM positions) ORDER BY created, rowid').all()) {
       db.prepare('INSERT INTO positions (task, position) VALUES (?, ?)').run(id, ++last)
     }
     const places = ids.map((id) => db.prepare('SELECT position FROM positions WHERE task = ?').get(String(id))?.position)
-    if (places.some((p) => p === undefined)) throw new Error('That task is no longer there.')
+    if (places.some((p) => p === undefined)) throw new Error(t('That task is no longer there.'))
     places.sort((a, b) => a - b).forEach((place, i) => db.prepare('UPDATE positions SET position = ? WHERE task = ?').run(place, String(ids[i])))
   })
   log.info('tasks: put in order', { tasks: ids.length })
@@ -591,17 +591,17 @@ export function stop() {
  */
 function writerFor(id) {
   const list = listRow(id)
-  if (!list) throw new Error('That list no longer exists.')
+  if (!list) throw new Error(t('That list no longer exists.'))
   const kind = kindOf(list)
   if (kind === LOCAL) return { list, account: null, source: null }
   const account = accountOf(list.source)
-  if (!kind || !account || !list.writable) throw new Error(`${list.name} cannot be changed from Dispatch.`)
+  if (!kind || !account || !list.writable) throw new Error(t('{name} cannot be changed from Dispatch.', { name: list.name }))
   return { list, account, source: SOURCES[kind] ?? null }
 }
 
 const row = (id) => {
   const found = data().prepare('SELECT * FROM tasks WHERE id = ?').get(id)
-  if (!found) throw new Error('That task is no longer there.')
+  if (!found) throw new Error(t('That task is no longer there.'))
   return found
 }
 
@@ -610,19 +610,19 @@ function dueOf(due) {
   if (due == null || due === '') return null
   if (typeof due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(due)) return due
   if (typeof due === 'string' && !Number.isNaN(Date.parse(due))) return new Date(due).toISOString()
-  throw new Error('That is not a day or a time.')
+  throw new Error(t('That is not a day or a time.'))
 }
 
 /** An instant, or a refusal for what is not one. */
 function instantOf(at) {
   if (typeof at === 'string' && /T/.test(at) && !Number.isNaN(Date.parse(at))) return new Date(at).toISOString()
-  throw new Error('That is not a time to remind at.')
+  throw new Error(t('That is not a time to remind at.'))
 }
 
 /** A repeat as Dispatch keeps it, an RRULE (see repeatOf), or a refusal for what is not one. */
 function ruleOf(rule) {
   const kept = repeatOf(String(rule))
-  if (!kept) throw new Error('That is not a way to repeat.')
+  if (!kept) throw new Error(t('That is not a way to repeat.'))
   return kept
 }
 
@@ -641,7 +641,7 @@ function fieldsOf(given) {
 }
 
 /** A refusal from the server for a task changed elsewhere meanwhile, in a task's words. */
-const conflict = (error) => (error.status === 412 ? Object.assign(new Error('That task was changed elsewhere meanwhile. Try again now that it has been fetched.'), { status: 412 }) : error)
+const conflict = (error) => (error.status === 412 ? Object.assign(new Error(t('That task was changed elsewhere meanwhile. Try again now that it has been fetched.')), { status: 412 }) : error)
 
 /**
  * Makes a task in a list from `given` (see fieldsOf, and `mail`, the conversation it is made from); returns it. A step
@@ -649,9 +649,9 @@ const conflict = (error) => (error.status === 412 ? Object.assign(new Error('Tha
  */
 export async function create(listId, given, { mail } = {}) {
   const fields = { done: false, important: false, notes: '', due: null, remind: null, repeat: null, parent: null, ...fieldsOf(given) }
-  if (!fields.title) throw new Error('Give the task a name.')
+  if (!fields.title) throw new Error(t('Give the task a name.'))
   const parent = fields.parent && row(fields.parent)
-  if (parent && parent.parent) throw new Error('A step can’t have steps of its own.')
+  if (parent && parent.parent) throw new Error(t('A step can’t have steps of its own.'))
   const { list, account, source } = writerFor(parent ? parent.list : listId)
   let id
   if (source) {
@@ -727,8 +727,8 @@ export async function change(id, given) {
 async function changeFields(id, before, fields) {
   if (fields.parent !== undefined && fields.parent !== null) {
     const parent = row(fields.parent)
-    if (parent.list !== before.list || parent.parent || parent.id === id) throw new Error('A task can only be a step of a task in its own list.')
-    if (data().prepare('SELECT 1 FROM tasks WHERE parent = ?').get(id)) throw new Error('A task with steps can’t be a step itself.')
+    if (parent.list !== before.list || parent.parent || parent.id === id) throw new Error(t('A task can only be a step of a task in its own list.'))
+    if (data().prepare('SELECT 1 FROM tasks WHERE parent = ?').get(id)) throw new Error(t('A task with steps can’t be a step itself.'))
   }
   const { list, account, source } = writerFor(before.list)
   if (source) {
@@ -778,7 +778,7 @@ function setRow(id, before, fields) {
 /** Changes a CalDAV task's resource by `patch` (see todos.js), refusing if it changed elsewhere meanwhile, and fetches the list again. */
 async function writeTodo(list, account, before, patch) {
   const resource = data().prepare('SELECT etag, ics FROM resources WHERE list = ? AND href = ?').get(list.id, before.href)
-  if (!resource?.ics) throw new Error('That task is no longer there.')
+  if (!resource?.ics) throw new Error(t('That task is no longer there.'))
   const ics = changeTodo(resource.ics, before.uid, patch)
   await reaching(
     list,
@@ -806,17 +806,17 @@ const megabytes = (bytes) => `${Math.round(bytes / 100_000) / 10} MB`
  */
 export async function attach(id, given) {
   const before = row(id)
-  if (before.parent) throw new Error('A step can’t have files.')
+  if (before.parent) throw new Error(t('A step can’t have files.'))
   const { list, account, source } = writerFor(before.list)
-  if (source && !source.KEEPS.files) throw new Error(`${list.name} keeps no files.`)
+  if (source && !source.KEEPS.files) throw new Error(t('{list} keeps no files.', { list: list.name }))
   if (source && waitsFor(list.source)) throw offline(list)
   const content = typeof given.content === 'string' ? given.content : ''
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error('That file could not be read.')
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) throw new Error(t('That file could not be read.'))
   const name = String(given.filename ?? '').replace(/[\\/\r\n"]/g, '_').trim() || 'file'
   const type = typeof given.contentType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(given.contentType) ? given.contentType : 'application/octet-stream'
   const size = Buffer.from(content, 'base64').length
   const most = Math.min(LARGEST, source?.LARGEST ?? LARGEST)
-  if (size > most) throw new Error(`${name} is too large for ${list.name}, which takes files up to ${megabytes(most)}.`)
+  if (size > most) throw new Error(t('{file} is too large for {list}, which takes files up to {size}.', { file: name, list: list.name, size: megabytes(most) }))
   const file = { name, type, content, size }
   if (source) {
     await source.attach(account, list, { remote: before.remote }, file).catch(offlineSays(list))
@@ -835,7 +835,7 @@ export async function attach(id, given) {
 export async function detach(id, fileId) {
   const before = row(id)
   const file = data().prepare('SELECT * FROM files WHERE id = ? AND task = ?').get(fileId, id)
-  if (!file) throw new Error('That file is no longer there.')
+  if (!file) throw new Error(t('That file is no longer there.'))
   const { list, account, source } = writerFor(before.list)
   if (source && waitsFor(list.source)) throw offline(list)
   if (source) {
@@ -852,7 +852,7 @@ export async function detach(id, fileId) {
 }
 
 /** A refusal of what can't wait, a file, while a list's server can't be reached. */
-const offline = (list) => new Error(`${list.name} can’t be reached now. Its files change once it can.`)
+const offline = (list) => new Error(t('{list} can’t be reached now. Its files change once it can.', { list: list.name }))
 const offlineSays = (list) => (error) => {
   throw unreachable(error) ? offline(list) : error
 }
@@ -881,10 +881,10 @@ async function remake(before, fields) {
 
 /** Moves a task and its steps to another list: made there, then deleted here. */
 async function move(before, to) {
-  if (before.parent) throw new Error('A step moves with its task.')
+  if (before.parent) throw new Error(t('A step moves with its task.'))
   const { list: target, source: into } = writerFor(to)
   const files = data().prepare('SELECT id FROM files WHERE task = ?').all(before.id)
-  if (files.length && into && !into.KEEPS.files) throw new Error(`${target.name} keeps no files, and this task has some.`)
+  if (files.length && into && !into.KEEPS.files) throw new Error(t('{list} keeps no files, and this task has some.', { list: target.name }))
   if (files.length && into && waitsFor(target.source)) throw offline(target)
   const steps = data().prepare('SELECT * FROM tasks WHERE parent = ?').all(before.id)
   const mailOf = (id) => task(id)?.mail ?? undefined
@@ -1054,7 +1054,7 @@ async function flushNow(source) {
     const action = JSON.parse(next.action)
     try {
       const list = listRow(next.list)
-      if (!list || !account) throw new Error('its list is gone')
+      if (!list || !account) throw new Error(t('its list is gone'))
       await replay(list, account, action)
       done++
     } catch (error) {
@@ -1080,16 +1080,16 @@ async function replay(list, account, action) {
   if (action.kind === 'put') return void (await caldav.put(account, url, action.ics, action.create ? {} : { etag: action.etag, create: false }))
   if (action.kind === 'delete') return void (await caldav.remove(account, url, { etag: action.etag }))
   const source = SOURCES[kindOf(list)]
-  if (!source) throw new Error(`${list.name} cannot be changed from Dispatch`)
+  if (!source) throw new Error(t('{name} cannot be changed from Dispatch', { name: list.name }))
   if (action.kind === 'create') {
     const parent = action.parent ? remoteOf(action.parent) : null
-    if (action.parent && !parent) throw new Error('the task it is a step of is not there')
+    if (action.parent && !parent) throw new Error(t('the task it is a step of is not there'))
     const remote = await source.create(account, list, { ...action.fields, parent, messageId: action.mail?.messageId ?? null, subject: action.mail?.subject ?? null })
     return renamed(action.task, list.id, remote)
   }
   if (action.kind === 'update') {
     const remote = remoteOf(action.task)
-    if (!remote) throw new Error('it is no longer there')
+    if (!remote) throw new Error(t('it is no longer there'))
     const patch = { ...action.patch }
     if ('parent' in patch) patch.parent = patch.parent ? remoteOf(patch.parent) : null
     return void (await source.update(account, list, { remote, parent: action.was ? remoteOf(action.was) : null }, patch))

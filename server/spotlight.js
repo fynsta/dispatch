@@ -8,6 +8,7 @@ import * as cache from './cache.js'
 import * as log from './log.js'
 import { linkOf } from './shortcuts.js'
 import { keptSince } from './sync.js'
+import { t } from './words.js'
 
 /*
  * Mail in Spotlight, on a Mac, once Settings → General turns it on: the mail Dispatch keeps on this Mac, as long as
@@ -54,20 +55,20 @@ export function run(command, given) {
     try {
       child = launch(command, { stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT })
     } catch (error) {
-      return reject(new Error(`Could not reach Spotlight: ${error.message}`))
+      return reject(new Error(t('Could not reach Spotlight: {error}', { error: error.message })))
     }
     let out = ''
     child.stdout.on('data', (chunk) => (out += chunk))
-    child.on('error', (error) => reject(new Error(`Could not reach Spotlight: ${error.message}`)))
+    child.on('error', (error) => reject(new Error(t('Could not reach Spotlight: {error}', { error: error.message }))))
     child.on('close', (status) => {
       let answer
       try {
         answer = JSON.parse(out)
       } catch {
-        return reject(new Error(status === null ? 'Spotlight took too long to answer.' : 'Spotlight gave no answer.'))
+        return reject(new Error(status === null ? t('Spotlight took too long to answer.') : t('Spotlight gave no answer.')))
       }
       if (status === 0) resolve(answer)
-      else reject(new Error(answer.error ?? 'Spotlight refused.'))
+      else reject(new Error(answer.error ?? t('Spotlight refused.')))
     })
     child.stdin.on('error', () => {})
     child.stdin.end(given === undefined ? '' : JSON.stringify(given))

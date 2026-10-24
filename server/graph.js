@@ -1,3 +1,5 @@
+import { t } from './words.js'
+
 // Microsoft accounts send through Microsoft Graph, which unlike SMTP works without SMTP AUTH turned on for the mailbox.
 export const GRAPH_SEND_SCOPE = 'https://graph.microsoft.com/Mail.Send'
 // The auto-reply and the inbox rules; rules name folders by Graph's IDs, which only reading the folders gives.
@@ -35,6 +37,6 @@ export async function sendMime(token, raw) {
   })
   if (response.ok) return
   const { error } = await response.json().catch(() => ({}))
-  if (error?.code === 'ErrorSendAsDenied') throw new Error('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.')
-  throw new Error(error?.message ?? `Microsoft refused the message (${response.status}).`)
+  if (error?.code === 'ErrorSendAsDenied') throw new Error(t('Microsoft won’t send from that address: your mailbox has no Send As rights to it. An Exchange admin can grant them.'))
+  throw new Error(error?.message ?? t('{name} refused the message ({status}).', { name: 'Microsoft', status: response.status }))
 }

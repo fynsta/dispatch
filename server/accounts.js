@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import * as log from './log.js'
+import { t } from './words.js'
 
 // An account: { id, kind: 'google' | 'microsoft' | 'password', name, email, username, imap: { host, port }, smtp: { host, port } },
 // once its calendars show, calendar: { url } where they come from (see caldav.js and gcal.js), and once a Google or
@@ -67,7 +68,7 @@ export const listAccounts = () => read('accounts.json', [])
 
 export function getAccount(id) {
   const account = listAccounts().find((a) => a.id === id)
-  if (!account) throw Object.assign(new Error('That account no longer exists.'), { code: 'NO_ACCOUNT' })
+  if (!account) throw Object.assign(new Error(t('That account no longer exists.')), { code: 'NO_ACCOUNT' })
   return account
 }
 
@@ -101,7 +102,7 @@ export function removeAccount(id) {
 
 export function getSecret(id) {
   const sealed = read('secrets.json', {})[id]
-  if (!sealed) throw new Error('No password or sign-in is saved for this account.')
+  if (!sealed) throw new Error(t('No password or sign-in is saved for this account.'))
   return safeStorage.decryptString(Buffer.from(sealed, 'base64'))
 }
 
@@ -153,7 +154,7 @@ export function saveSmime(id, { certificates: certs, key, addresses, name, issue
 
 export function setSmimeSigning(id, sign) {
   const all = certificates()
-  if (!all[id]) throw new Error('This account has no certificate.')
+  if (!all[id]) throw new Error(t('This account has no certificate.'))
   write('smime.json', { ...all, [id]: { ...all[id], sign: Boolean(sign) } })
   return smimeInfo(id)
 }
@@ -193,7 +194,7 @@ export function savePgp(id, { fingerprint, addresses, name, created, expires, pu
 
 export function setPgpSigning(id, sign) {
   const all = pgpKeys()
-  if (!all[id]) throw new Error('This account has no PGP key.')
+  if (!all[id]) throw new Error(t('This account has no PGP key.'))
   write('pgp.json', { ...all, [id]: { ...all[id], sign: Boolean(sign) } })
   return pgpInfo(id)
 }

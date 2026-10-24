@@ -1,5 +1,6 @@
 import { getSecret } from './accounts.js'
 import { absolute, escape, hostOf, hrefOf, request as davRequest, responses, textOf, xml } from './dav.js'
+import { t } from './words.js'
 
 /*
  * The calendars of password accounts whose host keeps them on a CalDAV server (RFC 4791), as iCloud, Fastmail, Nextcloud
@@ -42,10 +43,10 @@ async function homeAt(account, url) {
   const home = hrefOf(here?.props['calendar-home-set'])
   if (home) return absolute(home, first.url)
   const principal = hrefOf(here?.props['current-user-principal'])
-  if (!principal) throw new Error(`${hostOf(url)} keeps no calendars for this account.`)
+  if (!principal) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
   const second = await request(account, absolute(principal, first.url), { depth: 0, body: ask('<c:calendar-home-set/>') })
   const found = hrefOf(responses(second.text)[0]?.props['calendar-home-set'])
-  if (!found) throw new Error(`${hostOf(url)} keeps no calendars for this account.`)
+  if (!found) throw new Error(t('{host} keeps no calendars for this account.', { host: hostOf(url) }))
   return absolute(found, second.url)
 }
 
@@ -59,14 +60,14 @@ export async function find(account, given) {
     try {
       const home = await homeAt(account, url)
       if ((await calendars({ ...account, calendar: { url: home } })).length) return home
-      failure ??= new Error(`${hostOf(url)} has no calendars for this account.`)
+      failure ??= new Error(t('{host} has no calendars for this account.', { host: hostOf(url) }))
     } catch (error) {
       // A wrong password says so, wherever it was tried.
       if (error.status === 401) throw error
       failure ??= error
     }
   }
-  throw failure ?? new Error('There is no calendar server for this account.')
+  throw failure ?? new Error(t('There is no calendar server for this account.'))
 }
 
 /** The calendars in the account's calendar home that hold events: [{ remote, name, color, writable }]. */

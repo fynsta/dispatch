@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { MAILBOX_SCOPES } from './graph.js'
 import { accessToken, GMAIL_SETTINGS_SCOPE, hasScope } from './oauth.js'
+import { phrase, t } from './words.js'
 
 // Google's and Microsoft's own APIs, for what IMAP has no command for: the mailbox's settings, Gmail's labels and send-as
 // addresses, and Gmail's sending, over HTTPS rather than SMTP.
@@ -11,10 +12,10 @@ const GRAPH = 'https://graph.microsoft.com/v1.0/'
  * An error for what the provider hasn't allowed the account, which the UI answers by offering to sign in again for
  * `permission` (see oauth.js): an account added before Dispatch asked for it, or one whose owner or admin left it out.
  */
-export const needsAccess = (provider, message, permission = 'settings') => Object.assign(new Error(message), { access: provider, permission })
+export const needsAccess = (provider, message, permission = 'settings') => Object.assign(new Error(t(message)), { access: provider, permission })
 
-const NO_GMAIL_SETTINGS = 'Google hasn’t allowed Dispatch to change this account’s Gmail settings.'
-const NO_MAILBOX_SETTINGS = 'Microsoft hasn’t allowed Dispatch to see or change this mailbox’s settings.'
+const NO_GMAIL_SETTINGS = phrase('Google hasn’t allowed Dispatch to change this account’s Gmail settings.')
+const NO_MAILBOX_SETTINGS = phrase('Microsoft hasn’t allowed Dispatch to see or change this mailbox’s settings.')
 
 /**
  * Asks the Gmail API for `path`, with the token the account signed in with; `body` goes as JSON. Changes to settings
@@ -31,7 +32,7 @@ export async function gmail(account, path, { method = 'GET', body, settings = fa
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (answer.error?.details?.some((d) => d.reason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT')) throw needsAccess('google', NO_GMAIL_SETTINGS)
-  throw new Error(answer.error?.message ?? `Gmail answered ${response.status}.`)
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Gmail', status: response.status }))
 }
 
 /** Gmail's thread ID of the message with the Message-ID `id`, or null where the account has no such message. */
@@ -62,7 +63,7 @@ export async function sendGmail(account, raw, { inReplyTo } = {}) {
   })
   if (response.ok) return
   const answer = await response.json().catch(() => ({}))
-  throw new Error(answer.error?.message ?? `Gmail refused the message (${response.status}).`)
+  throw new Error(answer.error?.message ?? t('{name} refused the message ({status}).', { name: 'Gmail', status: response.status }))
 }
 
 /**
@@ -83,7 +84,7 @@ export async function graph(account, path, { method = 'GET', body, headers } = {
   const answer = await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (response.status === 403) throw needsAccess('microsoft', answer.error?.message ?? NO_MAILBOX_SETTINGS)
-  throw new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`)
+  throw new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status }))
 }
 
 const FOLDERS_TTL = 10 * 60_000

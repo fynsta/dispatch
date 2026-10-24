@@ -1,6 +1,7 @@
 import { getAccount, listAccounts, settings, updateSettings } from './accounts.js'
 import * as log from './log.js'
 import { deleteFilter, filters, saveFilter } from './mailbox.js'
+import { t } from './words.js'
 
 // Blocking someone: a filter in every account that sends their mail to Trash, made where the account keeps its filters
 // (Gmail, Outlook, Sieve, or Dispatch for other hosts), so it works with Dispatch closed wherever the host runs it.
@@ -15,7 +16,7 @@ const ids = ({ rules = [], foreign = [] }) => [...rules, ...foreign].map((r) => 
 /** Blocks `address` in every account; answers with the accounts it could not be blocked in, and why. */
 export async function block(address) {
   address = address.trim().toLowerCase()
-  if (!address.includes('@')) throw new Error('That is no address.')
+  if (!address.includes('@')) throw new Error(t('That is no address.'))
   const made = []
   const failed = []
   for (const account of listAccounts()) {

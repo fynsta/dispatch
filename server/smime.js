@@ -12,7 +12,8 @@ import { parseHeaderValue } from 'nodemailer/lib/mime-funcs'
 import * as pkijs from 'pkijs'
 import * as keychain from './keychain.js'
 import { contentOf, decoded, entity, signedParts, valueOf, withContent } from './mime.js'
-import { here } from './system.js'
+import { computer } from './system.js'
+import { language, t } from './words.js'
 
 /**
  * S/MIME: checking the signature of mail that comes signed, opening mail encrypted to a certificate the user has given
@@ -149,7 +150,7 @@ export async function trustedByRoots(chain, at, anchors = [], trusted) {
   }
 }
 
-const day = (date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+const day = (date) => date.toLocaleDateString(language() === 'de' ? 'de' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /**
  * Checks the CMS signature `der` over `content`, or over the content it carries when that is not given, for mail from
@@ -162,7 +163,7 @@ async function checkSignature(der, content, from, anchors) {
     if (info.contentType !== OID.signedData) throw new Error('not signed data')
     signed = new pkijs.SignedData({ schema: info.content })
   } catch {
-    return { result: { ok: false, problem: 'Its signature can’t be read.' } }
+    return { result: { ok: false, problem: t('Its signature can’t be read.') } }
   }
   const carried = content ?? octets(signed.encapContentInfo.eContent)
   let verified
@@ -172,19 +173,19 @@ async function checkSignature(der, content, from, anchors) {
     verified = failure
   }
   const signer = verified?.signerCertificate
-  if (!signer) return { result: { ok: false, problem: 'It was signed with a certificate that isn’t in the message.' }, content: carried }
+  if (!signer) return { result: { ok: false, problem: t('It was signed with a certificate that isn’t in the message.') }, content: carried }
   const leaf = Buffer.from(signer.toSchema().toBER())
   const addresses = addressesOf(leaf)
   const result = { address: addresses[0] ?? null, name: nameIn(leaf), ok: false }
   const problem = (text) => ({ result: { ...result, problem: text }, content: carried })
-  if (!verified.signatureVerified) return problem('It was changed after it was signed.')
+  if (!verified.signatureVerified) return problem(t('It was changed after it was signed.'))
   const cert = new X509Certificate(leaf)
   const at = signingTime(signed.signerInfos[0]) ?? new Date()
-  if (at > new Date(cert.validTo)) return problem(`Its certificate had expired, on ${day(new Date(cert.validTo))}.`)
-  if (at < new Date(cert.validFrom)) return problem('Its certificate wasn’t valid yet when it was signed.')
-  if (from && !addresses.includes(from)) return problem(`It was signed by ${addresses[0] ?? 'someone else'}, not by ${from}.`)
+  if (at > new Date(cert.validTo)) return problem(t('Its certificate had expired, on {day}.', { day: day(new Date(cert.validTo)) }))
+  if (at < new Date(cert.validFrom)) return problem(t('Its certificate wasn’t valid yet when it was signed.'))
+  if (from && !addresses.includes(from)) return problem(addresses[0] ? t('It was signed by {signer}, not by {from}.', { signer: addresses[0], from }) : t('It was signed by someone else, not by {from}.', { from }))
   const others = (signed.certificates ?? []).filter((c) => c instanceof pkijs.Certificate).map((c) => Buffer.from(c.toSchema().toBER())).filter((c) => !c.equals(leaf))
-  if (!(await trusts([leaf, ...others], at, anchors))) return problem(`Its certificate isn’t from an authority ${here} trusts.`)
+  if (!(await trusts([leaf, ...others], at, anchors))) return problem(computer(t('Its certificate isn’t from an authority this Mac trusts.')))
   return { result: { ...result, ok: true }, content: carried, leaf }
 }
 
@@ -210,7 +211,7 @@ const isOurs = (recipient, cert) => {
 /** The content of the CMS EnvelopedData `der`, opened with whichever of `keys` it was encrypted for, or why it can't be. */
 async function decrypt(der, keys) {
   const info = pkijs.ContentInfo.fromBER(arrayBuffer(der))
-  if (info.contentType === OID.authEnvelopedData) return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+  if (info.contentType === OID.authEnvelopedData) return { problem: t('It is encrypted in a way Dispatch can’t open yet.') }
   const enveloped = new pkijs.EnvelopedData({ schema: info.content })
   for (const { certificates, key } of keys) {
     const cert = pkijs.Certificate.fromBER(arrayBuffer(certificates[0]))
@@ -226,11 +227,11 @@ async function decrypt(der, keys) {
       else if (algorithm === OID.rsaesOaep) {
         const params = recipient.keyEncryptionAlgorithm.algorithmParams
         how = `oaep-${params ? HASHES[new pkijs.RSAESOAEPParams({ schema: params }).hashAlgorithm.algorithmId] : 'sha1'}`
-      } else return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+      } else return { problem: t('It is encrypted in a way Dispatch can’t open yet.') }
       try {
         secret = await keychain.decrypt(certificates[0], wrapped, how)
       } catch (error) {
-        return { problem: error.keychain ? error.message : 'It couldn’t be decrypted.' }
+        return { problem: error.keychain ? error.message : t('It couldn’t be decrypted.') }
       }
     } else if (algorithm === OID.rsaEncryption) {
       // Node refuses PKCS #1 v1.5 decryption, which nearly all mail apps encrypt keys with, where its OpenSSL is old.
@@ -240,15 +241,15 @@ async function decrypt(der, keys) {
       const params = recipient.keyEncryptionAlgorithm.algorithmParams
       const hash = params ? HASHES[new pkijs.RSAESOAEPParams({ schema: params }).hashAlgorithm.algorithmId] : 'sha1'
       secret = privateDecrypt({ key: createPrivateKey({ key, format: 'der', type: 'pkcs8' }), padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: hash }, wrapped)
-    } else return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+    } else return { problem: t('It is encrypted in a way Dispatch can’t open yet.') }
     const content = enveloped.encryptedContentInfo
     const cipher = CIPHERS[content.contentEncryptionAlgorithm.algorithmId]
-    if (!cipher) return { problem: 'It is encrypted in a way Dispatch can’t open yet.' }
+    if (!cipher) return { problem: t('It is encrypted in a way Dispatch can’t open yet.') }
     const iv = octets(content.contentEncryptionAlgorithm.algorithmParams)
     const decipher = createDecipheriv(cipher, secret, iv)
     return { content: Buffer.concat([decipher.update(Buffer.from(content.getEncryptedContent())), decipher.final()]) }
   }
-  return { problem: keys.length ? 'It was encrypted for a certificate that isn’t in Dispatch.' : 'It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Advanced.' }
+  return { problem: keys.length ? t('It was encrypted for a certificate that isn’t in Dispatch.') : t('It was encrypted for a certificate, which Dispatch doesn’t have: add yours in Settings → Advanced.') }
 }
 
 /**
@@ -292,7 +293,7 @@ export async function open(source, { keys = [], anchors = [] } = {}) {
         try {
           opened = await decrypt(der, keys)
         } catch {
-          opened = { problem: 'It couldn’t be decrypted.' }
+          opened = { problem: t('It couldn’t be decrypted.') }
         }
         security.encrypted = opened.content ? { ok: true } : { ok: false, problem: opened.problem }
         if (!opened.content) break
@@ -372,12 +373,12 @@ export function unusable(der, at = new Date()) {
   try {
     cert = new X509Certificate(der)
   } catch {
-    return 'can’t be read'
+    return t('can’t be read')
   }
-  if (at > new Date(cert.validTo)) return `expired on ${day(new Date(cert.validTo))}`
-  if (at < new Date(cert.validFrom)) return 'isn’t valid yet'
-  if (cert.publicKey.asymmetricKeyType !== 'rsa') return 'has a kind of key Dispatch can’t encrypt to yet'
-  if (cert.keyUsage && !cert.keyUsage.includes('1.3.6.1.5.5.7.3.4') && !cert.keyUsage.includes('2.5.29.37.0')) return 'isn’t for mail'
+  if (at > new Date(cert.validTo)) return t('expired on {day}', { day: day(new Date(cert.validTo)) })
+  if (at < new Date(cert.validFrom)) return t('isn’t valid yet')
+  if (cert.publicKey.asymmetricKeyType !== 'rsa') return t('has a kind of key Dispatch can’t encrypt to yet')
+  if (cert.keyUsage && !cert.keyUsage.includes('1.3.6.1.5.5.7.3.4') && !cert.keyUsage.includes('2.5.29.37.0')) return t('isn’t for mail')
   return null
 }
 
@@ -417,18 +418,18 @@ export function readIdentity(p12, password) {
   try {
     pfx = forge.pkcs12.pkcs12FromAsn1(forge.asn1.fromDer(forge.util.createBuffer(p12.toString('binary'))), false, password ?? '')
   } catch (error) {
-    throw new Error(/password|MAC|Invalid/i.test(error.message) ? 'That password doesn’t open this file.' : 'This isn’t a certificate file Dispatch can read.')
+    throw new Error(/password|MAC|Invalid/i.test(error.message) ? t('That password doesn’t open this file.') : t('This isn’t a certificate file Dispatch can read.'))
   }
   const der = (asn1) => Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary')
   const bags = (type) => pfx.getBags({ bagType: type })[type] ?? []
   const keyBag = [...bags(forge.pki.oids.pkcs8ShroudedKeyBag), ...bags(forge.pki.oids.keyBag)][0]
-  if (!keyBag) throw new Error('This file has a certificate but not its private key.')
+  if (!keyBag) throw new Error(t('This file has a certificate but not its private key.'))
   const key = keyBag.key ? der(forge.pki.wrapRsaPrivateKey(forge.pki.privateKeyToAsn1(keyBag.key))) : der(keyBag.asn1)
   const certs = bags(forge.pki.oids.certBag).map((bag) => (bag.cert ? der(forge.pki.certificateToAsn1(bag.cert)) : der(bag.asn1)))
   const spki = (k) => k.export({ type: 'spki', format: 'der' })
   const ownKey = spki(createPublicKey(createPrivateKey({ key, format: 'der', type: 'pkcs8' })))
   const leaf = certs.find((c) => spki(new X509Certificate(c).publicKey).equals(ownKey))
-  if (!leaf) throw new Error('This file’s private key doesn’t belong to any certificate in it.')
+  if (!leaf) throw new Error(t('This file’s private key doesn’t belong to any certificate in it.'))
   return { certificates: [leaf, ...certs.filter((c) => !c.equals(leaf))], key, ...describe(leaf) }
 }
 
@@ -464,11 +465,11 @@ export function keychainProblem(der, at = new Date()) {
   try {
     cert = new X509Certificate(der)
   } catch {
-    return 'can’t be read'
+    return t('can’t be read')
   }
-  if (!addressesOf(der).length) return 'isn’t for an email address'
-  if (at > new Date(cert.validTo)) return `expired on ${day(new Date(cert.validTo))}`
-  if (at < new Date(cert.validFrom)) return 'isn’t valid yet'
-  if (cert.keyUsage && !cert.keyUsage.includes(EMAIL_PROTECTION) && !cert.keyUsage.includes(ANY_USE)) return 'isn’t for mail'
+  if (!addressesOf(der).length) return t('isn’t for an email address')
+  if (at > new Date(cert.validTo)) return t('expired on {day}', { day: day(new Date(cert.validTo)) })
+  if (at < new Date(cert.validFrom)) return t('isn’t valid yet')
+  if (cert.keyUsage && !cert.keyUsage.includes(EMAIL_PROTECTION) && !cert.keyUsage.includes(ANY_USE)) return t('isn’t for mail')
   return null
 }

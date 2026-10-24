@@ -2,6 +2,7 @@ import { needsAccess } from './apis.js'
 import { TASKS_SCOPE } from './graph.js'
 import { repeatOf } from './ical.js'
 import { accessToken } from './oauth.js'
+import { phrase, t } from './words.js'
 
 /*
  * The tasks of Microsoft accounts, in Microsoft To Do, through Graph with a token for TASKS_SCOPE of their own, as
@@ -20,7 +21,7 @@ import { accessToken } from './oauth.js'
 
 const GRAPH = 'https://graph.microsoft.com/v1.0'
 const TIMEOUT = 30_000
-const NO_ACCESS = 'Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.'
+const NO_ACCESS = phrase('Dispatch may not see this account’s tasks yet. Sign in again to allow it; at work or school, your organisation’s admin may have to approve it first.')
 const APP = 'Dispatch'
 const EXPAND = { $expand: 'checklistItems,linkedResources' }
 
@@ -55,13 +56,13 @@ async function graph(account, url, { method = 'GET', body, params } = {}) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT),
   }).catch((error) => {
-    throw new Error(error.name === 'TimeoutError' ? 'Microsoft took too long to answer.' : 'Could not reach Microsoft.', { cause: error })
+    throw new Error(error.name === 'TimeoutError' ? t('{host} took too long to answer.', { host: 'Microsoft' }) : t('Could not reach {host}.', { host: 'Microsoft' }), { cause: error })
   })
   const answer = response.status === 204 ? {} : await response.json().catch(() => ({}))
   if (response.ok) return answer
   if (method === 'DELETE' && response.status === 404) return {}
   if (response.status === 403 || response.status === 401) throw needsAccess('microsoft', NO_ACCESS, 'tasks')
-  throw Object.assign(new Error(answer.error?.message ?? `Microsoft answered ${response.status}.`), { status: response.status, code: answer.error?.code })
+  throw Object.assign(new Error(answer.error?.message ?? t('{name} answered {status}.', { name: 'Microsoft', status: response.status })), { status: response.status, code: answer.error?.code })
 }
 
 /** Every page of a listing, and the delta link its last page gives. */

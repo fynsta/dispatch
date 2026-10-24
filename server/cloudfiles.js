@@ -9,6 +9,7 @@ import { isPersonalMicrosoft } from './discover.js'
 import { UPLOAD_SCOPE } from './graph.js'
 import * as log from './log.js'
 import { accessToken, GOOGLE_UPLOAD_SCOPE, hasScope } from './oauth.js'
+import { phrase, t } from './words.js'
 
 const FOLDER = 'Dispatch'
 const DRIVE = 'https://www.googleapis.com/drive/v3/'
@@ -16,8 +17,8 @@ const GRAPH = 'https://graph.microsoft.com/v1.0/'
 // OneDrive takes a file in pieces of a multiple of 320 KiB, up to 60 MiB each.
 export const PIECE = 320 * 1024 * 32
 
-const NO_DRIVE = 'Google hasn’t allowed Dispatch to put files in this account’s Drive.'
-const NO_ONEDRIVE = 'Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.'
+const NO_DRIVE = phrase('Google hasn’t allowed Dispatch to put files in this account’s Drive.')
+const NO_ONEDRIVE = phrase('Microsoft hasn’t allowed Dispatch to put files in this account’s OneDrive.')
 // Gmail's own addresses, which belong to no organisation a link could be kept to.
 const FREE = new Set(['gmail.com', 'googlemail.com'])
 
@@ -26,7 +27,7 @@ const domainOf = (address) => address.split('@').pop().toLowerCase()
 async function answered(response, what) {
   const body = await response.json().catch(() => ({}))
   if (response.ok) return body
-  throw Object.assign(new Error(body.error?.message ?? `${what} answered ${response.status}.`), { status: response.status, body })
+  throw Object.assign(new Error(body.error?.message ?? t('{name} answered {status}.', { name: what, status: response.status })), { status: response.status, body })
 }
 
 const scopeShort = (error) =>
@@ -114,7 +115,7 @@ async function toOneDrive(account, { filename, content }) {
  * `{ link, scope }`, `scope` 'anyone' or 'organization'. Fails with `access` set where the account hasn't allowed it.
  */
 export async function upload(account, file) {
-  if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error('Only Google and Microsoft accounts can share files as links.')
+  if (account.kind !== 'google' && account.kind !== 'microsoft') throw new Error(t('Only Google and Microsoft accounts can share files as links.'))
   const put = account.kind === 'google' ? toDrive : toOneDrive
   const shared = await put(account, file)
   log.info('cloudfiles: shared a file as a link', { account: account.id, provider: account.kind, bytes: file.content.length, scope: shared.scope })

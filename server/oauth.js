@@ -3,6 +3,7 @@ import { getSecret, listAccounts, oauthClients, saveAccount, setSecret } from '.
 import { googleServers, isPersonalMicrosoft, microsoftServers } from './discover.js'
 import { CALENDAR_SCOPE, CONTACTS_SCOPE, CONTACTS_WRITE_SCOPE, FILES_SCOPE, GRAPH_SEND_SCOPE, MAILBOX_SCOPES, PHOTO_SCOPE, PROFILE_SCOPE, TASKS_SCOPE, UPLOAD_SCOPE } from './graph.js'
 import * as log from './log.js'
+import { t } from './words.js'
 
 // Changing Gmail's settings (auto-reply, filters, signatures) takes a scope of its own; reading them, the mail scope does.
 // Signing in asks for it with mail, so a new account can change them at once.
@@ -95,7 +96,7 @@ const tokenKey = (account, scope = '') => `${account.id} ${scope}`
 
 function registration(provider) {
   const client = oauthClients()[provider]
-  if (!client?.clientId) throw new Error(`${PROVIDERS[provider].title} sign-in is not set up yet; the README says how.`)
+  if (!client?.clientId) throw new Error(t('{provider} sign-in is not set up yet; the README says how.', { provider: PROVIDERS[provider].title }))
   return client
 }
 
@@ -146,7 +147,7 @@ export const signInStatus = (state) => signIns.get(state) ?? { status: 'unknown'
  */
 export async function finishSignIn({ state, code, error, error_description }) {
   const signIn = signIns.get(state)
-  if (!signIn) throw new Error('This sign-in has expired. Start it again in Dispatch.')
+  if (!signIn) throw new Error(t('This sign-in has expired. Start it again in Dispatch.'))
   if (error && signIn.fallback) {
     log.info('oauth: refused with everything asked for, asking for mail alone', { provider: signIn.provider, error })
     Object.assign(signIn, { asked: [], fallback: false })
@@ -157,8 +158,8 @@ export async function finishSignIn({ state, code, error, error_description }) {
     if (error === 'access_denied') {
       throw new Error(
         signIn.again
-          ? `${PROVIDERS[signIn.provider].title} hasn't allowed it. At work or school, your organisation's admin may have to approve it first.`
-          : `${PROVIDERS[signIn.provider].title} hasn't given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it's approved.`,
+          ? t('{provider} hasn’t allowed it. At work or school, your organisation’s admin may have to approve it first.', { provider: PROVIDERS[signIn.provider].title })
+          : t('{provider} hasn’t given Dispatch access. If you asked your admin to approve Dispatch, sign in again once you get the email saying it’s approved.', { provider: PROVIDERS[signIn.provider].title }),
       )
     }
     if (error) throw new Error(error_description || error)
@@ -170,7 +171,7 @@ export async function finishSignIn({ state, code, error, error_description }) {
     })
     // Google lets people untick mail too, without which there is no account.
     if (signIn.provider === 'google' && !(tokens.scope ?? '').split(' ').includes(GMAIL_SCOPE)) {
-      throw new Error('Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.')
+      throw new Error(t('Google hasn’t given Dispatch access to your mail, which it needs. Sign in again and allow Dispatch to read, compose and send your email.'))
     }
     const claims = JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64url'))
     const email = (claims.email ?? claims.preferred_username).toLowerCase()
@@ -255,6 +256,6 @@ async function redeem(provider, grant) {
     }),
   })
   const tokens = await response.json()
-  if (!response.ok) throw new Error(tokens.error_description ?? tokens.error ?? 'The sign-in was refused.')
+  if (!response.ok) throw new Error(tokens.error_description ?? tokens.error ?? t('The sign-in was refused.'))
   return tokens
 }

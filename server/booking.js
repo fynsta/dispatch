@@ -98,10 +98,10 @@ export const urlOf = (data, id) => `${data.address}/book/${id}`
  */
 export function makeLink({ length, days, to, calendar }, now = Date.now()) {
   const data = load(now)
-  if (!data.settings) throw Object.assign(new Error('Booking isn’t set up on the server yet.'), { status: 409 })
+  if (!data.settings) throw Object.assign(new Error(t('Booking isn’t set up on the server yet.')), { status: 409 })
   const s = settingsOf(data)
   length = Number(length)
-  if (!s.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw Object.assign(new Error('That isn’t a length a meeting can have.'), { status: 400 })
+  if (!s.lengths.includes(length) && !(length >= 5 && length <= 8 * 60)) throw Object.assign(new Error(t('That isn’t a length a meeting can have.')), { status: 400 })
   const link = {
     id: `o-${randomLetters(6)}`,
     made: new Date(now).toISOString(),
