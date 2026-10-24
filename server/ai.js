@@ -15,7 +15,7 @@ import { here } from './system.js'
 // `families` are the names a model may be given that stand for the newest of each, suggested in Settings, and for
 // Anthropic what each stands for when the list of models can't be had.
 export const PROVIDERS = {
-  anthropic: { name: 'Anthropic', model: 'Opus', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
+  anthropic: { name: 'Anthropic', model: 'Sonnet', quick: 'Haiku', families: { Opus: 'claude-opus-5-5', Sonnet: 'claude-sonnet-5-5', Haiku: 'claude-haiku-5-5', Fable: 'claude-fable-5-1' } },
   openai: { name: 'OpenAI', url: 'https://api.openai.com/v1', families: {} },
   gemini: { name: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta', families: { Pro: null, Flash: null, 'Flash-Lite': null } },
   other: { name: 'the server', families: {} },

@@ -37,7 +37,7 @@ describe('Settings → AI', () => {
 
   it('keeps the key sealed apart from the settings, and shows only its last four characters', () => {
     const state = ai.change({ on: true, provider: 'anthropic', key: ' sk-ant-secret-4f2a ' })
-    expect(state).toMatchObject({ on: true, provider: 'anthropic', model: 'Opus', resolved: { model: 'claude-opus-5-5', quick: 'claude-haiku-5-5' }, key: '4f2a', ready: true })
+    expect(state).toMatchObject({ on: true, provider: 'anthropic', model: 'Sonnet', resolved: { model: 'claude-sonnet-5-5', quick: 'claude-haiku-5-5' }, key: '4f2a', ready: true })
     expect(JSON.stringify(settings())).not.toContain('secret')
     expect(readFileSync(join(userData, 'secrets.json'), 'utf8')).not.toContain('sk-ant')
     expect(dataFile('secrets.json')).toHaveProperty(['ai:anthropic'])
@@ -53,7 +53,7 @@ describe('Settings → AI', () => {
     expect(ai.change({ key: 'sk-oa-2222' })).toMatchObject({ key: '2222', ready: false })
     expect(() => ai.allow()).toThrow('Pick a model')
     expect(ai.change({ model: 'gpt-x' })).toMatchObject({ ready: true })
-    expect(ai.change({ provider: 'anthropic' })).toMatchObject({ key: '1111', model: 'Opus', quick: 'Haiku' })
+    expect(ai.change({ provider: 'anthropic' })).toMatchObject({ key: '1111', model: 'Sonnet', quick: 'Haiku' })
   })
 
   it('needs no key for a server on this Mac, only its address', () => {
@@ -98,9 +98,9 @@ describe('asking', () => {
     const request = asked()
     expect(request.path).toBe('/v1/messages')
     expect(request.headers['x-api-key']).toBe('sk-ant-1')
-    // Opus, which the stub doesn't list, is the newest Opus Dispatch knows.
-    expect(request.body).toMatchObject({ model: 'claude-opus-5-5', system: 'Be brief.', stream: true, output_config: { effort: 'low' } })
-    expect(ai.state().usage).toEqual({ input: 120, output: 4, cost: (120 * 4 + 4 * 20) / 1e6, priced: true, models: [{ model: 'claude-opus-5-5', input: 120, output: 4, cost: (120 * 4 + 4 * 20) / 1e6 }] })
+    // Sonnet, which the stub doesn't list, is the newest Sonnet Dispatch knows.
+    expect(request.body).toMatchObject({ model: 'claude-sonnet-5-5', system: 'Be brief.', stream: true, output_config: { effort: 'low' } })
+    expect(ai.state().usage).toEqual({ input: 120, output: 4, cost: (120 * 2 + 4 * 10) / 1e6, priced: true, models: [{ model: 'claude-sonnet-5-5', input: 120, output: 4, cost: (120 * 2 + 4 * 10) / 1e6 }] })
   })
 
   it('streams from Gemini, its key in its own header', async () => {

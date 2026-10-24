@@ -17,7 +17,7 @@ function open(start: Partial<AiState> = {}, listed?: object) {
   server.on('PUT ai', ({ body }) => {
     const { key, ...changes } = body as Partial<AiState> & { key?: string }
     state = { ...state, ...changes, ...(key !== undefined && { key: key ? key.slice(-4) : null }) }
-    if (changes.provider) state.model = changes.provider === 'anthropic' ? 'Opus' : null
+    if (changes.provider) state.model = changes.provider === 'anthropic' ? 'Sonnet' : null
     state.ready = state.on && Boolean(state.model) && (Boolean(state.key) || state.provider === 'other')
     return state
   })
@@ -48,7 +48,7 @@ describe('Settings → AI', () => {
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Anthropic' })).toHaveAttribute('aria-selected', 'true'))
     // The key and the models are the provider's own, in the tab's panel.
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByRole('combobox', { name: 'Model' }))
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('Opus')
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('Sonnet')
     fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'sk-ant-secret-4f2a' } })
     fireEvent.keyDown(screen.getByLabelText('Key'), { key: 'Enter' })
     expect(await screen.findByText('…4f2a')).toBeInTheDocument()
