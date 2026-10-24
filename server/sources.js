@@ -200,7 +200,7 @@ function kept(account, path, at, split, oldest, size = PAGE) {
   const after = key ? { date: key.slice(0, key.lastIndexOf(' ')), uid: Number(key.slice(key.lastIndexOf(' ') + 1)) } : null
   const { messages, left } = cache.pageAfter(account.id, path, after, size, split, oldest)
   const last = messages.at(-1)
-  return { messages, next: left ? `cache:${last.date} ${last.uid}` : null, left }
+  return { messages, next: left ? `cache:${last.woke ?? last.date} ${last.uid}` : null, left }
 }
 
 /**

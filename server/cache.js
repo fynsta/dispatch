@@ -703,21 +703,37 @@ export function page(accountId, path, offset, limit, split) {
 
 /**
  * The messages of a folder newest first, or with `oldest` oldest first, `limit` of them after the message `after`
- * ({ date, uid }) or from the first, as the list shows them, and how many come after them; with `split`, only those in
- * the splits of the inbox it names (see `homeIn`). The list's pages go by the last message rather than by how many came
- * before, as mail moved out of the folder since would make a count skip as many.
+ * ({ date, uid }, or a message as the list shows it) or from the first, as the list shows them, and how many come after
+ * them; with `split`, only those in the splits of the inbox it names (see `homeIn`). The list's pages go by the last
+ * message rather than by how many came before, as mail moved out of the folder since would make a count skip as many.
+ * A message back from snoozing goes by when it came back, as new mail would, so it is on the first page however old it is.
  */
 export function pageAfter(accountId, path, after, limit, split, oldest = false) {
   if (!db) return { messages: [], left: 0 }
   const { sql, params } = split ? homeIn(split) : { sql: '1', params: [] }
-  const beyond = (at) => (at ? { sql: `(date, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [at.date, at.uid] } : { sql: '1', params: [] })
+  const when = wokeOrDate(accountId, path)
+  const beyond = (at) => (at ? { sql: `(${when.sql}, uid) ${oldest ? '>' : '<'} (?, ?)`, params: [...when.params, at.woke ?? at.date, at.uid] } : { sql: '1', params: [] })
   const from = beyond(after)
+  const order = oldest ? 'ASC' : 'DESC'
   const rows = db
-    .prepare(`SELECT * FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${from.sql} ORDER BY ${oldest ? 'date ASC, uid ASC' : 'date DESC, uid DESC'} LIMIT ?`)
-    .all(accountId, path, ...params, ...from.params, limit)
-  const rest = rows.length === limit ? beyond(rows.at(-1)) : null
+    .prepare(`SELECT * FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${from.sql} ORDER BY ${when.sql} ${order}, uid ${order} LIMIT ?`)
+    .all(accountId, path, ...params, ...from.params, ...when.params, limit)
+  const messages = withWoke(accountId, rows.map(summary))
+  const rest = rows.length === limit ? beyond(messages.at(-1)) : null
   const left = rest ? db.prepare(`SELECT count(*) AS n FROM messages WHERE account = ? AND folder = ? AND (${sql}) AND ${rest.sql}`).get(accountId, path, ...params, ...rest.params).n : 0
-  return { messages: withWoke(accountId, rows.map(summary)), left }
+  return { messages, left }
+}
+
+/** What a folder's list goes by, as SQL: when a message came back from snoozing (see `withWoke`), else its date. */
+function wokeOrDate(accountId, path) {
+  const list = woken().filter((w) => w.accountId === accountId && w.folder === path && w.messageId)
+  if (!list.length) return { sql: 'date', params: [] }
+  const at = new Map()
+  for (const w of list) if (!(at.get(w.messageId) > w.at)) at.set(w.messageId, w.at)
+  return {
+    sql: `coalesce(CASE message_id ${[...at].map(() => 'WHEN ? THEN ?').join(' ')} END, date)`,
+    params: [...at].flat(),
+  }
 }
 
 /**

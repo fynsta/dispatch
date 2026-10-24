@@ -100,6 +100,23 @@ describe('the copy of mail', () => {
     expect(cache.page('a', 'INBOX', 0, 50)[0].woke).toBe('2026-10-20T08:00:00.000Z')
   })
 
+  it('lists a message back from snoozing at the top, by when it came back, however old it is', () => {
+    cache.put('a', 'INBOX', Array.from({ length: 60 }, (_, i) => record({ uid: i + 1, date: new Date(Date.UTC(2026, 8, 1) + i * 3600_000).toISOString() })))
+    // The oldest of them, from below the first page, woke after the newest came.
+    addWoken({ accountId: 'a', folder: 'INBOX', messageId: '<m1@example.com>', at: '2026-10-20T08:00:00.000Z' })
+    const first = cache.pageAfter('a', 'INBOX', null, 50)
+    expect(first.messages[0]).toMatchObject({ uid: 1, woke: '2026-10-20T08:00:00.000Z' })
+    expect(first.messages.slice(1, 3).map((m) => m.uid)).toEqual([60, 59])
+    expect(first.left).toBe(10)
+    const second = cache.pageAfter('a', 'INBOX', first.messages.at(-1), 50)
+    expect(second.messages.map((m) => m.uid)).toEqual([11, 10, 9, 8, 7, 6, 5, 4, 3, 2])
+    expect(second.left).toBe(0)
+    // Oldest first, it comes last.
+    const oldest = cache.pageAfter('a', 'INBOX', null, 59, undefined, true)
+    expect(oldest.messages.map((m) => m.uid)).toEqual(Array.from({ length: 59 }, (_, i) => i + 2))
+    expect(cache.pageAfter('a', 'INBOX', oldest.messages.at(-1), 59, undefined, true).messages.map((m) => m.uid)).toEqual([1])
+  })
+
   it('sets flags, and counts what changed', () => {
     cache.put('a', 'INBOX', [record({ uid: 1, seen: false }), record({ uid: 2, seen: true })])
     expect(cache.setFlag('a', 'INBOX', [1, 2], '\\Seen', true)).toBe(1)
