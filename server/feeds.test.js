@@ -365,6 +365,16 @@ describe('feed items as messages', () => {
     expect((await feeds.message(two.uid)).html).toBe('<a>Comments</a>')
   })
 
+  it('keeps an item that is a picture, as a comic is, rather than a page that does not show it', async () => {
+    const db = new DatabaseSync(join(dir, 'feeds.db'))
+    const [three] = feeds.page('INBOX').messages
+    db.prepare("UPDATE items SET html = '<img src=\"https://imgs.example/comics/3.png\" alt=\"\">', text = '' WHERE uid = ?").run(three.uid)
+    db.close()
+    const words = 'Comics I enjoy, and where to find them on the web. '.repeat(20)
+    pages['/posts/3'] = { type: 'text/html', body: `<html><head><title>Post 3</title></head><body><article><img src="/ads/1.png"><p>${words}</p><p>${words}</p></article></body></html>` }
+    expect((await feeds.message(three.uid)).html).toBe('<img src="https://imgs.example/comics/3.png" alt="">')
+  })
+
   it('tries the page again the next time when it could not be reached', async () => {
     const db = new DatabaseSync(join(dir, 'feeds.db'))
     const [three] = feeds.page('INBOX').messages
@@ -584,6 +594,34 @@ describe('the database', () => {
     expect(db.prepare('SELECT key, article IS NOT NULL AS kept, text FROM items ORDER BY key').all().map((r) => ({ ...r }))).toEqual([
       { key: 'a', kept: 0, text: feed },
       { key: 'b', kept: 1, text: `${feed} and more` },
+    ])
+    db.close()
+  })
+
+  it('forgets articles kept that lack the pictures the feed sent, and keeps the others', () => {
+    feeds.close()
+    const file = join(mkdtempSync(join(tmpdir(), 'dispatch-feeds-')), 'feeds.db')
+    const old = new DatabaseSync(file)
+    old.exec(`CREATE TABLE feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT, etag TEXT, last_modified TEXT,
+      checked TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT, added TEXT NOT NULL, icon BLOB, icon_type TEXT, icon_checked TEXT);
+      CREATE TABLE items (uid INTEGER PRIMARY KEY AUTOINCREMENT, feed TEXT NOT NULL, key TEXT NOT NULL,
+        title TEXT NOT NULL, author TEXT, date TEXT NOT NULL, link TEXT, html TEXT, text TEXT NOT NULL,
+        seen INTEGER NOT NULL DEFAULT 0, starred INTEGER NOT NULL DEFAULT 0, gone INTEGER NOT NULL DEFAULT 0, article TEXT, article_checked TEXT,
+        UNIQUE (feed, key));
+      CREATE INDEX items_by_date ON items (gone, date DESC, uid DESC);
+      CREATE INDEX items_by_feed ON items (feed, gone, date DESC, uid DESC);
+      CREATE VIRTUAL TABLE item_text USING fts5 (title, author, text, content = 'items', content_rowid = 'uid', tokenize = 'unicode61 remove_diacritics 2');
+      INSERT INTO feeds (id, url, title, added) VALUES ('f1', 'https://news.example/feed', 'News', '2026-10-01T00:00:00Z');
+      INSERT INTO items (feed, key, title, date, html, text, article, article_checked) VALUES
+        ('f1', 'a', 'Forms of Water', '2026-10-01T00:00:00Z', '<img src="https://imgs.example/a.png">', 'Comics I enjoy', '<p>Comics I enjoy</p>', '2026-10-01T00:00:00Z'),
+        ('f1', 'b', 'Another', '2026-10-02T00:00:00Z', '<img src="https://imgs.example/b.png">', 'The comic and more', '<img src="https://imgs.example/b.png"><p>The comic and more</p>', '2026-10-02T00:00:00Z');
+      PRAGMA user_version = 6;`)
+    old.close()
+    feeds.open(join(file, '..'))
+    const db = new DatabaseSync(file)
+    expect(db.prepare('SELECT key, article IS NOT NULL AS kept, text FROM items ORDER BY key').all().map((r) => ({ ...r }))).toEqual([
+      { key: 'a', kept: 0, text: '' },
+      { key: 'b', kept: 1, text: 'The comic and more' },
     ])
     db.close()
   })

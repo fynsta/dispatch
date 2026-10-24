@@ -19,7 +19,7 @@ import { feedLinks, iconLinks, isAbout, readArticle, readFeed, readOpml, textFro
  */
 
 export const ID = 'feeds'
-const VERSION = 6
+const VERSION = 7
 const SCHEMA = `
   CREATE TABLE feeds (
     id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site_url TEXT,
@@ -84,6 +84,13 @@ const MIGRATIONS = [
   'ALTER TABLE feeds ADD COLUMN folder TEXT;',
   // 6: folders of their own, so that one can be made empty and stays so.
   'CREATE TABLE folders (name TEXT PRIMARY KEY COLLATE NOCASE); INSERT OR IGNORE INTO folders SELECT DISTINCT folder FROM feeds WHERE folder IS NOT NULL;',
+  // 7: an article kept that lacks the pictures the feed sent, as a page in place of a comic, goes, and the item says what the feed sent.
+  (db) => {
+    const forget = db.prepare('UPDATE items SET article = NULL, text = ?, article_checked = NULL WHERE uid = ?')
+    for (const row of db.prepare('SELECT uid, link, html, article FROM items WHERE article IS NOT NULL').all()) {
+      if (!showsPictures({ html: row.article }, row)) forget.run(textFromHtml(row.html ?? ''), row.uid)
+    }
+  },
 ]
 
 // A feed is fetched this often, and after failing it waits twice as long each time, up to a day.
@@ -717,6 +724,19 @@ export async function message(uid, { peek = false } = {}) {
   }
 }
 
+/** Whether the article has the pictures the feed sent for the item: a comic is its picture, and a page that lacks it is not the comic. */
+function showsPictures(article, row) {
+  const absolute = (src) => {
+    try {
+      return new URL(src, row.link).href
+    } catch {
+      return src
+    }
+  }
+  const sent = [...(row.html ?? '').matchAll(/<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => absolute(m[1] ?? m[2]))
+  return sent.every((src) => article.html.includes(src))
+}
+
 // Articles being fetched, by item, so that opening one while it is fetched ahead waits for that rather than fetching again.
 const fetching = new Map()
 
@@ -731,7 +751,7 @@ function fetchArticle(row) {
         const page = await get(row.link, { accept: ACCEPT_PAGE })
         const article = readArticle(page.body, page.url)
         // What a page that is not the item's own has as its article is something else, and the feed's item stays.
-        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row)
+        const more = article && article.text.length > row.text.length * LONGER && isAbout(article, row) && showsPictures(article, row)
         const now = new Date().toISOString()
         if (more) data().prepare('UPDATE items SET article = ?, text = ?, article_checked = ? WHERE uid = ?').run(article.html, article.text, now, row.uid)
         else data().prepare('UPDATE items SET article_checked = ? WHERE uid = ?').run(now, row.uid)
