@@ -315,4 +315,55 @@ describe('repeating in To Do', () => {
       ['2026-10-30', false],
     ])
   })
+
+  // Graph's recurrencePattern and recurrenceRange, as its documentation has them.
+  const range = (more = {}) => ({ type: 'noEnd', startDate: '2026-10-23', recurrenceTimeZone: 'UTC', ...more })
+  const patterns = [
+    ['Gym', { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday', 'friday'], firstDayOfWeek: 'sunday', index: 'first', month: 0, dayOfMonth: 0 }, range(), 'FREQ=WEEKLY;BYDAY=MO,WE,FR'],
+    ['Standup', { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], firstDayOfWeek: 'sunday' }, range({ type: 'numbered', numberOfOccurrences: 20 }), 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=20'],
+    ['Payroll', { type: 'weekly', interval: 2, daysOfWeek: ['thursday'], firstDayOfWeek: 'monday' }, range({ type: 'endDate', endDate: '2026-12-31' }), 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TH;WKST=MO;UNTIL=20261231'],
+    ['Rent', { type: 'absoluteMonthly', interval: 1, dayOfMonth: 15, daysOfWeek: [], index: 'first', month: 0 }, range(), 'FREQ=MONTHLY;BYMONTHDAY=15'],
+    ['Breakfast', { type: 'relativeMonthly', interval: 1, daysOfWeek: ['monday'], index: 'first' }, range(), 'FREQ=MONTHLY;BYDAY=1MO'],
+    ['Invoices', { type: 'relativeMonthly', interval: 1, daysOfWeek: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], index: 'last' }, range(), 'FREQ=MONTHLY;BYDAY=SU,MO,TU,WE,TH,FR,SA;BYSETPOS=-1'],
+    ['Taxes', { type: 'absoluteYearly', interval: 1, month: 3, dayOfMonth: 15 }, range(), 'FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=15'],
+    ['Thanksgiving', { type: 'relativeYearly', interval: 1, month: 11, daysOfWeek: ['thursday'], index: 'fourth' }, range(), 'FREQ=YEARLY;BYMONTH=11;BYDAY=4TH'],
+    ['Water', { type: 'daily', interval: 3, daysOfWeek: [], firstDayOfWeek: 'sunday', index: 'first', month: 0, dayOfMonth: 0 }, range(), 'FREQ=DAILY;INTERVAL=3'],
+  ]
+
+  it('reads the days, the place in the month and the end of To Do’s patterns', async () => {
+    const account = saveAccount({ kind: 'microsoft', name: 'Me', email: `q-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+    fake.addMicrosoft('me', { name: 'Tasks', tasks: patterns.map(([title, pattern, range]) => ({ title, due: '2026-10-23', recurrence: { pattern, range } })) })
+    await tasks.refreshNow(account.id)
+    expect(patterns.map(([title]) => [title, named(title).repeat])).toEqual(patterns.map(([title, , , rule]) => [title, rule]))
+  })
+
+  it('writes a whole rule back as the pattern it was read from', async () => {
+    const account = saveAccount({ kind: 'microsoft', name: 'Me', email: `w-${Math.random()}@outlook.com`, tasks: true, imap: { host: 'outlook.office365.com', port: 993 }, smtp: { host: 'smtp.office365.com', port: 587 } })
+    fake.addMicrosoft('me', { name: 'Tasks', tasks: [{ title: 'Chore', due: '2026-10-23' }] })
+    await tasks.refreshNow(account.id)
+    const chore = named('Chore')
+    const todo = () => fake.microsoft.get('me').tasks.get(fake.microsoft.get('me').lists[0].id)[0].recurrence
+    const pick = ({ type, interval, daysOfWeek, dayOfMonth, month, index, firstDayOfWeek }) => Object.fromEntries(Object.entries({ type, interval, daysOfWeek, dayOfMonth, month, index, firstDayOfWeek }).filter(([, v]) => v !== undefined))
+    for (const [, pattern, given, rule] of patterns) {
+      await tasks.change(chore.id, { repeat: rule })
+      expect(named('Chore').repeat).toBe(rule)
+      const { daysOfWeek, dayOfMonth, month, index, firstDayOfWeek, ...rest } = pick(pattern)
+      const written = pick(todo().pattern)
+      expect(written).toMatchObject(rest)
+      if (daysOfWeek?.length) expect(written.daysOfWeek).toEqual(daysOfWeek)
+      if (pattern.type.includes('Monthly') || pattern.type.includes('Yearly')) {
+        if (pattern.type.startsWith('absolute')) expect(written.dayOfMonth).toBe(dayOfMonth)
+        else expect(written.index).toBe(index)
+      }
+      if (pattern.type.includes('Yearly')) expect(written.month).toBe(month)
+      if (rule.includes('WKST')) expect(written.firstDayOfWeek).toBe(firstDayOfWeek)
+      const { recurrenceTimeZone, ...end } = given
+      expect(todo().range).toEqual(end)
+    }
+    // Every weekday, as Dispatch reads it from CalDAV, is a weekly pattern in To Do; the last day of the month a relative one.
+    await tasks.change(chore.id, { repeat: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR' })
+    expect(todo().pattern).toMatchObject({ type: 'weekly', interval: 1, daysOfWeek: ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] })
+    await tasks.change(chore.id, { repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' })
+    expect(todo().pattern).toMatchObject({ type: 'relativeMonthly', index: 'last', daysOfWeek: ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] })
+  })
 })

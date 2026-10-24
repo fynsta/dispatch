@@ -47,7 +47,8 @@ export function fakeTasks({ now = () => new Date() } = {}) {
 
   /**
    * Adds a list to an account's To Do: { name, flagged, tasks: [{ title, notes, due, done, important, steps: [{ title,
-   * done }], messageId, subject }] }; `flagged` makes it Flagged email. Returns the list's ID.
+   * done }], messageId, subject, recurrence }] }, `recurrence` as Graph gives it; `flagged` makes it Flagged email.
+   * Returns the list's ID.
    */
   function addMicrosoft(email, { name, flagged = false, tasks = [] }) {
     const account = of(microsoft, email)
@@ -64,6 +65,7 @@ export function fakeTasks({ now = () => new Date() } = {}) {
         status: t.done ? 'completed' : 'notStarted',
         ...(t.done && { completedDateTime: { dateTime: now().toISOString().replace('Z', '0000'), timeZone: 'UTC' } }),
         ...(t.due && { dueDateTime: { dateTime: `${t.due}T00:00:00.0000000`, timeZone: 'UTC' } }),
+        ...(t.recurrence && { recurrence: t.recurrence }),
         createdDateTime: now().toISOString(),
         lastModifiedDateTime: now().toISOString(),
         checklistItems: (t.steps ?? []).map((s) => ({ id: id('mc'), displayName: s.title, isChecked: Boolean(s.done), createdDateTime: now().toISOString() })),

@@ -1,5 +1,6 @@
 import { needsAccess } from './apis.js'
 import { TASKS_SCOPE } from './graph.js'
+import { repeatOf } from './ical.js'
 import { accessToken } from './oauth.js'
 
 /*
@@ -104,7 +105,7 @@ function taskOf(t) {
     done: t.status === 'completed' ? (instant(t.completedDateTime) ?? t.lastModifiedDateTime ?? new Date().toISOString()) : null,
     created: t.createdDateTime ?? new Date().toISOString(),
     remind: t.isReminderOn ? instant(t.reminderDateTime) : null,
-    repeat: ruleOf(t.recurrence?.pattern),
+    repeat: ruleOf(t.recurrence, t.dueDateTime?.dateTime?.slice(0, 10)),
     messageId: mail?.externalId ?? null,
     subject: mail?.displayName ?? null,
     hasFiles: t.hasAttachments === true,
@@ -187,22 +188,74 @@ export async function download(account, list, task, remote) {
 const PATTERNS = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'absoluteMonthly', YEARLY: 'absoluteYearly' }
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
-/** To Do's recurrence pattern as an RRULE of FREQ and INTERVAL; null for none. A relative month or year is its kind. */
-function ruleOf(pattern) {
+// iCalendar's weekdays in DAYS' order; and Graph's weekIndex as BYSETPOS counts.
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const INDEX = { first: 1, second: 2, third: 3, fourth: 4, last: -1 }
+
+/**
+ * To Do's recurrence (Graph's recurrencePattern and recurrenceRange) as an RRULE, as repeatOf keeps one: how often, the
+ * weekdays of a weekly one, the day of the month, or the first to fourth or last of some weekdays (relativeMonthly, as
+ * "BYDAY=1MO"), the month of a yearly one, and its end, a day (UNTIL) or a number of times (COUNT). Null for none.
+ * The one day the task is due on anyway, as To Do keeps every pattern, is left to it: every week, not every Friday.
+ */
+function ruleOf(recurrence, due) {
+  const pattern = recurrence?.pattern
   const freq = { daily: 'DAILY', weekly: 'WEEKLY', absoluteMonthly: 'MONTHLY', relativeMonthly: 'MONTHLY', absoluteYearly: 'YEARLY', relativeYearly: 'YEARLY' }[pattern?.type]
   if (!freq) return null
-  return `FREQ=${freq}${pattern.interval > 1 ? `;INTERVAL=${pattern.interval}` : ''}`
+  const on = due ? new Date(`${due}T00:00:00`) : null
+  const parts = [`FREQ=${freq}`]
+  if (pattern.interval > 1) parts.push(`INTERVAL=${pattern.interval}`)
+  const days = (pattern.daysOfWeek ?? []).map((d) => WEEKDAYS[DAYS.indexOf(String(d).toLowerCase())]).filter(Boolean)
+  const dueDay = pattern.type === 'absoluteYearly' ? on?.getMonth() + 1 === pattern.month && on?.getDate() === pattern.dayOfMonth : pattern.type === 'absoluteMonthly' && on?.getDate() === pattern.dayOfMonth
+  if (pattern.type.endsWith('Yearly') && pattern.month >= 1 && pattern.month <= 12 && !dueDay) parts.push(`BYMONTH=${pattern.month}`)
+  if (pattern.type.startsWith('absolute') && pattern.dayOfMonth >= 1 && !dueDay) parts.push(`BYMONTHDAY=${pattern.dayOfMonth}`)
+  if (pattern.type === 'weekly' && days.length && !(days.length === 1 && on && WEEKDAYS[on.getDay()] === days[0])) parts.push(`BYDAY=${days.join(',')}`)
+  if (pattern.type.startsWith('relative') && days.length) {
+    const at = INDEX[pattern.index] ?? 1
+    parts.push(...(days.length === 1 ? [`BYDAY=${at}${days[0]}`] : [`BYDAY=${days.join(',')}`, `BYSETPOS=${at}`]))
+  }
+  // The first day of the week only tells which weeks count, as every other week does.
+  const first = WEEKDAYS[DAYS.indexOf(String(pattern.firstDayOfWeek ?? '').toLowerCase())]
+  if (pattern.type === 'weekly' && pattern.interval > 1 && first) parts.push(`WKST=${first}`)
+  const range = recurrence.range
+  if (range?.type === 'numbered' && range.numberOfOccurrences > 0) parts.push(`COUNT=${range.numberOfOccurrences}`)
+  if (range?.type === 'endDate' && /^\d{4}-\d{2}-\d{2}$/.test(range.endDate ?? '')) parts.push(`UNTIL=${range.endDate.replaceAll('-', '')}`)
+  return repeatOf(parts.join(';'))
 }
 
-/** A rule as To Do's recurrence, from the day the task is due, or today: the weekday, the month's day and the month it falls on. */
+/**
+ * A rule as To Do's recurrence, its days and its end as the rule has them, or else from the day the task is due, or today:
+ * the weekday, the month's day and the month it falls on. What To Do has no pattern for (every weekday, as a daily rule
+ * gives it) is the weekly pattern that repeats as it, and the last day of a month the last of any day of the week.
+ */
 function recurrenceOf(rule, due) {
-  const [, freq, interval = '1'] = rule.match(/^FREQ=(\w+)(?:;INTERVAL=(\d+))?/)
+  const parts = Object.fromEntries(rule.split(';').map((p) => p.toUpperCase().split('=')))
+  const freq = parts.FREQ
   const day = due ? (due.length === 10 ? new Date(`${due}T00:00:00`) : new Date(due)) : new Date()
-  const pattern = { type: PATTERNS[freq], interval: Number(interval) }
-  if (freq === 'WEEKLY') pattern.daysOfWeek = [DAYS[day.getDay()]]
-  if (freq === 'MONTHLY' || freq === 'YEARLY') pattern.dayOfMonth = day.getDate()
-  if (freq === 'YEARLY') pattern.month = day.getMonth() + 1
-  return { pattern, range: { type: 'noEnd', startDate: day.toLocaleDateString('sv') } }
+  const byday = (parts.BYDAY ?? '').split(',').map((d) => d.match(/^([+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$/)).filter(Boolean)
+  const days = byday.map((m) => DAYS[WEEKDAYS.indexOf(m[2])])
+  const position = Number(byday.find((m) => m[1])?.[1] ?? parts.BYSETPOS ?? NaN)
+  const index = Object.keys(INDEX).find((name) => INDEX[name] === position)
+  const monthDay = Number(parts.BYMONTHDAY ?? NaN)
+  const pattern = { type: PATTERNS[freq], interval: Number(parts.INTERVAL ?? 1) }
+  if (freq === 'DAILY' && days.length) pattern.type = 'weekly'
+  if (pattern.type === 'weekly') pattern.daysOfWeek = days.length ? days : [DAYS[day.getDay()]]
+  if (freq === 'MONTHLY' || freq === 'YEARLY') {
+    const relative = index && days.length ? { index, daysOfWeek: days } : monthDay === -1 ? { index: 'last', daysOfWeek: DAYS } : null
+    if (relative) Object.assign(pattern, { type: freq === 'MONTHLY' ? 'relativeMonthly' : 'relativeYearly' }, relative)
+    else pattern.dayOfMonth = monthDay >= 1 && monthDay <= 31 ? monthDay : day.getDate()
+  }
+  if (freq === 'YEARLY') pattern.month = /^\d+$/.test(parts.BYMONTH ?? '') ? Number(parts.BYMONTH) : day.getMonth() + 1
+  if (parts.WKST && WEEKDAYS.includes(parts.WKST)) pattern.firstDayOfWeek = DAYS[WEEKDAYS.indexOf(parts.WKST)]
+  const range = { type: 'noEnd', startDate: day.toLocaleDateString('sv') }
+  const until = parts.UNTIL?.match(/^(\d{4})(\d{2})(\d{2})(T\d{6}Z?)?$/)
+  if (parts.COUNT) Object.assign(range, { type: 'numbered', numberOfOccurrences: Number(parts.COUNT) })
+  else if (until) {
+    // An UNTIL at a time in UTC ends on the day it is here.
+    const end = until[4]?.endsWith('Z') ? new Date(`${until[1]}-${until[2]}-${until[3]}T${until[4].slice(1, 3)}:${until[4].slice(3, 5)}:${until[4].slice(5, 7)}Z`).toLocaleDateString('sv') : `${until[1]}-${until[2]}-${until[3]}`
+    Object.assign(range, { type: 'endDate', endDate: end })
+  }
+  return { pattern, range }
 }
 
 /** Graph's fields for what a task is given. */

@@ -193,7 +193,8 @@ told of, a server still away stops it, and the lists are then fetched whole. Fil
    once the rule has run out; a monthly one from the 29th to the 31st keeps to its day after a shorter month
    (`anchored`, as BYMONTHDAY=-1 or BYSETPOS=-1), its reminder moved as far and its steps
    undone, and the one done repeats no more; Z takes both back. CalDAV keeps it as an RRULE with a DTSTART of the day it
-   is due; To Do as its recurrence pattern, and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
+   is due; To Do as its recurrence pattern, its weekdays, first to fourth or last weekday, month, day and end read and
+   written as the same rule (`ruleOf`, `recurrenceOf` in `mstodo.js`), and makes the next one itself; Google keeps none. And ⌘J → *Suggest tasks*:
    the quick model lists what the conversation asks of you (see AI.md), `↵` making each, linked to it, `Tab` changing
    it first. Demo driver `tasks-more.js`.
 
