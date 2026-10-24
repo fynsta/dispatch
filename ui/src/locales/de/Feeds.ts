@@ -24,6 +24,7 @@ export default {
   'Opens its page': 'Öffnet seine Seite',
   'Opening its page marks it read. Either way, ↵ reads it here and ⇧O opens its page.': 'Seine Seite zu öffnen markiert ihn als gelesen. So oder so liest ↵ ihn hier, und ⇧O öffnet seine Seite.',
   'An item’s page, opened with ⇧O, a click or its link, waits in the browser while you go on through the list.': 'Die Seite eines Beitrags, mit ⇧O, einem Klick oder seinem Link geöffnet, wartet im Browser, während du die Liste weiter durchgehst.',
+  'Chrome doesn’t allow this: it comes forward with each page it opens.': 'Chrome lässt das nicht zu: Es kommt mit jeder Seite, die es öffnet, nach vorne.',
   'Right-click a feed in the sidebar to rename it, move it to a folder, fetch it now or unsubscribe from it.': 'Klicke mit der rechten Maustaste auf einen Feed in der Seitenleiste, um ihn umzubenennen, in einen Ordner zu legen, jetzt zu laden oder abzubestellen.',
   'Newest first': 'Neueste zuerst',
   'Oldest first': 'Älteste zuerst',

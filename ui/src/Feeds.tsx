@@ -24,6 +24,7 @@ export function FeedSettings({
   onTurn,
   behind,
   onBehind,
+  browser,
   order,
   onOrder,
   click,
@@ -36,6 +37,8 @@ export function FeedSettings({
   /** Whether items' pages open behind Dispatch; without `onBehind`, as outside the Mac app, there is no choosing. */
   behind: boolean
   onBehind?: (behind: boolean) => void
+  /** The default browser's name: Chrome comes forward with each page whatever it is asked, which is said here. */
+  browser?: string | null
   /** The order items list in. */
   order: ListOrder
   onOrder: (order: ListOrder) => void
@@ -80,6 +83,7 @@ export function FeedSettings({
         <>
           <Switch label={t('Open pages behind Dispatch')} checked={behind} onChange={onBehind} />
           <Hint>{shown(t('An item’s page, opened with ⇧O, a click or its link, waits in the browser while you go on through the list.'))}</Hint>
+          {/^Google Chrome/.test(browser ?? '') && <Hint>{t('Chrome doesn’t allow this: it comes forward with each page it opens.')}</Hint>}
         </>
       )}
       {on && <Following onSubscribe={onSubscribe} onChanged={onChanged} />}

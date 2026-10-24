@@ -175,6 +175,24 @@ describe('feeds', () => {
     await toasted('Feed items can’t be snoozed.')
   })
 
+  it('says beside Open pages behind Dispatch that Chrome comes forward anyway, where it is the browser', async () => {
+    const server = withFeed()
+    Object.assign(server.desktop, { open: true, browser: 'Google Chrome' })
+    await start(server)
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Feed settings' }))
+    await screen.findByRole('switch', { name: 'Open pages behind Dispatch' })
+    expect(screen.getByText(/Chrome doesn’t allow this/)).toBeTruthy()
+  })
+
+  it('says nothing of Chrome with another browser', async () => {
+    const server = withFeed()
+    Object.assign(server.desktop, { open: true, browser: 'Safari' })
+    await start(server)
+    fireEvent.click(within(sidebar()!).getByRole('button', { name: 'Feed settings' }))
+    await screen.findByRole('switch', { name: 'Open pages behind Dispatch' })
+    expect(screen.queryByText(/Chrome/)).toBeNull()
+  })
+
   it('opens an item’s page with ⇧O, from the list or reading it, and behind Dispatch once Settings says so', async () => {
     const server = withFeed()
     server.desktop.open = true

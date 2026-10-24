@@ -168,7 +168,7 @@ const NOT_YET = {
 }
 
 /** What the app offers beyond the browser; see /api/desktop. */
-type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean }
+type Desktop = { quickLook: boolean; mailApp: 'default' | 'other' | null; login: boolean | null; updates?: Updates | null; print: boolean; pdf: boolean; windows: boolean; filesKey?: string; open: boolean; keyring: boolean; saveAll?: boolean; spotlight?: boolean; handoff?: boolean; browser?: string | null }
 
 // The folders the Go to shortcuts go to, by their role.
 const GO_TO: Record<string, string> = {
@@ -2559,6 +2559,7 @@ export function App() {
               on={settings.feeds === true}
               onTurn={feedOps.turnFeeds}
               behind={settings.feedsBehind === true}
+              browser={desktop.browser ?? null}
               order={settings.feedOrder ?? 'newest'}
               onOrder={(feedOrder) => saveSettings({ feedOrder })}
               click={settings.feedClick ?? 'read'}

@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => {
   fake.app = {
     setName: vi.fn(),
     whenReady: () => Promise.resolve(),
+    getApplicationInfoForProtocol: vi.fn(async () => ({ name: 'Google Chrome', path: '/Applications/Google Chrome.app' })),
     on: vi.fn((event, handler) => (fake.appHandlers[event] = handler)),
     quit: vi.fn(),
     dock: { hide: vi.fn(), setBadge: vi.fn() },
@@ -265,6 +266,13 @@ describe('starting', () => {
 
     fake.options.desktop.open('https://blog.example/other', { behind: false })
     expect(fake.shell.openExternal).toHaveBeenLastCalledWith('https://blog.example/other')
+  })
+
+  it('names the default browser, which Settings → Feeds speaks of, and nothing where there is none', async () => {
+    await launch()
+    expect(await fake.options.desktop.browser()).toBe('Google Chrome')
+    fake.app.getApplicationInfoForProtocol.mockRejectedValueOnce(new Error('none'))
+    expect(await fake.options.desktop.browser()).toBeNull()
   })
 
   it('opens sign-in pages in the browser', async () => {

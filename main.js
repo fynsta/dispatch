@@ -811,6 +811,8 @@ app.whenReady().then(async () => {
           chooseFolder,
           // Behind, the page opens in the browser without bringing it forward, and Dispatch keeps the keyboard.
           open: (url, { behind }) => (behind ? openBehind(url) : shell.openExternal(url)),
+          // The default browser's name: Chrome comes forward despite being asked not to, which Settings → Feeds says.
+          browser: () => app.getApplicationInfoForProtocol('https://').then(({ name }) => name, () => null),
           windows: { open: openDraft, close: closeDraft, main: () => mainWindows().length || openWindow(), view: (id, link) => openWindow({ id, link, told: true }).focus() },
           microphone,
           reading: mac ? reading : undefined,

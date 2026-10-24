@@ -2008,9 +2008,9 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
   // cannot (null), whether it opens at login (null where it cannot), printing, PDFs and drafts in windows of their own,
   // opening pages in the browser behind it, the key mail dragged out to the Finder is fetched with, and whether a
   // keyring keeps the key secrets are encrypted with, which only Linux can be without, whether mail can go into Spotlight,
-  // and whether what is read is offered to Handoff.
+  // whether what is read is offered to Handoff, and the default browser's name (null where it isn't known).
   const mailApp = () => (desktop?.mailApp ? (desktop.mailApp.isDefault() ? 'default' : 'other') : null)
-  app.get('/api/desktop', (req, res) =>
+  app.get('/api/desktop', async (req, res) =>
     res.json({
       quickLook: Boolean(desktop?.quickLook),
       mailApp: mailApp(),
@@ -2025,6 +2025,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
       keyring: desktop?.keyring !== false,
       spotlight: spotlight.available(),
       handoff: Boolean(desktop?.reading),
+      browser: (await desktop?.browser?.()) ?? null,
     }),
   )
 
