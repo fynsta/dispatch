@@ -1,4 +1,4 @@
-import { ArrowUpRight, CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, TextSearch, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, CaseSensitive, ChevronDown, ChevronUp, CornerDownRight, Download, Ellipsis, Eye, FileLock, Forward, Globe, ImageOff, Lock, Moon, Paperclip, Pencil, Reply, ReplyAll, Send, ShieldAlert, ShieldCheck, Sun, TextSearch, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode, type RefObject } from 'react'
 import { attachmentUrl, displayName, FEEDS, pictureUrl, type Account, type Invite, type Message, type Person, type Security, type Summary, type VoiceState } from './api'
 import { ConversationAsk, SuggestedTasks, Translation, type Suggestion } from './Ai'
@@ -785,23 +785,44 @@ function MessageBody({
   const sender = message.from.address?.toLowerCase() ?? ''
   const trusted = imagesShown || imagesOn(summary, message, imagesFrom)
   const domain = domainOf(sender)
-  // A post about a page elsewhere leads there; its title leads to the post.
+  // A post about a page elsewhere leads there, by a card as wide as the post, as that page is what it is about; its
+  // title leads to the post.
   const page = message.external ?? message.link
+  const where = message.external ? message.external.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '') : ''
   return (
     <>
-      {page && (
+      {message.external ? (
         <a
-          className="item-link"
-          href={page}
+          className="linked-page"
+          href={message.external}
           target="_blank"
           rel="noopener noreferrer"
-          title={message.external ? page : titled(t('Open in the browser'), key('browser'))}
-          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(page))}
-          onContextMenu={(e) => (e.preventDefault(), linkMenu(page, e.clientX, e.clientY))}
+          title={titled(t('Open in the browser'), key('browser'))}
+          onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(message.external!))}
+          onContextMenu={(e) => (e.preventDefault(), linkMenu(message.external!, e.clientX, e.clientY))}
         >
-          {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(page)}</span> })}
-          <ArrowUpRight size={14} />
+          <Globe size={18} className="linked-page-icon" />
+          <span className="linked-page-text">
+            <span className="host">{hostOf(message.external)}</span>
+            {where !== hostOf(message.external) && <span className="address">{where}</span>}
+          </span>
+          <ArrowUpRight size={18} />
         </a>
+      ) : (
+        page && (
+          <a
+            className="item-link"
+            href={page}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={titled(t('Open in the browser'), key('browser'))}
+            onClick={(e) => onOpenLink && (e.preventDefault(), onOpenLink(page))}
+            onContextMenu={(e) => (e.preventDefault(), linkMenu(page, e.clientX, e.clientY))}
+          >
+            {tx('Read on {site}', { site: <span key="site" className="host">{hostOf(page)}</span> })}
+            <ArrowUpRight size={14} />
+          </a>
+        )
       )}
       {message.action && (
         <a className="item-link" href={message.action.url} target="_blank" rel="noopener noreferrer" title={titled(message.action.url, key('browser'))} onContextMenu={(e) => (e.preventDefault(), linkMenu(message.action!.url, e.clientX, e.clientY))}>

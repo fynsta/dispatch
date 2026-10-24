@@ -1,5 +1,6 @@
 // What three feeds' items show: Substack's pictures, whose addresses have commas in them; a Daring Fireball linked post,
-// whose page has too little to read to be its article, so the post shows as the feed sent it; and a web address that a
+// whose page has too little to read to be its article, so the post shows as the feed sent it, below a card that leads
+// to the page it is about; and a web address that a
 // Bite Code note gives as text, a link. The seed's feeds are served on this Mac by feeds.mjs; Substack's pictures come
 // from its own servers.
 async ({ sleep, $, say, click, pointAt }) => {
@@ -25,6 +26,11 @@ async ({ sleep, $, say, click, pointAt }) => {
   await open('Daring Fireball', (d) => d.body?.textContent.includes('Easter egg'))
   seen.push(`Daring Fireball: “${doc().body.textContent.trim().replace(/\s+/g, ' ').slice(0, 160)}”; menu shown: ${/The Talk Show|Colophon/.test(doc().body.textContent)}`)
   await say('A Daring Fireball linked post shows as the feed sent it, without the site around it', 3200)
+  const card = $('.linked-page')
+  seen.push(`card: ${card ? `“${card.textContent}” to ${card.href}, ${Math.round(card.getBoundingClientRect().width)} wide beside a post ${Math.round($('.reader .page').getBoundingClientRect().width)} wide` : 'missing'}`)
+  await pointAt(card)
+  await say('The page it is about is a card above it, and ⇧O opens it too', 3000)
+  await pointAt(null)
 
   await open('Bite Code!', (d) => d.body?.textContent.includes('Samsung'))
   const link = doc().querySelector('a[href*="reddit.com"]')

@@ -193,6 +193,8 @@ export type Summary = {
   /** For a feed's item, the ID of its feed, and the page it is about. */
   feed?: string
   link?: string | null
+  /** For a feed's item that is a post about a page elsewhere, that page; `link` is the post's. */
+  external?: string | null
   /** The page on its sender's site it points to, as Gmail's buttons do, once its HTML is in the copy on this Mac. */
   action?: { name: string; url: string } | null
 }

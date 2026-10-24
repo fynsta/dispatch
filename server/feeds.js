@@ -805,6 +805,7 @@ function summary(row, path) {
     snippet: row.text.replace(/\s+/g, ' ').slice(0, 240),
     feed: row.feed,
     link: row.link,
+    external: row.external,
   }
 }
 

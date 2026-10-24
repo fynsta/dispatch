@@ -204,6 +204,34 @@ describe('feeds', () => {
     await waitFor(() => expect(server.requests('POST open')).toHaveLength(4))
   })
 
+  it('leads a post about a page elsewhere to that page, by a card above it and by ⇧O, and its title to the post', async () => {
+    const server = inbox()
+    server.desktop.open = true
+    const fireball = { name: 'Daring Fireball', address: 'https://daringfireball.net/feeds/main' }
+    server.feeds = [{ id: 'f2', url: fireball.address, title: 'Daring Fireball' }]
+    const post = 'https://daringfireball.net/linked/2026/10/24/apple-music-ipod-404-page'
+    const page = 'https://music.apple.com/404'
+    server.mail.push(mail({ accountId: 'feeds', folder: 'f2', subject: 'An iPod for Apple Music’s 404 Page', from: fireball, to: [], feed: 'f2', link: post, external: page, date: day(15) }))
+    server.bodies.set(server.mail.at(-1)!.messageId!, { html: '<p>Exquisitely well done.</p>', link: post, external: page })
+    await start(server)
+    openFolder('Feeds', 'Daring Fireball')
+    await waitFor(() => expect(subjects()).toEqual(['An iPod for Apple Music’s 404 Page']))
+    press('O', { shiftKey: true })
+    await waitFor(() => expect(server.requests('POST open').map((r) => r.body)).toEqual([{ url: page, behind: false }]))
+
+    press('Enter')
+    const card = await screen.findByRole('link', { name: /music\.apple\.com/ })
+    expect(card).toHaveClass('linked-page')
+    expect(card).toHaveAttribute('href', page)
+    expect(screen.queryByRole('link', { name: /Read on/ })).toBeNull()
+    fireEvent.click(card)
+    await waitFor(() => expect(server.requests('POST open')).toHaveLength(2))
+    expect(server.requests('POST open').at(-1)?.body).toEqual({ url: page, behind: false })
+    fireEvent.click(document.querySelector('.reader h1 .title-link')!)
+    await waitFor(() => expect(server.requests('POST open')).toHaveLength(3))
+    expect(server.requests('POST open').at(-1)?.body).toEqual({ url: post, behind: false })
+  })
+
   it('opens an item’s page in a new tab outside the Mac app, and says when mail points to none', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     const server = withFeed()

@@ -405,7 +405,8 @@ export function useTriage({
   function openInBrowser(list: Thread[]) {
     const pages = (thread: Thread) => [...thread.messages].reverse().map((m) => m.action?.url ?? bodies.ready(m)?.action?.url).find(Boolean)
     const actions = list.filter((thread) => !isFeed(thread)).map(pages).filter((url): url is string => Boolean(url))
-    const links = list.map((t) => t.latest.link).filter((link): link is string => Boolean(link))
+    // A post about a page elsewhere opens that page, which is what it is about.
+    const links = list.map((t) => t.latest.external ?? t.latest.link).filter((link): link is string => Boolean(link))
     if (!links.length && !actions.length) return notify(list.some(isFeed) ? t('This item links to no page.') : t('This message points to no page.'))
     actions.forEach((url) => openPage(url, false))
     links.forEach((url) => openPage(url))

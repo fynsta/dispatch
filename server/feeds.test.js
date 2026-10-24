@@ -370,6 +370,7 @@ describe('feed items as messages', () => {
       snippet: 'Words of post 3',
       feed: feed.id,
       link: `${base}/posts/3`,
+      external: null,
     })
   })
 
