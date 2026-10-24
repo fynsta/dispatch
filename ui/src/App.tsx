@@ -83,6 +83,7 @@ import { IdentitySettings } from './Identities'
 import { AutoReplySheet, FiltersSheet, NewFilterSheet } from './Mailbox'
 import { msOf, type Occurrence } from './calendar'
 import { FoundEvents } from './FoundEvents'
+import { focusBack } from './focusBack'
 import { MessageList } from './MessageList'
 import { Confirm } from './Confirm'
 import { named, Palette, type Command } from './Palette'
@@ -564,6 +565,9 @@ export function App() {
     window.addEventListener('focus', tell)
     return () => window.removeEventListener('focus', tell)
   }, [handoffKey, desktop.handoff])
+
+  // Closing the palette, a dialog or a menu gives focus back to what it was opened from.
+  useEffect(() => focusBack(), [])
 
   useEffect(() => {
     refreshAccounts()

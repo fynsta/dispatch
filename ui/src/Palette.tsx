@@ -1,5 +1,6 @@
 import { Check, Minus, Search } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { commandRan } from './focusBack'
 import { t, tx } from './i18n'
 import { shown } from './keys'
 import { plain, rank } from './meaning'
@@ -47,6 +48,7 @@ function remember(palette: string, typed: string, id: string) {
  * With `typed`, what is typed can be a command of its own, such as a new folder by that name, after those it matches.
  * Labels and groups come in the language shown, and typing matches them as they show, or in English.
  * What was run after typing something comes first the next time it is typed, or the start of it.
+ * VoiceOver hears a dialog whose field is a combobox, and in its list the option ↑ and ↓ are on, with how far down it is.
  */
 export function Palette({
   commands,
@@ -64,6 +66,7 @@ export function Palette({
   const [text, setText] = useState(initial)
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const query = plain(text).trim().replace(/\s+/g, ' ')
   const own = typed && text.trim() ? typed(text.trim()) : null
@@ -91,6 +94,7 @@ export function Palette({
   function run(command?: Command) {
     if (!command) return
     if (query && command !== own) remember(palette, query, command.id)
+    commandRan(list.current)
     onClose()
     command.run()
   }
@@ -107,14 +111,36 @@ export function Palette({
 
   return (
     <div className="scrim high" onMouseDown={onClose}>
-      <div className="palette" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className="palette" role="dialog" aria-label={placeholder} onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <label className="palette-input">
           <Search size={16} />
-          <input ref={input} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} />
+          <input
+            ref={input}
+            autoFocus
+            role="combobox"
+            aria-label={placeholder}
+            aria-expanded
+            aria-controls={`${id}list`}
+            aria-autocomplete="list"
+            aria-activedescendant={matches.length ? `${id}${index}` : undefined}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={placeholder}
+          />
         </label>
-        <div className="palette-list" ref={list}>
+        <div className="palette-list" ref={list} id={`${id}list`} role="listbox" aria-label={placeholder}>
           {matches.map((c, i) => (
-            <div key={c.id} className="palette-item" data-selected={i === index || undefined} onMouseEnter={() => setIndex(i)} onClick={() => run(c)}>
+            <div
+              key={c.id}
+              id={`${id}${i}`}
+              className="palette-item"
+              role="option"
+              aria-selected={i === index}
+              aria-checked={c.checked === undefined ? undefined : c.checked === 'some' ? 'mixed' : c.checked}
+              data-selected={i === index || undefined}
+              onMouseEnter={() => setIndex(i)}
+              onClick={() => run(c)}
+            >
               {c.checked !== undefined && (
                 <span className="check" data-on={c.checked || undefined}>
                   {c.checked === true ? <Check size={13} strokeWidth={3} /> : c.checked === 'some' ? <Minus size={13} strokeWidth={3} /> : null}
@@ -126,7 +152,11 @@ export function Palette({
               {c.keys && <kbd>{shown(c.keys)}</kbd>}
             </div>
           ))}
-          {!matches.length && <div className="palette-item muted">{typed ? t('Type a name') : t('No match')}</div>}
+          {!matches.length && (
+            <div className="palette-item muted" role="option" aria-selected={false} aria-disabled>
+              {typed ? t('Type a name') : t('No match')}
+            </div>
+          )}
         </div>
       </div>
     </div>

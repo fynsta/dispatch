@@ -28,11 +28,41 @@ describe('Palette', () => {
     expect(screen.getByPlaceholderText('Type a command or folder…')).toHaveFocus()
   })
 
+  it('is a combobox over a listbox, its option the one ↑ and ↓ are on, for VoiceOver', async () => {
+    const { user } = setup()
+    expect(screen.getByRole('dialog', { name: 'Type a command or folder…' })).toBeInTheDocument()
+    const field = screen.getByRole('combobox', { name: 'Type a command or folder…' })
+    expect(field).toHaveAttribute('aria-expanded', 'true')
+    const list = screen.getByRole('listbox')
+    expect(field).toHaveAttribute('aria-controls', list.id)
+    const options = screen.getAllByRole('option')
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(field).toHaveAttribute('aria-activedescendant', options[0].id)
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Inboxa@example.com')
+    expect(field).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { selected: true }).id)
+    await user.keyboard('zzzz')
+    expect(field).not.toHaveAttribute('aria-activedescendant')
+    expect(screen.getByRole('option')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('says whether what a command names is on', () => {
+    const run = vi.fn()
+    const commands = [
+      { id: 'a', label: 'Work', group: 'Labels', checked: true, run },
+      { id: 'b', label: 'Home', group: 'Labels', checked: 'some' as const, run },
+      { id: 'c', label: 'Travel', group: 'Labels', checked: false, run },
+      { id: 'd', label: 'Archive', group: 'Actions', run },
+    ]
+    render(<Palette commands={commands} onClose={vi.fn()} />)
+    expect(screen.getAllByRole('option').map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'mixed', 'false', null])
+  })
+
   it('finds commands by every word typed, in their label or group', async () => {
     const { items, user } = setup()
     await user.keyboard('inbox b@')
     expect(items()).toEqual(['Inboxb@example.com'])
-    await user.clear(screen.getByRole('textbox'))
+    await user.clear(screen.getByRole('combobox'))
     await user.keyboard('B@EXAMPLE')
     expect(items()).toEqual(['Inboxb@example.com', 'Sentb@example.com'])
   })
@@ -63,7 +93,7 @@ describe('Palette', () => {
   it('offers what is typed as a command of its own, after those it matches, with the name it starts with picked', async () => {
     const typed = (text: string) => ({ id: 'new', label: `New folder “${text}”`, group: 'Folder', run: vi.fn() })
     const view = render(<Palette commands={[]} initial="Legal" typed={typed} onClose={vi.fn()} />)
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole('combobox') as HTMLInputElement
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 5])
     await userEvent.setup().keyboard('Contracts')
     expect(view.container.querySelector('.palette-item')?.textContent).toBe('New folder “Contracts”Folder')
@@ -148,10 +178,10 @@ describe('Palette', () => {
     const user = userEvent.setup()
     await user.keyboard('export')
     expect(items()).toEqual(['Export Inbox as mboxFolders', 'Save as .emlActions'])
-    await user.clear(screen.getByRole('textbox'))
+    await user.clear(screen.getByRole('combobox'))
     await user.keyboard('download')
     expect(items()).toEqual(['Export Inbox as mboxFolders', 'Save as .emlActions · download'])
-    await user.clear(screen.getByRole('textbox'))
+    await user.clear(screen.getByRole('combobox'))
     await user.keyboard('trash')
     expect(items()).toEqual(['Delete folderFolders'])
   })

@@ -101,6 +101,35 @@ function show(event) {
   if (event) server.tell(event, mains.get(window))
 }
 
+// How large the windows draw, ⌘+ and ⌘− in View, as Chromium's zoom level, by half a level: each ⌘+ about a tenth larger. Kept
+// in a file of its own, as Chromium keeps it by the server's address, whose port changes with each launch.
+const zoomFile = () => join(app.getPath('userData'), 'zoom.json')
+let zoom = null
+function zoomed() {
+  try {
+    zoom ??= Number(JSON.parse(readFileSync(zoomFile(), 'utf8')).level) || 0
+  } catch {
+    zoom = 0
+  }
+  return zoom
+}
+
+/** Draws every main window and draft `by` steps larger, or smaller where negative; with none, as large as it was made. */
+function zoomBy(by) {
+  zoom = by ? Math.min(Math.max(zoomed() + by / 2, -3), 5) : 0
+  for (const window of [...mainWindows(), ...drafts.values()]) window.webContents.setZoomLevel(zoom)
+  try {
+    writeFileSync(zoomFile(), JSON.stringify({ level: zoom }))
+  } catch {
+    // Not kept, it lasts until Dispatch quits.
+  }
+}
+
+/** A window's page draws as large as the others, each time it loads. */
+function sized(window) {
+  window.webContents.on('did-finish-load', () => window.webContents.setZoomLevel(zoomed()))
+}
+
 /**
  * A main window, known to the server by `id`. Beside another, it opens a little lower and to the right of the one in
  * front, and as large. With `link`, a dispatch: link, it goes there once it has loaded and shows that alone, without the
@@ -124,6 +153,7 @@ function openWindow({ id = randomUUID(), link, told = false } = {}) {
   })
   keepLinksOut(window)
   offerSpelling(window)
+  sized(window)
   mains.set(window, id)
   if (link) focused.add(window)
   window.on('focus', () => (foremost = window))
@@ -196,6 +226,7 @@ function openDraft(id) {
   })
   keepLinksOut(window)
   offerSpelling(window)
+  sized(window)
   window.on('close', (event) => {
     if (quitting || !drafts.has(id)) return
     event.preventDefault()
@@ -452,6 +483,12 @@ function setMenu() {
           command(t('Show or Hide Person Panel'), 'person-panel', 'I'),
           separator,
           command(t('Refresh'), 'refresh', 'CmdOrCtrl+R', true),
+          separator,
+          // ⌘+ is ⇧⌘= where + is over =, so ⌘= zooms in too, unseen in the menu, as in Safari.
+          { label: t('Actual Size'), accelerator: 'CmdOrCtrl+0', click: () => zoomBy(0) },
+          { label: t('Zoom In'), accelerator: 'CmdOrCtrl+Plus', click: () => zoomBy(1) },
+          { accelerator: 'CmdOrCtrl+=', visible: false, acceleratorWorksWhenHidden: true, click: () => zoomBy(1) },
+          { label: t('Zoom Out'), accelerator: 'CmdOrCtrl+-', click: () => zoomBy(-1) },
           separator,
           standard('togglefullscreen', 'Toggle Full Screen'),
         ],

@@ -33,6 +33,7 @@ const GROUPS: [string, Line[], 'typed'?][] = [
       [['settings'], phrase('Settings')],
       [['window-new'], phrase('New window, in the app')],
       [['window-open'], phrase('Open the conversation, the calendar, Tasks or People in a new window, in the app')],
+      ['⌘+ / ⌘− / ⌘0', phrase('Larger / smaller / actual size, in the app')],
     ],
   ],
   [

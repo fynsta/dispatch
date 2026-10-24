@@ -3,6 +3,7 @@ import { api, events, type Account, type Draft, type Identity, type Settings, ty
 import { applyAppearance } from './appearance'
 import { setLanguage, t, useLanguage } from './i18n'
 import { Composer } from './Composer'
+import { focusBack } from './focusBack'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -39,6 +40,7 @@ export function ComposeWindow({ id }: { id: string }) {
     return () => source.close()
   }, [id])
 
+  useEffect(() => focusBack(), [])
   useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   useLanguage()
   useEffect(() => setLanguage(settings.language), [settings.language])

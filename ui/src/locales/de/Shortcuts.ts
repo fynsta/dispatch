@@ -56,6 +56,7 @@ export default {
   'Make it a step of the task above': 'Zum Schritt der Aufgabe darüber machen',
   'Today / upcoming / anytime / lists': 'Heute / demnächst / irgendwann / Listen',
   'New window, in the app': 'Neues Fenster, in der App',
+  'Larger / smaller / actual size, in the app': 'Größer / kleiner / Originalgröße, in der App',
   'Open the conversation, the calendar, Tasks or People in a new window, in the app': 'Konversation, Kalender, Aufgaben oder Personen in neuem Fenster öffnen, in der App',
   'Tabs of a split inbox: Inbox, then each split': 'Tabs eines geteilten Posteingangs: Posteingang, dann jeder Bereich',
   'Newsletters, lists and mail machines send': 'Newsletter, Listen und E-Mails von Maschinen',

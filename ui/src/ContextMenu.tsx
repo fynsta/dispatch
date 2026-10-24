@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { commandRan } from './focusBack'
 import { shown } from './keys'
 import type { Command } from './Palette'
 
@@ -61,7 +62,7 @@ export function ContextMenu({ x, y, items, withKeys = false, onClose }: { x: num
             className={item.danger || item.id.endsWith('delete') || item.id === 'person-block' ? 'danger' : undefined}
             aria-keyshortcuts={withKeys ? item.keys : undefined}
             onMouseEnter={(e) => e.currentTarget.focus()}
-            onClick={() => (onClose(), item.run())}
+            onClick={(e) => (commandRan(e.currentTarget), onClose(), item.run())}
           >
             {item.shown ?? item.label}
             {withKeys && item.keys && <kbd>{shown(item.keys)}</kbd>}

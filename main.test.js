@@ -77,6 +77,7 @@ vi.mock('electron', () => {
         // What a test does while the page is open, before the PDF is made.
         printToPDF: vi.fn(async () => (await fake.whilePrinting?.(this), Buffer.from('%PDF'))),
         print: vi.fn((options, done) => (this.printed = done)),
+        setZoomLevel: vi.fn(),
       }
       // Its own events, such as close, with a way to stop them as Electron's do.
       this.events = {}
@@ -726,6 +727,9 @@ describe('the menu bar', () => {
       'Show or Hide Sidebar': 'Ctrl+Cmd+S',
       'Show or Hide Person Panel': 'I',
       Refresh: 'CmdOrCtrl+R',
+      'Actual Size': 'CmdOrCtrl+0',
+      'Zoom In': 'CmdOrCtrl+Plus',
+      'Zoom Out': 'CmdOrCtrl+-',
       'Move to Folder…': 'V',
       'Snooze…': 'H',
       'Mute or Unmute': 'Shift+M',
@@ -738,6 +742,32 @@ describe('the menu bar', () => {
       'People in New Window': undefined,
       'Keyboard Shortcuts': '?',
     })
+  })
+
+  it('zooms every window with ⌘+, ⌘= and ⌘−, back with ⌘0, and the next launch and window as large', async () => {
+    fake.appData = mkdtempSync(join(tmpdir(), 'dispatch-zoom-'))
+    await launch()
+    const view = fake.menu.template.find((m) => m.label === 'View').submenu
+    const hidden = view.find((i) => i.accelerator === 'CmdOrCtrl+=')
+    expect(hidden).toMatchObject({ visible: false, acceleratorWorksWhenHidden: true })
+    items()['New Window'].click(null, fake.windows[0], { triggeredByAccelerator: false })
+    const [first, second] = fake.windows
+    items()['Zoom In'].click()
+    hidden.click()
+    expect(first.webContents.setZoomLevel).toHaveBeenLastCalledWith(1)
+    expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(1)
+    items()['Zoom Out'].click()
+    expect(second.webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
+    // One that opens now, or after quitting, loads as large.
+    await launch()
+    fake.windows.at(-1).handlers['did-finish-load']()
+    expect(fake.windows.at(-1).webContents.setZoomLevel).toHaveBeenLastCalledWith(0.5)
+    items()['Actual Size'].click()
+    expect(fake.windows.at(-1).webContents.setZoomLevel).toHaveBeenLastCalledWith(0)
+    for (let i = 0; i < 20; i++) items()['Zoom Out'].click()
+    expect(fake.windows.at(-1).webContents.setZoomLevel).toHaveBeenLastCalledWith(-3)
+    rmSync(fake.appData, { recursive: true, force: true })
+    fake.appData = undefined
   })
 
   it('opens new windows, at Calendar, Tasks or People, and hands commands and links to the one in front', async () => {

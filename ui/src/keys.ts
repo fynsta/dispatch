@@ -175,15 +175,19 @@ export const FIXED: Record<Place, Record<string, string>> = {
   calendar: { '↓': 'calendar-next', '↑': 'calendar-previous', '↵': 'calendar-open' },
   tasks: { '↓': 'task-next', '↑': 'task-previous', '↵': 'task-open', Tab: 'task-step' },
 }
-/** Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, and the rest are the system's. */
-const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])
+/**
+ * Taken by the system or by Dispatch for good: Esc goes back or closes, Tab goes through the inboxes, ⌘+, ⌘− and ⌘0 zoom
+ * (in `main.js`'s View menu), and the rest are the system's.
+ */
+const ZOOM = ['⌘+', '⌘=', '⌘-', '⌘0']
+const RESERVED = new Set(['Esc', '↵', '↑', '↓', 'Tab', '⇧Tab', ...ZOOM, '⌘Q', '⌘W', '⌘H', '⌥⌘H', '⌘M', '⌘C', '⌘V', '⌘X', '⌘Tab', '⌘`', '⌘Space', ...(mac ? [] : ['⌥F4', '⇧⌘Tab'])])
 
 /** Why a key cannot be a shortcut, or undefined if it can. */
 export function refused(key: string): string | undefined {
   const first = key.split(' ')[0]
   if (!RESERVED.has(first)) return
   const vars = { key: shown(first) }
-  if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab')) return t('{key} always does what it does', vars)
+  if (first === 'Esc' || first === '↵' || first === '↑' || first === '↓' || first.endsWith('Tab') || ZOOM.includes(first)) return t('{key} always does what it does', vars)
   return mac ? t('{key} is the Mac’s', vars) : t('{key} is the system’s', vars)
 }
 

@@ -85,6 +85,9 @@ describe('the keymap', () => {
     expect(refused('Esc')).toBe('Esc always does what it does')
     expect(refused('⌘Q')).toBe('⌘Q is the Mac’s')
     expect(refused('⌘⌫')).toBeUndefined()
+    // Zoom, in the View menu.
+    expect(refused('⌘0')).toBe('⌘0 always does what it does')
+    expect(refused('⌘-')).toBe('⌘- always does what it does')
   })
 })
 

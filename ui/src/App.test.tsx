@@ -1367,3 +1367,22 @@ describe('AI', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search' })).not.toHaveFocus())
   })
 })
+
+describe('focus', () => {
+  it('goes back to what ⌘K or a dialog was opened from when it closes, for the keyboard and VoiceOver', async () => {
+    await start()
+    const row = within(sidebar()!).getAllByRole('button')[0]
+    act(() => row.focus())
+    press('k', { metaKey: true })
+    const input = screen.getByRole('combobox', { name: 'Type a command or folder…' })
+    expect(input).toHaveFocus()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    await waitFor(() => expect(row).toHaveFocus())
+    act(() => row.focus())
+    press('?')
+    await screen.findByText('Keyboard shortcuts')
+    act(() => (document.querySelector('.scrim button') as HTMLElement).focus())
+    press('Escape')
+    await waitFor(() => expect(row).toHaveFocus())
+  })
+})
