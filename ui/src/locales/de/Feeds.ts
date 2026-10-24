@@ -1,7 +1,7 @@
 export default {
   Feeds: 'Feeds',
-  'RSS, Atom and JSON feeds, below the accounts. Fetched every five minutes, kept on this Mac; read items go after a month unless starred.':
-    'RSS-, Atom- und JSON-Feeds, unter den Konten. Alle fünf Minuten geladen, auf diesem Mac gespeichert; gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
+  'RSS, Atom and JSON feeds, below the accounts. Fetched every quarter of an hour, or less often where a site asks, kept on this Mac; read items go after a month unless starred.':
+    'RSS-, Atom- und JSON-Feeds, unter den Konten. Jede Viertelstunde geladen, seltener, wo eine Website darum bittet, auf diesem Mac gespeichert; gelesene Beiträge verschwinden nach einem Monat, außer sie sind markiert.',
   'Fetch now': 'Jetzt laden',
   'Unsubscribe and forget its items': 'Abbestellen und Beiträge vergessen',
   Unsubscribe: 'Abbestellen',

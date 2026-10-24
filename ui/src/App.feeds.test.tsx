@@ -314,7 +314,7 @@ describe('feeds', () => {
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'Reading', 'A Blog1', 'Plain']))
 
     fireEvent.contextMenu(row('A Blog'))
-    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Move to folder…', 'Fetch now', 'Copy the feed’s address', 'Unsubscribe…'])
+    expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Mark all read', 'Rename…', 'Move to folder…', 'Fetch now', 'Show only what the feed sends', 'Copy the feed’s address', 'Unsubscribe…'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to folder…' }))
     expect(paletteItems()).toEqual(['Reading'])
     fireEvent.click(palette().getByText('Reading'))
@@ -356,6 +356,50 @@ describe('feeds', () => {
     expect(server.requests('POST feeds/folders/delete')[0].body).toEqual({ name: 'Later' })
     await waitFor(() => expect(feedItems()).toEqual(['All feeds', 'Today', 'Unread1', 'Starred', 'A Blog1']))
   })
+
+  it('shows a feed’s whole articles or only what it sends, from its menu or ⌘K', async () => {
+    const server = withFeed()
+    await start(server)
+    await waitFor(() => expect(feedItems()).toContain('A Blog1'))
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent === name)!
+    fireEvent.contextMenu(row('A Blog'))
+    expect(screen.queryByRole('menuitem', { name: 'Show whole articles' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show only what the feed sends' }))
+    await toasted('Showing only what A Blog sends')
+    expect(server.requests('PATCH feeds/f1')[0].body).toEqual({ articles: false })
+
+    fireEvent.contextMenu(row('A Blog'))
+    expect(await screen.findByRole('menuitem', { name: 'Show whole articles' })).toBeTruthy()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(title()).toBe('A Blog'))
+    press('k', { metaKey: true })
+    await userEvent.type(screen.getByPlaceholderText('Type a command or folder…'), 'show whole articles in a blog{Enter}')
+    await toasted('Showing whole articles in A Blog')
+    expect(server.requests('PATCH feeds/f1')[1].body).toEqual({ articles: true })
+  })
+
+  it('shows an item read before as the feed’s setting has it now, not as it was when first read', async () => {
+    const server = withFeed()
+    server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>The whole article</p>', link: 'https://blog.example/new' })
+    await start(server)
+    await waitFor(() => expect(feedItems()).toContain('A Blog1'))
+    openFolder('Feeds', 'A Blog')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    const shown = () => reading()?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
+    press('Enter')
+    await waitFor(() => expect(shown()).toContain('The whole article'))
+    press('Escape')
+
+    server.bodies.set(server.mail.at(-2)!.messageId!, { html: '<p>What the feed sends</p>', link: 'https://blog.example/new' })
+    const row = (name: string) => folderItems('Feeds').find((item) => item.querySelector('.name')?.textContent === name)!
+    fireEvent.contextMenu(row('A Blog'))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show only what the feed sends' }))
+    await toasted('Showing only what A Blog sends')
+    await waitFor(() => expect(subjects()).toEqual(['New post', 'Old post']))
+    press('Enter')
+    await waitFor(() => expect(shown()).toContain('What the feed sends'))
+  }, 15_000)
 
   it('marks all a feed, a folder or the feeds’ own views show read, from their menus or ⌘K, and Z takes it back', async () => {
     const server = withFeed()

@@ -49,6 +49,9 @@ Line two</content>
   </entry>
 </feed>`
 
+const rss = (items) => `<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><link>https://ex.org/</link>${items}</channel></rss>`
+const atom = (entries) => `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title><link href="https://ex.org/"/>${entries}</feed>`
+
 describe('reading feeds', () => {
   it('reads RSS, with the whole post where there is one and links made absolute', () => {
     const feed = readFeed(RSS, 'https://example.com/feed.xml')
@@ -100,6 +103,187 @@ describe('reading feeds', () => {
 
     const json = JSON.stringify({ version: 'https://jsonfeed.org/version/1.1', items: [{ id: 1, url: 'https://jay.example/1', external_url: 'https://else.example/a', content_text: 'Hi' }] })
     expect(readFeed(json, 'https://jay.example/feed.json').items[0]).toMatchObject({ link: 'https://jay.example/1', external: 'https://else.example/a' })
+  })
+
+  it('tells apart items a feed gives the same ID, by their links, else by their place, the first keeping its own', () => {
+    const feed = readFeed(
+      rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item>
+        <item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item>
+        <item><title>C</title><guid>same</guid></item>`),
+      'https://ex.org/feed',
+    )
+    const keys = feed.items.map((i) => i.key)
+    expect(keys[0]).toBe('same')
+    expect(new Set(keys).size).toBe(3)
+    // The same each time it is read, so that they are not new again.
+    expect(readFeed(rss(`<item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item><item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item>`), 'https://ex.org/feed').items[0].key).toBe('same')
+    expect(readFeed(rss(`<item><title>A</title><link>https://ex.org/a</link><guid>same</guid></item><item><title>B</title><link>https://ex.org/b</link><guid>same</guid></item>`), 'https://ex.org/feed').items[1].key).toBe(keys[1])
+  })
+
+  it('reads Atom content given as XHTML, without the div around it', () => {
+    const [entry] = readFeed(
+      atom(`<entry><id>1</id><title>X</title><link href="https://ex.org/x"/>
+        <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>Hello <b>there</b> &amp; you</p></div></content></entry>`),
+      'https://ex.org/feed',
+    ).items
+    expect(entry.html).toBe('<p>Hello <b>there</b> &amp; you</p>')
+    expect(entry.text).toBe('Hello there & you')
+  })
+
+  it('makes the links and pictures in what an item says absolute, against xml:base or the item’s page', () => {
+    const [based] = readFeed(
+      atom(`<entry><id>1</id><title>X</title><link href="https://ex.org/2026/x"/>
+        <content type="html" xml:base="https://cdn.ex.org/posts/">&lt;img src="pic.png" srcset="pic.png 1x, big.png 2x"&gt; &lt;a href="#fn1"&gt;1&lt;/a&gt;</content></entry>`),
+      'https://ex.org/feed',
+    ).items
+    expect(based.html).toBe('<img src="https://cdn.ex.org/posts/pic.png" srcset="https://cdn.ex.org/posts/pic.png 1x, https://cdn.ex.org/posts/big.png 2x"> <a href="#fn1">1</a>')
+    const [plain] = readFeed(rss(`<item><title>A</title><link>https://ex.org/2026/a</link><description>&lt;a href='/about'&gt;Me&lt;/a&gt; &lt;img src="pic.png"&gt; &lt;a href="mailto:me@ex.org"&gt;Mail&lt;/a&gt;</description></item>`), 'https://ex.org/feed').items
+    expect(plain.html).toBe(`<a href='https://ex.org/about'>Me</a> <img src="https://ex.org/2026/pic.png"> <a href="mailto:me@ex.org">Mail</a>`)
+  })
+
+  it('takes an RSS item’s guid as its page when it has no link, unless the guid says it is no permalink', () => {
+    const items = readFeed(
+      rss(`<item><title>A</title><guid>https://ex.org/a</guid></item>
+        <item><title>B</title><guid isPermaLink="true">https://ex.org/b</guid></item>
+        <item><title>C</title><guid isPermaLink="false">https://ex.org/c</guid></item>
+        <item><title>D</title><guid>post-4</guid></item>`),
+      'https://ex.org/feed',
+    ).items
+    expect(items.map((i) => i.link)).toEqual(['https://ex.org/a', 'https://ex.org/b', null, null])
+  })
+
+  it('shows a podcast’s episode and a YouTube video, which send no text of their own', () => {
+    const [episode] = readFeed(
+      rss(`<item><title>Ep 1</title><guid isPermaLink="false">ep1</guid><itunes:summary>We talk.</itunes:summary>
+        <enclosure url="https://ex.org/ep1.mp3" type="audio/mpeg" length="1"/></item>`),
+      'https://ex.org/feed',
+    ).items
+    expect(episode.html).toBe('<p>We talk.</p><audio controls preload="none" src="https://ex.org/ep1.mp3"></audio>')
+    expect(episode.text).toBe('We talk.')
+
+    const [video] = readFeed(
+      atom(`<entry><id>yt:video:abc</id><title>Vid</title><link rel="alternate" href="https://www.youtube.com/watch?v=abc"/>
+        <media:group xmlns:media="http://search.yahoo.com/mrss/"><media:title>Vid</media:title>
+        <media:thumbnail url="https://i.ytimg.com/vi/abc/hqdefault.jpg" width="480" height="360"/><media:description>About the video.
+More &lt;here&gt;.</media:description></media:group></entry>`),
+      'https://ex.org/feed',
+    ).items
+    expect(video.html).toBe('<p><a href="https://www.youtube.com/watch?v=abc"><img src="https://i.ytimg.com/vi/abc/hqdefault.jpg" alt=""></a></p><p>About the video.<br>More &lt;here&gt;.</p>')
+    expect(video.text).toBe('About the video.\nMore <here>.')
+  })
+
+  it('reads dates in any time zone’s abbreviation and in other languages, those without a zone as UTC, and leaves out impossible ones', () => {
+    const dateOf = (text) => readFeed(rss(`<item><title>A</title><guid>a</guid><pubDate>${text}</pubDate></item>`), 'https://ex.org/feed').items[0].date
+    for (const [text, expected] of [
+      ['Fri, 23 Oct 2026 16:52:56 CEST', '2026-10-23T14:52:56.000Z'],
+      ['Fri, 23 Oct 2026 16:52:56 BST', '2026-10-23T15:52:56.000Z'],
+      ['Thu, 30 Apr 2015 08:57:00 MEST', '2015-04-30T06:57:00.000Z'],
+      ['Thu, 30 Apr 2015 08:57:00 MET', '2015-04-30T07:57:00.000Z'],
+      ['Mon, 26 January 2004 16:31:00 ET', '2004-01-26T21:31:00.000Z'],
+      ['Mon, 26 January 2004 16:31:00 PT', '2004-01-27T00:31:00.000Z'],
+      ['Wed, 19 Aug 2009 18:28:00 Etc/GMT', '2009-08-19T18:28:00.000Z'],
+      ['Fri, 23 Oct 2026 10:00:00 AEDT', '2026-10-22T23:00:00.000Z'],
+      ['Fri, 23 Oct 2026 16:52:56 PDT', '2026-10-23T23:52:56.000Z'],
+      ['Fr, 23 Okt 2026 16:52:56 +0200', '2026-10-23T14:52:56.000Z'],
+      ['Freitag, 23. Oktober 2026 16:52:56 MESZ', '2026-10-23T14:52:56.000Z'],
+      ['ven., 23 oct. 2026 16:52:56 +0200', '2026-10-23T14:52:56.000Z'],
+      ['Di, 03 Mär 2026 08:00:00 +0100', '2026-03-03T07:00:00.000Z'],
+      ['mié, 23 dic 2026 16:52:56 +0100', '2026-12-23T15:52:56.000Z'],
+      ['vr, 23 mei 2026 16:52:56 +0200', '2026-05-23T14:52:56.000Z'],
+      // Without a zone, as UTC, wherever this Mac is.
+      ['2004-07-08 23:56:58', '2004-07-08T23:56:58.000Z'],
+      ['2004-07-08 23:56:58.0', '2004-07-08T23:56:58.000Z'],
+      ['Sun Jan  4 16:29:06 2004', '2004-01-04T16:29:06.000Z'],
+      ['Thu, 01 Jan 2004', '2004-01-01T00:00:00.000Z'],
+      ['2026-10-23T16:52:56Z', '2026-10-23T16:52:56.000Z'],
+      // Read as years no feed was written in.
+      ['22013', null],
+      ['031231', null],
+      ['-0312', null],
+      ['soon', null],
+    ])
+      expect(dateOf(text), text).toBe(expected)
+  })
+
+  it('leaves out what links carry for tracking, but keeps knowing an item by the link it came with', () => {
+    const tracked = 'https://ex.org/a?utm_source=rss&amp;utm_medium=feed&amp;id=3&amp;fbclid=x1#top'
+    const [item] = readFeed(
+      rss(`<item><title>A</title><link>${tracked}</link>
+        <description>&lt;a href="https://other.org/b?utm_campaign=y&amp;amp;gclid=z"&gt;B&lt;/a&gt; &lt;a href="https://other.org/c?q=1"&gt;C&lt;/a&gt; &lt;img src="https://cdn.ex.org/p.png?utm_source=rss"&gt;</description></item>`),
+      'https://ex.org/feed',
+    ).items
+    expect(item.link).toBe('https://ex.org/a?id=3#top')
+    expect(item.key).toBe('https://ex.org/a?utm_source=rss&utm_medium=feed&id=3&fbclid=x1#top')
+    expect(item.html).toBe('<a href="https://other.org/b">B</a> <a href="https://other.org/c?q=1">C</a> <img src="https://cdn.ex.org/p.png?utm_source=rss">')
+    const [linked] = readFeed(
+      atom(`<entry><id>1</id><title>L</title><link rel="alternate" href="https://else.org/r?utm_source=df"/><link rel="related" href="https://ex.org/l"/></entry>`),
+      'https://ex.org/feed',
+    ).items
+    expect(linked.external).toBe('https://else.org/r')
+  })
+
+  it('reads every HTML entity a title or text names, as French and German feeds use them', () => {
+    const [item] = readFeed(
+      rss(`<item><title>Caf&amp;eacute; f&amp;uuml;r &amp;euro;5 &amp;bogus;</title><guid>a</guid>
+        <description>&lt;p&gt;&amp;Eacute;t&amp;eacute; &amp;frac12; &amp;hellip;&lt;/p&gt;</description></item>`),
+      'https://ex.org/feed',
+    ).items
+    expect(item.title).toBe('Café für €5 &bogus;')
+    expect(item.text).toBe('Été ½ …')
+  })
+
+  it('keeps markup a feed writes into an element without escaping it, and the items after it', () => {
+    const items = readFeed(
+      rss(`<item><title>Using <code>map</code> in JS</title><guid>a</guid><description>Hello <b>world</b> and <i>more</i> text</description></item>
+        <item><title>B</title><guid>b</guid><description>a<br>b</description></item>
+        <item><title>C</title><guid>c</guid><description><p>One &amp; two</p></description></item>
+        <item><title>D</title><guid>d</guid><content:encoded><p>Raw <em>post</em></p></content:encoded></item>
+        <item><title>E</title><guid>e</guid><description><![CDATA[<p>In CDATA &amp; as is</p>]]></description></item>`),
+      'https://ex.org/feed',
+    ).items
+    expect(items.map((i) => [i.title, i.html])).toEqual([
+      ['Using map in JS', 'Hello <b>world</b> and <i>more</i> text'],
+      ['B', 'a<br>b'],
+      ['C', '<p>One &amp; two</p>'],
+      ['D', '<p>Raw <em>post</em></p>'],
+      ['E', '<p>In CDATA &amp; as is</p>'],
+    ])
+    expect(items[2].text).toBe('One & two')
+  })
+
+  it('reads Atom titles given as XHTML, and as Atom 0.3’s escaped HTML', () => {
+    const feed = readFeed(
+      `<feed xmlns="http://www.w3.org/2005/Atom"><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">The <i>Feed</i></div></title>
+        <entry><id>1</id><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">Example <b>Atom</b> &amp; more</div></title></entry>
+        <entry><id>2</id><title type="text/html" mode="escaped">A &lt;b&gt;bold&lt;/b&gt; title</title></entry>
+        <entry><id>3</id><title type="application/xhtml+xml" mode="xml"><div xmlns="http://www.w3.org/1999/xhtml">Old <b>XHTML</b></div></title></entry>
+        <entry><id>4</id><title>Naked</title><summary>Example <b>Atom</b></summary></entry></feed>`,
+      'https://ex.org/feed',
+    )
+    expect(feed.title).toBe('The Feed')
+    expect(feed.items.map((i) => i.title)).toEqual(['Example Atom & more', 'A bold title', 'Old XHTML', 'Naked'])
+    // Markup written into plain text is read as the HTML it is.
+    expect(feed.items[3].html).toBe('Example <b>Atom</b>')
+  })
+
+  it('reads an episode’s author from iTunes, and titles, text and dates from Dublin Core and Atom 0.3', () => {
+    const items = readFeed(
+      `<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/"><channel><title>T</title>
+        <item><guid>a</guid><title>Ep</title><itunes:author>Pod Person</itunes:author></item>
+        <item><guid>b</guid><dc:title>Only in DC</dc:title><dc:description>Said in DC</dc:description><dcterms:issued>2026-10-20T08:00:00Z</dcterms:issued></item>
+        <item><guid>c</guid><title>Modified</title><dcterms:modified>2026-10-21T08:00:00Z</dcterms:modified></item></channel></rss>`,
+      'https://ex.org/feed',
+    ).items
+    expect(items.map((i) => [i.title, i.author, i.text, i.date])).toEqual([
+      ['Ep', 'Pod Person', '', null],
+      ['Only in DC', null, 'Said in DC', '2026-10-20T08:00:00.000Z'],
+      ['Modified', null, '', '2026-10-21T08:00:00.000Z'],
+    ])
+    const [old] = readFeed(
+      `<feed version="0.3" xmlns="http://purl.org/atom/ns#"><title>Old</title><entry><id>1</id><title>X</title><issued>2004-01-02T03:04:05Z</issued><modified>2004-01-03T03:04:05Z</modified></entry></feed>`,
+      'https://ex.org/feed',
+    ).items
+    expect(old.date).toBe('2004-01-02T03:04:05.000Z')
   })
 
   it('reads JSON Feed', () => {

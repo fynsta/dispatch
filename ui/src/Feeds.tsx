@@ -50,7 +50,7 @@ export function FeedSettings({
       <h2>{t('Feeds')}</h2>
       <Switch label={t('Feeds')} checked={on} onChange={onTurn} />
       <Hint>
-        {computer(t('RSS, Atom and JSON feeds, below the accounts. Fetched every five minutes, kept on this Mac; read items go after a month unless starred.'))}
+        {computer(t('RSS, Atom and JSON feeds, below the accounts. Fetched every quarter of an hour, or less often where a site asks, kept on this Mac; read items go after a month unless starred.'))}
       </Hint>
       {on && (
         <>

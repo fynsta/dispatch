@@ -1,4 +1,5 @@
 import { api, FEEDS, type Feed, type Folder, type Settings } from '../api'
+import type { Bodies } from '../bodies'
 import { t, tn } from '../i18n'
 import { named, type Command } from '../Palette'
 import { feedName, type View } from '../Sidebar'
@@ -24,6 +25,7 @@ export function feedActions({
   setView,
   show,
   load,
+  bodies,
 }: Shared & {
   folders: Record<string, Folder[]>
   refreshFolders: () => Promise<Record<string, Folder[]>>
@@ -36,6 +38,7 @@ export function feedActions({
   /** A view picked, which ends a search. */
   show: (view: View) => void
   load: () => void
+  bodies: Bodies
 }) {
   const inFeeds = view.account === FEEDS
 
@@ -62,6 +65,9 @@ export function feedActions({
       { id: 'menu:rename', label: t('Rename…'), group: '', run: () => renameFeed(item) },
       { id: 'menu:move', label: t('Move to folder…'), group: '', run: () => chooseFeedFolder(item) },
       { id: 'menu:refresh', label: t('Fetch now'), group: '', run: () => refreshFeed(item) },
+      item.articles === false
+        ? { id: 'menu:articles', label: t('Show whole articles'), group: '', run: () => setArticles(item, true) }
+        : { id: 'menu:articles', label: t('Show only what the feed sends'), group: '', run: () => setArticles(item, false) },
       ...(item.url ? [{ id: 'menu:copy', label: t('Copy the feed’s address'), group: '', run: () => copyFeedAddress(item.url!) }] : []),
       { id: 'menu:delete', label: t('Unsubscribe…'), group: '', run: () => confirmUnfollow(item) },
     ]
@@ -100,9 +106,34 @@ export function feedActions({
     notify(tn(uids.length, 'Marked {n} item in {feed} read', 'Marked {n} items in {feed} read', { feed: name }), true)
   }
 
-  /** ⌘K, in the feeds: marks all the folder shown read. */
-  const commands = (): Command[] =>
-    inFeeds ? [{ id: 'feeds-read', ...named('Mark all read in {feed}', { feed: nameOf(shownPath()) }), group: t('Feeds'), run: () => markAllRead(shownPath()) }] : []
+  /** ⌘K, in the feeds: marks all the folder shown read; in a feed, shows its whole articles or not. */
+  const commands = (): Command[] => {
+    if (!inFeeds) return []
+    const feed = folders[FEEDS]?.find((f) => f.path === shownPath() && !f.role)
+    return [
+      { id: 'feeds-read', ...named('Mark all read in {feed}', { feed: nameOf(shownPath()) }), group: t('Feeds'), run: () => markAllRead(shownPath()) },
+      ...(feed
+        ? [
+            feed.articles === false
+              ? { id: 'feeds-articles', ...named('Show whole articles in {feed}', { feed: feed.name }), group: t('Feeds'), run: () => setArticles(feed, true) }
+              : { id: 'feeds-articles', ...named('Show only what {feed} sends', { feed: feed.name }), group: t('Feeds'), run: () => setArticles(feed, false) },
+          ]
+        : []),
+    ]
+  }
+
+  /** Whether a feed's items show the whole article from their pages, or only what the feed sends. */
+  async function setArticles(feed: Folder, on: boolean) {
+    try {
+      await api(`feeds/${feed.path}`, { articles: on }, 'PATCH')
+      bodies.forgetFeed(feed.path)
+      await refreshFolders()
+      if (inFeeds) load()
+      notify(on ? t('Showing whole articles in {feed}', { feed: feed.name }) : t('Showing only what {feed} sends', { feed: feed.name }))
+    } catch (e) {
+      notify((e as Error).message)
+    }
+  }
 
   /** ⌘K → New feed folder, or New folder… on the feeds' head: its name, typed in the palette. */
   function newFeedFolder() {

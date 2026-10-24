@@ -150,7 +150,7 @@ export class FakeServer {
   /** How unsubscribing from the list a message came through goes. */
   unsubscribe: (item: Item) => unknown = () => ({ how: 'one-click' })
   /** Feeds followed. Their items are mail of the account FEEDS, in the folder of their feed, read or not. */
-  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null }[] = []
+  feeds: { id: string; url: string; title: string; error?: string | null; icon?: string | null; checked?: string | null; folder?: string | null; articles?: boolean }[] = []
   /** Folders of feeds kept with no feed in them. */
   feedFolders: string[] = []
   /** The calendars shown, and their occurrences, which GET occurrences lists in the span asked for. */
@@ -240,7 +240,7 @@ export class FakeServer {
         { path: 'unread', name: 'Unread', role: 'unread' },
         { path: 'starred', name: 'Starred', role: 'starred' },
         ...[...new Set([...this.feedFolders, ...this.feeds.map((f) => f.folder).filter(Boolean)])].sort().map((name) => ({ path: `folder:${name}`, name: name!, role: 'folder' })),
-        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? `folder:${f.folder}` : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null })),
+        ...this.feeds.map((f) => ({ path: f.id, name: f.title, role: null, parent: f.folder ? `folder:${f.folder}` : null, url: f.url, error: f.error ?? null, icon: f.icon ?? null, articles: f.articles ?? true })),
       ]
     return this.folders[accountId] ?? FOLDERS
   }

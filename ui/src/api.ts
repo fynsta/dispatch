@@ -50,7 +50,19 @@ export type Identity = { name: string; email: string; source: 'account' | 'googl
  * site's icon, when it has one.
  */
 /** `builtIn`: for one of the folders Exchange makes in every mailbox, Graph's name for it, such as sentitems. */
-export type Folder = { path: string; name: string; role: string | null; builtIn?: string; parent?: string | null; color?: string; url?: string; error?: string | null; icon?: string | null }
+export type Folder = {
+  path: string
+  name: string
+  role: string | null
+  builtIn?: string
+  parent?: string | null
+  color?: string
+  url?: string
+  error?: string | null
+  icon?: string | null
+  /** For a feed, whether its items show the whole article from their pages. */
+  articles?: boolean
+}
 /** The ID the feeds go by where an account's would: in views, summaries and the folders and unread counts by account. */
 export const FEEDS = 'feeds'
 /** Contacts, which the sidebar shows as a view of its own, beside the accounts and feeds. */

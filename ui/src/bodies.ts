@@ -13,15 +13,17 @@ export type Bodies = {
   ahead: (ms: Summary[]) => void
   /** Lets go of mail signed or encrypted with S/MIME, which reads otherwise once a certificate is added or removed. */
   forgetSecured: () => void
+  /** Lets go of a feed's items, which show otherwise once it shows whole articles or stops. */
+  forgetFeed: (feed: string) => void
 }
 
-// A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it; past this
-// many characters the least recently used go.
+// A message's body never changes under its UID, so what is kept stays right, but for what S/MIME makes of it and a feed's
+// setting for whole articles; past this many characters the least recently used go.
 const LIMIT = 20_000_000
 
 export function bodyStore(limit = LIMIT): Bodies {
-  // By message ID, the least recently used first.
-  const kept = new Map<string, { loading: Promise<Message>; message?: Message; size: number }>()
+  // By message ID, the least recently used first; with the feed a feed's item is of.
+  const kept = new Map<string, { loading: Promise<Message>; message?: Message; size: number; feed?: string }>()
   let used = 0
   let waiting: Summary[] = []
   let busy = false
@@ -34,7 +36,7 @@ export function bodyStore(limit = LIMIT): Bodies {
       return entry.loading
     }
     const loading = api<Message>(`message?${query({ account: m.accountId, folder: m.folder, uid: m.uid, peek: 1 })}`)
-    const fresh: { loading: Promise<Message>; message?: Message; size: number } = { loading, size: 0 }
+    const fresh: { loading: Promise<Message>; message?: Message; size: number; feed?: string } = { loading, size: 0, feed: m.feed }
     kept.set(m.id, fresh)
     loading.then(
       (message) => {
@@ -79,6 +81,13 @@ export function bodyStore(limit = LIMIT): Bodies {
     forgetSecured() {
       for (const [id, e] of kept) {
         if (!e.message?.security) continue
+        kept.delete(id)
+        used -= e.size
+      }
+    },
+    forgetFeed(feed) {
+      for (const [id, e] of kept) {
+        if (e.feed !== feed) continue
         kept.delete(id)
         used -= e.size
       }

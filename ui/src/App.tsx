@@ -1402,7 +1402,7 @@ export function App() {
 
   // Folders of the user's own and of feeds, made, changed and deleted from ⌘K and the sidebar's menus.
   const folderOps = folderActions({ ...shared, folders, refreshFolders, view, setView, show, load, feedMenu: (path) => feedOps.feedMenu(path), importFolder, importInput, download })
-  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, askFolderName: folderOps.askFolderName, sidebar, saveSidebar, view, setView, show, load })
+  const feedOps = feedActions({ ...shared, folders, refreshFolders, refreshUnread, askFolderName: folderOps.askFolderName, sidebar, saveSidebar, view, setView, show, load, bodies })
 
   // Swapped in as the screen changes rather than just after, so a key pressed as new mail shows acts on what is shown.
   useLayoutEffect(() => {

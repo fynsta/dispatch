@@ -5,10 +5,10 @@ import { parseHTML } from 'linkedom'
 import { t } from './words.js'
 
 // Reads feeds as RSS 2.0 (and RSS 1.0), Atom and JSON Feed write them, into one shape:
-// { title, siteUrl, icon, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
-// `icon` is the address of the picture the feed names for itself, if it names one.
+// { title, siteUrl, icon, ttl, items: [{ key, title, author, date, link, html, text }] }, newest first as the feed lists them;
+// `icon` is the address of the picture the feed names for itself, if it names one, and `ttl` how long it may be kept, if it says.
 
-const parser = new XMLParser({
+const options = {
   ignoreAttributes: false,
   attributeNamePrefix: '@',
   textNodeName: '#text',
@@ -17,17 +17,29 @@ const parser = new XMLParser({
   trimValues: true,
   htmlEntities: true,
   // Items and links come one or many; always as a list, so one reads like many.
-  isArray: (name) => ['item', 'entry', 'link', 'category', 'outline'].includes(name),
+  isArray: (name) => ['item', 'entry', 'link', 'category', 'outline', 'enclosure'].includes(name),
+}
+const parser = new XMLParser(options)
+// What feeds say in words is kept as written, rather than taken apart where it holds markup, escaped or not: Atom's XHTML,
+// and HTML that a feed writes into its title or description without escaping it (see `said`).
+const feedParser = new XMLParser({
+  ...options,
+  stopNodes: ['title', 'description', 'content:encoded', 'content', 'summary', 'itunes:summary', 'dc:title', 'dc:description'].map((name) => `*.${name}`),
 })
 
 /** The feed in `body`, which came from `url`, or null when it is no feed: a web page, say, which may name its feeds (see `feedLinks`). */
 export function readFeed(body, url) {
+  const feed = readAny(body, url)
+  return feed && { ...feed, items: distinct(feed.items) }
+}
+
+function readAny(body, url) {
   const text = body.replace(/^﻿/, '').trimStart()
   if (text.startsWith('{')) return readJsonFeed(text, url)
   if (!text.startsWith('<')) return null
   let doc
   try {
-    doc = parser.parse(text)
+    doc = feedParser.parse(text)
   } catch {
     return null
   }
@@ -37,18 +49,42 @@ export function readFeed(body, url) {
   return null
 }
 
+/**
+ * Items a feed gives the same ID, as some give every item, told apart: the first keeps it, so that one kept before is
+ * still known, and each after it is known by its link as well, or by its place where it has none.
+ */
+function distinct(items) {
+  const seen = new Map()
+  return items.map((item) => {
+    const n = seen.get(item.key) ?? 0
+    seen.set(item.key, n + 1)
+    if (n === 0) return item
+    return { ...item, key: createHash('sha256').update(`${item.key}\n${item.link ?? n}`).digest('hex').slice(0, 32) }
+  })
+}
+
 function readRss(channel, items, url) {
   const siteUrl = absolute(textOf(channel.link?.find((l) => typeof l !== 'object' || !l['@rel'])), url)
+  const ttl = Number(textOf(channel.ttl))
   return {
-    title: clean(textOf(channel.title)) || hostOf(siteUrl ?? url),
+    title: clean(said(channel.title)) || hostOf(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(channel.image?.url), url),
+    // How long the feed may be kept before it is fetched again, as RSS's <ttl> says it in minutes.
+    ...(ttl > 0 && { ttl: ttl * 60_000 }),
     items: items.map((item) => {
-      const link = absolute(textOf(item.link?.[0]), siteUrl ?? url)
-      const html = textOf(item['content:encoded']) || textOf(item.description)
-      const title = clean(textOf(item.title))
-      const date = when(textOf(item.pubDate) || textOf(item['dc:date']))
-      return entry({ id: textOf(item.guid) || link, title, author: clean(textOf(item['dc:creator']) || textOf(item.author)), date, link, html })
+      // A guid is the item's page unless it says it is no permalink, as RSS has it; a guid that is no web address is none.
+      const guid = [item.guid].flat()[0]
+      const permalink = String(guid?.['@isPermaLink'] ?? 'true').toLowerCase() !== 'false' && /^https?:\/\//i.test(textOf(guid).trim()) ? textOf(guid) : ''
+      const link = absolute(textOf(item.link?.[0]) || permalink, siteUrl ?? url)
+      const summary = textFromHtml(said(item['itunes:summary']))
+      const html = said(item['content:encoded']) || said(item.description) || said(item['dc:description']) || (summary && plainHtml(summary)) || media(item, link)
+      const title = clean(said(item.title) || said(item['dc:title']))
+      // Of Dublin Core's dates, when it came out before when it last changed, as RSS's own is.
+      const date = when(['pubDate', 'dc:date', 'dcterms:issued', 'dcterms:created', 'dcterms:modified'].map((name) => textOf(item[name])).find(Boolean))
+      const author = clean(textOf(item['dc:creator']) || textOf(item.author) || textOf(item['itunes:author']))
+      const enclosures = (item.enclosure ?? []).map((e) => ({ url: absolute(e['@url'], siteUrl ?? url), type: e['@type'] }))
+      return entry({ id: textOf(item.guid) || link, title, author, date, link, html, base: link ?? siteUrl ?? url, enclosures })
     }),
   }
 }
@@ -56,8 +92,10 @@ function readRss(channel, items, url) {
 function readAtom(feed, url) {
   const siteUrl = absolute(linkOf(feed.link), url)
   const name = (who) => clean(textOf([who].flat()[0]?.name))
+  // Where xml:base is given, relative addresses are relative to it, on the feed, its entry and the content in turn.
+  const feedBase = absolute(feed['@xml:base'], url)
   return {
-    title: clean(textOf(feed.title)) || hostOf(siteUrl ?? url),
+    title: clean(atomText(feed.title)) || hostOf(siteUrl ?? url),
     siteUrl,
     icon: absolute(textOf(feed.icon) || textOf(feed.logo), url),
     items: (feed.entry ?? []).map((e) => {
@@ -66,14 +104,21 @@ function readAtom(feed, url) {
       // itself as a related one on its own site: the item is the post, and links to the page.
       const own = absolute(e.link?.find((l) => l['@rel'] === 'related' && onSite(l['@href'], siteUrl ?? url))?.['@href'], siteUrl ?? url)
       const link = own && own !== alternate ? own : alternate
+      const content = e.content ? 'content' : 'summary'
+      const entryBase = absolute(e['@xml:base'], feedBase ?? url) ?? feedBase
+      const base = absolute(e[content]?.['@xml:base'], entryBase ?? url) ?? entryBase
+      const enclosures = (e.link ?? []).filter((l) => l['@rel'] === 'enclosure').map((l) => ({ url: absolute(l['@href'], siteUrl ?? url), type: l['@type'] }))
       return entry({
         external: link === alternate ? null : alternate,
         id: textOf(e.id) || link,
         title: clean(atomText(e.title)),
         author: name(e.author) || name(feed.author),
-        date: when(textOf(e.published) || textOf(e.updated)),
+        // Atom 0.3 says issued and modified for published and updated.
+        date: when(['published', 'updated', 'issued', 'created', 'modified'].map((name) => textOf(e[name])).find(Boolean)),
         link,
-        html: atomHtml(e.content) || atomHtml(e.summary),
+        html: atomHtml(e.content) || atomHtml(e.summary) || media(e, link),
+        base: base ?? link ?? siteUrl ?? url,
+        enclosures,
       })
     }),
   }
@@ -97,19 +142,33 @@ function readJsonFeed(text, url) {
       const external = absolute(item.external_url, siteUrl ?? url)
       const author = item.authors?.[0]?.name ?? item.author?.name ?? feed.authors?.[0]?.name
       const html = item.content_html ?? (item.content_text ? escape(item.content_text).replace(/\n/g, '<br>') : item.summary ? escape(item.summary) : '')
-      return entry({ id: item.id != null ? String(item.id) : link, title: clean(item.title), author: clean(author), date: when(item.date_published ?? item.date_modified), link, external: external !== link ? external : null, html })
+      const enclosures = (Array.isArray(item.attachments) ? item.attachments : []).map((a) => ({ url: absolute(a.url, siteUrl ?? url), type: a.mime_type }))
+      return entry({
+        id: item.id != null ? String(item.id) : link,
+        title: clean(item.title),
+        author: clean(author),
+        date: when(item.date_published ?? item.date_modified),
+        link,
+        external: external !== link ? external : null,
+        html,
+        base: link ?? siteUrl ?? url,
+        enclosures,
+      })
     }),
   }
 }
 
 /**
  * An item in the one shape: keyed by its ID, else by its link, else by what it says, which is the same each time it is read.
- * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`.
+ * `external` is the page elsewhere a post is about, for a post that is about one, beside its own page in `link`. What it
+ * says has its addresses made absolute against `base`, and the episode or video it carries, of `enclosures`, after it.
  */
-function entry({ id, title, author, date, link, external, html }) {
-  const text = textFromHtml(html ?? '')
+function entry({ id, title, author, date, link, external, html: said, base, enclosures = [] }) {
+  const html = absoluteIn(said ?? '', base) + enclosures.map((e) => player(e, said ?? '')).join('')
+  const text = textFromHtml(html)
   const key = id || createHash('sha256').update(`${title}\n${text}`).digest('hex').slice(0, 32)
-  return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: link ?? null, ...(external && { external }), html: html || null, text }
+  // Known by the link it came with, as it was before links were kept without what they carry for tracking.
+  return { key, title: title || text.slice(0, 80) || '(no title)', author: author || null, date, link: untracked(link) ?? null, ...(external && { external: untracked(external) }), html: html || null, text }
 }
 
 /**
@@ -264,14 +323,25 @@ export function textFromHtml(html) {
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', copy: '©', reg: '®', trade: '™', laquo: '«', raquo: '»', middot: '·', bull: '•' }
 
 function decode(text) {
-  return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (whole, dec, hex, name) => {
+  return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z][a-z\d]*));/gi, (whole, dec, hex, name) => {
     const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : null
     if (code !== null) return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole
-    return ENTITIES[name.toLowerCase()] ?? whole
+    return ENTITIES[name] ?? entity(name) ?? whole
   })
 }
 
+// The names HTML has for characters beyond ENTITIES, as &eacute; and &euro;, which a parser of HTML knows; each once.
+const named = new Map()
+function entity(name) {
+  if (!named.has(name)) {
+    const said = parseHTML(`<p>&${name};</p>`).document.querySelector('p')?.textContent
+    named.set(name, said && said !== `&${name};` ? said : null)
+  }
+  return named.get(name)
+}
+
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const attribute = (text) => escape(text).replace(/"/g, '&quot;')
 
 /** A title, which some feeds give as HTML, as one line of text. */
 const clean = (text) => (text ? textFromHtml(String(text)).replace(/\s+/g, ' ').trim() : '')
@@ -284,15 +354,128 @@ function textOf(value) {
   return String(value)
 }
 
-/** Atom's text: HTML as it is, plain text escaped; XHTML, which the parser has taken apart, is left for the summary. */
+/**
+ * What an element kept as written says (see `feedParser`): its text, or the HTML it holds, escaped, in CDATA or
+ * written into it as it is, as HTML. Where it holds markup of its own, the markup is the HTML, with its escapes; else its
+ * escapes are undone, as for any text.
+ */
+function said(value) {
+  const raw = textOf(value).trim()
+  const cdata = /<!\[CDATA\[([\s\S]*?)\]\]>/g
+  if (/<[a-z!/]/i.test(raw.replace(cdata, ''))) return raw.replace(cdata, '$1')
+  return raw
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
+    .map((part) => (part.startsWith('<![CDATA[') ? part.slice(9, -3) : decode(part)))
+    .join('')
+}
+
+/** Atom's XHTML as HTML: as it is written, without the div Atom puts around it. */
+const xhtmlOf = (value) => textOf(value).replace(/^\s*<(?:[\w-]+:)?div\b[^>]*>([\s\S]*)<\/(?:[\w-]+:)?div>\s*$/, '$1').trim()
+
+/**
+ * What an Atom text is: XHTML, as Atom 0.3 names it too; HTML, as Atom 0.3 names it too, or as plain text with markup
+ * written into it is; or plain text.
+ */
+function atomType(value) {
+  const type = (typeof value === 'object' ? value?.['@type'] : null)?.toLowerCase()
+  if (type === 'xhtml' || type === 'application/xhtml+xml') return 'xhtml'
+  if (type === 'html' || type === 'text/html') return 'html'
+  return /<[a-z]/i.test(textOf(value).replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '')) ? 'html' : 'text'
+}
+
+/** Atom's text as HTML: HTML as it is, XHTML without its div, and plain text escaped. */
 function atomHtml(value) {
   if (value == null) return ''
-  const type = typeof value === 'object' ? value['@type'] : 'text'
-  if (type === 'xhtml') return ''
-  const text = textOf(value)
-  return type === 'html' || type === 'text/html' ? text : escape(text).replace(/\n/g, '<br>')
+  const type = atomType(value)
+  if (type === 'xhtml') return xhtmlOf(value)
+  return type === 'html' ? said(value) : escape(said(value)).replace(/\n/g, '<br>')
 }
-const atomText = (value) => (typeof value === 'object' && value?.['@type'] === 'html' ? textOf(value) : escape(textOf(value)))
+
+/**
+ * What an item of Media RSS says, as YouTube's say all they do: its picture, leading to its page, and its description.
+ * Of an item, or of the group it gives them in.
+ */
+function media(item, link) {
+  const group = [item['media:group']].flat()[0] ?? item
+  const picture = absolute([group['media:thumbnail'] ?? item['media:thumbnail']].flat()[0]?.['@url'], link ?? undefined)
+  const described = [group['media:description'] ?? item['media:description']].flat()[0]
+  const description = typeof described === 'object' && described?.['@type'] === 'html' ? textOf(described) : plainHtml(textOf(described))
+  const image = picture ? `<img src="${attribute(picture)}" alt="">` : ''
+  return (image && `<p>${link ? `<a href="${attribute(link)}">${image}</a>` : image}</p>`) + description
+}
+
+/** An episode or a video a feed sends with an item, to play there; a picture to see. Nothing for one it shows already. */
+function player({ url, type = '' }, html) {
+  if (!url || html.includes(url)) return ''
+  const src = attribute(url)
+  if (/^audio\//i.test(type) || (!type && /\.(?:mp3|m4a|aac|ogg|opus|wav)(?:$|\?)/i.test(url))) return `<audio controls preload="none" src="${src}"></audio>`
+  if (/^video\//i.test(type) || (!type && /\.(?:mp4|m4v|mov|webm)(?:$|\?)/i.test(url))) return `<video controls preload="none" src="${src}"></video>`
+  if (/^image\//i.test(type)) return `<p><img src="${src}" alt=""></p>`
+  return ''
+}
+
+/** Plain text as HTML: its paragraphs, and its lines within them. */
+const plainHtml = (text) =>
+  text
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean)
+    .map((p) => `<p>${escape(p.trim()).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+
+/**
+ * HTML with the relative addresses of its links, pictures and media made absolute against `base`, as they are on the
+ * page it came from, and its links without what they carry for tracking. A link within it, such as to a footnote, stays
+ * as it is, and so does one with a scheme of its own.
+ */
+function absoluteIn(html, base) {
+  if (!base || !/\s(?:href|src|srcset|poster)\s*=/i.test(html)) return html
+  const resolve = (value) => {
+    const trimmed = value.trim()
+    if (!trimmed || trimmed.startsWith('#') || /^[a-z][a-z\d+.-]*:/i.test(trimmed)) return value
+    try {
+      return new URL(trimmed, base).href
+    } catch {
+      return value
+    }
+  }
+  // An address in HTML has its & as &amp;, which the query is read without.
+  const link = (value) => {
+    const resolved = resolve(value)
+    const plain = resolved.replace(/&amp;/g, '&')
+    const kept = untracked(plain)
+    return kept === plain ? resolved : kept.replace(/&/g, '&amp;')
+  }
+  const set = (value) => value.split(',').map((part) => part.replace(/^(\s*)(\S+)/, (_, space, url) => space + resolve(url))).join(',')
+  return html.replace(/<[a-z][^>]*>/gi, (tag) =>
+    tag.replace(/(\s(href|src|srcset|poster)\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (whole, start, name, double, single) => {
+      const value = double ?? single
+      const quote = double !== undefined ? '"' : "'"
+      const kind = name.toLowerCase()
+      return `${start}${quote}${kind === 'srcset' ? set(value) : kind === 'href' ? link(value) : resolve(value)}${quote}`
+    }),
+  )
+}
+
+/**
+ * An address without the parameters that only say where a click came from, for the sites' and advertisers' statistics:
+ * utm_source and the like, Facebook's fbclid, Google's gclid. The rest of it stays exactly as it was.
+ */
+function untracked(url) {
+  const [, before, query, hash = ''] = url?.match(/^([^?#]*)\?([^#]*)(#.*)?$/) ?? []
+  if (query === undefined) return url
+  const pairs = query.split('&')
+  const kept = pairs.filter((pair) => !TRACKING.test(pair.split('=')[0]))
+  if (kept.length === pairs.length) return url
+  return before + (kept.some(Boolean) ? `?${kept.join('&')}` : '') + hash
+}
+const TRACKING = /^(?:utm_[a-z_]+|fbclid|gclid|dclid|gbraid|wbraid|msclkid|yclid|ysclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|oly_anon_id|oly_enc_id|vero_id|rb_clickid)$/i
+/** An Atom title as HTML, for `clean` to read as one line: as `atomHtml`, without breaking its lines. */
+const atomText = (value) => {
+  const type = atomType(value)
+  if (type === 'xhtml') return xhtmlOf(value)
+  return type === 'html' ? said(value) : escape(said(value))
+}
 
 /** The page an Atom feed or entry links to: its alternate link, or a link without a rel. */
 function linkOf(links = []) {
@@ -329,8 +512,70 @@ function hostOf(url) {
   }
 }
 
-/** A date as ISO, or null when the feed gives none Date can read. */
+/**
+ * A date as ISO, or null when the feed gives none that can be read: as RSS writes them (RFC 822), in English or another
+ * language and with a time zone's abbreviation, or as Atom does (ISO 8601). One without a zone is UTC, wherever this Mac
+ * is. A date before feeds were written, or over a year ahead, is a number misread, and none.
+ */
 function when(text) {
-  const time = Date.parse(text?.trim() ?? '')
-  return Number.isNaN(time) ? null : new Date(time).toISOString()
+  const value = text?.trim() ?? ''
+  if (!value) return null
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2})([.,]\d+)?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i)
+  const time = iso ? isoTime(iso) : Date.parse(rfc822(value))
+  if (Number.isNaN(time) || new Date(time).getUTCFullYear() < 1990 || time > Date.now() + 366 * 24 * 3600_000) return null
+  return new Date(time).toISOString()
+}
+
+function isoTime([, year, month, day, hour = '00', minute = '00', second = '00', fraction = '', zone = 'Z']) {
+  const offset = zone.toUpperCase() === 'Z' ? 'Z' : zone.replace(/^([+-]\d{2}):?(\d{2})$/, '$1:$2')
+  return Date.parse(`${year}-${month}-${day}T${hour.padStart(2, '0')}:${minute}:${second}${fraction.replace(',', '.')}${offset}`)
+}
+
+/** An RFC 822 date as Date reads it: its weekday left out, its month in English, its zone as an offset, UTC where it names none. */
+function rfc822(value) {
+  const words = value
+    .replace(/^[\p{L}.]+,\s*/u, '')
+    .replace(/\bEtc\/(GMT|UTC)\b/i, '$1')
+    .replace(/\b(\d{1,2})\.(?=\s)/g, '$1')
+    .replace(/\p{L}+\.?/gu, (word) => {
+      const key = word.toLowerCase().replace(/\.$/, '')
+      return MONTHS[key] ?? (ZONES[key.toUpperCase()] !== undefined && word === word.toUpperCase() ? ZONES[key.toUpperCase()] : word)
+    })
+    .replace(/\s+/g, ' ')
+    .trim()
+  const zoned = /(?:[+-]\d{2}:?\d{2}|\b(?:UT|UTC|GMT|Z))$/i.test(words) ? words : `${words} +0000`
+  // A day without a time begins at midnight, which Date reads only when it is written.
+  return /\d:\d/.test(zoned) ? zoned : zoned.replace(/ (\S+)$/, ' 00:00 $1')
+}
+
+/** The months' names and their abbreviations in the languages feeds are written in, by the English Date reads. */
+const MONTHS = Object.fromEntries(
+  [
+    ['jan', 'january', 'januar', 'janv', 'janvier', 'ene', 'enero', 'gen', 'gennaio', 'januari'],
+    ['feb', 'february', 'februar', 'févr', 'fevr', 'février', 'febrero', 'febbraio', 'februari'],
+    ['mar', 'march', 'mär', 'mrz', 'märz', 'mars', 'marzo', 'mrt', 'maart'],
+    ['apr', 'april', 'avr', 'avril', 'abr', 'abril', 'aprile'],
+    ['may', 'mai', 'mayo', 'mag', 'maggio', 'mei'],
+    ['jun', 'june', 'juni', 'juin', 'junio', 'giu', 'giugno'],
+    ['jul', 'july', 'juli', 'juil', 'juillet', 'julio', 'lug', 'luglio'],
+    ['aug', 'august', 'août', 'aout', 'ago', 'agosto', 'augustus'],
+    ['sep', 'sept', 'september', 'septembre', 'set', 'septiembre', 'settembre'],
+    ['oct', 'october', 'okt', 'oktober', 'octobre', 'octubre', 'ott', 'ottobre'],
+    ['nov', 'november', 'novembre', 'noviembre'],
+    ['dec', 'december', 'dez', 'dezember', 'déc', 'decembre', 'décembre', 'dic', 'diciembre', 'dicembre'],
+  ].flatMap((names, i) => names.map((name) => [name, ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]])),
+)
+
+/** Time zones' abbreviations as offsets, the German ones among them; IST, which is India's or Ireland's, is left out. */
+const ZONES = {
+  ...Object.fromEntries(['UT', 'UTC', 'GMT', 'Z', 'WET'].map((zone) => [zone, '+0000'])),
+  ...Object.fromEntries(['WEST', 'BST', 'CET', 'MET', 'MEZ'].map((zone) => [zone, '+0100'])),
+  ...Object.fromEntries(['CEST', 'MEST', 'MESZ', 'EET', 'OEZ'].map((zone) => [zone, '+0200'])),
+  ...Object.fromEntries(['EEST', 'OESZ', 'MSK'].map((zone) => [zone, '+0300'])),
+  ...{ AT: '-0400', AST: '-0400', ADT: '-0300', NST: '-0330', NDT: '-0230' },
+  ...{ ET: '-0500', EST: '-0500', EDT: '-0400', CT: '-0600', CST: '-0600', CDT: '-0500' },
+  ...{ MT: '-0700', MST: '-0700', MDT: '-0600', PT: '-0800', PST: '-0800', PDT: '-0700' },
+  ...{ AKST: '-0900', AKDT: '-0800', HST: '-1000' },
+  ...{ JST: '+0900', KST: '+0900', HKT: '+0800', SGT: '+0800', AWST: '+0800', ACST: '+0930', ACDT: '+1030' },
+  ...{ AEST: '+1000', AEDT: '+1100', NZST: '+1200', NZDT: '+1300' },
 }

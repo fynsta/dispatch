@@ -1651,7 +1651,7 @@ describe('feeds', () => {
           { path: 'today', name: 'Today', role: 'today' },
           { path: 'unread', name: 'Unread', role: 'unread' },
           { path: 'starred', name: 'Starred', role: 'starred' },
-          { path: feed.id, name: 'Site', role: null, parent: null, url: feedUrl, error: null, icon: null },
+          { path: feed.id, name: 'Site', role: null, parent: null, url: feedUrl, error: null, icon: null, articles: true },
         ],
       },
     ])

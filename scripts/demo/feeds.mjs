@@ -10,6 +10,9 @@
 // One with `linked` ({ title, text or html }) is a post about a page elsewhere, as Daring Fireball's linked ones are:
 // that page is at /<n>/<i>/linked on localhost, another site than the feed's, and the feed is Atom, which links both as
 // Daring Fireball's does.
+// One with `enclosure` ({ url, type }) sends that episode or video, as a podcast's do; one with `media`
+// ({ thumbnail, description }) says no more than Media RSS does, as YouTube's do, and has no page of its own. Their
+// addresses may be relative to the server, as /web/<name>, and `html` may say relative ones, which stay so in the feed.
 //
 // It also stands in for the web that mail loads images from: /web/<name> is a picture named so, and /web/requested lists
 // the paths asked for under /web, which run.sh prints at the end, to show which images loaded and which never did. A seed's mail gets
@@ -34,7 +37,7 @@ const dateOf = (item) => new Date(started - (item.minutesAgo ?? 0) * 60_000)
 
 function rss(feed, n) {
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0"><channel>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
   <title>${escape(feed.title)}</title>
   <link>${base}/${n}/</link>
   <description>${escape(feed.description ?? feed.title)}</description>
@@ -43,11 +46,17 @@ ${feed.items
   .map(
     (item) => `  <item>
     <title>${escape(item.title)}</title>
-    <link>${base}/${n}/${feed.items.indexOf(item)}</link>
-    <guid>${base}/${n}/${feed.items.indexOf(item)}</guid>
+    ${item.media ? '' : `<link>${base}/${n}/${feed.items.indexOf(item)}</link>`}
+    <guid isPermaLink="false">${base}/${n}/${feed.items.indexOf(item)}</guid>
     <pubDate>${dateOf(item).toUTCString()}</pubDate>
     ${item.author ? `<author>${escape(item.author)}</author>` : ''}
-    <description>${escape(item.summary ?? articleOf(item))}</description>
+    ${item.media ? '' : `<description>${escape(item.summary ?? articleOf(item))}</description>`}
+    ${item.enclosure ? `<enclosure url="${escape(new URL(item.enclosure.url, base).href)}" type="${escape(item.enclosure.type)}" length="1"/>` : ''}
+    ${
+      item.media
+        ? `<media:group><media:thumbnail url="${escape(new URL(item.media.thumbnail, base).href)}"/><media:description>${escape(item.media.description)}</media:description></media:group>`
+        : ''
+    }
   </item>`,
   )
   .join('\n')}

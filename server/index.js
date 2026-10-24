@@ -1555,10 +1555,11 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     res.json(feed)
   })
 
-  // A new name, `title`, or another folder, `folder`: a name, or '' for none.
+  // A new name, `title`, or another folder, `folder`: a name, or '' for none; `articles`, whether its items show whole articles.
   app.patch('/api/feeds/:id', (req, res) => {
     if ('title' in req.body) feeds.rename(req.params.id, req.body.title)
     if ('folder' in req.body) feeds.moveToFolder(req.params.id, req.body.folder)
+    if ('articles' in req.body) feeds.setArticles(req.params.id, Boolean(req.body.articles))
     res.json(feeds.list().find((f) => f.id === req.params.id) ?? {})
   })
 

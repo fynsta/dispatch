@@ -16,7 +16,7 @@ const server = createServer((req, res) => {
   const page = pages[req.url]
   if (!page) return res.writeHead(404).end()
   if (page.etag && req.headers['if-none-match'] === page.etag) return res.writeHead(304).end()
-  res.writeHead(page.status ?? 200, { 'content-type': page.type ?? 'application/rss+xml', ...(page.etag && { etag: page.etag }) })
+  res.writeHead(page.status ?? 200, { 'content-type': page.type ?? 'application/rss+xml', ...(page.etag && { etag: page.etag }), ...page.headers })
   res.end(page.body)
 })
 
@@ -271,6 +271,76 @@ describe('following feeds', () => {
   })
 })
 
+describe('fetching as the sites ask', () => {
+  const minutes = (n) => Date.now() + n * 60_000
+  const paths = () => asked.map((a) => a.path)
+
+  it('waits as long as a site that answers 429 asks, before it is fetched again', async () => {
+    pages['/feed.xml'] = { body: rss(2) }
+    const feed = await feeds.subscribe(`${base}/feed.xml`)
+    pages['/feed.xml'] = { status: 429, body: '', headers: { 'retry-after': '3600' } }
+    await feeds.refresh(feed.id)
+    expect(feeds.list()[0].error).toMatch(/429/)
+    asked = []
+    await feeds.soon(feed.id, minutes(30))
+    expect(paths()).toEqual([])
+    pages['/feed.xml'] = { body: rss(3) }
+    expect(await feeds.soon(feed.id, minutes(61))).toBe(1)
+    expect(paths()).toEqual(['/feed.xml'])
+  })
+
+  it('waits as long as the feed may be kept, by Cache-Control, Expires or its ttl, up to an hour', async () => {
+    const expires = new Date(minutes(40)).toUTCString()
+    for (const [path, headers, body, wait] of [
+      ['/cached.xml', { 'cache-control': 'public, max-age=1800' }, rss(2), 30],
+      ['/expires.xml', { expires }, rss(2), 40],
+      ['/ttl.xml', {}, rss(2).replace('<channel>', '<channel><ttl>45</ttl>'), 45],
+      ['/long.xml', { 'cache-control': 'max-age=31536000' }, rss(2), 60],
+    ]) {
+      pages[path] = { body, headers }
+      const feed = await feeds.subscribe(`${base}${path}`)
+      asked = []
+      await feeds.soon(feed.id, minutes(wait - 2))
+      expect(paths(), path).toEqual([])
+      await feeds.soon(feed.id, minutes(wait + 2))
+      expect(paths(), path).toEqual([path])
+    }
+  })
+
+  it('keeps the address a feed has moved to for good, and follows one moved for now without keeping it', async () => {
+    pages['/old.xml'] = { status: 301, body: '', headers: { location: `${base}/new.xml` } }
+    pages['/new.xml'] = { body: rss(2) }
+    pages['/for-now.xml'] = { body: rss(2, 1, 'Moving') }
+    const feed = await feeds.subscribe(`${base}/for-now.xml`)
+    const moved = await feeds.subscribe(`${base}/old.xml`)
+    // Followed by the address it answers at.
+    expect(moved.url).toBe(`${base}/new.xml`)
+
+    pages['/for-now.xml'] = { status: 302, body: '', headers: { location: `${base}/elsewhere.xml` } }
+    pages['/elsewhere.xml'] = { body: rss(3, 1, 'Moving') }
+    expect(await feeds.refresh(feed.id)).toBe(1)
+    expect(feeds.list().find((f) => f.id === feed.id).url).toBe(`${base}/for-now.xml`)
+
+    pages['/for-now.xml'] = { status: 308, body: '', headers: { location: `${base}/elsewhere.xml` } }
+    await feeds.refresh(feed.id)
+    expect(feeds.list().find((f) => f.id === feed.id).url).toBe(`${base}/elsewhere.xml`)
+  })
+
+  it('stops fetching a feed its site says is gone, until it is fetched by hand', async () => {
+    pages['/feed.xml'] = { body: rss(2) }
+    const feed = await feeds.subscribe(`${base}/feed.xml`)
+    pages['/feed.xml'] = { status: 410, body: '' }
+    await feeds.refresh(feed.id)
+    expect(feeds.list()[0].error).toMatch(/gone/i)
+    asked = []
+    await feeds.soon(feed.id, minutes(7 * 24 * 60))
+    expect(paths()).toEqual([])
+    pages['/feed.xml'] = { body: rss(3) }
+    expect(await feeds.refresh(feed.id)).toBe(1)
+    expect(feeds.list()[0].error).toBeNull()
+  })
+})
+
 describe('feed items as messages', () => {
   let feed
   beforeEach(async () => {
@@ -333,6 +403,24 @@ describe('feed items as messages', () => {
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
   })
 
+  it('shows only what the feed sends for a feed whose whole articles are turned off, and the article again once on', async () => {
+    const words = 'Feeds keep the web open to anyone who wants to follow it. '.repeat(20)
+    pages['/posts/3'] = { type: 'text/html', body: `<html><body><article><p>Words of post 3. ${words}</p><p>${words}</p></article></body></html>` }
+    pages['/posts/2'] = pages['/posts/3']
+    const [three, two] = feeds.page('INBOX').messages
+    // One whose article was fetched before shows the feed's again.
+    expect((await feeds.message(three.uid)).html).toContain('Feeds keep the web open')
+    feeds.setArticles(feed.id, false)
+    expect(feeds.list()[0].articles).toBe(false)
+    expect(feeds.folders().find((f) => f.path === feed.id).articles).toBe(false)
+    expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3</p>')
+    expect((await feeds.message(two.uid)).html).toBe('<p>Words of post 2</p>')
+    expect(asked.filter((a) => a.path === '/posts/2')).toHaveLength(0)
+
+    feeds.setArticles(feed.id, true)
+    expect((await feeds.message(two.uid)).html).toContain('Feeds keep the web open')
+  })
+
   it('keeps what the feed sent when the page has no more, or there is no page', async () => {
     pages['/posts/3'] = { type: 'text/html', body: '<html><body><article><p>Words of post 3</p></article></body></html>' }
     const [three, two] = feeds.page('INBOX').messages
@@ -352,6 +440,17 @@ describe('feed items as messages', () => {
     const [three] = feeds.page('INBOX').messages
     expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3</p>')
     expect(asked.filter((a) => a.path === '/posts/3')).toHaveLength(1)
+  })
+
+  it('takes what the feed says of an item kept before when it changes, as a post corrected, without marking it unread', async () => {
+    const [three] = feeds.page('INBOX').messages
+    await feeds.message(three.uid)
+    pages['/feed.xml'] = { body: rss(3).replace('Post 3</title>', 'Post 3, corrected</title>').replace('Words of post 3', 'Words of post 3, put right') }
+    expect(await feeds.refresh(feed.id)).toBe(0)
+    const [now] = feeds.page('INBOX').messages
+    expect(now).toMatchObject({ uid: three.uid, subject: 'Post 3, corrected', snippet: 'Words of post 3, put right', seen: true, date: three.date })
+    expect((await feeds.message(three.uid)).html).toBe('<p>Words of post 3, put right</p>')
+    expect(subjects(feeds.search('INBOX', 'corrected'))).toEqual(['Post 3, corrected'])
   })
 
   it('shows what a linked post says, with the page it links to, rather than that page, as Daring Fireball’s are', async () => {
@@ -590,7 +689,7 @@ describe('the database', () => {
       PRAGMA user_version = 1;`)
     old.close()
     feeds.open(join(file, '..'))
-    expect(feeds.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null, folder: null }])
+    expect(feeds.list()).toEqual([{ id: 'f1', url: 'https://old.example/feed', title: 'Old', siteUrl: null, checked: null, error: null, icon: null, folder: null, articles: true }])
     expect(feeds.icon('f1')).toBeNull()
     // There is no Done any more: what was done is read, and in its feed.
     expect(feeds.page('f1').messages.map((m) => [m.subject, m.seen])).toEqual([
@@ -607,6 +706,7 @@ describe('the database', () => {
     feeds.close()
     const old = new DatabaseSync(join(dir, 'feeds.db'))
     old.exec(`DROP TABLE folders; ALTER TABLE items DROP COLUMN external;
+      ALTER TABLE feeds DROP COLUMN due; ALTER TABLE feeds DROP COLUMN ttl; ALTER TABLE feeds DROP COLUMN gone; ALTER TABLE items RENAME COLUMN forgotten TO gone; ALTER TABLE feeds DROP COLUMN articles;
       INSERT INTO feeds (id, url, title, added, folder) VALUES ('f1', 'https://a.example/feed', 'A', '2026-10-01T00:00:00Z', 'News'), ('f2', 'https://b.example/feed', 'B', '2026-10-01T00:00:00Z', NULL);
       PRAGMA user_version = 5;`)
     old.close()

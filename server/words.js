@@ -367,6 +367,8 @@ export const GERMAN = {
   'There is no feed at {host}.': 'Unter {host} gibt es keinen Feed.',
   'The feed is too large.': 'Der Feed ist zu groß.',
   '{host} no longer sends a feed.': '{host} sendet keinen Feed mehr.',
+  '{host} says the feed is gone. Fetch it by hand to try again.': '{host} sagt, dass es den Feed nicht mehr gibt. Lade ihn von Hand, um es erneut zu versuchen.',
+  '{host} sends it on too many times.': '{host} leitet zu oft weiter.',
   'This item is gone.': 'Dieser Beitrag ist weg.',
   'Feeds have no such flag.': 'Feeds haben keine solche Markierung.',
   'Feed items can only be marked read or deleted.': 'Beiträge von Feeds können nur als gelesen markiert oder gelöscht werden.',

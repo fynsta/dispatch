@@ -1,0 +1,20 @@
+{
+  "account": { "name": "Mila Krause", "email": "mila@test.local" },
+  "signature": "Mila Krause",
+  "messages": [{ "from": "Lena Vogel <lena@test.local>", "subject": "Team offsite in May", "text": "Hi Mila,\n\nwhich week works for you?\n\nLena", "minutesAgo": 90 }],
+  "feeds": [
+    {
+      "title": "Six Colors",
+      "items": [
+        {
+          "title": "Hands on with the new iPad",
+          "author": "Jason Snell",
+          "minutesAgo": 40,
+          "summary": "I spent a week with the new iPad, and it is the best one yet for writing.",
+          "text": "I spent a week with the new iPad, and it is the best one yet for writing.\n\nThe keyboard is better than any Apple has made for it. The keys travel further, the trackpad is larger, and the hinge holds the screen at any angle without wobbling when you type.\n\nThe screen is brighter outdoors, which matters more than it sounds: I wrote most of this review on a balcony in the afternoon sun.\n\nThe battery lasts a full day of work, with the screen at full brightness and the keyboard's backlight on.\n\nThe software still holds it back. Windows can be moved and sized now, but files are still a chore, and some apps I rely on on the Mac have no iPad version at all.\n\nIf you write on an iPad already, this is the one to get. If you are hoping it replaces your Mac, it still won't."
+        },
+        { "title": "Podcast: Folders all the way down", "author": "Jason Snell", "minutesAgo": 900, "text": "This week we talk about how we organize our files, our mail and our feeds.\n\nThe answer, it turns out, is folders." }
+      ]
+    }
+  ]
+}
