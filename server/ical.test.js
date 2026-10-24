@@ -47,6 +47,14 @@ describe('time', () => {
     expect(time(line('20260115T100000', tz), zones).at).toBe('2026-01-15T09:00:00.000Z')
   })
 
+  it('reads a zone without summer time, which Outlook gives one STANDARD part from 1601 and no RRULE', () => {
+    const fixed = (tzid, offset) => ['BEGIN:VTIMEZONE', `TZID:${tzid}`, 'BEGIN:STANDARD', 'DTSTART:16010101T000000', `TZOFFSETFROM:${offset}`, `TZOFFSETTO:${offset}`, 'END:STANDARD', 'END:VTIMEZONE']
+    const outlook = components(crlf(['BEGIN:VCALENDAR', ...fixed('India Standard Time', '+0530'), ...fixed('Tokyo Standard Time', '+0900'), 'END:VCALENDAR']))[0].children
+    expect(time(line('20261024T100000', { TZID: 'India Standard Time' }), outlook).at).toBe('2026-10-24T04:30:00.000Z')
+    expect(time(line('20260115T100000', { TZID: 'India Standard Time' }), outlook).at).toBe('2026-01-15T04:30:00.000Z')
+    expect(time(line('20261024T100000', { TZID: 'Tokyo Standard Time' }), outlook).at).toBe('2026-10-24T01:00:00.000Z')
+  })
+
   it('is null for what is not a time', () => {
     expect(time(undefined)).toBeNull()
     expect(time(line('tomorrow'))).toBeNull()

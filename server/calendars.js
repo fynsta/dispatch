@@ -32,8 +32,9 @@ import { expand } from './recur.js'
  */
 
 // 5 fetches every calendar again, for the meetings called off in Outlook that Microsoft calendars once left out; 6 for
-// the reminders of subscriptions' events, kept only where the feed gives them.
-const VERSION = 6
+// the reminders of subscriptions' events, kept only where the feed gives them; 7 for the times in zones Outlook defines
+// without summer time.
+const VERSION = 7
 const SCHEMA = `
   CREATE TABLE calendars (
     id TEXT PRIMARY KEY,

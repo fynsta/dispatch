@@ -251,13 +251,16 @@ const offsetOf = (value) => {
   return match ? (match[1] === '-' ? -1 : 1) * ((+match[2] * 60 + +match[3]) * 60 + +(match[4] ?? 0)) * 1000 : 0
 }
 
-/** When a STANDARD or DAYLIGHT part begins in `year`, as a wall time read as UTC: by its yearly RRULE, or its DTSTART if it has none. */
+/**
+ * When a STANDARD or DAYLIGHT part begins in `year`, as a wall time read as UTC: by its yearly RRULE; without one, it holds
+ * from its DTSTART on, so a zone of one such part (Outlook's for India or Tokyo, from 1601) is a fixed offset.
+ */
 function onsetIn(part, year) {
   const start = first(part, 'DTSTART')?.value.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})$/)
   if (!start) return null
   const [, y, mo, d, h, mi, s] = start.map(Number)
   const rule = Object.fromEntries((first(part, 'RRULE')?.value ?? '').split(';').filter(Boolean).map((p) => p.split('=')))
-  if (!rule.FREQ) return year === y ? Date.UTC(y, mo - 1, d, h, mi, s) : null
+  if (!rule.FREQ) return year >= y ? Date.UTC(y, mo - 1, d, h, mi, s) : null
   if (rule.FREQ !== 'YEARLY' || year < y) return null
   const month = rule.BYMONTH ? +rule.BYMONTH - 1 : mo - 1
   const byDay = rule.BYDAY?.match(/^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/)
