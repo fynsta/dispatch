@@ -95,9 +95,6 @@ export default {
   'Address of a VIP': 'Adresse eines VIP',
   'Their mail always notifies, from any account, even where the rest keeps quiet. A right-click on someone makes them one.':
     'Ihre E-Mails melden sich immer, in jedem Account, auch wo alles andere still bleibt. Ein Rechtsklick auf jemanden macht ihn zum VIP.',
-  'Timed events': 'Ereignisse mit Uhrzeit',
-  'All-day events': 'Ganztägige Ereignisse',
-  'Unless an event sets its own reminders, which it can have several of.': 'Außer ein Ereignis hat eigene Hinweise, auch mehrere.',
   Theme: 'Design',
   Light: 'Hell',
   Dark: 'Dunkel',

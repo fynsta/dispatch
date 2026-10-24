@@ -1,5 +1,5 @@
-// VIPs and reminders: someone made a VIP from their menu, Settings → Notifications with the VIPs, the preview and when
-// events remind unless they say, and an event given a second reminder. Notifications themselves are the system's, which
+// VIPs and reminders: someone made a VIP from their menu, Settings → Notifications with the VIPs and the preview, and an
+// event given a second reminder. Notifications themselves are the system's, which
 // a film made offscreen can't show; main.test.js has what they say and do.
 async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   const seen = []
@@ -26,7 +26,7 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   await waitFor(() => menuItem(/a VIP/))
   seen.push(`menu: ${texts('.context-menu [role=menuitem]').join(' | ')}`)
   await sleep(900)
-  await click(menuItem(/Make .* a VIP/))
+  await click(menuItem(/Make a VIP/))
   await sleep(600)
   seen.push(`notice: ${$('.toast, .notice')?.textContent ?? 'none'}`)
   await say('Her mail now notifies even where the rest keeps quiet', 2400)
@@ -39,24 +39,19 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   $('#settings-notifications').click()
   await waitFor(() => $('.vips'))
   await sleep(900)
-  seen.push(`VIPs: ${texts('.vip-row span').join(', ')}`)
+  seen.push(`VIPs: ${texts('.vip-row .feed-about').join(', ')}`)
   await say('VIPs can be added here too')
+  await click([...document.querySelectorAll('.settings-card-add')].find((b) => /Add a VIP/.test(b.textContent)))
+  await waitFor(() => $('.vip-add'))
   await typeIn($('.vip-add'), 'anna@test.local', 45)
   keydown($('.vip-add'), 'Enter')
   await sleep(700)
-  seen.push(`VIPs then: ${texts('.vip-row span').join(', ')}`)
+  seen.push(`VIPs then: ${texts('.vip-row .feed-about').join(', ')}`)
   await say('Mail from VIPs keeps everyone else quiet')
   await click([...document.querySelectorAll('[role=radio]')].find((b) => b.textContent === 'VIPs'))
   await sleep(900)
   seen.push(`mail from: ${$('[role=radio][aria-checked=true]')?.textContent}`)
   await say('A notification shows the start of the message, and goes once it is read', 2800)
-  const before = [...document.querySelectorAll('select')].find((s) => s.getAttribute('aria-labelledby') && /Events remind/.test(document.getElementById(s.getAttribute('aria-labelledby'))?.textContent ?? '') && !/All-day/.test(document.getElementById(s.getAttribute('aria-labelledby'))?.textContent ?? ''))
-  before.scrollIntoView({ block: 'center' })
-  await sleep(600)
-  await say('Events remind 15 minutes before, unless they say')
-  pick(before, optionNamed(before, /^15 minutes before/))
-  await sleep(1400)
-  seen.push(`events remind: ${before.selectedOptions[0].textContent}`)
   await press('Esc', () => key('Escape'))
   await sleep(600)
 
@@ -71,7 +66,7 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   await waitFor(() => $('.event-editor'))
   await sleep(800)
   seen.push(`editor reminders: ${reminders().join(', ')}`)
-  await say('It follows Settings until it is given its own', 2200)
+  await say('Ten minutes before, unless it says otherwise', 2200)
   await click([...document.querySelectorAll('.event-reminders button.link')].find((b) => /Add another/.test(b.textContent)))
   await sleep(500)
   const second = document.querySelectorAll('.event-reminder select')[1]
@@ -84,7 +79,7 @@ async ({ sleep, $, say, press, keydown, click, typeIn, row }) => {
   await waitFor(() => $('.event-editor'))
   await sleep(800)
   seen.push(`saved reminders: ${reminders().join(', ')}`)
-  await say('A day before, and 15 minutes before', 2200)
+  await say('A day before, and ten minutes before', 2200)
   await press('Esc', () => keydown($('.event-editor'), 'Escape'))
   await sleep(800)
   return seen

@@ -13,8 +13,8 @@ import { t } from './words.js'
  * reminders, repeat }. `start` and `end` are ISO instants, or days (YYYY-MM-DD) when it is all day, the end the day after
  * its last; `timeZone` is the IANA zone they were given in; `guests` are [{ name, address }]; `reminders` are how many
  * minutes before it starts to be reminded, each time (less than nothing for after it starts, as an all-day event's on the
- * day), [] for never, and missing for as Settings → Notifications say; `repeat` is how it repeats, an RRULE's value (see
- * ruleOf), or null for not at all.
+ * day), [] for never, and missing for Dispatch's own: ten minutes before a timed event, none for an all-day one; `repeat`
+ * is how it repeats, an RRULE's value (see ruleOf), or null for not at all.
  */
 
 const PRODID = 'PRODID:-//Dispatch//Dispatch//EN'

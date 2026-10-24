@@ -633,44 +633,45 @@ describe('making and changing events', () => {
     await waitFor(() => expect(server.changed.at(-1)).toEqual({ deleted: 'Yoga@' + at(0, 7), which: 'following' }))
   })
 
-  it('gives an event several reminders, as Settings say until it is given its own', async () => {
-    const server = withHome()
-    server.settings.notifications = { eventsBefore: 30 }
-    await start(server)
+  it('gives an event several reminders, ten minutes before until it is given its own', async () => {
+    const server = await start(withHome())
     await openAgenda()
     pick('Dentist')
     press('e')
     const editor = await screen.findByRole('form', { name: 'Edit event' })
     const reminders = () => within(editor).queryAllByRole('combobox', { name: /^Reminder/ }).map((s) => (s as HTMLSelectElement).selectedOptions[0].textContent)
-    expect(reminders()).toEqual(['30 minutes before'])
+    expect(reminders()).toEqual(['10 minutes before'])
     fireEvent.click(within(editor).getByRole('button', { name: 'Add another' }))
     fireEvent.change(within(editor).getByRole('combobox', { name: 'Reminder 2' }), { target: { value: '1440' } })
-    expect(reminders()).toEqual(['30 minutes before', '1 day before'])
+    expect(reminders()).toEqual(['10 minutes before', '1 day before'])
     fireEvent.click(within(editor).getByRole('button', { name: 'Remove reminder 1' }))
     fireEvent.click(within(editor).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(server.changed).toEqual([{ changed: { id: 'Dentist@' + at(0, 16), which: 'all', reminders: [1440] } }]))
   })
 
-  it('reminds of an all-day event on the clock, and without any once they are all taken away', async () => {
+  it('reminds of an all-day event on the clock, and says when Google keeps a reminder only in Dispatch', async () => {
     const server = withHome()
-    server.settings.notifications = { allDayBefore: 900 }
+    server.accounts[0].kind = 'google'
     await start(server)
     press('b')
     const input = await screen.findByRole('textbox', { name: 'New event' })
     fireEvent.change(input, { target: { value: 'Offsite fri' } })
     fireEvent.keyDown(input, { key: 'Tab' })
     const editor = await screen.findByRole('form', { name: 'New event' })
-    // A day without a time is all day; made timed, its reminders are those of a timed event, and back.
-    const first = () => (within(editor).getByRole('combobox', { name: 'Reminder 1' }) as HTMLSelectElement).selectedOptions[0].textContent
-    expect(first()).toBe('The day before at 9:00')
+    // A day without a time is all day, and reminds of nothing unless given a reminder; made timed, ten minutes before.
+    const first = () => (within(editor).queryByRole('combobox', { name: 'Reminder 1' }) as HTMLSelectElement | null)?.selectedOptions[0].textContent
+    expect(within(editor).getByText('No reminder')).toBeInTheDocument()
     fireEvent.click(within(editor).getByRole('checkbox', { name: 'All day' }))
     expect(first()).toBe('10 minutes before')
     fireEvent.click(within(editor).getByRole('checkbox', { name: 'All day' }))
-    expect(first()).toBe('The day before at 9:00')
-    fireEvent.click(within(editor).getByRole('button', { name: 'Remove reminder 1' }))
-    expect(within(editor).getByText('No reminder')).toBeInTheDocument()
+    expect(first()).toBeUndefined()
+    fireEvent.click(within(editor).getByRole('button', { name: 'Add a reminder' }))
+    expect(first()).toBe('On the day at 9:00')
+    expect(within(editor).getByText(/Google keeps only reminders before an event starts/)).toBeInTheDocument()
+    fireEvent.change(within(editor).getByRole('combobox', { name: 'Reminder 1' }), { target: { value: '900' } })
+    expect(within(editor).queryByText(/Google keeps only/)).toBeNull()
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true })
-    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Offsite', allDay: true, reminders: [] }) }]))
+    await waitFor(() => expect(server.changed).toEqual([{ made: expect.objectContaining({ summary: 'Offsite', allDay: true, reminders: [900] }) }]))
   })
 
   it('opens the editor filled in, and the calendar at a day, from dispatch: links', async () => {

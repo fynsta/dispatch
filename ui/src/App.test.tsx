@@ -990,7 +990,7 @@ describe('settings', () => {
     expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { from: 'people', sound: false, left: ['a2'], on: false } })
   })
 
-  it('keeps the VIPs, hides the preview, and says when events remind unless they say', async () => {
+  it('keeps the VIPs, and hides the preview', async () => {
     const server = await start()
     press(',', { metaKey: true })
     fireEvent.click(screen.getByRole('tab', { name: 'Notifications' }))
@@ -1008,10 +1008,7 @@ describe('settings', () => {
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'VIPs' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Show a preview' }))
-    // A menu's options go by their place in it: 30 minutes before, and on the day at 9:00.
-    fireEvent.change(screen.getByRole('combobox', { name: 'Timed events' }), { target: { value: '5' } })
-    fireEvent.change(screen.getByRole('combobox', { name: 'All-day events' }), { target: { value: '1' } })
-    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false, eventsBefore: 30, allDayBefore: -540 } })
+    expect(server.requests('POST settings').at(-1)!.body).toEqual({ notifications: { vips: ['anna@example.com'], from: 'vips', preview: false } })
     fireEvent.click(screen.getByRole('button', { name: 'Remove anna@example.com' }))
     expect(server.requests('POST settings').at(-1)!.body.notifications.vips).toEqual([])
   })

@@ -1,7 +1,7 @@
 import { AlignLeft, Bell, CalendarPlus, ChevronDown, Clock, Globe, MapPin, Repeat, Users, Video, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { AddressInput } from './AddressInput'
-import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Notifications, type Person } from './api'
+import { api, formatPerson, query, type Account, type CalendarEvent, type CalendarInfo, type EventDraft, type Person } from './api'
 import { addDays, dayKey, endOf, hereZone, instantIn, linkOf, meetingName, msOf, repeatChoices, ruleText, sameRule, startOfDay, wallOf, whenOf, withoutEnd, type Occurrence } from './calendar'
 import { colorOf } from './Calendars'
 import { Confirm } from './Confirm'
@@ -60,13 +60,18 @@ export const DAY_REMINDERS: [number, string][] = [
   [2340, phrase('Two days before at 9:00')],
   [9540, phrase('A week before at 9:00')],
 ]
-// Google keeps five reminders, Microsoft one.
 const MOST_REMINDERS = 5
 
-/** The minutes before an event Settings → Notifications have it remind, unless it says. */
-export const defaultReminders = (notifications: Notifications = {}, allDay: boolean): number[] => {
-  const minutes = allDay ? (notifications.allDayBefore ?? null) : notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore
-  return minutes == null ? [] : [minutes]
+/** The reminders an event has unless it says: a timed one ten minutes before it, an all-day one none. */
+export const defaultReminders = (allDay: boolean): number[] => (allDay ? [] : [10])
+
+/**
+ * Whether Google or Microsoft keeps every reminder given (as the server's `keptBy` says): Google five before it starts,
+ * Microsoft one; Dispatch keeps the others, and only it reminds of them.
+ */
+const keepsAll = (kind: string | undefined, reminders: number[]) => {
+  const before = reminders.filter((m) => m >= 0).length
+  return kind === 'google' ? before === reminders.length : kind === 'microsoft' ? reminders.length <= 1 && before === reminders.length : true
 }
 const SAID = { accepted: phrase('You said yes to {event}'), tentative: phrase('You said maybe to {event}'), declined: phrase('You said no to {event}') }
 // What the calendar asks before changing a repeating event, by what it is to do; how it repeats is never one's alone.
@@ -265,7 +270,7 @@ type Fields = {
 
 const KEPT = 'kept'
 
-function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null, notifications?: Notifications): Fields {
+function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { calendar?: string }) | null, calendar: CalendarInfo | null): Fields {
   const zone = event?.timeZone ?? draft?.timeZone ?? hereZone()
   const nextHour = new Date(Math.ceil(Date.now() / 3600_000) * 3600_000)
   const source = event ?? draft
@@ -299,7 +304,7 @@ function fieldsOf(event: CalendarEvent | null, draft: (Partial<EventDraft> & { c
       .filter((g) => g.address !== event?.organizer?.address || !event?.mine)
       .map((g) => formatPerson(g))
       .join(', '),
-    reminders: (event ? event.reminders : draft?.reminders) ?? defaultReminders(notifications, allDay),
+    reminders: (event ? event.reminders : draft?.reminders) ?? defaultReminders(allDay),
     meeting: false,
     link: given ? event!.meeting! : '',
     repeat: rule ? withoutEnd(rule) : event?.repeats ? KEPT : '',
@@ -371,7 +376,6 @@ export function EventEditor({
   draft,
   calendars,
   accounts,
-  notifications,
   onSave,
   onClose,
 }: {
@@ -379,12 +383,11 @@ export function EventEditor({
   draft: (Partial<EventDraft> & { calendar?: string }) | null
   calendars: CalendarInfo[]
   accounts: Account[]
-  notifications?: Notifications
   onSave: (calendar: string, draft: EventDraft, patch: Partial<EventDraft>) => Promise<void>
   onClose: () => void
 }) {
   const writable = writableOf(calendars)
-  const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars), notifications), [event?.id])
+  const initial = useMemo(() => fieldsOf(event, draft, defaultCalendar(calendars)), [event?.id])
   const [fields, setFields] = useState<Fields>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -461,11 +464,10 @@ export function EventEditor({
     choices.some(([m]) => m === minutes)
       ? choices
       : [...choices, [minutes, minutes < 0 ? tn(-minutes, '{n} minute after it starts', '{n} minutes after it starts') : tn(minutes, '{n} minute before', '{n} minutes before')]]
-  const most = kind === 'microsoft' ? 1 : MOST_REMINDERS
-  // All day or not, reminders as Settings give them become those of the other kind.
+  // All day or not, the reminders it has unless it says become those of the other kind.
   const allDay = (on: boolean) => {
     set('allDay', on)
-    if (fields.reminders.join() === defaultReminders(notifications, !on).join()) set('reminders', defaultReminders(notifications, on))
+    if (fields.reminders.join() === defaultReminders(!on).join()) set('reminders', defaultReminders(on))
   }
   const setReminder = (i: number, minutes: number) => set('reminders', fields.reminders.map((m, j) => (j === i ? minutes : m)))
   const addReminder = () => set('reminders', [...fields.reminders, choices.find(([m]) => !fields.reminders.includes(m))?.[0] ?? choices[0][0]])
@@ -598,10 +600,15 @@ export function EventEditor({
               </span>
             ))}
             {!fields.reminders.length && <span className="muted">{t('No reminder')}</span>}
-            {fields.reminders.length < most && (
+            {fields.reminders.length < MOST_REMINDERS && (
               <button type="button" className="link" onClick={addReminder}>
                 {fields.reminders.length ? t('Add another') : t('Add a reminder')}
               </button>
+            )}
+            {!keepsAll(kind, fields.reminders) && (
+              <p className="muted small event-reminders-note">
+                {computer(kind === 'google' ? t('Google keeps only reminders before an event starts; the others remind on this Mac alone.') : t('Outlook keeps one reminder; the others remind on this Mac alone.'))}
+              </p>
             )}
           </div>,
         )}
@@ -725,7 +732,7 @@ type Dialog =
  * What the calendar does to events, and the dialogs it asks in; `notify` says what was done, or what went wrong. The
  * calendar is fetched again by the server's news of the change.
  */
-export function useEventActions({ calendars, accounts, notifications, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notifications?: Notifications; notify: (text: string) => void }) {
+export function useEventActions({ calendars, accounts, notify }: { calendars: CalendarInfo[]; accounts: Account[]; notify: (text: string) => void }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   // The time a new event takes, drawn in the calendar while the editor is open and, once it is `made`, until the calendar
   // has loaded it and says so with `settle`, so that nothing goes missing in between, as when a drag over empty time is
@@ -882,7 +889,6 @@ export function useEventActions({ calendars, accounts, notifications, notify }: 
         draft={dialog.draft}
         calendars={calendars}
         accounts={accounts}
-        notifications={notifications}
         onClose={close}
         onSave={async (calendar, draft, patch) => {
           const event = dialog.event

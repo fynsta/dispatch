@@ -9070,3 +9070,45 @@ button.tag.label:hover {
 .connections .settings-card > .vip-row > .vip-add {
   flex: 1;
 }
+
+/* The event editor's reminders: one after another on a line, each a menu like the editor's other fields with its ×, then
+   Add another, and below them what a provider doesn't keep. */
+.event-editor .event-reminders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+
+.event-editor .event-reminder {
+  display: inline-flex;
+  align-items: center;
+}
+
+.event-editor .event-reminder select {
+  padding: 7px var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.event-editor .event-reminder select:first-child {
+  margin-left: calc(-1 * var(--s2));
+}
+
+.event-editor .event-reminder select:hover {
+  background: var(--chip);
+}
+
+.event-editor .event-reminder select:focus {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.event-editor .event-reminders-note {
+  flex-basis: 100%;
+  margin: 0;
+}

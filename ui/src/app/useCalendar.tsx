@@ -41,7 +41,7 @@ export function useCalendar({ accounts, settings, notify, setOverlay, openSettin
 
   // Events made, changed and answered, from the calendar, the day beside the mail or the palette; and the day and event
   // a reminder or a link shows, once the calendar is there to show it.
-  const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notifications: settings.notifications, notify: (text) => notify(text, false, 6000) })
+  const eventDialogs = useEventActions({ calendars, accounts: accounts ?? [], notify: (text) => notify(text, false, 6000) })
   const [showInCalendar, setShowInCalendar] = useState<{ day: Date; id?: string; mode?: Mode; uid?: string } | null>(null)
   useEffect(() => {
     if (!showInCalendar || !calendarOpen || !calendarView.current) return

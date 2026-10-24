@@ -1,6 +1,6 @@
 /*
- * Settings → Notifications and the Dock, kept in settings.json as `notifications` ({ on, sound, from, left, preview, vips,
- * eventsBefore, allDayBefore }) and `badge`. Notifications are on, with a sound and a preview, for everyone's mail in every
+ * Settings → Notifications and the Dock, kept in settings.json as `notifications` ({ on, sound, from, left, preview, vips })
+ * and `badge`. Notifications are on, with a sound and a preview, for everyone's mail in every
  * account, unless set otherwise; `vips` are the addresses whose mail always notifies.
  */
 

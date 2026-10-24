@@ -110,7 +110,7 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
   /** How the calendar's owner answered it, when invited; and whether it is their own, which they may change. */
   answer: 'accepted' | 'tentative' | 'declined' | 'needs-action' | null
   mine: boolean
-  /** Minutes before it starts that it reminds, each time, [] for never, or null for as Settings say; the zone its times were given in. */
+  /** Minutes before it starts that it reminds, each time, [] for never, or null for ten minutes before a timed one; the zone its times were given in. */
   reminders: number[] | null
   timeZone: string | null
   /** How its series repeats, as an RRULE's value; null when it doesn't, or Dispatch can't tell how. */
@@ -119,8 +119,8 @@ export type CalendarEvent = Omit<Invite, 'method' | 'answer'> & {
 /**
  * An event as made or changed: its times ISO instants, or days (YYYY-MM-DD) all day, the end the day after its last;
  * `reminders` minutes before, each time ([] for none; less than nothing for after an all-day event's midnight), and missing
- * for as Settings say; `meeting` asks Google or Microsoft for a Meet or Teams link; `repeat` an RRULE's value, or null for
- * not repeating.
+ * for ten minutes before a timed one; `meeting` asks Google or Microsoft for a Meet or Teams link; `repeat` an RRULE's
+ * value, or null for not repeating.
  */
 export type EventDraft = {
   summary: string
@@ -433,9 +433,6 @@ export type Notifications = {
   preview?: boolean
   /** The addresses, lowercased, whose mail always notifies. */
   vips?: string[]
-  /** How long before a timed event, and an all-day one, it reminds, in minutes, unless it says itself; null for never. */
-  eventsBefore?: number | null
-  allDayBefore?: number | null
 }
 /** The sidebar's width, the list's beside the reader or its height above it, and the person panel's and the day's widths. */
 export type Sizes = { sidebar?: number; list?: number; listHeight?: number; person?: number; day?: number }

@@ -74,7 +74,6 @@ const INDEX: { label: string; section: Section; also?: string }[] = [
   { label: phrase('Play a sound'), section: 'notifications' },
   { label: phrase('Show a preview'), section: 'notifications', also: 'subject text privacy' },
   { label: phrase('VIPs'), section: 'notifications', also: 'important senders always notify' },
-  { label: phrase('Reminders'), section: 'notifications', also: 'calendar events all-day timed alarm default' },
   { label: phrase('Tasks due today'), section: 'notifications', also: 'morning reminder' },
   { label: phrase('Theme'), section: 'appearance', also: 'light dark' },
   { label: phrase('Turn HTML mail dark in the dark theme'), section: 'appearance', also: 'dark mode' },
@@ -663,8 +662,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
   const left = notifications.left ?? []
   const set = (change: Notifications) => onSave({ notifications: { ...notifications, ...change } })
   const on = notifications.on !== false
-  const calendar = settings.calendar !== false
-  const tasks = settings.tasks !== false
   return (
     <div className="notifications connections">
       <h2>{t('Notifications')}</h2>
@@ -702,37 +699,15 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
             </Connection>
           )}
 
-          {(calendar || tasks) && (
+          {settings.tasks !== false && (
             <>
-              <h3>{t('Reminders')}</h3>
-              {calendar && (
-                <>
-                  <Choice
-                    label={t('Timed events')}
-                    value={String(notifications.eventsBefore === undefined ? 10 : notifications.eventsBefore)}
-                    options={EVENTS_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
-                    onChange={(m) => set({ eventsBefore: m === 'null' ? null : Number(m) })}
-                  />
-                  <Choice
-                    label={t('All-day events')}
-                    value={String(notifications.allDayBefore ?? null)}
-                    options={ALL_DAY_BEFORE.map(([m, label]) => [String(m), t(label)] as [string, string])}
-                    onChange={(m) => set({ allDayBefore: m === 'null' ? null : Number(m) })}
-                  />
-                  <Hint>{t('Unless an event sets its own reminders, which it can have several of.')}</Hint>
-                </>
-              )}
-              {tasks && (
-                <>
-                  <Choice
-                    label={t('Tasks due today')}
-                    value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
-                    options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
-                    onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
-                  />
-                  <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
-                </>
-              )}
+              <Choice
+                label={t('Tasks due today')}
+                value={notifications.tasksAt === null ? 'off' : (notifications.tasksAt ?? '09:00')}
+                options={[['off', t('Never')], ...['07:00', '08:00', '09:00', '10:00', '12:00'].map((at) => [at, t('Each morning at {time}', { time: at })] as [string, string])]}
+                onChange={(at) => set({ tasksAt: at === 'off' ? null : at })}
+              />
+              <Hint>{t('One notification of what is due that day and overdue. Tasks with a reminder or time remind then, with Done and Tomorrow.')}</Hint>
             </>
           )}
         </>
@@ -740,23 +715,6 @@ export function NotificationSettings({ settings, accounts, onSave }: { settings:
     </div>
   )
 }
-
-// When events remind unless they say, in minutes before they start: for all-day events, before the day's midnight.
-const EVENTS_BEFORE: [number | null, string][] = [
-  [null, phrase('Never')],
-  [0, phrase('When it starts')],
-  [5, phrase('5 minutes before')],
-  [10, phrase('10 minutes before')],
-  [15, phrase('15 minutes before')],
-  [30, phrase('30 minutes before')],
-  [60, phrase('1 hour before')],
-]
-const ALL_DAY_BEFORE: [number | null, string][] = [
-  [null, phrase('Never')],
-  [-540, phrase('On the day at 9:00')],
-  [900, phrase('The day before at 9:00')],
-  [2340, phrase('Two days before at 9:00')],
-]
 
 /** The VIPs, whose mail always notifies, as a card: each with their picture and a bin, and a last line that adds one. */
 function Vips({ vips, onChange }: { vips: string[]; onChange: (vips: string[]) => void }) {

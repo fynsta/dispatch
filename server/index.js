@@ -214,7 +214,7 @@ export async function startServer({ host = '127.0.0.1', anyHost = false, booking
     const sound = notifications.sound !== false
     try {
       if (calendarOn()) {
-        for (const occurrence of calendars.due(since, now, notifications)) onReminder?.(occurrence, { sound })
+        for (const occurrence of calendars.due(since, now)) onReminder?.(occurrence, { sound })
         for (const { occurrence } of snoozedReminders.filter((s) => s.at <= now)) onReminder?.(occurrence, { sound })
         snoozedReminders = snoozedReminders.filter((s) => s.at > now)
       }

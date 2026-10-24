@@ -54,7 +54,7 @@ const SCHEMA = `
     summary TEXT NOT NULL, location TEXT NOT NULL, status TEXT NOT NULL,
     -- Whether it takes up the time (not TRANSPARENT, nor cancelled), and how the calendar's owner answered it, if invited.
     busy INTEGER NOT NULL, answer TEXT, repeats INTEGER NOT NULL,
-    -- How long before it starts to remind of it, in ms, each time, as JSON, '[]' for never; null for as Settings say. The
+    -- How long before it starts to remind of it, in ms, each time, as JSON, '[]' for never; null for Dispatch's own. The
     -- longest of them, to look for those due by. Whether it is the calendar owner's own, which they organize or nobody
     -- does, rather than an invitation, which only its organizer changes.
     alarms TEXT, lead INTEGER, mine INTEGER NOT NULL DEFAULT 1,
@@ -316,7 +316,7 @@ const isMine = (event, me) => {
  * How long before an event starts to remind of it, in ms, each time: as long before its start as each VALARM that shows
  * or sounds says (less than nothing for after it starts, as an all-day event's on the day); [] when it says it has none,
  * or for a subscription's event that says nothing (a feed of holidays or a timetable would remind of every one), and null
- * when it says nothing, for Settings → Notifications to say (see `due`).
+ * when it says nothing, for Dispatch's own (see `due`).
  */
 export function alarmsOf(event, subscribed = false) {
   if (text(event, NO_ALARM).toUpperCase() === 'TRUE') return []
@@ -331,14 +331,36 @@ export function alarmsOf(event, subscribed = false) {
   return alarms.length ? alarms.sort((a, b) => b - a) : subscribed ? [] : null
 }
 
-// Without reminders of its own, a timed event reminds this many minutes before it, and an all-day one never, unless
-// Settings → Notifications say otherwise.
-export const DEFAULTS = { eventsBefore: 10, allDayBefore: null }
+// Without reminders of its own, a timed event reminds ten minutes before it, and an all-day one never.
+export const REMINDER = 10 * 60_000
 
-/** The minutes before an event Settings → Notifications (`notifications`) have it remind, unless it says. */
-export const defaultReminders = (notifications = {}, allDay) => {
-  const minutes = allDay ? (notifications.allDayBefore ?? DEFAULTS.allDayBefore) : notifications.eventsBefore === undefined ? DEFAULTS.eventsBefore : notifications.eventsBefore
-  return minutes == null ? [] : [minutes]
+/**
+ * What a provider keeps of an event's reminders, in minutes before it: Google five, before it starts; Microsoft one, the
+ * nearest before it starts; CalDAV all. Dispatch keeps the others itself (`reminders` in calendars.json, by calendar and
+ * UID) and reminds of them here.
+ */
+export function keptBy(kind, reminders) {
+  const before = reminders.filter((m) => m >= 0).sort((a, b) => a - b)
+  const theirs = kind === 'google' ? before.slice(0, 5) : kind === 'microsoft' ? before.slice(0, 1) : reminders
+  return { theirs, ours: reminders.filter((m) => !theirs.includes(m)) }
+}
+
+/** The reminders Dispatch keeps of an event itself, in minutes, as `keptBy` leaves them. */
+const ownReminders = (calendar, uid) => calendarChoices().reminders?.[calendar]?.[uid] ?? []
+
+function keepReminders(calendar, uid, minutes) {
+  const all = calendarChoices().reminders ?? {}
+  const kept = { ...all[calendar] }
+  if (minutes.length) kept[uid] = minutes
+  else delete kept[uid]
+  saveCalendarChoices({ reminders: { ...all, [calendar]: kept } })
+}
+
+/** An occurrence's reminders in ms before it: its own and those Dispatch keeps for it; null where it has neither. */
+function alarmsFor(o) {
+  const own = o.alarms ? JSON.parse(o.alarms) : null
+  const ours = ownReminders(o.calendar, o.uid).map((m) => m * 60_000)
+  return ours.length ? [...(own ?? []), ...ours] : own
 }
 
 /** An occurrence's start or end in ms: an instant, or a day's midnight on this Mac. */
@@ -519,6 +541,7 @@ export function event(id) {
   const own = occurrence.event.lines.find((l) => l.name === 'ATTENDEE' && me.has(l.value.replace(/^mailto:/i, '').toLowerCase()))
   const tzid = first(occurrence.event, 'DTSTART')?.params.TZID?.replace(/^\//, '')
   const alarms = alarmsOf(occurrence.event, source === SUBSCRIPTION)
+  const ours = ownReminders(name.calendar, occurrence.uid)
   return {
     ...readEvent(occurrence.event, read.zones),
     // Whether Dispatch can change it, and whether it is the account's own or an invitation, and how it was answered.
@@ -526,8 +549,8 @@ export function event(id) {
     kind: kindOf(source) ?? null,
     answer: own ? (own.params.PARTSTAT ?? 'NEEDS-ACTION').toLowerCase() : null,
     mine: isMine(occurrence.event, me),
-    // The minutes before it starts it reminds, each time; null where it follows Settings → Notifications.
-    reminders: alarms && alarms.map((ms) => Math.round(ms / 60_000)),
+    // The minutes before it starts it reminds, each time, with those Dispatch keeps; null where it says nothing.
+    reminders: alarms || ours.length ? [...(alarms ?? []).map((ms) => Math.round(ms / 60_000)), ...ours] : null,
     timeZone: knownZone(tzid) ? tzid : null,
     id,
     calendar: name.calendar,
@@ -784,13 +807,15 @@ export const writable = () => list().filter((c) => c.writable && c.source !== SU
  * null when the source names it by what it didn't say.
  */
 export async function create(calendarId, draft) {
-  const { calendar, account, writer } = writerFor(calendarId)
-  const result = await writer.create(account, calendar, ruled(draft, draft))
+  const { calendar, account, kind, writer } = writerFor(calendarId)
+  const kept = Array.isArray(draft.reminders) ? keptBy(kind, draft.reminders) : null
+  const result = await writer.create(account, calendar, ruled(kept ? { ...draft, reminders: kept.theirs } : draft, draft))
   log.info('calendars: event made', { calendar: calendarId })
   await refresh(calendarId)
   const made = data()
     .prepare('SELECT uid FROM occurrences WHERE calendar = ? AND (href = ? OR uid = ?) LIMIT 1')
     .get(calendarId, result?.href ?? '', result?.uid ?? '')
+  if (kept?.ours.length && made) keepReminders(calendarId, made.uid, kept.ours)
   return { mail: result?.mail ?? [], uid: made?.uid ?? null }
 }
 
@@ -834,8 +859,10 @@ export async function change(id, patch, { which = 'all' } = {}) {
   const read = event(id)
   // As in Google and Outlook, only its organizer changes an event; a guest answers it.
   if (!read.mine) throw new Error(t('Only its organizer can change this event. You can answer it, or copy it into your own calendar.'))
-  const { calendar, account, writer } = writerFor(resource.calendar)
-  const result = await writer.update(account, calendar, resource, ruled(patch, read), { which: resource.repeats ? which : 'all' })
+  const { calendar, account, kind, writer } = writerFor(resource.calendar)
+  const kept = Array.isArray(patch.reminders) ? keptBy(kind, patch.reminders) : null
+  if (kept) keepReminders(calendar.id, resource.uid, kept.ours)
+  const result = await writer.update(account, calendar, resource, ruled(kept ? { ...patch, reminders: kept.theirs } : patch, read), { which: resource.repeats ? which : 'all' })
   log.info('calendars: event changed', { calendar: calendar.id, which })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
@@ -850,6 +877,7 @@ export async function remove(id, { which = 'all', untold = [] } = {}) {
   const { calendar, account, writer } = writerFor(resource.calendar)
   // Guests `untold`, whose invitation came back, aren't told it is off; with only them invited, nobody is.
   const result = await writer.remove(account, calendar, resource, { which: resource.repeats ? which : 'all', untold })
+  if (which === 'all' || !resource.repeats) keepReminders(calendar.id, resource.uid, [])
   log.info('calendars: event deleted', { calendar: calendar.id, which, untold: untold.length })
   await refresh(calendar.id)
   return { mail: result?.mail ?? [] }
@@ -996,24 +1024,28 @@ function alarmAt(o, ms) {
 /**
  * The occurrences to remind of whose time to remind came after `since` and by `until` (ms), by any of their reminders, in
  * the calendars shown, but those called off or declined, and those over by `until`, as after the Mac slept through them;
- * one begun and still on is told of, as it may still be joined. One that sets no reminders of its own reminds as Settings
- * → Notifications (`notifications`) say.
+ * one begun and still on is told of, as it may still be joined: those Dispatch keeps too.
  */
-export function due(since, until, notifications = {}) {
+export function due(since, until) {
   const skip = new Set(calendarChoices().hidden)
-  const lead = (allDay) => {
-    const minutes = defaultReminders(notifications, allDay)
-    return minutes.length ? minutes[0] * 60_000 : null
-  }
-  return data()
-    .prepare(
-      `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN ? ELSE ? END) <= ? + 3600000
-       AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
-    )
-    .all(until, lead(true), lead(false), until)
+  const ask = data().prepare(
+    `SELECT * FROM occurrences WHERE end_ms > ? AND start_ms - coalesce(lead, CASE WHEN all_day THEN NULL ELSE ? END) <= ? + 3600000
+     AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined') ORDER BY start_ms`,
+  )
+  // Those Dispatch keeps reminders of, which may come further ahead than their own.
+  const askOurs = data().prepare(
+    `SELECT * FROM occurrences WHERE calendar = ? AND uid = ? AND end_ms > ? AND start_ms <= ? AND status != 'cancelled' AND (answer IS NULL OR answer != 'declined')`,
+  )
+  const ours = Object.entries(calendarChoices().reminders ?? {}).flatMap(([calendar, uids]) =>
+    Object.entries(uids).flatMap(([uid, minutes]) => askOurs.all(calendar, uid, until, until + Math.max(0, ...minutes) * 60_000 + 3_600_000)),
+  )
+  const seen = new Set()
+  return [...ask.all(until, REMINDER, until), ...ours]
     .filter((o) => !skip.has(o.calendar))
+    .filter((o) => !seen.has(idOf(o)) && seen.add(idOf(o)))
+    .sort((a, b) => a.start_ms - b.start_ms)
     .flatMap((o) => {
-      const alarms = o.alarms ? JSON.parse(o.alarms) : [lead(Boolean(o.all_day))].filter((ms) => ms != null)
+      const alarms = alarmsFor(o) ?? (o.all_day ? [] : [REMINDER])
       // Two of its reminders due at once remind once.
       if (!alarms.some((ms) => alarmAt(o, ms) > since && alarmAt(o, ms) <= until)) return []
       return [{ ...shape(o), meeting: event(idOf(o))?.meeting ?? null }]
