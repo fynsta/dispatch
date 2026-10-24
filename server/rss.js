@@ -34,19 +34,64 @@ export function readFeed(body, url) {
 }
 
 function readAny(body, url) {
-  const text = body.replace(/^﻿/, '').trimStart()
+  const text = unprefixed(body.replace(/^﻿/, '').trimStart())
   if (text.startsWith('{')) return readJsonFeed(text, url)
   if (!text.startsWith('<')) return null
   let doc
   try {
     doc = feedParser.parse(text)
   } catch {
-    return null
+    try {
+      doc = feedParser.parse(mended(text))
+    } catch {
+      return null
+    }
   }
   if (doc.rss?.channel) return readRss(doc.rss.channel, doc.rss.channel.item ?? [], url)
   if (doc['rdf:RDF']?.channel) return readRss(doc['rdf:RDF'].channel, doc['rdf:RDF'].item ?? [], url)
   if (doc.feed) return readAtom(doc.feed, url)
   return null
+}
+
+// The namespaces of RSS 1.0, RSS 2.0, RSS 0.9 and Atom 1.0 and 0.3, which a feed may give a prefix to and write every element with.
+const FEED_NAMESPACES = [
+  'http://purl.org/rss/1.0/',
+  'http://backend.userland.com/rss2',
+  'http://blogs.law.harvard.edu/tech/rss',
+  'http://my.netscape.com/rdf/simple/0.9/',
+  'http://www.w3.org/2005/Atom',
+  'http://purl.org/atom/ns#',
+]
+
+/**
+ * A feed that writes its own elements with a prefix, as <rss:item> or <a:feed>, written without it, as feeds mostly are.
+ * The modules' elements keep theirs, so that <dc:title> stays apart from <title>.
+ */
+function unprefixed(text) {
+  const prefixes = [...text.slice(0, 4096).matchAll(/\sxmlns:([\w.-]+)\s*=\s*["']([^"']+)["']/g)].filter(([, , ns]) => FEED_NAMESPACES.includes(ns.trim())).map(([, prefix]) => prefix)
+  if (!prefixes.length) return text
+  return text.replace(new RegExp(`<(/?)(?:${prefixes.map((p) => p.replace(/\./g, '\\.')).join('|')}):`, 'g'), '<$1')
+}
+
+/**
+ * A feed cut off before its end, as one fetched while it was written may be, made whole: without the tag it was cut off
+ * in, and the item it was cut off in, which comes whole the next time; with the elements still open closed.
+ */
+function mended(text) {
+  const open = (upTo) => {
+    const stack = []
+    for (const m of upTo.matchAll(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<[?!][^>]*>|<(\/?)([\w:.-]+)(?:[^>"']|"[^"]*"|'[^']*')*?(\/?)>/g)) {
+      const [, closing, name, empty] = m
+      if (!name || empty) continue
+      if (!closing) stack.push({ name, at: m.index })
+      else if (stack.some((s) => s.name === name)) while (stack.pop().name !== name);
+    }
+    return stack
+  }
+  let whole = text.slice(0, text.lastIndexOf('>') + 1)
+  const item = open(whole).find((s) => s.name === 'item' || s.name === 'entry')
+  if (item) whole = whole.slice(0, item.at)
+  return whole + open(whole).reverse().map((s) => `</${s.name}>`).join('')
 }
 
 /**

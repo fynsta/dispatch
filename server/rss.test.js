@@ -286,6 +286,44 @@ More &lt;here&gt;.</media:description></media:group></entry>`),
     expect(old.date).toBe('2004-01-02T03:04:05.000Z')
   })
 
+  it('reads a feed cut off before its end, without the item it was cut off in', () => {
+    const whole = rss('<item><title>A</title><guid>a</guid></item><item><title>B</title><guid>b</guid><description>&lt;p&gt;Two&lt;/p&gt;</description></item>')
+    expect(readFeed(whole.slice(0, -1), 'https://ex.org/feed').items.map((i) => i.title)).toEqual(['A', 'B'])
+    const midway = rss('<item><title>A</title><guid>a</guid></item><item><title>B</title><guid>b</guid></item><item><title>C</title><description>Half of wh').replace('</channel></rss>', '')
+    const feed = readFeed(midway, 'https://ex.org/feed')
+    expect(feed.title).toBe('T')
+    expect(feed.items.map((i) => i.title)).toEqual(['A', 'B'])
+    const entries = readFeed('<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><entry><id>1</id><title>One</title></entry></feed', 'https://ex.org/feed')
+    expect(entries.items.map((i) => i.title)).toEqual(['One'])
+    expect(readFeed('<rss><channel><title>testing &#8217; entity</title></channel></rss', 'https://ex.org/feed').title).toBe('testing ’ entity')
+  })
+
+  it('reads an & a feed leaves bare, in its links, words and addresses', () => {
+    const [item] = readFeed(rss('<item><title>Fish & chips &c.</title><link>http://ex.org/?a=1&b=2&c</link></item>'), 'https://ex.org/feed').items
+    expect(item).toMatchObject({ title: 'Fish & chips &c.', link: 'http://ex.org/?a=1&b=2&c' })
+    const atom = readFeed('<feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><link rel="alternate" href="http://domain/?a=1&b=2"/></feed>', 'https://ex.org/feed')
+    expect(atom.siteUrl).toBe('http://domain/?a=1&b=2')
+  })
+
+  it('reads feeds whose every element has a prefix, keeping apart the modules’ elements of the same name', () => {
+    const rdf = readFeed(
+      `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rss="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <rss:channel rdf:about="https://ex.org/"><rss:title>RDF</rss:title><rss:link>https://ex.org/</rss:link></rss:channel>
+        <rss:item rdf:about="https://ex.org/1"><rss:title>Item 1</rss:title><rss:link>https://ex.org/1</rss:link><dc:creator>Ann</dc:creator></rss:item></rdf:RDF>`,
+      'https://ex.org/feed',
+    )
+    expect(rdf).toMatchObject({ title: 'RDF', siteUrl: 'https://ex.org/' })
+    expect(rdf.items.map((i) => [i.title, i.link, i.author])).toEqual([['Item 1', 'https://ex.org/1', 'Ann']])
+    const two = readFeed(
+      `<r:rss version="2.0" xmlns:r="http://backend.userland.com/rss2" xmlns:szf="http://schemas.pocketsoap.com/rss/myDescModule/"><r:channel><r:title>Two</r:title>
+        <r:item><r:title>Item</r:title><r:guid>g</r:guid><szf:description>wrong description</szf:description><r:description>correct description</r:description></r:item></r:channel></r:rss>`,
+      'https://ex.org/feed',
+    )
+    expect(two.items.map((i) => [i.title, i.text])).toEqual([['Item', 'correct description']])
+    const atom = readFeed(`<a:feed xmlns:a="http://www.w3.org/2005/Atom"><a:title>A</a:title><a:entry><a:id>1</a:id><a:title>E</a:title><a:link href="https://ex.org/e"/></a:entry></a:feed>`, 'https://ex.org/feed')
+    expect(atom.items.map((i) => [i.title, i.link])).toEqual([['E', 'https://ex.org/e']])
+  })
+
   it('reads JSON Feed', () => {
     const json = JSON.stringify({
       version: 'https://jsonfeed.org/version/1.1',
